@@ -160,7 +160,10 @@ def _ocr(fx: FileX, args) -> int:
 
 
 def _plan(fx: FileX, args) -> int:
-    dec = fx.planificar(args.entrada, args.salida)
+    if args.fotograma is None:
+        dec = fx.planificar(args.entrada, args.salida)
+    else:
+        dec = fx.planificar(args.entrada, args.salida, {"fotograma": args.fotograma})
     if not dec.hay:
         print(f"NO HAY CAMINO — {dec.motivo}")
         return 1
@@ -199,6 +202,12 @@ def _convertir(fx: FileX, args) -> int:
                   f"{type(pedido).__name__}", file=sys.stderr)
             return 2
 
+    if args.fotograma is not None:
+        pedido = pedido or {}
+        if "fotograma" in pedido:
+            print("indica fotograma una sola vez, en --fotograma o --params", file=sys.stderr)
+            return 2
+        pedido["fotograma"] = args.fotograma
     conv = fx.convertir(args.entrada, args.salida, pedido, timeout=args.timeout)
 
     if args.json:
@@ -311,6 +320,9 @@ def construir_parser() -> argparse.ArgumentParser:
     pl = sub.add_parser("plan", help="qué camino se elegiría, y qué se descarta")
     pl.add_argument("entrada")
     pl.add_argument("salida")
+    for comando in (pl, c):
+        comando.add_argument("--fotograma", type=int, metavar="N",
+                             help="extraer un cuadro de vídeo o GIF a PNG, JPG o BMP, desde 1")
     pl.set_defaults(func=_plan)
     return p
 

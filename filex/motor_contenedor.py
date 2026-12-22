@@ -645,9 +645,13 @@ class PandocEnContenedor(_EnContenedor, Motor):
     # ya tenga cada imagen en memoria antes de que la use el escritor.
     # pandoc.pipe entrega el filtro fijo por stdin, sin shell ni montajes
     # extra. Las dos rutas son argumentos, nunca forman parte del código.
+    # El escritor convierte los metadatos en una diapositiva adicional.
+    # Le pedimos por separado las propiedades y las diapositivas para no
+    # comparar ni borrar texto del cuerpo. El temporal vive en el contenedor.
     _EPUB_PPTX = """
-pandoc.pipe('pandoc', {arg[1], '--fail-if-warnings', '--lua-filter=/dev/stdin',
-                       '-o', arg[2]}, [[
+local ruta = '/tmp/diapositivas.pptx'
+local propiedades = pandoc.pipe('pandoc', {arg[1], '--fail-if-warnings',
+                                '--lua-filter=/dev/stdin', '-o', ruta}, [[
 local function exigir_interna(src)
     if src and not pandoc.mediabag.lookup(src) then
         error('Imagen ausente o externa al EPUB')
@@ -662,7 +666,36 @@ end
 function Div(bloque)
     exigir_interna(bloque.attributes['background-image'])
 end
+function Meta(meta)
+    if meta.date then
+        local descripcion = meta.description and pandoc.utils.stringify(meta.description) or ''
+        local fecha = 'Fecha del EPUB: ' .. pandoc.utils.stringify(meta.date)
+        meta.description = descripcion == '' and fecha or descripcion .. ' / ' .. fecha
+    end
+    local portada = pandoc.write(pandoc.Pandoc({}, meta), 'pptx')
+    for _, parte in ipairs(pandoc.zip.Archive(portada).entries) do
+        if parte.path == 'docProps/core.xml' then
+            assert(io.write(parte:contents()))
+            meta.title, meta.author, meta.date, meta.subtitle = nil, nil, nil, nil
+            return meta
+        end
+    end
+    error('Faltan propiedades del PPTX')
+end
 ]])
+local entrada = assert(io.open(ruta, 'rb'))
+local partes = pandoc.zip.Archive(assert(entrada:read('a'))).entries
+entrada:close()
+for i, parte in ipairs(partes) do
+    if parte.path == 'docProps/core.xml' then
+        partes[i] = pandoc.zip.Entry(parte.path, propiedades)
+        local salida = assert(io.open(arg[2], 'wb'))
+        assert(salida:write(pandoc.zip.Archive(partes):bytestring()))
+        assert(salida:close())
+        return
+    end
+end
+error('Faltan propiedades del PPTX')
 """
 
     def _cmd(self, ent: str, sal: str, d: str, pedido: dict) -> list[str]:

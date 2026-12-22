@@ -126,6 +126,8 @@ def _enum_destino(fx: FileX) -> list[str]:
 #: 25. La superficie de parámetros es la que fija el precio, no el número de
 #: herramientas.
 _PARAMETROS = {
+    "fotograma": {"type": "integer", "minimum": 1, "maximum": 2147483647,
+                  "description": "Cuadro de vídeo o GIF desde 1, solo para PNG, JPG o BMP."},
     "ancho": {"type": "integer", "minimum": 1,
               "description": "Anchura en píxeles. Omitido: no se redimensiona."},
     "alto": {"type": "integer", "minimum": 1,

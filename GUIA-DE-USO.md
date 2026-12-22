@@ -272,8 +272,23 @@ estos riesgos, el plan lo indica.
 
 El catálogo limita las rutas a cuatro saltos. Los GIF animados que FFmpeg crea desde
 vídeo no sirven de paso intermedio hacia PNG o BMP. ImageMagick produciría un archivo
-por fotograma. La extracción de un fotograma concreto queda pendiente. Esto no impide
-convertir un GIF de una sola imagen a PNG o BMP.
+por fotograma. Se puede convertir un GIF de una sola imagen a PNG o BMP.
+
+Para guardar un cuadro concreto de MP4, MKV, MOV, WebM, AVI o GIF, usa
+`--fotograma N`. El primero es el 1. El índice cuenta cuadros decodificados
+de la primera pista de vídeo, sin contar las carátulas adjuntas. No mide
+segundos. Por ejemplo, para ver el plan y extraer el cuadro 24:
+
+```console
+filex plan entrada.mp4 captura.png --fotograma 24
+filex convertir entrada.mp4 captura.png --fotograma 24
+```
+
+FFmpeg genera el PNG directamente. JPG y BMP requieren además ImageMagick.
+Para JPG también se admiten `calidad` y `fondo`. En la API o en MCP pasa
+`{"fotograma": 24}` en `parametros`. Si el índice excede la duración de la
+secuencia, la conversión falla y se conserva la salida anterior. Estos planes
+requieren un índice explícito y se miden aparte del catálogo predeterminado.
 
 Para GIF → PDF o TIFF se recompone cada cuadro antes de escribir la página.
 Si el origen es un PDF de varias páginas, el paso por PNG puede conservar
@@ -312,8 +327,11 @@ y MOBI pasan por EPUB antes de crear la presentación. La ruta EPUB → PPTX
 requiere Pandoc con Lua en la imagen de Docker. El filtro rechaza imágenes
 externas o ausentes. Para crear ODP se convierte después el PPTX con LibreOffice.
 
-Revisa las primeras diapositivas y los avisos D9. Pandoc puede añadir una
-diapositiva con el título, el autor o la fecha del EPUB. Si el plan usa
+FileX guarda el título y el autor en las propiedades del PPTX y añade la
+fecha del EPUB a la descripción. Así evita una diapositiva automática de
+metadatos y conserva las repeticiones del cuerpo y las portadas gráficas.
+Revisa los avisos D9 si una imagen tiene texto alternativo, que Pandoc puede
+hacer visible. Si hay varios autores, comprueba también su orden. Si el plan usa
 Markdown entre el libro y la presentación, puede perder las imágenes
 incrustadas. En documentos sin título o autor, Calibre puede rellenar los
 metadatos con el nombre temporal o con `Unknown`.

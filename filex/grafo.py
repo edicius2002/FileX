@@ -129,13 +129,13 @@ class Camino:
                                    "de Calibre en el cuerpo del DOCX")
             # Una presentación desde un libro existente necesita las imágenes
             # del EPUB. Fabricar ese libro solo para pasar a PPTX puede añadir
-            # una diapositiva de metadatos que no estaba en el documento.
+            # una portada gráfica que no estaba en el documento.
             if (a.destino == "epub" and a.origen not in ("azw3", "mobi")
                     and b.motor == "doc_pandoc" and b.destino == "pptx"):
-                riesgos.append("Pandoc puede añadir una diapositiva de metadatos del EPUB intermedio")
+                riesgos.append("el EPUB intermedio puede añadir una portada gráfica a la presentación")
             if (a.motor == "doc_pandoc" and (a.origen, a.destino) == ("epub", "pptx")
                     and b.destino != "odp"):
-                riesgos.append("la primera diapositiva puede contener solo los metadatos del EPUB")
+                riesgos.append("la primera diapositiva puede contener solo la portada gráfica del EPUB")
             if a.destino == "txt" and a.origen == "epub":
                 riesgos.append("el texto plano intermedio pierde el formato y las imágenes del libro")
             if (epub_de_calibre and a.motor == "doc_pandoc" and a.origen == "epub"
@@ -407,7 +407,7 @@ class Grafo:
         escriben_d = [a for a in self.aristas if a.destino == d]
         if _es_video(o) and d in _SALIDAS_POR_FOTOGRAMA and "gif" in alcanzables:
             return (f"un GIF animado produciría un {d.upper()} por fotograma. "
-                    "No hay una ruta para extraer una imagen única")
+                    "Indica el fotograma para extraer una imagen única con FFmpeg")
         if not escriben_d:
             return f"ningún motor disponible escribe '{d}'"
         faltan = sorted({a.origen for a in escriben_d} - alcanzables.keys())

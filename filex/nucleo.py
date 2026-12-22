@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from . import cerrojo, contrato, formatos, gpu, invocacion, motores as _motores
 from .confinamiento import (Confinamiento, Denegado, _EntradaPassthrough,
                             nombre_seguro)
-from .grafo import Arista, Camino, Decision, Grafo
+from .grafo import Arista, Camino, Decision, Grafo, NOMINAL, Paso
 from .trabajo import DirectorioDeTrabajo, barrer_huerfanos
 
 
@@ -659,11 +659,36 @@ class FileX:
         """
         return self.grafo.alcanzables(ext)
 
-    def planificar(self, entrada: str, salida: str) -> Decision:
-        return self.grafo.camino(
-            formatos.normaliza(os.path.splitext(entrada)[1]),
-            formatos.normaliza(os.path.splitext(salida)[1]),
-        )
+    def planificar(self, entrada: str, salida: str, pedido: dict | None = None) -> Decision:
+        o = formatos.normaliza(os.path.splitext(entrada)[1])
+        d = formatos.normaliza(os.path.splitext(salida)[1])
+        if not pedido or "fotograma" not in pedido:
+            return self.grafo.camino(o, d)
+
+        # Una extracción con índice es una operación explícita. No añadir
+        # vídeo → PNG al catálogo: otros planes perderían la secuencia entera.
+        n = pedido["fotograma"]
+        if type(n) is not int or not 1 <= n <= 2147483647:
+            return Decision(None, motivo="fotograma debe ser un entero entre 1 y 2147483647")
+        if o not in (*_motores.FFmpeg._VIDEO, "gif") or d not in ("png", "jpg", "bmp"):
+            return Decision(None, motivo="fotograma requiere vídeo o GIF de entrada y PNG, JPG o BMP de salida")
+        permitidos = {"fotograma"}
+        if d == "jpg":
+            permitidos.update(("calidad", "fondo"))
+        if set(pedido) - permitidos:
+            return Decision(None, motivo="parámetros incompatibles con fotograma para este destino")
+        ff = self.motores.get("ffmpeg")
+        if not ff or not ff.disponible:
+            return Decision(None, motivo="extraer un fotograma requiere FFmpeg")
+        pasos = [Paso(Arista(o, "png", ff.nombre, parametrizacion=f"fotograma={n}", build=ff.build))]
+        if d != "png":
+            final = next((a for a in self.grafo.desde("png") if a.destino == d
+                          and a.motor == "imagemagick" and a.estado != NOMINAL), None)
+            if final is None:
+                return Decision(None, motivo="el fotograma en JPG o BMP requiere ImageMagick. Prueba PNG")
+            pasos.append(Paso(final))
+        return Decision(Camino(pasos, sum(p.arista.coste for p in pasos)),
+                        aviso=f"solo se extrae el fotograma {n} de la primera pista de vídeo")
 
     # ------------------------------------------------------------ conversión
 
@@ -736,7 +761,7 @@ class FileX:
             conv.motivo = "ruta no accesible"
             return conv
 
-        dec = self.planificar(entrada, salida)
+        dec = self.planificar(entrada, salida, pedido)
         conv.camino = dec.camino
         conv.rechazados = dec.rechazados
         conv.aviso = dec.aviso
@@ -864,6 +889,8 @@ class FileX:
             opciones = pedido if ultimo else _pedido_intermedio(pedido)
             if not ultimo and arista.motor == "ghostscript" and "pagina" in pedido:
                 opciones["pagina"] = pedido["pagina"]
+            if not ultimo and arista.motor == "ffmpeg" and "fotograma" in pedido:
+                opciones["fotograma"] = pedido["fotograma"]
             argv = motor.orden(entrada, dentro, opciones, timeout=timeout)
             # `orden()` puede devolver `(argv, decidido)`: lo que el motor eligio
             # por su cuenta y el contrato tiene que saber. Es aditivo — quien
@@ -902,6 +929,8 @@ class FileX:
                 pass
         if not r.ok:
             s.motivo = r.motivo
+            if arista.motor == "ffmpeg" and "fotograma" in pedido and not r.agotado:
+                s.motivo = f"no se pudo extraer el fotograma {pedido['fotograma']}: {r.motivo}"
             s.ruta = dentro
             return s
 

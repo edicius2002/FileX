@@ -495,6 +495,17 @@ class FFmpeg(Motor):
         argv = [self.binario, "-hide_banner", "-nostdin", "-y",
                 "-threads", HILOS, "-i", entrada]
 
+        if "fotograma" in pedido:
+            n = pedido["fotograma"]
+            if d != "png" or type(n) is not int or not 1 <= n <= 2147483647:
+                raise ValueError("fotograma no válido para la extracción a PNG")
+            # n del filtro empieza en cero y cuenta cuadros decodificados,
+            # no segundos. V excluye carátulas y miniaturas adjuntas.
+            return argv + ["-map", "0:V:0", "-vf", f"select=eq(n\\,{n - 1})",
+                           "-frames:v", "1", "-fps_mode", "passthrough",
+                           "-abort_on", "empty_output", "-c:v", "png",
+                           "-threads:v", "1", "-update", "1", salida]
+
         solo_audio = fo is not None and fo.categoria == "audio"
         if solo_audio:
             # El contrato compara duración, frecuencia y canales de la primera
