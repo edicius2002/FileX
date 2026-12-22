@@ -271,12 +271,14 @@ class Imagen(_Contenido):
 
     def test_pdf_via_png_conserva_posiciones_y_colores(self):
         fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fx.grafo = Grafo([a for a in fx.grafo.aristas if a.origen != "pdf" or a.destino == "png"])
         # A 150 ppp, el ancho coincide con el máximo que admite el directorio ICO.
         fuente = self._pdf_bandas(fx, 122.88, 61.44)
         self._cadenas_png(fx, fuente, ("bmp", "avif", "gif", "webp", "ico"), 256, 128)
 
     def test_pdf_a4_a_ico_avisa_si_debe_reducir_y_conserva_las_bandas(self):
         fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fx.grafo = Grafo([a for a in fx.grafo.aristas if a.origen != "pdf" or a.destino == "png"])
         fuente = self._pdf_bandas(fx, 595, 842)
         salida = self.base / "pagina.ico"
         plan = fx.planificar(str(fuente), str(salida))
@@ -297,6 +299,21 @@ class Imagen(_Contenido):
         self.assertTrue(reducido.ok, reducido.motivo)
         self.assertFalse(any(h["regla"] == "I1" for h in reducido.saltos[-1].hallazgos))
         self._comprobar_bandas(salida, 165, 234)
+
+    def test_pdf_via_tiff_a_ico_conserva_las_tres_paginas_en_orden(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fuente, salida = self.base / "paginas.pdf", self.base / "paginas.ico"
+        _ejecutar(fx.motores["ghostscript"].binario, "-q", "-dBATCH", "-dNOPAUSE",
+                  "-dSAFER", "-sDEVICE=pdfwrite", f"-sOutputFile={fuente}", "-c",
+                  "<< /PageSize [144 72] >> setpagedevice " +
+                  " ".join(f"{color} setrgbcolor 0 0 144 72 rectfill showpage"
+                           for color in ("1 0 0", "0 1 0", "0 0 1")))
+        self.assertEqual(self.convertir(fx, fuente, salida), ["pdf", "tif", "ico"])
+        medidas = _ejecutar("magick", "identify", "-format", "%wx%h ", str(salida))
+        self.assertEqual(medidas.split(), [b"256x128"] * 3)
+        rgb = _ejecutar("magick", str(salida), "-depth", "8", "rgb:-")
+        esperado = b"".join(bytes.fromhex(c) * (256 * 128) for c in ("ff0000", "00ff00", "0000ff"))
+        self.assertTrue(rgb == esperado, "falta una página o se alteró su color u orden")
 
     def test_svg_via_png_conserva_posiciones_y_colores(self):
         fx = self.sistema(motores.ImageMagick)

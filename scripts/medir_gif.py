@@ -1,6 +1,6 @@
 """Mide las rutas de vídeo vía GIF con motores locales y muestra el JSON por stdout.
 
-python -X utf8 scripts/medir_gif.py [--origen mp4]
+python -X utf8 scripts/medir_gif.py [--origen mp4] [--comparar-cuadros]
 Requiere ffmpeg, ffprobe, magick y Ghostscript. El recuento de imágenes no
 acredita su fidelidad, el orden ni la duración visible de la animación.
 """
@@ -37,7 +37,40 @@ def video(ruta):
                 alto=pista["height"], segundos=pista.get("duration"))
 
 
-def imagenes(ruta, gs):
+def miniaturas(archivos, cantidad, recomponer):
+    """Una muestra RGB por cuadro de las fuentes sintéticas de este banco."""
+    opciones = ["-coalesce"] if recomponer else []
+    datos = ejecutar("magick", *map(str, archivos), *opciones, "-background", "white",
+                     "-alpha", "remove", "-alpha", "off", "-colorspace", "sRGB",
+                     "-resize", "32x18!", "-depth", "8", "rgb:-")
+    n = 32 * 18 * 3
+    if not cantidad or len(datos) != n * cantidad:
+        raise ValueError("el número de miniaturas no coincide con el recuento")
+    return [datos[i:i+n] for i in range(0, len(datos), n)]
+
+
+def comparar_cuadros(referencia, salida):
+    """Comparación de miniaturas, sin umbral de aceptación ni desempate arbitrario."""
+    if not referencia or not salida or not referencia[0]:
+        raise ValueError("faltan miniaturas")
+    n = len(referencia[0])
+    if any(len(f) != n for f in referencia + salida):
+        raise ValueError("miniaturas de distinto tamaño")
+    cercanos = []
+    errores = []
+    for i, cuadro in enumerate(salida):
+        distancias = [sum(abs(x - y) for x, y in zip(cuadro, ref)) for ref in referencia]
+        mejor = min(distancias)
+        cercanos.append([j + 1 for j, d in enumerate(distancias) if d == mejor])
+        if len(salida) == len(referencia):
+            errores.append(distancias[i])
+    return dict(cuadros_gif_mas_cercanos=cercanos,
+                empates=sum(len(js) > 1 for js in cercanos),
+                misma_posicion=sum(js == [i+1] for i, js in enumerate(cercanos)) if errores else None,
+                error_medio_rgb=round(sum(errores) / (n * len(errores)), 3) if errores else None)
+
+
+def imagenes(ruta, gs, referencia=None):
     datos = {"bytes": ruta.stat().st_size}
     with TemporaryDirectory() as tmp:
         archivos = [ruta]
@@ -52,6 +85,9 @@ def imagenes(ruta, gs):
         # Los rectángulos de una animación pueden ocupar solo parte del lienzo.
         tamaños, lienzos = zip(*(fila.split() for fila in bruto.decode("ascii").splitlines()))
         datos.update(imagenes=len(tamaños), dimensiones=Counter(tamaños), lienzos=Counter(lienzos))
+        if referencia is not None:
+            cuadros = miniaturas(archivos, len(tamaños), recomponer=ruta.suffix == ".webp")
+            datos["comparacion"] = comparar_cuadros(referencia, cuadros)
     if ruta.suffix == ".avif":
         datos["video"] = video(ruta)
     if ruta.suffix == ".ico":
@@ -67,14 +103,19 @@ def imagenes(ruta, gs):
 class Observador(FileX):
     """Contar el GIF real mientras sigue vivo el temporal de la conversión."""
 
+    comparar = False
+
     def _un_salto(self, *args, **kwargs):
         salto = super()._un_salto(*args, **kwargs)
         if salto.arista.destino == "gif" and salto.rc == 0:
             self.gif = video(salto.ruta)
+            if self.comparar:
+                self.referencia = miniaturas([salto.ruta], self.gif["cuadros"], recomponer=True)
         return salto
 
     def medir(self, fuente, salida):
         self.gif = None
+        self.referencia = None
         plan = self.planificar(str(fuente), str(salida))
         if not plan.hay or plan.camino.formatos != [fuente.suffix[1:], "gif", salida.suffix[1:]]:
             raise ValueError("el plan actual no usa la cadena prevista")
@@ -85,13 +126,15 @@ class Observador(FileX):
                              reglas=[h["regla"] for h in s.hallazgos], sobrantes=s.sobrantes)
                         for s in c.saltos])
         if c.ok:
-            fila["salida"] = imagenes(salida, self.motores["ghostscript"].binario)
+            fila["salida"] = imagenes(salida, self.motores["ghostscript"].binario, self.referencia)
         return fila
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--origen", choices=motores.FFmpeg._VIDEO, action="append")
+    parser.add_argument("--comparar-cuadros", action="store_true",
+                        help="comparar miniaturas RGB de cada imagen con las del GIF intermedio")
     args = parser.parse_args()
     filas = []
     with TemporaryDirectory() as tmp, patch.dict(os.environ, FILEX_CACHE_DIR=tmp,
@@ -104,6 +147,7 @@ def main():
             motor.aristas = motor._aristas()
         with patch.object(motores, "sondear_todos", return_value=nativos):
             fx = Observador()
+        fx.comparar = args.comparar_cuadros
         informe = dict(motores=[m.build for m in nativos], fuentes={}, rutas=filas)
         for ext in args.origen or motores.FFmpeg._VIDEO:
             fuente = Path(tmp) / f"fuente.{ext}"

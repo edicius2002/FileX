@@ -44,6 +44,20 @@ FUENTE_MOTOR_CONTENEDOR = os.path.join(RAIZ, "filex", "motor_contenedor.py")
 
 
 class MatrizDeRutas(unittest.TestCase):
+    def test_un_aviso_prevalece_sobre_un_parcial_en_cualquier_orden(self):
+        a = Arista("mobi", "epub", "doc_calibre")
+        b = Arista("epub", "docx", "doc_pandoc")
+        for primero, ultimo, esperado in (
+                ("ok_parcial", "aviso", "aviso"), ("aviso", "ok_parcial", "aviso"),
+                ("ok_parcial", "ok", "ok_parcial"), ("aviso", "fallo", "fallo"),
+                ("fallo", "aviso", "fallo"), ("ok", "ok", "ok")):
+            with self.subTest(primero=primero, ultimo=ultimo):
+                c = Conversion("a.mobi", "b.docx", ok=True,
+                               saltos=[Salto(a, veredicto=primero), Salto(b, veredicto=ultimo)])
+                self.assertEqual(c.veredicto, esperado)
+                c.ok = False
+                self.assertEqual(c.veredicto, "fallo")
+
     def test_el_informe_detecta_desvios_y_guarda_reglas_sin_texto(self):
         a = Arista("png", "ico", "imagemagick")
         fila = matriz_rutas.plan(Grafo([a]), "png", "ico")

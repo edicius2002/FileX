@@ -249,6 +249,10 @@ class ImageMagick(Motor):
         argv = [self.binario, "-limit", "thread", HILOS, entrada]
         decidido = {}
 
+        if d in ("ico", "pdf", "tif") and formatos.normaliza(os.path.splitext(entrada)[1]) == "gif":
+            # Las páginas e iconos son independientes. Un cuadro optimizado
+            # de un GIF puede contener solo las diferencias con el anterior.
+            argv.append("-coalesce")
         if d == "ico":
             # ICONDIR representa 256 con un cero. Acotar cada imagen antes de
             # escribirla evita que el directorio trunque el ancho o el alto.
@@ -257,9 +261,6 @@ class ImageMagick(Motor):
                 medida = pedido.get(eje, limite)
                 if type(medida) is not int or not 1 <= medida <= limite:
                     raise ValueError(f"ICO requiere {eje} entre 1 y {limite} píxeles")
-            if formatos.normaliza(os.path.splitext(entrada)[1]) == "gif":
-                # Un cuadro optimizado puede contener sólo el área que cambió.
-                argv.append("-coalesce")
             geo = f"{pedido.get('ancho', limite)}x{pedido.get('alto', limite)}"
             if "ancho" not in pedido and "alto" not in pedido:
                 geo += ">"  # Sin tamaño explícito, reducir sólo si no cabe.

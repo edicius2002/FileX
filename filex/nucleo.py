@@ -569,7 +569,9 @@ class Conversion:
         for s in self.saltos:
             if s.veredicto == "fallo":
                 return "fallo"
-            if s.veredicto in ("aviso", "ok_parcial") and peor == "ok":
+            # Un control incompleto en un salto no oculta una diferencia
+            # detectada en otro, independientemente del orden de los motores.
+            if s.veredicto == "aviso" or (s.veredicto == "ok_parcial" and peor == "ok"):
                 peor = s.veredicto
         return peor
 

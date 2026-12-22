@@ -127,6 +127,11 @@ class Camino:
             if epub_de_calibre and b.motor == "doc_pandoc" and (b.origen, b.destino) == ("md", "pptx"):
                 riesgos.append("Pandoc puede fallar al crear PPTX si Markdown referencia "
                                "imágenes del EPUB de Calibre que no se trasladaron")
+            # Un TIFF posterior al PNG ya no recupera las otras páginas.
+            if (a.motor == "ghostscript" and a.origen == "pdf" and a.destino in ("png", "jpg")
+                    and self.pasos[-1].arista.destino in ("ico", "bmp")):
+                riesgos.append("al pasar de PDF a una imagen intermedia de una sola página "
+                               "pueden perderse las páginas siguientes")
             if a.motor == "ffmpeg" and a.destino == "wav":
                 riesgos.append("FFmpeg limita el WAV intermedio a 16 bits")
             elif a.motor == "ffmpeg" and a.destino == "flac":
