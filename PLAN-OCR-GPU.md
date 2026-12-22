@@ -393,29 +393,41 @@ en la primera página de Moreno 026. Las cifras son sobre todo numeración
 editorial. Un único ejemplo de fecha no basta para estimar fiabilidad en
 facturas o formularios. Las lecturas vacías incluyen cadenas de espacios.
 
-**MEDIDO el 22/12/2026.** Con Pillow 13.0.0 se verificaron las mismas 18
+**Ronda 4, 22/12/2026.** Con Pillow 13.0.0 se verificaron las mismas 18
 huellas de PNG, JPEG, XML y referencia en ambos informes. Se comprobaron los
 proveedores CPU y las 36 lecturas, una por página y motor. El primer arranque
 de Tesseract en el entorno restringido no pudo acceder a Python 3.12 y no
 produjo lecturas. El lote se ejecutó con acceso al intérprete del entorno
 `.venv-ocr-tess`. Las pruebas coincidieron con otras cargas del equipo.
 
+**Ronda 5, 22/12/2026.** Se iniciaron dos pasadas independientes sobre los
+18 originales con cuatro hilos por motor. EasyOCR requirió acceso al Python
+3.12 de su entorno. El primer intento falló antes de leer páginas. PaddleOCR
+y EasyOCR completaron las 18 lecturas en CPU cada uno. Se verificaron las huellas de JPEG, XML,
+PNG y referencia contra la ronda 4. Las pasadas coincidieron con otras cargas,
+por lo que se comparan las lecturas sin clasificar los motores por velocidad.
+
 | Motor CPU | CER medio | CER mediano | WER medio | Ediciones en cifras (17) | Ediciones en palabras con diacríticos (659) | Fecha exacta | Vacías |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | RapidOCR Small + R6, ONNX Runtime 1.29.0 | 45,78 % | 65,66 % | 58,77 % | 20 | 421 | 1/1 | 0/18 |
 | Tesseract 5.5.0, spa+eng | 21,44 % | 3,11 % | 33,20 % | 86 | 241 | 1/1 | 0/18 |
+| PaddleOCR, PP-OCRv6 small, PaddlePaddle 3.3.1 | 46,75 % | 65,64 % | 60,19 % | 35 | 420 | 1/1 | 0/18 |
+| EasyOCR 1.7.2 | 70,50 % | 71,12 % | 91,74 % | 159 | 518 | 1/1 | 0/18 |
 
-| Subconjunto | Páginas | CER RapidOCR | WER RapidOCR | CER Tesseract | WER Tesseract |
-|---|---:|---:|---:|---:|---:|
-| Castellano | 14 | 40,78 % | 52,17 % | 19,86 % | 31,81 % |
-| Catalán | 4 | 63,30 % | 81,90 % | 26,97 % | 38,07 % |
+| Motor CPU | CER castellano (14) | WER castellano (14) | CER catalán (4) | WER catalán (4) |
+|---|---:|---:|---:|---:|
+| RapidOCR | 40,78 % | 52,17 % | 63,30 % | 81,90 % |
+| Tesseract | 19,86 % | 31,81 % | 26,97 % | 38,07 % |
+| PaddleOCR | 42,05 % | 53,93 % | 63,19 % | 82,09 % |
+| EasyOCR | 71,48 % | 93,15 % | 67,05 % | 86,80 % |
 
-En esta colección de impresos a dos columnas, Tesseract redujo el error
-medio de caracteres y palabras, aunque produjo más ediciones de cifras.
-El CER superó el 50 % en 12 páginas con RapidOCR y en 4 con Tesseract.
-La peor página de ambos fue `Moreno_292_1` (83,74 % y 101,46 %). Las
-inserciones pueden elevar la distancia por encima del tamaño de la referencia.
-El CER de `Moreno_078_2` fue 71,9 % y 1,5 %, respectivamente. Conviene revisar
+En esta colección de impresos a dos columnas, Tesseract tuvo el menor error
+medio de caracteres y palabras. RapidOCR tuvo menos ediciones de cifras.
+El CER superó el 50 % en 12 páginas con RapidOCR, 12 con PaddleOCR, 4 con
+Tesseract y 17 con EasyOCR. La peor página de los cuatro fue `Moreno_292_1`
+(83,74 %, 99,76 %, 101,46 % y 113,59 %, respectivamente). Las inserciones
+pueden elevar la distancia por encima del tamaño de la referencia.
+El CER de `Moreno_078_2` fue 71,9 % con RapidOCR y 1,5 % con Tesseract. Conviene revisar
 el orden de lectura en estas páginas. La distancia por sí sola no distingue
 entre líneas desordenadas y errores de reconocimiento. Esta muestra no
 justifica cambiar el motor predeterminado para todos los documentos.
@@ -439,11 +451,25 @@ Tesseract a 270° se concentra en `Varios_105_1` (55,65 % a 5,54 %) y
 `Moreno_292_1` (101,46 % a 74,76 %). Cuatro portadas no permiten elegir
 una rotación común para los documentos de entrada.
 
-**PENDIENTE.** Medir PaddleOCR y EasyOCR en este lote, y reservar otro
-conjunto con fechas, importes y códigos de inventario antes de evaluar el
-uso administrativo. La colección de pliegos no incluye páginas en blanco.
+**Control de página blanca.** La colección de pliegos carece de páginas en
+blanco. Se interrumpió la primera prueba auxiliar para liberar memoria.
+Tras los lotes principales, se pasó un PNG RGB blanco uniforme de 640 × 900
+píxeles por `filex.ocr._leer` en CPU, de un motor a la vez. Los cuatro
+devolvieron cero caracteres y el aviso «página sin texto reconocido».
+Estas cuatro lecturas sintéticas se excluyen de las métricas de FoNDUE.
+
+**PENDIENTE.** Medir los giros con PaddleOCR y EasyOCR. Se interrumpió el
+control de EasyOCR a 90° antes de obtener resultados completos. Reservar
+escaneos vacíos con ruido y documentos con fechas, importes y códigos de
+inventario para evaluar el uso administrativo.
 
 ### Reproducción
+
+El evaluador escribe el informe al final de cada pasada. Si falla una lectura,
+el JSON puede contener filas previas con `completo=false`. Para comparar un
+motor en los originales se exige `completo=true`, 18 documentos distintos en
+el orden previsto, una lectura por documento, proveedor CPU y las mismas
+huellas de JPEG, XML, PNG y referencia que en la ronda 4.
 
 Desde PowerShell, con los entornos OCR locales ya preparados, esta descarga
 opcional guarda solo los 18 JPEG y sus 18 XML en una carpeta temporal nueva
@@ -468,6 +494,10 @@ $py = ".\.venv-ocr\Scripts\python.exe"
 foreach ($giro in @(0,90,180,270)) {
     & $py -X utf8 scripts/evaluar_ocr_real.py $dir --giro $giro --motor rapidocr --motor tesseract
     if ($LASTEXITCODE) { throw "Evaluación incompleta con giro de $giro grados" }
+}
+foreach ($motor in @("paddleocr","easyocr")) {
+    & $py -X utf8 scripts/evaluar_ocr_real.py $dir --motor $motor --giro 0
+    if ($LASTEXITCODE) { throw "Evaluación incompleta de $motor" }
 }
 & $py -X utf8 -m unittest pruebas.test_ocr_real
 ```

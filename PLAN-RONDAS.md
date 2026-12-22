@@ -6,6 +6,112 @@ Este plan indica quién puede empezar, qué debe entregar y qué depende de ello
 
 ## Resultados de las rondas locales
 
+### Ronda 5 local · Integridad y portabilidad en `407ea94`
+
+**Verificación final.** En el primer pase de Windows, durante las cargas
+paralelas, dos conversiones HEVC excedieron el tiempo y se interrumpió una
+conexión local de la API. Las tres pasaron en la segunda ejecución, que
+incluyó además cuatro controles nuevos de libros. El resultado fue de 735
+pruebas, 724 aprobadas, 11 omitidas y ningún fallo. Cuatro omisiones
+correspondían a la detección de Docker. Al repetir las cuatro pruebas de
+cancelación con una caché nueva, todas pasaron. En conjunto, 728 aprobadas
+y siete omitidas. Se comprobó la instalación del paquete sin red.
+
+**OCR.** Se completaron las [72 lecturas de los cuatro motores en CPU](PLAN-OCR-GPU.md#c2--pliegos-históricos-de-fondue).
+En los 18 originales, Tesseract tuvo el menor error de caracteres (21,44 %).
+RapidOCR registró menos ediciones en las secuencias de cifras (20), seguido
+de PaddleOCR (35), Tesseract (86) y EasyOCR (159). La referencia solo tiene
+17 grupos de cifras. Hace falta un lote real de tablas e inventarios.
+La concurrencia de otras pruebas impide comparar rendimiento.
+
+**Certificación.** Se repitieron las 233 entradas en Windows y coincidieron
+con los 233 veredictos de la ronda 4. La nueva imagen documental se construyó
+con `docker build --no-cache --platform linux/amd64 -f docker/Dockerfile.c13
+-t filex-c13:r5-7f1b8da docker/`. Docker reutilizó la base por digest y
+volvió a ejecutar la instalación de paquetes. Se conservó `3def4d4b4071`.
+Con la imagen alternativa `ab4df0b2b395` y una caché vacía, `--importar` y
+`--completar` reutilizaron las 156 entradas nativas y repitieron las 77
+documentales. No cambió ningún veredicto. Se regeneraron los 41 sondeos
+documentales de la imagen alternativa fuera del paquete.
+
+**Motores nativos en Linux.** Se ejecutó FileX con Python 3.13.14 en un
+contenedor sin red, con una CPU, 512 MiB y el paquete de solo lectura. La
+imagen documental incluía ImageMagick 7.1.2-24 con AVIF de solo lectura y
+sin lector SVG. Hubo ocho errores de preparación de AVIF y tres rechazos de
+SVG. En otros siete casos se escribió un formato distinto bajo la extensión
+AVIF con retorno cero. La comprobación de firma G3 rechazó los siete.
+
+Se instalaron `libheif-plugin-aomenc`, `libmagickcore-7.q16-10-extra` y
+`librsvg2-bin` en una imagen aparte. Debian actualizó ImageMagick a
+7.1.2-36. La [receta](docker/Dockerfile.nativos) se repitió con
+`--build-arg BASE=filex-c13:r5-7f1b8da` y coincidieron los 156 resultados.
+
+| Entorno | Completas | Fallos | Errores de preparación | Omitidas |
+|---|---:|---:|---:|---:|
+| Linux, imagen documental | 137 | 10 | 8 | 1 |
+| Linux, con complementos | 155 | 0 | 0 | 1 |
+
+En ambas imágenes pasaron 85 entradas de FFmpeg y tres de Ghostscript.
+Se excluyó PDF → PDF. No se habilitó Docker dentro del contenedor. Esta
+medición y la prueba de los tres motores documentales desde Windows son
+instalaciones distintas. Falta la prueba conjunta en Linux nativo.
+
+El balance combinado de las 243 cadenas es de **156 completas, 60 parciales,
+27 con aviso y cero fallos**. Se repitieron los dos planes que cambiaron y
+las 19 salidas ICO. Para las demás cadenas se conservó la evidencia de la
+ronda 4. La matriz incluye la procedencia de los resultados.
+
+**Libros.** El [lector de control](scripts/verificar_libros.py) interpreta
+las muestras sin volver a invocar Calibre. En los cinco pares parciales
+coincidieron el título y la frase con el importe. En los tres pares con MOBI
+apareció además «Table of Contents Start». Las [pruebas](pruebas/test_libros_r5.py)
+distinguieron cinco importes y tres títulos alterados y rechazaron 24 daños
+estructurales. El lector solo cubre los archivos sintéticos sin cifrar de
+este ensayo. En MOBI 6 y KF8 admite UTF-8 y un registro PalmDOC de hasta
+4.096 bytes. El control KF8 admite hasta dos páginas con un fragmento por
+página. Las cinco aristas siguen parciales en el verificador general.
+
+**Texto en ODT.** Al comparar los 1.225 planes con la ronda 4 cambiaron
+solo AZW3 y MOBI → ODT. Se repitieron ambas rutas. Calibre creó el EPUB
+y el DOCX, y Pandoc produjo el ODT. En el texto extraído de los dos ODT
+apareció una sola vez la frase «FileX 2026Texto de prueba.» y desaparecieron
+el autor artificial y la fecha. El MOBI mantuvo el índice. Ambos casos
+pasaron de aviso D9 a parcial por la primera conversión. Los seis avisos D9
+restantes en cadenas corresponden a presentaciones.
+
+**Copia documental N40.** En una entrada de 3 MiB se sincronizó la escritura
+de otro hilo con el primer bloque de la copia privada. Antes del cambio,
+FileX llegaba al punto de invocar Docker en los tres casos. Tras el cambio,
+Windows y Ubuntu en WSL2 rechazaron los tres casos en cada entorno. Se probó
+la reescritura del mismo tamaño, el truncado y la ampliación. El ejecutor
+simulado no recibió ninguna petición, se conservó la salida anterior y se
+eliminaron los temporales. Con Pandoc real en Windows, un cambio posterior
+a la copia dejó intacto el texto original. Windows impidió sustituir la ruta
+abierta.
+
+En las entradas confinadas se limita la copia documental al tamaño inicial,
+se comprueban las fechas y se cotejan los bytes desde el descriptor ya abierto.
+Dos lecturas coincidentes no garantizan una instantánea atómica. Sigue pendiente
+Linux nativo. Véanse [las pruebas de concurrencia](pruebas/test_documentos_fiabilidad.py).
+
+**Iconos.** Se repitieron las 19 cadenas con aviso I1. Se decodificaron
+137 imágenes DIB32 de forma independiente. Los 5.240.320 píxeles RGBA
+coincidieron con la reducción de los intermedios mediante ImageMagick,
+en el mismo orden y con las dimensiones esperadas. Se cotejaron 121 cuadros
+de cinco GIF recompuestos, 11 páginas de nueve TIFF y cinco PNG. Todos eran
+opacos. Una prueba separada incluyó alfa 0, 128 y 255 con y sin reducción.
+El [cotejo de ICO](scripts/validar_ico.py) valida el último paso. Los avisos
+de reducción y pérdida de tiempos de animación siguen siendo pertinentes.
+
+**FFmpeg.** En el contenedor Linux de este mismo equipo, con Python 3.13.14
+y FFmpeg 8.1.1-4, pasaron las 85 conversiones directas por CPU y las seis
+pruebas de audio sin red. En Windows se comprobaron las decisiones de FFmpeg
+8.1.2. Con 776 MiB libres y 6.000 MiB de mínimo, FileX eligió `libx264`,
+`libx265` y `libsvtav1`. Se probó un nombre de codificador inexistente.
+Las respuestas de falta de memoria y error de controlador se simularon.
+Tras un error transitorio la siguiente petición puede volver a probar NVENC.
+Queda probar otro controlador y repetir en un segundo equipo físico.
+
 ### Ronda 4 local · Libros, presentaciones y páginas en `0bcd7ac`
 
 **MEDIDO el 22/12/2026** en Windows con los seis motores de referencia.
