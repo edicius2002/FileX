@@ -5,6 +5,15 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
 ## Sin publicar
 
+- Receta de prueba de los motores nativos en Linux con complementos de
+  lectura de SVG y escritura de AVIF para ImageMagick.
+- Las entradas documentales confinadas se cotejan con la copia privada
+  antes de iniciar Docker. Se rechazan cambios detectados durante la copia.
+- Para AZW3 y MOBI a ODT se prioriza conservar los recursos dentro de un
+  paquete y evitar títulos y autores duplicados al pasar por HTML.
+- La sonda NVENC distingue la falta de memoria y los errores de inicialización.
+  Un fallo transitorio permite volver a probar la GPU en el siguiente trabajo.
+
 - Conversión directa EPUB → PPTX con Pandoc y Lua. Se comprueban las imágenes
   internas del libro antes de escribir las diapositivas. El planificador
   evita rutas que pueden duplicar el título o el autor en el cuerpo.

@@ -233,11 +233,36 @@ coincidir los formatos. Solo la orden con `--escribir` reemplaza los cinco JSON
 de `filex/sondeo`. Revisa sus 173 entradas y conserva el informe fuera de Git.
 Al cambiar la imagen de Docker caducan los 41 sondeos documentales.
 
+### Probar los motores nativos en un contenedor Linux
+
+Con la imagen documental local `filex-c13` ya preparada, esta prueba crea
+otra imagen para comprobar ImageMagick, Ghostscript y FFmpeg en Linux.
+Desde la raíz del repositorio en PowerShell ejecuta las dos órdenes.
+
+```powershell
+docker build --platform linux/amd64 -f docker/Dockerfile.nativos -t filex-native:prueba docker/
+docker run --rm --network none --cpus 1 --memory 512m --mount "type=bind,source=$PWD/filex,target=/app/filex,readonly" -w /app -e FILEX_CACHE_DIR=/tmp/cache -e MAGICK_OCL_DEVICE=OFF -e HOME=/tmp --entrypoint python3 filex-native:prueba -B -X utf8 -m filex certificar --repetir --json
+```
+
+Para usar otra etiqueta local, añade `--build-arg BASE=filex-c13:etiqueta`
+al construir. La instalación de Debian puede actualizar ImageMagick junto
+con los complementos. Comprueba que `magick -list format` muestre escritura
+para AVIF y lectura para SVG. El contenedor no usa el socket de Docker y
+solo certifica los tres motores nativos. La prueba de los seis motores en
+un sistema Linux independiente sigue pendiente.
+
 ## 4. Elegir una ruta y convertir
 
 Al extraer audio de un vídeo, FileX selecciona la primera pista de audio en el orden
 del archivo. Si tienes varias pistas de idioma, comprueba su orden antes de convertir.
 La pista marcada como predeterminada puede ser otra.
+
+Si FFmpeg no puede iniciar NVENC, revisa `degradado_motivo` en la decisión
+del códec. FileX distingue la ausencia del codificador en la compilación,
+la falta de soporte de la tarjeta y los diagnósticos de memoria o del
+controlador. Si la sonda falla por memoria o al iniciar el controlador, se
+selecciona la alternativa de CPU y se puede reintentar NVENC en el próximo
+trabajo. La reserva de memoria de la GPU también puede activar la vía de CPU.
 
 El planificador da prioridad a conservar el texto y evitar pérdidas antes de
 comparar tiempos. Penaliza los pasos por WAV de 16 bits o FLAC cuando pueden
