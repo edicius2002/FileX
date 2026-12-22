@@ -1,111 +1,110 @@
 {
   "motor": "doc_libreoffice",
-  "build": "doc_libreoffice 29.4.3 · filex-c13@6d359bad483e",
-  "fecha": "2026-09-03",
-  "informe": "bench/rasteriza-declaradas.md",
+  "build": "doc_libreoffice 29.7.2 · filex-c13@3def4d4b4071",
+  "fecha": "2026-12-22",
+  "informe": "GUIA-DE-USO.md §3",
   "huella": {
     "motor": "ae44ff79d26ded79",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "fe41b4d52413299c"
+    "contrato": "4339b5080e20de9f"
   },
   "interprete": "3.11",
-  "nota_huella": "RESONDEADO (no resellado por algoritmo) el 2026-09-03 por worker14, carril rasteriza-declaradas: `bench/rasteriza-declaradas.md` convierte `_DECLARADAS` de `tuple` de pares en `dict` `{(o,d): rasteriza}` y hace que `_EnContenedor._aristas()` lea el valor. Hasta hoy toda arista nacida de `_DECLARADAS` salia con `rasteriza=False` mintiera o no, y `sondeo.aplicar()` conserva `rasteriza` de la arista que ya existe, asi que el valor falso sobrevivia al sondeo. Eso cambia el AST de la clase y de su base `_EnContenedor`, y CADUCA la huella `motor` (48e14e7a35210f60 -> ae44ff79d26ded79); `invocacion` y `contrato` no se tocaron y no cambiaron (comprobado antes de editar: los cinco ficheros del disco coincidian con el arbol). Las 16 aristas que este fichero aplica se REMIDIERON de verdad con `FileX.convertir()` real -contrato de cinco puntos y censo del punto 5 incluidos- via `bench/salidas-rasteriza-declaradas/_resondeo40.py`; 16 de 16 reprodujeron su veredicto anterior. ADEMAS entran al grafo `pptx>png` y `svg>png`, que llevaban desde el 2026-09-02 medidas `real` en este mismo fichero y FUERA del grafo porque `_DECLARADAS` no sabia declararlas `rasteriza=True` (comentario de worker7 en `motor_contenedor.py`). Las dos se remidieron y las dos siguen rasterizando: 0 caracteres recuperados y sin centinela.",
   "aristas": {
     "csv>pdf": {
       "estado": "real",
-      "ms": 4495.7,
-      "motivo": "20944 B, 119 caracteres, contrato ok",
-      "caso": "W11"
+      "ms": 1121.35,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "csv>xlsx": {
       "estado": "real",
-      "ms": 3804.2,
-      "motivo": "5790 B, 338 caracteres, contrato ok_parcial",
-      "caso": "W01"
+      "ms": 879.28,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "docx>rtf": {
       "estado": "real",
-      "ms": 3311.7,
-      "motivo": "8213 B, 8213 caracteres, contrato ok",
-      "caso": "W07"
+      "ms": 907.4,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "html>odt": {
       "estado": "real",
-      "ms": 3825.3,
-      "motivo": "8122 B, 1190 caracteres, contrato ok_parcial",
-      "caso": "W04"
+      "ms": 854.7,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "odt>html": {
       "estado": "real",
-      "ms": 3901.7,
-      "motivo": "2476 B, 895 caracteres, contrato ok",
-      "caso": "W06"
+      "ms": 1074.96,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "pptx>odp": {
       "estado": "real",
-      "ms": 5171.2,
-      "motivo": "32669 B, 2825 caracteres, contrato ok_parcial",
-      "caso": "W13"
+      "ms": 1141.44,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "pptx>pdf": {
       "estado": "real",
-      "ms": 4560.3,
-      "motivo": "24534 B, 456 caracteres, contrato ok",
-      "caso": "W12"
+      "ms": 1024.21,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "pptx>png": {
       "estado": "real",
-      "ms": 3222.7,
-      "motivo": "50462 B, 0 caracteres, contrato ok; RASTERIZA: sin centinela y 0 caracteres, es el precio del destino, no un fallo",
-      "caso": "W15"
+      "ms": 1016.28,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "rtf>docx": {
       "estado": "real",
-      "ms": 2938.4,
-      "motivo": "5293 B, 542 caracteres, contrato ok_parcial",
-      "caso": "W03"
+      "ms": 886.65,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "rtf>odt": {
       "estado": "real",
-      "ms": 2834.1,
-      "motivo": "14173 B, 1767 caracteres, contrato ok_parcial",
-      "caso": "W02"
+      "ms": 995.14,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "svg>pdf": {
       "estado": "real",
-      "ms": 2435.0,
-      "motivo": "12500 B, 44 caracteres, contrato ok",
-      "caso": "W14"
+      "ms": 803.01,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "svg>png": {
       "estado": "real",
-      "ms": 5297.0,
-      "motivo": "9081 B, 0 caracteres, contrato ok; RASTERIZA: sin centinela y 0 caracteres, es el precio del destino, no un fallo",
-      "caso": "W16"
+      "ms": 789.36,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "txt>odt": {
       "estado": "real",
-      "ms": 3148.3,
-      "motivo": "12117 B, 1104 caracteres, contrato ok_parcial",
-      "caso": "W05"
+      "ms": 1035.15,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "xlsx>csv": {
       "estado": "real",
-      "ms": 3574.9,
-      "motivo": "109 B, 108 caracteres, contrato ok",
-      "caso": "W09"
+      "ms": 872.93,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "xlsx>html": {
       "estado": "real",
-      "ms": 3405.2,
-      "motivo": "2902 B, 464 caracteres, contrato ok",
-      "caso": "W10"
+      "ms": 876.33,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "xlsx>pdf": {
       "estado": "real",
-      "ms": 7410.1,
-      "motivo": "27403 B, 119 caracteres, contrato ok",
-      "caso": "W08"
+      "ms": 915.22,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     }
   }
 }

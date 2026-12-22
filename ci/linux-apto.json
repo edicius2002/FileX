@@ -7,6 +7,7 @@
   "tope_por_modulo_s": 90,
   "aptos": [
     "test_a7_ciego",
+    "test_avi",
     "test_banco_ocr",
     "test_bitrate_y_lock",
     "test_cancelacion",
@@ -16,6 +17,7 @@
     "test_certificacion",
     "test_contrato_v",
     "test_datos_csv",
+    "test_documentos_fiabilidad",
     "test_firmas_cierre",
     "test_gpu_lock",
     "test_grafo_rasteriza",
@@ -29,9 +31,13 @@
     "test_ocr",
     "test_ocr_comparador",
     "test_ocr_motores",
+    "test_pdf_comprimido",
     "test_perfiles",
+    "test_renovar_sondeos",
+    "test_rutas_contenido",
     "test_rutas_portables",
     "test_sondeo",
+    "test_verificacion_cobertura",
     "test_watcher_n"
   ],
   "historico": {
@@ -72,5 +78,5 @@
       "test_hito4": "1 fallo de 31 corridas (18 saltadas) -- PENDIENTE de traza, motivo no verificado. Se declara asi en vez de inventarlo: un recuento no es una causa (trampa 25). El modulo cambio en esta misma ronda al fusionar `filex-suelo-y-mcp`, asi que la traza hay que sacarla de una ejecucion posterior a esa fusion, no de una anterior."
     }
   },
-  "alcance_actual": "Lista de los 27 modulos que deben ejecutarse en CI. Los recuentos, diagnosticos y exclusiones de septiembre son historicos. Consultar el flujo de la revision para ver que se ejecuto."
+  "alcance_actual": "Lista de los 33 modulos que deben ejecutarse en CI. Los recuentos, diagnosticos y exclusiones de septiembre son historicos. Consultar el flujo de la revision para ver que se ejecuto."
 }

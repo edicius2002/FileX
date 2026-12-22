@@ -349,7 +349,8 @@ def _firma_zip(ruta: str, cab: bytes) -> str:
         if "mimetype" in nombres:
             try:
                 with zipfile.ZipFile(ruta) as z:
-                    m = z.read("mimetype")[:80]
+                    with z.open("mimetype") as f:
+                        m = f.read(80)
                 for mm, nombre in MIME_ZIP.items():
                     if m.startswith(mm):
                         return nombre
@@ -951,6 +952,115 @@ def _webp(fh) -> dict:
     return d
 
 
+def _rle8(datos, ancho, alto):
+    """Valida recorridos RLE8 sin reservar un lienzo del tamaño declarado."""
+    x = y = pos = pintados = 0
+    while pos + 2 <= len(datos):
+        cantidad, valor = datos[pos:pos + 2]
+        pos += 2
+        if cantidad:
+            x += cantidad
+            pintados += cantidad
+        elif valor == 0:
+            x, y = 0, y + 1
+            if y > alto:
+                break
+            continue
+        elif valor == 1:
+            if pintados:
+                return
+            break
+        elif valor == 2:
+            x += datos[pos]
+            y += datos[pos + 1]
+            pos += 2
+        else:
+            pos += valor + (valor & 1)
+            x += valor
+            pintados += valor
+        if x > ancho or y >= alto:
+            break
+    raise ValueError("recorrido BMP RLE8 fuera de los límites o sin fin")
+
+
+def _dib(fh, ico=False):
+    """BMP Windows o un único icono DIB. Las demás variantes siguen parciales."""
+    tam = fh.seek(0, io.SEEK_END)
+    fh.seek(0)
+    if ico:
+        reservado, tipo, cantidad = struct.unpack("<HHH", fh.read(6))
+        if reservado or tipo != 1 or not cantidad:
+            raise ValueError("directorio ICO inválido")
+        if cantidad != 1:
+            raise _SinCobertura
+        w, h, _, _, planos, bits, largo, inicio = struct.unpack("<4BHHII", fh.read(16))
+        if inicio < 22 or inicio + largo > tam:
+            raise ValueError("ICONDIR apunta fuera del fichero")
+        tam = inicio + largo
+    else:
+        declarado, offset = struct.unpack("<2xI4xI", fh.read(14))
+        if declarado > tam or offset >= tam or declarado < offset:
+            raise ValueError("tamaño o inicio de píxeles BMP incoherentes")
+        inicio, tam = 14, declarado
+    fh.seek(inicio)
+    cab = fh.read(124)
+    n = _u32(cab, 0, be=False)
+    if n not in (40, 108, 124):
+        raise _SinCobertura
+    an, al, planos_dib, bpp, comp, imagen, ppm, _, colores = struct.unpack_from("<iiHHIIiiI", cab, 4)
+    if an <= 0 or not al or planos_dib != 1 or inicio + n > tam:
+        raise ValueError("geometría DIB inválida")
+    if ico:
+        if ((an, al) != (w or 256, 2 * (h or 256))
+                or planos not in (0, 1) or bits not in (0, bpp)):
+            raise ValueError("dimensiones, planos o profundidad ICO y DIB contradictorios")
+        al //= 2
+    if bpp not in (1, 4, 8, 24, 32) or comp not in (0, 1, 3):
+        raise _SinCobertura
+    if comp == 3 and (n < 108 or bpp != 32 or
+                      struct.unpack_from("<III", cab, 40) != (0xff0000, 0xff00, 0xff)
+                      or _u32(cab, 52, be=False) not in (0, 0xff000000)):
+        raise _SinCobertura
+    if comp == 1 and (ico or bpp != 8 or al < 0):
+        raise ValueError("RLE8 incompatible con esta imagen")
+    al = abs(al)
+    if bpp <= 8:
+        colores = colores or 1 << bpp
+        if colores > 1 << bpp:
+            raise ValueError("paleta DIB demasiado grande")
+    minimo = inicio + n + 4 * colores
+    if ico:
+        offset = minimo
+    pixeles = ((an * bpp + 31) // 32) * 4 * al
+    mascara = ((an + 31) // 32) * 4 * al if ico else 0
+    if offset < minimo or offset + (imagen if comp == 1 else pixeles + mascara) > tam:
+        raise ValueError("datos DIB truncados o solapados")
+    if comp == 1:
+        if imagen > 4 << 20:
+            raise _SinCobertura
+        fh.seek(offset)
+        _rle8(fh.read(imagen), an, al)
+    elif not ico and imagen not in (0, pixeles):
+        raise ValueError("tamaño de píxeles BMP incorrecto")
+    alfa = ico or (comp == 3 and _u32(cab, 52, be=False) == 0xff000000)
+    d = dict(categoria="imagen", formato="ico" if ico else "bmp", ancho=an, alto=al,
+             profundidad_bits=8, tiene_alfa=alfa, n_imagenes=1)
+    if ppm > 0 and not ico:
+        d["ppp"] = round(ppm * 0.0254)
+    if ico:
+        # ICONDIR limita cada dimensión a 256. Los bits de relleno no son alfa.
+        fh.seek(offset)
+        canal = fh.read(pixeles)[3::4] if bpp == 32 else b""
+        fh.seek(offset + pixeles)
+        ancho_fila = mascara // al
+        transparente = any(
+            int.from_bytes(fh.read(ancho_fila), "big") >> (8 * ancho_fila - an)
+            for _ in range(al))
+        d["alfa_min"] = 0.0 if transparente else (min(canal) / 255 if any(canal) else 1.0)
+        d["alfa_no_trivial"] = d["alfa_min"] < 1.0
+    return d
+
+
 def _gif(fh) -> dict:
     fh.seek(6)
     c = fh.read(7)
@@ -960,6 +1070,7 @@ def _gif(fh) -> dict:
     d["colores_paleta"] = 2 ** ((c[4] & 0x07) + 1) if c[4] & 0x80 else 0
     # contar fotogramas es caro: se recorren los bloques
     n = 0
+    opaco = True
     if c[4] & 0x80:
         fh.seek(3 * d["colores_paleta"], io.SEEK_CUR)
     while True:
@@ -971,21 +1082,39 @@ def _gif(fh) -> dict:
             desc = fh.read(9)
             if len(desc) < 9:
                 break
+            opaco &= struct.unpack_from("<4H", desc) == (0, 0, d["ancho"], d["alto"])
             if desc[8] & 0x80:
                 fh.seek(3 * 2 ** ((desc[8] & 0x07) + 1), io.SEEK_CUR)
-            fh.seek(1, io.SEEK_CUR)  # LZW min code size
+            codigo = fh.read(1)
+            opaco &= bool(codigo and 2 <= codigo[0] <= 8)
+            datos = False
             while True:
                 s = fh.read(1)
                 if not s or s == b"\x00":
                     break
+                datos = True
                 fh.seek(s[0], io.SEEK_CUR)
+            opaco &= datos
         elif b == b"!":
-            fh.seek(1, io.SEEK_CUR)
+            etiqueta = fh.read(1)
+            if etiqueta == b"\xf9":
+                control = fh.read(6)
+                if len(control) != 6 or control[0] != 4 or control[-1] != 0:
+                    break
+                opaco &= not (control[1] & 1)
+                continue
             while True:
                 s = fh.read(1)
                 if not s or s == b"\x00":
                     break
                 fh.seek(s[0], io.SEEK_CUR)
+        else:
+            break
+    # Un fotograma completo sin índice transparente no requiere decodificar LZW.
+    # No se extrapola a animaciones, subrectángulos ni controles truncados.
+    if n == 1 and opaco and b == b";":
+        d["alfa_no_trivial"] = False
+        d["tiene_alfa"] = False
     d["n_imagenes"] = n
     return d
 
@@ -1470,11 +1599,189 @@ def _mp3(fh, ruta) -> dict:
 
 # ---- PDF ------------------------------------------------------------------
 
+def _pdf_paginas_objstm(datos: bytes) -> int | None:
+    """Cuenta hojas de un árbol PDF simple, como el de Pandoc con XeLaTeX.
+
+    Perfil deliberadamente acotado: una revisión, objetos de generación 0,
+    diccionarios de página en ObjStm y tabla XRef completa. No interpreta
+    contenidos, texto ni fuentes. None mantiene el aviso P1.
+    """
+    import re
+    import zlib
+
+    if len(datos) > 8 * 1024 * 1024:
+        return None
+    max_objetos = 4096
+    presupuesto = 2 * 1024 * 1024
+    tokens = 100_000
+    blanco = re.compile(rb"[ \t\r\n]*")
+    nombre = re.compile(rb"/[^#\x00\t\r\n\f ()<>\[\]{}/%]+")
+    ref = re.compile(rb"(\d{1,6})[ \r\n\t]+0[ \r\n\t]+R")
+    atomo = re.compile(rb"-?\d{1,16}(?:\.\d{1,16})?|null|true|false|<[0-9a-fA-F]*>")
+    cabecera = re.compile(rb"(\d{1,6}) 0 obj\s*")
+    inicio = re.compile(rb"stream\r?\n")
+    cierre = re.compile(rb"\r?\nendstream\s+endobj\s+")
+    indice = {0: (0, 0, 65535)}
+    objetos = {}
+
+    def exigir(condicion):
+        if not condicion:
+            raise ValueError
+
+    def leer(buf, pos, nivel=0):
+        """Un valor completo. Las cadenas literales nunca actúan como claves."""
+        nonlocal tokens
+        tokens -= 1
+        exigir(nivel < 24 and tokens >= 0)
+        pos = blanco.match(buf, pos).end()
+        if buf.startswith(b"<<", pos):
+            dic = {}
+            pos += 2
+            while True:
+                pos = blanco.match(buf, pos).end()
+                if buf.startswith(b">>", pos):
+                    return dic, pos + 2
+                clave = nombre.match(buf, pos)
+                exigir(clave and clave.group() not in dic)
+                dic[clave.group()], pos = leer(buf, clave.end(), nivel + 1)
+        if buf.startswith(b"[", pos):
+            lista = []
+            pos += 1
+            while True:
+                pos = blanco.match(buf, pos).end()
+                if buf.startswith(b"]", pos):
+                    return lista, pos + 1
+                valor, pos = leer(buf, pos, nivel + 1)
+                lista.append(valor)
+        if buf.startswith(b"(", pos):
+            pos += 1
+            anidados = 1
+            while anidados:
+                c = buf[pos]
+                pos += 1
+                if c == 92:  # escape
+                    pos += 1
+                elif c == 40:
+                    anidados += 1
+                elif c == 41:
+                    anidados -= 1
+            return None, pos
+        m = nombre.match(buf, pos) or ref.match(buf, pos) or atomo.match(buf, pos)
+        exigir(m and (m.end() == len(buf) or buf[m.end()] in b" \r\n\t/()<>[]"))
+        if m.re is nombre:
+            return m.group(), m.end()
+        if m.re is ref:
+            return (int(m[1]),), m.end()
+        return (int(m.group()) if m.group().isdigit() else None), m.end()
+
+    def registrar(numero, fila):
+        exigir(0 < numero < max_objetos and numero not in indice)
+        indice[numero] = fila
+
+    def miembros(dic, bloque, numero):
+        exigir(dic.keys() == {b"/Type", b"/N", b"/First", b"/Filter", b"/Length"})
+        n, primero = dic[b"/N"], dic[b"/First"]
+        exigir(0 < n <= max_objetos - len(indice) and 0 < primero < len(bloque))
+        exigir(primero <= 24 * n and bloque[primero - 1] in b" \t\r\n")
+        pares = bloque[:primero].split()
+        exigir(len(pares) == 2 * n and all(x.isdigit() and len(x) <= 8 for x in pares))
+        offsets = [primero + int(i) for i in pares[1::2]] + [len(bloque)]
+        exigir(offsets[0] == primero)
+        for i, clave in enumerate(pares[::2]):
+            num = int(clave)
+            registrar(num, (2, numero, i))
+            exigir(offsets[i] < offsets[i + 1] <= len(bloque))
+            buf = bloque[offsets[i]:offsets[i + 1]]
+            valor, fin = leer(buf, 0)
+            exigir(blanco.fullmatch(buf, fin))
+            objetos[(num,)] = valor
+
+    def tabla(dic, bloque):
+        exigir(dic.keys() <= {b"/Type", b"/Length", b"/Filter", b"/Size", b"/Root",
+                              b"/Info", b"/ID", b"/Index", b"/W"})
+        n, anchos = dic[b"/Size"], dic[b"/W"]
+        exigir(n == len(indice) and dic.get(b"/Index", [0, n]) == [0, n])
+        exigir(len(anchos) == 3 and all(1 <= a <= 4 for a in anchos))
+        exigir(len(bloque) == n * sum(anchos))
+        pos = 0
+        for numero in range(n):
+            for ancho, esperado in zip(anchos, indice[numero]):
+                exigir(int.from_bytes(bloque[pos:pos + ancho], "big") == esperado)
+                pos += ancho
+
+    vistos = set()
+
+    def contar(clave, padre=None, nivel=0):
+        exigir(nivel < 24 and clave not in vistos)
+        vistos.add(clave)
+        nodo = objetos[clave]
+        exigir(isinstance(nodo, dict))
+        exigir(b"/Parent" not in nodo if padre is None else nodo[b"/Parent"] == padre)
+        if nodo[b"/Type"] == b"/Page":
+            exigir(padre is not None and b"/Kids" not in nodo and b"/Count" not in nodo)
+            return 1
+        hijos = nodo[b"/Kids"]
+        exigir(nodo[b"/Type"] == b"/Pages" and isinstance(hijos, list) and hijos)
+        total = sum(contar(h, clave, nivel + 1) for h in hijos)
+        exigir(total == nodo[b"/Count"])
+        return total
+
+    try:
+        cab = re.match(rb"%PDF-1\.[567]\r?\n(?:%[^\r\n]*\r?\n)?", datos)
+        exigir(cab)
+        pos = cab.end()
+        while True:
+            # Solo flujos físicos con longitud directa. Se salta la carga por
+            # su tamaño, sin buscar marcadores dentro de bytes arbitrarios.
+            obj = cabecera.match(datos, pos)
+            exigir(obj)
+            numero = int(obj[1])
+            registrar(numero, (1, pos, 0))
+            dic, fin = leer(datos, obj.end())
+            exigir(isinstance(dic, dict))
+            ini = inicio.match(datos, blanco.match(datos, fin).end())
+            exigir(ini)
+            fin = ini.end() + dic[b"/Length"]
+            exigir(ini.end() < fin <= len(datos))
+            final = cierre.match(datos, fin)
+            exigir(final)
+            tipo = dic.get(b"/Type")
+            if tipo in (b"/ObjStm", b"/XRef"):
+                exigir(dic[b"/Filter"] == b"/FlateDecode")
+                dec = zlib.decompressobj()
+                bloque = dec.decompress(datos[ini.end():fin], presupuesto + 1)
+                presupuesto -= len(bloque)
+                exigir(presupuesto >= 0 and dec.eof and not dec.unused_data)
+                if tipo == b"/XRef":
+                    cola = re.fullmatch(rb"startxref\s+(\d{1,8})\s+%%EOF\s*", datos[final.end():])
+                    exigir(cola and int(cola[1]) == pos)
+                    tabla(dic, bloque)
+                    raiz = dic[b"/Root"]
+                    break
+                miembros(dic, bloque, numero)
+            else:
+                exigir(tipo not in (b"/Catalog", b"/Pages", b"/Page"))
+            pos = final.end()
+
+        catalogo = objetos[raiz]
+        exigir(isinstance(catalogo, dict) and catalogo[b"/Type"] == b"/Catalog")
+        n = contar(catalogo[b"/Pages"])
+        for clave, valor in objetos.items():
+            if isinstance(valor, dict):
+                if valor.get(b"/Type") in (b"/Pages", b"/Page"):
+                    exigir(clave in vistos)
+                if valor.get(b"/Type") == b"/Catalog":
+                    exigir(clave == raiz)
+        return n
+    except (ValueError, TypeError, KeyError, IndexError, zlib.error):
+        return None
+
+
 def _pdf(fh, ruta) -> dict:
     """Cuenta paginas y lee el MediaBox sin Ghostscript.
 
-    No descomprime flujos: cuenta objetos '/Type /Page'. Si el PDF usa
-    flujos de objetos comprimidos (xref stream), cae a '/Count'.
+    Cuenta objetos '/Type /Page' visibles. Para páginas en ObjStm intenta
+    validar el árbol comprimido antes de aceptar una cifra.
     """
     datos = fh.read()
     d = {"formato": "pdf", "categoria": "pdf"}
@@ -1490,7 +1797,10 @@ def _pdf(fh, ruta) -> dict:
         if datos[j:j + 5] == b"/Page" and datos[j + 5:j + 6] not in (b"s",):
             n += 1
         i += 5
-    if n == 0:
+    if n == 0 and b"/ObjStm" in datos:
+        n = _pdf_paginas_objstm(datos) or 0
+        d["paginas_por_flujo_comprimido"] = True
+    elif n == 0:
         k = datos.rfind(b"/Count")
         if k >= 0:
             try:
@@ -3102,8 +3412,15 @@ def alfa_minimo(ruta: str, firma: str | None = None, exacto: bool = False) -> di
             r = _alfa_min_png(ruta, exacto)
         elif firma == "webp":
             r = _alfa_min_webp(ruta, exacto)
-        elif firma in ("jpeg", "bmp"):
-            # JPEG/BMP-24 no tienen canal alfa: opaco por definicion del formato.
+        elif firma in ("bmp", "ico"):
+            d = sondear_en_proceso(ruta)
+            conocido = d.get("tiene_alfa") is False or "alfa_no_trivial" in d
+            r = dict(formato=firma, evaluable=conocido, exacto=conocido,
+                     tiene_alfa=d.get("tiene_alfa"),
+                     alfa_min=d.get("alfa_min", 1.0) if conocido else None,
+                     primer_transparente=None, via="máscara DIB")
+        elif firma == "jpeg":
+            # JPEG es opaco por definición.
             r = {"formato": firma, "evaluable": True, "exacto": True,
                  "tiene_alfa": False, "alfa_min": 1.0, "via": "el formato no "
                  "admite alfa", "primer_transparente": None}
@@ -3132,7 +3449,472 @@ def alfa_minimo(ruta: str, firma: str | None = None, exacto: bool = False) -> di
     return r
 
 
+# ---- Documentos ZIP. Solo se leen partes vinculadas, nunca se extraen. ----
+
+_PAQUETES = {"docx", "xlsx", "pptx", "odt", "odp", "epub"}
+
+
+class _SinCobertura(Exception):
+    """Una variante o un coste fuera del alcance de la sonda."""
+
+
+def _texto_paquete(ruta, formato, metadatos=None):
+    import posixpath
+    import zipfile
+    from urllib.parse import unquote
+    from xml.etree import ElementTree as ET
+
+    restante = 16 << 20
+
+    def leer(nombre):
+        nonlocal restante
+        info = z.getinfo(nombre)
+        if (info.flag_bits & 1 or info.compress_type not in (0, 8)
+                or info.file_size > min(4 << 20, restante)):
+            raise _SinCobertura
+        restante -= info.file_size
+        return z.read(info)  # Comprueba CRC de cada parte inspeccionada.
+
+    def xml(nombre, raiz):
+        datos = leer(nombre)
+        if b"\x00" in datos or b"<!ENTITY" in datos:
+            raise _SinCobertura
+        arbol = ET.fromstring(datos)
+        if arbol.tag != raiz:
+            if arbol.tag.rsplit("}", 1)[-1] == raiz.rsplit("}", 1)[-1]:
+                raise _SinCobertura  # Otra versión del espacio de nombres.
+            raise ValueError("raíz documental incorrecta")
+        return arbol
+
+    def vinculo(origen, destino):
+        if not destino or ":" in destino or "\\" in destino:
+            raise _SinCobertura
+        nombre = posixpath.normpath(posixpath.join(posixpath.dirname(origen), unquote(destino)))
+        return nombre.lstrip("/")
+
+    def obligatorio(nodo):
+        if nodo is None:
+            raise ValueError("falta una parte obligatoria del documento")
+        return nodo
+
+    def relaciones(nombre, tipo):
+        ns = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+        raiz = xml(nombre, ns + "Relationships")
+        return {r.attrib["Id"]: r.attrib["Target"] for r in raiz.findall(ns + "Relationship")
+                if r.get("Type") == rel + "/" + tipo and r.get("TargetMode") != "External"}
+
+    def textos(arbol, etiqueta):
+        return "".join(n.text or "" for n in arbol.iter(etiqueta))
+
+    try:
+        with zipfile.ZipFile(ruta) as z:
+            nombres = z.namelist()
+            if len(nombres) > 8192:
+                raise _SinCobertura
+            if len(set(nombres)) != len(nombres):
+                raise ValueError("partes duplicadas")
+            if formato in {"odt", "odp", "epub"} and MIME_ZIP.get(leer("mimetype")) != formato:
+                raise ValueError("tipo MIME incoherente")
+            if formato in {"odt", "odp"}:
+                office = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
+                texto = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+                manifest = "{urn:oasis:names:tc:opendocument:xmlns:manifest:1.0}"
+                indice = xml("META-INF/manifest.xml", manifest + "manifest")
+                if not any(f.get(manifest + "full-path") == "content.xml"
+                           for f in indice.findall(manifest + "file-entry")):
+                    raise ValueError("el manifiesto no declara content.xml")
+                if indice.find(".//" + manifest + "encryption-data") is not None:
+                    raise _SinCobertura
+                raiz = xml("content.xml", office + "document-content")
+                tipo = "text" if formato == "odt" else "presentation"
+                cuerpo = obligatorio(raiz.find(office + "body/" + office + tipo))
+                if (metadatos is not None and len(cuerpo) and cuerpo[0].tag == texto + "p"
+                        and cuerpo[0].get(texto + "style-name") == "Title"):
+                    metadatos["titulo"] = "".join(cuerpo[0].itertext())
+                return "".join("".join(n.itertext()) for n in cuerpo.iter()
+                               if n.tag in {texto + "p", texto + "h"})
+            if formato == "epub":
+                ocf = "{urn:oasis:names:tc:opendocument:xmlns:container}"
+                opf = "{http://www.idpf.org/2007/opf}"
+                html = "{http://www.w3.org/1999/xhtml}"
+                cont = xml("META-INF/container.xml", ocf + "container")
+                parte = obligatorio(cont.find(ocf + "rootfiles/" + ocf + "rootfile"))
+                nombre = parte.attrib["full-path"]
+                libro = xml(nombre, opf + "package")
+                if metadatos is not None:
+                    fechas = libro.findall(opf + "metadata/{http://purl.org/dc/elements/1.1/}date")
+                    if len(fechas) == 1:
+                        metadatos["fecha"] = fechas[0].text
+                recursos = {i.attrib["id"]: i for i in libro.findall(opf + "manifest/" + opf + "item")}
+                orden = libro.findall(opf + "spine/" + opf + "itemref")
+                if not orden:
+                    raise ValueError("libro sin orden de lectura")
+                partes = []
+                for ref in orden:
+                    item = recursos[ref.attrib["idref"]]
+                    if item.get("media-type") != "application/xhtml+xml":
+                        raise _SinCobertura
+                    cap = xml(vinculo(nombre, item.attrib["href"]), html + "html")
+                    cuerpo = obligatorio(cap.find(html + "body"))
+                    if metadatos is not None and not partes:
+                        titulo = cuerpo.find(html + "section/" + html + "h1[@class='title']")
+                        if titulo is not None:
+                            metadatos["titulo"] = "".join(titulo.itertext())
+                    partes.extend(cuerpo.itertext())
+                return "".join(partes)
+
+            rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            ns = "{http://schemas.openxmlformats.org/"
+            ct = ns + "package/2006/content-types}"
+            tipos = xml("[Content_Types].xml", ct + "Types")
+            destinos = list(relaciones("_rels/.rels", "officeDocument").values())
+            if len(destinos) != 1:
+                raise ValueError("se requiere exactamente un documento principal")
+            principal = vinculo("", destinos[0])
+            familia, raiz = {"docx": ("wordprocessingml", "document"),
+                             "xlsx": ("spreadsheetml", "workbook"),
+                             "pptx": ("presentationml", "presentation")}[formato]
+            mime = "application/vnd.openxmlformats-officedocument." + familia + "." + raiz + ".main+xml"
+            if formato == "xlsx":
+                mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+            if not any(t.get("PartName") == "/" + principal and t.get("ContentType") == mime
+                       for t in tipos.findall(ct + "Override")):
+                raise _SinCobertura
+            ns_doc = ns + familia + "/2006/main}"
+            doc = xml(principal, ns_doc + raiz)
+            if formato == "docx":
+                cuerpo = obligatorio(doc.find(ns_doc + "body"))
+                if metadatos is not None and len(cuerpo) and cuerpo[0].tag == ns_doc + "p":
+                    estilo = cuerpo[0].find(ns_doc + "pPr/" + ns_doc + "pStyle")
+                    if estilo is not None:
+                        campo = {"Date": "fecha", "Title": "titulo"}.get(estilo.get(ns_doc + "val"))
+                        if campo:
+                            metadatos[campo] = textos(cuerpo[0], ns_doc + "t")
+                return textos(cuerpo, ns_doc + "t")
+            carpeta, fichero = posixpath.split(principal)
+            enlaces = posixpath.join(carpeta, "_rels", fichero + ".rels")
+            es_hoja = formato == "xlsx"
+            refs = relaciones(enlaces, "worksheet" if es_hoja else "slide")
+            etiquetas = ("sheets", "sheet") if es_hoja else ("sldIdLst", "sldId")
+            partes = doc.findall(ns_doc + etiquetas[0] + "/" + ns_doc + etiquetas[1])
+            if not partes:
+                raise _SinCobertura
+            if es_hoja and len(partes) != 1:
+                raise _SinCobertura
+            cadenas = None
+            contenido = []
+            for parte in partes:
+                destino = vinculo(principal, refs[parte.attrib["{" + rel + "}id"]])
+                if not es_hoja:
+                    diapo = xml(destino, ns_doc + "sld")
+                    contenido.append(textos(obligatorio(diapo.find(ns_doc + "cSld")),
+                                            ns + "drawingml/2006/main}t"))
+                    continue
+                hoja = xml(destino, ns_doc + "worksheet")
+                tabla = obligatorio(hoja.find(ns_doc + "sheetData"))
+                for i, fila in enumerate(tabla.findall(ns_doc + "row"), 1):
+                    valores = []
+                    for j, celda in enumerate(fila.findall(ns_doc + "c")):
+                        # Una cuadrícula continua y simple. No adivinar posiciones
+                        # en hojas dispersas, combinadas o con fórmulas.
+                        if (j >= 26 or celda.get("r") != chr(65 + j) + str(i)
+                                or celda.find(ns_doc + "f") is not None):
+                            raise _SinCobertura
+                        valor = celda.findtext(ns_doc + "v", "")
+                        if celda.get("t") == "s":
+                            if cadenas is None:
+                                sst = next(iter(relaciones(enlaces, "sharedStrings").values()))
+                                lista = xml(vinculo(principal, sst), ns_doc + "sst")
+                                cadenas = [textos(s, ns_doc + "t") for s in lista.findall(ns_doc + "si")]
+                            if not valor.isdecimal():
+                                raise ValueError("índice de cadena incorrecto")
+                            valor = cadenas[int(valor)]
+                        elif celda.get("t") == "inlineStr":
+                            valor = textos(celda, ns_doc + "t")
+                        restante -= len(valor)
+                        if restante < 0:
+                            raise _SinCobertura
+                        valores.append(valor)
+                    contenido.append(valores)
+                return contenido
+            return "".join(contenido)
+    except (KeyError, IndexError, StopIteration, zipfile.BadZipFile, ET.ParseError,
+            LookupError, zlib.error, EOFError, ValueError, NotImplementedError) as exc:
+        raise ValueError("paquete incompleto o XML ilegible") from exc
+
+
+def _texto_origen(ruta, firma, metadatos=None):
+    """Solo texto visible en variantes sencillas. No interpretar código ni macros."""
+    import re
+    if firma in _PAQUETES:
+        return _texto_paquete(ruta, firma, metadatos)
+    if os.path.getsize(ruta) > (4 << 20):
+        raise _SinCobertura
+    with open(ruta, encoding="utf-8-sig") as f:
+        texto = f.read()
+    ext = os.path.splitext(ruta)[1].lower()
+    if ext == ".csv":
+        filas = list(csv.reader(io.StringIO(texto), strict=True))
+        if (not filas or not 1 < len(filas[0]) <= 26 or
+                any(len(f) != len(filas[0]) or any(not c.strip() or "\n" in c for c in f)
+                    for f in filas)):
+            raise _SinCobertura
+        return filas
+    if ext in (".txt", ".md"):
+        if ext == ".md" and any(c in texto for c in "[<\x60|*_\\"):
+            raise _SinCobertura
+        return re.sub(r"^#{1,6} +", "", texto, flags=re.MULTILINE) if ext == ".md" else texto
+    if ext == ".tex" and r"\begin{document}" in texto and r"\end{document}" in texto:
+        cuerpo = texto.split(r"\begin{document}", 1)[1].split(r"\end{document}", 1)[0]
+        if "\\" not in cuerpo and "%" not in cuerpo:
+            return cuerpo
+    if ext == ".rtf" and re.fullmatch(r"\{\\rtf1\\ansi (?:[^{}\\]|\\par )*\}", texto.strip()):
+        return texto.strip()[12:-1].replace("\\par ", " ")
+    if ext in (".html", ".htm"):
+        from html.parser import HTMLParser
+
+        class Cuerpo(HTMLParser):
+            activo = False
+            cabecera = False
+            titulo = False
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "head":
+                    self.cabecera = True
+                if self.cabecera and tag == "title":
+                    self.titulo = True
+                if tag == "body":
+                    self.activo = True
+                if self.activo and tag in ("script", "style", "template"):
+                    raise _SinCobertura
+
+            def handle_endtag(self, tag):
+                if tag == "title":
+                    self.titulo = False
+                if tag == "head":
+                    self.cabecera = self.titulo = False
+                if tag == "body":
+                    self.activo = False
+
+            def handle_data(self, datos):
+                if self.activo:
+                    partes.append(datos)
+                elif self.titulo:
+                    titulo.append(datos)
+
+        partes, titulo = [], []
+        parser = Cuerpo()
+        parser.feed(texto)
+        parser.close()
+        if metadatos is not None:
+            metadatos["titulo"] = "".join(titulo)
+        return "".join(partes)
+    raise _SinCobertura
+
+
+def _cotejar_paquete(salida, entrada, sal, ent):
+    """Coteja celdas o texto en orden sin divulgar contenido, conservando signos."""
+    import unicodedata
+
+    def normal(texto):
+        if isinstance(texto, list):
+            return texto
+        return "".join(unicodedata.normalize("NFC", texto).split())
+
+    meta_sal, meta_ent = {}, {}
+    try:
+        obtenido = normal(_texto_paquete(salida, sal["firma"], meta_sal))
+    except _SinCobertura:
+        return
+    except (ValueError, OSError):
+        sal.update(categoria="ilegible", error="paquete incompleto o XML ilegible")
+        return
+    sal.update(categoria="documento", contenido_vacio=not obtenido, texto_conservado=None)
+    if not entrada or not ent or ent.get("error"):
+        return
+    try:
+        esperado = normal(_texto_origen(entrada, ent.get("firma"), meta_ent))
+    except (_SinCobertura, ValueError, OSError, csv.Error):
+        return
+    if esperado and isinstance(esperado, list) == isinstance(obtenido, list):
+        sal["texto_conservado"] = esperado == obtenido
+        # Pandoc puede llevar el título HTML al cuerpo o la fecha del EPUB
+        # al primer párrafo Date de DOCX. Solo admitir el prefijo acreditado
+        # por el origen, una vez y sin omitir ni alterar el texto esperado.
+        for campo in ("titulo", "fecha"):
+            prefijo = meta_ent.get(campo)
+            if prefijo and campo in meta_sal:
+                sal["texto_conservado"] = (prefijo == meta_sal[campo]
+                                           and obtenido == normal(prefijo) + esperado)
+
+
 # ---- despachador en proceso ----------------------------------------------
+
+def _avi(fh, ruta) -> dict:
+    """AVI RIFF simple de FFmpeg. Se inspeccionan cabeceras, no se decodifica.
+
+    Un RIFF, un vídeo, hasta 15 audios y movi sin listas anidadas. El límite
+    global de 65.536 bloques acota las lecturas de cabeceras a 512 KiB más
+    los formatos de pista y, si existe, un máximo de 1 MiB para idx1.
+    """
+    tam = os.path.getsize(ruta)
+    restantes = 65536
+
+    def leer(pos, n):
+        fh.seek(pos)
+        datos = fh.read(n)
+        if len(datos) != n:
+            raise ValueError("AVI truncado")
+        return datos
+
+    def bloques(pos, fin):
+        nonlocal restantes
+        while pos < fin:
+            if not restantes:
+                raise _SinCobertura("demasiados bloques AVI")
+            restantes -= 1
+            if fin - pos < 8:
+                raise ValueError("cabecera de bloque AVI incompleta")
+            tipo, n = struct.unpack("<4sI", leer(pos, 8))
+            pos += 8
+            siguiente = pos + n + (n & 1)
+            if siguiente > fin:
+                raise ValueError("bloque AVI fuera de su contenedor")
+            if tipo == b"LIST":
+                if n < 4:
+                    raise ValueError("lista AVI incompleta")
+                tipo = b"LIST" + leer(pos, 4)
+                pos, n = pos + 4, n - 4
+            yield tipo, pos, n
+            pos = siguiente
+
+    def pista(pos, fin):
+        cab = fmt = None
+        for tipo, p, n in bloques(pos, fin):
+            if tipo == b"strh":
+                if cab is not None or n != 56:
+                    raise _SinCobertura("variante strh")
+                cab = leer(p, 56)
+            elif tipo == b"strf":
+                if cab is None or fmt is not None or n < 16:
+                    raise ValueError("formato de pista AVI incoherente")
+                fmt = leer(p, min(n, 40))
+            elif tipo not in (b"JUNK", b"vprp", b"strn"):
+                raise _SinCobertura("variante de pista AVI")
+        if cab is None or fmt is None:
+            raise ValueError("pista AVI incompleta")
+        escala, tasa, inicio, longitud = struct.unpack_from("<4I", cab, 20)
+        unidad = _u32(cab, 44, False)
+        if not escala or not tasa or not longitud:
+            raise ValueError("duración de pista AVI inválida")
+        if inicio or _u32(cab, 8, False):
+            raise _SinCobertura("pista AVI diferida o con indicadores especiales")
+        if cab[:4] == b"vids":
+            if len(fmt) < 40 or _u32(fmt, 0, False) < 40 or unidad:
+                raise _SinCobertura("variante de vídeo AVI")
+            ancho, alto = struct.unpack_from("<ii", fmt, 4)
+            if ancho <= 0 or alto <= 0 or _u16(fmt, 12, False) != 1:
+                raise _SinCobertura("geometría AVI no soportada")
+            if not fmt[16:20].isascii():
+                raise _SinCobertura("identificador de vídeo AVI")
+            info = dict(tipo="video", ancho=ancho, alto=alto,
+                        codec=fmt[16:20].decode("ascii").strip("\x00 "))
+        elif cab[:4] == b"auds":
+            tag, canales, hz = struct.unpack_from("<HHI", fmt)
+            if not canales or not hz:
+                raise ValueError("audio AVI sin canales o frecuencia")
+            codec = {1: "pcm", 85: "mp3", 255: "aac"}.get(tag)
+            if not codec or (tag == 1) != bool(unidad):
+                raise _SinCobertura("variante de audio AVI")
+            info = dict(tipo="audio", codec=codec, canales=canales, sample_rate=hz)
+            if tag == 1:
+                info["profundidad_bits"] = _u16(fmt, 14, False)
+        else:
+            raise _SinCobertura("tipo de pista AVI no soportado")
+        info["duracion_s"] = round(longitud * escala / tasa, 4)
+        if not info["duracion_s"]:
+            raise _SinCobertura("resolución temporal AVI")
+        return info, longitud, unidad
+
+    cab = leer(0, 12)
+    if cab[:4] != b"RIFF" or cab[8:] != b"AVI ":
+        raise _SinCobertura("variante RIFF")
+    fin = 8 + _u32(cab, 4, False)
+    if fin < tam:
+        raise _SinCobertura("RIFF múltiple o datos anexos")
+    if fin > tam:
+        raise ValueError("AVI truncado")
+    principal = movi = indice = None
+    pistas, longitudes, unidades = [], [], []
+    for tipo, pos, n in bloques(12, fin):
+        if tipo == b"LISThdrl":
+            if principal is not None:
+                raise _SinCobertura("varias cabeceras AVI")
+            for clave, p, t in bloques(pos, pos + n):
+                if clave == b"avih":
+                    if principal is not None or t != 56:
+                        raise _SinCobertura("variante avih")
+                    principal = leer(p, 56)
+                elif clave == b"LISTstrl":
+                    if len(pistas) >= 16:
+                        raise _SinCobertura("demasiadas pistas AVI")
+                    info, longitud, unidad = pista(p, p + t)
+                    pistas.append(info)
+                    longitudes.append(longitud)
+                    unidades.append(unidad)
+                elif clave != b"JUNK":
+                    raise _SinCobertura("extensión de cabecera AVI")
+        elif tipo == b"LISTmovi":
+            if movi is not None:
+                raise _SinCobertura("varios bloques movi")
+            movi = pos, pos + n
+        elif tipo == b"idx1":
+            if indice is not None or n > 1 << 20:
+                raise _SinCobertura("variante de índice AVI")
+            indice = leer(pos, n)
+        elif tipo not in (b"JUNK", b"LISTINFO"):
+            raise _SinCobertura("extensión de contenedor AVI")
+    if principal is None or not movi or len(pistas) != _u32(principal, 24, False):
+        raise ValueError("cabecera o número de pistas AVI incoherente")
+    videos = [i for i, p in enumerate(pistas) if p["tipo"] == "video"]
+    if len(videos) != 1:
+        raise _SinCobertura("se requiere un único vídeo AVI")
+    v = videos[0]
+    if (longitudes[v] != _u32(principal, 16, False)
+            or pistas[v]["ancho"] != _u32(principal, 32, False)
+            or pistas[v]["alto"] != _u32(principal, 36, False)):
+        raise ValueError("cabeceras de vídeo AVI contradictorias")
+    if indice is None and _u32(principal, 12, False) & 0x10:
+        raise ValueError("falta el índice AVI declarado")
+    # AVI puede contar bloques vacíos como relleno temporal. Una pista sin
+    # ningún bloque con datos no acredita contenido.
+    cuentas, carga = [0] * len(pistas), [0] * len(pistas)
+    entradas = 0
+    for tipo, pos, n in bloques(*movi):
+        if len(tipo) != 4 or not tipo[:2].isdigit():
+            raise _SinCobertura("movi no plano")
+        i = int(tipo[:2])
+        if i >= len(pistas) or tipo[2:] not in ((b"dc", b"db") if i == v else (b"wb",)):
+            raise _SinCobertura("bloque de pista AVI no soportado")
+        if indice is not None:
+            if entradas + 16 > len(indice):
+                raise ValueError("índice AVI truncado")
+            ident, _, offset, cantidad = struct.unpack_from("<4sIII", indice, entradas)
+            if ident != tipo or cantidad != n or offset != pos - movi[0] - 4:
+                raise _SinCobertura("disposición de índice AVI no soportada")
+            entradas += 16
+        carga[i] += n
+        cuentas[i] += n if unidades[i] else 1
+    if indice is not None and entradas != len(indice):
+        raise ValueError("índice AVI con entradas sobrantes")
+    for i, longitud in enumerate(longitudes):
+        if not carga[i] or cuentas[i] != longitud * (unidades[i] or 1):
+            raise ValueError("longitud de pista AVI incoherente")
+    duracion = max(p["duracion_s"] for p in pistas)
+    return dict(formato="avi", categoria="av", pistas=pistas, n_pistas=len(pistas),
+                n_video=1, n_audio=len(pistas) - 1, n_subtitulo=0,
+                duracion_s=duracion, bitrate_bps=int(tam * 8 / duracion))
+
 
 def sondear_en_proceso(ruta: str) -> dict:
     """Sondeo completo SIN lanzar ni un solo subproceso."""
@@ -3163,6 +3945,8 @@ def sondear_en_proceso(ruta: str) -> dict:
                 base.update(_webp(fh))
             elif firma == "gif":
                 base.update(_gif(fh))
+            elif firma in ("bmp", "ico"):
+                base.update(_dib(fh, ico=firma == "ico"))
             elif firma == "tiff":
                 base.update(_tiff(fh))
             elif firma in ("avif", "heif", "mp4", "m4a", "mov", "isobmff", "3gp",
@@ -3172,6 +3956,8 @@ def sondear_en_proceso(ruta: str) -> dict:
                 base.update(_matroska(fh, ruta))
             elif firma == "ogg":
                 base.update(_ogg(fh, ruta))
+            elif firma == "avi":
+                base.update(_avi(fh, ruta))
             elif firma == "wav":
                 base.update(_wav(fh, ruta))
             elif firma == "flac":
@@ -3182,6 +3968,8 @@ def sondear_en_proceso(ruta: str) -> dict:
                 base.update(_pdf(fh, ruta))
             else:
                 base["categoria"] = "desconocida"
+    except _SinCobertura:
+        base["categoria"] = "desconocida"
     except (OSError, struct.error, IndexError, ValueError, csv.Error) as e:
         # csv.Error se anadio despues de que tumbara el proceso sobre un .txt de
         # 156 MB escrito por ImageMagick: NO es subclase de ValueError.
@@ -3602,15 +4390,9 @@ def punto3_propiedades(sonda: dict, sonda_ent: dict | None, pedido: dict) -> lis
     elif cat == "pdf":
         n = sonda.get("n_paginas")
         if not n and sonda.get("objetos_en_flujo_comprimido"):
-            # xelatex mete los objetos de pagina en flujos comprimidos: el
-            # contador por bytes crudos da 0 sobre un PDF valido y con texto
-            # seleccionable. **No se puede saber sin descomprimir: es NO
-            # VERIFICABLE, no un fallo.** MEDIDO (`bench/sondeo-documental.md`
-            # 2.2): tumbaba `md->pdf` y `docx->pdf` de pandoc, las dos con el
-            # centinela intacto. `/ObjStm` distingue el caso en 8 de 8 PDF.
+            # Un árbol fuera del perfil admitido puede pertenecer a un PDF válido.
             h.append(_hallazgo(3, "P1", "aviso",
-                               "el numero de paginas vive en un flujo comprimido "
-                               "y no se puede contar sin descomprimirlo",
+                               "no se pudo validar el numero de paginas en el flujo comprimido",
                                ">=1", n))
         elif not n:
             h.append(_hallazgo(3, "P1", "fallo", "el PDF no declara ninguna pagina", ">=1", n))
@@ -3673,6 +4455,12 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
     p = pedido.get("params", {})
     dest = pedido.get("destino", "").lower().lstrip(".")
     cat, cat_e = sonda.get("categoria"), sonda_ent.get("categoria")
+
+    if sonda.get("texto_conservado") is False:
+        h.append(_hallazgo(4, "D9", "fallo" if sonda["contenido_vacio"] else "aviso",
+                           "el texto o las celdas del documento difieren de la entrada"))
+    elif "texto_conservado" in sonda and sonda["texto_conservado"] is None:
+        h.append(_hallazgo(4, "D9", "informativo", "sin texto de referencia comparable"))
 
     # ---------- geometria ----------
     def dims(s):
@@ -3742,7 +4530,8 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
     if cat == "imagen" and cat_e == "imagen":
         alfa_e = sonda_ent.get("tiene_alfa")
         alfa_no_trivial = sonda_ent.get("alfa_no_trivial")
-        if alfa_e and alfa_no_trivial and not sonda.get("tiene_alfa"):
+        if alfa_e and alfa_no_trivial and (not sonda.get("tiene_alfa")
+                                          or sonda.get("alfa_no_trivial") is False):
             if dest in SIN_ALFA:
                 h.append(_hallazgo(4, "I2", "informativo",
                                    "%s no admite alfa: perdida inevitable" % dest))
@@ -4139,6 +4928,11 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
     if sonda_ent is None and entrada:
         sonda_ent = sondear(entrada, motor)
     ms["sonda_entrada"] = (time.perf_counter() - t0) * 1000
+    if motor == "proceso" and sonda_sal.get("firma") in _PAQUETES:
+        t0 = time.perf_counter()
+        sonda_sal = dict(sonda_sal)
+        _cotejar_paquete(salida, entrada, sonda_sal, sonda_ent)
+        ms["cotejo_documental"] = (time.perf_counter() - t0) * 1000
 
     ms["alfa"] = 0.0
     if (alfa and sonda_ent is not None and entrada
@@ -4191,6 +4985,10 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
                                    and sonda_sal.get("categoria") not in
                                    (None, "desconocida", "ilegible", "vacio")),
                  "4_pedido": (sonda_ent is not None and not sonda_sal.get("error")
+                              and not sonda_ent.get("error")
+                              and sonda_sal.get("texto_conservado", True) is not None
+                              and (sonda_sal.get("firma") not in ("bmp", "ico") or
+                                   bool(sonda_ent.get("ancho") and sonda_ent.get("alto")))
                               and sonda_sal.get("categoria") not in
                               (None, "desconocida", "ilegible", "vacio")),
                  # min(alfa) es el unico dato del contrato que exige pixeles:

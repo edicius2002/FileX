@@ -1,0 +1,313 @@
+"""Pares de salida válida y degradada para el contrato, solo biblioteca estándar."""
+
+import json
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+import zipfile
+
+from filex import contrato, verificador as v
+
+
+def dib(ancho=2, alto=2, bits=24, comp=0, imagen=0, colores=0):
+    return struct.pack("<IiiHHIIiiII", 40, ancho, alto, 1, bits, comp, imagen,
+                       0, 0, colores, 0)
+
+
+def bmp(ancho=2, rle=None):
+    if rle is None:
+        datos = dib(ancho=ancho)
+        pixeles = bytes((ancho * 3 + 3) // 4 * 4 * 2)
+    else:
+        datos = dib(bits=8, comp=1, imagen=len(rle), colores=2) + bytes(8)
+        pixeles = rle
+    inicio = len(datos) + 14
+    return struct.pack("<2sI4xI", b"BM", inicio + len(pixeles), inicio) + datos + pixeles
+
+
+def ico(ancho=2, mascara=0, canal=255):
+    datos = dib(alto=4, bits=32, imagen=16) + bytes([0, 0, 0, canal]) * 4
+    datos += bytes([mascara]) + bytes(7)
+    return struct.pack("<3H4B2H2I", 0, 1, 1, ancho, 2, 0, 0, 1, 32, len(datos), 22) + datos
+
+
+def gif(transparente=False):
+    # Cuatro píxeles de índice 0, con código de reinicio antes de cada píxel.
+    codigos = [4, 0] * 4 + [5]
+    lzw = sum(c << (3 * i) for i, c in enumerate(codigos)).to_bytes(4, "little")
+    return (b"GIF89a\x02\0\x02\0\x80\0\0" + bytes(6) +
+            b"!\xf9\x04" + bytes([int(transparente)]) + bytes(4) +
+            b",\0\0\0\0\x02\0\x02\0\0\x02\x04" + lzw + b"\0;")
+
+
+class Cobertura(TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(TemporaryDirectory()))
+
+    def guardar(self, nombre, datos):
+        ruta = self.base / nombre
+        ruta.write_bytes(datos if isinstance(datos, bytes) else datos.encode("utf8"))
+        return str(ruta)
+
+    def comprobar(self, entrada, salida, estado="ok", regla=None, **pedido):
+        informe = contrato.verificar(salida, entrada, pedido, {"antes": {}, "despues": {}})
+        self.assertEqual(informe["veredicto"], estado, informe["hallazgos"])
+        if regla:
+            self.assertIn(regla, {h["regla"] for h in informe["hallazgos"]})
+        if estado == "ok":
+            self.assertTrue(all(informe["cobertura"].values()))
+        self.assertNotIn("Confidencial", json.dumps(informe))
+        return informe
+
+
+class Avisos(TestCase):
+    def test_p1_distingue_paginas_contadas_comprimidas_y_ausentes(self):
+        sonda = dict(categoria="pdf", n_paginas=1)
+        self.assertEqual(v.punto3_propiedades(sonda, None, {}), [])
+        for comprimido, severidad in ((True, "aviso"), (False, "fallo")):
+            sonda.update(n_paginas=0, objetos_en_flujo_comprimido=comprimido)
+            h, = v.punto3_propiedades(sonda, None, {})
+            self.assertEqual((h["regla"], h["severidad"]), ("P1", severidad))
+
+    def test_a6_flac_con_mas_bits_que_el_origen_mantiene_el_aviso(self):
+        entrada = dict(categoria="av", pistas=[dict(tipo="audio", codec="aac", profundidad_bits=16)])
+        pista = dict(tipo="audio", codec="flac", profundidad_bits=16)
+        salida = dict(categoria="av", pistas=[pista])
+        pedido = {"destino": "flac"}
+        self.assertEqual(v.punto4_pedido(salida, entrada, pedido), [])
+        pista["profundidad_bits"] = 24
+        h, = v.punto4_pedido(salida, entrada, pedido)
+        self.assertEqual((h["regla"], h["severidad"]), ("A6", "aviso"))
+
+
+class Imagenes(Cobertura):
+    def test_geometria_bmp_y_redimensionado(self):
+        entrada = self.guardar("a.gif", gif())
+        self.comprobar(entrada, self.guardar("b.bmp", bmp()))
+        salida = self.guardar("b.bmp", bmp(3))
+        self.comprobar(entrada, salida, "fallo", "I1/V7")
+        self.comprobar(entrada, salida, ancho=3, alto=2)
+        self.comprobar(entrada, self.guardar("b.bmp", bmp()[:-1]), "fallo", "G2")
+
+    def test_bmp_rle8_fuera_del_lienzo_o_sin_terminador(self):
+        entrada = self.guardar("a.gif", gif())
+        valido = b"\x02\x01\0\0" * 2 + b"\0\x01"
+        self.comprobar(entrada, self.guardar("b.bmp", bmp(rle=valido)))
+        for malo in (b"\x03" + valido[1:], valido[:-2], b"\0\x01"):
+            with self.subTest(malo=malo):
+                self.comprobar(entrada, self.guardar("b.bmp", bmp(rle=malo)), "fallo", "G2")
+
+    def test_icono_exige_dib_congruente_y_mascara_completa(self):
+        entrada = self.guardar("a.bmp", bmp())
+        self.comprobar(entrada, self.guardar("b.ico", ico()))
+        for malo in (ico(3), ico()[:-1], ico()[:14] + struct.pack("<I", 56) + ico()[18:]):
+            self.comprobar(entrada, self.guardar("b.ico", malo), "fallo", "G2")
+
+    def test_icono_transparente_no_equivale_a_mascara_opaca(self):
+        salida = self.guardar("b.bmp", bmp())
+        self.comprobar(self.guardar("a.ico", ico(mascara=1)), salida)  # bit de relleno
+        for a in (ico(mascara=128), ico(canal=120)):
+            self.comprobar(self.guardar("a.ico", a), salida, "fallo", "I2")
+
+    def test_gif_opaco_declarado_y_control_ambiguo(self):
+        salida = self.guardar("b.bmp", bmp())
+        self.comprobar(self.guardar("a.gif", gif()), salida)
+        for a in (gif(True), gif()[:-1], gif()[:6] + b"\x03" + gif()[7:]):
+            entrada = self.guardar("a.gif", a)
+            info = v.sondear_en_proceso(entrada)
+            self.assertNotIn("alfa_no_trivial", info)
+        entrada = self.guardar("a.gif", gif(True))
+        informe = self.comprobar(entrada, salida, "ok_parcial")
+        self.assertFalse(informe["cobertura"]["4_alfa"])
+        self.assertEqual(v.verificar(salida, entrada=entrada, censo={}, alfa=True)["veredicto"],
+                         "fallo")
+
+
+def odf(texto, tipo="text"):
+    subtipo = "text" if tipo == "text" else "presentation"
+    return {
+        "mimetype": "application/vnd.oasis.opendocument." + subtipo,
+        "META-INF/manifest.xml": (
+            '<m:manifest xmlns:m="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
+            '<m:file-entry m:full-path="content.xml" m:media-type="text/xml"/></m:manifest>'),
+        "content.xml": (
+            '<o:document-content xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            'xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+            f'<o:body><o:{tipo}><t:p>{texto}</t:p></o:{tipo}></o:body></o:document-content>'),
+    }
+
+
+def epub(texto):
+    return {
+        "mimetype": "application/epub+zip",
+        "META-INF/container.xml": (
+            '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+            '<rootfiles><rootfile full-path="OEBPS/libro.opf"/></rootfiles></container>'),
+        "OEBPS/libro.opf": (
+            '<package xmlns="http://www.idpf.org/2007/opf"><manifest>'
+            '<item id="cap" href="cap.xhtml" media-type="application/xhtml+xml"/>'
+            '</manifest><spine><itemref idref="cap"/></spine></package>'),
+        "OEBPS/cap.xhtml": (
+            f'<html xmlns="http://www.w3.org/1999/xhtml"><body><p>{texto}</p></body></html>'),
+    }
+
+
+def ooxml(texto, formato="docx"):
+    ns = "http://schemas.openxmlformats.org/"
+    rel = ns + "officeDocument/2006/relationships"
+
+    def relaciones(*pares):
+        return (f'<Relationships xmlns="{ns}package/2006/relationships">' +
+                "".join(f'<Relationship Id="r{i}" Type="{rel}/{tipo}" Target="{ruta}"/>'
+                        for i, (tipo, ruta) in enumerate(pares)) + "</Relationships>")
+
+    archivo, familia, tipo = {
+        "docx": ("word/document.xml", "wordprocessingml", "document"),
+        "pptx": ("ppt/presentation.xml", "presentationml", "presentation"),
+        "xlsx": ("xl/workbook.xml", "spreadsheetml", "sheet"),
+    }[formato]
+    ns_doc = ns + familia + "/2006/main"
+    paquete = {
+        "[Content_Types].xml": (
+            f'<Types xmlns="{ns}package/2006/content-types"><Override PartName="/{archivo}" '
+            f'ContentType="application/vnd.openxmlformats-officedocument.{familia}.{tipo}.main+xml"/>'
+            '</Types>'),
+        "_rels/.rels": relaciones(("officeDocument", archivo)),
+    }
+    if formato == "docx":
+        paquete[archivo] = (f'<document xmlns="{ns_doc}"><body><p><r><t>{texto}</t></r></p>'
+                            '</body></document>')
+    elif formato == "pptx":
+        paquete[archivo] = (f'<presentation xmlns="{ns_doc}" xmlns:r="{rel}"><sldIdLst>'
+                            '<sldId r:id="r0"/></sldIdLst></presentation>')
+        paquete["ppt/_rels/presentation.xml.rels"] = relaciones(("slide", "slides/s1.xml"))
+        paquete["ppt/slides/s1.xml"] = (
+            f'<sld xmlns="{ns_doc}"><cSld><t xmlns="{ns}drawingml/2006/main">{texto}</t>'
+            '</cSld></sld>')
+    else:
+        paquete[archivo] = (f'<workbook xmlns="{ns_doc}" xmlns:r="{rel}"><sheets>'
+                            '<sheet r:id="r0"/></sheets></workbook>')
+        paquete["xl/_rels/workbook.xml.rels"] = relaciones(
+            ("worksheet", "worksheets/s1.xml"), ("sharedStrings", "sharedStrings.xml"))
+        paquete["xl/sharedStrings.xml"] = f'<sst xmlns="{ns_doc}"><si><t>dato</t></si></sst>'
+        paquete["xl/worksheets/s1.xml"] = (
+            f'<worksheet xmlns="{ns_doc}"><sheetData><row><c r="A1" t="s"><v>0</v></c>'
+            f'<c r="B1" t="inlineStr"><is><t>{texto}</t></is></c></row></sheetData></worksheet>')
+    return paquete
+
+
+class Documentos(Cobertura):
+    def paquete(self, formato, partes):
+        salida = self.base / ("salida." + formato)
+        with zipfile.ZipFile(salida, "w") as z:
+            for nombre, datos in partes.items():
+                z.writestr(nombre, datos)
+        return str(salida)
+
+    def test_texto_preserva_signo_decimal_acentos_y_orden(self):
+        texto = "Confidencial café -25 1,20"
+        entrada = self.guardar("a.md", "# " + texto)
+        for formato, construir in (("epub", epub), ("docx", ooxml), ("odt", odf),
+                                    ("pptx", lambda t: ooxml(t, "pptx"))):
+            with self.subTest(formato=formato):
+                self.comprobar(entrada, self.paquete(formato, construir(texto)))
+                for malo in ("25 1,20", "-25 120", "1,20 -25"):
+                    salida = self.paquete(formato, construir("Confidencial café " + malo))
+                    self.comprobar(entrada, salida, "aviso", "D9")
+                self.comprobar(entrada, self.paquete(formato, construir("")), "fallo", "D9")
+
+    def test_presentacion_con_y_sin_texto(self):
+        entrada = self.paquete("pptx", ooxml("Título", "pptx"))
+        self.comprobar(entrada, self.paquete("odp", odf("Título", "presentation")))
+        self.comprobar(entrada, self.paquete("odp", odf("Titulo", "presentation")), "aviso", "D9")
+
+    def test_titulo_html_exige_estilo_metadato_y_cuerpo_integro(self):
+        entrada = self.guardar("a.html", "<head><title>Libro</title></head><body>Dato -25</body>")
+        for formato, construir, nombre, inicio, titulo in (
+            ("docx", ooxml, "word/document.xml", "<body>",
+             '<p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+             '<pPr><pStyle w:val="Title"/></pPr><r><t>Libro</t></r></p>'),
+            ("odt", odf, "content.xml", "<o:text>", '<t:p t:style-name="Title">Libro</t:p>'),
+            ("epub", epub, "OEBPS/cap.xhtml", "<body>",
+             '<section><h1 class="title">Libro</h1></section>'),
+        ):
+            with self.subTest(formato=formato):
+                partes = construir("Dato -25")
+                xml = partes[nombre].replace(inicio, inicio + titulo)
+                partes[nombre] = xml
+                self.comprobar(entrada, self.paquete(formato, partes))
+                for malo in (xml.replace("Libro", "Otro"), xml.replace("-25", "25"),
+                             xml.replace("Dato -25", "")):
+                    partes[nombre] = malo
+                    self.comprobar(entrada, self.paquete(formato, partes), "aviso", "D9")
+                sin_estilo = construir("LibroDato -25")
+                self.comprobar(entrada, self.paquete(formato, sin_estilo), "aviso", "D9")
+
+    def test_fecha_epub_solo_en_primer_parrafo_date_docx(self):
+        fecha = "2026-12-22T17:00:00Z"
+        partes = epub("Capítulo")
+        meta = ('<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                f'<dc:date>{fecha}</dc:date></metadata>')
+        opf = "OEBPS/libro.opf"
+        partes[opf] = partes[opf].replace("<manifest>", meta + "<manifest>")
+        entrada = self.paquete("epub", partes)
+        salida = ooxml("Capítulo")
+        cabecera = ('<p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                    f'<pPr><pStyle w:val="Date"/></pPr><r><t>{fecha}</t></r></p>')
+        nombre = "word/document.xml"
+        xml = salida[nombre].replace("<body>", "<body>" + cabecera)
+        salida[nombre] = xml
+        self.comprobar(entrada, self.paquete("docx", salida))
+        for malo in (xml.replace("Date", "Normal"), xml.replace("2026", "2027"),
+                     xml.replace("Capítulo", "Capitulo")):
+            salida[nombre] = malo
+            self.comprobar(entrada, self.paquete("docx", salida), "aviso", "D9")
+
+    def test_referencias_rotas_xml_y_manifiesto(self):
+        entrada = self.guardar("a.txt", "Título")
+        for formato, construir, parte in (("docx", ooxml, "_rels/.rels"),
+                                           ("epub", epub, "OEBPS/cap.xhtml"),
+                                           ("odt", odf, "META-INF/manifest.xml")):
+            with self.subTest(formato=formato):
+                partes = construir("Título")
+                self.comprobar(entrada, self.paquete(formato, partes))
+                partes[parte] = "<malformado"
+                self.comprobar(entrada, self.paquete(formato, partes), "fallo", "G2")
+                del partes[parte]
+                self.comprobar(entrada, self.paquete(formato, partes), "fallo", "G2")
+
+    def test_csv_coteja_celdas_incluso_con_comas_y_signos(self):
+        for valor, alterado in (("-25", "25"), ("1,20", "120")):
+            entrada = self.guardar("a.csv", f'dato,"{valor}"\n')
+            self.comprobar(entrada, self.paquete("xlsx", ooxml(valor, "xlsx")))
+            salida = self.paquete("xlsx", ooxml(alterado, "xlsx"))
+            self.comprobar(entrada, salida, "aviso", "D9")
+            partes = ooxml(valor, "xlsx")
+            del partes["xl/sharedStrings.xml"]
+            self.comprobar(entrada, self.paquete("xlsx", partes), "fallo", "G2")
+
+    def test_estructura_sola_no_demuestra_conservacion(self):
+        for nombre, contenido in (("a.md", "| A | B |\n|---|---|"), ("a.csv", "a;b;c"),
+                                    ("a.tex", r"\begin{document}\ref{x}\end{document}")):
+            entrada = self.guardar(nombre, contenido)
+            r = self.comprobar(entrada, self.paquete("docx", ooxml("texto")), "ok_parcial")
+            self.assertFalse(r["cobertura"]["4_pedido"])
+
+    def test_entradas_sencillas_conservan_texto_visible(self):
+        for extension, texto in (("rtf", r"{\rtf1\ansi Hola\par FileX}"),
+                                 ("tex", r"\begin{document}Hola FileX\end{document}"),
+                                 ("html", "<html><body><b>Hola</b> FileX</body></html>"),
+                                 ("txt", "Hola FileX")):
+            with self.subTest(extension=extension):
+                entrada = self.guardar("a." + extension, texto)
+                self.comprobar(entrada, self.paquete("odt", odf("Hola FileX")))
+                self.comprobar(entrada, self.paquete("odt", odf("Hola")), "aviso", "D9")
+
+    def test_no_se_expanden_entidades_ni_xml_excesivo(self):
+        entrada = self.guardar("a.txt", "texto")
+        partes = odf("texto")
+        for contenido in (b'<!DOCTYPE x [<!ENTITY x "texto">]>', b"x" * ((4 << 20) + 1)):
+            partes["content.xml"] = contenido
+            r = self.comprobar(entrada, self.paquete("odt", partes), "ok_parcial")
+            self.assertFalse(r["cobertura"]["3_propiedades"])

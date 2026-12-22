@@ -139,7 +139,10 @@ def barrer_huerfanos(base: str | None = None, *,
         _ya_barrido = True
 
     base = base or tempfile.gettempdir()
-    ahora = time.time()
+    # N38. En Windows time() y st_mtime pueden diferir en 0,238 µs
+    # para la misma marca entera. Restar antes de pasar a segundos
+    # mantiene el umbral cero y sigue protegiendo fechas futuras.
+    ahora_ns = time.time_ns()
     try:
         entradas = list(os.scandir(base))
     except OSError:
@@ -189,7 +192,7 @@ def barrer_huerfanos(base: str | None = None, *,
             except OSError:
                 pass
             try:
-                edad = ahora - os.stat(e.path).st_mtime
+                edad = (ahora_ns - os.stat(e.path).st_mtime_ns) / 1_000_000_000
             except OSError:
                 parte["errores"] += 1
                 continue

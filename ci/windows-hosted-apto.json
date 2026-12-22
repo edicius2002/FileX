@@ -6,6 +6,7 @@
   "tope_por_modulo_s": 90,
   "aptos": [
     "test_a7_ciego",
+    "test_avi",
     "test_banco_ocr",
     "test_bitrate_y_lock",
     "test_cancelacion",
@@ -15,6 +16,7 @@
     "test_certificacion",
     "test_contrato_v",
     "test_datos_csv",
+    "test_documentos_fiabilidad",
     "test_firmas_cierre",
     "test_gpu_lock",
     "test_grafo_rasteriza",
@@ -28,9 +30,13 @@
     "test_ocr",
     "test_ocr_comparador",
     "test_ocr_motores",
+    "test_pdf_comprimido",
     "test_perfiles",
+    "test_renovar_sondeos",
+    "test_rutas_contenido",
     "test_rutas_portables",
     "test_sondeo",
+    "test_verificacion_cobertura",
     "test_watcher_n"
   ],
   "fallos_de_producto": {
@@ -69,5 +75,5 @@
       "test_hito7": "16 de 42 fallos -- VERIFICADO en 33826410849 y 33827476219, y REFUTA el motivo anterior: NO es Docker. Las 42 pruebas de este modulo no mencionan a docker ni una vez en su salida integra (`grep -i docker`, 0 lineas), y las 16 que fallan estan en clases que construyen su FileX con `fx_de([mkdtemp()])`: es el FALLO DE PRODUCTO F1. El motivo viejo ('el demonio responde pero no esta ninguna imagen') describe bien el ENTORNO --confirmado: `docker images` devuelve 0 imagenes-- y lo atribuia al modulo equivocado"
     }
   },
-  "alcance_actual": "Lista de los 27 modulos que deben ejecutarse en CI. Los recuentos, diagnosticos y exclusiones de septiembre son historicos. Consultar el flujo de la revision para ver que se ejecuto."
+  "alcance_actual": "Lista de los 33 modulos que deben ejecutarse en CI. Los recuentos, diagnosticos y exclusiones de septiembre son historicos. Consultar el flujo de la revision para ver que se ejecuto."
 }

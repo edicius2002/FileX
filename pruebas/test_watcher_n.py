@@ -30,6 +30,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if RAIZ not in sys.path:
@@ -321,10 +322,13 @@ class BarridoDeHuerfanos(unittest.TestCase):
     """N14 — el desechable de R18 que un `taskkill /F` deja sin borrar."""
 
     def setUp(self):
-        self.base = tempfile.mkdtemp(prefix="prueba-n14-")
-
-    def tearDown(self):
-        shutil.rmtree(self.base, ignore_errors=True)
+        # El padre y el hijo solo barren esta carpeta, nunca el TEMP del usuario.
+        self.base = self.enterContext(tempfile.TemporaryDirectory(prefix="prueba-n14-"))
+        self.enterContext(patch.dict(os.environ, TMPDIR=self.base, TEMP=self.base, TMP=self.base,
+                                     FILEX_CERROJO_DIR=os.path.join(self.base, "filex-destinos"),
+                                     FILEX_BARRER="1"))
+        self.enterContext(patch.object(tempfile, "tempdir", self.base))
+        self.enterContext(patch.object(cerrojo, "_dir_cache", None))
 
     def _falso_huerfano(self, bytes_=1024) -> str:
         """Un desechable como el que deja un proceso MUERTO, no uno que cerró.
@@ -351,16 +355,13 @@ class BarridoDeHuerfanos(unittest.TestCase):
         self.assertEqual(parte["bytes"], 2048)
 
     def test_respeta_al_vivo_del_mismo_proceso(self):
-        t = trabajo.DirectorioDeTrabajo(prefijo=trabajo.PREFIJO)
-        # `mkdtemp` va al `%TEMP%` real, así que se barre SU directorio.
-        try:
+        with trabajo.DirectorioDeTrabajo(prefijo=trabajo.PREFIJO) as t:
+            self.assertTrue(os.path.samefile(os.path.dirname(t.ruta), self.base))
             with open(t.destino("salida.bin"), "wb") as fh:
                 fh.write(b"x")
-            parte = trabajo.barrer_huerfanos(base=os.path.dirname(t.ruta))
+            parte = trabajo.barrer_huerfanos(base=self.base)
             self.assertTrue(os.path.isdir(t.ruta), parte)
             self.assertGreaterEqual(parte["vivos"], 1)
-        finally:
-            t.cerrar()
 
     @unittest.skipUnless(os.path.isfile(HIJO_DES), "falta el hijo de la sonda")
     def test_respeta_al_vivo_de_OTRO_proceso(self):
@@ -387,17 +388,20 @@ class BarridoDeHuerfanos(unittest.TestCase):
                     os.replace(dentro, dentro)
                 except OSError:
                     self.skipTest("algo tenía el fichero abierto: otra escena")
-            parte = trabajo.barrer_huerfanos(base=os.path.dirname(d))
+            self.assertTrue(os.path.samefile(os.path.dirname(d), self.base))
+            parte = trabajo.barrer_huerfanos(base=self.base)
             self.assertTrue(os.path.isdir(d), parte)
             self.assertTrue(os.path.isfile(dentro), parte)
             p.stdin.write("ya\n")
             p.stdin.flush()
             self.assertEqual((p.stdout.readline() or "").strip(),
                              "RESULTADO True True")
+            self.assertEqual(p.wait(timeout=TOPE), 0)
         finally:
             try:
-                p.kill()
-                p.wait(timeout=30)
+                if p.poll() is None:
+                    p.kill()
+                    p.wait(timeout=30)
             except (OSError, subprocess.TimeoutExpired):
                 pass
             finally:
@@ -413,7 +417,7 @@ class BarridoDeHuerfanos(unittest.TestCase):
         with open(testigo, "wb") as fh:
             fh.write(b"x")
         try:
-            trabajo.barrer_huerfanos(base=os.path.dirname(d))
+            trabajo.barrer_huerfanos(base=self.base)
             self.assertTrue(os.path.isdir(d))
             self.assertTrue(os.path.isfile(testigo))
         finally:
@@ -432,8 +436,32 @@ class BarridoDeHuerfanos(unittest.TestCase):
         self.assertEqual(parte["borrados"], 0)
         # Y con la edad a cero, sí.
         parte = trabajo.barrer_huerfanos(base=self.base, edad_sin_candado=0.0)
-        self.assertFalse(os.path.isdir(d))
-        self.assertEqual(parte["borrados"], 1)
+        self.assertFalse(os.path.isdir(d), parte)
+        self.assertEqual(parte["borrados"], 1, parte)
+
+    def test_mismo_instante_no_da_edad_negativa_por_redondeo(self):
+        """N38. Windows puede dar dos floats distintos para el mismo instante."""
+        import math
+
+        d = tempfile.mkdtemp(prefix=trabajo.PREFIJO, dir=self.base)
+        marca = os.stat(d)
+        with patch.object(trabajo, "time", wraps=time) as reloj:
+            reloj.time.return_value = math.nextafter(marca.st_mtime, -math.inf)
+            reloj.time_ns.return_value = marca.st_mtime_ns
+            joven = trabajo.barrer_huerfanos(base=self.base)
+            self.assertEqual(joven["sin_candado_jovenes"], 1, joven)
+            parte = trabajo.barrer_huerfanos(base=self.base, edad_sin_candado=0)
+        self.assertEqual(parte["borrados"], 1, parte)
+        self.assertFalse(os.path.isdir(d), parte)
+
+    def test_fecha_realmente_futura_se_conserva_incluso_con_umbral_cero(self):
+        d = tempfile.mkdtemp(prefix=trabajo.PREFIJO, dir=self.base)
+        futuro = time.time() + 3600
+        os.utime(d, (futuro, futuro))
+        for umbral in (trabajo.EDAD_SIN_CANDADO, 0):
+            parte = trabajo.barrer_huerfanos(base=self.base, edad_sin_candado=umbral)
+            self.assertEqual(parte["sin_candado_jovenes"], 1, parte)
+            self.assertTrue(os.path.isdir(d), parte)
 
     def test_dos_barridos_seguidos_no_cambian_la_decision(self):
         """Regresión de un fallo propio: `esta_libre` CREA el fichero de

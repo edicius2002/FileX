@@ -1,0 +1,237 @@
+"""Contrastes de contenido. El catálogo sin sondas selecciona la ruta, no el oráculo."""
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from filex import motores
+from filex.certificacion import _fuente_ffmpeg
+from filex.grafo import Arista, Grafo, REAL
+from filex.nucleo import FileX
+
+
+class Intermedios(unittest.TestCase):
+    def test_evitar_cuantizar_o_aplanar_antes_del_destino_final(self):
+        g = Grafo(motores.FFmpeg()._aristas() + motores.ImageMagick()._aristas()
+                  + motores.Ghostscript()._aristas())
+        for origen, destino, puente, riesgo in (
+            ("flac", "m4a", "wav", "16 bits"),
+            ("mp3", "m4a", "wav", "16 bits"),
+            ("mp3", "opus", "wav", "16 bits"),
+            ("mp3", "opus", "flac", "redondear"),
+            ("png", "tif", "pdf", "alfa"),
+        ):
+            with self.subTest(origen=origen, destino=destino):
+                d = g.camino(origen, destino)
+                self.assertEqual(d.camino.formatos, [origen, destino])
+                self.assertFalse(d.aviso)
+                self.assertTrue(any(c.formatos == [origen, puente, destino] and riesgo in motivo
+                                    for c, motivo in d.rechazados))
+
+    def test_preferir_pcm16_a_un_intermedio_mp3_si_no_hay_ruta_directa(self):
+        g = Grafo([
+            Arista("mkv", "mp3", "ffmpeg", estado=REAL),
+            Arista("mp3", "flac", "ffmpeg", estado=REAL),
+            Arista("mkv", "wav", "ffmpeg", coste=20),
+            Arista("wav", "flac", "ffmpeg"),
+        ])
+        d = g.camino("mkv", "flac")
+        self.assertEqual(d.camino.formatos, ["mkv", "wav", "flac"])
+        self.assertIn("16 bits", d.aviso)
+        self.assertFalse(g.camino("mkv", "wav").aviso)
+
+    def test_un_wav_de_otro_motor_no_hereda_la_limitacion_de_ffmpeg(self):
+        g = Grafo([Arista("flac", "wav", "otro"), Arista("wav", "m4a", "ffmpeg")])
+        self.assertFalse(g.camino("flac", "m4a").aviso)
+
+
+def _ejecutar(*args, datos=None):
+    return subprocess.run(args, input=datos, stdin=subprocess.DEVNULL if datos is None else None,
+                          stdout=subprocess.PIPE, timeout=30, check=True).stdout
+
+
+def _pcm(ruta, bits, pista=0):
+    formato = f"s{bits}le"
+    return _ejecutar("ffmpeg", "-nostdin", "-v", "error", "-i", str(ruta),
+                     "-map", f"0:a:{pista}", "-c:a", "pcm_" + formato,
+                     "-f", formato, "pipe:1")
+
+
+class _Contenido(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.dict(os.environ, FILEX_CACHE_DIR=str(self.base / "cache")))
+
+    def sistema(self, *clases):
+        elegidos = [cls() for cls in clases]
+        for m in elegidos:
+            m.sondear()
+            if not m.disponible:
+                self.skipTest(f"falta {m.nombre}")
+            # Simula una instalación sin mediciones de este build.
+            m.aristas = m._aristas()
+        with patch("filex.nucleo._motores.sondear_todos", return_value=elegidos):
+            return FileX()
+
+    def convertir(self, fx, entrada, salida):
+        c = fx.convertir(str(entrada), str(salida), timeout=30)
+        self.assertTrue(c.ok, c.motivo)
+        self.assertTrue(salida.is_file())
+        self.assertEqual(len(c.saltos), c.camino.saltos)
+        for s in c.saltos[:-1]:
+            self.assertFalse(Path(s.ruta).exists())
+        return c.camino.formatos
+
+
+@unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "falta FFmpeg")
+class Audio(_Contenido):
+    def test_cinco_contenedores_multipista_a_wav_y_flac(self):
+        fx = self.sistema(motores.FFmpeg)
+        for ext in motores.FFmpeg._VIDEO:
+            with self.subTest(origen=ext):
+                fuente = self.base / f"dos pistas.{ext}"
+                argv = _fuente_ffmpeg("ffmpeg", fuente)
+                argv[-1:-1] = ["-disposition:a:0", "0", "-disposition:a:1", "default"]
+                _ejecutar(*argv)
+                primero = _pcm(fuente, 16)
+                self.assertTrue(primero and primero != _pcm(fuente, 16, pista=1))
+                for destino, bits in (("wav", 16), ("flac", 24)):
+                    with self.subTest(destino=destino):
+                        salida = self.base / f"{ext}.{destino}"
+                        self.assertEqual(self.convertir(fx, fuente, salida), [ext, destino])
+                        referencia = primero if bits == 16 else _pcm(fuente, 24)
+                        self.assertTrue(_pcm(salida, bits) == referencia, "PCM distinto")
+
+    def test_mkv_flac_wav_conserva_la_primera_pista_pcm16(self):
+        fx = self.sistema(motores.FFmpeg)
+        # Instalación sin extracción directa a WAV. Los dos saltos se ejecutan.
+        fx.grafo = Grafo([a for a in fx.grafo.aristas
+                          if (a.origen, a.destino) != ("mkv", "wav")])
+        fuente, salida = self.base / "dos.mkv", self.base / "salida.wav"
+        argv = _fuente_ffmpeg("ffmpeg", fuente)
+        argv[-1:-1] = ["-c:a", "pcm_s16le", "-disposition:a:0", "0",
+                       "-disposition:a:1", "default"]
+        _ejecutar(*argv)
+        referencia = _pcm(fuente, 16)
+        self.assertTrue(referencia and referencia != _pcm(fuente, 16, pista=1))
+        self.assertEqual(self.convertir(fx, fuente, salida), ["mkv", "flac", "wav"])
+        self.assertTrue(_pcm(salida, 16) == referencia, "PCM distinto tras dos saltos")
+
+    def test_flac_24_a_m4a_no_silencia_una_senal_tenue(self):
+        fx = self.sistema(motores.FFmpeg)
+        fuente, salida = self.base / "tenue.flac", self.base / "salida.m4a"
+        control = self.base / "directa.m4a"
+        # Todas las muestras están en los ocho bits que pierde el WAV PCM16.
+        datos = b"".join(int(120 + 99 * math.sin(2 * math.pi * 997 * i / 48000))
+                         .to_bytes(3, "little") for i in range(48000))
+        _ejecutar("ffmpeg", "-nostdin", "-v", "error", "-f", "s24le", "-ar", "48000",
+                  "-ac", "1", "-i", "pipe:0", "-c:a", "flac", str(fuente), datos=datos)
+        _ejecutar("ffmpeg", "-nostdin", "-v", "error", "-i", str(fuente),
+                  "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", "192k", str(control))
+        referencia = _pcm(control, 24)
+        self.assertTrue(any(referencia))
+        self.assertEqual(self.convertir(fx, fuente, salida), ["flac", "m4a"])
+        self.assertTrue(_pcm(salida, 24) == referencia, "difiere de AAC directo")
+
+    def test_mp3_a_opus_y_m4a_coinciden_con_la_codificacion_directa(self):
+        fx = self.sistema(motores.FFmpeg)
+        fuente = self.base / "tono.mp3"
+        _ejecutar(*_fuente_ffmpeg("ffmpeg", fuente))
+        disponibles = _ejecutar("ffmpeg", "-hide_banner", "-encoders")
+        for ext, codec in (("m4a", "aac"), ("opus", "libopus")):
+            with self.subTest(destino=ext):
+                if codec.encode() not in disponibles:
+                    self.skipTest(f"falta el codificador {codec}")
+                salida, control = self.base / f"salida.{ext}", self.base / f"directa.{ext}"
+                _ejecutar("ffmpeg", "-nostdin", "-v", "error", "-i", str(fuente),
+                          "-map", "0:a:0", "-vn", "-c:a", codec, "-b:a", "192k", str(control))
+                referencia = _pcm(control, 24)
+                self.assertTrue(any(referencia))
+                self.assertEqual(self.convertir(fx, fuente, salida), ["mp3", ext])
+                self.assertTrue(_pcm(salida, 24) == referencia, "difiere de la ruta directa")
+
+
+class Imagen(_Contenido):
+    def test_png_tif_conserva_rgba16(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fuente, salida = self.base / "rgba.png", self.base / "rgba.tif"
+        _ejecutar("magick", "-size", "64x48", "gradient:red-blue", "-alpha", "set",
+                  "-channel", "A", "-evaluate", "set", "55%", "+channel", "-depth", "16",
+                  "PNG64:" + str(fuente))
+
+        def rgba(p):
+            return _ejecutar("magick", str(p), "-depth", "16", "rgba:-")
+
+        self.assertEqual(self.convertir(fx, fuente, salida), ["png", "tif"])
+        self.assertEqual(len(rgba(fuente)), 64 * 48 * 8)
+        self.assertTrue(rgba(fuente) == rgba(salida), "se alteró RGBA16")
+
+    def _comprobar_bandas(self, salida, ancho, alto):
+        rgb = _ejecutar("magick", str(salida), "-depth", "8", "rgb:-")
+        self.assertEqual(len(rgb), ancho * alto * 3)
+        for x, color in [(ancho // 4, b"\xff\x00\x00"), (3 * ancho // 4, b"\x00\x00\xff")]:
+            i = (alto // 2 * ancho + x) * 3
+            self.assertEqual(rgb[i:i+3], color)
+
+    def test_pdf_png_bmp_conserva_posiciones_y_colores(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fuente, salida = self.base / "figura.pdf", self.base / "figura.bmp"
+        _ejecutar(fx.motores["ghostscript"].binario, "-q", "-dBATCH", "-dNOPAUSE",
+                  "-dSAFER", "-sDEVICE=pdfwrite", f"-sOutputFile={fuente}", "-c",
+                  "<< /PageSize [144 72] >> setpagedevice "
+                  "1 0 0 setrgbcolor 0 0 72 72 rectfill "
+                  "0 0 1 setrgbcolor 72 0 72 72 rectfill showpage")
+        self.assertEqual(self.convertir(fx, fuente, salida), ["pdf", "png", "bmp"])
+        self._comprobar_bandas(salida, 300, 150)
+
+    def test_svg_png_bmp_conserva_posiciones_y_colores(self):
+        fx = self.sistema(motores.ImageMagick)
+        if b"SVG" not in _ejecutar("magick", "-list", "format") and not shutil.which("rsvg-convert"):
+            self.skipTest("ImageMagick sin lector SVG y falta el delegado rsvg-convert")
+        fuente, salida = self.base / "figura.svg", self.base / "figura.bmp"
+        fuente.write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40">'
+            '<rect width="80" height="40" fill="#ff0000"/>'
+            '<rect x="40" width="40" height="40" fill="#0000ff"/></svg>', encoding="ascii")
+        self.assertEqual(self.convertir(fx, fuente, salida), ["svg", "png", "bmp"])
+        self._comprobar_bandas(salida, 80, 40)
+
+
+@unittest.skipUnless(shutil.which("docker"), "falta Docker")
+class Documentos(_Contenido):
+    def setUp(self):
+        super().setUp()
+        self.fx = FileX()
+        if not {"doc_libreoffice", "doc_pandoc"}.issubset(m.nombre for m in self.fx.disponibles):
+            self.skipTest("faltan los contenedores de LibreOffice o Pandoc")
+        self.fuente = self.base / "tabla.csv"
+        self.fuente.write_text("producto,importe\nARROZ937,12345\nPAPA672,23014\n", encoding="utf-8")
+
+    def comprobar_importes(self, salida):
+        ruta = self.convertir(self.fx, self.fuente, salida)
+        lineas = salida.read_text(encoding="utf-8").splitlines()
+        filas = [linea.replace("|", " ").split() for linea in lineas
+                 if "ARROZ937" in linea or "PAPA672" in linea]
+        self.assertEqual(filas, [["ARROZ937", "12345"], ["PAPA672", "23014"]], ruta)
+        return ruta
+
+    def test_tabla_csv_conserva_importes_con_los_costes_de_la_instalacion(self):
+        self.comprobar_importes(self.base / "elegida.txt")
+
+    def test_tabla_csv_conserva_asociacion_de_importes_en_tres_y_cuatro_saltos(self):
+        # Aislar cada alternativa. Los tiempos de los sondeos cambian el puente preferido.
+        for puente, destino in (("md", "md"), ("md", "txt"), ("epub", "txt")):
+            cadena = ["csv", "xlsx", "html", puente]
+            if destino != puente:
+                cadena.append(destino)
+            with self.subTest(ruta=cadena):
+                pares = set(zip(cadena, cadena[1:]))
+                self.fx.grafo = Grafo([a for nombre in ("doc_libreoffice", "doc_pandoc")
+                                       for a in self.fx.motores[nombre].aristas
+                                       if (a.origen, a.destino) in pares])
+                salida = self.base / f"via-{puente}.{destino}"
+                self.assertEqual(self.comprobar_importes(salida), cadena)

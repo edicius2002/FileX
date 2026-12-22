@@ -536,6 +536,11 @@ class FFmpeg(Motor):
                 argv += ["-c:v", "libx264", "-crf", str(pedido.get("crf", 23)),
                          "-preset", "medium", "-c:a", "aac", "-b:a", "128k"]
 
+        if d == "avi" and not pedido.get("copia"):
+            # Desplazar los DTS para ocultar el retardo de H.264 añade
+            # bloques AAC vacíos en AVI y alarga la duración del contenedor.
+            argv += ["-avoid_negative_ts", "disabled"]
+
         # Forzar el MUXER sí: es lo que el motor no puede deducir con seguridad
         # cuando la extensión es ambigua. Forzar el CÓDEC por defecto, no.
         muxer = {"mkv": "matroska", "m4a": "ipod", "jpg": "image2"}.get(d)
