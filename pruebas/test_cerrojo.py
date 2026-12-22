@@ -257,6 +257,8 @@ class _Base(unittest.TestCase):
         for p in self.vivos:
             if p.poll() is None:
                 _matar(p)
+            p.stdout.close()
+            p.stderr.close()
         # El candado del destino no puede sobrevivir a la prueba.
         nucleo._soltar_destino(self.salida)
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -429,13 +431,16 @@ class TerceroQueNoCoopera(_Base):
     negarse.
     """
 
+    def _cabecera(self):
+        with open(self.salida, "rb") as f:
+            return f.read(14)
+
     def _convertir_con_tercero_delante(self, modo: str,
                                        move: str = "1") -> tuple[dict, tuple]:
         t = _lanzar("tercero", modo, salida=self.salida)
         self.vivos.append(t)
         self.assertEqual(t.stdout.readline().strip(), "OCUPADO")
-        antes = (os.path.getsize(self.salida),
-                 open(self.salida, "rb").read(14))
+        antes = (os.path.getsize(self.salida), self._cabecera())
         go = os.path.join(self.dir, "GO")
         open(go, "w").close()
         p = _lanzar("convertidor", modo, move=move, dir=self.dir,
@@ -490,7 +495,7 @@ class TerceroQueNoCoopera(_Base):
         self.assertFalse(fila["ok"])
         self.assertIn("otro proceso tiene abierta", fila["motivo"])
         self.assertEqual((os.path.getsize(self.salida),
-                          open(self.salida, "rb").read(14)), antes,
+                          self._cabecera()), antes,
                          "el fichero del tercero tiene que quedar intacto")
 
     def test_aun_sin_deteccion_el_move_seguro_protege_al_tercero(self):
@@ -504,7 +509,7 @@ class TerceroQueNoCoopera(_Base):
         fila, antes = self._convertir_con_tercero_delante("proceso", move="1")
         self.assertFalse(fila["ok"], "el `os.replace` tenía que negarse")
         self.assertEqual((os.path.getsize(self.salida),
-                          open(self.salida, "rb").read(14)), antes)
+                          self._cabecera()), antes)
 
 
 # ==========================================================================

@@ -120,6 +120,8 @@ class _Tenedor:
             self.p.wait(timeout=30)
         except (OSError, subprocess.TimeoutExpired):
             pass
+        finally:
+            self.p.stdout.close()
 
 
 # --------------------------------------------------------------------------
@@ -398,6 +400,9 @@ class BarridoDeHuerfanos(unittest.TestCase):
                 p.wait(timeout=30)
             except (OSError, subprocess.TimeoutExpired):
                 pass
+            finally:
+                p.stdin.close()
+                p.stdout.close()
 
     def test_no_toca_el_directorio_de_candados(self):
         """El fallo que encontró la sonda EN MI PROPIO CÓDIGO: `filex-destinos`

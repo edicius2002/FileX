@@ -10,6 +10,7 @@ que saber cuál es cuál.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import shutil
 import sys
 import tempfile
@@ -499,8 +500,8 @@ class PuntoCinco(unittest.TestCase):
 
     def test_el_censo_ve_lo_que_nadie_pidio(self):
         with DirectorioDeTrabajo() as t:
-            open(t.destino("salida.webp"), "wb").write(b"x")
-            open(t.destino("chunk-stream0-00001.m4s"), "wb").write(b"y" * 100)
+            Path(t.destino("salida.webp")).write_bytes(b"x")
+            Path(t.destino("chunk-stream0-00001.m4s")).write_bytes(b"y" * 100)
             sobra = t.sobrantes(["salida.webp"])
         self.assertIn("chunk-stream0-00001.m4s", sobra)
         self.assertEqual(sobra["chunk-stream0-00001.m4s"], 100)
@@ -508,7 +509,7 @@ class PuntoCinco(unittest.TestCase):
     def test_el_desechable_se_borra_entero(self):
         t = DirectorioDeTrabajo()
         ruta = t.ruta
-        open(t.destino("basura.bin"), "wb").write(b"x")
+        Path(t.destino("basura.bin")).write_bytes(b"x")
         t.__exit__(None, None, None)
         self.assertFalse(os.path.exists(ruta))
 
@@ -516,7 +517,7 @@ class PuntoCinco(unittest.TestCase):
         # El punto 5 no se puede verificar a posteriori: si el censo muriera con
         # el directorio, no habría punto 5.
         t = DirectorioDeTrabajo()
-        open(t.destino("a.png"), "wb").write(b"x")
+        Path(t.destino("a.png")).write_bytes(b"x")
         c = t.censo()
         t.cerrar()
         clave = os.path.abspath(t.ruta)

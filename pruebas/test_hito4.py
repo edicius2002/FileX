@@ -1251,7 +1251,7 @@ class AuthorityDeUriN37(unittest.TestCase):
             os.environ.clear()
             os.environ.update(antes)
         self.assertTrue(os.path.exists(reg), "el descarte tiene que dejar rastro")
-        texto = open(reg, encoding="utf-8").read()
+        texto = Path(reg).read_text(encoding="utf-8")
         self.assertIn("motivo=uri_no_traducible", texto)
         self.assertIn("file://servidor/recurso", texto)
 
