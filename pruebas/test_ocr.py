@@ -1,0 +1,233 @@
+"""Pruebas del comando OCR sin instalar modelos ni utilizar una GPU."""
+
+import io
+import json
+import os
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from filex import cli, gpu, invocacion, ocr, sidecar
+
+
+def png(ancho=320, alto=200):
+    # Basta una cabecera para el doble de OCR.
+    return (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + ancho.to_bytes(4, "big")
+            + alto.to_bytes(4, "big") + b"\x08\x00\x00\x00\x00")
+
+
+def lectura(texto="Línea privada", dispositivo="cpu"):
+    return dict(ok=True, texto=texto, chars=len(texto), dispositivo=dispositivo,
+                proveedor="simulado", modelo="prueba", version="1.0", idioma="es", ms=4.4)
+
+
+class ComandoOCR(TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(TemporaryDirectory()))
+        self.raiz = self.base / "mis archivos"
+        self.raiz.mkdir()
+        self.entrada = self.raiz / "página.png"
+        self.entrada.write_bytes(png())
+        self.salida = self.raiz / "texto.txt"
+        self.enterContext(patch("filex.nucleo._motores.sondear_todos", return_value=[]))
+        self.enterContext(patch("filex.nucleo.barrer_huerfanos"))
+        self.enterContext(patch.dict(os.environ, FILEX_CERROJO_DESTINO="proceso",
+                                     FILEX_PY_OCR="python-ocr"))
+        self.clase = self.enterContext(patch.object(sidecar, "Registro"))
+        self.reg = self.clase.return_value.__enter__.return_value
+        self.reg.residentes = {}
+        self.reg.procesar.return_value = lectura()
+        self.lock = self.enterContext(patch.object(gpu, "Lock")).return_value
+        self.lock.tomar.return_value = True
+        self.guardia = self.enterContext(patch.object(gpu, "guardia", return_value=""))
+        self.vram = self.enterContext(patch.object(gpu, "vram_libre_mib", return_value=8000))
+
+    def ejecutar(self, *args, dispositivo="cpu", rc=0):
+        salida = io.StringIO()
+        with redirect_stdout(salida), redirect_stderr(io.StringIO()):
+            codigo = cli.main(["--raiz", str(self.raiz), "ocr", str(self.entrada),
+                               str(self.salida), "--json", "--dispositivo", dispositivo, *args])
+        self.assertEqual(codigo, rc, salida.getvalue())
+        self.assertNotIn("privada", salida.getvalue())
+        return json.loads(salida.getvalue())
+
+    def test_imagen_usa_copia_privada_y_entrega_solo_metadatos(self):
+        def procesar(motor, ruta, **kw):
+            self.assertEqual(motor, "rapidocr")
+            self.assertEqual(kw["timeout"], 8)
+            self.copia = Path(ruta)
+            self.assertNotEqual(self.copia, self.entrada)
+            self.assertEqual(self.copia.read_bytes(), png())
+            self.assertFalse(self.salida.exists())
+            return lectura()
+
+        self.reg.procesar.side_effect = procesar
+        datos = self.ejecutar("--timeout", "8")
+        self.assertTrue(datos["ok"])
+        self.assertEqual(datos["veredicto"], "ok")
+        self.assertEqual(datos["paginas"][0]["proveedor"], "simulado")
+        self.assertEqual(datos["modelo"], "prueba")
+        self.assertEqual(datos["version"], "1.0")
+        self.assertEqual(self.salida.read_bytes(), "Línea privada".encode())
+        self.assertFalse(self.copia.exists())
+        self.clase.assert_called_once_with(python=str(Path("python-ocr").absolute()))
+        self.lock.tomar.assert_not_called()
+
+    def test_rechaza_entrada_o_salida_fuera_de_la_raiz(self):
+        inicial = self.entrada
+        self.entrada = self.base / "fuera.png"
+        self.entrada.write_bytes(png())
+        for entrada, salida in ((self.entrada, self.salida), (inicial, self.base / "fuera.txt")):
+            self.entrada, self.salida = entrada, salida
+            self.assertFalse(self.ejecutar(rc=1)["ok"])
+            self.assertFalse(salida.exists())
+        self.clase.assert_not_called()
+
+    def test_no_sobrescribe_antes_ni_durante_el_trabajo(self):
+        self.salida.write_text("original")
+        self.ejecutar(rc=1)
+        self.clase.assert_not_called()
+        self.salida.unlink()
+
+        def tercero(*args, **kw):
+            self.salida.write_text("tercero")
+            return lectura()
+
+        self.reg.procesar.side_effect = tercero
+        self.ejecutar(rc=1)
+        self.assertEqual(self.salida.read_text(), "tercero")
+        self.assertEqual(set(self.raiz.iterdir()), {self.entrada, self.salida})
+
+    def test_firma_equivocada_y_geometria_invalida(self):
+        for contenido in (b"%PDF-1.4", png(0), png(90_000, 90_000)):
+            self.entrada.write_bytes(contenido)
+            self.assertFalse(self.ejecutar(rc=1)["ok"])
+        self.reg.procesar.assert_not_called()
+
+    def test_sin_texto_genera_aviso(self):
+        self.reg.procesar.return_value = lectura("")
+        self.assertEqual(self.ejecutar()["veredicto"], "aviso")
+        self.assertEqual(self.salida.read_bytes(), b"")
+
+    def test_valida_opciones_antes_de_iniciar_el_motor(self):
+        for opcion, valor in (("--timeout", "nan"), ("--timeout", "0"),
+                              ("--ppp", "71"), ("--ppp", "401")):
+            self.assertFalse(self.ejecutar(opcion, valor, rc=2)["ok"])
+        self.clase.assert_not_called()
+        self.assertFalse(self.salida.exists())
+
+    def test_motor_no_disponible_identifica_configuracion(self):
+        self.clase.side_effect = FileNotFoundError("privada")
+        datos = self.ejecutar(rc=1)
+        self.assertIn("FILEX_PY_OCR", datos["motivo"])
+        self.assertFalse(self.salida.exists())
+
+    def test_interprete_del_clon_y_prioridad_de_la_variable(self):
+        (self.base / "pyproject.toml").touch()
+        with patch.object(ocr, "__file__", str(self.base / "filex" / "ocr.py")):
+            for motor, nombre in ocr.ENTORNOS.items():
+                ruta = self.base / nombre / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+                ruta.parent.mkdir(parents=True)
+                ruta.touch()
+                self.assertEqual(ocr.python_ocr(motor), str(Path("python-ocr").absolute()))
+                with patch.dict(os.environ, FILEX_PY_OCR=""):
+                    self.assertEqual(ocr.python_ocr(motor), str(ruta.resolve()))
+
+    def test_sin_salida_si_la_respuesta_se_trunco_o_hubo_archivos_extra(self):
+        self.reg.procesar.return_value = dict(lectura(), chars=3)
+        self.ejecutar(rc=1)
+        self.reg.procesar.return_value = lectura()
+        self.reg.residentes = {"motor": self.reg}
+        self.reg.sobrantes.return_value = ["privada"]
+        self.ejecutar(rc=1)
+        self.assertFalse(self.salida.exists())
+
+    def test_cuda_estricto_falla_sin_proveedor_o_memoria(self):
+        self.vram.return_value = None
+        self.ejecutar(dispositivo="cuda", rc=1)
+        self.vram.return_value = 1000
+        self.ejecutar(dispositivo="cuda", rc=1)
+        self.reg.procesar.assert_not_called()
+        self.vram.return_value = 8000
+        self.ejecutar(dispositivo="cuda", rc=1)  # el doble responde CPU
+        self.assertFalse(self.salida.exists())
+        self.assertEqual(self.reg.procesar.call_count, 1)
+
+    def test_cuda_mantiene_exclusion_hasta_cerrar_el_registro(self):
+        def cerrar(*args):
+            self.lock.soltar.assert_not_called()
+
+        self.clase.return_value.__exit__.side_effect = cerrar
+        self.reg.procesar.return_value = lectura(dispositivo="cuda")
+        datos = self.ejecutar(dispositivo="cuda")
+        self.assertEqual(datos["dispositivo"], "cuda")
+        self.guardia.assert_called_once()
+        self.lock.soltar.assert_called_once()
+
+    def test_auto_sin_gpu_explica_alternativa_y_no_suelta_un_lock_ajeno(self):
+        self.lock.tomar.return_value = False
+        datos = self.ejecutar(dispositivo="auto")
+        self.lock.soltar.assert_not_called()
+        self.assertEqual(datos["dispositivo"], "cpu")
+        self.assertEqual(datos["veredicto"], "aviso")
+        self.assertTrue(datos["aviso"])
+        self.assertEqual(datos["paginas"][0]["dispositivo_pedido"], "auto")
+        self.assertEqual(datos["paginas"][0]["motivo_alternativa"], datos["aviso"])
+
+    def test_auto_cierra_cuda_antes_de_reintentar_cpu(self):
+        self.reg.procesar.side_effect = [sidecar.ErrorTrabajador("fallo CUDA"), lectura()]
+        datos = self.ejecutar(dispositivo="auto")
+        self.assertEqual(datos["dispositivo"], "cpu")
+        self.assertTrue(datos["aviso"])
+        self.assertEqual([c.kwargs["dispositivo"] for c in self.reg.procesar.call_args_list],
+                         ["cuda", "cpu"])
+        self.lock.soltar.assert_called_once()
+
+    def test_auto_respeta_el_timeout_sin_reiniciar_en_cpu(self):
+        self.reg.procesar.side_effect = sidecar.TiempoAgotado("plazo agotado")
+        self.ejecutar(dispositivo="auto", rc=1)
+        self.reg.procesar.assert_called_once()
+        self.lock.soltar.assert_called_once()
+        self.assertFalse(self.salida.exists())
+
+    def test_motores_solo_cpu_no_toman_la_gpu(self):
+        for motor in ("paddleocr", "easyocr", "tesseract"):
+            self.ejecutar("--motor", motor, dispositivo="cuda", rc=1)
+            self.assertEqual(self.ejecutar("--motor", motor, dispositivo="auto")["dispositivo"],
+                             "cpu")
+            self.salida.unlink()
+        self.lock.tomar.assert_not_called()
+
+    def test_pdf_mantiene_orden_y_no_publica_resultados_parciales(self):
+        self.entrada = self.raiz / "dos.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+
+        def rasterizar(entrada, carpeta, **kw):
+            self.assertEqual(kw["ppp"], 200)
+            self.assertNotEqual(entrada, self.entrada)
+            self.paginas = [carpeta / "1.png", carpeta / "2.png"]
+            for i, p in enumerate(self.paginas):
+                p.write_bytes(png(100 + i))
+            return self.paginas
+
+        with patch("filex.ocr_pdf.rasterizar", side_effect=rasterizar):
+            self.reg.procesar.side_effect = [lectura(), {"ok": False, "error": "privada"}]
+            self.ejecutar(rc=1)
+            self.assertFalse(self.salida.exists())
+            self.reg.procesar.side_effect = [lectura("primera"), lectura("segunda")]
+            datos = self.ejecutar()
+            self.assertEqual(len(datos["paginas"]), 2)
+            self.assertEqual(self.salida.read_text(encoding="utf-8"), "primera\n\f\nsegunda")
+            self.assertFalse(any(p.exists() for p in self.paginas))
+
+    def test_cancelacion_y_error_no_publican_ni_retienen_destino(self):
+        with patch.object(invocacion, "hilo_cancelado", return_value=True):
+            self.ejecutar(rc=130)
+            self.reg.procesar.assert_not_called()
+        self.reg.procesar.side_effect = [KeyboardInterrupt, sidecar.ErrorTrabajador("timeout"),
+                                        lectura()]
+        self.ejecutar(rc=130)
+        self.ejecutar(rc=1)
+        self.assertTrue(self.ejecutar()["ok"])

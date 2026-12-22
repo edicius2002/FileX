@@ -1,0 +1,107 @@
+"""Límites de PDF y ciclo de vida de los motores, sin pesos, binarios ni GPU."""
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+
+from filex import ocr_pdf, sidecar
+
+
+class Rasterizado(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory(prefix="ocr % ")
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.pdf = self.base / "entrada.pdf"
+        self.pdf.write_bytes(b"%PDF-1.4\n")
+        self.gs = self.enterContext(patch.object(ocr_pdf, "_ghostscript", return_value="gs"))
+        self.ejecutar = self.enterContext(patch.object(ocr_pdf.invocacion, "ejecutar"))
+
+    def convertir(self, ppp=200):
+        return ocr_pdf.rasterizar(self.pdf, self.base, timeout=30, ppp=ppp)
+
+    def simular(self, numeros, ancho=5000):
+        def generar(orden, cwd, timeout):
+            self.assertEqual(timeout, 30)
+            self.assertIn("-dSAFER", orden)
+            self.assertIn("-dLastPage=101", orden)
+            self.assertIn("-sOutputFile=pagina-%04d.png", orden)
+            for n in numeros:
+                Path(cwd, f"pagina-{n:04d}.png").write_bytes(
+                    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+                    + ancho.to_bytes(4, "big") + (10000).to_bytes(4, "big"))
+            return Mock(ok=True)
+        self.ejecutar.side_effect = generar
+
+    def test_limite_y_orden(self):
+        self.simular([2, 1])
+        self.assertEqual([p.name for p in self.convertir()],
+                         ["pagina-0001.png", "pagina-0002.png"])
+
+    def test_hueco(self):
+        self.simular([1, 3])
+        with self.assertRaisesRegex(ValueError, "página 2"):
+            self.convertir()
+
+    def test_no_truncar(self):
+        self.simular(range(1, 102))
+        with self.assertRaisesRegex(ValueError, "100"):
+            self.convertir()
+
+    def test_dimensiones(self):
+        self.simular([1], ancho=5001)
+        with self.assertRaisesRegex(ValueError, "50 Mpx"):
+            self.convertir()
+
+    def test_vacio(self):
+        self.simular([])
+        with self.assertRaisesRegex(ValueError, "no produjo"):
+            self.convertir()
+
+    def test_no_lanzar_sin_validacion(self):
+        for ppp in (71, 401):
+            with self.assertRaisesRegex(ValueError, "ppp"):
+                self.convertir(ppp)
+        self.gs.return_value = None
+        with self.assertRaisesRegex(ValueError, "Ghostscript"):
+            self.convertir()
+        self.pdf.write_bytes(b"otro")
+        with self.assertRaisesRegex(ValueError, "cabecera"):
+            self.convertir()
+        self.ejecutar.assert_not_called()
+
+    def test_agotado(self):
+        self.ejecutar.return_value = Mock(ok=False, agotado=True)
+        with self.assertRaisesRegex(ValueError, "tiempo"):
+            self.convertir()
+
+
+class Motores(unittest.TestCase):
+    def test_tesseract_sin_consultar_gpu(self):
+        with sidecar.Registro(vram_libre=Mock(side_effect=AssertionError)) as reg:
+            self.assertTrue(reg.admitir("tesseract", 1, "cpu").ok)
+            with self.assertRaisesRegex(ValueError, "CPU"):
+                reg.admitir("tesseract", 1, "cuda")
+
+    def test_limpia_residente_muerto_y_arranque_fallido(self):
+        muerto, nuevo = Mock(ultimo_uso=1), Mock()
+        muerto.vivo.return_value = False
+        nuevo.arrancar.side_effect = sidecar.ErrorTrabajador("fallo")
+        with sidecar.Registro(fabrica=lambda *_: nuevo, reloj=lambda: 2) as reg:
+            reg.residentes["rapidocr", "cpu"] = muerto
+            with self.assertRaises(sidecar.ErrorTrabajador):
+                reg.obtener("rapidocr", "cpu")
+            self.assertFalse(reg.residentes)
+        muerto.cerrar.assert_called_once()
+        nuevo.cerrar.assert_called_once()
+
+    def test_ignora_mensajes_ajenos_incluso_json(self):
+        t = sidecar.Trabajador("rapidocr", "cpu")
+        t.proc = Mock(stdout=io.BytesIO(b'info\n["log"]\n{"ruido":1}\n{"ok":true}\n'))
+        self.assertEqual(t._leer_linea(5), {"ok": True})
+        self.assertEqual(t.intrusas, 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

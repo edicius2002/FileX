@@ -274,3 +274,61 @@ Para automatizar, usa `convertir … --json`. El código de salida 0 admite `ok`
 problema de uso o entrada. Si necesitas comprobación completa, exige `veredicto == "ok"`
 y comprueba `saltos`, `cobertura` y `hallazgos`. Mantén los originales hasta revisar
 el resultado.
+
+## 6. OCR experimental
+
+Desde la raíz de este clon en Windows x64, prepara una sola vez el entorno
+privado de RapidOCR con Python 3.11. Usa `-Cuda` para instalar además las
+bibliotecas NVIDIA en ese entorno. Omítelo en un equipo solo CPU. La primera
+instalación descarga paquetes y modelos. El script verifica los tres pesos.
+
+```powershell
+.\scripts\preparar-rapidocr.ps1 -Cuda
+.\filex.ps1 --raiz . ocr corpus\pdf\escaneado_d1.pdf lectura.txt --dispositivo auto --json
+```
+
+El ejemplo requiere el PDF del corpus descargado con Git LFS y Ghostscript
+en el entorno de motores o en PATH. Para una imagen basta con el motor de OCR.
+Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
+
+```powershell
+.\filex.ps1 --raiz . ocr foto.jpg foto.txt --dispositivo cpu
+.\filex.ps1 --raiz . ocr pagina.png pagina.txt --dispositivo cuda
+.\filex.ps1 --raiz . ocr informe.pdf informe.txt --ppp 200 --timeout 120 --json
+```
+
+- `auto` intenta CUDA con RapidOCR si hay memoria y la tarjeta está libre.
+  Si falla la admisión o el proveedor, reinicia el documento en CPU y da el
+  motivo. Con `cuda` obligatorio, la operación falla si no se puede usar la GPU.
+  Una cancelación o un plazo agotado interrumpen el trabajo.
+- El TXT está en UTF-8. El separador entre páginas es `\n\f\n`. El JSON indica
+  el dispositivo, el proveedor, el modelo, los tiempos y los caracteres por
+  página. La transcripción queda solo en el TXT. Un aviso de página sin texto
+  puede significar que el reconocimiento falló. Incluso con `ok`, revisa cifras,
+  tildes y el orden de lectura.
+- El límite de entrada es 256 MiB. Los PDF admiten hasta 100 páginas a 72–400 ppp
+  (200 por defecto). Se comprueban los 50 Mpx por imagen después de rasterizar.
+  Reserva espacio temporal para el documento completo. El plazo se aplica a
+  Ghostscript y a cada lectura de página. La carga del motor tiene su propio plazo.
+- Esta operación rasteriza todas las páginas, incluso las que ya contienen texto.
+  El TXT pierde la maquetación. La generación de un PDF buscable queda pendiente.
+
+### Otros motores de CPU
+
+Instala únicamente los que quieras evaluar. El preparador de Tesseract requiere
+Tesseract 5 instalado y añade los idiomas español e inglés al entorno privado.
+Los comparadores de Tesseract y EasyOCR usan por defecto `py -3.12`. El de
+PaddleOCR usa Python 3.11 x64.
+
+```powershell
+.\scripts\preparar-comparadores.ps1 -Motor Ambos
+.\scripts\preparar-paddle.ps1
+.\filex.ps1 --raiz . ocr pagina.png tesseract.txt --motor tesseract --dispositivo cpu
+.\filex.ps1 --raiz . ocr pagina.png easy.txt --motor easyocr --dispositivo cpu
+.\filex.ps1 --raiz . ocr pagina.png paddle.txt --motor paddleocr --dispositivo cpu
+```
+
+El clon localiza los intérpretes junto al código. Si instalaste FileX como
+paquete, indica la ruta al Python del motor con `FILEX_PY_OCR`. Esta variable
+tiene prioridad sobre la detección automática para **todos** los motores.
+Consulta las [pruebas y los límites medidos](PLAN-OCR-GPU.md) antes de elegir.

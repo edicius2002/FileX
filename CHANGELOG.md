@@ -3,6 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
+## Sin publicar
+
+- Comando experimental `ocr` para PNG, JPEG y PDF a TXT, con metadatos por
+  página y publicación atómica. RapidOCR admite CPU y CUDA. Tesseract,
+  EasyOCR y PaddleOCR se ofrecen como comparadores en CPU.
+- Preparación opcional para Windows, comparación reproducible sobre el corpus
+  y comprobación de operaciones CUDA por etapa mediante ONNX Runtime.
+
 ## [0.1.0] · 22/12/2026
 
 ### Certificación local y portabilidad · 22/12/2026

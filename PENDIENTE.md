@@ -5,6 +5,12 @@ La [guía de uso](GUIA-DE-USO.md) explica cómo certificarla y reutilizar los re
 El [inventario de investigación](ESTADO-Y-REPARTO.md) conserva las decisiones y las
 mediciones históricas.
 
+**OCR experimental.** El comando `ocr` ya permite extraer TXT y comparar
+cuatro motores. Antes de certificar OCR quedan las pruebas en una instalación
+limpia, las mediciones repetidas de memoria y latencia, la revisión de páginas
+difíciles y los perfiles reutilizables por dispositivo. El
+[plan de OCR](PLAN-OCR-GPU.md) registra resultados y próximos pasos.
+
 ## 1. Base 0.1.0 y reparto en paralelo
 
 **Alcance de 0.1.0** · Conversión local de archivos de confianza. Para automatizaciones
