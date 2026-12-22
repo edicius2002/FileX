@@ -6,6 +6,85 @@ Este plan indica quién puede empezar, qué debe entregar y qué depende de ello
 
 ## Resultados de las rondas locales
 
+### Próxima ronda 7 · Trabajo en paralelo
+
+| Frente | Trabajo | Comprobación para cerrar |
+|---|---|---|
+| OCR | Reservar inventarios en castellano y tablas de otras fuentes antes de ajustar el orden | Comparar filas exactas, cifras, fechas y códigos. Revisar celdas vacías y confirmar que la prosa a dos columnas sigue en orden. |
+| Libros y presentaciones | Probar más diseños MOBI y KF8, varios autores e imágenes con texto alternativo | Detectar alteraciones en los cinco pares parciales y distinguir un índice añadido de texto perdido. Mantener D9 ante cambios de contenido. |
+| Vídeo y documentos | Probar índice con frecuencia variable, pistas múltiples y carátulas. Revisar OpenDML y árboles de páginas PDF | Comparar capturas con las secuencias decodificadas y los recuentos con una herramienta independiente. |
+| Portabilidad | Repetir en un segundo equipo y con seis motores en Linux nativo | Contrastar la reutilización del informe, la copia documental y la primera pista de audio. Registrar el controlador y la admisión de NVENC. |
+
+Integración reunirá las mediciones por separado y repetirá las entradas
+afectadas antes de proponer una versión. La publicación sigue pendiente.
+
+### Ronda 6 local · Presentaciones, vídeo, libros y tablas
+
+**Pruebas.** La suite de Windows ejecutó 750 casos con 743 aprobados,
+siete omitidos y cero fallos. Con el ráster de 8,882 Mpx del corpus en
+la caché pasaron aparte dos omisiones, la geometría y el trabajador real
+RapidOCR en CUDA. Pasaron también dos pruebas nuevas de orden de filas.
+En total, 747 aprobados y cinco omitidos entre 752 casos distintos.
+Quedaron tres controles de la GPU de referencia, uno de rasterizado a un
+formato con texto sin ruta aplicable y una sustitución de archivo que
+Windows impidió. En la RTX 5060 Laptop con controlador 592.27, FileX
+aplazó las sondas de NVENC al medir 5.158 MiB libres frente al mínimo de
+6.000 MiB. La disponibilidad de los codificadores no quedó determinada.
+Pasaron las nueve comprobaciones de integridad del repositorio.
+
+**Conversión directa.** En Windows se ejecutaron 233 entradas con los seis
+motores. De las 228 salidas, 223 pasaron todos los controles de la muestra
+y cinco quedaron parciales. Las dos identidades y las tres exclusiones
+siguen omitidas. Frente a la ronda 5 solo cambió EPUB → PPTX, de aviso a
+`ok`. Se renovaron 173 sondeos, se reutilizaron las 233 entradas en otra
+caché y se instaló el paquete en un entorno nuevo sin red. En el contenedor
+Linux sin red pasaron 155 de las 156 entradas nativas. PDF → PDF se omitió.
+El contenedor usa el mismo equipo físico y no prueba los motores documentales.
+
+**Rutas.** Con los tiempos renovados se volvieron a calcular los 1.225 pares
+en la revisión `0e27777`. Se eligieron 216 directas, 243 cadenas, 35
+identidades y 731 pares sin ruta. Los otros doce casos directos aplicables
+son alternativas de motor. Se ejecutaron las 243 cadenas, incluidas las
+21 que cambiaron de recorrido. El balance por pasos fue de **158 completas,
+64 parciales, 21 avisos y cero fallos**. Se mantienen los avisos por ajustes
+de ICO en 19 rutas y por la primera página de PDF en AZW3 y MOBI → BMP.
+Falta verificar el contenido de extremo a extremo en las cadenas.
+
+**Presentaciones.** Los seis avisos D9 de la matriz desaparecieron.
+EPUB y TXT → ODP pasaron a completas. AZW3 y MOBI → PPTX y ODP conservan
+la verificación parcial de Calibre en el primer paso. El filtro fijo de
+Pandoc separa las propiedades de las diapositivas. El EPUB de certificación
+produce una diapositiva en lugar de dos. En las pruebas dirigidas se
+conservaron la portada gráfica, la ilustración, las repeticiones del cuerpo
+y la fecha del libro junto a la descripción. D9 detectó el cambio de un
+importe y el texto alternativo que Pandoc hizo visible. En una muestra con
+dos autores, Pandoc invirtió su orden al leer el EPUB.
+
+**Vídeo.** `--fotograma N` selecciona desde 1 el cuadro de la primera pista
+de vídeo en MP4, MKV, MOV, AVI, WebM o GIF. La extracción se mide aparte
+para que una conversión ordinaria no pierda el resto de los cuadros.
+`python -m scripts.medir_fotogramas informe.json` comparó los cuadros 1, 24
+y 48 con la decodificación secuencial en RGB. Coincidieron los 18 PNG.
+Los seis intentos con índice 49 conservaron la salida previa. La suite
+también probó BMP y JPEG, la CLI y el servicio en Windows y Linux.
+
+**Libros.** El lector de muestras recuperó el título y el cuerpo de 160
+lotes en los cinco pares parciales. Hubo 12.170 caracteres normalizados
+y 24 más de índice en los tres pares con MOBI. Las tres salidas PalmDB
+tenían cinco registros de texto cada una. Se detectaron los 15 cambios
+de importe en registros iniciales, centrales y finales, y 43 daños
+estructurales. Se probó una letra acentuada partida entre registros.
+El lector se limita a los diseños de prueba sin cifrar. La certificación
+general sigue exigiendo revisión de los cinco pares.
+
+**OCR.** Las [dos tablas del censo](PLAN-OCR-GPU.md#ronda-6--cifras-y-orden-en-dos-tablas-históricas)
+incluyeron 168 cantidades y 24 filas. RapidOCR y Tesseract procesaron los
+dos bloques y cuatro controles derivados en CPU. En población, RapidOCR
+recuperó 140 de 144 cantidades, pero solo 56 en orden. Al ordenar las mismas
+cajas por filas, las 140 quedaron en orden y las filas exactas pasaron de
+2 a 9 sobre 12. En densidad se mantuvieron 10/12 filas. El ensayo se
+desarrolló sobre los mismos bloques y queda fuera de producción.
+
 ### Ronda 5 local · Integridad y portabilidad en `407ea94`
 
 **Verificación final.** En el primer pase de Windows, durante las cargas
@@ -615,8 +694,8 @@ parcial que la evidencia todavía justifique.
 - [ ] I ejecuta los [controles de integración](PENDIENTE.md#condiciones-para-integrar-en-main).
   Contrastar las 232 entradas originales con las 218 completas, 5 parciales, 4 avisos,
   5 omisiones y 0 fallos de referencia. Investigar cada retroceso y explicar
-  cualquier cambio del inventario. Medir aparte la nueva EPUB → PPTX con
-  aviso D9. Informar el OCR y las cadenas por separado.
+  cualquier cambio del inventario. Medir aparte la nueva EPUB → PPTX y
+  comprobar D9 con texto alterado. Informar el OCR y las cadenas por separado.
 - [ ] Revisar suite con corpus, nueve controles de integridad, paquete aislado
   y CI de Linux y Windows. Elegir versión y actualizar guía, historial y metadatos
   antes de validar la revisión definitiva. Verificar el SHA remoto al integrar.
