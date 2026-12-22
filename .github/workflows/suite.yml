@@ -110,10 +110,8 @@ jobs:
           print("DERIVA -- regenera ci/linux-apto.json desde el artefacto de ESTA ejecución")
           print("  ya no son aptos: %s" % perdidos)
           print("  aptos nuevos:    %s" % nuevos)
-          # Las dos direcciones son fallo, y por motivos distintos. Perder un
-          # módulo es una regresión. Ganarlo también hay que atenderlo: mientras
-          # no entre en el fichero, el trabajo `linux` NO LO EJECUTA, así que la
-          # lista vieja es cobertura que se está perdiendo en silencio.
+          # El descubrimiento ejecuta los módulos nuevos automáticamente.
+          # Mantener el inventario al día permite detectar pérdidas posteriores.
           sys.exit(1)
           EOF
 

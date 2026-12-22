@@ -11,8 +11,8 @@ on:
     inputs:
       medir:
         description: >-
-          Volver a MEDIR qué módulos son aptos en windows-latest, en vez de
-          correr la lista ya congelada. Escribe un JSON de resultado y lo sube
+          Medir por separado los módulos de windows-latest en lugar de
+          ejecutar el descubrimiento completo. Escribe un JSON y lo sube
           como artefacto -- NO sobreescribe ci/windows-hosted-apto.json (eso
           se congela a mano, tras revisar la medida real). Por defecto NO.
         type: boolean
@@ -35,6 +35,17 @@ jobs:
           # El corpus son 254 MB en Git LFS y la cuota gratuita es de 1 GB de
           # ancho de banda AL MES (misma regla que suite.yml/integridad.yml).
           lfs: false
+
+      - name: Obtener solo las tres imágenes de integración de Git LFS
+        shell: pwsh
+        run: |
+          git lfs pull --include="corpus/imagen/trivial.png,corpus/imagen/tipico.png,corpus/imagen/tipico.jpg"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($nombre in 'trivial.png', 'tipico.png', 'tipico.jpg') {
+            if ((Get-Item -LiteralPath "corpus/imagen/$nombre").Length -lt 200) {
+              throw "Falta la imagen de integración $nombre"
+            }
+          }
 
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7
         with:

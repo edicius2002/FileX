@@ -78,16 +78,18 @@ de nuevo. Un cambio de identidad del ejecutable provocó el rechazo del informe.
 La prueba de `--completar` usa dos motores simulados para comprobar que solo se
 vuelve a medir el incompatible.
 
-**Suite local del mismo día** · Windows x64, Python 3.11.18, corpus LFS materializado,
+**Suite de estabilización del 22/12/2026** · Windows x64, Python 3.11.18, corpus LFS materializado,
 Docker activo y los seis motores de la tabla del README. Se ejecutó el descubrimiento
-de `unittest` en `pruebas` con recuento de subpruebas. De 549 pruebas pasaron 543,
-se omitieron seis y no hubo fallos ni errores. Se registraron 273 subpruebas.
+de `unittest` en `pruebas` con recuento de subpruebas. El primer intento detectó un fallo
+con varios Python en el PATH. Tras corregirlo, de 561 pruebas pasaron 555,
+se omitieron seis y no hubo fallos ni errores. Se registraron 299 subpruebas.
 La máquina compartía carga con la comprobación del paquete. Se dejaron fuera tres
 comprobaciones propias de la GPU de referencia (`FILEX_GPU_REFERENCIA=1`), una
 ruta de rasterización no disponible, un ráster ausente y el proceso opcional de GPU
 (`FILEX_PRUEBAS_SIDECAR=1`). En Linux, Python 3.13.14 dentro de `filex-c13`, pasaron
-76 pruebas con `python3 -m unittest pruebas.test_certificacion pruebas.test_rutas_portables pruebas.test_perfiles pruebas.test_sondeo`.
-La ejecución de los flujos actualizados en GitHub sigue pendiente.
+114 pruebas y se omitieron 31 de 145 con `python3 -m unittest pruebas.test_certificacion pruebas.test_rutas_portables pruebas.test_perfiles pruebas.test_sondeo pruebas.test_instalacion pruebas.test_hito4`.
+El contenedor se ejecutó sin red, sin AnyIO ni los componentes específicos de Windows.
+Los resultados remotos se consultan en la [propuesta de integración](https://github.com/edicius2002/FileX/pull/34/checks).
 
 Los casos encadenados DOCX → MD → TXT, DOCX → PNG → WebP y CSV → PDF → PNG
 dieron `ok`. MD → PDF → JPG dio `aviso` y MD → PPTX → ODP dio `ok_parcial`.

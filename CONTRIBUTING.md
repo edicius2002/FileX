@@ -19,8 +19,10 @@ si vas a tocar algo. El inventario de trabajo, con su estado fila a fila, vive e
 | [Windows](.github/workflows/windows-tests.yml) | Descubrimiento completo en NTFS con Python 3.11. La medición manual conserva las trazas por módulo para contrastar [windows-hosted-apto.json](ci/windows-hosted-apto.json). |
 | [GPU en Windows](.github/workflows/windows-gpu.yml) | Flujo manual para un equipo autoalojado. Las pruebas de GPU se solicitan explícitamente. |
 
-Las ejecuciones alojadas omiten la descarga de Git LFS. Documenta por separado los casos
-que requieren corpus real, contenedores o GPU. Añade los módulos nuevos a los inventarios
+Windows descarga únicamente `trivial.png`, `tipico.png` y `tipico.jpg` de Git LFS para
+probar conversiones reales con ImageMagick. Linux omite la descarga de Git LFS. Documenta
+por separado los casos que requieren el resto del corpus, contenedores o GPU.
+Añade los módulos nuevos a los inventarios
 y contrasta los resultados del ejecutor. Los flujos instalan AnyIO para las pruebas
 de sesiones MCP. Con Python 3.11 también ejecutan `python ci/paquete.py`. Si ya tienes
 setuptools 77 o posterior y wheel, puedes usar `python ci/paquete.py --sin-red`.
