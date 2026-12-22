@@ -397,6 +397,10 @@ class ErrorTrabajador(RuntimeError):
     """Fallo del proceso trabajador. **Nunca lleva el `stderr` crudo dentro.**"""
 
 
+class TiempoAgotado(ErrorTrabajador):
+    """El trabajador agotó el plazo de arranque o de lectura."""
+
+
 class Trabajador:
     """El proceso que tiene el modelo cargado.
 
@@ -448,7 +452,7 @@ class Trabajador:
             self.cwd = tempfile.mkdtemp(prefix=f"filex-sidecar-{self.motor}-")
             self._cwd_propio = True
         self.censo_inicial = self.censo()
-        argv = [self.python, self.guion, "--trabajador", self.motor,
+        argv = [self.python, "-X", "utf8", self.guion, "--trabajador", self.motor,
                 self.dispositivo]
         # Sin shell y con el argv en array. `stdin` es el canal del protocolo:
         # es la excepcion declarada en la cabecera de este modulo.
@@ -461,7 +465,8 @@ class Trabajador:
         if not listo or listo.get("evento") != "listo":
             self.cerrar()
             raise ErrorTrabajador(
-                f"el trabajador de {self.motor} no llego a estar listo")
+                f"no se pudo iniciar {self.motor} en {self.dispositivo}, comprueba "
+                "FILEX_PY_OCR, los modelos y las dependencias locales")
         self.arrancado_en = time.monotonic() - t0
         self.ultimo_uso = time.monotonic()
         self.meta = listo
@@ -524,7 +529,7 @@ class Trabajador:
         except OSError:
             pass
         finally:
-            for canal in (p.stdout, p.stderr):
+            for canal in (p.stdin, p.stdout, p.stderr):
                 try:
                     if canal:
                         canal.close()
@@ -579,17 +584,20 @@ class Trabajador:
             h.join(max(0.0, limite - time.monotonic()))
             if h.is_alive():
                 self.matar()
-                raise ErrorTrabajador(
+                raise TiempoAgotado(
                     f"el trabajador de {self.motor} agoto su tope de {timeout} s")
             linea = salida[0] if salida else b""
             if not linea:
                 return None
             try:
-                return json.loads(linea.decode("utf-8", "replace"))
+                respuesta = json.loads(linea.decode("utf-8", "replace"))
+                if isinstance(respuesta, dict) and ("evento" in respuesta or "ok" in respuesta):
+                    return respuesta
             except ValueError:
-                self.intrusas += 1
-                if time.monotonic() >= limite:
-                    return None
+                pass
+            self.intrusas += 1
+            if time.monotonic() >= limite:
+                return None
         return None
 
     def matar(self) -> None:
@@ -599,7 +607,7 @@ class Trabajador:
                 self.proc.wait(timeout=10)
             except OSError:                                     # pragma: no cover
                 pass
-        self.proc = None
+        self.cerrar()
 
     def pedir(self, orden: dict, timeout: float = TIMEOUT_PETICION_S) -> dict:
         with self._lock:
@@ -699,6 +707,12 @@ class Registro:
     # -- admision ---------------------------------------------------------
     def admitir(self, motor: str, mpx: float, dispositivo: str = "cuda") -> Decision:
         """La decision, **antes** de procesar. No toca ningun modelo."""
+        if dispositivo not in ("cpu", "cuda"):
+            raise ValueError("dispositivo OCR desconocido")
+        if motor == "tesseract":
+            if dispositivo != "cpu":
+                raise ValueError("Tesseract requiere CPU")
+            return Decision("admitir", "motor de CPU", 0, None, 0, mpx, motor, float("inf"))
         m = MOTORES.get(motor)
         if m is None:
             raise KeyError(
@@ -727,8 +741,14 @@ class Registro:
             t = self.residentes.get(clave)
             if t is not None and t.vivo():
                 return t
+            if t is not None:
+                self.residentes.pop(clave).cerrar()
             t = self._fabrica(motor, dispositivo)
-            t.arrancar()
+            try:
+                t.arrancar()
+            except BaseException:
+                t.cerrar()
+                raise
             self.residentes[clave] = t
             self._anotar(suceso="arranque", motor=motor, dispositivo=dispositivo,
                          s=round(t.arrancado_en or 0.0, 3))
@@ -759,7 +779,8 @@ class Registro:
                         "motor": motor, "dispositivo": dispositivo,
                         "via_entrada": "ruta"}
             d = d2
-        r = t.pedir({"orden": "ocr", "ruta": os.path.abspath(ruta)}, timeout=timeout)
+        r = t.pedir({"orden": "ocr", "ruta": os.path.abspath(ruta),
+                     "timeout": timeout}, timeout=timeout)
         t.paginas += 1
         t.mpx_max_visto = max(t.mpx_max_visto, mpx)
         r["decision"] = d.como_dict()
@@ -767,6 +788,9 @@ class Registro:
         r["dispositivo"] = dispositivo          # trampa 11: en cada resultado
         r["via_entrada"] = "ruta"               # trampa 30: en cada resultado
         r["mpx"] = round(mpx, 3)
+        for campo in ("modelo", "idioma", "proveedor", "version", "providers"):
+            if campo in getattr(t, "meta", {}):
+                r[campo] = t.meta[campo]
         return r
 
     def procesar_lote(self, motor: str, rutas, *, dispositivo: str = "cuda",
@@ -818,16 +842,28 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
     meta = {"evento": "listo", "motor": motor, "dispositivo": dispositivo,
             "via_entrada": "ruta", "pid": os.getpid()}
     t0 = time.perf_counter()
+    t1 = t0
     gpu = dispositivo == "cuda"
 
     if motor == "rapidocr":
-        import torch
-        os.add_dll_directory(os.path.join(os.path.dirname(torch.__file__), "lib"))
+        from pathlib import Path
+        import onnxruntime as ort
+        import rapidocr
+        if gpu:
+            # DLL del entorno privado, sin depender del toolkit global ni de torch.
+            ort.preload_dlls(directory="")
         from rapidocr import (EngineType, LangDet, LangRec, ModelType, OCRVersion,
                               RapidOCR)
         meta["import_s"] = round(time.perf_counter() - t0, 3)
         t1 = time.perf_counter()
+        modelos = Path(rapidocr.__file__).parent / "models"
         params = {
+            "Global.log_level": "error",
+            "Det.model_path": str(modelos / "PP-OCRv6_det_small.onnx"),
+            "Rec.model_path": str(modelos / "PP-OCRv6_rec_small.onnx"),
+            "Cls.model_path": str(modelos / "ch_ppocr_mobile_v2.0_cls_mobile.onnx"),
+            "EngineConfig.onnxruntime.intra_op_num_threads": 4,
+            "EngineConfig.onnxruntime.inter_op_num_threads": 1,
             "EngineConfig.onnxruntime.use_cuda": gpu,
             "EngineConfig.onnxruntime.cuda_ep_cfg.device_id": 0,
             "Det.engine_type": EngineType.ONNXRUNTIME,
@@ -842,42 +878,100 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
             "Det.unclip_ratio": 1.4, "Det.max_candidates": 3000,
         }
         lector = RapidOCR(params=params)
-        try:    # trampa 13: get_providers(), NUNCA get_device()
-            meta["providers"] = list(lector.text_det.session.session.get_providers())
-        except Exception as ex:
-            meta["providers"] = f"{type(ex).__name__}: {ex}"
+        sesiones = {etapa: getattr(lector, "text_" + etapa).session.session
+                    for etapa in ("det", "cls", "rec")}
+        proveedor = "CUDAExecutionProvider" if gpu else "CPUExecutionProvider"
+        proveedores = {k: s.get_providers() for k, s in sesiones.items()}
+        if any(not lista or lista[0] != proveedor for lista in proveedores.values()):
+            raise RuntimeError("ONNX Runtime no activó el proveedor solicitado")
+        for sesion in sesiones.values():
+            sesion.disable_fallback()
+        meta.update(modelo="PP-OCRv6 small + R6", idioma="multilingüe",
+                    proveedor=proveedor, providers=proveedores, version=ort.__version__)
 
         def leer(ruta):
             r = lector(ruta)
-            return " ".join(r.txts) if r and r.txts else ""
+            return "\n".join(r.txts) if r and r.txts else ""
+
+    elif motor == "tesseract":
+        import shutil
+        from pathlib import Path
+        if gpu:
+            raise ValueError("Tesseract requiere CPU")
+        exe = shutil.which("tesseract")
+        if not exe and os.name == "nt":
+            exe = str(Path(os.environ["ProgramFiles"]) / "Tesseract-OCR" / "tesseract.exe")
+        if not exe:
+            raise FileNotFoundError("Tesseract")
+        datos = Path(sys.prefix) / "tessdata"
+        if not datos.is_dir() and os.environ.get("TESSDATA_PREFIX"):
+            datos = Path(os.environ["TESSDATA_PREFIX"])
+        opciones = ["--tessdata-dir", str(datos)] if datos.is_dir() else []
+        version = subprocess.check_output([exe, "--version"], timeout=10, text=True)
+        idiomas = subprocess.check_output([exe, "--list-langs", *opciones], timeout=10,
+                                          text=True, errors="replace").splitlines()
+        if not {"spa", "eng"} <= set(idiomas):
+            raise FileNotFoundError("faltan spa y eng para Tesseract")
+        meta.update(modelo="tesseract", idioma="spa+eng", proveedor="CPU",
+                    version=version.splitlines()[0])
+
+        def leer(ruta):
+            return subprocess.check_output(
+                [exe, ruta, "stdout", *opciones, "-l", "spa+eng", "--psm", "3"],
+                stdin=subprocess.DEVNULL, encoding="utf-8",
+                timeout=max(0.1, orden.get("timeout", TIMEOUT_PETICION_S) - 0.5)).strip()
 
     elif motor == "easyocr":
         import torch
         import easyocr
+        torch.set_num_threads(4)
         meta["import_s"] = round(time.perf_counter() - t0, 3)
         t1 = time.perf_counter()
         meta["torch_cuda"] = torch.cuda.is_available()          # trampa 12
-        lector = easyocr.Reader(["es", "en"], gpu=gpu, verbose=False)
+        base = os.environ.get("EASYOCR_MODULE_PATH", os.path.join(sys.prefix, "easyocr-cache"))
+        lector = easyocr.Reader(["es", "en"], gpu=gpu, verbose=False,
+                                model_storage_directory=os.path.join(base, "model"),
+                                user_network_directory=os.path.join(base, "user_network"),
+                                download_enabled=False)
+        meta.update(modelo="easyocr", idioma="es+en", proveedor=lector.device,
+                    version=easyocr.__version__)
 
         def leer(ruta):
-            return " ".join(lector.readtext(ruta, detail=0, paragraph=False))
+            return "\n".join(lector.readtext(ruta, detail=0, paragraph=False))
 
     elif motor == "paddleocr":
+        from pathlib import Path
+        modelos = Path(sys.prefix) / "modelos"
+        det = modelos / "PP-OCRv6_small_det"
+        rec = modelos / "PP-OCRv6_small_rec"
+        if not all(p.is_dir() for p in (det, rec)):
+            raise FileNotFoundError("faltan los modelos locales de PaddleOCR")
+        # Paddle también usa expanduser para su caché de datasets.
+        os.environ.update(USERPROFILE=sys.prefix, HOME=sys.prefix,
+                          PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK="True",
+                          PADDLE_PDX_CACHE_HOME=str(Path(sys.prefix) / "paddlex-cache"),
+                          PADDLE_HOME=str(Path(sys.prefix) / "paddle-cache"))
         import paddle
         from paddleocr import PaddleOCR
         meta["import_s"] = round(time.perf_counter() - t0, 3)
         t1 = time.perf_counter()
         meta["paddle_cuda"] = paddle.device.is_compiled_with_cuda()
-        lector = PaddleOCR(lang="es", device="gpu:0" if gpu else "cpu",
+        # Paddle 3.3.1 en Windows falla al convertir atributos PIR con oneDNN.
+        lector = PaddleOCR(device="gpu:0" if gpu else "cpu", cpu_threads=4,
+                           enable_mkldnn=False,
+                           text_detection_model_name=det.name, text_detection_model_dir=str(det),
+                           text_recognition_model_name=rec.name, text_recognition_model_dir=str(rec),
                            use_doc_orientation_classify=False,
-                           use_doc_unwarping=False, use_textline_orientation=True)
+                           use_doc_unwarping=False, use_textline_orientation=False)
+        meta.update(modelo="PP-OCRv6 small", proveedor=paddle.device.get_device(),
+                    idioma="multilingüe", version=paddle.__version__)
 
         def leer(ruta):
             out = []
             for p in lector.predict(ruta):
                 d = p if isinstance(p, dict) else getattr(p, "json", {}).get("res", {})
                 out.extend(d.get("rec_texts", []))
-            return " ".join(out)
+            return "\n".join(out)
 
     else:
         sys.stdout.write(json.dumps({"evento": "error",

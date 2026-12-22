@@ -117,6 +117,47 @@ def _destinos(fx: FileX, args) -> int:
     return 0
 
 
+def _ocr(fx: FileX, args) -> int:
+    from . import gpu, ocr, sidecar
+    from .confinamiento import Denegado
+
+    try:
+        datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
+                              dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp)
+    except (KeyboardInterrupt, InterruptedError):
+        codigo, motivo = 130, "OCR cancelado"
+    except FileExistsError:
+        codigo, motivo = 1, "la salida ya existe"
+    except (ocr.ErrorOCR, sidecar.ErrorTrabajador, gpu.GpuOcupada, Denegado) as exc:
+        codigo, motivo = 1, str(exc)
+    except FileNotFoundError:
+        codigo, motivo = 1, ("falta un archivo o el intérprete OCR. "
+                             "Comprueba FILEX_PY_OCR y el entorno del motor.")
+    except OSError:
+        codigo, motivo = 1, "no se pudo acceder a los archivos o iniciar el trabajador OCR"
+    except ValueError as exc:
+        codigo, motivo = 2, str(exc)
+    else:
+        if args.json:
+            print(json.dumps(datos, ensure_ascii=False, indent=2))
+        else:
+            print(f"{args.salida} [{datos['veredicto']}] · {args.motor} "
+                  f"({datos['dispositivo']}) · {len(datos['paginas'])} página(s), "
+                  f"{datos['caracteres']} caracteres")
+            print(f"Proveedor {datos['proveedor']} · versión {datos['version']} · "
+                  f"modelo {datos['modelo']}")
+            if datos["aviso"]:
+                print(datos["aviso"])
+        return 0
+    if args.json:
+        print(json.dumps(dict(ok=False, veredicto="fallo", motivo=motivo,
+                              motor=args.motor, dispositivo_pedido=args.dispositivo),
+                         ensure_ascii=False))
+    else:
+        print(f"No se pudo completar el OCR. {motivo}", file=sys.stderr)
+    return codigo
+
+
 def _plan(fx: FileX, args) -> int:
     dec = fx.planificar(args.entrada, args.salida)
     if not dec.hay:
@@ -230,6 +271,19 @@ def construir_parser() -> argparse.ArgumentParser:
     c.add_argument("-v", "--verboso", action="store_true")
     c.set_defaults(func=_convertir)
 
+    from .ocr import DISPOSITIVOS, ENTORNOS
+    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF escaneado")
+    o.add_argument("entrada")
+    o.add_argument("salida", help="archivo TXT nuevo, codificado en UTF-8")
+    o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
+    o.add_argument("--dispositivo", choices=DISPOSITIVOS, default="auto",
+                   help="auto permite pasar a CPU. CUDA requiere RapidOCR.")
+    o.add_argument("--ppp", type=int, default=200, help="resolución PDF, de 72 a 400 (200)")
+    o.add_argument("--timeout", type=float, default=120.0,
+                   help="segundos por página y por invocación del rasterizador")
+    o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")
+    o.set_defaults(func=_ocr)
+
     m = sub.add_parser("motores", help="qué motores hay y qué aristas aportan")
     m.add_argument("--json", action="store_true")
     m.set_defaults(func=_inventario)
@@ -272,7 +326,7 @@ def _consola_utf8() -> None:
             pass
 
 
-_ORDENES = {"convertir", "motores", "destinos", "plan", "certificar"}
+_ORDENES = {"convertir", "motores", "destinos", "plan", "certificar", "ocr"}
 
 
 def main(argv=None) -> int:
@@ -286,7 +340,8 @@ def main(argv=None) -> int:
     - **1**: fallo de NEGOCIO — la operación se entendió pero no se pudo
       completar: conversión rechazada (`convertir`), sin camino (`plan`), o
       un formato conocido sin destinos alcanzables con los motores presentes
-      (`destinos`).
+      (`destinos`) o fallo de lectura, motor o publicación (`ocr`).
+    - **130**: cancelación del OCR.
     - **2**: error de USO/ENTRADA — lo que argparse ya genera por su cuenta
       (`-h`/`--version` son excepción con 0), más `--params` no siendo JSON
       válido *o* siendo JSON válido pero no un objeto (ambos, MEDIDO, antes
@@ -336,7 +391,7 @@ def main(argv=None) -> int:
     except ValueError as e:
         print(f"no se puede arrancar: {e}", file=sys.stderr)
         return 2
-    if args.raiz is None and args.orden == "convertir":
+    if args.raiz is None and args.orden in ("convertir", "ocr"):
         print("aviso: sin --raiz no hay lista blanca (denegar por defecto está "
               "desactivado)", file=sys.stderr)
     return args.func(fx, args)

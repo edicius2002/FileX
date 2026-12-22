@@ -25,6 +25,8 @@
     "test_hito6",
     "test_hito7",
     "test_instalacion",
+    "test_ocr",
+    "test_ocr_motores",
     "test_perfiles",
     "test_rutas_portables",
     "test_sondeo",
@@ -68,5 +70,5 @@
       "test_hito4": "1 fallo de 31 corridas (18 saltadas) -- PENDIENTE de traza, motivo no verificado. Se declara asi en vez de inventarlo: un recuento no es una causa (trampa 25). El modulo cambio en esta misma ronda al fusionar `filex-suelo-y-mcp`, asi que la traza hay que sacarla de una ejecucion posterior a esa fusion, no de una anterior."
     }
   },
-  "alcance_actual": "Lista de los 23 modulos que deben ejecutarse en CI. Los recuentos, diagnosticos y exclusiones de septiembre son historicos. Consultar el flujo de la revision para ver que se ejecuto."
+  "alcance_actual": "Lista de los 25 modulos que deben ejecutarse en CI. Los recuentos, diagnosticos y exclusiones de septiembre son historicos. Consultar el flujo de la revision para ver que se ejecuto."
 }
