@@ -351,3 +351,5 @@ Con `auto`, ambos conservan su comportamiento anterior en CPU.
 En el corpus local, RapidOCR dio el menor error medio y PaddleOCR la menor
 mediana por página en GPU. El arranque y el contenido afectan el tiempo total.
 La [comparación reproducible](PLAN-OCR-GPU.md) permite medirlo en otro equipo.
+El [banco sintético](PLAN-OCR-GPU.md#banco-sintético-de-240-páginas) añade
+facturas, tablas y páginas en columnas. Mide palabras y cifras por separado.

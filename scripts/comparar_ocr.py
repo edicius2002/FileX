@@ -148,7 +148,7 @@ def reservar(dispositivo, espera=0):
         candado.soltar()
 
 
-def medir(motor, python, base, muestras, repeticiones, dispositivo, espera=0):
+def medir(motor, python, base, muestras, repeticiones, dispositivo, espera=0, evaluar=None):
     resultado = dict(motor=motor, dispositivo=dispositivo, completo=False, filas=[])
     proveedor = PROVEEDORES[dispositivo].get(motor)
     if not proveedor or not muestras or repeticiones < 1:
@@ -185,8 +185,10 @@ def medir(motor, python, base, muestras, repeticiones, dispositivo, espera=0):
                     pico = r.get("pico_asignado_mib")
                     if type(pico) in (int, float) and math.isfinite(pico) and pico >= 0:
                         resultado["pico_asignado_mib"] = max(pico, resultado.get("pico_asignado_mib", 0))
+                    metricas = (evaluar(muestra, r["texto"]) if evaluar else
+                                distancia(muestra["familia"], r["texto"]))
                     mediciones.append(dict(ms=round(ms, 1), vacia=not r["texto"].strip(),
-                                           **distancia(muestra["familia"], r["texto"])))
+                                           **metricas))
                 resultado["filas"].append(dict(doc=doc, mediciones=mediciones))
     except gpu.GpuOcupada:
         resultado.update(error="GpuOcupada", libre_mib=gpu.vram_libre_mib(),

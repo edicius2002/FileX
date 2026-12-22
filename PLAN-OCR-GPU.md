@@ -178,6 +178,76 @@ carga y parte de la tanda coincidió con la suite local. La diferencia de
 Se mantiene RapidOCR por defecto por su menor CER medio. PaddleOCR es una
 alternativa para medir en lotes donde importe la rapidez de lectura.
 
+## Banco sintético de 240 páginas
+
+**MEDIDO el 22/12/2026.** El banco `sintetico-1` complementa el B11. Genera
+240 textos diferentes en ocho plantillas, cada una combinada con seis condiciones
+y cinco variantes. La variante 0 se reserva para desarrollo (48 páginas) y las
+otras cuatro para evaluación (192). Comparten las plantillas y el vocabulario.
+Estas páginas controladas no equivalen a 240 documentos reales independientes.
+Se usan tres tipografías. Los textos y las alteraciones se generan con semillas
+fijas. Las imágenes se eliminan al salir.
+
+En Windows se usaron Arial, Times New Roman y Courier New, Pillow 13.0.0 y
+FreeType 2.14.3. También se admiten las tres fuentes Liberation de Linux.
+Un cambio de fuente o rasterizador puede modificar las imágenes. Compara por
+documento las huellas de píxeles codificados y referencia antes de juntar resultados.
+Se conservaron las mismas 240 huellas de entrada y referencia para cada motor.
+
+```powershell
+$py = ".\.venv-ocr\Scripts\python.exe"
+& $py -X utf8 scripts/banco_ocr.py --grupo todos --motor rapidocr --motor paddleocr --motor easyocr --dispositivo cuda --esperar-gpu 300
+```
+
+El generador usa Pillow del entorno RapidOCR. Cada lectura ocurre en el entorno
+del motor seleccionado. Con `--grupo desarrollo` se ejecutan 48 controles rápidos.
+Para aislar una familia usa `--grupo evaluacion --tipo columnas`, por ejemplo.
+El informe JSON incluye hashes, versiones, métricas por caso y por grupo.
+El código de salida es distinto de cero si falla alguna combinación.
+
+### Resultados de evaluación
+
+Se hizo una lectura por página y motor en la RTX 5060 Laptop, en serie, con
+otros trabajos de CPU en paralelo. Se completaron 720 lecturas sin cadenas
+vacías. La mediana de tiempo usa las 240 páginas por motor y excluye arranque
+y generación. El resto de la tabla corresponde a las 192 de evaluación.
+
+| Motor CUDA | CER medio | Error de palabras | Páginas con todas las cifras exactas | Mediana por página |
+|---|---:|---:|---:|---:|
+| RapidOCR | 7,48 % | 9,90 % | 175/192 | 323 ms |
+| PaddleOCR | 7,50 % | 9,97 % | 177/192 | 132 ms |
+| EasyOCR | 13,67 % | 21,99 % | 63/192 | 319 ms |
+
+El error de palabras usa la misma normalización acentuada que el CER. Las
+cifras se cotejan por separado en orden de aparición, con signos, puntuación
+decimal, fechas, horas y porcentajes. El recuento de páginas exactas exige que
+coincida la secuencia completa. No comprueba la posición visual de cada cantidad.
+
+| CER por familia, 24 páginas cada una | RapidOCR | PaddleOCR | EasyOCR |
+|---|---:|---:|---:|
+| Agenda | 0,00 % | 0,02 % | 7,91 % |
+| Artículo | 0,52 % | 0,56 % | 7,14 % |
+| Bilingüe | 0,02 % | 0,02 % | 9,38 % |
+| Carta | 0,25 % | 0,29 % | 6,82 % |
+| Dos columnas | 54,98 % | 54,98 % | 56,95 % |
+| Factura | 0,08 % | 0,10 % | 3,99 % |
+| Inventario | 0,30 % | 0,27 % | 5,39 % |
+| Tabla | 3,73 % | 3,72 % | 11,81 % |
+
+Las condiciones incluyen imagen limpia, reducción, inclinación de cuatro grados,
+desenfoque, sombra y ruido. El promedio por página excluyendo los boletines de
+dos columnas fue 0,70 %, 0,71 % y 7,49 %, respectivamente. Esta exclusión es un
+diagnóstico posterior. La comparación principal conserva todas las páginas.
+
+**MEDIDO en una segunda ejecución de las 24 páginas de columnas** con
+`--grupo evaluacion --tipo columnas` y los mismos tres motores. La referencia
+principal recorre cada columna de arriba abajo. Al evaluar las mismas lecturas
+contra una referencia alternativa por filas, el CER bajó a 4,10 %, 4,10 % y
+10,12 %. Este contraste identifica el orden de lectura como prioridad. No se
+cambió la referencia original ni se reordenó la salida para mejorar el resultado.
+**PENDIENTE** validar una reconstrucción del orden con cajas de texto y páginas
+reales, distinguiendo las tablas de los artículos en columnas.
+
 ## Equipo y límites
 
 **MEDIDO** en esta HP OMEN 16-am0xxx con Windows 11 Home x64 10.0.26300 y Python 3.11.18.

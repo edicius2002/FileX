@@ -10,6 +10,8 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
   y CUDA. Tesseract funciona en CPU.
 - Preparación opcional para Windows, comparación reproducible sobre el corpus
   y comprobación de operaciones CUDA por etapa mediante ONNX Runtime.
+- Banco de OCR de 240 páginas sintéticas con medición de caracteres, palabras,
+  cifras y orden de lectura en dos columnas.
 
 ## [0.1.0] · 22/12/2026
 
