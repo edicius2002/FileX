@@ -313,7 +313,7 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
 - Esta operación rasteriza todas las páginas, incluso las que ya contienen texto.
   El TXT pierde la maquetación. La generación de un PDF buscable queda pendiente.
 
-### Otros motores de CPU
+### Otros motores y entornos de CPU
 
 Instala únicamente los que quieras evaluar. El preparador de Tesseract requiere
 Tesseract 5 instalado y añade los idiomas español e inglés al entorno privado.
@@ -332,3 +332,24 @@ El clon localiza los intérpretes junto al código. Si instalaste FileX como
 paquete, indica la ruta al Python del motor con `FILEX_PY_OCR`. Esta variable
 tiene prioridad sobre la detección automática para **todos** los motores.
 Consulta las [pruebas y los límites medidos](PLAN-OCR-GPU.md) antes de elegir.
+
+### PaddleOCR y EasyOCR con NVIDIA CUDA
+
+Con los modelos de CPU ya preparados, instala las variantes GPU en entornos
+independientes. Se necesitan varios GB de descarga para PyTorch y PaddlePaddle.
+En el clon, deja `FILEX_PY_OCR` sin definir para que FileX elija el entorno de
+cada combinación. Usa `--dispositivo cuda` explícito para estos dos motores.
+Con `auto`, ambos conservan su comportamiento anterior en CPU.
+
+```powershell
+.\scripts\preparar-paddle-gpu.ps1
+.\scripts\preparar-easy-gpu.ps1
+.\filex.ps1 --raiz . ocr informe.pdf paddle-gpu.txt --motor paddleocr --dispositivo cuda --json
+.\filex.ps1 --raiz . ocr informe.pdf easy-gpu.txt --motor easyocr --dispositivo cuda --json
+```
+
+En el corpus local, RapidOCR dio el menor error medio y PaddleOCR la menor
+mediana por página en GPU. El arranque y el contenido afectan el tiempo total.
+La [comparación reproducible](PLAN-OCR-GPU.md) permite medirlo en otro equipo.
+El [banco sintético](PLAN-OCR-GPU.md#banco-sintético-de-240-páginas) añade
+facturas, tablas y páginas en columnas. Mide palabras y cifras por separado.

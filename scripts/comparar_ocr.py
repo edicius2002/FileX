@@ -5,14 +5,17 @@ python scripts/comparar_ocr.py --motor paddleocr=.venv-ocr-paddle/Scripts/python
 
 Requiere los PDF de Git LFS, Ghostscript y modelos preparados previamente.
 El JSON de stdout no incluye el texto reconocido, las rutas ni los originales.
-El arranque se mide por separado. La mediana incluye la primera inferencia,
-sin rasterizado ni evaluación del texto. El CER medio da igual peso a cada PDF.
+El arranque se mide por separado. La mediana y el p95 (rango más próximo)
+incluyen la primera inferencia, sin rasterizado ni evaluación del texto.
+El CER mediano y la peor página usan la media de las repeticiones por PDF.
+El recuento de lecturas vacías incluye texto compuesto solo por espacios.
 """
 
 import argparse
 from contextlib import contextmanager
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import statistics
@@ -26,7 +29,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 BENCH = RAIZ / "bench"
 sys.path[:0] = [str(RAIZ), str(BENCH / "scripts"), str(BENCH / "salidas-corpus-d4")]
 
-from filex import gpu, sidecar  # noqa: E402
+from filex import gpu, ocr, sidecar  # noqa: E402
 from d4_texto import BLOQUES  # noqa: E402
 import ocr_eval  # noqa: E402
 
@@ -38,14 +41,30 @@ REFERENCIAS = {
 # Los tres controles históricos, la página acentuada y tres regresiones de B11.
 SELECCION = {"patologico_escaneado", "escaneado_d1", "escaneado_d2", "escaneado_d4",
              "escaneado_d4a", "escaneado_d4f", "realista_d5e"}
+COMPLETA = SELECCION | {
+    "escaneado_d3", "escaneado_d4b", "escaneado_d4c", "escaneado_d4e",
+    "escaneado_d5", "escaneado_d5a", "escaneado_d5b", "escaneado_d5c",
+    "patologico_d5a", "patologico_d5b", "patologico_d5e", "realista_d5a", "realista_d5b",
+}
+PROVEEDORES = {
+    "cpu": {"rapidocr": "CPUExecutionProvider", "paddleocr": "cpu",
+            "easyocr": "cpu", "tesseract": "CPU"},
+    "cuda": ocr.PROVEEDORES_CUDA,
+}
 
 
-def preparar(gs, base, completo):
+def preparar(gs, base, completo, max_mpx=None):
     indice = BENCH / "salidas-ocr-produccion" / "img_b11" / "indice.json"
+    esperadas = COMPLETA if completo else SELECCION
+    filas = [f for f in json.loads(indice.read_text(encoding="utf-8"))
+             if f["doc"] in esperadas and f["referencia"] in REFERENCIAS]
+    if len(filas) != len(esperadas) or {f["doc"] for f in filas} != esperadas:
+        raise ValueError("El índice B11 no contiene todas las páginas esperadas")
     muestras = []
-    for fila in json.loads(indice.read_text(encoding="utf-8")):
+    for fila in filas:
         doc, familia, ppp = fila["doc"], fila["referencia"], fila["ppp_nativos"]
-        if familia not in REFERENCIAS or not (completo or doc in SELECCION):
+        mpx = fila["px_w"] * fila["px_h"] / 1e6
+        if max_mpx is not None and mpx > max_mpx:
             continue
         pdf = RAIZ / "corpus" / "pdf" / (doc + ".pdf")
         with pdf.open("rb") as f:
@@ -60,11 +79,10 @@ def preparar(gs, base, completo):
         if (int.from_bytes(datos[16:20], "big"), int.from_bytes(datos[20:24], "big")) != (
                 fila["px_w"], fila["px_h"]):
             raise ValueError(f"Dimensiones distintas del índice B11 para {doc}")
-        muestras.append(dict(doc=doc, ppp=ppp, familia=familia,
+        muestras.append(dict(doc=doc, ppp=ppp, familia=familia, mpx=mpx,
                              sha256=hashlib.sha256(datos).hexdigest()))
-    if len(muestras) != (20 if completo else len(SELECCION)) or len(
-            {m["doc"] for m in muestras}) != len(muestras):
-        raise ValueError("El índice B11 no contiene todas las páginas esperadas")
+    if not muestras:
+        raise ValueError("Ninguna página cumple el filtro --max-mpx")
     return muestras
 
 
@@ -77,39 +95,79 @@ def distancia(familia, texto):
                 cer_pct=round(100 * cambios / len(ref), 1))
 
 
+def _p95(valores):
+    return sorted(valores)[math.ceil(0.95 * len(valores)) - 1]
+
+
+def resumen(filas):
+    todas = [m for f in filas for m in f["mediciones"]]
+    tiempos = [m["ms"] for m in todas]
+    siguientes = tiempos[1:]
+    cer = {f["doc"]: statistics.mean(100 * m["distancia"] / m["chars_ref"]
+                                      for m in f["mediciones"]) for f in filas}
+    peor = max(cer, key=cer.get)
+    return dict(mediana_ms=statistics.median(tiempos), p95_ms=_p95(tiempos),
+                primera_inferencia_ms=tiempos[0],
+                mediana_siguientes_ms=statistics.median(siguientes) if siguientes else None,
+                p95_siguientes_ms=_p95(siguientes) if siguientes else None,
+                cer_medio_pct=round(statistics.mean(cer.values()), 2),
+                cer_mediano_pct=round(statistics.median(cer.values()), 2),
+                peor_doc=peor, peor_cer_pct=round(cer[peor], 2),
+                lecturas_vacias=sum(m["vacia"] for m in todas))
+
+
 @contextmanager
-def reservar(dispositivo):
+def reservar(dispositivo, espera=0):
     if dispositivo == "cpu":
         yield
         return
-    candado = gpu.Lock("comparar-ocr")
-    if not candado.tomar(espera=5):
-        raise gpu.GpuOcupada("ocupada")
+    limite = time.monotonic() + espera
+    while True:
+        candado = gpu.Lock("comparar-ocr")
+        try:
+            if not candado.tomar(espera=0):
+                raise gpu.GpuOcupada("ocupada")
+            try:
+                gpu.guardia()
+                libre = gpu.vram_libre_mib()
+                if libre is None or libre < gpu.LIBRE_MIN_MIB:
+                    raise gpu.GpuOcupada("memoria insuficiente o desconocida")
+            except BaseException:
+                candado.soltar()
+                raise
+            break
+        except gpu.GpuOcupada:
+            restante = limite - time.monotonic()
+            if restante <= 0:
+                raise
+            # Nunca retener el candado mientras otro proceso usa la tarjeta.
+            time.sleep(min(restante, 5))
     try:
-        gpu.guardia()
-        libre = gpu.vram_libre_mib()
-        if libre is None or libre < gpu.LIBRE_MIN_MIB:
-            raise gpu.GpuOcupada("memoria insuficiente o desconocida")
         yield
     finally:
         candado.soltar()
 
 
-def medir(motor, python, base, muestras, repeticiones, dispositivo):
+def medir(motor, python, base, muestras, repeticiones, dispositivo, espera=0, evaluar=None):
     resultado = dict(motor=motor, dispositivo=dispositivo, completo=False, filas=[])
-    proveedor = ("CUDAExecutionProvider" if dispositivo == "cuda" else
-                 "CPUExecutionProvider" if motor == "rapidocr" else "cpu")
+    proveedor = PROVEEDORES[dispositivo].get(motor)
+    if not proveedor or not muestras or repeticiones < 1:
+        raise ValueError("Combinación, muestras o repeticiones no válidas")
     try:
-        with reservar(dispositivo), sidecar.Registro(python=str(python)) as reg:
+        with reservar(dispositivo, espera), sidecar.Registro(python=str(python)) as reg:
             if dispositivo == "cuda":
                 mayor = max(sidecar.megapixeles(str(base / (m["doc"] + ".png")))
                             for m in muestras)
                 d = reg.admitir(motor, mayor, dispositivo)
+                resultado["libre_inicio_mib"] = d.libre_mib
                 if not d.ok or d.libre_mib is None:
                     raise gpu.GpuOcupada("la mayor muestra no cabe en la GPU")
             t = time.perf_counter()
-            reg.obtener(motor, dispositivo)
+            trabajador = reg.obtener(motor, dispositivo)
             resultado["arranque_ms"] = round(1000 * (time.perf_counter() - t), 1)
+            if dispositivo == "cuda" and trabajador.meta.get("proveedor") != proveedor:
+                resultado["error"] = f"El trabajador no confirmó {proveedor}"
+                return resultado
             for muestra in muestras:
                 doc = muestra["doc"]
                 mediciones = []
@@ -124,17 +182,23 @@ def medir(motor, python, base, muestras, repeticiones, dispositivo):
                         return resultado
                     for campo in ("proveedor", "modelo", "version", "idioma"):
                         resultado[campo] = r.get(campo)
-                    mediciones.append(dict(ms=round(ms, 1),
-                                           **distancia(muestra["familia"], r["texto"])))
+                    pico = r.get("pico_asignado_mib")
+                    if type(pico) in (int, float) and math.isfinite(pico) and pico >= 0:
+                        resultado["pico_asignado_mib"] = max(pico, resultado.get("pico_asignado_mib", 0))
+                    metricas = (evaluar(muestra, r["texto"]) if evaluar else
+                                distancia(muestra["familia"], r["texto"]))
+                    mediciones.append(dict(ms=round(ms, 1), vacia=not r["texto"].strip(),
+                                           **metricas))
                 resultado["filas"].append(dict(doc=doc, mediciones=mediciones))
-    except (OSError, sidecar.ErrorTrabajador, ValueError, KeyError, gpu.GpuOcupada,
+    except gpu.GpuOcupada:
+        resultado.update(error="GpuOcupada", libre_mib=gpu.vram_libre_mib(),
+                         minimo_mib=gpu.LIBRE_MIN_MIB)
+        return resultado
+    except (OSError, sidecar.ErrorTrabajador, ValueError, KeyError,
             subprocess.SubprocessError) as exc:
         resultado["error"] = type(exc).__name__
         return resultado
-    todas = [m for f in resultado["filas"] for m in f["mediciones"]]
-    resultado.update(completo=True, mediana_ms=statistics.median(m["ms"] for m in todas),
-                     cer_medio_pct=round(statistics.mean(
-                         100 * m["distancia"] / m["chars_ref"] for m in todas), 2))
+    resultado.update(completo=True, **resumen(resultado["filas"]))
     return resultado
 
 
@@ -143,23 +207,28 @@ def main():
     p.add_argument("--motor", action="append", required=True, metavar="NOMBRE=PYTHON")
     p.add_argument("--completo", action="store_true", help="Los 20 PDF con referencia fiable")
     p.add_argument("--repeticiones", type=int, default=1)
+    p.add_argument("--esperar-gpu", type=int, default=0, metavar="SEGUNDOS",
+                   help="Espera máxima por motor antes de iniciar CUDA")
+    p.add_argument("--max-mpx", type=float, help="Incluir solo páginas de hasta estos megapíxeles")
     p.add_argument("--dispositivo", choices=("cpu", "cuda"), default="cpu",
-                   help="CUDA solo para RapidOCR, sin sustitución por CPU")
+                   help="CUDA para RapidOCR, PaddleOCR y EasyOCR, sin sustitución por CPU")
     p.add_argument("--gs", help="Ejecutable de Ghostscript")
     args = p.parse_args()
     if args.repeticiones < 1:
         p.error("--repeticiones debe ser un entero positivo")
+    if not 0 <= args.esperar_gpu <= 86400 or (args.esperar_gpu and args.dispositivo != "cuda"):
+        p.error("--esperar-gpu requiere CUDA y un plazo de 0 a 86400 segundos")
+    if args.max_mpx is not None and (not math.isfinite(args.max_mpx) or args.max_mpx <= 0):
+        p.error("--max-mpx debe ser un número positivo finito")
     motores = {}
     for par in args.motor:
         nombre, _, ruta = par.partition("=")
-        if nombre not in ("rapidocr", "paddleocr", "tesseract", "easyocr") or nombre in motores:
-            p.error(f"Motor desconocido o duplicado: {nombre}")
+        if nombre not in PROVEEDORES[args.dispositivo] or nombre in motores:
+            p.error(f"Motor no admitido en {args.dispositivo} o duplicado: {nombre}")
         if not Path(ruta).is_file():
             p.error(f"Falta el intérprete de {nombre}")
         # En POSIX, resolver el enlace de bin/python saca al proceso de su entorno.
         motores[nombre] = Path(ruta).absolute()
-    if args.dispositivo == "cuda" and set(motores) != {"rapidocr"}:
-        p.error("--dispositivo cuda admite únicamente rapidocr")
     local = RAIZ / ".venv-motores" / "Library" / "bin" / "gswin64c.exe"
     gs = args.gs or (str(local) if local.is_file() else shutil.which("gswin64c") or shutil.which("gs"))
     if not gs:
@@ -168,12 +237,19 @@ def main():
         version = subprocess.check_output([gs, "--version"], text=True, timeout=20).strip()
         with tempfile.TemporaryDirectory(prefix="filex-cer-") as carpeta:
             base = Path(carpeta)
-            muestras = preparar(gs, base, args.completo)
-            resultados = [medir(m, py, base, muestras, args.repeticiones, args.dispositivo)
+            muestras = preparar(gs, base, args.completo, args.max_mpx)
+            if args.dispositivo == "cuda":
+                # La página mayor primero evita reservas crecientes en EasyOCR.
+                muestras.sort(key=lambda m: -m["mpx"])
+            resultados = [medir(m, py, base, muestras, args.repeticiones, args.dispositivo,
+                                args.esperar_gpu)
                           for m, py in motores.items()]
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         p.error(str(exc))
+    esperadas = COMPLETA if args.completo else SELECCION
     print(json.dumps(dict(metrica="acentos", ghostscript=version, repeticiones=args.repeticiones,
+                          max_mpx=args.max_mpx, seleccion="completa" if args.completo else "rapida",
+                          excluidos_mpx=sorted(esperadas - {m["doc"] for m in muestras}),
                           muestras=muestras, resultados=resultados), indent=2))
     return 0 if all(r["completo"] for r in resultados) else 1
 
