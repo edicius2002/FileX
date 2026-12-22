@@ -9,26 +9,26 @@
     "test_bitrate_y_lock",
     "test_cancelacion",
     "test_cancelacion_procesos",
+    "test_cerrojo",
     "test_cerrojo_unico",
+    "test_certificacion",
     "test_contrato_v",
     "test_datos_csv",
     "test_firmas_cierre",
     "test_gpu_lock",
+    "test_grafo_rasteriza",
+    "test_hito1",
     "test_hito2",
+    "test_hito4",
     "test_hito5",
     "test_hito6",
+    "test_hito7",
+    "test_instalacion",
+    "test_perfiles",
+    "test_rutas_portables",
     "test_sondeo",
     "test_watcher_n"
   ],
-  "no_aptos": {
-    "cuelga": {},
-    "falla": {
-      "test_cerrojo": "1 de 24 fallos (eran 9) -- VERIFICADO en 33827476219: `TerceroQueNoCoopera.test_con_deteccion_filex_se_niega_y_no_lo_toca` recibe 'ruta no accesible' donde espera 'otro proceso tiene abierta'. Es el FALLO DE PRODUCTO F1 (ver `fallos_de_producto`), no se salta. Los otros 8 eran punteros de Git LFS y ya llevan guarda honesta por cabecera",
-      "test_hito1": "3 de 35 fallos (eran 4) -- VERIFICADO en 33827476219: los tres mueren en `filex/confinamiento.py:242`, el segundo `_dentro(resuelta, raices)`. Es el FALLO DE PRODUCTO F1, no se salta. El cuarto (`Integracion.test_conversion_real_con_contrato`) era un puntero de LFS que pasaba un guarda de `os.path.isfile` (trampa 107) y ya se salta por cabecera",
-      "test_hito4": "3 de 31 fallos -- PENDIENTE de clasificar A PROPOSITO: la rama sin fusionar `edicius2002/filex-suelo-y-mcp` modifica `pruebas/test_hito4.py`, y clasificar ahora seria medir un fichero que esta a punto de cambiar. Su traza esta guardada en `bench/salidas-ci-windows-trazas/logs-33827476219/test_hito4.log` para quien lo retome",
-      "test_hito7": "16 de 42 fallos -- VERIFICADO en 33826410849 y 33827476219, y REFUTA el motivo anterior: NO es Docker. Las 42 pruebas de este modulo no mencionan a docker ni una vez en su salida integra (`grep -i docker`, 0 lineas), y las 16 que fallan estan en clases que construyen su FileX con `fx_de([mkdtemp()])`: es el FALLO DE PRODUCTO F1. El motivo viejo ('el demonio responde pero no esta ninguna imagen') describe bien el ENTORNO --confirmado: `docker images` devuelve 0 imagenes-- y lo atribuia al modulo equivocado"
-    }
-  },
   "fallos_de_producto": {
     "F1": {
       "que": "`Confinamiento` no resuelve sus RAICES, asi que una raiz cuya forma absoluta difiere de su forma resuelta --el nombre corto 8.3, aqui-- deniega todo lo que hay dentro, se pase la ruta como se pase.",
@@ -55,5 +55,15 @@
     "corpus": "PUNTEROS de Git LFS: tipico.png 130 B, tipico.jpg 130 B, trivial.wav 131 B, habla_jfk.flac 132 B, todos con cabecera `version https://git-lfs.github.com/spec/`. `corpus/datos/patologico_bom.csv` (88 B) NO esta en LFS y es real",
     "tempdir": "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp -- NOMBRE CORTO 8.3; resuelve a C:\\Users\\runneradmin\\...",
     "nota": "test_gpu_lock y test_hito2 dan APTO sin tarjeta real: prueban el mecanismo de exclusion (mutex Global\\), no el uso de la GPU en si -- las partes que si necesitan hardware se saltan via skipUnless (19 saltos en test_hito2)"
-  }
+  },
+  "no_aptos_septiembre": {
+    "cuelga": {},
+    "falla": {
+      "test_cerrojo": "1 de 24 fallos (eran 9) -- VERIFICADO en 33827476219: `TerceroQueNoCoopera.test_con_deteccion_filex_se_niega_y_no_lo_toca` recibe 'ruta no accesible' donde espera 'otro proceso tiene abierta'. Es el FALLO DE PRODUCTO F1 (ver `fallos_de_producto`), no se salta. Los otros 8 eran punteros de Git LFS y ya llevan guarda honesta por cabecera",
+      "test_hito1": "3 de 35 fallos (eran 4) -- VERIFICADO en 33827476219: los tres mueren en `filex/confinamiento.py:242`, el segundo `_dentro(resuelta, raices)`. Es el FALLO DE PRODUCTO F1, no se salta. El cuarto (`Integracion.test_conversion_real_con_contrato`) era un puntero de LFS que pasaba un guarda de `os.path.isfile` (trampa 107) y ya se salta por cabecera",
+      "test_hito4": "3 de 31 fallos -- PENDIENTE de clasificar A PROPOSITO: la rama sin fusionar `edicius2002/filex-suelo-y-mcp` modifica `pruebas/test_hito4.py`, y clasificar ahora seria medir un fichero que esta a punto de cambiar. Su traza esta guardada en `bench/salidas-ci-windows-trazas/logs-33827476219/test_hito4.log` para quien lo retome",
+      "test_hito7": "16 de 42 fallos -- VERIFICADO en 33826410849 y 33827476219, y REFUTA el motivo anterior: NO es Docker. Las 42 pruebas de este modulo no mencionan a docker ni una vez en su salida integra (`grep -i docker`, 0 lineas), y las 16 que fallan estan en clases que construyen su FileX con `fx_de([mkdtemp()])`: es el FALLO DE PRODUCTO F1. El motivo viejo ('el demonio responde pero no esta ninguna imagen') describe bien el ENTORNO --confirmado: `docker images` devuelve 0 imagenes-- y lo atribuia al modulo equivocado"
+    }
+  },
+  "alcance_actual": "Lista de los 23 modulos que deben ejecutarse en CI. Los recuentos, diagnosticos y exclusiones de septiembre son historicos. Consultar el flujo de la revision para ver que se ejecuto."
 }

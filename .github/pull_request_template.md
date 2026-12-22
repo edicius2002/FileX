@@ -1,7 +1,7 @@
 <!--
-La CI comprueba coherencia documental y que el código importa en Linux. NO puede
-ejecutar la GPU, ni los contenedores locales, ni las pruebas `win32`, que son
-casi todo el valor del proyecto. Por eso el recuento de la suite lo declaras tú.
+La CI comprueba integridad y ejecuta subconjuntos en Linux y Windows.
+Declara aparte los motores, el corpus, Docker y la GPU que usaste en local.
+Si cambias conversiones, indica qué certificaste y qué quedó sin verificar.
 Ver CONTRIBUTING.md §1.
 -->
 

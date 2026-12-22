@@ -236,8 +236,12 @@ def _vivo_win32(winpid: str, imagen: str) -> bool:
                            stderr=subprocess.DEVNULL, timeout=15)
     except (OSError, subprocess.SubprocessError):
         return True
+    # Sin permiso para enumerar procesos, tasklist devuelve rc=1 y stdout
+    # vacío. Eso no acredita la muerte del dueño del candado.
+    if r.returncode != 0 or not r.stdout.strip():
+        return True
     linea = r.stdout.decode("utf-8", "replace").strip().splitlines()
-    linea = linea[0] if linea else ""
+    linea = linea[0]
     if winpid not in linea:
         return False
     return (not imagen) or (imagen in linea)
@@ -524,8 +528,9 @@ def capacidad(codec: str, *, lock: bool = True) -> tuple[bool, int, str]:
     se salta la exclusión: solo para cuando quien llama ya tiene el lock — un
     lock reentrante que se toma dos veces no excluye nada.
     """
-    if codec in _CACHE:
-        return _CACHE[codec]
+    anterior = _CACHE.get(codec)
+    if anterior is not None and (not anterior[0] or not lock or poseido()):
+        return anterior
     if not lock or poseido():
         # `poseido()` no es una optimización: sin él, quien tomó el lock para su
         # tanda entera se bloquearía contra sí mismo y cachearía un «no» falso.
@@ -538,10 +543,19 @@ def capacidad(codec: str, *, lock: bool = True) -> tuple[bool, int, str]:
         # para siempre por una coincidencia de 30 segundos.
         return False, 0, "la tarjeta está ocupada: no se pudo sondear"
     try:
+        # La capacidad del códec se puede reutilizar, la VRAM libre cambia
+        # entre llamadas. Una ocupación transitoria debe permitir degradar a
+        # CPU sin invalidar ni crear una medición de NVENC.
+        try:
+            guardia()
+        except GpuOcupada as exc:
+            return False, 0, str(exc)
+        if anterior is not None:
+            return anterior
         _CACHE[codec] = _sondear(codec)
+        return _CACHE[codec]
     finally:
         l.soltar()
-    return _CACHE[codec]
 
 
 def olvidar() -> None:
@@ -556,4 +570,16 @@ def usa_gpu(argv) -> bool:
     cada punto de invocación se acuerde de declararlo — *«una disciplina que hay
     que recordar en cada punto de invocación no es una defensa»*.
     """
-    return any(isinstance(a, str) and ("nvenc" in a or "cuda" in a) for a in argv)
+    # El comentario de una conversión degradada contiene literalmente
+    # «filex.degradado_de=hevc_nvenc». Es información sobre la decisión,
+    # y no una petición de acceso a la tarjeta.
+    argumentos = iter(argv)
+    for a in argumentos:
+        if not isinstance(a, str):
+            continue
+        if a == "-metadata" or a.startswith("-metadata:") or a == "-i":
+            next(argumentos, None)
+            continue
+        if "nvenc" in a or "cuda" in a:
+            return True
+    return False

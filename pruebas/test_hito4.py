@@ -703,6 +703,14 @@ class Subsuncion(unittest.TestCase):
         self.assertEqual(self._sobrantes(cat, False), [])
 
 
+try:
+    import anyio as _anyio  # noqa: F401
+    HAY_ANYIO = True
+except ImportError:
+    HAY_ANYIO = False
+
+
+@unittest.skipUnless(HAY_ANYIO, "hace falta anyio (viene con el SDK de MCP)")
 class RootsCacheYFallo(unittest.TestCase):
     """C36 ítem 6 — lo que la caché de roots puede y no puede sellar."""
 
@@ -836,14 +844,6 @@ class RootsCacheYFallo(unittest.TestCase):
                 os.environ.pop(M.Raices.VAR_REGISTRO, None)
         finally:
             shutil.rmtree(d, ignore_errors=True)
-
-
-try:
-    import anyio as _anyio  # noqa: F401
-
-    HAY_ANYIO = True
-except Exception:
-    HAY_ANYIO = False
 
 
 class _SesionDeRoots:

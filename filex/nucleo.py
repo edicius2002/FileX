@@ -624,16 +624,7 @@ class FileX:
         — llama a la más parecida y declara éxito con un dato falso, el 15-17 %
         de las veces. Por eso esto es un mecanismo de seguridad, no una comodidad.
         """
-        o = formatos.normaliza(ext)
-        vistos = {o}
-        frente = [o]
-        while frente:
-            act = frente.pop()
-            for a in self.grafo.desde(act):
-                if a.destino not in vistos:
-                    vistos.add(a.destino)
-                    frente.append(a.destino)
-        return sorted(vistos - {o})
+        return self.grafo.alcanzables(ext)
 
     def planificar(self, entrada: str, salida: str) -> Decision:
         return self.grafo.camino(
@@ -772,21 +763,23 @@ class FileX:
 
         temporales: list[DirectorioDeTrabajo] = []
         try:
-            # Solo el PRIMER salto lee la entrada del usuario. Se le da la ruta
-            # ANCLADA (/proc/<pid>/fd/N en Linux) si su motor la acepta —los
-            # LOCALES la abren como una ruta cualquiera y sniffean el formato por
-            # contenido (MEDIDO: magick/ffmpeg/gs la aceptan)—; el motor de
-            # CONTENEDOR NO —deduce el formato de la extensión de `entrada` y la
-            # monta por bind—, así que recibe `ent_seg.real` (su vector TOCTOU es
-            # aparte y PENDIENTE, `bench/symlink-toctou.md` §4bis). En Windows la
-            # anclada coincide con la real, así que esto solo decide en Linux.
-            # Se detecta por tipo, en vez de con un atributo de clase, para NO
-            # tocar la huella de `motores.py`/`motor_contenedor.py` (trampa 32:
-            # un atributo nuevo en la clase caducaría todas sus aristas).
             actual = ent_seg.ruta
-            if ent_seg.ruta != ent_seg.real and _es_motor_contenedor(
-                    self.motores[dec.camino.pasos[0].arista.motor]):
-                actual = ent_seg.real
+            primera = dec.camino.pasos[0].arista
+            if ent_seg.fd is not None and _es_motor_contenedor(self.motores[primera.motor]):
+                # N40. Docker vuelve a resolver el origen del bind mount y
+                # necesita su extensión. Copiar del descriptor validado evita
+                # reabrir la ruta del usuario. Directorio aparte para mantener
+                # vacío el de salida al inicio del censo del punto 5.
+                try:
+                    privado = DirectorioDeTrabajo()
+                    temporales.append(privado)
+                    actual = privado.destino(f"entrada.{primera.origen}")
+                    with (os.fdopen(os.dup(ent_seg.fd), "rb") as fuente,
+                          open(actual, "xb") as copia):
+                        shutil.copyfileobj(fuente, copia)
+                except OSError:
+                    conv.motivo = "no se pudo preparar la copia de entrada para el contenedor"
+                    return conv
             for i, paso in enumerate(dec.camino.pasos):
                 ultimo = i == len(dec.camino.pasos) - 1
                 s = self._un_salto(paso.arista, actual, sal_abs, pedido,

@@ -80,8 +80,10 @@ _TASA = {
     "x26x": (lambda b: ["-b:v", str(b), "-maxrate", str(int(b * 1.5)),
                         "-bufsize", str(b * 2)],
              lambda q: ["-crf", str(q)]),
-    # SVT-AV1: ABR **a secas**. Un `-maxrate` aquí es un fichero de 0 bytes.
-    "svtav1": (lambda b: ["-b:v", str(b)],
+    # SVT-AV1. Con tasa pedida, CBR necesita predicción de baja latencia.
+    # En FFmpeg 8.1.2 el VBR sin techo superó el pedido en más del 60 %
+    # sobre trivial.mp4. No relajar el contrato V10 ni añadir -maxrate.
+    "svtav1": (lambda b: ["-b:v", str(b), "-svtav1-params", "rc=2:pred-struct=1"],
                lambda q: ["-crf", str(q)]),
     # VP9: el CRF exige `-b:v 0` o se interpreta como techo y no como calidad.
     "vpx": (lambda b: ["-b:v", str(b)],
@@ -471,7 +473,10 @@ class FFmpeg(Motor):
 
         solo_audio = fo is not None and fo.categoria == "audio"
         if solo_audio:
-            argv.append("-vn")
+            # El contrato compara duración, frecuencia y canales de la primera
+            # pista. La selección automática puede preferir otra marcada como
+            # predeterminada aunque ambas tengan las mismas propiedades.
+            argv += ["-map", "0:a:0", "-vn"]
         elif d == "gif":
             # `-map 0` y el muxer `gif` se destruyen mutuamente: `gif` no tiene
             # códec de audio y arrastrar las pistas de la entrada aborta con
@@ -584,6 +589,7 @@ def sondear_todos() -> list[Motor]:
     «Un motor cuyo binario falta se auto-excluye y la CLI lo informa, en lugar
     de fallar» — criterio de aceptación del hito 1.
     """
+    from . import perfiles
     out = []
     for cls in list(MOTORES) + _descubrir():
         try:
@@ -595,5 +601,7 @@ def sondear_todos() -> list[Motor]:
             except Exception:
                 continue
             m.ruta = None
+        if m.disponible:
+            perfiles.aplicar(m)
         out.append(m)
     return out

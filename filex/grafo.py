@@ -27,6 +27,7 @@ las cinco.
 from __future__ import annotations
 
 import heapq
+from collections import deque
 from dataclasses import dataclass, field
 
 from . import formatos
@@ -37,6 +38,17 @@ from . import formatos
 REAL = "real"
 NOMINAL = "nominal"
 SIN_SONDEAR = "sin_sondear"
+MAX_SALTOS = 4
+
+# FFmpeg genera GIF animado al convertir vídeo. ImageMagick escribe un PNG
+# o BMP por fotograma y no existe la salida única que exige el contrato G1.
+# Evitar también rodeos como GIF → JPEG → PNG, que aplanan toda la animación.
+_SALIDAS_POR_FOTOGRAMA = {"png", "bmp"}
+
+
+def _es_video(ext: str) -> bool:
+    f = formatos.formato(ext)
+    return f is not None and f.categoria == "video"
 
 
 @dataclass(frozen=True)
@@ -86,6 +98,16 @@ class Camino:
     def rasteriza(self) -> bool:
         return any(p.arista.rasteriza for p in self.pasos)
 
+    @property
+    def intermedios_con_perdida(self) -> list[str]:
+        """El origen ya existe y el destino final lo ha pedido el usuario.
+
+        Solo cuentan las codificaciones intermedias. Así mp4→mp3 no paga
+        penalización, pero mp4→mp3→wav sí, aunque WAV sea sin pérdida.
+        """
+        return [p.arista.destino for p in self.pasos[:-1]
+                if (f := formatos.formato(p.arista.destino)) and f.perdida]
+
     def __str__(self) -> str:
         return " → ".join(self.formatos) + "".join(
             f"\n    {i+1}. {p.arista}" for i, p in enumerate(self.pasos)
@@ -113,21 +135,8 @@ class Decision:
 #: pone 14,02 % (`bench/aristas-nominales.md` §8.2).
 PENALIZACION_RASTERIZAR = 1000.0
 
-#: Encadenar dos ETAPAS CON PÉRDIDA es una recodificación que nadie pidió.
-#: Va por CAMINO, no por arista: `mkv→mp3` es UNA codificación con pérdida
-#: (se decodifica el audio que había y se codifica una vez), y penalizarla por
-#: «origen con pérdida y destino con pérdida» hacía que el grafo prefiriera
-#: `mkv→flac→mp3` — un salto más, un intermedio enorme y exactamente la misma
-#: codificación con pérdida al final. Lo que se cuenta son los saltos que
-#: ESCRIBEN un formato con pérdida, y se perdona el primero.
+#: Coste por cada intermedio con pérdida en el coste publicado del camino.
 PENALIZACION_PERDIDA = 4.0
-
-
-def _penalizacion_perdida(camino: "Camino") -> float:
-    n = sum(1 for p in camino.pasos
-            if (formatos.formato(p.arista.destino) or None) is not None
-            and formatos.formato(p.arista.destino).perdida)
-    return PENALIZACION_PERDIDA * max(0, n - 1)
 
 
 class Grafo:
@@ -145,7 +154,34 @@ class Grafo:
         return self._por_origen.get(formatos.normaliza(ext), [])
 
     def destinos(self, ext: str) -> list[str]:
-        return sorted({a.destino for a in self.desde(ext)})
+        """Destinos directos que el planificador puede intentar."""
+        o = formatos.normaliza(ext)
+        return sorted({a.destino for a in self.desde(o)
+                       if a.estado != NOMINAL and a.destino != o})
+
+    def _distancias(self, origen: str, *, sin_gif: bool = False) -> dict[str, int]:
+        """Mínimo de saltos por destino sin enumerar todas las alternativas."""
+        distancias = {origen: 0}
+        frente = deque([origen])
+        while frente:
+            actual = frente.popleft()
+            for d in self.destinos(actual):
+                if sin_gif and d == "gif":
+                    continue
+                if d not in distancias:
+                    distancias[d] = distancias[actual] + 1
+                    frente.append(d)
+        if not sin_gif and _es_video(origen) and "gif" in distancias:
+            alternativas = self._distancias(origen, sin_gif=True)
+            for destino in _SALIDAS_POR_FOTOGRAMA:
+                distancias.pop(destino, None)
+                if destino in alternativas:
+                    distancias[destino] = alternativas[destino]
+        return distancias
+
+    def alcanzables(self, ext: str, *, max_saltos: int = MAX_SALTOS) -> list[str]:
+        distancias = self._distancias(formatos.normaliza(ext))
+        return sorted(d for d, n in distancias.items() if 0 < n <= max_saltos)
 
     # ------------------------------------------------------------ búsqueda
 
@@ -160,7 +196,7 @@ class Grafo:
             # Una arista que se sondeó y NO funcionó no se usa. Punto.
             c += float("inf")
         elif a.estado == SIN_SONDEAR:
-            # Se puede intentar, pero nunca por delante de una medida.
+            # A igual fidelidad se favorecen las aristas ya medidas.
             c += 2.0
         return c
 
@@ -181,7 +217,12 @@ class Grafo:
         que solo sabe el mejor camino no puede decir por qué rechazó el otro,
         que es justo la mitad del criterio de aceptación del hito 1.
         """
-        mejores: list[tuple[float, int, Camino]] = []   # montículo-máximo por coste
+        fd = formatos.formato(d)
+        conservar_texto = bool(fd and fd.texto)
+        sin_gif = _es_video(o) and d in _SALIDAS_POR_FOTOGRAMA
+        # Prioridad lexicográfica. Una medida de tiempo, por grande que sea,
+        # no justifica rasterizar texto ni recodificar con pérdida adicional.
+        mejores: list[tuple[int, int, float, int, int, Camino]] = []
         # Un camino que rasteriza cuesta +1000: NUNCA entra en los ocho más
         # baratos. Y es justo el rechazo que hay que EXPLICAR. MEDIDO
         # (`bench/hito5-documental.md` §5.3): en cuanto entró el motor
@@ -197,17 +238,22 @@ class Grafo:
             actual, camino, coste = pila.pop()
             if actual == d:
                 contador += 1
-                camino.coste = coste + _penalizacion_perdida(camino)
+                perdidas = len(camino.intermedios_con_perdida)
+                camino.coste = coste + PENALIZACION_PERDIDA * perdidas
                 if camino.rasteriza and (mejor_raster is None
                                          or camino.coste < mejor_raster.coste):
                     mejor_raster = camino
-                heapq.heappush(mejores, (-camino.coste, contador, camino))
+                raster = int(conservar_texto and camino.rasteriza)
+                heapq.heappush(mejores, (-raster, -perdidas, -camino.coste,
+                                         -camino.saltos, contador, camino))
                 if len(mejores) > self.TOPE_CANDIDATOS:
                     heapq.heappop(mejores)          # fuera el más caro
                 continue
             if camino.saltos >= max_saltos:
                 continue
             for a in self.desde(actual):
+                if sin_gif and a.destino == "gif":
+                    continue
                 if gasto >= self.TOPE_EXPANSIONES:
                     break
                 paso = self._coste_paso(a, d)
@@ -222,13 +268,13 @@ class Grafo:
                 nuevo.coste = coste + paso
                 pila.append((a.destino, nuevo, nuevo.coste))
 
-        salida = [c for _, _, c in mejores]
+        salida = [item[-1] for item in sorted(mejores, reverse=True)]
         if mejor_raster is not None and mejor_raster not in salida:
             salida.append(mejor_raster)   # se explica, no se elige: cuesta +1000
-        return sorted(salida, key=lambda c: (c.coste, c.saltos))
+        return salida
 
-    def camino(self, origen: str, destino: str, *, max_saltos: int = 4) -> Decision:
-        """Dijkstra sobre formatos, con el coste que penaliza perder información.
+    def camino(self, origen: str, destino: str, *, max_saltos: int = MAX_SALTOS) -> Decision:
+        """Elige por conservación de texto, pérdidas intermedias, coste y saltos.
 
         Devuelve también los caminos que descartó **y el motivo**, que es la
         mitad del criterio de aceptación del hito 1.
@@ -237,7 +283,7 @@ class Grafo:
         d = formatos.normaliza(destino)
 
         if o == d:
-            return Decision(camino=Camino(), motivo="origen y destino son el mismo formato")
+            return Decision(camino=None, motivo="origen y destino son el mismo formato")
         if not self.desde(o):
             return Decision(camino=None,
                             motivo=f"ningún motor disponible lee '{o}'")
@@ -248,9 +294,8 @@ class Grafo:
         encontrados = self._enumerar(o, d, max_saltos)
 
         if not encontrados:
-            return Decision(camino=None, motivo=self._por_que_no(o, d))
+            return Decision(camino=None, motivo=self._por_que_no(o, d, max_saltos))
 
-        encontrados.sort(key=lambda c: (c.coste, c.saltos))
         elegido = encontrados[0]
         rechazados = []
         fd = formatos.formato(d)
@@ -266,6 +311,10 @@ class Grafo:
                      f"'{d}' admite texto: la salida no llevará texto "
                      f"seleccionable. No es un fallo del motor; es el precio "
                      f"del camino, y hace falta un motor que no rasterice.")
+        perdidas = elegido.intermedios_con_perdida
+        if perdidas:
+            aviso = (aviso + " Se usa compresión con pérdida en el paso intermedio "
+                     + ", ".join(perdidas) + ".").strip()
         for c in encontrados[1:]:
             if c.rasteriza and not elegido.rasteriza and fd is not None and fd.texto:
                 inter = next(p.arista for p in c.pasos if p.arista.rasteriza)
@@ -274,34 +323,28 @@ class Grafo:
                     f"rasteriza en '{inter}' y '{d}' admite texto: el resultado "
                     f"tendría la geometría correcta y ni una letra seleccionable",
                 ))
-            elif c.saltos < elegido.saltos:
-                # Antes decía «pierde más información», y **el grafo nunca midió
-                # eso**: solo sabe su propio coste. Se nombra lo que de verdad
-                # lo encareció, o se dice que es el coste y ya (K1, §7.5).
-                extra = _penalizacion_perdida(c) - _penalizacion_perdida(elegido)
-                rechazados.append((c, (
-                    f"más corto, pero encadena {int(extra / PENALIZACION_PERDIDA)} "
-                    f"codificación(es) con pérdida de más")
-                    if extra > 0 else
-                    "más corto, pero más caro en el coste medido de sus aristas"))
+            elif len(c.intermedios_con_perdida) > len(perdidas):
+                rechazados.append((c, "pierde información al recodificar en "
+                                    + ", ".join(c.intermedios_con_perdida)))
             else:
                 rechazados.append((c, "válido, pero más caro"))
         return Decision(camino=elegido, rechazados=rechazados, aviso=aviso)
 
-    def _por_que_no(self, o: str, d: str) -> str:
+    def _por_que_no(self, o: str, d: str, max_saltos: int) -> str:
         """«Cuando no hay camino, explica por qué» — criterio de aceptación."""
-        alcanzables = {o}
-        frente = [o]
-        while frente:
-            act = frente.pop()
-            for a in self.desde(act):
-                if a.estado != NOMINAL and a.destino not in alcanzables:
-                    alcanzables.add(a.destino)
-                    frente.append(a.destino)
+        alcanzables = self._distancias(o)
+        if d in alcanzables:
+            if alcanzables[d] > max_saltos:
+                return (f"de '{o}' a '{d}' se requieren al menos {alcanzables[d]} saltos "
+                        f"y el límite es {max_saltos}")
+            return f"se agotó el límite de {self.TOPE_EXPANSIONES} expansiones"
         escriben_d = [a for a in self.aristas if a.destino == d]
+        if _es_video(o) and d in _SALIDAS_POR_FOTOGRAMA and "gif" in alcanzables:
+            return (f"un GIF animado produciría un {d.upper()} por fotograma. "
+                    "No hay una ruta para extraer una imagen única")
         if not escriben_d:
             return f"ningún motor disponible escribe '{d}'"
-        faltan = sorted({a.origen for a in escriben_d} - alcanzables)
+        faltan = sorted({a.origen for a in escriben_d} - alcanzables.keys())
         nominales = [a for a in escriben_d if a.estado == NOMINAL]
         extra = ""
         if nominales:

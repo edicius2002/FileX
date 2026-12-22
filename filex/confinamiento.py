@@ -142,6 +142,23 @@ def _norm(p: str) -> str:
     return os.path.normcase(os.path.normpath(p))
 
 
+def _nombre_largo(raiz: str) -> str:
+    """Expande alias NTFS 8.3 sin autorizar el destino de un enlace."""
+    if not _ES_WINDOWS or "~" not in raiz:
+        return raiz
+    import ctypes
+    from ctypes import wintypes
+    expandir = ctypes.windll.kernel32.GetLongPathNameW
+    expandir.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    expandir.restype = wintypes.DWORD
+    buf = ctypes.create_unicode_buffer(32768)
+    n = expandir(raiz, buf, len(buf))
+    if not 0 < n < len(buf):
+        return raiz
+    larga = _norm(buf.value)
+    return larga if os.path.dirname(larga) != larga else raiz
+
+
 def nombre_seguro(nombre: str) -> bool:
     """R12: normalizar el nombre de salida.
 
@@ -289,6 +306,11 @@ class Confinamiento:
         # seguro, pero mudo, que es la trampa 44.
         if raices_escritura and not self.escritura:
             raise ValueError("se declararon raíces de escritura y ninguna confina (R6+R9)")
+        # F1. En Windows, TEMP puede contener un nombre corto que desaparece
+        # al consultar el descriptor. Expandir solo las raíces configuradas,
+        # una vez. Nunca resolver el candidato antes del filtro léxico.
+        self._largas = {r: _nombre_largo(r) for r in set(self.lectura + self.escritura)
+                        if _ES_WINDOWS and "~" in r}
         # N9: ver PISO_TEMPORAL_S. Por defecto False: CLI/watcher/MCP no pagan
         # nada por un adversario que no tienen.
         self.ecualizar_temporal = ecualizar_temporal
@@ -426,6 +448,9 @@ class Confinamiento:
         c = _norm(candidato)
         for r in raices:
             if c == r or c.startswith(r + os.sep):
+                return True
+            larga = self._largas.get(r)
+            if larga and (c == larga or c.startswith(larga + os.sep)):
                 return True
         return False
 

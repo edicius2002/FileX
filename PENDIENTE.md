@@ -1,137 +1,152 @@
-# Lo que queda por hacer
+# Prioridades de FileX
 
-**Al 04/09/2026**, tras fusionar la ronda 16. Este fichero es la lista corta y accionable;
-el inventario completo —**126 filas**— vive en
-[`ESTADO-Y-REPARTO.md`](ESTADO-Y-REPARTO.md) §3 y lo cuenta a máquina `ci/integridad.py`.
+Actualizado el 22/12/2026. La prioridad es poder confiar en una instalación nueva.
+La [guía de uso](GUIA-DE-USO.md) explica cómo certificarla y reutilizar los resultados.
+El [inventario de investigación](ESTADO-Y-REPARTO.md) conserva las decisiones y las
+mediciones históricas.
 
-```
-inventario   6 ⚫ · 3 🔴 · 3 🟡 · 114 🟢   sobre 126 filas
-             (contado a máquina el 04/09 por `ci/integridad.py`)
-suite        501 passed · 3 skipped · 0 failed · 179 subtests · 265,49 s
-             (04/09, win32 3.11.9, Docker 29.4.3 levantado, corpus de LFS
-              materializado, máquina NO despejada — las cuatro declaraciones,
-              enteras, en `README.md`)
-```
+## 1. Base 0.1.0 y reparto en paralelo
 
-> **La sección §1 y las tablas de §2 y §3 de este fichero describen el reparto tal como
-> estaba tras la ronda 13**, que es cuando se escribieron. El recuento de arriba sí está
-> reverificado hoy; el detalle fila a fila **no**, y la fuente vigente es
-> `ESTADO-Y-REPARTO.md` §3. Se deja dicho en vez de reescribirlo de memoria: una lista de
-> filas rehecha sin volver a mirar el inventario sería exactamente la cifra caducada que
-> este documento existe para evitar.
+**Alcance de 0.1.0** · Conversión local de archivos de confianza. Para automatizaciones
+estrictas exige `ok` en todos los pasos. Reserva los avisos y resultados parciales para
+revisión. El uso con archivos de terceros y la certificación universal siguen pendientes.
 
-> **Vocabulario, para quien llegue de fuera.** Este proyecto se desarrolla en **rondas** de
-> trabajo paralelo, y cada carril de una ronda lo lleva una sesión con un identificador
-> (`worker1`, `worker2`…); **«el maestro»** es quien integra y verifica lo que entrega cada
-> carril. Esos nombres aparecen aquí como **atribución de quién midió cada cosa**, que es la
-> trazabilidad que el repositorio exige a cualquier cifra — no como reparto de trabajo
-> vigente ni como algo que un lector tenga que seguir. Las filas (`B3`, `C28`…) son
-> identificadores del inventario de [`ESTADO-Y-REPARTO.md`](ESTADO-Y-REPARTO.md) §3.
+### Condiciones para integrar en main
 
-Este documento **no** toca `ESTADO-Y-REPARTO.md` ni `CLAUDE.md` ni ningún módulo de
-`filex/` — sólo los lee.
+1. Repetir la certificación de los seis motores y explicar cada cambio frente a las
+   232 entradas del [informe de referencia](README.md#certificación-del-22122026).
+   Bloquear la integración ante fallos nuevos o pérdida de cobertura sin investigar.
+2. Ejecutar la suite local con el corpus, los nueve controles de integridad y la instalación
+   aislada del paquete. Registrar las omisiones. Conservar fuera de Git los informes locales.
+3. Revisar en la propuesta de GitHub la integridad, Linux 3.11 a 3.13 y Windows 3.11.
+   Integrar el mismo cambio probado y comparar la revisión de main con el remoto.
+4. Si aparece una regresión tras integrar, conservar las trazas y preparar una reversión
+   mediante otra propuesta con los mismos controles. No reescribir el historial.
 
----
+### Trabajo que se puede ejecutar de forma independiente
 
-## 1. La observación que gobierna todo lo demás
-
-**El inventario está agotado de trabajo barato y medible.** De las 7 filas vivas, **una** es
-una medida que un worker puede cerrar (`B3`), **tres** son residuos que ya tienen su techo
-medido por dos rutas independientes (`C28`, `C16`, `C36`) y **tres están bloqueadas por algo
-que no está en esta máquina** (`C6` clave de API, `C7` datos de demanda, `C5` la VM de WSL2).
-
-**Consecuencia para el reparto: la ronda 14 es la última que se puede despachar así.** Lo que
-venga después no lo desbloquea otro worker — lo desbloquea el mundo exterior o una decisión.
-Seguir despachando rondas simétricas sería fabricar trabajo, que es el defecto contra el que
-se cerraron `B4` y `B5`.
-
----
-
-## 2. Cerrado desde la versión anterior de este fichero (03/09)
-
-Seis filas, y una de ellas refutando su propia hipótesis de partida:
-
-| | Qué era | Cómo cerró |
+| Frente | Archivos o recursos asignados | Entrega y dependencia |
 |---|---|---|
-| **`C42`** | 10 de 17 módulos no corrían en el runner | La hipótesis del sistema de ficheros era **falsa** — eran punteros de Git LFS, y por eso cinco intentos no la reprodujeron: **cada intento corría con el corpus real, y el fallo sólo existe donde el corpus no está** |
-| **`N32`** | El suelo temporal de `N9` en la cola (p90 a 1,88×) | Suelo por operación, y la cola **no reproduce**: era contención de CPU, no una propiedad del suelo |
-| **`C46`** | Las dos guardas del acuerdo `spa`/`eng` | Separan **8 de 8** documentos |
-| **`C47`** | `ci/linux-apto.json` declaraba 7 módulos mientras el runner medía 16 | Fichero congelado contra el runner ya fusionado (`18f4602`) y `deriva` en verde sobre ese sha |
-| **`B27`**, **`N33`** | Nuevas | Nacen cerradas |
+| Instalación y portabilidad | Lanzadores, `ci/paquete.py`, segundo equipo | Probar un clon sin caché, importar un informe compatible y repetir solo lo incompatible. Comparar Windows y Linux. |
+| Fidelidad audiovisual | `motores.py`, `grafo.py`, FFmpeg por CPU | Comparar las muestras PCM en otro equipo. Renovar los sondeos afectados después de cambiar el adaptador. |
+| Verificación | `verificador.py`, `contrato.py`, muestras de formatos | Separar las 53 verificaciones parciales de los 7 avisos. Añadir una prueba válida y una degradada por propiedad antes de cambiar un veredicto. |
+| Documentos y temporales | Docker, `nucleo.py`, `trabajo.py` | Comprobar N40 y N38 con trazas. Coordinar la reconstrucción C51 para conservar la imagen usada como referencia. |
+| Rendimiento | Banco de pruebas y un equipo sin carga concurrente | Medir arranque, conversión, memoria máxima y tamaño de salida. Separar primera ejecución, reutilización y lotes. Comparar con los mismos archivos y comprobar fidelidad antes de aceptar optimizaciones. |
+| Integración | CI, guía, historial y publicación | Reunir resultados tras congelar el código. Ejecutar la certificación final fuera de las mediciones de rendimiento y del uso exclusivo de la GPU. |
 
-Y **`B3` retrocedió de 🟡 a 🔴**, que es honesto: no se pudo medir `marker` porque lanza un
-contenedor vLLM con `--gpus device=0` **sin tomar el lock de GPU**.
+### Prioridades para ampliar el uso
 
----
+| Prioridad | Trabajo | Criterio de cierre |
+|---|---|---|
+| P0 · Seguridad documental | Repetir con sustitución concurrente de enlaces en Linux y Windows la prueba de N40. | Pandoc en Docker real ya recibió el contenido del descriptor validado ante una divergencia inyectada. Falta medir la carrera real. Ver [N39 y su límite](bench/toctou-fd.md). |
+| P0 · Fidelidad entre equipos | Repetir la prueba PCM de MP4 → WAV y MP4 → FLAC al cambiar de equipo o compilación. | En Windows local ya se comprobó la primera pista, con y sin certificación. Exigir igualdad de bytes frente a la decodificación directa en cada entorno. |
+| P1 · Portabilidad | Repetir la certificación en un segundo equipo físico y con los seis motores en Linux. | En Windows se han probado la instalación aislada del paquete y el rechazo de un informe incompatible. Publicar los resultados por entorno. |
+| P1 · Verificación | Ampliar los casos con cobertura incompleta. | Cubrir propiedades y pedido en AVI, profundidad de bits de FLAC, imágenes ICO de más de 256 px y conservación de texto en documentos. Ver [sondeos de imagen](filex/sondeo/imagemagick.json) e [informe documental](bench/rasteriza-declaradas.md). |
+| P1 · Rutas de varios pasos | Ampliar las pruebas de contenido para las rutas encadenadas. | El catálogo y el plan se contrastan para los 1.225 pares posibles. Falta probar todos los recorridos de extremo a extremo y definir cómo elegir un fotograma al extraer una imagen del vídeo. |
+| P1 · Compatibilidad de GPU | Distinguir falta de memoria, codificador ausente y error de inicialización en otros equipos. | Probar selección y alternativa por CPU con distintas versiones de FFmpeg y controladores. Informar el motivo real ante un rechazo de la GPU. |
 
-## 3. Lo que sigue abierto
+### Cómo comprobar un avance
 
-### Medible por un worker — **una fila**
+```sh
+python -m filex motores --json
+python -m filex certificar --repetir --exportar informe.json
+python -X utf8 ci/integridad.py
+python ci/paquete.py
+python -X utf8 -m unittest discover -s pruebas -v
+```
 
-| | Qué falta |
+El informe local contiene mediciones del equipo. Conserva fuera del repositorio la caché
+y los informes de uso personal. Al publicar resultados, documenta el intérprete, los
+motores, la preparación del corpus, las omisiones y la carga del equipo. Las
+[reglas de contribución](CONTRIBUTING.md) detallan qué evidencia incorporar.
+
+## 2. Qué está medido
+
+**MEDIDO durante la estabilización** · En Windows x64, Python 3.11.18 y FFmpeg 8.1.2,
+`python -m unittest pruebas.test_rutas_portables.FidelidadAudio` comparó un MP4 de dos
+segundos a 48 kHz con dos pistas y la segunda marcada como predeterminada. Tras elegir
+explícitamente la primera pista, las cuatro comparaciones PCM coincidieron byte a byte
+en WAV y FLAC, con y sin certificación. La recertificación completa de los seis motores
+reprodujo los totales del README. La instalación con `python ci/paquete.py --sin-red`
+comprobó la versión de la CLI, el registro de adaptadores y los cinco sondeos del wheel.
+
+**MEDIDO el 22/12/2026** con los seis motores del [informe de ejecución](README.md).
+Se produjeron 227 salidas de muestra, de las que 53 recibieron verificación parcial
+y siete avisos. En una instalación limpia del paquete en la misma máquina, la
+importación recuperó 232 registros, incluidas las cinco exclusiones, sin convertir
+de nuevo. Un cambio de identidad del ejecutable provocó el rechazo del informe.
+La prueba de `--completar` usa dos motores simulados para comprobar que solo se
+vuelve a medir el incompatible.
+
+**Suite local del mismo día** · Windows x64, Python 3.11.18, corpus LFS materializado,
+Docker activo y los seis motores de la tabla del README. Se ejecutó el descubrimiento
+de `unittest` en `pruebas` con recuento de subpruebas. De 549 pruebas pasaron 543,
+se omitieron seis y no hubo fallos ni errores. Se registraron 273 subpruebas.
+La máquina compartía carga con la comprobación del paquete. Se dejaron fuera tres
+comprobaciones propias de la GPU de referencia (`FILEX_GPU_REFERENCIA=1`), una
+ruta de rasterización no disponible, un ráster ausente y el proceso opcional de GPU
+(`FILEX_PRUEBAS_SIDECAR=1`). En Linux, Python 3.13.14 dentro de `filex-c13`, pasaron
+76 pruebas con `python3 -m unittest pruebas.test_certificacion pruebas.test_rutas_portables pruebas.test_perfiles pruebas.test_sondeo`.
+La ejecución de los flujos actualizados en GitHub sigue pendiente.
+
+Los casos encadenados DOCX → MD → TXT, DOCX → PNG → WebP y CSV → PDF → PNG
+dieron `ok`. MD → PDF → JPG dio `aviso` y MD → PPTX → ODP dio `ok_parcial`.
+En una muestra MP4, pasar por GIF animado produjo múltiples archivos al solicitar
+un solo PNG o BMP. El planificador excluye esos recorridos y explica el motivo.
+
+**MEDIDO antes de estos cambios** en el commit `474227b`, Windows, Python 3.12.10 y
+FFmpeg 8.1.2. El barrido del 22/12/2026 ejecutó 85 pares directos de FFmpeg, uno por
+par, sobre archivos del corpus y derivados de las [recetas de referencia](bench/salidas-acuerdo-y-cruce/_preparar_fuentes_r7.py).
+Se aisló cada arista mediante `Grafo([arista])`, se usó `FileX.convertir()` y se leyeron
+las salidas con `ffprobe`. Hubo 78 resultados `ok`, cuatro `ok_parcial` hacia AVI y
+tres `aviso` hacia FLAC. Las 20 conversiones de vídeo a vídeo conservaron las dos
+pistas de audio. Los otros cinco motores no estaban disponibles. El comando
+`certificar` usa muestras generadas localmente y constituye una medición independiente.
+
+En la misma revisión, el planificador eligió MP4 → MP3 → WAV. Al decodificar la primera
+pista como PCM de 16 bits, 440 159 de 441 354 muestras diferían del original frente a
+cero diferencias por la ruta directa. La medición explica por qué el plan elegido y
+el resultado de una arista aislada requieren pruebas separadas.
+
+**Referencia de septiembre** · El [inventario del producto](README.md) cuenta 232 entradas.
+Los cinco casos que entonces fallaron merecen un seguimiento distinto.
+
+| Motor y ruta | Qué comprobar |
 |---|---|
-| **`B3`** 🔴 | **marker, con el lock tomado.** Los dos intentos de worker10 se gastaron en *evitar* la GPU (`--mode fast`, `TORCH_DEVICE=cpu`) y el `docker run --gpus device=0` reapareció las dos veces. **El camino (a) del propio informe nunca se intentó**: tomar el lock y dejar que la use, aunque el venv sea CPU. El arnés y la verdad conocida ya están escritos (`bench/salidas-suelo-n32/medir_marker.py`, `corpus/pdf/tipico_texto.pdf`) |
+| FFmpeg, MKV → M4A y MOV → M4A | El verificador rechazó la duración en el entorno original. Ambas conversiones pasaron en el barrido anterior. Repetir con muestras de distinta duración y frecuencia. |
+| LibreOffice, DOCX → TXT y EPUB → PDF | El primer caso se colgó y el segundo falló al leer EPUB. Mantener las exclusiones del adaptador y comprobar rutas alternativas. |
+| Calibre, EPUB → HTML | Probar con Pandoc si está disponible. Calibre rechazó la salida HTML. |
 
-### Residuos con su techo ya medido — **tres filas**
+La [investigación del catálogo ampliado](bench/aristas-escribibles.md) dejó
+62 557 de 133 717 combinaciones indeterminadas. Es una población experimental
+distinta de las conversiones que ofrece FileX.
 
-Ninguna se cierra midiendo más de lo mismo: se cierran **escribiendo el techo** con su coste.
+## 3. Seguimiento del inventario histórico
 
-| | Dónde está el techo |
-|---|---|
-| **`C28`** 🟡 | **15/56 con FATE**, medido por worker2 (ronda 11) y worker11 (ronda 13). Quedan **41 aristas que FATE no puede cerrar** — el propio techo lo declara |
-| **`C16`** 🟡 | **95 de 445 formatos**, semiarista **91/95 viva (95,8 %)**. Quedan **350 sin fichero real conocido**. Es una **cota inferior**, no un 54,78 % pendiente |
-| **`C36`** 🟡 | **2 de 7 cerrados.** De los cinco vivos, **tres son viables** (subsunción automática, idempotencia ante `Resolve(ListRoots)` doble, qué sustituye a `roots` en el protocolo 2026-07-28); el ítem 1 pide otro modelo con n≥10 y el 3 pide **una emisión real** de `notifications/roots/list_changed`, que lleva sin observarse desde el hito 4 y **no se puede forzar** |
+**MEDIDO** con `python -X utf8 ci/integridad.py`. La sección 3 de
+[ESTADO-Y-REPARTO.md](ESTADO-Y-REPARTO.md) contiene 132 filas, de las cuales
+120 están cerradas, seis son históricas, cuatro abiertas y dos parciales.
+Los identificadores de esta tabla corresponden a las seis filas aún activas.
+Las prioridades de producto de la sección 1 incluyen pruebas adicionales.
 
-### Bloqueado fuera de esta máquina — **tres filas**
+| Fila | Estado | Próximo paso |
+|---|---|---|
+| N40 | Mitigada en código | Medir la carrera real al montar una entrada en Docker. |
+| C51 | Abierta | Comprobar la recertificación tras reconstruir la imagen y decidir si se distribuye una imagen fija. El [cambio de imagen](bench/contenedor-publicable.md) invalidó 40 sondeos. |
+| N38 | Abierta | Investigar el fallo intermitente del barrido de temporales en Windows. Se observaron 2 fallos en 47 ejecuciones. Guardar trazas antes de relanzar una prueba. |
+| C28 | Parcial | Revisar la dependencia rota de `msgconvert` y el coste de otra compilación de FFmpeg para los diez codificadores pendientes. Ver [resultados](bench/aristas-escribibles.md). |
+| C36 | Parcial | Quedan dos de siete casos de MCP, una repetición con otro modelo y la observación real de `roots/list_changed`. Ver [informe](bench/mcp-cabos-y-techos.md). |
+| C7 | Aplazada | Medir la demanda con uso real en producción, según la decisión registrada. |
 
-| | Qué falta |
-|---|---|
-| **`C5`** 🟡 | Mitad cerrada. La carrera de symlinks en Linux: el arnés está listo y **la VM de WSL2 cae con `0x8007274c`** bajo contención. *«No es un resultado negativo: es una medición no hecha»* |
-| **`C6`** 🔴 | Una clave de API que no existe en esta máquina |
-| **`C7`** 🔴 | Datos de demanda real de conversiones, no una medición de máquina |
+La lista anterior a diciembre seguía presentando B3, C5, C6 y C16 como tareas vivas.
+El inventario ya cerró B3 y C6 por descarte documentado, C5 mediante medición y C16
+como cota inferior. El problema descubierto en C5 se trató en N39 para motores nativos y
+queda el límite de N40 para Docker.
 
----
+## 4. Fuera del código
 
-## 4. Decisiones abiertas, y son del usuario
-
-1. **`.venv-marker` son 1,3 GB** y está en la lista protegida de `CLAUDE.md` §1. Si `B3` acaba
-   descartada como `B4` y `B5`, no queda motivo para conservarlo. worker10 reservó esta
-   pregunta explícitamente para el maestro y sigue sin respuesta.
-2. **`C47`, la mitad que no es medida:** la lista se regenera **a mano**, que es el statu quo —
-   el job `deriva` falla y nombra el remedio, no se autoparchea—. Convertirlo en un trabajo que
-   abra el PR sería diseño nuevo; **no se ha pedido y no se ha hecho**.
-
----
-
-## 5. Fuera del repositorio — sólo el usuario puede
-
-1. **La contraseña de SnapOtter sigue viva en el contenedor.** Se borró de las 65 revisiones el
-   31/08 y del residuo de `.git` el 01/09 (trampa 102), pero **eso no la cambia en el
-   contenedor**.
-2. **La dirección de correo del autor es pública** en los metadatos de los commits. Cambiarla
-   pide otra reescritura de historia, que volvería a matar todas las citas de hash (lo que
-   costó reparar el 01/09). *(Aquí no se repite la dirección literal: está en
-   `git log`, que es donde el interesado puede verla, y escribirla otra vez en un fichero
-   del árbol sólo añade una copia más que indexar.)*
-3. **Los respaldos pre-limpieza** (`FileX-git-backup-20260831.tar.gz` y compañía, con el
-   historial sin limpiar dentro) **no se localizaron** al verificarlo el 03/09. No se afirma
-   aquí ni que existan ni que no existan. Si siguen en algún sitio, siguen siendo el mismo
-   riesgo.
-
----
-
-## 6. Un desfase que este fichero ya no arregla porque está arreglado
-
-**CERRADO el 04/09/2026.** Este apartado decía que `README.md` declaraba la suite en
-**460 passed · 3 skipped · 130 subtests · 243,58 s** —medida **anterior** a la ronda 13,
-frente a los **478 · 3 · 175** del árbol unido— y que no se tocaba porque reverificarla
-exigía correr la suite.
-
-Se corrió: **501 passed · 3 skipped · 0 failed · 179 subtests · 265,49 s**, con las cuatro
-declaraciones —intérprete, entorno, qué quedó fuera y estado de la máquina— escritas en
-`README.md`. El recuento **reproduce exactamente** el de `bench/raices-mixtas.md` §8; el
-tiempo no, y no tiene por qué: las cifras absolutas de tandas distintas no son comparables y
-las relativas dentro de una tanda sí (`CLAUDE.md` §3).
-
-**Ninguna de las dos cifras anteriores era falsa: medían árboles distintos.** Lo que era un
-defecto es que el `README` no dijera cuál.
+La retirada de una credencial del historial no cambia su valor en el contenedor
+de investigación. Si la instalación antigua de SnapOtter sigue activa, verificar la
+rotación de la credencial y revisar el acceso a las copias anteriores a la limpieza.
+La existencia de esas copias y la rotación siguen sin confirmarse. Conservar los
+archivos de evidencia descritos en [CONTRIBUTING.md](CONTRIBUTING.md).

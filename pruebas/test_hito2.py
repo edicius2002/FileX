@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -28,17 +29,28 @@ CORPUS = os.path.join(RAIZ, "corpus", "video")
 
 def _hay(binario):
     try:
-        subprocess.run([binario, "-version"] if binario != "nvidia-smi" else
-                       [binario, "--version"], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                       timeout=30)
-        return True
+        r = subprocess.run([binario, "-version"] if binario != "nvidia-smi" else
+                           [binario, "--version"], stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=30)
+        return r.returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
 
 
 HAY_FFMPEG = _hay("ffmpeg")
 HAY_GPU = _hay("nvidia-smi")
+REFERENCIA = unittest.skipUnless(
+    os.environ.get("FILEX_GPU_REFERENCIA") == "1",
+    "requiere la combinación GPU, controlador y FFmpeg de referencia (FILEX_GPU_REFERENCIA=1)")
+
+
+def _video_real(ruta):
+    if not os.path.isfile(ruta):
+        return False
+    with open(ruta, "rb") as f:
+        cab = f.read(12)
+    return cab[4:8] == b"ftyp" or cab.startswith(b"\x1a\x45\xdf\xa3")
 
 
 def _ffmpeg():
@@ -77,6 +89,8 @@ class TablaDeCodecs(unittest.TestCase):
         self.assertNotIn("-maxrate", flags)
         self.assertNotIn("-bufsize", flags)
         self.assertIn("-b:v", flags)
+        self.assertEqual(flags[flags.index("-svtav1-params") + 1], "rc=2:pred-struct=1")
+        self.assertNotIn("-svtav1-params", motores._TASA["svtav1"][1](30))
 
     def test_nvenc_si_lleva_maxrate(self):
         """El control de la anterior: si ninguna familia llevara `-maxrate`, la
@@ -121,6 +135,7 @@ class SondeoEnEjecucion(unittest.TestCase):
     def tearDown(self):
         gpu.olvidar()
 
+    @REFERENCIA
     def test_av1_nvenc_esta_listado_y_no_funciona(self):
         """La premisa del hito, comprobada por los DOS lados: si algún día la
         tarjeta ganara codificador AV1, esta prueba lo diría en vez de que el
@@ -138,11 +153,13 @@ class SondeoEnEjecucion(unittest.TestCase):
         self.assertEqual(rc, gpu.AVERROR_EXTERNAL,
                          f"falla, pero por otro motivo: rc={rc} ({motivo})")
 
+    @REFERENCIA
     @unittest.skipUnless(HAY_GPU, "no hay tarjeta")
     def test_hevc_nvenc_si_funciona(self):
         ok, rc, motivo = gpu.capacidad("hevc_nvenc")
         self.assertTrue(ok, f"hevc_nvenc no abre: rc={rc} ({motivo})")
 
+    @REFERENCIA
     @unittest.skipUnless(HAY_GPU, "no hay tarjeta")
     def test_un_lienzo_pequeno_da_falso_negativo(self):
         """El mecanismo de la trampa, reproducido. **No basta con que la sonda
@@ -160,22 +177,35 @@ class SondeoEnEjecucion(unittest.TestCase):
             gpu.SONDA_LIENZO = antes
             gpu.olvidar()
 
-    @unittest.skipUnless(HAY_GPU, "no hay tarjeta")
-    def test_la_capacidad_se_cachea(self):
-        gpu.capacidad("hevc_nvenc")
-        self.assertIn("hevc_nvenc", gpu._CACHE)
-        gpu.olvidar()
-        self.assertNotIn("hevc_nvenc", gpu._CACHE)
+    def test_eleccion_segun_el_sondeo_local(self):
+        """El hardware decide qué rama se usa en esta máquina."""
+        m = _ffmpeg()
+        for familia in ("hevc", "av1"):
+            preferido, cpu = motores.CODECS_VIDEO[familia]
+            with self.subTest(familia=familia), \
+                    mock.patch.object(gpu, "capacidad", wraps=gpu.capacidad) as capacidad:
+                info = m.elegir_codec(familia)
+                capacidad.assert_called_once_with(preferido)
+                if info["nvenc"]:
+                    self.assertEqual(gpu._CACHE[preferido], (True, 0, ""))
+                    self.assertEqual(info["codec_video_real"], preferido)
+                else:
+                    self.assertEqual(info["codec_video_real"], cpu)
+                    self.assertEqual(info["degradado_de"], preferido)
+                    self.assertTrue(info["degradado_motivo"])
+                    if preferido in gpu._CACHE:
+                        self.assertEqual(gpu._CACHE[preferido],
+                                         (False, info["degradado_rc"], info["degradado_motivo"]))
 
 
 # ==========================================================================
-@unittest.skipUnless(HAY_FFMPEG, "no hay ffmpeg")
 class DegradacionSinIntervencion(unittest.TestCase):
     """El criterio del hito 2, punto por punto."""
 
     def setUp(self):
         gpu.olvidar()
-        self.m = _ffmpeg()
+        self.m = motores.FFmpeg()
+        self.enterContext(mock.patch.object(gpu, "guardia", return_value=""))
 
     def tearDown(self):
         gpu.olvidar()
@@ -232,6 +262,28 @@ class DegradacionSinIntervencion(unittest.TestCase):
         argv, _ = self.m.orden("e.mp4", "s.mkv", {"codec_video": "av1"})
         i = argv.index("-metadata")
         self.assertIn("filex.degradado_de=av1_nvenc", argv[i + 1])
+        self.assertFalse(gpu.usa_gpu(argv))
+
+    def test_reutiliza_capacidad_pero_revisa_ocupacion_antes_de_elegir(self):
+        def ocupada():
+            self.assertTrue(gpu.poseido())
+            raise gpu.GpuOcupada("ocupación transitoria")
+
+        with mock.patch.object(gpu, "_sondear", return_value=(True, 0, "")) as sonda:
+            for cache in (False, True):
+                with self.subTest(cache=cache), mock.patch.object(gpu, "guardia", ocupada):
+                    argv, info = self.m.orden("e.mp4", "s.mkv", {"codec_video": "hevc"})
+                    self.assertEqual(info["codec_video_real"], "libx265")
+                    self.assertEqual(info["degradado_motivo"], "ocupación transitoria")
+                    self.assertFalse(gpu.usa_gpu(argv))
+                    self.assertEqual("hevc_nvenc" in gpu._CACHE, cache)
+                    self.assertFalse(gpu.poseido())
+                argv, info = self.m.orden("e.mp4", "s.mkv", {"codec_video": "hevc"})
+                self.assertTrue(gpu.usa_gpu(argv))
+                self.assertTrue(info["nvenc"])
+            sonda.assert_called_once_with("hevc_nvenc")
+        gpu.olvidar()
+        self.assertNotIn("hevc_nvenc", gpu._CACHE)
 
     def test_el_bitrate_de_video_no_usa_la_clave_del_contrato(self):
         """`bitrate_bps` la lee la regla de bitrate del contrato, **que solo
@@ -272,15 +324,13 @@ class ConversionDeVerdad(unittest.TestCase):
 
     def setUp(self):
         gpu.olvidar()
-        self.tmp = tempfile.mkdtemp(prefix="test-hito2-")
+        self.tmp = self.enterContext(tempfile.TemporaryDirectory(prefix="test-hito2-"))
         self.ent = os.path.join(CORPUS, "trivial.mp4")
-        if not os.path.isfile(self.ent):
-            self.skipTest("falta el corpus (¿punteros de LFS? `git lfs checkout`)")
+        if not _video_real(self.ent):
+            self.skipTest("falta el vídeo de entrada o sólo hay un puntero de Git LFS")
 
     def tearDown(self):
-        import shutil
         gpu.olvidar()
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _convierte(self, pedido):
         from filex.nucleo import FileX
@@ -296,7 +346,6 @@ class ConversionDeVerdad(unittest.TestCase):
         self.assertTrue(c.ok, c.motivo)
         self.assertGreater(os.path.getsize(sal), 0, "0 bytes con rc=0")
 
-    @unittest.skipUnless(HAY_GPU, "no hay tarjeta")
     def test_hevc_produce_un_fichero_con_bytes(self):
         c, sal = self._convierte({"codec_video": "hevc", "bitrate_video": "1000k"})
         self.assertTrue(c.ok, c.motivo)
@@ -305,8 +354,8 @@ class ConversionDeVerdad(unittest.TestCase):
     def test_las_dos_pistas_de_audio_sobreviven(self):
         """`corpus/video/patologico_2pistas.mkv` existe para vigilar `-map 0`."""
         ent = os.path.join(CORPUS, "patologico_2pistas.mkv")
-        if not os.path.isfile(ent):
-            self.skipTest("falta el corpus")
+        if not _video_real(ent):
+            self.skipTest("falta el vídeo de dos pistas o sólo hay un puntero de Git LFS")
         from filex.nucleo import FileX
         fx = FileX(raices_lectura=[CORPUS, self.tmp], raices_escritura=[self.tmp])
         sal = os.path.join(self.tmp, "dos.mp4")
@@ -369,7 +418,8 @@ class LockDeGpu(unittest.TestCase):
         l = gpu.Lock("etiqueta-prueba", ruta=self.ruta)
         self.assertTrue(l.tomar())
         try:
-            campos = open(self.ruta, encoding="utf-8").readline().rstrip("\n").split("\t")
+            with open(self.ruta, encoding="utf-8") as f:
+                campos = f.readline().rstrip("\n").split("\t")
             self.assertEqual(len(campos), 6, campos)
             self.assertEqual(campos[0], "etiqueta-prueba")
             self.assertEqual(campos[1], str(os.getpid()))
@@ -426,6 +476,10 @@ class LockDeGpu(unittest.TestCase):
         self.assertTrue(gpu.usa_gpu(["ffmpeg", "-c:v", "hevc_nvenc"]))
         self.assertTrue(gpu.usa_gpu(["ffmpeg", "-hwaccel", "cuda"]))
         self.assertFalse(gpu.usa_gpu(["ffmpeg", "-c:v", "libx265"]))
+        self.assertFalse(gpu.usa_gpu(["ffmpeg", "-i", "cuda.mp4", "-metadata:s:v:0",
+                                      "comment=av1_nvenc", "-c:v", "libx265"]))
+        self.assertTrue(gpu.usa_gpu(["ffmpeg", "-metadata", "comment=cpu",
+                                     "-c:v", "hevc_nvenc"]))
 
     @unittest.skipUnless(HAY_GPU, "no hay tarjeta")
     def test_la_guardia_decide_por_vram_libre_total(self):

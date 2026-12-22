@@ -1,222 +1,276 @@
-# Guía de uso
+# Guía de uso de FileX
 
-Esta guía es para quien sólo quiere **usar** FileX: convertir ficheros, no tocar su código.
-Si vas a contribuir o a modificar `filex/`, esta guía no es para ti — lee
-[`CONTRIBUTING.md`](CONTRIBUTING.md) y [`CLAUDE.md`](CLAUDE.md) en su lugar.
+## 1. Requisitos
 
-Todo lo que hay aquí abajo se ejecutó de verdad en la máquina de referencia el 04/09/2026,
-con el intérprete `.venv-mcp-filex/Scripts/python.exe` (win32, 3.11.9) y Docker levantado. La
-salida está copiada tal cual, no reconstruida.
+Para la CLI necesitas Python 3.11 o superior y al menos un motor. Instala sólo los que
+necesites y comprueba desde la misma terminal que sus ejecutables están en el `PATH`.
 
-**Los tiempos en milisegundos son de esa tanda y no son comparables con los tuyos**; el
-resto de la salida —caminos, veredictos, recuentos de bytes— sí es reproducible.
-
----
-
-## 1 · Qué hace falta tener instalado
-
-**Lo mínimo, siempre:** Python 3.11 o superior. FileX **no tiene dependencias de Python** —
-la biblioteca estándar le basta (`pyproject.toml`: `dependencies = []`) — así que
-`pip install -e .` no baja nada de internet salvo el propio empaquetado.
-
-**Para que haya algo que convertir de verdad**, además del intérprete hacen falta los
-motores, y aquí hay que ser honesto: **FileX no los trae consigo, los invoca**. En la
-máquina de referencia:
-
-| Motor | Vía | Para qué |
+| Trabajo | Motor o paquete | Comprobación |
 |---|---|---|
-| `ImageMagick` 7 (Q16-HDRI) | nativo, en el `PATH` | imágenes |
-| `Ghostscript` 10 | nativo, en el `PATH` | PDF, OCR sin GPU |
-| `ffmpeg` (con `--enable-gpl --enable-libx264 --enable-libx265`) | nativo, en el `PATH` | vídeo, audio |
-| LibreOffice, Pandoc, Calibre | **contenedor Docker** (`filex-c13`) | ofimática↔PDF, ebooks, markup |
+| Audio y vídeo | FFmpeg con los códecs necesarios | `ffmpeg -version` |
+| Imágenes | ImageMagick 7 | `magick -version` |
+| PDF a imágenes en Windows | Ghostscript | `gswin64c --version` |
+| PDF a imágenes en Linux o macOS | Ghostscript | `gs --version` |
+| Documentos y libros | Docker con la imagen documental | `docker image inspect filex-c13` |
 
-Sin ninguno de los tres nativos instalados, `filex motores` declara el grafo entero **sin
-sondear** y cualquier conversión falla con `ningún motor disponible lee '<formato>'` — es un
-fallo honesto, no un cuelgue, pero es un fallo. No hay gestor de paquetes que resuelva esto
-por ti: lo que falte se instala a mano o se levanta en contenedor (`docker/`).
+Para usar la CLI con tus propios archivos puedes prescindir del corpus en Git LFS.
+La GPU es opcional para las conversiones habituales de FFmpeg por CPU. Los servicios
+adicionales, como MCP y el proceso de OCR, tienen sus propios requisitos.
 
-### Qué pierdes exactamente sin Docker
+## 2. Arrancar desde el repositorio
 
-No es una estimación: sale de contar `filex/sondeo/*.json`, que es donde viven las aristas
-selladas (MEDIDO el 04/09/2026).
-
-| | Con Docker | Sin Docker |
-|---|---:|---:|
-| Aristas **selladas** de LibreOffice | 16 | 0 |
-| Aristas **selladas** de Pandoc | 16 | 0 |
-| Aristas **selladas** de Calibre | 8 | 0 |
-| **Total sellado** | **172** | **132** (−40, el **23,3 %**) |
-| Aristas del **grafo** ofimático (declaradas + medidas + muertas) | 76 | 0 |
-| Pruebas de la suite | todas | **12 saltadas** (8 de `test_hito5.py`, 4 de `test_cancelacion.py`) |
-
-Lo que **no** se toca: las **132** aristas nativas (ffmpeg 70, ImageMagick 62). Imagen,
-vídeo, audio y PDF siguen funcionando igual.
-
-Lo que **sí** desaparece es el estrato documental entero — nada de `docx→*`, `epub→*`,
-`xlsx→*`, `tex→*`, `md→pptx`, `mobi/azw3→*`. Los tres motores se auto-excluyen **informando
-del motivo** (`el demonio responde pero no está ninguna de las imágenes: …`), que es un
-fallo honesto y no un silencio.
-
-Para recuperarlo, una sola orden — la imagen pesa **5,78 GB** y tarda ~30 s sobre la base ya
-descargada:
-
-```
-docker build --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13 docker/
-```
-
-`FILEX_IMAGEN_DOC` sobreescribe qué imagen se usa. **Aviso medido:** reconstruir esa imagen
-NO te devuelve las 40 aristas *selladas* — te devuelve el estrato del grafo con sus 33
-aristas medidas en el código. El sello lleva dentro el id de la imagen, y ese id cambia
-porque la capa `apt-get` no está fijada; verlo caducar es el sistema de huella funcionando.
-El detalle, con los dos ids y el número exacto, en
-[`bench/contenedor-publicable.md`](bench/contenedor-publicable.md).
-
-## 2 · Instalación
-
-Verificado en un venv desechable aparte, para no tocar ninguno de los venvs protegidos del
-proyecto:
-
-```
-$ python -m venv .venv
-$ .venv\Scripts\pip install -e .
-Obtaining file:///.../FileX
-...
-Successfully installed filex-0.1.0
-$ .venv\Scripts\filex --version
-filex 0.1.0
-```
-
-*(Las rutas de arriba son las de Windows, que es donde se midió. En Linux o macOS los
-mismos pasos son `.venv/bin/pip` y `.venv/bin/filex`. **El producto se ha ejercitado en
-Windows**: la CI comprueba que el paquete importa y que parte de la suite pasa en Linux,
-pero las garantías más fuertes —los cerrojos de fichero, por ejemplo— están medidas sobre
-NTFS. Ver el apartado de CI del [`README.md`](README.md).)*
-
-Si no quieres instalarlo, no hace falta: `python -m filex ...` funciona igual desde la raíz
-del repositorio clonado, sin ningún paso previo. Todos los ejemplos de esta guía se
-ejecutaron así.
-
-```bash
+```sh
 git clone https://github.com/edicius2002/FileX.git
 cd FileX
+python --version
 python -m filex --version
+python -m filex motores
 ```
 
-`git lfs pull` **no hace falta para usar la herramienta** — el corpus de 254 MB en Git LFS es
-para reproducir las mediciones de `bench/`, no para convertir tus propios ficheros.
+Si tu intérprete se llama `python3` o `py -3.12`, sustituye `python` por ese comando
+en todos los ejemplos. Usa el mismo intérprete al certificar y al convertir.
 
-## 3 · Los tres comandos básicos
+También puedes instalar FileX en un entorno virtual. La instalación editable conserva
+la conexión con la copia de trabajo.
 
-### `filex motores` — qué hay instalado, ahora mismo
+**Windows, PowerShell**
 
-```
-$ python -m filex motores
-FileX 0.1.0
-
-MOTORES
-  ✓ imagemagick    7.1.2-21       67 aristas (67 medidas)
-  ✓ ghostscript    10.07.0         4 aristas (4 medidas)
-  ✓ ffmpeg         N-121159-g0bd5a7d371-20250921   85 aristas (83 medidas)
-  ✓ doc_libreoffice 29.4.3 · filex-c13@6d359bad483e   28 aristas (26 medidas)
-  ✓ doc_pandoc     29.4.3 · filex-c13@6d359bad483e   31 aristas (31 medidas)
-  ✓ doc_calibre    29.4.3 · filex-c13@6d359bad483e   17 aristas (16 medidas)
-
-GRAFO: 232 aristas, 227 respaldadas por una medición reproducible del patrón oro.
-El resto están SIN SONDEAR y se marcan como tal: declarar 'nominal'
-como si fuera 'real' es el fallo central del sector (41,0 % de las
-aristas que los catálogos declaran no existen).
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\filex.exe motores
 ```
 
-Un `✗` en vez de `✓` significa que ese motor no se encontró: la fila desaparece del grafo,
-no se inventa una arista para rellenar el hueco.
+**Linux o macOS**
 
-### `filex plan origen destino` — qué camino elegiría, y qué descartó
-
-```
-$ python -m filex plan corpus/imagen/tipico.png salida.pdf
-CAMINO (1 salto(s), coste 1.2):
-  png → pdf
-      1. png→pdf [imagemagick]
-
-DESCARTADO  png → ico → pdf
-  porque válido, pero más caro
-
-DESCARTADO  png → webp → pdf
-  porque válido, pero más caro
-
-DESCARTADO  png → avif → pdf
-  porque válido, pero más caro
-
-DESCARTADO  png → jpg → pdf
-  porque válido, pero más caro
-
-(+3 camino(s) válido(s) y más caro(s))
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/filex motores
 ```
 
-`plan` no toca disco ni lanza ningún motor: es sólo el grafo, para saber qué va a pasar
-antes de que pase.
+En el resto de esta guía, puedes sustituir `python -m filex` por el ejecutable instalado.
 
-Si el destino no tiene ningún camino, lo dice sin ambigüedad y sale con código de error:
+### Opción con Conda para los motores nativos
 
-```
-$ python -m filex plan corpus/imagen/tipico.png salida.xyz
-NO HAY CAMINO — ningún motor disponible escribe 'xyz'
-```
+En Windows x64, desde la raíz del clon, [preparar-filex.ps1](preparar-filex.ps1)
+crea un entorno local con Miniconda. Usa el FFmpeg del sistema si existe, o solicita
+el de conda-forge al crear el entorno. Descarga ImageMagick 7.1.2-38 portátil y verifica
+su SHA-256 antes de extraerlo con `tar.exe`. Requiere `curl.exe` y una versión de
+`tar.exe` compatible con 7z. En esta prueba, la edición de ImageMagick de Conda
+carecía de AVIF. El lanzador [filex.ps1](filex.ps1) da prioridad a la edición portátil.
 
-### `filex convertir origen destino` — convertirlo de verdad
-
-```
-$ python -m filex --raiz corpus --raiz . convertir corpus/video/patologico_2pistas.mkv salida.mp4
-salida.mp4   [ok]
-  mkv→mp4 [ffmpeg]  rc=0  2155 ms  contrato 6/6 → ok
-      [informativo] N9: el fichero declarado lleva el 100.0 % de los bytes escritos (3966842 de 3966842 B)
+```powershell
+.\preparar-filex.ps1 -Documentos -Exportar dist\filex-certificacion.json
+.\filex.ps1 plan entrada.mp4 salida.wav
 ```
 
-Ese `.mkv` tiene **dos pistas de audio**, y `salida.mp4` sale con las dos. Es el ejemplo que
-abre el `README.md`: ConvertX y SnapOtter, medidos frente a este mismo fichero, entregan una
-sola pista y declaran éxito igual.
+Si PowerShell bloquea los scripts locales y tu política permite ejecutarlos, puedes
+usar una sesión limitada al proceso. Ejecuta las órdenes desde un clon de confianza.
 
-`contrato 6/6 → ok` significa que pasaron las seis casillas de cobertura que el verificador
-evalúa *dentro* de la conversión (no después, no con un `ffprobe` aparte). Salen de los
-**cinco puntos** del contrato — firma real, flujos, propiedades declaradas frente a
-obtenidas, lo pedido frente a lo obtenido, y que el motor no escribió nada fuera de lo
-declarado —, con el cuarto contando en dos casillas (lo pedido/obtenido y el canal alfa). Los
-cinco puntos están descritos uno por uno en `CLAUDE.md` §5. `[informativo]` es una
-observación que no baja el veredicto; `[aviso]` sí lo baja a `ok_parcial`; `[fallo]` lo baja a
-`fallo`.
-
-## 4 · El confinamiento: `--raiz`
-
-FileX deniega por defecto: si no le dices qué directorios puede tocar, no confía en ninguno y
-te lo avisa en vez de arrancar en silencio sin protección:
-
-```
-$ python -m filex convertir corpus/video/patologico_2pistas.mkv salida.mp4
-aviso: sin --raiz no hay lista blanca (denegar por defecto está desactivado)
-salida.mp4   [ok]
-  ...
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\preparar-filex.ps1 -Documentos -Exportar dist\filex-certificacion.json
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\filex.ps1 motores
 ```
 
-Con `--raiz` (repetible), sólo esos directorios son accesibles — origen y destino tienen que
-caer dentro de alguno:
+Si el equipo está administrado, respeta su política y usa `python -m filex` con los
+motores en el `PATH`. El preparador comprueba que los tres motores nativos estén
+disponibles. Con `-Documentos` también exige los tres motores documentales.
 
+En el equipo de destino copia tu informe de confianza y ejecuta
+`.\preparar-filex.ps1 -Documentos -Importar informe.json`. El preparador
+conserva los éxitos locales, importa las mediciones compatibles y prueba el resto.
+La opción `-Documentos` requiere Docker y construye la imagen
+solo si falta. Omítela para evitar la descarga. Cada ejecución comprueba los motores
+disponibles, incluidos los de imágenes de Docker que ya estén instaladas.
+
+Si ya tienes FFmpeg en el `PATH`, puedes instalar Python 3.11, ImageMagick y
+Ghostscript en un entorno privado del proyecto. En una terminal con Conda inicializado,
+desde la raíz del repositorio, ejecuta la primera orden una sola vez.
+
+```sh
+conda create --prefix ./.venv-motores --override-channels -c conda-forge python=3.11 pip setuptools wheel imagemagick ghostscript
+conda activate ./.venv-motores
+python -m filex motores
 ```
-$ python -m filex --raiz corpus convertir corpus/imagen/tipico.png fuera-de-la-raiz.pdf
-NO CONVERTIDO — ruta no accesible
+
+En Windows, el lanzador de PowerShell detecta `.venv-motores` desde la raíz. Una vez
+creado el entorno, puedes usarlo sin volver a activarlo en cada terminal.
+
+```powershell
+.\filex.ps1 motores
+.\filex.ps1 certificar --motor ffmpeg
 ```
 
-El mensaje es deliberadamente el mismo tanto si la ruta está fuera de la lista blanca como si
-no existe: un mensaje distinto en cada caso le regalaría a quien está sondeando la diferencia
-entre «prohibido» y «no existe» (`CLAUDE.md`, trampa 28).
+### Activar LibreOffice, Pandoc y Calibre
 
-## 5 · Qué esperar de la salida
+Desde la raíz del repositorio, con Docker en ejecución y soporte de contenedores Linux,
+construye la imagen si falta. La construcción puede descargar varios gigabytes.
 
-- **`[ok]`** — las casillas de cobertura del contrato pasaron. Lo que tienes es lo que pediste.
-- **`[ok_parcial]`** — pasó, pero con un aviso: algo se salió de lo declarado (un fichero
-  extra en el directorio de trabajo, por ejemplo) sin que eso invalide el resultado.
-- **`[fallo]`** — el contrato no se cumple, aunque el motor no haya devuelto ningún error de
-  proceso. Es la tesis del proyecto: un `rc=0` del motor no es un éxito, es sólo que el
-  proceso no reventó — lo que declara éxito o fracaso es el contrato, no el motor.
+```sh
+docker build --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13 docker/
+python -m filex motores
+```
 
-`filex convertir --json` da la misma información en JSON, si vas a consumirla desde otro
-programa en vez de leerla en la terminal.
+FileX busca primero la imagen configurada en `FILEX_IMAGEN_DOC`, después `filex-c13` y
+finalmente `ghcr.io/c4illin/convertx:latest` entre las imágenes locales. La imagen elegida
+puede cambiar al reconstruirla aunque uses la misma receta. El
+[informe de reproducibilidad](bench/contenedor-publicable.md) documenta cómo ese cambio
+invalidó 40 sondeos históricos. Vuelve a ejecutar la certificación tras reconstruir.
+
+**Precaución con las carpetas compartidas** · Docker vuelve a resolver la ruta de entrada
+al montar el archivo. Cuando el núcleo dispone de un descriptor de entrada validado,
+prepara una copia privada para el contenedor. En la prueba de [N40](bench/toctou-fd.md)
+con Pandoc real y una divergencia simulada entre ruta y descriptor, la salida conservó
+el contenido validado. Falta medir una carrera real de enlaces. Usa directorios de confianza
+donde terceros no puedan sustituir archivos o enlaces durante la conversión.
+
+## 3. Certificar una instalación y reutilizar el trabajo
+
+Una prueba directa usa una muestra temporal generada en tu equipo y ejecuta un motor
+concreto. Por ejemplo, para FFmpeg se generan vídeos de dos segundos con dos pistas
+de audio. Esta comprobación evita que una ruta alternativa oculte el fallo de un motor.
+La certificación es opcional y funciona sin el corpus de Git LFS. Usa su propio
+directorio temporal y no admite la opción global `--raiz`.
+
+```sh
+python -m filex motores --json
+python -m filex certificar --motor ffmpeg
+python -m filex certificar --exportar informe.json
+```
+
+En el inventario, `estados` incluye las referencias históricas y `certificacion` cuenta
+los resultados compatibles guardados en este equipo. La segunda orden limita las pruebas
+a FFmpeg. La tercera incluye todos los motores disponibles y guarda un informe en UTF-8.
+Elige una ruta libre para el informe, pues la exportación sustituye el archivo si existe.
+Los nombres de motor son `ffmpeg`,
+`imagemagick`, `ghostscript`, `doc_libreoffice`, `doc_pandoc` y `doc_calibre`.
+
+FileX guarda las mediciones en `%LOCALAPPDATA%\filex` en Windows y en
+`$XDG_CACHE_HOME/filex` o `~/.cache/filex` en los demás sistemas. La variable
+`FILEX_CACHE_DIR` permite elegir una carpeta propia. Usa una ubicación privada, con
+permisos de escritura.
+En posteriores ejecuciones, `certificar` reutiliza los resultados satisfactorios compatibles
+y vuelve a intentar los fallos. Para repetir incluso las pruebas satisfactorias o ajustar
+el límite de tiempo por invocación del motor, usa las siguientes opciones.
+
+```sh
+python -m filex certificar --motor ffmpeg --repetir --timeout 60
+python -m filex certificar --json
+```
+
+### Pasar a otro equipo
+
+1. En el equipo de origen, genera el informe con `certificar --exportar informe.json`.
+2. Instala FileX y los motores en el equipo de destino. Copia allí tu informe por un
+   canal de confianza.
+3. Desde la carpeta donde se encuentra la copia, ejecuta las órdenes siguientes con
+   FileX instalado o ajusta la ruta del informe si ejecutas desde el repositorio.
+
+```sh
+python -m filex motores --json
+python -m filex certificar --importar informe.json
+python -m filex certificar
+```
+
+La importación compara la plataforma y arquitectura, la versión mayor y menor de Python,
+la compilación del motor y las huellas del código y del ejecutable o imagen. Valida
+el conjunto seleccionado antes de sustituir los perfiles locales de esos motores.
+Si solo coincide FFmpeg, usa `certificar --motor ffmpeg --importar informe.json`.
+Importar no ejecuta las conversiones. La última orden completa las mediciones que
+falten en la instalación de destino.
+
+Si hay diferencias entre los equipos, puedes resolverlo en una sola pasada con
+`python -m filex certificar --importar informe.json --completar`. Se conservan
+los éxitos locales y se importan los registros compatibles. Los motores disponibles
+que falten, sean incompatibles o tengan errores se prueban localmente.
+
+Para comprobar si se repitió trabajo, consulta `evaluadas`, `reutilizadas` y `resumen`
+por motor en la salida de `certificar --json`. En `motores.ffmpeg.aristas["mkv>mp4"]`,
+por ejemplo, `importada` identifica la procedencia y `fecha` registra el momento de la
+prueba. Las siguientes ejecuciones de FileX aplican los resultados compatibles al
+planificador. Una arista con `fallo` se descarta y una con `error` conserva la clasificación
+de referencia.
+
+**Importa únicamente informes de confianza.** La coincidencia de huellas permite evaluar la
+compatibilidad, pero no autentica al autor. Si cambian permisos, controladores, códecs o
+configuraciones del sistema, usa `--repetir` en el equipo de destino. Evita subir la caché
+o informes locales al repositorio.
+
+### Interpretar los resultados
+
+- Las rutas de origen y destino iguales y las conversiones documentales bloqueadas por
+  fallos conocidos quedan excluidas. Comprueba las omisiones antes de usar un total.
+- `error` puede indicar que faltó una muestra o se agotó el tiempo. Un `fallo` indica
+  que la conversión se ejecutó y fue rechazada. Consulta `motivo` para distinguirlos.
+- El código de salida 0 admite avisos y verificaciones parciales. El código 1 indica
+  que no había motores seleccionados disponibles, faltaron resultados satisfactorios
+  o hubo fallos de ejecución o de archivos. El código 2 indica uso incorrecto o un
+  informe inválido o incompatible. Revisa `motores` para identificar motores ausentes
+  aunque los disponibles hayan aprobado.
+- Una muestra certificada cubre ese motor, formato y configuración. Para comprobar un
+  archivo representativo de tu trabajo, ejecútalo también con `convertir`. Con vídeo,
+  prueba varias pistas y subtítulos. En documentos, revisa texto, páginas e imágenes.
+
+## 4. Elegir una ruta y convertir
+
+Al extraer audio de un vídeo, FileX selecciona la primera pista de audio en el orden
+del archivo. Si tienes varias pistas de idioma, comprueba su orden antes de convertir.
+La pista marcada como predeterminada puede ser otra.
+
+El catálogo limita las rutas a cuatro saltos. Los GIF animados que FFmpeg crea desde
+vídeo no sirven de paso intermedio hacia PNG o BMP. ImageMagick produciría un archivo
+por fotograma. La extracción de un fotograma concreto queda pendiente. Esto no impide
+convertir un GIF de una sola imagen a PNG o BMP.
+
+Coloca un MKV con audio en una carpeta de trabajo. Elige un nombre de salida libre.
+Si usas la copia del repositorio, puedes dejar el archivo en una subcarpeta y ajustar
+los ejemplos.
+
+```sh
+python -m filex destinos mkv
+python -m filex plan entrada.mkv salida.mp4
+python -m filex --raiz . convertir entrada.mkv salida.mp4
+```
+
+`destinos` enumera formatos alcanzables con los motores disponibles. `plan` calcula la
+ruta por extensiones y muestra alternativas, sin convertir el archivo. El contenido
+determina si esa ruta funciona. Por ejemplo, pedir un MP3 de un vídeo sin audio fallará.
+
+La opción global `--raiz` va antes del subcomando. Puede repetirse para permitir varias
+carpetas existentes. Con esa opción, tanto origen como destino deben estar dentro de
+las raíces autorizadas. La CLI **sin `--raiz` permite acceder a rutas sin lista blanca**
+y muestra un aviso al convertir. El mensaje `ruta no accesible` puede significar que
+el archivo no existe o que la ruta está fuera de las raíces permitidas.
+
+```sh
+python -m filex --raiz entradas --raiz salidas convertir entradas/foto.png salidas/foto.webp --json
+```
+
+Para reproducir el ejemplo de las dos pistas de audio desde el repositorio, descarga
+los objetos Git LFS si aún no están disponibles.
+
+```sh
+git lfs pull
+python -m filex --raiz . convertir corpus/video/patologico_2pistas.mkv ejemplo.mp4 --json
+```
+
+## 5. Comprobar la salida
+
+Cada paso verifica la firma del archivo, los flujos, las propiedades, lo pedido y las
+escrituras del motor. La comprobación del canal alfa tiene su propia casilla de cobertura.
+Consulta [el verificador](filex/verificador.py) y [el contrato](filex/contrato.py) para
+conocer los detalles por formato.
+
+| Veredicto | Interpretación | Acción recomendada |
+|---|---|---|
+| `ok` | Pasaron las comprobaciones aplicables. | Revisa la ruta si necesitas conservar propiedades específicas. |
+| `ok_parcial` | Alguna comprobación quedó sin cubrir. | Consulta `cobertura` en cada paso. |
+| `aviso` | La conversión terminó y el verificador encontró una incidencia. | Revisa `hallazgos` antes de aceptar el archivo. |
+| `fallo` | La operación no se pudo completar o el contrato rechazó el resultado. | Consulta `motivo` y los pasos ejecutados. |
+
+Para automatizar, usa `convertir … --json`. El código de salida 0 admite `ok`,
+`ok_parcial` y `aviso`. El código 1 corresponde a una operación rechazada y el 2 a un
+problema de uso o entrada. Si necesitas comprobación completa, exige `veredicto == "ok"`
+y comprueba `saltos`, `cobertura` y `hallazgos`. Mantén los originales hasta revisar
+el resultado.

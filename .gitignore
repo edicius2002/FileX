@@ -13,6 +13,7 @@ __pycache__/
 .coverage
 coverage.xml
 htmlcov/
+*.egg-info/
 
 # JavaScript package and build artifacts (if root tooling is added)
 node_modules/
@@ -23,6 +24,7 @@ build/
 .env
 .env.*
 !.env.example
+/.filex-cache/
 .ccb/
 .claude/settings.local.json
 

@@ -467,6 +467,25 @@ class TerceroQueNoCoopera(_Base):
                             "sin detección, el fichero del tercero se pisa")
 
     def test_con_deteccion_filex_se_niega_y_no_lo_toca(self):
+        # El núcleo debe poder planificar antes de llegar al cerrojo.
+        # El tercero mantiene abierto el destino y el motor nunca se ejecuta.
+        if not HAY_IMAGEMAGICK:
+            from filex.grafo import Arista, Grafo
+            from unittest.mock import patch
+            t = _lanzar("tercero", "maquina", salida=self.salida)
+            self.vivos.append(t)
+            self.assertEqual(t.stdout.readline().strip(), "OCUPADO")
+            with patch("filex.nucleo._motores.sondear_todos", return_value=[]):
+                fx = FileX(raices_lectura=[self.dir])
+            fx.grafo = Grafo([Arista("png", "webp", "prueba")])
+            with patch.object(fx, "_un_salto") as convertir:
+                c = fx.convertir(self.png, self.salida)
+                convertir.assert_not_called()
+            self.assertFalse(c.ok)
+            self.assertIn("otro proceso tiene abierta", c.motivo)
+            with open(self.salida, "rb") as f:
+                self.assertEqual(f.read(), b"SOY-UN-TERCERO" + b"\0" * 4000)
+            return
         fila, antes = self._convertir_con_tercero_delante("maquina")
         self.assertFalse(fila["ok"])
         self.assertIn("otro proceso tiene abierta", fila["motivo"])

@@ -69,7 +69,8 @@ def texto_pdf(ruta: str) -> str:
     """
     d = tempfile.mkdtemp(prefix="filex-t5-")
     dst = os.path.join(d, "t.txt")
-    r = invocacion.ejecutar(["gswin64c", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER",
+    r = invocacion.ejecutar(["gswin64c" if os.name == "nt" else "gs",
+                             "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER",
                              "-sDEVICE=txtwrite", f"-sOutputFile={dst}", ruta],
                             timeout=90)
     if not r.ok or not os.path.isfile(dst):
@@ -298,6 +299,30 @@ class Integracion(unittest.TestCase):
             # El `build` es la quinta dimensión de la arista: lleva el ID de la
             # imagen, sin el cual la tabla miente en otra máquina.
             self.assertIn("@", m.version)
+
+    def test_docker_usa_el_descriptor_validado_y_no_la_ruta_reemplazada(self):
+        """N40. Inyecta la divergencia de forma determinista, ejecuta Pandoc real."""
+        from pathlib import Path
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            entrada = Path(d, "entrada.md")
+            original = Path(d, "original.md")
+            salida = Path(d, "resultado.html")
+            entrada.write_text("SUSTITUTO1234", encoding="utf-8")
+            original.write_text("VALIDADO5678", encoding="utf-8")
+            fx = FileX(raices_lectura=[d], raices_escritura=[d])
+            control = fx.convertir(str(entrada), str(salida))
+            self.assertTrue(control.ok, control.motivo)
+            self.assertIn("SUSTITUTO1234", salida.read_text(encoding="utf-8"))
+            with fx._abrir_entrada(str(original)) as validada:
+                validada.ruta = validada.real = str(entrada)
+                with patch.object(fx, "_abrir_entrada", return_value=validada):
+                    c = fx.convertir(str(entrada), str(salida))
+            self.assertTrue(c.ok, c.motivo)
+            self.assertEqual(c.saltos[0].arista.motor, "doc_pandoc")
+            html = salida.read_text(encoding="utf-8")
+            self.assertIn("VALIDADO5678", html)
+            self.assertNotIn("SUSTITUTO1234", html)
 
     def test_epub_a_pdf_elige_CALIBRE_y_no_LibreOffice(self):
         """El criterio que «discrimina de verdad» del hito 1 revisado."""

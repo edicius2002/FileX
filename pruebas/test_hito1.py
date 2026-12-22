@@ -163,11 +163,33 @@ class CuandoNoHayCamino(unittest.TestCase):
 class Confinar(unittest.TestCase):
     def setUp(self):
         self.base = tempfile.mkdtemp(prefix="filex-test-")
+        self.addCleanup(shutil.rmtree, self.base)
         self.permitido = os.path.join(self.base, "permitido")
         self.vecino = os.path.join(self.base, "permitido_secreto")
         os.makedirs(self.permitido, exist_ok=True)
         os.makedirs(self.vecino, exist_ok=True)
         self.c = Confinamiento([self.permitido])
+
+    @unittest.skipUnless(sys.platform == "win32", "alias NTFS 8.3")
+    def test_raiz_corta_conserva_el_control_de_lectura_y_escritura(self):
+        import ctypes
+        buf = ctypes.create_unicode_buffer(4096)
+        n = ctypes.windll.kernel32.GetShortPathNameW(self.permitido, buf, len(buf))
+        if not 0 < n < len(buf) or "~" not in buf.value:
+            self.skipTest("la unidad no proporciona un alias corto")
+        c = Confinamiento([buf.value], [buf.value])
+        entrada = os.path.join(buf.value, "x.txt")
+        with open(entrada, "wb") as f:
+            f.write(b"FileX")
+        self.assertEqual(c.resolver(entrada), os.path.realpath(entrada))
+        self.assertEqual(c.resolver(buf.value, escritura=True), os.path.realpath(buf.value))
+        anclada = c.abrir_confinado(entrada)
+        try:
+            self.assertEqual(os.read(anclada.fd, 5), b"FileX")
+        finally:
+            anclada.cerrar()
+        with self.assertRaises(Denegado):
+            c.resolver(self.vecino, escritura=True)
 
     def test_R2_el_vecino_con_el_mismo_prefijo_NO_entra(self):
         # Sin el `+ os.sep`, la raíz `permitido` deja pasar `permitido_secreto`.

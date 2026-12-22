@@ -1,34 +1,7 @@
 name: windows-tests
 
-# Los módulos de prueba que un runner Windows HOSPEDADO por GitHub
-# (`windows-latest`) puede ejecutar, medidos uno a uno con
-# `ci/sonda_windows_hosted.py` y congelados en `ci/windows-hosted-apto.json`.
-#
-# ─────────────────────────────────────────────────────────────────────────
-# QUÉ CUBRE ESTE JOB Y QUÉ NO -- para que nadie lo confunda con cobertura
-# completa de Windows:
-# ─────────────────────────────────────────────────────────────────────────
-# `windows-latest` es una VM DESECHABLE que GitHub hospeda y destruye después
-# de cada ejecución -- sin GPU, sin Docker con contenedores reales y sin la
-# tarjeta física del proyecto. Lo que SÍ tiene es NTFS de verdad, y con eso
-# basta para las pruebas `win32` que no piden tarjeta ni contenedor: `os.replace`
-# como cerrojo real, el mutex con nombre `Global\`, las DACL, los nombres
-# cortos 8.3. Es justo la mitad que `ubuntu-latest` (`suite.yml`) no puede
-# probar y que hasta ahora sólo se había visto en la máquina de escritorio del
-# proyecto o deducido a mano.
-#
-# La GPU, Docker con contenedores reales y la tarjeta física siguen siendo
-# terreno EXCLUSIVO de `windows-gpu.yml` (runner autoalojado -- C44,
-# `bench/runner-autoalojado.md` -- que hoy no tiene ningún runner registrado:
-# ese fichero es diseño, no ejecución todavía). Este job no comparte ese
-# problema de seguridad: no hay ningún recurso físico que proteger, así que no
-# necesita `environment` ni aprobación manual -- la propia decisión de C44 de
-# NO montar un runner autoalojado en el escritorio del usuario no cambia aquí.
-#
-# La lista de aptos/no aptos se MIDE en el propio `windows-latest`, no se
-# deduce de la de Linux (`ci/linux-apto.json`) ni de la máquina de escritorio
-# del proyecto (WSL2 sobre DrvFs): trampa 104, ver `ci/sonda_windows_hosted.py`
-# y `bench/ci-windows-hosted.md` para el detalle y el motivo de cada módulo.
+# La suite descubre todos los modulos. Las pruebas de integracion declaran
+# sus omisiones cuando faltan motores, hardware o el corpus de Git LFS.
 
 on:
   push:
@@ -57,20 +30,22 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
           # El corpus son 254 MB en Git LFS y la cuota gratuita es de 1 GB de
           # ancho de banda AL MES (misma regla que suite.yml/integridad.yml).
-          # Ninguno de los módulos que este job ejecuta lee `corpus/`.
           lfs: false
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7
         with:
           # El proyecto declara `requires-python = ">=3.11"` y se mide en
           # 3.11.x -- misma versión que suite.yml e integridad.yml, y por el
           # mismo motivo (trampa 105): la huella del código depende del
           # intérprete, no sólo del código.
           python-version: '3.11'
+
+      - name: Dependencia opcional para las pruebas de sesiones MCP
+        run: python -m pip install "anyio>=4,<5"
 
       - name: Declarar el intérprete y el entorno
         shell: pwsh
@@ -111,7 +86,7 @@ jobs:
       # `always()` a proposito: si la sonda revienta a mitad, lo que interesa
       # es justo la salida que ya habia escrito -- descartar la salida del caso
       # que falla es la trampa 103.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7
         if: >-
           always() && github.event_name == 'workflow_dispatch' && inputs.medir
         with:
@@ -121,14 +96,10 @@ jobs:
             ci-windows-hosted-logs/
             sonda-causa-windows.json
 
-      - name: >-
-          Correr la lista YA CONGELADA (ci/windows-hosted-apto.json), si
-          existe y no se pidió remedir
-        if: >-
-          !(github.event_name == 'workflow_dispatch' && inputs.medir) &&
-          hashFiles('ci/windows-hosted-apto.json') != ''
-        shell: pwsh
-        run: |
-          $modulos = (python -c "import json; print(' '.join('pruebas.'+m for m in json.load(open('ci/windows-hosted-apto.json'))['aptos']))")
-          Write-Host "ejecutando: $modulos"
-          python -m unittest $modulos.Split(' ')
+      - name: Ejecutar todos los modulos
+        if: "!inputs.medir"
+        run: python -X utf8 -m unittest discover -s pruebas -v
+
+      - name: Instalar y probar el paquete fuera del clon
+        if: "!inputs.medir"
+        run: python ci/paquete.py
