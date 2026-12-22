@@ -80,8 +80,14 @@ def ejecutar(fx, fila, base, muestras):
         return dict(resultado, estado="bloqueada", motivo=motivo)
     salida = base / f"{o}-{d}.{d}"
     c = fx.convertir(str(entrada), str(salida), timeout=90)
-    resultado["saltos"] = [dict(motor=s.arista.motor, destino=s.arista.destino,
-                                rc=s.rc, veredicto=s.veredicto) for s in c.saltos]
+    resultado["saltos"] = [
+        dict(motor=s.arista.motor, destino=s.arista.destino, rc=s.rc, veredicto=s.veredicto,
+             reglas=[h["regla"] for h in s.hallazgos if h["severidad"] in ("fallo", "aviso")])
+        for s in c.saltos]
+    previstos = [(p["motor"], p["destino"], p["parametros"]) for p in fila["pasos"]]
+    usados = [(s.arista.motor, s.arista.destino, s.arista.parametrizacion) for s in c.saltos]
+    if usados != previstos[:len(usados)] or (c.ok and usados != previstos):
+        return dict(resultado, estado="error", motivo="el recorrido difiere del plan registrado")
     if not c.ok or not salida.is_file() or not salida.stat().st_size:
         return dict(resultado, estado="fallo", motivo=c.motivo.replace(str(base), "<temporal>"))
     return dict(resultado, estado="ejecutada", veredicto=c.veredicto, bytes=salida.stat().st_size)
@@ -127,6 +133,8 @@ def main():
                 errores += r["estado"] != "ejecutada"
                 print(fila["origen"], fila["destino"], r["estado"], file=sys.stderr, flush=True)
         resumen["estados"] = Counter(f["resultado"]["estado"] for f in filas)
+        resumen["veredictos"] = Counter(f["resultado"].get("veredicto", f["resultado"]["estado"])
+                                         for f in filas)
     datos = json.dumps(informe, ensure_ascii=False, indent=2)
     if args.salida:
         with args.salida.open("x", encoding="utf-8") as archivo:

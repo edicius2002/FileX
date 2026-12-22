@@ -244,11 +244,29 @@ class ImageMagick(Motor):
         return out
 
     def orden(self, entrada: str, salida: str, pedido: dict,
-              *, timeout: float | None = None) -> list[str]:
+              *, timeout: float | None = None) -> list[str] | tuple[list[str], dict]:
         d = formatos.normaliza(os.path.splitext(salida)[1])
         argv = [self.binario, "-limit", "thread", HILOS, entrada]
+        decidido = {}
 
-        if pedido.get("ancho") or pedido.get("alto"):
+        if d == "ico":
+            # ICONDIR representa 256 con un cero. Acotar cada imagen antes de
+            # escribirla evita que el directorio trunque el ancho o el alto.
+            limite = 256
+            for eje in ("ancho", "alto"):
+                medida = pedido.get(eje, limite)
+                if type(medida) is not int or not 1 <= medida <= limite:
+                    raise ValueError(f"ICO requiere {eje} entre 1 y {limite} píxeles")
+            if formatos.normaliza(os.path.splitext(entrada)[1]) == "gif":
+                # Un cuadro optimizado puede contener sólo el área que cambió.
+                argv.append("-coalesce")
+            geo = f"{pedido.get('ancho', limite)}x{pedido.get('alto', limite)}"
+            if "ancho" not in pedido and "alto" not in pedido:
+                geo += ">"  # Sin tamaño explícito, reducir sólo si no cabe.
+            # Una paleta ICO pierde la semitransparencia de un PNG indexado.
+            argv += ["-resize", geo, "-type", "TrueColorAlpha"]
+            decidido["limite_ico"] = limite
+        elif pedido.get("ancho") or pedido.get("alto"):
             geo = f"{pedido.get('ancho', '')}x{pedido.get('alto', '')}"
             argv += ["-resize", geo]
         if pedido.get("profundidad_bits"):
@@ -272,7 +290,7 @@ class ImageMagick(Motor):
             argv += ["-density", str(pedido.get("dpi", 150))]
 
         argv.append(salida)
-        return argv
+        return (argv, decidido) if decidido else argv
 
 
 # ---------------------------------------------------------------- Ghostscript

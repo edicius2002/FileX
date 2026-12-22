@@ -275,7 +275,7 @@ class Imagen(_Contenido):
         fuente = self._pdf_bandas(fx, 122.88, 61.44)
         self._cadenas_png(fx, fuente, ("bmp", "avif", "gif", "webp", "ico"), 256, 128)
 
-    def test_pdf_a4_a_ico_requiere_una_resolucion_compatible(self):
+    def test_pdf_a4_a_ico_avisa_si_debe_reducir_y_conserva_las_bandas(self):
         fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
         fuente = self._pdf_bandas(fx, 595, 842)
         salida = self.base / "pagina.ico"
@@ -283,18 +283,19 @@ class Imagen(_Contenido):
         self.assertTrue(plan.hay, plan.motivo)
         if plan.camino.formatos != ["pdf", "png", "ico"]:
             self.skipTest(f"el plan eligió {plan.camino.formatos}")
-        # El adaptador puede rechazar la escritura o dejar un ICO inconsistente
-        # que debe rechazar el verificador. En ambos casos no se publica nada.
         grande = fx.convertir(str(fuente), str(salida), timeout=30)
-        self.assertFalse(grande.ok)
-        self.assertFalse(salida.exists())
+        self.assertTrue(grande.ok, grande.motivo)
+        self.assertEqual(grande.veredicto, "aviso")
+        self._comprobar_bandas(salida, 181, 256)
         primero, ultimo = grande.saltos
         self.assertEqual((primero.veredicto, ultimo.arista.destino), ("ok", "ico"))
-        self.assertTrue(ultimo.rc not in (None, 0) or
-                        any(h["regla"] == "G2" for h in ultimo.hallazgos))
+        self.assertTrue(any(h["regla"] == "I1" and h["severidad"] == "aviso"
+                            for h in ultimo.hallazgos))
         self.assertFalse(Path(primero.ruta).exists())
+        salida = self.base / "baja.ico"
         reducido = fx.convertir(str(fuente), str(salida), pedido={"dpi": 20}, timeout=30)
         self.assertTrue(reducido.ok, reducido.motivo)
+        self.assertFalse(any(h["regla"] == "I1" for h in reducido.saltos[-1].hallazgos))
         self._comprobar_bandas(salida, 165, 234)
 
     def test_svg_via_png_conserva_posiciones_y_colores(self):

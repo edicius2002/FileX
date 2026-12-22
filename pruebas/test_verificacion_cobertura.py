@@ -62,6 +62,36 @@ class Cobertura(TestCase):
 
 
 class Avisos(TestCase):
+    def test_ico_solo_admite_el_ajuste_proporcional_declarado(self):
+        origen = dict(categoria="imagen", firma="png", ancho=1240, alto=1754)
+        salida = dict(categoria="imagen", firma="ico", ancho=181, alto=256)
+        pedido = dict(destino="ico", params={"limite_ico": 256})
+        def evaluar(destino, solicitud):
+            return [(h["regla"], h["severidad"])
+                    for h in v.punto4_pedido(destino, origen, solicitud)]
+        self.assertEqual(evaluar(salida, pedido), [("I1", "aviso")])
+        self.assertIn(("I1/V7", "fallo"), evaluar(salida, {"destino": "ico"}))
+        self.assertIn(("I1", "fallo"), evaluar(dict(salida, ancho=182), pedido))
+        self.assertIn(("I1", "fallo"), evaluar(dict(salida, ancho=90, alto=128), pedido))
+        self.assertIn(("I1/V7", "fallo"), evaluar(dict(salida, firma="png"),
+                                                   dict(pedido, destino="png")))
+        pedido["params"]["alto"] = 128
+        self.assertIn(("I1", "fallo"), evaluar(salida, pedido))
+        self.assertEqual(evaluar(dict(salida, ancho=90, alto=128), pedido), [])
+
+    def test_gif_a_ico_exige_todos_los_cuadros_del_tamano_correcto(self):
+        origen = dict(categoria="imagen", firma="gif", ancho=320, alto=180, n_imagenes=4)
+        salida = dict(categoria="desconocida", firma="ico", n_imagenes=4,
+                      tamano_comun_ico=(256, 144))
+        pedido = dict(destino="ico", params={"limite_ico": 256})
+        avisos = v.punto4_pedido(salida, origen, pedido)
+        self.assertEqual([h["severidad"] for h in avisos], ["aviso", "aviso"])
+        for cambio in (dict(n_imagenes=3), dict(tamano_comun_ico=None),
+                       dict(tamano_comun_ico=(256, 145))):
+            with self.subTest(cambio=cambio):
+                hallazgos = v.punto4_pedido(dict(salida, **cambio), origen, pedido)
+                self.assertIn("fallo", {h["severidad"] for h in hallazgos})
+
     def test_p1_distingue_paginas_contadas_comprimidas_y_ausentes(self):
         sonda = dict(categoria="pdf", n_paginas=1)
         self.assertEqual(v.punto3_propiedades(sonda, None, {}), [])

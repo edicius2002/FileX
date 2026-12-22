@@ -984,12 +984,19 @@ def _rle8(datos, ancho, alto):
 
 
 def _directorio_ico_multiple(fh, cantidad, tam):
-    """Cotejar cada tamaño sin atribuir una geometría única al conjunto."""
+    """Coteja el lienzo común de GIF y hasta 64 tamaños individuales de TIFF."""
     fin = 6 + 16 * cantidad
     if fin > tam:
         raise ValueError("directorio ICO truncado")
     directorio = fh.read(fin - 6)
+    comun = None
+    uniforme = True
+    paginas = []
     for w, h, _, _, planos, bits, largo, inicio in struct.iter_unpack("<4BHHII", directorio):
+        dimensiones = (w or 256, h or 256)
+        if comun is None:
+            comun = dimensiones
+        uniforme &= comun == dimensiones
         if inicio < fin or largo < 4 or inicio + largo > tam:
             raise ValueError("ICONDIR apunta fuera de la zona de imágenes")
         fh.seek(inicio)
@@ -1002,6 +1009,7 @@ def _directorio_ico_multiple(fh, cantidad, tam):
         else:
             n = _u32(cab, 0, be=False)
             if n not in (40, 108, 124):
+                uniforme = False
                 continue  # Variante desconocida. Aún hay que comprobar las demás.
             if n > largo:
                 raise ValueError("cabecera DIB truncada en ICO")
@@ -1009,6 +1017,9 @@ def _directorio_ico_multiple(fh, cantidad, tam):
             if ((an, al) != (w or 256, 2 * (h or 256)) or planos_dib != 1
                     or planos not in (0, 1) or bits not in (0, bpp)):
                 raise ValueError("dimensiones, planos o profundidad ICO y DIB contradictorios")
+        if cantidad <= 64:
+            paginas.append(dimensiones)
+    return (comun if uniforme else None), (paginas if len(paginas) == cantidad else None)
 
 
 def _dib(fh, ico=False):
@@ -1020,8 +1031,10 @@ def _dib(fh, ico=False):
         if reservado or tipo != 1 or not cantidad:
             raise ValueError("directorio ICO inválido")
         if cantidad != 1:
-            _directorio_ico_multiple(fh, cantidad, tam)
-            raise _SinCobertura
+            comun, paginas = _directorio_ico_multiple(fh, cantidad, tam)
+            # No se han comprobado los píxeles ni el alfa de cada entrada.
+            return dict(categoria="desconocida", n_imagenes=cantidad, tamano_comun_ico=comun,
+                        dimensiones_ico=paginas)
         w, h, _, _, planos, bits, largo, inicio = struct.unpack("<4BHHII", fh.read(16))
         if inicio < 22 or inicio + largo > tam:
             raise ValueError("ICONDIR apunta fuera del fichero")
@@ -1158,6 +1171,7 @@ def _tiff(fh) -> dict:
     d = {"formato": "tiff", "categoria": "imagen"}
     desp = _u32(cab, 4, be)
     n_img = 0
+    paginas = []
     while desp and n_img < 64:
         n_img += 1
         fh.seek(desp)
@@ -1184,6 +1198,7 @@ def _tiff(fh) -> dict:
             else:
                 vals = [bruto[0] if bruto else 0]
             campos[etiq] = vals
+        paginas.append((campos.get(256, [0])[0], campos.get(257, [0])[0]))
         if n_img == 1:
             d["ancho"] = campos.get(256, [0])[0]
             d["alto"] = campos.get(257, [0])[0]
@@ -1198,6 +1213,10 @@ def _tiff(fh) -> dict:
                 d["ppp"] = round(campos[282][0] * 2.54)
         desp = _u32(fh.read(4), 0, be)
     d["n_imagenes"] = n_img
+    if n_img > 1:
+        d["dimensiones_tiff"] = paginas
+    if desp:
+        d["recuento_incompleto"] = True
     return d
 
 
@@ -3487,7 +3506,102 @@ class _SinCobertura(Exception):
     """Una variante o un coste fuera del alcance de la sonda."""
 
 
-def _texto_paquete(ruta, formato, metadatos=None):
+def _tabla_simple_md(texto):
+    """Único bloque Pandoc sin cabecera. Cada guion delimita una posición."""
+    import re
+    limite = 10_000 + 2  # Filas y dos bordes.
+    lineas = texto.strip("\n").split("\n", limite)
+    borde = lineas[0]
+    if (not 4 <= len(lineas) <= limite or lineas[-1] != borde or len(borde) > 4096
+            or not re.fullmatch(r" {0,3}-{3,}(?: -{3,}){1,25}", borde)):
+        return None
+    columnas = [m.span() for m in re.finditer("-+", borde)]
+    filas = []
+    for linea in lineas[1:-1]:
+        # Solo texto de ancho inequívoco, sin tabuladores ni marcas de bloque.
+        if (len(linea) > len(borde) or linea[:columnas[0][0]].strip(" ")
+                or not re.fullmatch(r"[ A-Za-z0-9.,%()+-]+", linea)
+                or any(linea[fin:fin + 1] != " " for _, fin in columnas[:-1])):
+            return None
+        fila = [linea[ini:fin].strip(" ") for ini, fin in columnas]
+        if any(not valor.strip("-") for valor in fila):
+            return None
+        filas.append(fila)
+    return filas
+
+
+def _tabla_pptx(diapo, p, a):
+    """Solo una tabla DrawingML en una diapositiva, sin celdas combinadas."""
+    marco = diapo.find(p + "cSld/" + p + "spTree/" + p + "graphicFrame")
+    if (marco is None or diapo.get("show", "1") not in ("1", "true")
+            or any(n.get("hidden", "0") not in ("0", "false") for n in marco.iter(p + "cNvPr"))):
+        return None
+    datos = marco.find(a + "graphic/" + a + "graphicData")
+    if datos is None or datos.get("uri") != "http://schemas.openxmlformats.org/drawingml/2006/table":
+        return None
+    tabla = datos.find(a + "tbl")
+    if tabla is None or list(diapo.iter(a + "tbl")) != [tabla]:
+        return None
+    rejillas = tabla.findall(a + "tblGrid")
+    if len(rejillas) != 1 or not 2 <= len(rejillas[0]) <= 26:
+        return None
+    if any(col.tag != a + "gridCol" for col in rejillas[0]):
+        return None
+    filas = []
+    for fila in tabla.findall(a + "tr"):
+        if len(fila) != len(rejillas[0]):
+            return None
+        valores = []
+        for celda in fila:
+            if celda.tag != a + "tc" or celda.attrib:
+                return None  # Incluye gridSpan, rowSpan, hMerge y vMerge.
+            parrafos = celda.findall(a + "txBody/" + a + "p")
+            if len(parrafos) != 1 or any(n.tag not in (a + "pPr", a + "r", a + "endParaRPr")
+                                         for n in parrafos[0]):
+                return None
+            valores.append("".join(t.text or "" for t in parrafos[0].findall(a + "r/" + a + "t")))
+        filas.append(valores)
+    return filas
+
+
+def _diapositiva_pandoc(cuerpo, formato, ns):
+    """Devuelve título, ancla y párrafo si se puede probar la estructura completa."""
+    def hijos(nodo, *etiquetas):
+        return len(nodo) == len(etiquetas) and all(
+            hijo.tag == ns + etiqueta for hijo, etiqueta in zip(nodo, etiquetas))
+
+    if formato == "odt" and hijos(cuerpo, "h", "p"):
+        titulo, parrafo = cuerpo
+        if (titulo.get(ns + "outline-level") == "2" and not len(parrafo)
+                and hijos(titulo, "bookmark-start", "bookmark-end")):
+            inicio, fin = titulo
+            nombre = inicio.get(ns + "name")
+            if nombre and fin.get(ns + "name") == nombre:
+                return inicio.tail, nombre, parrafo.text
+    if formato == "epub" and hijos(cuerpo, "section") and hijos(cuerpo[0], "h1", "section"):
+        seccion = cuerpo[0][1]
+        nombre = seccion.get("id")
+        if (nombre and hijos(seccion, "h2", "p") and not any(len(n) for n in seccion)
+                and sum(n.get("id") == nombre for n in cuerpo.iter()) == 1
+                and not any("hidden" in n.attrib for n in cuerpo.iter())):
+            return seccion[0].text, nombre, seccion[1].text
+    if formato == "docx" and len(cuerpo) in (4, 5):
+        if not hijos(cuerpo[:4], "bookmarkStart", "p", "p", "bookmarkEnd"):
+            return None
+        inicio, titulo, parrafo, fin = cuerpo[:4]
+        estilo = titulo.find(ns + "pPr/" + ns + "pStyle")
+        if (len(cuerpo) == 5 and cuerpo[4].tag != ns + "sectPr"
+                or estilo is None or estilo.get(ns + "val") != "Heading2"
+                or not inicio.get(ns + "id") or inicio.get(ns + "id") != fin.get(ns + "id")):
+            return None
+        for bloque in (titulo, parrafo):
+            if not (hijos(bloque, "pPr", "r") or hijos(bloque, "r")) or not hijos(bloque[-1], "t"):
+                return None
+        return titulo[-1][0].text, inicio.get(ns + "name"), parrafo[-1][0].text
+    return None
+
+
+def _texto_paquete(ruta, formato, metadatos=None, *, desde_md=False):
     import posixpath
     import zipfile
     from urllib.parse import unquote
@@ -3560,6 +3674,8 @@ def _texto_paquete(ruta, formato, metadatos=None):
                 if (metadatos is not None and len(cuerpo) and cuerpo[0].tag == texto + "p"
                         and cuerpo[0].get(texto + "style-name") == "Title"):
                     metadatos["titulo"] = "".join(cuerpo[0].itertext())
+                if desde_md and formato == "odt":
+                    metadatos["diapositiva"] = _diapositiva_pandoc(cuerpo, formato, texto)
                 return "".join("".join(n.itertext()) for n in cuerpo.iter()
                                if n.tag in {texto + "p", texto + "h"})
             if formato == "epub":
@@ -3589,6 +3705,8 @@ def _texto_paquete(ruta, formato, metadatos=None):
                         titulo = cuerpo.find(html + "section/" + html + "h1[@class='title']")
                         if titulo is not None:
                             metadatos["titulo"] = "".join(titulo.itertext())
+                    if desde_md and (diapo := _diapositiva_pandoc(cuerpo, formato, html)):
+                        metadatos["diapositiva"] = diapo
                     partes.extend(cuerpo.itertext())
                 return "".join(partes)
 
@@ -3619,6 +3737,8 @@ def _texto_paquete(ruta, formato, metadatos=None):
                         campo = {"Date": "fecha", "Title": "titulo"}.get(estilo.get(ns_doc + "val"))
                         if campo:
                             metadatos[campo] = textos(cuerpo[0], ns_doc + "t")
+                if desde_md:
+                    metadatos["diapositiva"] = _diapositiva_pandoc(cuerpo, formato, ns_doc)
                 return textos(cuerpo, ns_doc + "t")
             carpeta, fichero = posixpath.split(principal)
             enlaces = posixpath.join(carpeta, "_rels", fichero + ".rels")
@@ -3636,8 +3756,12 @@ def _texto_paquete(ruta, formato, metadatos=None):
                 destino = vinculo(principal, refs[parte.attrib["{" + rel + "}id"]])
                 if not es_hoja:
                     diapo = xml(destino, ns_doc + "sld")
-                    contenido.append(textos(obligatorio(diapo.find(ns_doc + "cSld")),
-                                            ns + "drawingml/2006/main}t"))
+                    dibujo = ns + "drawingml/2006/main}"
+                    contenido.append(textos(obligatorio(diapo.find(ns_doc + "cSld")), dibujo + "t"))
+                    if desde_md and len(partes) == 1:
+                        tabla = _tabla_pptx(diapo, ns_doc, dibujo)
+                        if tabla and "".join(map("".join, tabla)) == contenido[0]:
+                            metadatos["tabla"] = tabla
                     continue
                 hoja = xml(destino, ns_doc + "worksheet")
                 tabla = obligatorio(hoja.find(ns_doc + "sheetData"))
@@ -3692,6 +3816,14 @@ def _texto_origen(ruta, firma, metadatos=None):
     if ext in (".txt", ".md"):
         if ext == ".md" and any(c in texto for c in "[<\x60|*_\\"):
             raise _SinCobertura
+        if ext == ".md" and metadatos is not None:
+            if tabla := _tabla_simple_md(texto):
+                metadatos["tabla"] = tabla
+            # Único título ATX y párrafo sencillos, sin enlaces ni otros atributos.
+            diapo = re.fullmatch(r"## (\w[\w .,¡!¿?%()-]*) \{#(slide-[1-9][0-9]*)\}\n\n"
+                                 r"(\w[\w .,¡!¿?%()-]*)\n?", texto)
+            if diapo:
+                metadatos["diapositiva"] = diapo.groups()
         return re.sub(r"^#{1,6} +", "", texto, flags=re.MULTILINE) if ext == ".md" else texto
     if ext == ".tex" and r"\begin{document}" in texto and r"\end{document}" in texto:
         cuerpo = texto.split(r"\begin{document}", 1)[1].split(r"\end{document}", 1)[0]
@@ -3752,7 +3884,8 @@ def _cotejar_paquete(salida, entrada, sal, ent):
 
     meta_sal, meta_ent = {}, {}
     try:
-        obtenido = normal(_texto_paquete(salida, sal["firma"], meta_sal))
+        desde_md = entrada and os.path.splitext(entrada)[1].lower() == ".md"
+        obtenido = normal(_texto_paquete(salida, sal["firma"], meta_sal, desde_md=desde_md))
     except _SinCobertura:
         return
     except (ValueError, OSError):
@@ -3767,6 +3900,11 @@ def _cotejar_paquete(salida, entrada, sal, ent):
         return
     if esperado and isinstance(esperado, list) == isinstance(obtenido, list):
         sal["texto_conservado"] = esperado == obtenido
+        if sal["firma"] == "pptx" and "tabla" in meta_ent:
+            sal["texto_conservado"] = meta_ent["tabla"] == meta_sal.get("tabla")
+        if "diapositiva" in meta_ent and meta_ent["diapositiva"] == meta_sal.get("diapositiva"):
+            titulo, _, parrafo = meta_ent["diapositiva"]
+            sal["texto_conservado"] = obtenido == normal(titulo + parrafo)
         # Pandoc puede llevar el título HTML al cuerpo o la fecha del EPUB
         # al primer párrafo Date de DOCX. Solo admitir el prefijo acreditado
         # por el origen, una vez y sin omitir ni alterar el texto esperado.
@@ -4477,6 +4615,55 @@ def punto3_propiedades(sonda: dict, sonda_ent: dict | None, pedido: dict) -> lis
 BITRATE_VIDEO_TOL = 0.60
 
 
+def _ajuste_ico(ae, le, ancho, alto):
+    if ancho or alto:
+        largo, referencia = (ancho, ae) if ancho else (alto, le)
+    else:
+        referencia = max(ae, le)
+        largo = min(256, referencia)
+    # El redondeo de ImageMagick es al píxel más próximo, con un mínimo de uno.
+    return tuple(max(1, (2 * v * largo + referencia) // (2 * referencia)) for v in (ae, le))
+
+
+def _geometria_ico(salida, entrada, params):
+    """Comprobar el ajuste que el adaptador declara para el límite de ICONDIR."""
+    h = []
+    n = entrada.get("n_imagenes")
+    cantidad = salida.get("n_imagenes")
+    if entrada.get("recuento_incompleto"):
+        return [_hallazgo(4, "I1", "fallo", "no se pudo comprobar el total de páginas TIFF")]
+    if n and cantidad != n:
+        return [_hallazgo(4, "I1", "fallo", "cambió el número de imágenes al escribir ICO",
+                          n, cantidad)]
+    if cantidad and cantidad > 1:
+        h.append(_hallazgo(4, "I1", "aviso",
+                           "ICO guarda imágenes estáticas, sin animación ni tiempos de cuadro"))
+    ancho, alto = params.get("ancho"), params.get("alto")
+    if entrada.get("dimensiones_tiff"):
+        origenes = entrada["dimensiones_tiff"]
+        iconos = salida.get("dimensiones_ico") or []
+    else:
+        origenes = [(entrada.get("ancho"), entrada.get("alto"))]
+        iconos = [salida.get("tamano_comun_ico") or (salida.get("ancho"), salida.get("alto"))]
+    if len(iconos) != len(origenes) or any(not an or not al for an, al in iconos):
+        return [_hallazgo(4, "I1", "fallo", "no se acredita el tamaño de cada imagen ICO")]
+    for (ae, le), (an, al) in zip(origenes, iconos):
+        if (ancho and ancho != an) or (alto and alto != al):
+            return [_hallazgo(4, "I1", "fallo", "dimensiones ICO distintas de las pedidas",
+                              (ancho, alto), (an, al))]
+        if not ae or not le:
+            continue
+        esperado = _ajuste_ico(ae, le, ancho, alto)
+        if (an, al) != esperado:
+            return [_hallazgo(4, "I1", "fallo", "el tamaño ICO no conserva el ajuste proporcional",
+                              esperado, (an, al))]
+        if not ancho and not alto and esperado != (ae, le):
+            h.append(_hallazgo(4, "I1", "aviso",
+                               "imagen reducida para respetar el límite de 256 píxeles de ICO",
+                               (ae, le), esperado))
+    return h
+
+
 def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
     """4. Propiedades PEDIDAS frente a OBTENIDAS.
 
@@ -4512,7 +4699,10 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
     an, al = dims(sonda)
     ane, ale = dims(sonda_ent)
     pedido_geom = any(k in p for k in ("ancho", "alto", "escala", "dpi", "densidad"))
-    if an and ane and not pedido_geom and cat_e != "pdf":
+    ajuste_ico = dest == "ico" and sonda.get("firma") == "ico" and p.get("limite_ico") == 256
+    if ajuste_ico:
+        h.extend(_geometria_ico(sonda, sonda_ent, p))
+    elif an and ane and not pedido_geom and cat_e != "pdf":
         if (an, al) != (ane, ale):
             h.append(_hallazgo(4, "I1/V7", "fallo",
                                "REDIMENSIONADO NO SOLICITADO: no se pidio cambiar el tamano",
@@ -4522,7 +4712,7 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
             h.append(_hallazgo(4, "I1", "fallo", "dimensiones distintas de las pedidas",
                                "%sx%s" % (p.get("ancho"), p.get("alto")), "%dx%d" % (an, al)))
     # relacion de aspecto: detecta las barras negras aunque el lienzo cuadre
-    if an and ane and al and ale:
+    if an and ane and al and ale and not ajuste_ico:
         ra, rae = an / al, ane / ale
         if abs(ra - rae) > 0.02 and not p.get("recortar") and not pedido_geom:
             h.append(_hallazgo(4, "I1", "aviso",

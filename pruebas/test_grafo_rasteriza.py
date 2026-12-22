@@ -22,8 +22,11 @@ from __future__ import annotations
 
 import ast
 import os
+from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if RAIZ not in sys.path:
@@ -35,11 +38,31 @@ from filex.motor_contenedor import _EnContenedor  # noqa: E402
 from filex.motor_contenedor import (CalibreEnContenedor,  # noqa: E402
                                     LibreOfficeEnContenedor, PandocEnContenedor)
 from scripts import matriz_rutas
+from filex.nucleo import Conversion, Salto
 
 FUENTE_MOTOR_CONTENEDOR = os.path.join(RAIZ, "filex", "motor_contenedor.py")
 
 
 class MatrizDeRutas(unittest.TestCase):
+    def test_el_informe_detecta_desvios_y_guarda_reglas_sin_texto(self):
+        a = Arista("png", "ico", "imagemagick")
+        fila = matriz_rutas.plan(Grafo([a]), "png", "ico")
+        fx, muestra = Mock(), Mock()
+        salto = Salto(a, rc=0, veredicto="aviso",
+                      hallazgos=[dict(regla="I1", severidad="aviso", mensaje="privado")])
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            muestra.obtener.return_value = (base / "a.png", "")
+            (base / "png-ico.ico").write_bytes(b"muestra")
+            fx.convertir.return_value = Conversion("a.png", "png-ico.ico", ok=True, saltos=[salto])
+            muestras = {"imagemagick": muestra}
+            r = matriz_rutas.ejecutar(fx, fila, base, muestras)
+            self.assertEqual(r["saltos"][0]["reglas"], ["I1"])
+            self.assertEqual(r["veredicto"], "aviso")
+            self.assertNotIn("privado", str(r))
+            fila["pasos"][0]["parametros"] = "otra_configuracion"
+            self.assertEqual(matriz_rutas.ejecutar(fx, fila, base, muestras)["estado"], "error")
+
     def test_separar_cadenas_por_cualquier_paso_documental(self):
         g = Grafo([Arista("csv", "pdf", "doc_libreoffice"),
                    Arista("pdf", "png", "ghostscript", rasteriza=True),
