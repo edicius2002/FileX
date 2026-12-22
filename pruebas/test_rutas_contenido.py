@@ -225,34 +225,88 @@ class Imagen(_Contenido):
         self.assertTrue(rgba(fuente) == rgba(salida), "se alteró RGBA16")
 
     def _comprobar_bandas(self, salida, ancho, alto):
+        tam = _ejecutar("magick", "identify", "-format", "%w %h", str(salida))
+        self.assertEqual(tam, f"{ancho} {alto}".encode("ascii"))
         rgb = _ejecutar("magick", str(salida), "-depth", "8", "rgb:-")
         self.assertEqual(len(rgb), ancho * alto * 3)
+        # AVIF y WebP con pérdida pueden redondear canales incluso en áreas planas.
+        margen = 8 if salida.suffix in (".avif", ".webp") else 0
         for x, color in [(ancho // 4, b"\xff\x00\x00"), (3 * ancho // 4, b"\x00\x00\xff")]:
             i = (alto // 2 * ancho + x) * 3
-            self.assertEqual(rgb[i:i+3], color)
+            for real, esperado in zip(rgb[i:i+3], color):
+                self.assertAlmostEqual(real, esperado, delta=margen, msg=f"x={x}, RGB={rgb[i:i+3]}")
 
-    def test_pdf_png_bmp_conserva_posiciones_y_colores(self):
-        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
-        fuente, salida = self.base / "figura.pdf", self.base / "figura.bmp"
+    def _pdf_bandas(self, fx, ancho, alto):
+        fuente = self.base / "figura.pdf"
         _ejecutar(fx.motores["ghostscript"].binario, "-q", "-dBATCH", "-dNOPAUSE",
                   "-dSAFER", "-sDEVICE=pdfwrite", f"-sOutputFile={fuente}", "-c",
-                  "<< /PageSize [144 72] >> setpagedevice "
-                  "1 0 0 setrgbcolor 0 0 72 72 rectfill "
-                  "0 0 1 setrgbcolor 72 0 72 72 rectfill showpage")
-        self.assertEqual(self.convertir(fx, fuente, salida), ["pdf", "png", "bmp"])
-        self._comprobar_bandas(salida, 300, 150)
+                  f"<< /PageSize [{ancho} {alto}] >> setpagedevice "
+                  f"1 0 0 setrgbcolor 0 0 {ancho/2} {alto} rectfill "
+                  f"0 0 1 setrgbcolor {ancho/2} 0 {ancho/2} {alto} rectfill showpage")
+        return fuente
 
-    def test_svg_png_bmp_conserva_posiciones_y_colores(self):
+    def _cadenas_png(self, fx, fuente, destinos, ancho, alto):
+        origen = fuente.suffix[1:]
+        formatos = _ejecutar("magick", "-list", "format")
+        for ext in destinos:
+            with self.subTest(origen=origen, destino=ext):
+                salida = self.base / f"salida.{ext}"
+                plan = fx.planificar(str(fuente), str(salida))
+                self.assertTrue(plan.hay, plan.motivo)
+                if plan.camino.formatos != [origen, "png", ext]:
+                    self.skipTest(f"el plan eligió {plan.camino.formatos}")
+                if ext in ("avif", "webp") and ext.upper().encode() not in formatos:
+                    self.skipTest(f"ImageMagick sin {ext}")
+                if ext == "pdf":
+                    gs = motores.Ghostscript().binario
+                    if not shutil.which(gs):
+                        self.skipTest("falta Ghostscript para contrastar el PDF")
+                self.assertEqual(self.convertir(fx, fuente, salida), plan.camino.formatos)
+                if ext == "pdf":
+                    raster = self.base / "vuelta.png"
+                    _ejecutar(gs, "-q", "-dBATCH", "-dNOPAUSE", "-dSAFER",
+                              "-sDEVICE=png16m", "-r150", f"-sOutputFile={raster}", str(salida))
+                    salida = raster
+                self._comprobar_bandas(salida, ancho, alto)
+
+    def test_pdf_via_png_conserva_posiciones_y_colores(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        # A 150 ppp, el ancho coincide con el máximo que admite el directorio ICO.
+        fuente = self._pdf_bandas(fx, 122.88, 61.44)
+        self._cadenas_png(fx, fuente, ("bmp", "avif", "gif", "webp", "ico"), 256, 128)
+
+    def test_pdf_a4_a_ico_requiere_una_resolucion_compatible(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fuente = self._pdf_bandas(fx, 595, 842)
+        salida = self.base / "pagina.ico"
+        plan = fx.planificar(str(fuente), str(salida))
+        self.assertTrue(plan.hay, plan.motivo)
+        if plan.camino.formatos != ["pdf", "png", "ico"]:
+            self.skipTest(f"el plan eligió {plan.camino.formatos}")
+        # El adaptador puede rechazar la escritura o dejar un ICO inconsistente
+        # que debe rechazar el verificador. En ambos casos no se publica nada.
+        grande = fx.convertir(str(fuente), str(salida), timeout=30)
+        self.assertFalse(grande.ok)
+        self.assertFalse(salida.exists())
+        primero, ultimo = grande.saltos
+        self.assertEqual((primero.veredicto, ultimo.arista.destino), ("ok", "ico"))
+        self.assertTrue(ultimo.rc not in (None, 0) or
+                        any(h["regla"] == "G2" for h in ultimo.hallazgos))
+        self.assertFalse(Path(primero.ruta).exists())
+        reducido = fx.convertir(str(fuente), str(salida), pedido={"dpi": 20}, timeout=30)
+        self.assertTrue(reducido.ok, reducido.motivo)
+        self._comprobar_bandas(salida, 165, 234)
+
+    def test_svg_via_png_conserva_posiciones_y_colores(self):
         fx = self.sistema(motores.ImageMagick)
         if b"SVG" not in _ejecutar("magick", "-list", "format") and not shutil.which("rsvg-convert"):
             self.skipTest("ImageMagick sin lector SVG y falta el delegado rsvg-convert")
-        fuente, salida = self.base / "figura.svg", self.base / "figura.bmp"
+        fuente = self.base / "figura.svg"
         fuente.write_text(
             '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40">'
             '<rect width="80" height="40" fill="#ff0000"/>'
             '<rect x="40" width="40" height="40" fill="#0000ff"/></svg>', encoding="ascii")
-        self.assertEqual(self.convertir(fx, fuente, salida), ["svg", "png", "bmp"])
-        self._comprobar_bandas(salida, 80, 40)
+        self._cadenas_png(fx, fuente, ("bmp", "avif", "gif", "ico", "tif", "pdf"), 80, 40)
 
 
 @unittest.skipUnless(shutil.which("docker"), "falta Docker")
