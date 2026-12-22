@@ -134,6 +134,14 @@ class Certificacion(unittest.TestCase):
                 self.assertIn("filex-pruebas", argv)
                 if "soffice" in argv:
                     ext = argv[argv.index("--convert-to") + 1]
+                elif "ebook-convert" in argv:
+                    # Calibre admite opciones después de la salida posicional.
+                    i = argv.index("ebook-convert")
+                    entrada, destino = argv[i + 1:i + 3]
+                    self.assertTrue(destino.startswith("/trabajo/"))
+                    ext = Path(destino).suffix[1:]
+                    if entrada.endswith(".html") and ext == "epub":
+                        self.assertIn("--no-default-epub-cover", argv[i + 3:])
                 else:
                     ext = Path(argv[-1]).suffix[1:]
                 salida = Path(cwd) / f"muestra.{ext}"
