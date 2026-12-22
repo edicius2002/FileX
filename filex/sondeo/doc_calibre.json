@@ -12,49 +12,49 @@
   "aristas": {
     "azw3>epub": {
       "estado": "real",
-      "ms": 2281.38,
+      "ms": 1849.09,
       "veredicto": "ok_parcial",
       "motivo": "contrato ok_parcial"
     },
     "azw3>pdf": {
       "estado": "real",
-      "ms": 3189.37,
+      "ms": 2968.79,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "epub>epub": {
       "estado": "real",
-      "ms": 2410.18,
+      "ms": 1616.92,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "md>epub": {
       "estado": "real",
-      "ms": 1748.45,
+      "ms": 1685.73,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mobi>azw3": {
       "estado": "real",
-      "ms": 1417.89,
+      "ms": 1269.19,
       "veredicto": "ok_parcial",
       "motivo": "contrato ok_parcial"
     },
     "mobi>epub": {
       "estado": "real",
-      "ms": 1854.73,
+      "ms": 1573.78,
       "veredicto": "ok_parcial",
       "motivo": "contrato ok_parcial"
     },
     "mobi>pdf": {
       "estado": "real",
-      "ms": 2839.85,
+      "ms": 2658.98,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "txt>epub": {
       "estado": "real",
-      "ms": 1742.79,
+      "ms": 1506.95,
       "veredicto": "ok",
       "motivo": "contrato ok"
     }

@@ -90,21 +90,22 @@ aplicable por separado. Puedes repetirlo con `filex certificar --repetir --json`
 | ImageMagick | 67 | 0 | 0 | 0 | 0 |
 | Ghostscript | 3 | 0 | 0 | 0 | 1 |
 | LibreOffice | 26 | 0 | 0 | 0 | 2 |
-| Pandoc | 31 | 0 | 1 | 0 | 0 |
+| Pandoc | 32 | 0 | 0 | 0 | 0 |
 | Calibre | 10 | 5 | 0 | 0 | 2 |
-| **Total** | **222** | **5** | **1** | **0** | **5** |
+| **Total** | **223** | **5** | **0** | **0** | **5** |
 
 La tabla corresponde al código posterior a [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0).
 En esa versión hubo 167 completas, 53 parciales y siete avisos. Al repetir en una
-caché vacía se mantuvieron los 167 resultados completos y se verificaron 55 más.
-De las 228 salidas actuales, 222 pasaron todos los controles aplicables a su muestra.
+caché vacía se mantuvieron los 167 resultados completos y se verificaron 56 más.
+De las 228 salidas actuales, 223 pasaron todos los controles aplicables a su muestra.
 
-- **Aviso D9** · EPUB → PPTX con Pandoc. Revisa el contenido de las primeras
-  diapositivas. El título, el autor o la fecha del libro pueden aparecer como
-  texto adicional en la presentación.
+- **EPUB → PPTX** · Los metadatos de la muestra ya quedan en las propiedades
+  de la presentación. D9 sigue avisando cuando Pandoc hace visible el texto
+  alternativo de una ilustración.
 - **Parciales** · Calibre en AZW3 → EPUB, MOBI → EPUB, EPUB → AZW3, EPUB → MOBI
   y MOBI → AZW3. La relectura de control con Calibre conservó texto y cifras.
-  Falta una verificación independiente y comprobar propiedades internas de MOBI y AZW3.
+  Un lector independiente cotejó cinco muestras largas sin cifrar. Falta
+  verificar esas propiedades en libros de otros diseños desde el verificador general.
 - **FLAC** · M4A, MOV, MP4 y WebM coincidieron con el PCM24 decodificado
   directamente de la primera pista. Los bits declarados para AAC u Opus en el
   contenedor no determinan la precisión de la señal decodificada. A6 sigue
@@ -114,6 +115,8 @@ Se omitieron PDF → PDF y EPUB → EPUB, y las tres operaciones bloqueadas por 
 adaptadores (DOCX → TXT y EPUB → PDF en LibreOffice, EPUB → HTML en Calibre).
 La certificación cubre conversiones directas con parámetros predeterminados.
 Las rutas encadenadas y el OCR experimental tienen pruebas independientes.
+Para extraer un cuadro de vídeo o GIF usa, por ejemplo,
+`filex convertir entrada.mp4 captura.png --fotograma 24`. La cuenta empieza en 1.
 
 ### Cobertura histórica del producto
 
