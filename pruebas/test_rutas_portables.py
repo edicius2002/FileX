@@ -1,4 +1,5 @@
-"""Planificación portable y contraste del PCM cuando hay FFmpeg disponible."""
+"""Planificación portable y contrastes de audio y documentos con motores reales."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -8,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from filex import motores, perfiles
-from filex.certificacion import _fuente_ffmpeg
+from filex.certificacion import _fuente_ffmpeg, _Muestras
 from filex.confinamiento import _EntradaConfinada
 from filex.grafo import NOMINAL, REAL, Arista, Grafo
 from filex.invocacion import Resultado
@@ -235,3 +236,97 @@ class EntradaDeContenedor(unittest.TestCase):
         self.assertIsNone(self.segura.fd)
         self.assertFalse(self.copia.parent.exists())
         self.assertFalse(self.salida.exists())
+
+
+@unittest.skipUnless(shutil.which("docker"), "falta Docker")
+class DocumentosEnDocker(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, FILEX_CACHE_DIR=str(self.base / "cache")))
+        self.fx = FileX(raices_lectura=[str(self.base)])
+        self.pandoc = self.fx.motores.get("doc_pandoc")
+        if not self.pandoc or not self.pandoc.disponible:
+            self.skipTest("falta Pandoc en Docker")
+
+    def comprobar_copia(self, sustituir):
+        # Sin simular el descriptor, el montaje ni la ejecución de Pandoc.
+        # Ordenar el cambio después de copiar y antes de lanzar Docker elimina
+        # la dependencia de tiempos y no mide escrituras durante la propia copia.
+        entrada = self.base / "nota.md"
+        destino = self.base / "nota.txt"
+        inicial = b"Original937 con 12345 unidades.\n"
+        nuevo = b"Actualizado672 con 23014 unidades.\n"
+        entrada.write_bytes(inicial)
+        reemplazo = self.base / "nueva.md"
+        reemplazo.write_bytes(nuevo)
+        orden = self.pandoc.orden
+        copias = []
+        denegada = False
+
+        def observar(ruta, *args, **kwargs):
+            nonlocal denegada
+            copia = Path(ruta)
+            copias.append(copia)
+            self.assertNotEqual(copia, entrada)
+            if sustituir:
+                try:
+                    hilo.submit(reemplazo.replace, entrada).result(timeout=10)
+                except PermissionError:
+                    if os.name != "nt":
+                        raise
+                    denegada = True
+            else:
+                hilo.submit(entrada.write_bytes, nuevo).result(timeout=10)
+            self.assertEqual(entrada.read_bytes(), inicial if denegada else nuevo)
+            self.assertEqual(copia.read_bytes(), inicial)
+            return orden(ruta, *args, **kwargs)
+
+        with ThreadPoolExecutor(max_workers=1) as hilo, \
+                patch.object(self.pandoc, "orden", side_effect=observar):
+            c = self.fx.convertir(str(entrada), str(destino), timeout=90)
+        self.assertTrue(c.ok, c.motivo)
+        self.assertEqual(len(copias), 1)
+        self.assertFalse(copias[0].parent.exists())
+        self.assertEqual(destino.read_bytes().strip(), inicial.strip())
+        if denegada:
+            # Distinguir la protección del descriptor de una ruta sin permisos.
+            reemplazo.replace(entrada)
+            self.assertEqual(entrada.read_bytes(), nuevo)
+            self.skipTest("Windows impidió sustituir la entrada abierta")
+
+    def test_pandoc_lee_copia_si_se_actualiza_el_contenido(self):
+        self.comprobar_copia(sustituir=False)
+
+    def test_pandoc_lee_copia_si_se_sustituye_la_entrada(self):
+        self.comprobar_copia(sustituir=True)
+
+    def test_contenido_de_las_alternativas_documentales(self):
+        muestras = _Muestras(self.fx, "doc_pandoc", self.base, 90)
+        for origen, ruta, motor in (
+            ("docx", ["docx", "md", "txt"], "doc_pandoc"),
+            ("epub", ["epub", "html"], "doc_pandoc"),
+            ("epub", ["epub", "pdf"], "doc_calibre"),
+        ):
+            with self.subTest(ruta=ruta):
+                if motor not in self.fx.motores or not self.fx.motores[motor].disponible:
+                    self.skipTest(f"falta {motor}")
+                if ruta[-1] == "pdf" and not self.fx.motores["ghostscript"].disponible:
+                    self.skipTest("falta Ghostscript para leer texto PDF")
+                entrada, motivo = muestras.obtener(origen)
+                self.assertIsNotNone(entrada, motivo)
+                # Los costes de la instalación pueden elegir otras rutas válidas.
+                pares = set(zip(ruta, ruta[1:]))
+                self.fx.grafo = Grafo([a for a in self.fx.motores[motor].aristas
+                                       if (a.origen, a.destino) in pares])
+                destino = self.base / ("resultado." + ruta[-1])
+                c = self.fx.convertir(str(entrada), str(destino), timeout=90)
+                self.assertTrue(c.ok, c.motivo)
+                self.assertEqual(c.camino.formatos, ruta)
+                if ruta[-1] == "pdf":
+                    txt = self.base / "extraido.txt"
+                    subprocess.run([self.fx.motores["ghostscript"].binario, "-q", "-dBATCH",
+                                    "-dNOPAUSE", "-dSAFER", "-sDEVICE=txtwrite",
+                                    f"-sOutputFile={txt}", str(destino)], check=True, timeout=30)
+                    destino = txt
+                texto = " ".join(destino.read_text(encoding="utf-8").split())
+                self.assertIn("Texto de prueba para la conversion de documentos.", texto)
