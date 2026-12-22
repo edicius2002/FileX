@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
+import zipfile
 
 from filex import invocacion, motores, perfiles
 from filex.certificacion import _fuente_ffmpeg, _Muestras
@@ -299,6 +301,60 @@ class DocumentosEnDocker(unittest.TestCase):
 
     def test_pandoc_lee_copia_si_se_sustituye_la_entrada(self):
         self.comprobar_copia(sustituir=True)
+
+    def test_tabla_de_csv_y_xlsx_conserva_celdas_y_orden_en_pptx(self):
+        # D9 ve los separadores de Markdown. Comprobar la tabla como matriz
+        # permite distinguir su ausencia de la pérdida de una fila o columna.
+        libreoffice = self.fx.motores.get("doc_libreoffice")
+        if not libreoffice or not libreoffice.disponible:
+            self.skipTest("falta LibreOffice en Docker")
+        muestras = _Muestras(self.fx, "doc_libreoffice", self.base, 90)
+        ruta = ["csv", "xlsx", "html", "md", "pptx"]
+        pares = set(zip(ruta, ruta[1:]))
+        self.fx.grafo = Grafo([a for m in (libreoffice, self.pandoc) for a in m.aristas
+                               if (a.origen, a.destino) in pares])
+        esperado = [["id", "producto", "cantidad"], ["1", "FileX", "2026"],
+                    ["2", "Prueba", "15"]]
+        ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+        for i, origen in enumerate(ruta[:2]):
+            with self.subTest(origen=origen):
+                entrada, motivo = muestras.obtener(origen)
+                self.assertIsNotNone(entrada, motivo)
+                destino = self.base / (origen + ".pptx")
+                c = self.fx.convertir(str(entrada), str(destino), timeout=90)
+                self.assertTrue(c.ok, c.motivo)
+                self.assertEqual(c.camino.formatos, ruta[i:])
+                with zipfile.ZipFile(destino) as z:
+                    diapo = ET.fromstring(z.read("ppt/slides/slide1.xml"))
+                tablas = list(diapo.iter(ns + "tbl"))
+                self.assertEqual(len(tablas), 1)
+                celdas = [["".join(t.text or "" for t in celda.iter(ns + "t"))
+                           for celda in fila.findall(ns + "tc")]
+                          for fila in tablas[0].findall(ns + "tr")]
+                self.assertEqual(celdas, esperado)
+
+    def test_txt_a_pptx_por_odt_conserva_texto_y_cifra(self):
+        libreoffice = self.fx.motores.get("doc_libreoffice")
+        if not libreoffice or not libreoffice.disponible:
+            self.skipTest("falta LibreOffice en Docker")
+        entrada, motivo = _Muestras(self.fx, "doc_libreoffice", self.base, 90).obtener("txt")
+        self.assertIsNotNone(entrada, motivo)
+        for puente in ("html", "docx"):
+            with self.subTest(puente=puente):
+                ruta = ["txt", "odt", puente, "md", "pptx"]
+                pares = set(zip(ruta, ruta[1:]))
+                self.fx.grafo = Grafo([a for m in (libreoffice, self.pandoc) for a in m.aristas
+                                       if (a.origen, a.destino) in pares])
+                destino = self.base / (puente + ".pptx")
+                c = self.fx.convertir(str(entrada), str(destino), timeout=90)
+                self.assertTrue(c.ok, c.motivo)
+                self.assertEqual(c.camino.formatos, ruta)
+                with zipfile.ZipFile(destino) as z:
+                    diapo = ET.fromstring(z.read("ppt/slides/slide1.xml"))
+                etiqueta = "{http://schemas.openxmlformats.org/drawingml/2006/main}t"
+                texto = "".join(t.text or "" for t in diapo.iter(etiqueta))
+                self.assertIn("FileX 2026", texto)
+                self.assertIn("Texto de prueba para la conversion de documentos.", texto)
 
     def test_contenido_de_las_alternativas_documentales(self):
         muestras = _Muestras(self.fx, "doc_pandoc", self.base, 90)
