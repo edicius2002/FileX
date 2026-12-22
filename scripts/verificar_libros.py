@@ -1,7 +1,10 @@
 """Control experimental para las muestras de pruebas.test_libros_r5.
 
 Sólo libros sintéticos pequeños y sin cifrar. Lee el perfil de Calibre medido
-en filex-c13 con la biblioteca estándar. No certifica libros arbitrarios.
+en filex-c13 con la biblioteca estándar. Máximo de 64 registros PalmDB en
+total, compresión PalmDOC, UTF-8 y un tráiler de tamaño codificado en un byte.
+En KF8 admite dos páginas y 32 fragmentos consecutivos en un bloque INDX.
+No certifica libros arbitrarios ni comprueba la presentación visual.
 """
 from io import BytesIO
 import re
@@ -47,7 +50,33 @@ def _palmdoc(datos, longitud):
     return bytes(salida)
 
 
-def _indice(registros, pos, mascara, campos):
+def _texto_palmdoc(registros, longitud):
+    """Registros de 4096 bytes salvo el último, con un tráiler y solape UTF-8."""
+    _exigir(0 < longitud and len(registros) == (longitud + 4095) // 4096,
+            "cantidad de registros PalmDOC")
+    texto = bytearray()
+    pendiente = b""
+    for registro in registros:
+        _exigir(bool(registro), "registro PalmDOC vacío")
+        tam = registro[-1] & 127
+        _exigir(registro[-1] & 128 and 0 < tam < len(registro), "tráiler PalmDOC")
+        fin = len(registro) - tam - 1
+        solape = registro[fin]
+        _exigir(solape <= 3 and fin > solape, "tamaño de solape PalmDOC")
+        bloque = _palmdoc(registro[:fin - solape], min(4096, longitud - len(texto)))
+        _exigir(bloque.startswith(pendiente), "solape PalmDOC discordante")
+        # Los bytes de continuación completan el último carácter del bloque,
+        # pero ya forman parte del bloque siguiente.
+        extra = registro[fin - solape:fin]
+        _exigir(all(128 <= b < 192 for b in extra), "continuación UTF-8 PalmDOC")
+        (bloque[len(pendiente):] + extra).decode("utf-8")
+        texto.extend(bloque)
+        pendiente = extra
+    _exigir(not pendiente, "solape PalmDOC final")
+    return bytes(texto)
+
+
+def _indice(registros, pos, mascara, campos, maximo):
     """INDX con un solo bloque de entradas y una máscara fija por tipo."""
     _exigir(2 <= pos < len(registros) - 1, "posición INDX")
     cab, tabla = registros[pos:pos + 2]
@@ -55,7 +84,7 @@ def _indice(registros, pos, mascara, campos):
             and _entero(cab, 24) == 1 and tabla.startswith(b"INDX"), "cabecera INDX")
     n = _entero(tabla, 24)
     fin = _entero(tabla, 20)
-    _exigir(1 <= n <= 2 and tabla[fin:fin + 4] == b"IDXT", "tabla INDX")
+    _exigir(1 <= n <= maximo and tabla[fin:fin + 4] == b"IDXT", "tabla INDX")
     limites = [_entero(tabla, fin + 4 + i * 2, 2) for i in range(n)] + [fin]
     entradas = []
     for inicio, final in zip(limites, limites[1:]):
@@ -90,13 +119,14 @@ def _xhtml(datos):
 
 
 def _kf8(registros, texto):
-    """Reconstruye un único fragmento por esqueleto en el primer flujo."""
+    """Hasta dos páginas con fragmentos consecutivos en el cuerpo del XHTML."""
     cab = registros[0]
     pos = _entero(cab, 192)
     _exigir(2 <= pos < len(registros), "posición FDST")
     fdst = registros[pos]
     n = _entero(cab, 196)
-    _exigir(fdst.startswith(b"FDST") and 1 <= n <= 8 and n == _entero(fdst, 8)
+    _exigir(fdst.startswith(b"FDST") and _entero(fdst, 4) == 12
+            and 1 <= n <= 8 and n == _entero(fdst, 8)
             and len(fdst) == 12 + n * 8, "tabla FDST")
     fin = 0
     for i in range(n):
@@ -106,21 +136,36 @@ def _kf8(registros, texto):
         _exigir(inicio < fin <= len(texto), "fin de flujo FDST")
     _exigir(fin == len(texto), "tamaño FDST")
     html = texto[:_entero(fdst, 16)]
-    esqueletos = _indice(registros, _entero(cab, 252), 10, 6)
-    fragmentos = _indice(registros, _entero(cab, 248), 15, 5)
-    _exigir(len(esqueletos) == len(fragmentos), "número de fragmentos")
+    esqueletos = _indice(registros, _entero(cab, 252), 10, 6, 2)
+    pos_frag = _entero(cab, 248)
+    fragmentos = _indice(registros, pos_frag, 15, 5, 32)
+    _exigir(pos_frag + 2 < len(registros), "posición CNCX")
+    referencias = registros[pos_frag + 2]
+    _exigir(sum(e[0] for _, e in esqueletos) == len(fragmentos), "número de fragmentos")
     paginas = []
     cursor = 0
-    for i, ((nombre, e), (clave, f)) in enumerate(zip(esqueletos, fragmentos)):
-        largo = e[3]
-        _exigir(nombre == f"SKEL{i:010d}".encode()
-                and e == [1, 1, cursor, largo, cursor, largo], "esqueleto KF8")
-        _exigir(len(clave) == 10 and clave.isdigit() and f[1:4] == [i, i, 0],
-                "fragmento KF8")
-        insertar = int(clave)
+    numero = 0
+    for i, (nombre, e) in enumerate(esqueletos):
+        cantidad, largo = e[0], e[3]
+        _exigir(nombre == f"SKEL{i:010d}".encode() and cantidad > 0
+                and e == [cantidad, cantidad, cursor, largo, cursor, largo], "esqueleto KF8")
         corte = cursor + largo
-        fin = corte + f[4]
-        _exigir(cursor < insertar < corte < fin <= len(html), "posición KF8")
+        _exigir(cursor < corte <= len(html), "límite de esqueleto KF8")
+        cuerpo = re.search(rb'<body\b[^>]*\baid="([0-9A-Z]{1,12})"[^>]*>\s*</body>',
+                           html[cursor:corte])
+        _exigir(cuerpo is not None, "cuerpo de esqueleto KF8")
+        insertar = cursor + cuerpo.end() - len(b"</body>")
+        ancla = b"P-//*[@aid='" + cuerpo[1] + b"']"
+        fin = corte
+        for _ in range(cantidad):
+            clave, f = fragmentos[numero]
+            _exigir(len(clave) == 10 and clave.isdigit() and int(clave) == insertar + fin - corte
+                    and f[1:4] == [i, numero, fin - corte] and f[4] > 0, "fragmento KF8")
+            _exigir(referencias.startswith(bytes([128 + len(ancla)]) + ancla, f[0]),
+                    "referencia CNCX")
+            fin += f[4]
+            _exigir(fin <= len(html), "posición KF8")
+            numero += 1
         paginas.append(_xhtml(html[cursor:insertar] + html[corte:fin] + html[insertar:corte]))
         cursor = fin
     _exigir(cursor == len(html), "texto KF8 sin asignar")
@@ -137,7 +182,8 @@ def _mobi(datos, version):
     registros = [datos[a:b] for a, b in zip(limites, limites[1:])]
     cab = registros[0]
     _exigir(_entero(cab, 12, 2) == 0, "cifrado no admitido")
-    _exigir(_entero(cab, 0, 2) == 2 and _entero(cab, 8, 2) == 1
+    cantidad = _entero(cab, 8, 2)
+    _exigir(_entero(cab, 0, 2) == 2 and 1 <= cantidad < n
             and _entero(cab, 10, 2) == 4096, "perfil PalmDOC")
     _exigir(cab[16:20] == b"MOBI" and _entero(cab, 28) == 65001
             and _entero(cab, 36) == version, "versión o codificación MOBI")
@@ -148,21 +194,28 @@ def _mobi(datos, version):
     _exigir(exth + _entero(cab, exth + 4) <= inicio < fin <= len(cab), "título MOBI")
     titulo = cab[inicio:fin].decode("utf-8")
     longitud = _entero(cab, 4)
-    for campo, marca in ((200, b"FCIS"), (208, b"FLIS"), (244, b"INDX")):
+    primero = _entero(cab, 80)
+    _exigir(cantidad < primero < n, "primer registro auxiliar MOBI")
+    referencias = [(200, b"FCIS"), (208, b"FLIS"), (244, b"INDX")]
+    if version == 8:
+        referencias.extend([(192, b"FDST"), (248, b"INDX"), (252, b"INDX")])
+    for campo, marca in referencias:
         pos = _entero(cab, campo)
-        _exigir(2 <= pos < n and registros[pos].startswith(marca), "referencia MOBI")
+        _exigir(primero <= pos < n and registros[pos].startswith(marca), "referencia MOBI")
+    _exigir(_entero(cab, 244 if version == 6 else 248) == primero, "primer índice MOBI")
     _exigir(_entero(registros[_entero(cab, 200)], 20) == longitud, "longitud FCIS")
     _exigir(registros[-1] == b"\xe9\x8e\r\n", "fin MOBI")
-    # Un único tráiler con tamaño de un byte y cero bytes de solape UTF-8.
-    texto = registros[1]
-    tam = texto[-1] & 127
-    _exigir(_entero(cab, 240) == 3 and texto[-1] & 128 and 0 < tam < len(texto)
-            and texto[-tam - 1] == 0, "tráiler PalmDOC")
-    texto = _palmdoc(texto[:-tam - 1], longitud)
+    _exigir(_entero(cab, 240) == 3, "banderas PalmDOC")
+    texto = _texto_palmdoc(registros[1:cantidad + 1], longitud)
     if version == 8:
         return titulo, _kf8(registros, texto)
 
     # El HTML MOBI6 de estas muestras usa filepos sin comillas y saltos mbp.
+    posiciones = re.findall(rb' filepos=(\d{10})\b', texto)
+    inicio = texto.index(b"<body>") + len(b"<body>")
+    indice = texto.index(b"<mbp:pagebreak/>") + len(b"<mbp:pagebreak/>")
+    _exigir(inicio < indice and texto.startswith(b"<p ", inicio) and texto.startswith(b"<p ", indice)
+            and list(map(int, posiciones)) == [indice, inicio], "referencias filepos MOBI")
     html = re.sub(rb' filepos=(\d+)', rb' filepos="\1"', texto)
     raiz = ET.fromstring(html.replace(b"<mbp:pagebreak/>", b"<br/>").decode("utf-8"))
     cuerpo = raiz.find("body")

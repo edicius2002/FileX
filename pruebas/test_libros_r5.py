@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 from filex.grafo import Grafo
 from filex.nucleo import FileX
-from scripts.verificar_libros import _palmdoc, leer_muestra
+from scripts.verificar_libros import _palmdoc, _texto_palmdoc, leer_muestra
 
 
 FRASE = "Café de Piura con 12345 unidades. Té de Cusco con 23014 unidades."
@@ -52,6 +52,31 @@ def _alterar(datos, pos):
 
 
 class PalmDoc(unittest.TestCase):
+    def test_solapes_utf8_y_registro_final_completo(self):
+        for letra in ("é", "€", "🌎"):
+            with self.subTest(letra=letra):
+                codigo = letra.encode()
+                resto = codigo[1:]
+                inicio = b"a" * 4095 + b"\x01" + codigo[:1]
+                cantidad = bytes([len(resto)])
+                primero = inicio + resto + cantidad + b"\x81"
+                final = b"z" * (4096 - len(resto))
+                segundo = cantidad + resto + final + b"\x00\x81"
+                self.assertEqual(_texto_palmdoc([primero, segundo], 8192),
+                                 b"a" * 4095 + codigo + final)
+                with self.assertRaisesRegex(ValueError, "solape PalmDOC discordante"):
+                    _texto_palmdoc([primero, _alterar(segundo, 1)], 8192)
+                with self.assertRaisesRegex(ValueError, "solape PalmDOC final"):
+                    _texto_palmdoc([primero], 4096)
+
+    def test_registros_truncados_o_independientes(self):
+        primero = b"a" * 4096 + b"\x00\x81"
+        for registro, motivo in ((b"", "vacío"), (b"a\x00\x01", "tráiler"),
+                                 (b"a\x04\x81", "tamaño"), (b"a\x00\x81", "longitud"),
+                                 (b"\x80\x08\x00\x81", "referencia PalmDOC")):
+            with self.subTest(motivo=motivo), self.assertRaisesRegex(ValueError, motivo):
+                _texto_palmdoc([primero, registro], 4099)
+
     def test_literal_espacio_y_copia_solapada(self):
         self.assertEqual(_palmdoc(b"\x02\xc3\xa9\xe1\x80\x08", 7), "é aaaa".encode())
 
@@ -116,9 +141,98 @@ class LibrosSinteticos(unittest.TestCase):
         cambio = _cambiar_epub(datos, b"12345", b"12346", ".html")
         self.assertEqual(leer_muestra(cambio, "epub"),
                          ("Inventario", esperado.replace("12345", "12346")))
+        self.comprobar_referencia_epub(datos)
+
+    def comprobar_referencia_epub(self, datos):
         roto = _cambiar_epub(datos, b'idref="titlepage"', b'idref="ausente"', ".opf")
         with self.assertRaisesRegex(ValueError, "referencia EPUB"):
             leer_muestra(roto, "epub")
+
+    def comprobar_registros(self, datos, origen, destino):
+        cab = _registro(datos, 0)
+        self.assertEqual(int.from_bytes(datos[cab + 8:cab + 10], "big"), 5)
+        # La tercera entrada de texto empieza con una referencia imposible
+        # cuando se reemplazan sus dos primeros bytes por 80 08.
+        tercero = _registro(datos, 3)
+        roto = datos[:tercero] + b"\x80\x08" + datos[tercero + 2:]
+        with self.assertRaisesRegex(ValueError, "referencia PalmDOC"):
+            leer_muestra(roto, destino)
+        fin = _registro(datos, 4)
+        sin_marca = datos[:fin - 1] + bytes([datos[fin - 1] & 127]) + datos[fin:]
+        with self.assertRaisesRegex(ValueError, "tráiler PalmDOC"):
+            leer_muestra(sin_marca, destino)
+        danos = {
+            "cantidad": (cab + 9, "cantidad de registros"),
+            "banderas": (cab + 243, "banderas PalmDOC"),
+            "cifrado": (cab + 13, "cifrado"),
+            "directorio intermedio": (78 + 8 * 3, "directorio PalmDB"),
+            "índice": (cab + 244, "referencia MOBI"),
+            "FLIS": (cab + 208, "referencia MOBI"),
+            "longitud": (cab + 7, "longitud FCIS"),
+        }
+        if destino == "mobi":
+            # Calibre comprime « f» y deja las diez cifras como literales.
+            pos = datos.index(b"ilepos=", _registro(datos, 1), _registro(datos, 2))
+            danos["índice HTML"] = (pos + len(b"ilepos=") + 9, "filepos MOBI")
+        else:
+            tabla = _registro(datos, _pos(datos, cab + 248) + 1)
+            idxt = tabla + _pos(datos, tabla + 20)
+            segundo = tabla + int.from_bytes(datos[idxt + 6:idxt + 8], "big")
+            # Clave de diez cifras, máscara, referencia, página, ordinal y desplazamiento.
+            danos.update({
+                "ancla": (segundo + 12, "referencia CNCX"),
+                "página": (segundo + 13, "fragmento KF8"),
+                "orden": (segundo + 14, "fragmento KF8"),
+                "desplazamiento": (segundo + 15, "fragmento KF8"),
+                "esqueletos": (cab + 252, "referencia MOBI"),
+                "flujo": (_registro(datos, _pos(datos, cab + 192)) + 16, "FDST"),
+            })
+            if origen == "epub":
+                fin = _registro(datos, 5)
+                campo = fin - 1 - (datos[fin - 1] & 127)
+                self.assertEqual(datos[campo - 1:campo + 1], b"\xa9\x01")
+                danos["solape"] = (campo - 1, "solape PalmDOC discordante")
+        for propiedad, (posicion, motivo) in danos.items():
+            with self.subTest(propiedad=propiedad), self.assertRaisesRegex(ValueError, motivo):
+                leer_muestra(_alterar(datos, posicion), destino)
+
+    def test_cinco_pares_varios_registros(self):
+        importes = {0: "58796", 80: "97461", 159: "65892"}
+        frases = [f"Lote {i:03d}. " + FRASE.replace("12345", importes.get(i, "12345"))
+                  for i in range(160)]
+        # Desplaza la «é» de Café al límite de los registros 4 y 5 en EPUB → AZW3.
+        frases[0] = "Inventario " + frases[0]
+        fuente = self.base / "fuente.html"
+        fuente.write_text('<!doctype html><html><head><meta charset="utf-8">'
+                          '<title>Inventario</title></head><body>'
+                          + "".join(f"<p>{frase}</p>" for frase in frases) + "</body></html>",
+                          encoding="utf-8")
+        libros = {"epub": self.convertir(fuente, "epub")}
+        original = " ".join(frases)
+        self.assertEqual(leer_muestra(libros["epub"].read_bytes(), "epub"), ("Inventario", original))
+        for origen, destino in PARES:
+            with self.subTest(origen=origen, destino=destino):
+                salida = self.convertir(libros[origen], destino)
+                libros.setdefault(destino, salida)
+                datos = salida.read_bytes()
+                esperado = original + (" Table of Contents Start" if "mobi" in (origen, destino) else "")
+                self.assertEqual(leer_muestra(datos, destino), ("Inventario", esperado))
+                for registro, importe in zip((1, 3, 5), importes.values()):
+                    with self.subTest(importe=importe):
+                        antes = importe.encode()
+                        despues = antes[:-1] + b"0"
+                        if destino == "epub":
+                            cambio = _cambiar_epub(datos, antes, despues, ".html")
+                        else:
+                            a, b = _registro(datos, registro), _registro(datos, registro + 1)
+                            self.assertEqual(datos[a:b].count(antes), 1)
+                            cambio = datos[:a] + datos[a:b].replace(antes, despues) + datos[b:]
+                        self.assertEqual(leer_muestra(cambio, destino),
+                                         ("Inventario", esperado.replace(importe, despues.decode())))
+                if destino == "epub":
+                    self.comprobar_referencia_epub(datos)
+                else:
+                    self.comprobar_registros(datos, origen, destino)
 
     def test_cinco_pares_texto_y_estructura(self):
         fuente = self.base / "fuente.html"
