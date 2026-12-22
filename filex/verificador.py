@@ -4203,9 +4203,8 @@ def _tolerancia_audio(*listas_pistas) -> float:
     return tol
 
 
-# Solo tiene sentido hablar de profundidad de bits INFLADA cuando el destino
-# es sin perdida: la 'BitDepth' que Matroska escribe para un AAC es 32 y no
-# significa nada.
+# La profundidad declarada de AAC u Opus no limita la precisión del PCM
+# decodificado. Comparar solo cuando ambos extremos son sin pérdida.
 CODEC_SIN_PERDIDA = {"flac", "alac", "pcm_s16le", "pcm_s24le", "pcm_s32le",
                      "pcm", "wavpack", "tta", "truehd"}
 
@@ -4347,6 +4346,16 @@ def _prof(sonda: dict):
         return int(v) if v else None
     except (TypeError, ValueError):
         return None
+
+
+def _bits_primer_audio(sonda):
+    """La extracción usa la primera pista de audio, incluso si otra es la predeterminada."""
+    pista = next((p for p in sonda.get("pistas", []) if p.get("tipo") == "audio"), None)
+    if pista and _codec_norm(pista.get("codec")) in CODEC_SIN_PERDIDA:
+        bits = _prof(pista)
+        if bits and bits > 0:
+            return bits
+    return None
 
 
 def punto3_propiedades(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
@@ -4519,12 +4528,11 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
         else:
             h.append(_hallazgo(4, "I4", "fallo",
                                "DEGRADACION DE PROFUNDIDAD no pedida ni inevitable", pre, pr))
-    elif cat == "av" and pr and pre and pr > pre:
-        cods = {_codec_norm(x.get("codec"))
-                for x in sonda.get("pistas", []) if x.get("tipo") == "audio"}
-        if cods & CODEC_SIN_PERDIDA:
+    elif cat == "av" and cat_e == "av":
+        pre, pr = _bits_primer_audio(sonda_ent), _bits_primer_audio(sonda)
+        if pre and pr and pr > pre:
             h.append(_hallazgo(4, "A6", "aviso",
-                               "profundidad de bits INFLADA sin informacion nueva", pre, pr))
+                               "aumento de profundidad declarada en la primera pista de audio", pre, pr))
 
     # ---------- canal alfa (trampa del 'alfa trivial') ----------
     if cat == "imagen" and cat_e == "imagen":

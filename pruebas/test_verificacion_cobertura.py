@@ -71,7 +71,7 @@ class Avisos(TestCase):
             self.assertEqual((h["regla"], h["severidad"]), ("P1", severidad))
 
     def test_a6_flac_con_mas_bits_que_el_origen_mantiene_el_aviso(self):
-        entrada = dict(categoria="av", pistas=[dict(tipo="audio", codec="aac", profundidad_bits=16)])
+        entrada = dict(categoria="av", pistas=[dict(tipo="audio", codec="pcm_s16le", profundidad_bits=16)])
         pista = dict(tipo="audio", codec="flac", profundidad_bits=16)
         salida = dict(categoria="av", pistas=[pista])
         pedido = {"destino": "flac"}
@@ -79,6 +79,19 @@ class Avisos(TestCase):
         pista["profundidad_bits"] = 24
         h, = v.punto4_pedido(salida, entrada, pedido)
         self.assertEqual((h["regla"], h["severidad"]), ("A6", "aviso"))
+
+    def test_a6_no_confunde_video_ni_profundidad_de_contenedor_con_pcm(self):
+        def audio(codec, bits):
+            return dict(tipo="audio", codec=codec, profundidad_bits=bits)
+
+        video = dict(tipo="video", codec="avc1", profundidad_bits=8)
+        salida = dict(categoria="av", pistas=[audio("flac", 24)])
+        for codec, bits in (("mp4a", 16), ("aac", 16), ("A_OPUS", 16), ("flac", 24),
+                            ("flac", None), ("flac", "0"), ("flac", "N/A")):
+            with self.subTest(codec=codec, bits=bits):
+                entrada = dict(categoria="av", pistas=[video, audio(codec, bits), audio("flac", 16)])
+                hs = v.punto4_pedido(salida, entrada, {"destino": "flac"})
+                self.assertFalse(any(h["regla"] == "A6" for h in hs))
 
 
 class Imagenes(Cobertura):
