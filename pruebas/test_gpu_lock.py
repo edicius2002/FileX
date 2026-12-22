@@ -68,11 +68,22 @@ class GpuMutex(unittest.TestCase):
                 a.wait(timeout=20)
             cerrar(a)
 
-    def test_api_contexto(self):
+    @mock.patch.object(gpu, "vram_libre_mib", return_value=gpu.LIBRE_AVISO_MIB)
+    def test_api_contexto(self, vram):
         with gpu.Lock("prueba-c38-contexto") as x:
             self.assertTrue(x.mio)
             self.assertTrue(gpu.poseido())
         self.assertFalse(gpu.poseido())
+        vram.assert_called_once_with()
+
+    def test_contexto_con_gpu_ocupada_libera_el_candado(self):
+        with mock.patch.object(gpu, "GUARD", "abortar"), \
+                mock.patch.object(gpu, "vram_libre_mib", return_value=0):
+            with self.assertRaisesRegex(gpu.GpuOcupada, "OCUPADA"):
+                with gpu.Lock("prueba-vram"):
+                    self.fail("se permitió usar una tarjeta ocupada")
+        self.assertFalse(gpu.poseido())
+        self.assertTrue(gpu.esta_libre())
 
 
 class VivoDespachaPorPlataforma(unittest.TestCase):
@@ -90,6 +101,13 @@ class VivoDespachaPorPlataforma(unittest.TestCase):
             gpu._vivo("123", "python.exe")
         vw.assert_called_once_with("123", "python.exe")
         vp.assert_not_called()
+
+    def test_tasklist_denegado_o_vacio_no_permite_robar_el_lock(self):
+        for rc, salida, vivo in ((1, b"", True), (0, b"", True),
+                                 (0, b"INFO: No tasks are running", False)):
+            with self.subTest(rc=rc, salida=salida), mock.patch.object(
+                    subprocess, "run", return_value=subprocess.CompletedProcess([], rc, salida)):
+                self.assertEqual(gpu._vivo_win32("123", "python.exe"), vivo)
 
     def test_fuera_de_win32_llama_a_la_rama_de_os_kill(self):
         with mock.patch.object(gpu, "_vivo_win32", return_value=True) as vw, \

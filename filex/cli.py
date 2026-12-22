@@ -10,8 +10,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
+from pathlib import Path
 
-from . import __version__, formatos
+from . import __version__, formatos, perfiles
 from .nucleo import FileX
 
 
@@ -19,27 +21,86 @@ def _fmt_ms(ms: float) -> str:
     return f"{ms:.0f} ms" if ms >= 1 else f"{ms:.2f} ms"
 
 
+def _resumen(cuentas):
+    return " · ".join(f"{n} {k}" for k, n in sorted(cuentas.items()))
+
+
 def _inventario(fx: FileX, args) -> int:
-    print(f"FileX {__version__}\n")
-    print("MOTORES")
-    for m in fx.disponibles:
-        n = len([a for a in m.aristas if a.estado == "real"])
-        print(f"  ✓ {m.nombre:<14} {m.version or '?':<12} "
-              f"{len(m.aristas):>4} aristas ({n} medidas)")
-    for m in fx.ausentes:
-        # «Un motor cuyo binario falta se auto-excluye y la CLI lo INFORMA».
-        # Y el mensaje nombra la CAPACIDAD que falta, no el comando que la
-        # instala (R14): kordoc responde con su propia CLI, docling con `pip`.
-        print(f"  ✗ {m.nombre:<14} no disponible — "
-              + (m.motivo_ausencia or f"falta el ejecutable '{m.binario}'"))
-    total = len(fx.grafo.aristas)
-    reales = len([a for a in fx.grafo.aristas if a.estado == "real"])
-    print(f"\nGRAFO: {total} aristas, {reales} respaldadas por una medición "
-          f"reproducible del patrón oro.")
-    print("El resto están SIN SONDEAR y se marcan como tal: declarar 'nominal'")
-    print("como si fuera 'real' es el fallo central del sector (41,0 % de las")
-    print("aristas que los catálogos declaran no existen).")
+    datos = {}
+    for m in fx.motores.values():
+        filas = getattr(m, "certificados", {})
+        datos[m.nombre] = dict(
+            disponible=m.disponible, build=m.build, total=len(m.aristas),
+            motivo="" if m.disponible else m.motivo_ausencia or f"falta el ejecutable '{m.binario}'",
+            estados=dict(Counter(a.estado for a in m.aristas)),
+            certificacion=dict(Counter(f["veredicto"] for f in filas.values())),
+            importadas=sum(f["importada"] for f in filas.values()))
+    if args.json:
+        print(json.dumps(dict(filex=__version__, python=sys.version.split()[0],
+                              motores=datos, total=len(fx.grafo.aristas)), ensure_ascii=False, indent=2))
+        return 0
+    print(f"FileX {__version__} · Python {sys.version.split()[0]}\n\nMOTORES")
+    for nombre, d in datos.items():
+        if not d["disponible"]:
+            print(f"  ✗ {nombre:<14} no disponible — {d['motivo']}")
+            continue
+        print(f"  ✓ {d['build']} · {d['total']} aristas · {_resumen(d['estados'])}")
+        print(f"    Certificación compatible: {_resumen(d['certificacion']) or 'pendiente'}"
+              f" · {d['importadas']} registros importados")
+    print(f"\nGRAFO: {len(fx.grafo.aristas)} aristas. Las medidas incluyen referencias históricas.")
+    print("Ejecuta filex certificar para comprobar las muestras de esta instalación.")
     return 0
+
+
+def _certificar(fx: FileX, args) -> int:
+    try:
+        if args.raiz:
+            raise ValueError("certificar trabaja en temporales propios y no admite --raiz")
+        if args.completar and not args.importar:
+            raise ValueError("--completar requiere --importar")
+        informe = perfiles.leer(args.importar) if args.importar else None
+        if args.motor:
+            if args.motor not in fx.motores:
+                raise ValueError(f"motor desconocido: {args.motor}")
+            seleccion = [m for m in fx.disponibles if m.nombre == args.motor]
+        elif informe is not None and not args.completar:
+            nombres = informe.get("motores")
+            if not isinstance(nombres, dict) or not nombres:
+                raise ValueError("informe sin motores")
+            if not nombres.keys() <= {m.nombre for m in fx.disponibles}:
+                raise ValueError("el informe contiene motores ausentes, selecciona uno con --motor")
+            seleccion = [fx.motores[n] for n in nombres]
+        else:
+            seleccion = fx.disponibles
+        if not seleccion:
+            print("Sin motores disponibles para certificar. Consulta filex motores.", file=sys.stderr)
+            return 1
+        resultado = perfiles.procesar(fx, seleccion, timeout=args.timeout,
+                                      repetir=args.repetir, importar=informe, completar=args.completar)
+        if args.exportar:
+            perfiles.escribir(args.exportar, resultado)
+    except (ValueError, OSError) as exc:
+        print(f"No se pudo certificar: {exc}", file=sys.stderr)
+        return 2 if isinstance(exc, ValueError) else 1
+
+    if args.json:
+        print(json.dumps(resultado, ensure_ascii=False, indent=2))
+    fallo = False
+    for nombre, motor in resultado["motores"].items():
+        resumen = motor["resumen"]
+        if not resumen.keys() & perfiles.POSITIVOS or resumen.keys() & perfiles.REINTENTAR:
+            fallo = True
+        if not args.json:
+            print(f"{nombre} · {_resumen(resumen)}")
+            print(f"  {motor['evaluadas']} evaluadas · {motor['reutilizadas']} reutilizadas")
+            for par, fila in motor["aristas"].items():
+                if fila["veredicto"] != "ok":
+                    print(f"  {par}  {fila['veredicto']}  {fila['motivo']}")
+    if not args.json:
+        if fx.ausentes and not args.motor:
+            print("Sin evaluar por ausencia de motor: " + ", ".join(m.nombre for m in fx.ausentes))
+        print("Alcance: una muestra por conversión directa, con parámetros predeterminados.")
+    return int(fallo)
 
 
 def _destinos(fx: FileX, args) -> int:
@@ -170,7 +231,21 @@ def construir_parser() -> argparse.ArgumentParser:
     c.set_defaults(func=_convertir)
 
     m = sub.add_parser("motores", help="qué motores hay y qué aristas aportan")
+    m.add_argument("--json", action="store_true")
     m.set_defaults(func=_inventario)
+
+    cert = sub.add_parser("certificar", help="probar conversiones directas y guardar los resultados")
+    cert.add_argument("--motor", help="limitar a un motor de la lista de filex motores")
+    cert.add_argument("--timeout", type=float, default=60.0, help="segundos por invocación")
+    cert.add_argument("--json", action="store_true")
+    cert.add_argument("--exportar", type=Path, metavar="INFORME", help="guardar informe JSON")
+    cert.add_argument("--completar", action="store_true",
+                      help="con --importar, medir localmente lo que falte o sea incompatible")
+    modo = cert.add_mutually_exclusive_group()
+    modo.add_argument("--repetir", action="store_true", help="volver a medir incluso los éxitos")
+    modo.add_argument("--importar", type=Path, metavar="INFORME",
+                      help="reutilizar un informe compatible de confianza sin convertir")
+    cert.set_defaults(func=_certificar)
 
     d = sub.add_parser("destinos", help="a qué formatos se llega desde uno dado")
     d.add_argument("formato")
@@ -197,7 +272,7 @@ def _consola_utf8() -> None:
             pass
 
 
-_ORDENES = {"convertir", "motores", "destinos", "plan"}
+_ORDENES = {"convertir", "motores", "destinos", "plan", "certificar"}
 
 
 def main(argv=None) -> int:
@@ -238,9 +313,18 @@ def main(argv=None) -> int:
     # aborta con `SystemExit(2)` ("invalid choice") antes de que el código
     # de más abajo pudiera mirar `args.orden is None` — la forma corta
     # estaba MUERTA desde el commit del hito 1 (MEDIDO: nunca se ejecutó).
-    resto = [a for a in argv if not a.startswith("-")]
-    if resto and resto[0] not in _ORDENES and len(resto) == 2:
-        argv = ["convertir", *argv]
+    # La raíz es una opción global y su valor no es el archivo de entrada.
+    inicio = 0
+    while inicio < len(argv):
+        if argv[inicio] == "--raiz":
+            inicio += 2
+        elif argv[inicio].startswith("--raiz="):
+            inicio += 1
+        else:
+            break
+    resto = [a for a in argv[inicio:] if not a.startswith("-")]
+    if len(resto) == 2 and resto[0] not in _ORDENES:
+        argv.insert(inicio, "convertir")
 
     args = p.parse_args(argv)
     if args.orden is None:

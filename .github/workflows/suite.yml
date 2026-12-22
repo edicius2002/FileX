@@ -1,42 +1,7 @@
 name: suite
 
-# Los módulos de prueba que un runner de Linux PUEDE ejecutar, medidos uno a uno
-# con `ci/sonda_linux.py` y congelados en `ci/linux-apto.json`.
-#
-# **18 de 19 módulos · 450 pruebas · 110 saltadas · 10,776 s**, MEDIDO EN EL
-# RUNNER (ejecución 33834111090, sobre 18f4602). El que falta NO se ejecuta y
-# hay que decir por qué, o el verde miente:
-#
-#   FALLA    test_hito4 -- 1 fallo de 31 corridas, 18 saltadas. PENDIENTE de
-#            traza: el motivo NO está verificado y no se inventa, que un
-#            recuento no es una causa (trampas 25 y 111).
-#   CUELGA   ninguno. test_cancelacion colgaba en la medida del 01/09 y hoy
-#            pasa; por qué dejó de colgar tampoco está verificado.
-#
-# Este fichero estuvo congelado en SIETE módulos del 01/09 al 03/09 mientras el
-# runner medía dieciséis, así que el trabajo `linux` ejecutaba 7 de 18 y nadie
-# lo sabía. Los nueve que faltaban NO se arreglaron: ya pasaban, y lo roto era
-# el fichero. Trampa 110, fila C47.
-#
-# Y la lista **no se puede medir en la máquina del proyecto**: allí, en WSL2
-# sobre DrvFs con Python 3.14, salían 11 aptos y 262 pruebas, y los mismos once
-# aquí daban 23 fallos y 7 errores. De aquellas dos listas -- 11 y 7 -- sólo
-# coincidían CINCO módulos. Trampa 104.
-#
-# **`lfs: false` sigue siendo seguro, pero YA NO porque nadie lea `corpus/`.**
-# Con siete módulos era cierto; con dieciocho es falso: DOCE de los dieciocho
-# lo nombran (contado sobre `ci/linux-apto.json`, no supuesto). Lo que lo
-# sostiene ahora son sus guardas, que miran el TAMAÑO y no la existencia: un
-# puntero de LFS de 130 B *existe*, así que `os.path.exists` decía que sí y el
-# módulo reventaba (trampa 107). La cuota gratuita de LFS es de 1 GB de ancho
-# de banda AL MES y el corpus pesa 254 MB: cuatro ejecuciones la agotan.
-#
-# De las 450 pruebas, **110 se saltan aquí**. Cuánto de esas 110 es el corpus y
-# cuánto son la tarjeta, Docker o win32 NO está medido, y no se reparte a ojo:
-# un motivo se escribe con la traza delante o se deja en PENDIENTE (trampa 111).
-#
-# Esto NO sustituye a la suite del proyecto: las pruebas `win32`, la GPU y los
-# contenedores locales sólo corren en la máquina. Ver CONTRIBUTING.md §1.
+# La suite descubre todos los modulos. Las pruebas de integracion declaran
+# sus omisiones cuando faltan motores, hardware o el corpus de Git LFS.
 
 on:
   push:
@@ -67,13 +32,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # SÓLO 3.11, y no por comodidad. Con 3.13 en la matriz, `test_sondeo`
-        # falla -- y tiene razón: la huella del código es función del INTÉRPRETE,
-        # no sólo del código, porque `ast.dump` cambia entre versiones. Mismo
-        # runner, mismos bytes, 3.11 verde y 3.13 con las aristas de los siete
-        # motores caducadas. Meter 3.13 aquí no probaría compatibilidad: sólo
-        # dejaría la CI roja por un sellado que es correcto. Trampa 105, C43.
-        python: ['3.11']
+        # 3.11 compara los sellos originales. Las otras versiones deben
+        # descartarlos por intérprete y admitir sus propios perfiles.
+        python: ['3.11', '3.12', '3.13']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -95,11 +56,15 @@ jobs:
           python3 -c "import filex; print('filex', filex.__file__)"
           python3 -m filex motores
 
-      - name: Los módulos declarados APTOS
-        run: |
-          MODULOS=$(python3 -c "import json; print(' '.join('pruebas.'+m for m in json.load(open('ci/linux-apto.json'))['aptos']))")
-          echo "ejecutando: $MODULOS"
-          python3 -m unittest $MODULOS
+      - name: Dependencia opcional para las pruebas de sesiones MCP
+        run: python3 -m pip install "anyio>=4,<5"
+
+      - name: Ejecutar todos los modulos
+        run: python3 -X utf8 -m unittest discover -s pruebas -v
+
+      - name: Instalar y probar el paquete fuera del clon
+        if: matrix.python == '3.11'
+        run: python3 ci/paquete.py
 
   deriva:
     # Vuelve a MEDIR qué es apto, en el runner de verdad. `ci/linux-apto.json`
@@ -125,6 +90,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Dependencia opcional para las pruebas de sesiones MCP
+        run: python3 -m pip install "anyio>=4,<5"
+
       - name: Medir módulo a módulo, con tope
         run: python3 ci/sonda_linux.py --tope 90 --json /tmp/linux-apto-runner.json
 
@@ -142,10 +110,8 @@ jobs:
           print("DERIVA -- regenera ci/linux-apto.json desde el artefacto de ESTA ejecución")
           print("  ya no son aptos: %s" % perdidos)
           print("  aptos nuevos:    %s" % nuevos)
-          # Las dos direcciones son fallo, y por motivos distintos. Perder un
-          # módulo es una regresión. Ganarlo también hay que atenderlo: mientras
-          # no entre en el fichero, el trabajo `linux` NO LO EJECUTA, así que la
-          # lista vieja es cobertura que se está perdiendo en silencio.
+          # El descubrimiento ejecuta los módulos nuevos automáticamente.
+          # Mantener el inventario al día permite detectar pérdidas posteriores.
           sys.exit(1)
           EOF
 

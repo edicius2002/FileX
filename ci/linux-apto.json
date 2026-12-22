@@ -12,25 +12,24 @@
     "test_cancelacion_procesos",
     "test_cerrojo",
     "test_cerrojo_unico",
+    "test_certificacion",
     "test_contrato_v",
     "test_datos_csv",
     "test_firmas_cierre",
-    "test_grafo_rasteriza",
     "test_gpu_lock",
+    "test_grafo_rasteriza",
     "test_hito1",
     "test_hito2",
+    "test_hito4",
     "test_hito5",
     "test_hito6",
     "test_hito7",
+    "test_instalacion",
+    "test_perfiles",
+    "test_rutas_portables",
     "test_sondeo",
     "test_watcher_n"
   ],
-  "no_aptos": {
-    "cuelga": {},
-    "falla": {
-      "test_hito4": "1 fallo de 31 corridas (18 saltadas) -- PENDIENTE de traza, motivo no verificado. Se declara asi en vez de inventarlo: un recuento no es una causa (trampa 25). El modulo cambio en esta misma ronda al fusionar `filex-suelo-y-mcp`, asi que la traza hay que sacarla de una ejecucion posterior a esa fusion, no de una anterior."
-    }
-  },
   "historico": {
     "_": "Lo que declaraba este fichero antes del 03/09, y lo que daba el MISMO barrido en la maquina del proyecto. Se conserva porque la diferencia es el hallazgo, no un residuo.",
     "congelado_01_09": [
@@ -62,5 +61,12 @@
       "test_firmas_cierre",
       "test_hito6"
     ]
-  }
+  },
+  "no_aptos_septiembre": {
+    "cuelga": {},
+    "falla": {
+      "test_hito4": "1 fallo de 31 corridas (18 saltadas) -- PENDIENTE de traza, motivo no verificado. Se declara asi en vez de inventarlo: un recuento no es una causa (trampa 25). El modulo cambio en esta misma ronda al fusionar `filex-suelo-y-mcp`, asi que la traza hay que sacarla de una ejecucion posterior a esa fusion, no de una anterior."
+    }
+  },
+  "alcance_actual": "Lista de los 23 modulos que deben ejecutarse en CI. Los recuentos, diagnosticos y exclusiones de septiembre son historicos. Consultar el flujo de la revision para ver que se ejecuto."
 }

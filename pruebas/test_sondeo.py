@@ -595,6 +595,12 @@ class SelladoDelDisco(unittest.TestCase):
             d = sondeo.cargar(m.nombre)
             if not d or not d.get("huella"):
                 continue
+            if d.get("interprete") != huella.interprete_actual():
+                # C43. Un AST de otra versión no permite comparar huellas.
+                # Comprobar en su lugar que el registro rechaza ese sondeo.
+                sondeo.aplicar(m.nombre, d["build"], m._aristas())
+                self.assertIn(m.nombre, sondeo.diagnostico()["interprete_distinto"])
+                continue
             faltan = huella.diferencias(d["huella"], huella.de_motor(m))
             if faltan:
                 malos[m.nombre] = faltan
@@ -651,8 +657,9 @@ class SelladoDelDisco(unittest.TestCase):
             vistos += 1
             with self.subTest(motor=m.nombre):
                 diag = sondeo.diagnostico()
-                self.assertNotIn(m.nombre, diag["interprete_distinto"],
-                                 "se declaró no comparable con SU PROPIO sello")
+                self.assertEqual(m.nombre in diag["interprete_distinto"],
+                                 m.build == d["build"] and
+                                 d["interprete"] != huella.interprete_actual())
                 self.assertNotIn(m.nombre, diag["caducados"])
         # Dos ausencias distintas, y confundirlas es la trampa 43: «no se
         # puede» no es «no está».

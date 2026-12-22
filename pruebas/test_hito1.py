@@ -10,6 +10,7 @@ que saber cuál es cuál.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import shutil
 import sys
 import tempfile
@@ -163,11 +164,33 @@ class CuandoNoHayCamino(unittest.TestCase):
 class Confinar(unittest.TestCase):
     def setUp(self):
         self.base = tempfile.mkdtemp(prefix="filex-test-")
+        self.addCleanup(shutil.rmtree, self.base)
         self.permitido = os.path.join(self.base, "permitido")
         self.vecino = os.path.join(self.base, "permitido_secreto")
         os.makedirs(self.permitido, exist_ok=True)
         os.makedirs(self.vecino, exist_ok=True)
         self.c = Confinamiento([self.permitido])
+
+    @unittest.skipUnless(sys.platform == "win32", "alias NTFS 8.3")
+    def test_raiz_corta_conserva_el_control_de_lectura_y_escritura(self):
+        import ctypes
+        buf = ctypes.create_unicode_buffer(4096)
+        n = ctypes.windll.kernel32.GetShortPathNameW(self.permitido, buf, len(buf))
+        if not 0 < n < len(buf) or "~" not in buf.value:
+            self.skipTest("la unidad no proporciona un alias corto")
+        c = Confinamiento([buf.value], [buf.value])
+        entrada = os.path.join(buf.value, "x.txt")
+        with open(entrada, "wb") as f:
+            f.write(b"FileX")
+        self.assertEqual(c.resolver(entrada), os.path.realpath(entrada))
+        self.assertEqual(c.resolver(buf.value, escritura=True), os.path.realpath(buf.value))
+        anclada = c.abrir_confinado(entrada)
+        try:
+            self.assertEqual(os.read(anclada.fd, 5), b"FileX")
+        finally:
+            anclada.cerrar()
+        with self.assertRaises(Denegado):
+            c.resolver(self.vecino, escritura=True)
 
     def test_R2_el_vecino_con_el_mismo_prefijo_NO_entra(self):
         # Sin el `+ os.sep`, la raíz `permitido` deja pasar `permitido_secreto`.
@@ -477,8 +500,8 @@ class PuntoCinco(unittest.TestCase):
 
     def test_el_censo_ve_lo_que_nadie_pidio(self):
         with DirectorioDeTrabajo() as t:
-            open(t.destino("salida.webp"), "wb").write(b"x")
-            open(t.destino("chunk-stream0-00001.m4s"), "wb").write(b"y" * 100)
+            Path(t.destino("salida.webp")).write_bytes(b"x")
+            Path(t.destino("chunk-stream0-00001.m4s")).write_bytes(b"y" * 100)
             sobra = t.sobrantes(["salida.webp"])
         self.assertIn("chunk-stream0-00001.m4s", sobra)
         self.assertEqual(sobra["chunk-stream0-00001.m4s"], 100)
@@ -486,7 +509,7 @@ class PuntoCinco(unittest.TestCase):
     def test_el_desechable_se_borra_entero(self):
         t = DirectorioDeTrabajo()
         ruta = t.ruta
-        open(t.destino("basura.bin"), "wb").write(b"x")
+        Path(t.destino("basura.bin")).write_bytes(b"x")
         t.__exit__(None, None, None)
         self.assertFalse(os.path.exists(ruta))
 
@@ -494,7 +517,7 @@ class PuntoCinco(unittest.TestCase):
         # El punto 5 no se puede verificar a posteriori: si el censo muriera con
         # el directorio, no habría punto 5.
         t = DirectorioDeTrabajo()
-        open(t.destino("a.png"), "wb").write(b"x")
+        Path(t.destino("a.png")).write_bytes(b"x")
         c = t.censo()
         t.cerrar()
         clave = os.path.abspath(t.ruta)

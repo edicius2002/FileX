@@ -66,8 +66,9 @@ def _lanzar(fuente: str, *args: str):
         datos = json.loads(linea)
     except ValueError:
         p.kill()
+        _, errores = p.communicate(timeout=30)
         raise AssertionError(f"el hijo no dijo nada util: {linea!r} "
-                             f"{p.stderr.read()[:400]!r}")
+                             f"{errores[:400]!r}")
     return p, datos
 
 
@@ -77,6 +78,9 @@ def _matar(p) -> None:
         p.wait(timeout=30)
     except Exception:
         pass
+    finally:
+        p.stdout.close()
+        p.stderr.close()
 
 
 def _espera_a_que_muera(pid: int, tope: float = 30.0) -> bool:
@@ -149,7 +153,7 @@ class CerrojoDeMaquina(unittest.TestCase):
                            capture_output=True, timeout=60)
         else:
             p1.kill()
-        p1.wait(timeout=60)
+        p1.communicate(timeout=60)
         p2, r2 = _lanzar(HIJO_CANDADO, RAIZ, self.dir1, self.nombre, "0")
         try:
             self.assertTrue(r2["ok"],
@@ -372,6 +376,7 @@ class DeteccionYAfinidad(unittest.TestCase):
         finally:
             p.kill()
             p.wait(timeout=30)
+            p.stdout.close()
             if pid_real is not None:
                 self.assertTrue(_espera_a_que_muera(pid_real, tope=30),
                                 "el proceso que abrió el fichero sigue vivo")

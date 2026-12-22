@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import shutil
 import sys
 import tempfile
@@ -131,11 +132,22 @@ class Catalogo(unittest.TestCase):
         como una herramienta. Generar una herramienta por motor es el mecanismo
         que produce las 27 planas de `video-audio-mcp`, de las que 13 son casos
         particulares de 2."""
-        del_grafo = {a.destino for a in self.fx.grafo.aristas}
-        d = (self.h[0] if isinstance(self.h[0], dict)
-             else self.h[0].model_dump(by_alias=True))
-        enum = d["inputSchema"]["properties"]["formato_destino"]["enum"]
-        self.assertEqual(set(enum), del_grafo)
+        from filex.grafo import Grafo
+        from filex.motores import FFmpeg
+
+        def destinos(h):
+            d = h[0] if isinstance(h[0], dict) else h[0].model_dump(by_alias=True)
+            return d["inputSchema"]["properties"]["formato_destino"]["enum"]
+
+        self.assertEqual(set(destinos(self.h)), {a.destino for a in self.fx.grafo.aristas})
+        # El runner puede no tener motores. Probar también ambos extremos de
+        # forma determinista, sin invocar el ejecutable de FFmpeg.
+        self.fx.grafo = Grafo()
+        self.assertEqual(destinos(M.catalogo(self.fx)), [])
+        aristas = FFmpeg()._aristas()
+        self.fx.grafo = Grafo(aristas)
+        enum = destinos(M.catalogo(self.fx))
+        self.assertEqual(set(enum), {a.destino for a in aristas})
         self.assertGreater(len(enum), 5)
 
     def test_un_motor_nuevo_no_toca_este_fichero(self):
@@ -703,6 +715,14 @@ class Subsuncion(unittest.TestCase):
         self.assertEqual(self._sobrantes(cat, False), [])
 
 
+try:
+    import anyio as _anyio  # noqa: F401
+    HAY_ANYIO = True
+except ImportError:
+    HAY_ANYIO = False
+
+
+@unittest.skipUnless(HAY_ANYIO, "hace falta anyio (viene con el SDK de MCP)")
 class RootsCacheYFallo(unittest.TestCase):
     """C36 ítem 6 — lo que la caché de roots puede y no puede sellar."""
 
@@ -727,7 +747,7 @@ class RootsCacheYFallo(unittest.TestCase):
             if self.llamadas in self.fallar_en:
                 raise RuntimeError("el canal de vuelta no respondió")
             return RootsCacheYFallo._Res(
-                [RootsCacheYFallo._Raiz("file:///" + r.replace(os.sep, "/"))
+                [RootsCacheYFallo._Raiz(Path(r).as_uri())
                  for r in self.raices])
 
     @staticmethod
@@ -838,14 +858,6 @@ class RootsCacheYFallo(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
-try:
-    import anyio as _anyio  # noqa: F401
-
-    HAY_ANYIO = True
-except Exception:
-    HAY_ANYIO = False
-
-
 class _SesionDeRoots:
     """Doble de sesión para N34. Cuenta las idas y vueltas y puede fallar.
 
@@ -877,8 +889,7 @@ class _SesionDeRoots:
             def __init__(self, roots):
                 self.roots = roots
 
-        return _Res([_R("file:///" + r.replace(os.sep, "/"))
-                     for r in self._raices])
+        return _Res([_R(Path(r).as_uri()) for r in self._raices])
 
 
 @unittest.skipUnless(HAY_ANYIO, "hace falta anyio (viene con el SDK de MCP)")
@@ -1058,10 +1069,8 @@ class RaicesMixtasPorMCP(unittest.TestCase):
 class _SesionDeUris:
     """Doble que entrega URIs LITERALES, no rutas.
 
-    `_SesionDeRoots` fabrica el URI con `"file:///" + ruta`, que es justo la
-    forma cuya traducción N37 pone a prueba: con él no se puede expresar una
-    *authority*. Se añade uno nuevo en vez de cambiar aquél porque aquél es el
-    instrumento de N34 y **un arnés no se toca mientras mide otra cosa**.
+    `_SesionDeRoots` convierte rutas locales con `Path.as_uri()`. N37
+    necesita probar también valores explícitos de *authority*.
     """
 
     def __init__(self, uris):
@@ -1211,7 +1220,7 @@ class AuthorityDeUriN37(unittest.TestCase):
         """
         d = tempfile.mkdtemp(prefix="n37-t-")
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
-        uri_bueno = "file:///" + os.path.abspath(d).replace(os.sep, "/")
+        uri_bueno = Path(d).as_uri()
         fx, g = self._asegurar(["file://servidor/recurso", uri_bueno])
         self.assertFalse(g.sin_acceso)
         self.assertIsNotNone(fx.confinamiento)
@@ -1233,7 +1242,7 @@ class AuthorityDeUriN37(unittest.TestCase):
         d = tempfile.mkdtemp(prefix="n37-r-")
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         reg = os.path.join(d, "registro.tsv")
-        uri_bueno = "file:///" + os.path.abspath(d).replace(os.sep, "/")
+        uri_bueno = Path(d).as_uri()
         antes = dict(os.environ)
         os.environ[M.Raices.VAR_REGISTRO] = reg
         try:
@@ -1242,7 +1251,7 @@ class AuthorityDeUriN37(unittest.TestCase):
             os.environ.clear()
             os.environ.update(antes)
         self.assertTrue(os.path.exists(reg), "el descarte tiene que dejar rastro")
-        texto = open(reg, encoding="utf-8").read()
+        texto = Path(reg).read_text(encoding="utf-8")
         self.assertIn("motivo=uri_no_traducible", texto)
         self.assertIn("file://servidor/recurso", texto)
 

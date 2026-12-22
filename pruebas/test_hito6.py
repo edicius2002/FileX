@@ -626,7 +626,8 @@ class Forma(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.fuente = open(sidecar.__file__, encoding="utf-8").read()
+        with open(sidecar.__file__, encoding="utf-8") as archivo:
+            cls.fuente = archivo.read()
         try:
             cls.arbol = ast.parse(cls.fuente)
         except SyntaxError:                                     # pragma: no cover

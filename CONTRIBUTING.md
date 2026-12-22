@@ -10,29 +10,28 @@ si vas a tocar algo. El inventario de trabajo, con su estado fila a fila, vive e
 
 ---
 
-## 1. Lo primero: qué NO puede comprobar la CI
+## 1. Alcance de la integración continua
 
-Esto va delante de todo lo demás, porque una CI verde que no cubre lo que importa es peor
-que no tener CI: es un **falso verde**, y el repositorio ya tiene medido lo que cuesta uno
-(trampas 94 y 101).
-
-| Lo que se ejecuta en GitHub | Lo que **sólo** se ejecuta en la máquina del proyecto |
+| Flujo | Qué comprueba |
 |---|---|
-| Las nueve comprobaciones de `ci/integridad.py` | **Las pruebas `win32`**: `os.replace` como cerrojo, el mutex `Global\`, la DACL, los nombres 8.3 — es decir, **casi todo el valor del proyecto** |
-| La parte de la suite que corre en Linux sin corpus — **hoy informa, no bloquea**: la lista de aptos está medida en WSL2 y en el runner no se sostiene (C42, trampa 104) | Todo lo que toca la **GPU**: el lock, los seis motores de OCR, el sidecar |
-| Que el paquete importa y la CLI arranca | Los **contenedores locales**: `filex-c13`, SnapOtter, ConvertX, Gotenberg |
-| | Todo lo que lee el **corpus**, que son 254 MB en Git LFS |
+| [Integridad](.github/workflows/integridad.yml) | Nueve comprobaciones de documentación y evidencia. |
+| [Linux](.github/workflows/suite.yml) | Descubrimiento completo con Python 3.11, 3.12 y 3.13. El trabajo de deriva compara la medición semanal con [linux-apto.json](ci/linux-apto.json). |
+| [Windows](.github/workflows/windows-tests.yml) | Descubrimiento completo en NTFS con Python 3.11. La medición manual conserva las trazas por módulo para contrastar [windows-hosted-apto.json](ci/windows-hosted-apto.json). |
+| [GPU en Windows](.github/workflows/windows-gpu.yml) | Flujo manual para un equipo autoalojado. Las pruebas de GPU se solicitan explícitamente. |
 
-**Un `✅` de GitHub no dice que la medición esté bien.** Dice que la documentación es
-coherente y que el código sigue importándose en Linux. La medición se acepta ejecutando la
-suite en Windows con Docker levantado, y el resultado se declara en el PR.
+Windows descarga únicamente `trivial.png`, `tipico.png` y `tipico.jpg` de Git LFS para
+probar conversiones reales con ImageMagick. Linux omite la descarga de Git LFS. Documenta
+por separado los casos que requieren el resto del corpus, contenedores o GPU.
+Añade los módulos nuevos a los inventarios
+y contrasta los resultados del ejecutor. Los flujos instalan AnyIO para las pruebas
+de sesiones MCP. Con Python 3.11 también ejecutan `python ci/paquete.py`. Si ya tienes
+setuptools 77 o posterior y wheel, puedes usar `python ci/paquete.py --sin-red`.
 
-> **Por qué no hay un runner que lo haga.** Hace falta una RTX 3060 con su driver, un
-> Windows con NTFS —para `os.replace`, los ADS y los nombres 8.3—, y cuatro contenedores
-> construidos a mano. Un runner alojado de GitHub no tiene ninguna de las tres cosas. Un
-> runner **autoalojado** en esta máquina sí podría, y es una decisión abierta: expondría el
-> escritorio del usuario a cualquier PR de un tercero, que es exactamente lo que un
-> repositorio público no debería hacer sin pensarlo.
+Para contrastar las capacidades de una instalación, usa `python -m filex motores --json` y
+`python -m filex certificar --repetir`. La certificación usa muestras locales y la suite
+comprueba otras propiedades del código. Informa ambos resultados por separado. Los
+informes de un equipo y su caché son datos locales. Para publicar mediciones reproducibles,
+sigue las reglas de las secciones 3 y 4.
 
 ---
 
@@ -82,8 +81,7 @@ medido (trampas 94 y 101):
 2. **El entorno.** Sin demonio de Docker, 12 pruebas **se saltan**: el hito 5 entero y la
    cancelación real de contenedor. Con Docker, aquel mismo día (31/08/2026):
    `420 passed · 2 skipped · 0 failed`. *(Las tres cifras de este punto y del anterior son
-   del 31/08/2026 y están aquí como ejemplo del efecto, no como el recuento vigente: el de
-   hoy está en el `README.md`.)*
+   del 31/08/2026 y muestran cómo cambia la cobertura según el entorno.)*
 3. **Qué quedó fuera, y por qué.** Un salto honesto se declara; uno silencioso es un
    agujero.
 4. **El estado de la máquina.** `test_cancelacion_procesos` dio **2 failed** en una tanda de
@@ -139,7 +137,7 @@ la CI**, que es lo que se pretendía.
 El manifiesto puede llamarse `MANIFIESTO-loquesea.md`: la comprobación acepta el prefijo,
 no el nombre exacto.
 
-El `corpus/` está en Git LFS. Tras clonar: `git lfs pull`.
+El `corpus/` está en Git LFS. Ejecuta `git lfs pull` para reproducir las pruebas con archivos reales.
 
 ---
 
@@ -147,7 +145,7 @@ El `corpus/` está en Git LFS. Tras clonar: `git lfs pull`.
 
 ```sh
 git switch -c gpu/lo-que-sea        # el prefijo es el carril
-python3 ci/integridad.py            # segundos, y evita el 80 % de los rechazos
+python3 -X utf8 ci/integridad.py    # comprueba documentación y evidencia
 # … el trabajo, y su informe en bench/ …
 git commit                          # PRONTO y a menudo: ver abajo
 ```

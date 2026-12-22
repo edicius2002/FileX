@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from filex import invocacion  # noqa: E402
 from filex import servicio as S  # noqa: E402
+from filex.motor_contenedor import IMAGENES  # noqa: E402
 from filex.nucleo import FileX  # noqa: E402
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -255,9 +256,6 @@ def _hay_docker() -> bool:
         return False
 
 
-IMAGEN = "ghcr.io/c4illin/convertx:latest"
-
-
 def _hay_imagen_local(imagen: str) -> bool:
     """`docker image inspect` no descarga nada; `docker run` sobre una imagen
     ausente SÍ intenta descargarla, y eso es justo lo que hace que
@@ -275,6 +273,10 @@ def _hay_imagen_local(imagen: str) -> bool:
         return p.returncode == 0
     except Exception:
         return False
+
+
+# El producto también usa filex-c13. No exigir una segunda imagen de varios GB.
+IMAGEN = next((img for img in IMAGENES if _hay_imagen_local(img)), "")
 
 
 class ContenedorPuro(unittest.TestCase):
@@ -363,10 +365,7 @@ class ContenedorPuro(unittest.TestCase):
         self.assertEqual(tocados, [])
 
 
-@unittest.skipUnless(_hay_imagen_local(IMAGEN),
-                     "no hay demonio de docker, o la imagen %s no está cacheada "
-                     "localmente (evita el cuelgue de C42: `docker run` sobre "
-                     "una imagen ausente la descarga, 5,7 GB)" % IMAGEN)
+@unittest.skipUnless(IMAGEN, "no hay Docker o ninguna imagen documental local")
 class ContenedorReal(unittest.TestCase):
 
     @staticmethod

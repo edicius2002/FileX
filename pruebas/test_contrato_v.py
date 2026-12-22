@@ -285,7 +285,8 @@ class NivelDeFamilia(unittest.TestCase):
         la sonda `_datos` SI parsea entera (reglas D1/D2/D4/D5). Degradarlas
         seria el fallo de markitdown-mcp al reves: mentir por pesimismo."""
         import re
-        fuente = open(V.__file__, encoding="utf-8").read()
+        with open(V.__file__, encoding="utf-8") as archivo:
+            fuente = archivo.read()
         m = re.search(r'"1_firma":\s*_p1 in \(([^)]*)\)', fuente)
         self.assertIsNotNone(m, "no se encuentra la clave 1_firma de cobertura")
         self.assertIn('"familia"', m.group(1))

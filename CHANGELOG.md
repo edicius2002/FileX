@@ -1,20 +1,51 @@
 # Changelog
 
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/). El proyecto
-sigue en `0.1.0` (`pyproject.toml`) desde el primer commit — **no hay ni un tag ni un
-release en GitHub todavía**. Este documento no cambia eso: sólo ordena lo que ya pasó, para
-que la decisión de versionar se tome con la lista delante.
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
+La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
-Fuente de cada entrada: `git log --oneline` y los informes de `bench/` que cita cada hito en
-[`PLAN-ORQUESTADOR.md`](PLAN-ORQUESTADOR.md) §7. No se han inventado fechas ni alcance — donde
-un hito se marcó HECHO días después de cerrarse de verdad, se usa la fecha del propio
-`PLAN-ORQUESTADOR.md`, no la del commit del marcador.
+## [0.1.0] · 22/12/2026
 
-## [Sin publicar]
+### Certificación local y portabilidad · 22/12/2026
 
-Todo lo de abajo vive en `main`, sin tag. El repositorio arrancó el 20/08/2026 con el commit
-`f0a0858` (*«Investigación del ecosistema de conversión de archivos»*) y sigue activo hoy,
-03/09/2026 — 174 commits.
+- **Añadido** · `filex certificar` prueba conversiones directas con muestras generadas
+  localmente. Permite repetir mediciones, filtrar por motor y exportar o importar informes
+  compatibles de confianza. Consulta la [guía de uso](GUIA-DE-USO.md).
+- **Añadido** · `filex motores --json` facilita inspeccionar la cobertura del equipo.
+- **Corregido** · La importación comprueba los campos y la cobertura de cada medición.
+  Los comandos con `--raiz` distinguen la raíz de los nombres de archivo.
+- **Corregido** · Windows reconoce raíces con nombres cortos 8.3. El lanzador carga
+  el paquete del clon aunque exista un archivo homónimo junto a los documentos.
+- **Audio** · La extracción usa la primera pista de audio. Una prueba compara su PCM
+  en WAV y FLAC con y sin certificación, con otra pista marcada como predeterminada.
+- **Pruebas** · Linux y Windows descubren toda la suite y comprueban la instalación
+  del paquete fuera del repositorio. Las pruebas de sesiones MCP usan AnyIO.
+- **Instalación** · `preparar-filex.ps1` configura el entorno de Windows x64. El
+  paquete instalable incluye los cinco archivos de sondeo.
+- **Vídeo** · El paso a CPU por falta de VRAM ya no vuelve a solicitar la GPU por
+  los metadatos de salida. SVT-AV1 usa tasa constante cuando se pide un bitrate.
+  Se repitieron los 85 pares directos y se actualizaron los 70 sondeos de FFmpeg.
+- **Corregido** · El planificador evita pasos intermedios con pérdida innecesaria al
+  extraer audio. La enumeración de destinos respeta las restricciones del planificador.
+- **Confinamiento** · Cuando hay un descriptor de entrada validado, el núcleo prepara una
+  copia privada para el contenedor. Se probó con Pandoc real y una divergencia simulada
+  entre el nombre del archivo y el descriptor abierto.
+- **Documentación** · Se separan las mediciones históricas de los resultados locales
+  y se actualiza la [lista de prioridades](PENDIENTE.md).
+
+### Cierre de la investigación inicial · 04/09/2026
+
+- Se añadió el [flujo de pruebas de Windows](.github/workflows/windows-tests.yml)
+  y se documentaron los límites de la [imagen de Docker](bench/contenedor-publicable.md).
+- Se corrigió la carrera de enlaces simbólicos en los motores nativos. El
+  [informe de confinamiento](bench/toctou-fd.md) describe el límite en contenedores.
+- El recuento de referencia de la [suite de septiembre](bench/raices-mixtas.md) §8 fue de
+  501 pruebas satisfactorias, 3 omitidas, 0 fallos y 179 subpruebas. El informe describe
+  intérprete, entorno, omisiones y carga de la máquina de esa ejecución.
+
+## Historial de desarrollo · 20/08/2026 a 03/09/2026
+
+El repositorio arrancó con el commit `f0a0858`. Las fechas de los hitos proceden de
+[PLAN-ORQUESTADOR.md](PLAN-ORQUESTADOR.md) §7.
 
 ### Añadido
 

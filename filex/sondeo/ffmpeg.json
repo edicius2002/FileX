@@ -1,297 +1,365 @@
 {
   "motor": "ffmpeg",
-  "build": "ffmpeg N-121159-g0bd5a7d371-20250921",
-  "fecha": "2026-09-02",
-  "informe": "bench/acuerdo-y-cruce.md",
+  "build": "ffmpeg 8.1.2-full_build-www.gyan.dev",
+  "fecha": "2026-12-22",
+  "informe": "GUIA-DE-USO.md §3",
   "huella": {
-    "motor": "52bd204369ca3053",
+    "motor": "10001d500ed7d5d5",
     "invocacion": "3a2c16603bb46673",
     "contrato": "fe41b4d52413299c"
   },
   "interprete": "3.11",
-  "nota_huella": "RESONDEADO (no resellado por algoritmo) el 2026-09-02 por worker2, ronda 7: `C31` (ronda 6) cambio el componente `contrato` -- FIRMAS (TGA/CUR) y `_datos` (RAM) -- y `bench/salidas-huella/resellar.py --comprobar` confirmo que la huella guardada NO coincidia con el algoritmo anterior sobre el arbol de ahora: no era un cambio de algoritmo, hacia falta resondear. Las 62/70/8/16/16 aristas se remidieron de verdad (FileX.convertir() real, contrato de cinco puntos incluido), no se copio el JSON viejo con un campo cambiado.",
+  "nota_huella": "Medición real de las 85 aristas directas con filex certificar --motor ffmpeg en Windows amd64 y caché nueva. Aquí se guardan las 70 complementarias a FFmpeg._MEDIDAS. La prueba de dos segundos usa parámetros por defecto y no certifica tasas solicitadas ni todos los archivos. La versión previa de septiembre se conserva en el historial de Git.",
   "aristas": {
     "avi>flac": {
       "estado": "real",
-      "ms": 81.4
+      "ms": 34.88,
+      "veredicto": "ok"
     },
     "avi>gif": {
       "estado": "real",
-      "ms": 1424.7
+      "ms": 197.08,
+      "veredicto": "ok"
     },
     "avi>m4a": {
       "estado": "real",
-      "ms": 809.8
+      "ms": 67.21,
+      "veredicto": "ok"
     },
     "avi>mkv": {
       "estado": "real",
-      "ms": 1997.5
+      "ms": 144.97,
+      "veredicto": "ok"
     },
     "avi>mov": {
       "estado": "real",
-      "ms": 2611.3
+      "ms": 145.84,
+      "veredicto": "ok"
     },
     "avi>mp3": {
       "estado": "real",
-      "ms": 125.1
+      "ms": 43.47,
+      "veredicto": "ok"
     },
     "avi>mp4": {
       "estado": "real",
-      "ms": 2524.2
+      "ms": 141.77,
+      "veredicto": "ok"
     },
     "avi>ogg": {
       "estado": "real",
-      "ms": 143.8
+      "ms": 79.14,
+      "veredicto": "ok"
     },
     "avi>opus": {
       "estado": "real",
-      "ms": 131.3
+      "ms": 45.64,
+      "veredicto": "ok"
     },
     "avi>wav": {
       "estado": "real",
-      "ms": 119.2
+      "ms": 34.94,
+      "veredicto": "ok"
     },
     "avi>webm": {
       "estado": "real",
-      "ms": 9884.5
+      "ms": 389.35,
+      "veredicto": "ok"
     },
     "flac>m4a": {
       "estado": "real",
-      "ms": 796.1
+      "ms": 84.79,
+      "veredicto": "ok"
     },
     "flac>ogg": {
       "estado": "real",
-      "ms": 123.1
+      "ms": 64.32,
+      "veredicto": "ok"
     },
     "m4a>flac": {
       "estado": "real",
-      "ms": 88.8
+      "ms": 39.15,
+      "veredicto": "aviso"
     },
     "m4a>mp3": {
       "estado": "real",
-      "ms": 152.6
+      "ms": 51.84,
+      "veredicto": "ok"
     },
     "m4a>ogg": {
       "estado": "real",
-      "ms": 121.9
+      "ms": 64.18,
+      "veredicto": "ok"
     },
     "m4a>opus": {
       "estado": "real",
-      "ms": 115.9
+      "ms": 47.43,
+      "veredicto": "ok"
     },
     "m4a>wav": {
       "estado": "real",
-      "ms": 67.4
+      "ms": 44.93,
+      "veredicto": "ok"
     },
     "mkv>avi": {
       "estado": "real",
-      "ms": 2725.8
+      "ms": 108.67,
+      "veredicto": "ok_parcial"
     },
     "mkv>flac": {
       "estado": "real",
-      "ms": 86.9
+      "ms": 38.04,
+      "veredicto": "ok"
     },
     "mkv>gif": {
       "estado": "real",
-      "ms": 1230.8
+      "ms": 157.78,
+      "veredicto": "ok"
     },
     "mkv>m4a": {
-      "estado": "nominal",
-      "motivo": "rc=0 y el fichero es correcto para ffprobe (10,031 s); el contrato dicta fallo porque la sonda EN PROCESO no lee el elst y cuenta la trama de priming del AAC: 10,054 s, +31 ms sobre una tolerancia de 23,2 ms",
-      "causa": "verificador_tolerancia"
+      "estado": "real",
+      "ms": 153.99,
+      "veredicto": "ok"
     },
     "mkv>mov": {
       "estado": "real",
-      "ms": 2305.0
+      "ms": 117.31,
+      "veredicto": "ok"
     },
     "mkv>mp3": {
       "estado": "real",
-      "ms": 127.5
+      "ms": 49.45,
+      "veredicto": "ok"
     },
     "mkv>ogg": {
       "estado": "real",
-      "ms": 148.2
+      "ms": 58.62,
+      "veredicto": "ok"
     },
     "mkv>opus": {
       "estado": "real",
-      "ms": 144.4
+      "ms": 44.2,
+      "veredicto": "ok"
     },
     "mkv>wav": {
       "estado": "real",
-      "ms": 76.7
+      "ms": 34.28,
+      "veredicto": "ok"
     },
     "mkv>webm": {
       "estado": "real",
-      "ms": 8695.4
+      "ms": 311.09,
+      "veredicto": "ok"
     },
     "mov>avi": {
       "estado": "real",
-      "ms": 2606.3
+      "ms": 107.93,
+      "veredicto": "ok_parcial"
     },
     "mov>flac": {
       "estado": "real",
-      "ms": 64.9
+      "ms": 34.1,
+      "veredicto": "aviso"
     },
     "mov>gif": {
       "estado": "real",
-      "ms": 1479.8
+      "ms": 141.65,
+      "veredicto": "ok"
     },
     "mov>m4a": {
-      "estado": "nominal",
-      "motivo": "rc=0 y el fichero es correcto para ffprobe (10,031 s); el contrato dicta fallo porque la sonda EN PROCESO no lee el elst y cuenta la trama de priming del AAC: 10,054 s, +31 ms sobre una tolerancia de 23,2 ms",
-      "causa": "verificador_tolerancia"
+      "estado": "real",
+      "ms": 77.43,
+      "veredicto": "ok"
     },
     "mov>mkv": {
       "estado": "real",
-      "ms": 2627.3
+      "ms": 100.79,
+      "veredicto": "ok"
     },
     "mov>mp3": {
       "estado": "real",
-      "ms": 137.7
+      "ms": 49.13,
+      "veredicto": "ok"
     },
     "mov>mp4": {
       "estado": "real",
-      "ms": 2130.8
+      "ms": 118.82,
+      "veredicto": "ok"
     },
     "mov>ogg": {
       "estado": "real",
-      "ms": 155.7
+      "ms": 67.67,
+      "veredicto": "ok"
     },
     "mov>opus": {
       "estado": "real",
-      "ms": 145.2
+      "ms": 52.45,
+      "veredicto": "ok"
     },
     "mov>wav": {
       "estado": "real",
-      "ms": 95.2
+      "ms": 36.64,
+      "veredicto": "ok"
     },
     "mov>webm": {
       "estado": "real",
-      "ms": 9249.5
+      "ms": 325.33,
+      "veredicto": "ok"
     },
     "mp3>m4a": {
       "estado": "real",
-      "ms": 571.5
+      "ms": 72.74,
+      "veredicto": "ok"
     },
     "mp3>ogg": {
       "estado": "real",
-      "ms": 137.0
+      "ms": 61.2,
+      "veredicto": "ok"
     },
     "mp3>opus": {
       "estado": "real",
-      "ms": 109.2
+      "ms": 48.89,
+      "veredicto": "ok"
     },
     "mp4>avi": {
       "estado": "real",
-      "ms": 2521.8
+      "ms": 109.12,
+      "veredicto": "ok_parcial"
     },
     "mp4>flac": {
       "estado": "real",
-      "ms": 74.5
+      "ms": 36.59,
+      "veredicto": "aviso"
     },
     "mp4>mov": {
       "estado": "real",
-      "ms": 2519.3
+      "ms": 116.2,
+      "veredicto": "ok"
     },
     "mp4>ogg": {
       "estado": "real",
-      "ms": 195.5
+      "ms": 65.08,
+      "veredicto": "ok"
     },
     "mp4>opus": {
       "estado": "real",
-      "ms": 191.9
+      "ms": 46.93,
+      "veredicto": "ok"
     },
     "mp4>wav": {
       "estado": "real",
-      "ms": 100.5
+      "ms": 33.42,
+      "veredicto": "ok"
     },
     "ogg>flac": {
       "estado": "real",
-      "ms": 61.0
+      "ms": 38.22,
+      "veredicto": "ok"
     },
     "ogg>m4a": {
       "estado": "real",
-      "ms": 524.1
+      "ms": 172.7,
+      "veredicto": "ok"
     },
     "ogg>mp3": {
       "estado": "real",
-      "ms": 111.3
+      "ms": 50.4,
+      "veredicto": "ok"
     },
     "ogg>opus": {
       "estado": "real",
-      "ms": 139.4
+      "ms": 74.52,
+      "veredicto": "ok"
     },
     "ogg>wav": {
       "estado": "real",
-      "ms": 63.4
+      "ms": 40.25,
+      "veredicto": "ok"
     },
     "opus>flac": {
       "estado": "real",
-      "ms": 78.4
+      "ms": 40.11,
+      "veredicto": "ok"
     },
     "opus>m4a": {
       "estado": "real",
-      "ms": 781.1
+      "ms": 94.37,
+      "veredicto": "ok"
     },
     "opus>mp3": {
       "estado": "real",
-      "ms": 126.1
+      "ms": 43.07,
+      "veredicto": "ok"
     },
     "opus>ogg": {
       "estado": "real",
-      "ms": 252.7
+      "ms": 57.91,
+      "veredicto": "ok"
     },
     "opus>wav": {
       "estado": "real",
-      "ms": 78.7
+      "ms": 34.33,
+      "veredicto": "ok"
     },
     "wav>ogg": {
       "estado": "real",
-      "ms": 144.5
+      "ms": 89.16,
+      "veredicto": "ok"
     },
     "webm>avi": {
       "estado": "real",
-      "ms": 2330.6
+      "ms": 157.23,
+      "veredicto": "ok_parcial"
     },
     "webm>flac": {
       "estado": "real",
-      "ms": 92.5
+      "ms": 58.43,
+      "veredicto": "aviso"
     },
     "webm>gif": {
       "estado": "real",
-      "ms": 1392.6
+      "ms": 189.12,
+      "veredicto": "ok"
     },
     "webm>m4a": {
       "estado": "real",
-      "ms": 790.1
+      "ms": 107.58,
+      "veredicto": "ok"
     },
     "webm>mkv": {
       "estado": "real",
-      "ms": 2454.0
+      "ms": 145.64,
+      "veredicto": "ok"
     },
     "webm>mov": {
       "estado": "real",
-      "ms": 2170.3
+      "ms": 126.22,
+      "veredicto": "ok"
     },
     "webm>mp3": {
       "estado": "real",
-      "ms": 119.1
+      "ms": 55.45,
+      "veredicto": "ok"
     },
     "webm>mp4": {
       "estado": "real",
-      "ms": 2477.9
+      "ms": 113.46,
+      "veredicto": "ok"
     },
     "webm>ogg": {
       "estado": "real",
-      "ms": 241.8
+      "ms": 63.39,
+      "veredicto": "ok"
     },
     "webm>opus": {
       "estado": "real",
-      "ms": 125.2
+      "ms": 48.56,
+      "veredicto": "ok"
     },
     "webm>wav": {
       "estado": "real",
-      "ms": 90.1
+      "ms": 36.47,
+      "veredicto": "ok"
     }
   }
 }

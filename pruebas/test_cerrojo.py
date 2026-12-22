@@ -257,6 +257,8 @@ class _Base(unittest.TestCase):
         for p in self.vivos:
             if p.poll() is None:
                 _matar(p)
+            p.stdout.close()
+            p.stderr.close()
         # El candado del destino no puede sobrevivir a la prueba.
         nucleo._soltar_destino(self.salida)
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -429,13 +431,16 @@ class TerceroQueNoCoopera(_Base):
     negarse.
     """
 
+    def _cabecera(self):
+        with open(self.salida, "rb") as f:
+            return f.read(14)
+
     def _convertir_con_tercero_delante(self, modo: str,
                                        move: str = "1") -> tuple[dict, tuple]:
         t = _lanzar("tercero", modo, salida=self.salida)
         self.vivos.append(t)
         self.assertEqual(t.stdout.readline().strip(), "OCUPADO")
-        antes = (os.path.getsize(self.salida),
-                 open(self.salida, "rb").read(14))
+        antes = (os.path.getsize(self.salida), self._cabecera())
         go = os.path.join(self.dir, "GO")
         open(go, "w").close()
         p = _lanzar("convertidor", modo, move=move, dir=self.dir,
@@ -467,11 +472,30 @@ class TerceroQueNoCoopera(_Base):
                             "sin detección, el fichero del tercero se pisa")
 
     def test_con_deteccion_filex_se_niega_y_no_lo_toca(self):
+        # El núcleo debe poder planificar antes de llegar al cerrojo.
+        # El tercero mantiene abierto el destino y el motor nunca se ejecuta.
+        if not HAY_IMAGEMAGICK:
+            from filex.grafo import Arista, Grafo
+            from unittest.mock import patch
+            t = _lanzar("tercero", "maquina", salida=self.salida)
+            self.vivos.append(t)
+            self.assertEqual(t.stdout.readline().strip(), "OCUPADO")
+            with patch("filex.nucleo._motores.sondear_todos", return_value=[]):
+                fx = FileX(raices_lectura=[self.dir])
+            fx.grafo = Grafo([Arista("png", "webp", "prueba")])
+            with patch.object(fx, "_un_salto") as convertir:
+                c = fx.convertir(self.png, self.salida)
+                convertir.assert_not_called()
+            self.assertFalse(c.ok)
+            self.assertIn("otro proceso tiene abierta", c.motivo)
+            with open(self.salida, "rb") as f:
+                self.assertEqual(f.read(), b"SOY-UN-TERCERO" + b"\0" * 4000)
+            return
         fila, antes = self._convertir_con_tercero_delante("maquina")
         self.assertFalse(fila["ok"])
         self.assertIn("otro proceso tiene abierta", fila["motivo"])
         self.assertEqual((os.path.getsize(self.salida),
-                          open(self.salida, "rb").read(14)), antes,
+                          self._cabecera()), antes,
                          "el fichero del tercero tiene que quedar intacto")
 
     def test_aun_sin_deteccion_el_move_seguro_protege_al_tercero(self):
@@ -485,7 +509,7 @@ class TerceroQueNoCoopera(_Base):
         fila, antes = self._convertir_con_tercero_delante("proceso", move="1")
         self.assertFalse(fila["ok"], "el `os.replace` tenía que negarse")
         self.assertEqual((os.path.getsize(self.salida),
-                          open(self.salida, "rb").read(14)), antes)
+                          self._cabecera()), antes)
 
 
 # ==========================================================================
