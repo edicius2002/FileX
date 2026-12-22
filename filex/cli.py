@@ -277,7 +277,7 @@ def construir_parser() -> argparse.ArgumentParser:
     o.add_argument("salida", help="archivo TXT nuevo, codificado en UTF-8")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
     o.add_argument("--dispositivo", choices=DISPOSITIVOS, default="auto",
-                   help="auto permite pasar a CPU. CUDA requiere RapidOCR.")
+                   help="auto intenta CUDA con RapidOCR. CUDA explícita también admite PaddleOCR y EasyOCR.")
     o.add_argument("--ppp", type=int, default=200, help="resolución PDF, de 72 a 400 (200)")
     o.add_argument("--timeout", type=float, default=120.0,
                    help="segundos por página y por invocación del rasterizador")

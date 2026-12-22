@@ -6,8 +6,8 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 ## Sin publicar
 
 - Comando experimental `ocr` para PNG, JPEG y PDF a TXT, con metadatos por
-  página y publicación atómica. RapidOCR admite CPU y CUDA. Tesseract,
-  EasyOCR y PaddleOCR se ofrecen como comparadores en CPU.
+  página y publicación atómica. RapidOCR, EasyOCR y PaddleOCR admiten CPU
+  y CUDA. Tesseract funciona en CPU.
 - Preparación opcional para Windows, comparación reproducible sobre el corpus
   y comprobación de operaciones CUDA por etapa mediante ONNX Runtime.
 

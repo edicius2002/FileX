@@ -15,6 +15,8 @@ from .confinamiento import Denegado
 
 ENTORNOS = {"rapidocr": ".venv-ocr", "easyocr": ".venv-ocr-easy",
             "paddleocr": ".venv-ocr-paddle", "tesseract": ".venv-ocr-tess"}
+PROVEEDORES_CUDA = {"rapidocr": "CUDAExecutionProvider", "paddleocr": "gpu:0",
+                    "easyocr": "cuda"}
 DISPOSITIVOS = ("auto", "cpu", "cuda")
 _FIRMAS = {"png": "png", "jpg": "jpeg", "pdf": "pdf"}
 _MAX_BYTES = 256 * 1024 * 1024
@@ -24,7 +26,7 @@ class ErrorOCR(RuntimeError):
     """Error de la operación, sin texto del documento ni salida cruda del motor."""
 
 
-def python_ocr(motor: str) -> str:
+def python_ocr(motor: str, dispositivo: str = "cpu") -> str:
     configurado = os.environ.get("FILEX_PY_OCR")
     if configurado:
         # No resolver los enlaces del intérprete de un venv en POSIX.
@@ -33,7 +35,10 @@ def python_ocr(motor: str) -> str:
     # desde la que se lanza el programa, que puede contener los documentos.
     base = Path(__file__).resolve().parents[1]
     if (base / "pyproject.toml").is_file():
-        ruta = base / ENTORNOS[motor] / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        nombre = ENTORNOS[motor]
+        if dispositivo == "cuda" and motor in ("easyocr", "paddleocr"):
+            nombre += "-gpu"
+        ruta = base / nombre / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         if ruta.is_file():
             return str(ruta)
     return sys.executable
@@ -102,7 +107,7 @@ def _leer(paginas, motor, dispositivo, timeout):
     # Reintentar en CPU significa empezar el documento entero en CPU, sin
     # mezclar resultados de dos dispositivos. El registro vive dentro del lock.
     textos, filas = [], []
-    with sidecar.Registro(python=python_ocr(motor)) as registro:
+    with sidecar.Registro(python=python_ocr(motor, dispositivo)) as registro:
         for numero, ruta in enumerate(paginas, 1):
             _comprobar_cancelacion()
             r = registro.procesar(motor, str(ruta), dispositivo=dispositivo, timeout=timeout)
@@ -113,6 +118,8 @@ def _leer(paginas, motor, dispositivo, timeout):
                 raise sidecar.ErrorTrabajador(f"el motor OCR falló en la página {numero}")
             if r.get("dispositivo") != dispositivo or not r.get("proveedor"):
                 raise sidecar.ErrorTrabajador("el trabajador no confirmó el dispositivo solicitado")
+            if dispositivo == "cuda" and r["proveedor"] != PROVEEDORES_CUDA[motor]:
+                raise sidecar.ErrorTrabajador("el proveedor no confirmó el uso de CUDA")
             texto = r.get("texto")
             if not isinstance(texto, str) or r.get("chars", len(texto)) != len(texto):
                 raise ErrorOCR(f"respuesta OCR incompleta en la página {numero}")
@@ -132,8 +139,10 @@ def _procesar(paginas, motor, dispositivo, timeout):
     aviso = ""
     if dispositivo != "cpu":
         try:
-            if motor != "rapidocr":
+            if motor not in PROVEEDORES_CUDA:
                 raise gpu.GpuOcupada(f"CUDA no está habilitada para {motor}")
+            if motor != "rapidocr" and dispositivo == "auto":
+                raise gpu.GpuOcupada(f"para usar CUDA con {motor} indica --dispositivo cuda")
             with _tarjeta() as aviso:
                 texto, filas = _leer(paginas, motor, "cuda", timeout)
                 return texto, filas, aviso

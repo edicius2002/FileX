@@ -1,6 +1,9 @@
 """Límites de PDF y ciclo de vida de los motores, sin pesos, binarios ni GPU."""
 import io
+import json
+import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
@@ -78,6 +81,41 @@ class Rasterizado(unittest.TestCase):
 
 
 class Motores(unittest.TestCase):
+    def test_easyocr_exige_modelos_cuda_y_registra_pico(self):
+        torch, easy = Mock(), Mock()
+        torch.cuda.is_available.return_value = True
+        torch.cuda.max_memory_allocated.return_value = 32 * 2**20
+        easy.__version__ = "test"
+        lector = easy.Reader.return_value
+        lector.device = "cuda"
+        lector.detector.parameters.side_effect = lambda: iter([Mock(is_cuda=True)])
+        lector.recognizer.parameters.side_effect = lambda: iter([Mock(is_cuda=False)])
+        lector.readtext.return_value = ["línea"]
+        with patch.dict(sys.modules, torch=torch, easyocr=easy):
+            with self.assertRaisesRegex(RuntimeError, "ambos modelos"):
+                sidecar._trabajador("easyocr", "cuda")
+            lector.recognizer.parameters.side_effect = lambda: iter([Mock(is_cuda=True)])
+            orden = json.dumps(dict(orden="ocr", ruta="imagen.png"))
+            with patch.object(sys, "stdin", io.StringIO(orden)), \
+                    patch.object(sys, "stdout", io.StringIO()) as salida:
+                sidecar._trabajador("easyocr", "cuda")
+            inicio, lectura = map(json.loads, salida.getvalue().splitlines())
+            self.assertEqual(inicio["proveedor"], "cuda")
+            self.assertEqual(lectura["pico_asignado_mib"], 32)
+            self.assertEqual(lectura["texto"], "línea")
+
+    def test_paddle_rechaza_cuda_sin_dispositivo(self):
+        paddle, ocr = Mock(), Mock()
+        paddle.device.is_compiled_with_cuda.return_value = True
+        paddle.device.cuda.device_count.return_value = 0
+        with TemporaryDirectory() as base, patch.object(sys, "prefix", base), \
+                patch.dict(sys.modules, paddle=paddle, paddleocr=ocr), patch.dict(os.environ):
+            for etapa in ("det", "rec"):
+                Path(base, "modelos", f"PP-OCRv6_small_{etapa}").mkdir(parents=True)
+            with self.assertRaisesRegex(RuntimeError, "CUDA"):
+                sidecar._trabajador("paddleocr", "cuda")
+            ocr.PaddleOCR.assert_not_called()
+
     def test_tesseract_sin_consultar_gpu(self):
         with sidecar.Registro(vram_libre=Mock(side_effect=AssertionError)) as reg:
             self.assertTrue(reg.admitir("tesseract", 1, "cpu").ok)

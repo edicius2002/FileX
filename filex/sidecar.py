@@ -844,6 +844,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
     t0 = time.perf_counter()
     t1 = t0
     gpu = dispositivo == "cuda"
+    pico_asignado = None
 
     if motor == "rapidocr":
         from pathlib import Path
@@ -928,11 +929,21 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         meta["import_s"] = round(time.perf_counter() - t0, 3)
         t1 = time.perf_counter()
         meta["torch_cuda"] = torch.cuda.is_available()          # trampa 12
+        if gpu and not meta["torch_cuda"]:
+            raise RuntimeError("PyTorch no detectó CUDA")
         base = os.environ.get("EASYOCR_MODULE_PATH", os.path.join(sys.prefix, "easyocr-cache"))
         lector = easyocr.Reader(["es", "en"], gpu=gpu, verbose=False,
                                 model_storage_directory=os.path.join(base, "model"),
                                 user_network_directory=os.path.join(base, "user_network"),
                                 download_enabled=False)
+        if gpu:
+            # EasyOCR permite sustituir el dispositivo al inicializar Reader.
+            # Verificar también los pesos de ambos modelos en la tarjeta.
+            if lector.device != "cuda" or any(
+                    not next(red.parameters()).is_cuda
+                    for red in (lector.detector, lector.recognizer)):
+                raise RuntimeError("EasyOCR no cargó ambos modelos en CUDA")
+            pico_asignado = torch.cuda.max_memory_allocated
         meta.update(modelo="easyocr", idioma="es+en", proveedor=lector.device,
                     version=easyocr.__version__)
 
@@ -951,11 +962,26 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
                           PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK="True",
                           PADDLE_PDX_CACHE_HOME=str(Path(sys.prefix) / "paddlex-cache"),
                           PADDLE_HOME=str(Path(sys.prefix) / "paddle-cache"))
+        if gpu and os.name == "nt":
+            # CUDA 13 ubica sus DLL un nivel por debajo de bin. El cargador
+            # de Paddle también usa PATH para dependencias de carga diferida.
+            nvidia = Path(sys.prefix) / "Lib" / "site-packages" / "nvidia"
+            carpetas = [str(nvidia / d) for d in ("cu13/bin/x86_64", "cu13/bin", "cudnn/bin")
+                        if (nvidia / d).is_dir()]
+            if carpetas:
+                os.environ["PATH"] = os.pathsep.join([*carpetas, os.environ.get("PATH", "")])
+                # Mantener vivos los registros hasta la salida del trabajador.
+                _dlls = [os.add_dll_directory(d) for d in carpetas]
         import paddle
         from paddleocr import PaddleOCR
         meta["import_s"] = round(time.perf_counter() - t0, 3)
         t1 = time.perf_counter()
         meta["paddle_cuda"] = paddle.device.is_compiled_with_cuda()
+        if gpu:
+            if not meta["paddle_cuda"] or not paddle.device.cuda.device_count():
+                raise RuntimeError("PaddlePaddle no detectó CUDA")
+            paddle.device.set_device("gpu:0")
+            pico_asignado = paddle.device.cuda.max_memory_allocated
         # Paddle 3.3.1 en Windows falla al convertir atributos PIR con oneDNN.
         lector = PaddleOCR(device="gpu:0" if gpu else "cpu", cpu_threads=4,
                            enable_mkldnn=False,
@@ -963,6 +989,8 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
                            text_recognition_model_name=rec.name, text_recognition_model_dir=str(rec),
                            use_doc_orientation_classify=False,
                            use_doc_unwarping=False, use_textline_orientation=False)
+        if gpu and paddle.device.get_device() != "gpu:0":
+            raise RuntimeError("PaddleOCR no activó la GPU solicitada")
         meta.update(modelo="PP-OCRv6 small", proveedor=paddle.device.get_device(),
                     idioma="multilingüe", version=paddle.__version__)
 
@@ -1000,6 +1028,9 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
                 texto = leer(orden["ruta"])
                 r = {"ok": True, "chars": len(texto), "texto": texto,
                      "ms": round((time.perf_counter() - t) * 1000, 1)}
+                if pico_asignado is not None:
+                    # Pico acumulado de tensores del proceso, no VRAM total.
+                    r["pico_asignado_mib"] = round(pico_asignado() / 2**20, 2)
             except Exception as ex:
                 # El `stderr` de un motor NO vuelve crudo: solo el tipo.
                 r = {"ok": False, "error": type(ex).__name__,

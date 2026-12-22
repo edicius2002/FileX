@@ -20,7 +20,8 @@ def png(ancho=320, alto=200):
 
 def lectura(texto="Línea privada", dispositivo="cpu"):
     return dict(ok=True, texto=texto, chars=len(texto), dispositivo=dispositivo,
-                proveedor="simulado", modelo="prueba", version="1.0", idioma="es", ms=4.4)
+                proveedor="CUDAExecutionProvider" if dispositivo == "cuda" else "simulado",
+                modelo="prueba", version="1.0", idioma="es", ms=4.4)
 
 
 class ComandoOCR(TestCase):
@@ -192,13 +193,31 @@ class ComandoOCR(TestCase):
         self.lock.soltar.assert_called_once()
         self.assertFalse(self.salida.exists())
 
-    def test_motores_solo_cpu_no_toman_la_gpu(self):
+    def test_tesseract_y_comparadores_en_auto_no_toman_la_gpu(self):
+        self.ejecutar("--motor", "tesseract", dispositivo="cuda", rc=1)
         for motor in ("paddleocr", "easyocr", "tesseract"):
-            self.ejecutar("--motor", motor, dispositivo="cuda", rc=1)
             self.assertEqual(self.ejecutar("--motor", motor, dispositivo="auto")["dispositivo"],
                              "cpu")
             self.salida.unlink()
         self.lock.tomar.assert_not_called()
+
+    def test_cuda_explicita_exige_proveedor_y_entorno_del_motor(self):
+        (self.base / "pyproject.toml").touch()
+        with patch.dict(os.environ, FILEX_PY_OCR=""), \
+                patch.object(ocr, "__file__", str(self.base / "filex" / "ocr.py")):
+            for motor, proveedor in (("paddleocr", "gpu:0"), ("easyocr", "cuda")):
+                py = self.base / (ocr.ENTORNOS[motor] + "-gpu") / (
+                    "Scripts/python.exe" if os.name == "nt" else "bin/python")
+                py.parent.mkdir(parents=True)
+                py.touch()
+                self.reg.procesar.return_value = dict(lectura(dispositivo="cuda"), proveedor="cpu")
+                self.ejecutar("--motor", motor, dispositivo="cuda", rc=1)
+                self.assertFalse(self.salida.exists())
+                self.reg.procesar.return_value["proveedor"] = proveedor
+                datos = self.ejecutar("--motor", motor, dispositivo="cuda")
+                self.assertEqual(datos["proveedor"], proveedor)
+                self.assertEqual(self.clase.call_args.kwargs["python"], str(py.resolve()))
+                self.salida.unlink()
 
     def test_pdf_mantiene_orden_y_no_publica_resultados_parciales(self):
         self.entrada = self.raiz / "dos.pdf"

@@ -56,6 +56,43 @@ $py = ".\.venv-motores\python.exe"
 & $py -X utf8 -m unittest pruebas.test_ocr pruebas.test_ocr_motores pruebas.test_hito6
 ```
 
+### Comparar los tres motores con CUDA
+
+Las cifras de la primera tabla de EasyOCR y PaddleOCR corresponden a CPU. Para
+comparar las tres implementaciones de GPU se usan entornos distintos, los mismos
+pesos que en CPU y el comparador del clon. La CLI admite los tres motores con
+`--dispositivo cuda`. La selección automática de CUDA se conserva para RapidOCR.
+Tesseract 5.5.0 se mantiene como control en CPU.
+
+En Windows prepara primero los entornos de la [guía](GUIA-DE-USO.md#6-ocr-experimental).
+Los preparadores siguientes leen los modelos locales y dejan intactos los entornos
+de CPU. Requieren descargas adicionales de varios GB.
+
+```powershell
+.\scripts\preparar-easy-gpu.ps1
+.\scripts\preparar-paddle-gpu.ps1
+$py = ".\.venv-motores\python.exe"
+& $py -X utf8 scripts/comparar_ocr.py --completo --dispositivo cuda --repeticiones 3 --esperar-gpu 300 --motor rapidocr=.venv-ocr/Scripts/python.exe --motor easyocr=.venv-ocr-easy-gpu/Scripts/python.exe --motor paddleocr=.venv-ocr-paddle-gpu/Scripts/python.exe
+```
+
+El comparador procesa los motores uno por uno. Espera hasta el plazo indicado
+en segundos por motor para obtener el candado y comprobar la memoria libre.
+Comprueba la admisión de la imagen más grande antes de cargar pesos. Exige el
+proveedor solicitado en cada lectura. Si falla alguna combinación, el proceso
+termina con código distinto de cero. El campo `completo` solo cubre la selección
+indicada. Para comparar equipos, comprueba las huellas por documento, porque
+CUDA procesa primero las imágenes de mayor tamaño. El filtro opcional
+`--max-mpx 2.5` excluye `escaneado_d4f`. Aplica el mismo filtro a todas las
+pasadas que quieras comparar.
+
+La mediana, el p95 y la primera lectura se informan por separado. El p95
+usa el rango más próximo. Las tres lecturas de cada página comparten proceso.
+El campo `pico_asignado_mib` procede del contador de tensores de PyTorch o
+Paddle y excluye la memoria que el controlador y otras bibliotecas administran
+por su cuenta. Un valor cero no acredita el uso de GPU.
+
+### Perfil de RapidOCR
+
 Para comprobar el proveedor real, proporciona una imagen con texto legible.
 La sonda instrumentaliza las sesiones de RapidOCR 3.9.2 en un proceso temporal
 y cuenta los nodos del perfil de ONNX Runtime. No conserva el texto ni el perfil.
@@ -72,8 +109,74 @@ globales. El pico y el consumo exclusivo del proceso siguen sin medirse.
 En un PDF formado por `escaneado_d1` y `escaneado_d4`, la CLI conservó el orden y
 rechazó sobrescribir el TXT. Con CUDA produjo 626 caracteres. Al quedar 1.360 MiB
 libres, `auto` usó CPU con aviso y produjo 625. La petición obligatoria de CUDA
-se rechazó por memoria insuficiente. La repetición de tiempos de extremo a
-extremo quedó incompleta por esa variación de disponibilidad.
+se rechazó por memoria insuficiente.
+
+## Segunda medición en la RTX 5060 Laptop
+
+Se usó la orden de comparación con tres repeticiones. Cada combinación procesó las
+20 páginas completas, 60 lecturas en un trabajador por motor con reciclado sujeto
+a la admisión de memoria. La ejecución CPU se midió por separado. Se compararon
+las huellas de entrada por documento y se calculó el CER con acentos. Las cifras
+de esta ronda tienen su propio control para evitar mezclar tiempos entre pasadas.
+
+| Motor | CER medio | CER mediano | Mediana | p95 | Arranque |
+|---|---:|---:|---:|---:|---:|
+| RapidOCR CUDA | 9,00 % | 0,92 % | 380 ms | 464 ms | 8,29 s |
+| PaddleOCR CUDA | 10,37 % | 1,51 % | 237 ms | 296 ms | 4,76 s |
+| EasyOCR CUDA | 26,17 % | 20,55 % | 902 ms | 1.830 ms | 7,52 s |
+| RapidOCR CPU | 9,01 % | 0,92 % | 1.718 ms | 2.656 ms | 2,12 s |
+
+PaddleOCR 3.8.0 y PaddlePaddle 3.3.1 para CUDA 13 informaron el proveedor
+`gpu:0` y un pico de 435 MiB de tensores. En la mediana por lectura PaddleOCR
+tardó un 38 % menos que RapidOCR. RapidOCR obtuvo 1,37 puntos menos de CER medio.
+PaddleOCR mejoró `escaneado_d4f` (0,50 % frente a 15,94 % en RapidOCR), pero
+empeoró `escaneado_d5c` (27,52 % frente a 0,67 %). Cada uno de los tres motores
+completó las 60 lecturas GPU sin resultados vacíos. La distancia de edición
+por página se repitió en las tres lecturas de cada combinación.
+
+EasyOCR 1.7.2 con PyTorch 2.9.1+cu130 y torchvision 0.24.1+cu130 cargó los
+pesos del detector y del reconocedor en CUDA. PyTorch informó 3.320 MiB de
+pico asignado. EasyOCR obtuvo menor CER que RapidOCR CUDA en `escaneado_d4a`
+(0,34 % frente a 7,38 %) y `escaneado_d4e` (73,15 % frente a 77,52 %).
+El error de esta última página amerita revisión manual con cualquiera de los dos.
+
+### Tiempo del comando completo con RapidOCR
+
+Se midió desde el lanzamiento de `python -m filex --raiz . ocr` hasta la salida
+del proceso, incluyendo Ghostscript a 200 ppp, carga del motor y publicación del
+TXT. Cada prueba usó un proceso nuevo con `--json` y dispositivo explícito.
+Se alternaron CPU, CUDA, CUDA, CPU, CPU y CUDA. El segundo PDF repite cinco
+veces las dos páginas del primero. Se comprobó el número de páginas y los
+caracteres del TXT contra los metadatos de cada página en las doce ejecuciones.
+
+| PDF | Mediana CPU | Mediana CUDA | Dispositivo más rápido |
+|---|---:|---:|---|
+| 2 páginas | 5,86 s | 6,28 s | CPU |
+| 10 páginas | 20,09 s | 11,14 s | CUDA |
+
+En este equipo resulta razonable usar CPU en documentos cortos y CUDA en lotes.
+Dos tamaños de muestra no determinan el punto de cruce para otros documentos.
+El modo automático aún decide por disponibilidad de memoria.
+
+### Comando completo con los tres motores en CUDA
+
+En una tanda independiente se ejecutó el mismo PDF de diez páginas con
+`--motor` explícito en la sesión de Windows con acceso a los tres entornos
+privados. Se verificaron el proveedor, las diez páginas y los recuentos
+de caracteres contra el TXT en cada ejecución.
+
+| Motor | Tres tiempos completos en segundos | Mediana |
+|---|---|---:|
+| PaddleOCR | 31,68 · 12,43 · 12,88 | 12,88 s |
+| RapidOCR | 15,53 · 12,43 · 13,42 | 13,42 s |
+| EasyOCR | 37,98 · 21,22 · 19,60 | 21,22 s |
+
+Una ejecución adicional de RapidOCR fue rechazada antes de la inferencia por
+quedar 5.263 MiB libres. Se repitió al recuperar el margen. Hubo variaciones de
+carga y parte de la tanda coincidió con la suite local. La diferencia de
+0,54 s entre las dos mejores medianas es pequeña frente a esa variación.
+Se mantiene RapidOCR por defecto por su menor CER medio. PaddleOCR es una
+alternativa para medir en lotes donde importe la rapidez de lectura.
 
 ## Equipo y límites
 
