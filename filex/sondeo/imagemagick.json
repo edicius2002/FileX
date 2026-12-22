@@ -1,396 +1,386 @@
 {
   "motor": "imagemagick",
-  "build": "imagemagick 7.1.2-21",
-  "fecha": "2026-09-02",
-  "informe": "bench/acuerdo-y-cruce.md",
+  "build": "imagemagick 7.1.2-38",
+  "fecha": "2026-12-22",
+  "informe": "GUIA-DE-USO.md §3",
   "huella": {
     "motor": "277736c49b765989",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "fe41b4d52413299c"
+    "contrato": "4339b5080e20de9f"
   },
   "interprete": "3.11",
-  "nota_huella": "RESONDEADO (no resellado por algoritmo) el 2026-09-02 por worker2, ronda 7: `C31` (ronda 6) cambio el componente `contrato` -- FIRMAS (TGA/CUR) y `_datos` (RAM) -- y `bench/salidas-huella/resellar.py --comprobar` confirmo que la huella guardada NO coincidia con el algoritmo anterior sobre el arbol de ahora: no era un cambio de algoritmo, hacia falta resondear. Las 62/70/8/16/16 aristas se remidieron de verdad (FileX.convertir() real, contrato de cinco puntos incluido), no se copio el JSON viejo con un campo cambiado.",
   "aristas": {
     "avif>bmp": {
       "estado": "real",
-      "ms": 450.4,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 23.86,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "avif>gif": {
       "estado": "real",
-      "ms": 2465.4,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 26.15,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "avif>ico": {
       "estado": "real",
-      "ms": 62.6,
-      "semilla": "D-256px",
-      "veredicto": "ok_parcial",
-      "motivo": "real solo hasta 256 px de lado; 257-512 px devuelve rc=0 y escribe ancho&0xFF en el ICONDIRENTRY (Pillow lee 320x180 como 64x180); >=513 px, rc=1"
+      "ms": 26.84,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "avif>jpg": {
       "estado": "real",
-      "ms": 393.8,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 26.31,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "avif>pdf": {
       "estado": "real",
-      "ms": 351.5,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 22.83,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "avif>png": {
       "estado": "real",
-      "ms": 629.5,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 23.87,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "avif>tif": {
       "estado": "real",
-      "ms": 294.9,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 24.27,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "avif>webp": {
       "estado": "real",
-      "ms": 324.7,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 25.46,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "bmp>avif": {
       "estado": "real",
-      "ms": 852.7,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 33.32,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "bmp>gif": {
       "estado": "real",
-      "ms": 933.8,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 23.05,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "bmp>ico": {
       "estado": "real",
-      "ms": 32.1,
-      "semilla": "D-256px",
-      "veredicto": "ok_parcial",
-      "motivo": "real solo hasta 256 px de lado; 257-512 px devuelve rc=0 y escribe ancho&0xFF en el ICONDIRENTRY (Pillow lee 320x180 como 64x180); >=513 px, rc=1"
+      "ms": 22.58,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "bmp>jpg": {
       "estado": "real",
-      "ms": 235.6,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 24.32,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "bmp>pdf": {
       "estado": "real",
-      "ms": 289.0,
-      "semilla": "A",
+      "ms": 23.7,
       "veredicto": "ok",
-      "motivo": "real en pixeles (RMSE 0,0032) y con la PAGINA MAL: -density hereda PixelsPerCentimeter del BMP y da 362,8x204,1 pt donde el resto da 921,6x518,4"
+      "motivo": "contrato ok"
     },
     "bmp>png": {
       "estado": "real",
-      "ms": 413.5,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 21.66,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "bmp>tif": {
       "estado": "real",
-      "ms": 141.1,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 24.34,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "bmp>webp": {
       "estado": "real",
-      "ms": 323.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 21.35,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "gif>avif": {
       "estado": "real",
-      "ms": 1098.4,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 30.83,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "gif>bmp": {
       "estado": "real",
-      "ms": 95.1,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 22.26,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "gif>ico": {
       "estado": "real",
-      "ms": 31.7,
-      "semilla": "D-256px",
-      "veredicto": "ok_parcial",
-      "motivo": "real solo hasta 256 px de lado; 257-512 px devuelve rc=0 y escribe ancho&0xFF en el ICONDIRENTRY (Pillow lee 320x180 como 64x180); >=513 px, rc=1"
+      "ms": 21.27,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "gif>jpg": {
       "estado": "real",
-      "ms": 235.8,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 21.22,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "gif>pdf": {
       "estado": "real",
-      "ms": 281.6,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 24.49,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "gif>png": {
       "estado": "real",
-      "ms": 697.1,
-      "semilla": "A",
-      "veredicto": "ok_parcial",
-      "motivo": "real y exacto (RMSE 0,000000); con un GIF de 2 colores el PNG sale a 2 bits de indice y el contrato lo declara fallo por I4"
+      "ms": 20.59,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "gif>tif": {
       "estado": "real",
-      "ms": 167.1,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 23.48,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "gif>webp": {
       "estado": "real",
-      "ms": 674.6,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 21.89,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "ico>avif": {
       "estado": "real",
-      "ms": 230.6,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 37.92,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "ico>bmp": {
       "estado": "real",
-      "ms": 280.1,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 23.57,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "ico>gif": {
       "estado": "real",
-      "ms": 287.4,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 23.29,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "ico>jpg": {
       "estado": "real",
-      "ms": 202.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 23.3,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "ico>pdf": {
       "estado": "real",
-      "ms": 132.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 26.43,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "ico>png": {
       "estado": "real",
-      "ms": 143.8,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 23.91,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "ico>tif": {
       "estado": "real",
-      "ms": 186.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 29.87,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "ico>webp": {
       "estado": "real",
-      "ms": 261.5,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 20.98,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "jpg>avif": {
       "estado": "real",
-      "ms": 918.6,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 37.54,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "jpg>bmp": {
       "estado": "real",
-      "ms": 221.9,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 25.46,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "jpg>gif": {
       "estado": "real",
-      "ms": 1488.6,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 27.54,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "jpg>ico": {
       "estado": "real",
-      "ms": 41.2,
-      "semilla": "D-256px",
-      "veredicto": "ok_parcial",
-      "motivo": "real solo hasta 256 px de lado; 257-512 px devuelve rc=0 y escribe ancho&0xFF en el ICONDIRENTRY (Pillow lee 320x180 como 64x180); >=513 px, rc=1"
+      "ms": 25.36,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "jpg>pdf": {
       "estado": "real",
-      "ms": 359.2,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 30.64,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "jpg>png": {
       "estado": "real",
-      "ms": 844.3,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 24.53,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "jpg>tif": {
       "estado": "real",
-      "ms": 303.6,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 25.11,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "jpg>webp": {
       "estado": "real",
-      "ms": 497.3,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 27.4,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "png>bmp": {
       "estado": "real",
-      "ms": 492.3,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 21.19,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "png>gif": {
       "estado": "real",
-      "ms": 1693.3,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 24.07,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "png>ico": {
       "estado": "real",
-      "ms": 32.4,
-      "semilla": "D-256px",
-      "veredicto": "ok_parcial",
-      "motivo": "real solo hasta 256 px de lado; 257-512 px devuelve rc=0 y escribe ancho&0xFF en el ICONDIRENTRY (Pillow lee 320x180 como 64x180); >=513 px, rc=1"
+      "ms": 20.98,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "png>tif": {
       "estado": "real",
-      "ms": 1102.9,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 22.67,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "svg>jpg": {
       "estado": "real",
-      "ms": 647.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 41.16,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "svg>png": {
       "estado": "real",
-      "ms": 268.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 39.38,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "svg>webp": {
       "estado": "real",
-      "ms": 350.9,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 39.99,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "tif>avif": {
       "estado": "real",
-      "ms": 1407.3,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 34.03,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "tif>bmp": {
       "estado": "real",
-      "ms": 328.4,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 22.16,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "tif>gif": {
       "estado": "real",
-      "ms": 1492.5,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 23.14,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "tif>ico": {
       "estado": "real",
-      "ms": 39.6,
-      "semilla": "D-256px",
-      "veredicto": "ok_parcial",
-      "motivo": "real solo hasta 256 px de lado; 257-512 px devuelve rc=0 y escribe ancho&0xFF en el ICONDIRENTRY (Pillow lee 320x180 como 64x180); >=513 px, rc=1"
+      "ms": 23.18,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "tif>jpg": {
       "estado": "real",
-      "ms": 341.4,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 25.3,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "tif>pdf": {
       "estado": "real",
-      "ms": 234.2,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 25.33,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "tif>webp": {
       "estado": "real",
-      "ms": 341.4,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 22.36,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "webp>avif": {
       "estado": "real",
-      "ms": 982.4,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 39.66,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "webp>bmp": {
       "estado": "real",
-      "ms": 95.5,
-      "semilla": "A",
-      "veredicto": "ok_parcial"
+      "ms": 20.92,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "webp>gif": {
       "estado": "real",
-      "ms": 798.7,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 27.32,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "webp>ico": {
       "estado": "real",
-      "ms": 48.0,
-      "semilla": "D-256px",
-      "veredicto": "ok_parcial",
-      "motivo": "real solo hasta 256 px de lado; 257-512 px devuelve rc=0 y escribe ancho&0xFF en el ICONDIRENTRY (Pillow lee 320x180 como 64x180); >=513 px, rc=1"
+      "ms": 54.32,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "webp>jpg": {
       "estado": "real",
-      "ms": 207.7,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 27.21,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "webp>pdf": {
       "estado": "real",
-      "ms": 339.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 26.82,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "webp>png": {
       "estado": "real",
-      "ms": 338.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 23.45,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "webp>tif": {
       "estado": "real",
-      "ms": 87.0,
-      "semilla": "A",
-      "veredicto": "ok"
+      "ms": 25.9,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     }
   }
 }

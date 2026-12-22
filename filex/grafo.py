@@ -108,6 +108,27 @@ class Camino:
         return [p.arista.destino for p in self.pasos[:-1]
                 if (f := formatos.formato(p.arista.destino)) and f.perdida]
 
+    @property
+    def riesgos_intermedios(self) -> list[str]:
+        """Pérdidas que dependen del adaptador y del contenido de la fuente.
+
+        FFmpeg escribe WAV en PCM16 y FLAC con muestras enteras. Al renderizar
+        el PDF de una imagen, Ghostscript devuelve RGB de 8 bits. Pueden alterar
+        muestras aunque el formato intermedio admita más precisión.
+        """
+        riesgos = []
+        for actual, siguiente in zip(self.pasos, self.pasos[1:]):
+            a, b = actual.arista, siguiente.arista
+            if a.motor == "ffmpeg" and a.destino == "wav":
+                riesgos.append("FFmpeg limita el WAV intermedio a 16 bits")
+            elif a.motor == "ffmpeg" and a.destino == "flac":
+                riesgos.append("FFmpeg puede redondear muestras flotantes al pasar por FLAC")
+            elif a.destino == "pdf" and b.motor == "ghostscript" and b.rasteriza:
+                origen = formatos.formato(a.origen)
+                if origen and origen.categoria == "imagen":
+                    riesgos.append("renderizar el PDF intermedio puede perder alfa y profundidad")
+        return riesgos
+
     def __str__(self) -> str:
         return " → ".join(self.formatos) + "".join(
             f"\n    {i+1}. {p.arista}" for i, p in enumerate(self.pasos)
@@ -222,7 +243,7 @@ class Grafo:
         sin_gif = _es_video(o) and d in _SALIDAS_POR_FOTOGRAMA
         # Prioridad lexicográfica. Una medida de tiempo, por grande que sea,
         # no justifica rasterizar texto ni recodificar con pérdida adicional.
-        mejores: list[tuple[int, int, float, int, int, Camino]] = []
+        mejores: list[tuple[int, int, int, float, int, int, Camino]] = []
         # Un camino que rasteriza cuesta +1000: NUNCA entra en los ocho más
         # baratos. Y es justo el rechazo que hay que EXPLICAR. MEDIDO
         # (`bench/hito5-documental.md` §5.3): en cuanto entró el motor
@@ -244,7 +265,10 @@ class Grafo:
                                          or camino.coste < mejor_raster.coste):
                     mejor_raster = camino
                 raster = int(conservar_texto and camino.rasteriza)
-                heapq.heappush(mejores, (-raster, -perdidas, -camino.coste,
+                # PCM16 puede ser exacto. Preferirlo a MP3 cuando no quede
+                # una alternativa sin riesgo de cuantización.
+                riesgos = len(camino.riesgos_intermedios)
+                heapq.heappush(mejores, (-raster, -perdidas, -riesgos, -camino.coste,
                                          -camino.saltos, contador, camino))
                 if len(mejores) > self.TOPE_CANDIDATOS:
                     heapq.heappop(mejores)          # fuera el más caro
@@ -274,7 +298,7 @@ class Grafo:
         return salida
 
     def camino(self, origen: str, destino: str, *, max_saltos: int = MAX_SALTOS) -> Decision:
-        """Elige por conservación de texto, pérdidas intermedias, coste y saltos.
+        """Elige por texto, pérdidas intermedias, riesgos, coste y saltos.
 
         Devuelve también los caminos que descartó **y el motivo**, que es la
         mitad del criterio de aceptación del hito 1.
@@ -315,6 +339,9 @@ class Grafo:
         if perdidas:
             aviso = (aviso + " Se usa compresión con pérdida en el paso intermedio "
                      + ", ".join(perdidas) + ".").strip()
+        riesgos = elegido.riesgos_intermedios
+        for riesgo in riesgos:
+            aviso = (aviso + " " + riesgo + ".").strip()
         for c in encontrados[1:]:
             if c.rasteriza and not elegido.rasteriza and fd is not None and fd.texto:
                 inter = next(p.arista for p in c.pasos if p.arista.rasteriza)
@@ -326,6 +353,8 @@ class Grafo:
             elif len(c.intermedios_con_perdida) > len(perdidas):
                 rechazados.append((c, "pierde información al recodificar en "
                                     + ", ".join(c.intermedios_con_perdida)))
+            elif len(c.riesgos_intermedios) > len(riesgos):
+                rechazados.append((c, ". ".join(c.riesgos_intermedios)))
             else:
                 rechazados.append((c, "válido, pero más caro"))
         return Decision(camino=elegido, rechazados=rechazados, aviso=aviso)

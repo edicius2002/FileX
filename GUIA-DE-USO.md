@@ -212,11 +212,38 @@ o informes locales al repositorio.
   archivo representativo de tu trabajo, ejecútalo también con `convertir`. Con vídeo,
   prueba varias pistas y subtítulos. En documentos, revisa texto, páginas e imágenes.
 
+### Renovar los sondeos de referencia del paquete
+
+Este paso es para quienes mantienen FileX. Para uso normal basta con la
+certificación local. En el repositorio, usa Python 3.11, los seis motores,
+una carpeta privada vacía en `FILEX_CACHE_DIR` y un informe local nuevo.
+
+```sh
+python -m filex certificar --repetir --exportar informe.json
+python scripts/renovar_sondeos.py informe.json
+python scripts/renovar_sondeos.py informe.json --escribir
+python -X utf8 -m unittest pruebas.test_sondeo
+```
+
+Antes de usar `--escribir`, revisa los fallos, avisos y exclusiones del informe.
+El script comprueba la compatibilidad del entorno y la procedencia local de las
+mediciones seleccionadas. Además ejecuta el paso interno EPUB → EPUB de Calibre
+con una muestra temporal en cada invocación. La CLI excluye este par por
+coincidir los formatos. Solo la orden con `--escribir` reemplaza los cinco JSON
+de `filex/sondeo`. Revisa sus 172 entradas y conserva el informe fuera de Git.
+Al cambiar la imagen de Docker caducan los 40 sondeos documentales.
+
 ## 4. Elegir una ruta y convertir
 
 Al extraer audio de un vídeo, FileX selecciona la primera pista de audio en el orden
 del archivo. Si tienes varias pistas de idioma, comprueba su orden antes de convertir.
 La pista marcada como predeterminada puede ser otra.
+
+El planificador da prioridad a conservar el texto y evitar pérdidas antes de
+comparar tiempos. Penaliza los pasos por WAV de 16 bits o FLAC cuando pueden
+redondear muestras y los PDF intermedios que al renderizar una imagen pueden
+perder transparencia o profundidad. Si la ruta elegida conserva alguno de
+estos riesgos, el plan lo indica.
 
 El catálogo limita las rutas a cuatro saltos. Los GIF animados que FFmpeg crea desde
 vídeo no sirven de paso intermedio hacia PNG o BMP. ImageMagick produciría un archivo

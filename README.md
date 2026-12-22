@@ -86,18 +86,29 @@ aplicable por separado. Puedes repetirlo con `filex certificar --repetir --json`
 
 | Motor | Completas | Parciales | Avisos | Fallos o errores | Omitidas |
 |---|---:|---:|---:|---:|---:|
-| FFmpeg | 77 | 4 | 4 | 0 | 0 |
-| ImageMagick | 47 | 20 | 0 | 0 | 0 |
+| FFmpeg | 81 | 0 | 4 | 0 | 0 |
+| ImageMagick | 67 | 0 | 0 | 0 | 0 |
 | Ghostscript | 3 | 0 | 0 | 0 | 1 |
-| LibreOffice | 18 | 8 | 0 | 0 | 2 |
-| Pandoc | 17 | 11 | 3 | 0 | 0 |
-| Calibre | 5 | 10 | 0 | 0 | 2 |
-| **Total** | **167** | **53** | **7** | **0** | **5** |
+| LibreOffice | 26 | 0 | 0 | 0 | 2 |
+| Pandoc | 31 | 0 | 0 | 0 | 0 |
+| Calibre | 10 | 5 | 0 | 0 | 2 |
+| **Total** | **218** | **5** | **4** | **0** | **5** |
+
+La tabla corresponde al código posterior a [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0).
+En esa versión hubo 167 completas, 53 parciales y siete avisos. Al repetir en una
+caché vacía se mantuvieron los 167 resultados completos y se verificaron 51 más.
+De las 227 salidas actuales, 218 pasaron todos los controles aplicables a su muestra.
+
+- **Parciales** · Calibre en AZW3 → EPUB, MOBI → EPUB, EPUB → AZW3, EPUB → MOBI
+  y MOBI → AZW3. Falta verificar la conservación del contenido y, al escribir
+  MOBI o AZW3, también propiedades internas.
+- **Avisos** · M4A, MOV, MP4 y WebM → FLAC por aumento de la profundidad de
+  bits sin información nueva en las muestras.
 
 Se omitieron PDF → PDF y EPUB → EPUB, y las tres operaciones bloqueadas por sus
 adaptadores (DOCX → TXT y EPUB → PDF en LibreOffice, EPUB → HTML en Calibre).
-Los avisos fueron por profundidad de bits en FLAC y recuento de páginas en PDF.
-Las 227 salidas producidas incluyen resultados con cobertura incompleta.
+La certificación cubre conversiones directas con parámetros predeterminados.
+Las rutas encadenadas y el OCR experimental tienen pruebas independientes.
 
 ### Cobertura histórica del producto
 
@@ -107,7 +118,8 @@ par de formatos puede aparecer varias veces si lo ofrecen motores distintos.
 **MEDIDO** en el inventario de referencia de septiembre de 2026, reconstruido desde los
 [adaptadores nativos](filex/motores.py), los [documentales](filex/motor_contenedor.py) y los
 [sondeos de esa revisión](https://github.com/edicius2002/FileX/tree/474227b/filex/sondeo).
-En diciembre se actualizaron los 70 sondeos complementarios de FFmpeg. La etiqueta histórica `real` incluye resultados con avisos o con
+En diciembre se repitieron los 172 sondeos de los cinco motores que distribuyen
+estas referencias. La etiqueta histórica `real` incluye resultados con avisos o con
 verificación parcial. La etiqueta `nominal` identifica una prueba fallida del motor o del
 verificador en ese entorno.
 

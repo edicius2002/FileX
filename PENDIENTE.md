@@ -6,9 +6,11 @@ El [inventario de investigación](ESTADO-Y-REPARTO.md) conserva las decisiones y
 mediciones históricas.
 
 **OCR experimental.** El comando `ocr` ya permite extraer TXT y comparar
-cuatro motores. Antes de certificar OCR quedan las pruebas en una instalación
-limpia, las mediciones repetidas de memoria y latencia, la revisión de páginas
-difíciles y los perfiles reutilizables por dispositivo. El
+cuatro motores. Tras 720 lecturas de 240 páginas sintéticas con tres motores
+CUDA, la prioridad es conservar el orden de lectura en dos columnas y medirlo
+con documentos reales independientes. Antes de certificar OCR quedan las pruebas
+en una instalación limpia, las mediciones repetidas de memoria y latencia y
+los perfiles reutilizables por dispositivo. El
 [plan de OCR](PLAN-OCR-GPU.md) registra resultados y próximos pasos.
 
 ## 1. Base 0.1.0 y reparto en paralelo
@@ -35,8 +37,8 @@ revisión. El uso con archivos de terceros y la certificación universal siguen 
 |---|---|---|
 | Instalación y portabilidad | Lanzadores, `ci/paquete.py`, segundo equipo | Probar un clon sin caché, importar un informe compatible y repetir solo lo incompatible. Comparar Windows y Linux. |
 | Fidelidad audiovisual | `motores.py`, `grafo.py`, FFmpeg por CPU | Comparar las muestras PCM en otro equipo. Renovar los sondeos afectados después de cambiar el adaptador. |
-| Verificación | `verificador.py`, `contrato.py`, muestras de formatos | Separar las 53 verificaciones parciales de los 7 avisos. Añadir una prueba válida y una degradada por propiedad antes de cambiar un veredicto. |
-| Documentos y temporales | Docker, `nucleo.py`, `trabajo.py` | Comprobar N40 y N38 con trazas. Coordinar la reconstrucción C51 para conservar la imagen usada como referencia. |
+| Verificación | `verificador.py`, `contrato.py`, muestras de formatos | Investigar las cinco parciales de Calibre y los cuatro avisos de FLAC. Añadir una prueba válida y una degradada por propiedad antes de cambiar un veredicto. |
+| Documentos y temporales | Docker, `nucleo.py`, `trabajo.py` | Medir N40 con trazas. Coordinar la reconstrucción C51 para conservar la imagen usada como referencia. Vigilar N38 en Windows alojado. |
 | Rendimiento | Banco de pruebas y un equipo sin carga concurrente | Medir arranque, conversión, memoria máxima y tamaño de salida. Separar primera ejecución, reutilización y lotes. Comparar con los mismos archivos y comprobar fidelidad antes de aceptar optimizaciones. |
 | Integración | CI, guía, historial y publicación | Reunir resultados tras congelar el código. Ejecutar la certificación final fuera de las mediciones de rendimiento y del uso exclusivo de la GPU. |
 
@@ -47,7 +49,7 @@ revisión. El uso con archivos de terceros y la certificación universal siguen 
 | P0 · Seguridad documental | Repetir con sustitución concurrente de enlaces en Linux y Windows la prueba de N40. | Pandoc en Docker real ya recibió el contenido del descriptor validado ante una divergencia inyectada. Falta medir la carrera real. Ver [N39 y su límite](bench/toctou-fd.md). |
 | P0 · Fidelidad entre equipos | Repetir la prueba PCM de MP4 → WAV y MP4 → FLAC al cambiar de equipo o compilación. | En Windows local ya se comprobó la primera pista, con y sin certificación. Exigir igualdad de bytes frente a la decodificación directa en cada entorno. |
 | P1 · Portabilidad | Repetir la certificación en un segundo equipo físico y con los seis motores en Linux. | En Windows se han probado la instalación aislada del paquete y el rechazo de un informe incompatible. Publicar los resultados por entorno. |
-| P1 · Verificación | Ampliar los casos con cobertura incompleta. | Cubrir propiedades y pedido en AVI, profundidad de bits de FLAC, imágenes ICO de más de 256 px y conservación de texto en documentos. Ver [sondeos de imagen](filex/sondeo/imagemagick.json) e [informe documental](bench/rasteriza-declaradas.md). |
+| P1 · Verificación | Ampliar los casos con cobertura incompleta. | Verificar texto y propiedades en MOBI y AZW3 y revisar la profundidad de bits de FLAC. Probar además OpenDML, ICO con múltiples tamaños, documentos complejos y otros árboles de páginas PDF. |
 | P1 · Rutas de varios pasos | Ampliar las pruebas de contenido para las rutas encadenadas. | El catálogo y el plan se contrastan para los 1.225 pares posibles. Falta probar todos los recorridos de extremo a extremo y definir cómo elegir un fotograma al extraer una imagen del vídeo. |
 | P1 · Compatibilidad de GPU | Distinguir falta de memoria, codificador ausente y error de inicialización en otros equipos. | Probar selección y alternativa por CPU con distintas versiones de FFmpeg y controladores. Informar el motivo real ante un rechazo de la GPU. |
 
@@ -68,15 +70,34 @@ motores, la preparación del corpus, las omisiones y la carga del equipo. Las
 
 ## 2. Qué está medido
 
+**MEDIDO después de 0.1.0, 22/12/2026** · Windows x64, Python 3.11.18 y los
+seis motores del [README](README.md#certificación-del-22122026). Se repitieron
+las 232 entradas desde una caché vacía, sin reutilizar resultados. De 53
+parciales, pasaron a completas 20 de imagen, 24 documentales y cuatro de AVI.
+También se resolvieron tres avisos de recuento de páginas de Pandoc. Ningún
+resultado completo retrocedió. Se renovaron los [172 sondeos](filex/sondeo/)
+mediante el [procedimiento de mantenimiento](GUIA-DE-USO.md#renovar-los-sondeos-de-referencia-del-paquete).
+Al ejecutar `certificar --importar informe.json --completar` con otra caché
+vacía del mismo equipo se recuperaron las 232 entradas sin repetir conversiones.
+Queda pendiente comprobarlo en otro equipo físico.
+
+Los controles de contenido incluyen diez cotejos PCM de la primera pista en
+cinco contenedores hacia WAV y FLAC. En las cuatro salidas AVI se decodificaron
+48 fotogramas y dos tonos en el orden esperado. El contador PDF coincidió con
+Ghostscript en tres archivos de una página y uno de seis de Pandoc. La sonda
+AVI comprueba la estructura RIFF simple y el contador PDF admite árboles
+comprimidos acotados. Los resultados de estas muestras no garantizan el
+contenido de cada fotograma ni la composición visual de todas las páginas.
+
 **MEDIDO durante la estabilización** · En Windows x64, Python 3.11.18 y FFmpeg 8.1.2,
 `python -m unittest pruebas.test_rutas_portables.FidelidadAudio` comparó un MP4 de dos
 segundos a 48 kHz con dos pistas y la segunda marcada como predeterminada. Tras elegir
 explícitamente la primera pista, las cuatro comparaciones PCM coincidieron byte a byte
 en WAV y FLAC, con y sin certificación. La recertificación completa de los seis motores
-reprodujo los totales del README. La instalación con `python ci/paquete.py --sin-red`
+reprodujo los totales de 0.1.0. La instalación con `python ci/paquete.py --sin-red`
 comprobó la versión de la CLI, el registro de adaptadores y los cinco sondeos del wheel.
 
-**MEDIDO el 22/12/2026** con los seis motores del [informe de ejecución](README.md).
+**MEDIDO en 0.1.0 el 22/12/2026** con los seis motores del [informe de ejecución](README.md).
 Se produjeron 227 salidas de muestra, de las que 53 recibieron verificación parcial
 y siete avisos. En una instalación limpia del paquete en la misma máquina, la
 importación recuperó 232 registros, incluidas las cinco exclusiones, sin convertir
@@ -133,15 +154,14 @@ distinta de las conversiones que ofrece FileX.
 
 **MEDIDO** con `python -X utf8 ci/integridad.py`. La sección 3 de
 [ESTADO-Y-REPARTO.md](ESTADO-Y-REPARTO.md) contiene 132 filas, de las cuales
-120 están cerradas, seis son históricas, cuatro abiertas y dos parciales.
-Los identificadores de esta tabla corresponden a las seis filas aún activas.
+121 están cerradas, seis son históricas, tres abiertas y dos parciales.
+Los identificadores de esta tabla corresponden a las cinco filas aún activas.
 Las prioridades de producto de la sección 1 incluyen pruebas adicionales.
 
 | Fila | Estado | Próximo paso |
 |---|---|---|
 | N40 | Mitigada en código | Medir la carrera real al montar una entrada en Docker. |
 | C51 | Abierta | Comprobar la recertificación tras reconstruir la imagen y decidir si se distribuye una imagen fija. El [cambio de imagen](bench/contenedor-publicable.md) invalidó 40 sondeos. |
-| N38 | Abierta | Investigar el fallo intermitente del barrido de temporales en Windows. Se observaron 2 fallos en 47 ejecuciones. Guardar trazas antes de relanzar una prueba. |
 | C28 | Parcial | Revisar la dependencia rota de `msgconvert` y el coste de otra compilación de FFmpeg para los diez codificadores pendientes. Ver [resultados](bench/aristas-escribibles.md). |
 | C36 | Parcial | Quedan dos de siete casos de MCP, una repetición con otro modelo y la observación real de `roots/list_changed`. Ver [informe](bench/mcp-cabos-y-techos.md). |
 | C7 | Aplazada | Medir la demanda con uso real en producción, según la decisión registrada. |

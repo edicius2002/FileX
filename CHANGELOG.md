@@ -12,6 +12,13 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
   y comprobación de operaciones CUDA por etapa mediante ONNX Runtime.
 - Banco de OCR de 240 páginas sintéticas con medición de caracteres, palabras,
   cifras y orden de lectura en dos columnas.
+- Controles de imágenes BMP, ICO y GIF, audio y vídeo en AVI, texto de
+  documentos empaquetados y páginas comprimidas en PDF de Pandoc.
+- Corrección del relleno temporal en AVI, de la elección de rutas con riesgo de
+  perder precisión o transparencia y del barrido de temporales en Windows.
+- Renovados los 172 sondeos del paquete. La certificación local pasó de 167 a
+  218 resultados completos de 232 entradas. Quedan cinco parciales, cuatro
+  avisos de FLAC y cinco exclusiones.
 
 ## [0.1.0] · 22/12/2026
 
