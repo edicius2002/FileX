@@ -6,103 +6,103 @@
   "huella": {
     "motor": "ae44ff79d26ded79",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "a5fafb4e98b1c73f"
+    "contrato": "f751bb0d6d1a2650"
   },
   "interprete": "3.11",
   "aristas": {
     "csv>pdf": {
       "estado": "real",
-      "ms": 1442.28,
+      "ms": 1702.62,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "csv>xlsx": {
       "estado": "real",
-      "ms": 1048.52,
+      "ms": 1393.74,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "docx>rtf": {
       "estado": "real",
-      "ms": 1316.05,
+      "ms": 2813.29,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "html>odt": {
       "estado": "real",
-      "ms": 1838.8,
+      "ms": 2095.76,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "odt>html": {
       "estado": "real",
-      "ms": 1673.44,
+      "ms": 2364.63,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "pptx>odp": {
       "estado": "real",
-      "ms": 2279.67,
+      "ms": 3123.99,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "pptx>pdf": {
       "estado": "real",
-      "ms": 1951.34,
+      "ms": 1705.81,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "pptx>png": {
       "estado": "real",
-      "ms": 2088.94,
+      "ms": 1763.69,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "rtf>docx": {
       "estado": "real",
-      "ms": 1757.86,
+      "ms": 1721.6,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "rtf>odt": {
       "estado": "real",
-      "ms": 3499.74,
+      "ms": 1732.53,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "svg>pdf": {
       "estado": "real",
-      "ms": 1359.73,
+      "ms": 1351.45,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "svg>png": {
       "estado": "real",
-      "ms": 1427.42,
+      "ms": 1300.29,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "txt>odt": {
       "estado": "real",
-      "ms": 1440.05,
+      "ms": 2042.97,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "xlsx>csv": {
       "estado": "real",
-      "ms": 1836.19,
+      "ms": 2104.14,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "xlsx>html": {
       "estado": "real",
-      "ms": 2335.01,
+      "ms": 1207.42,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "xlsx>pdf": {
       "estado": "real",
-      "ms": 1929.13,
+      "ms": 2126.91,
       "veredicto": "ok",
       "motivo": "contrato ok"
     }

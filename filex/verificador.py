@@ -983,6 +983,34 @@ def _rle8(datos, ancho, alto):
     raise ValueError("recorrido BMP RLE8 fuera de los límites o sin fin")
 
 
+def _directorio_ico_multiple(fh, cantidad, tam):
+    """Cotejar cada tamaño sin atribuir una geometría única al conjunto."""
+    fin = 6 + 16 * cantidad
+    if fin > tam:
+        raise ValueError("directorio ICO truncado")
+    directorio = fh.read(fin - 6)
+    for w, h, _, _, planos, bits, largo, inicio in struct.iter_unpack("<4BHHII", directorio):
+        if inicio < fin or largo < 4 or inicio + largo > tam:
+            raise ValueError("ICONDIR apunta fuera de la zona de imágenes")
+        fh.seek(inicio)
+        cab = fh.read(min(largo, 24))
+        if cab.startswith(b"\x89PNG\r\n\x1a\n"):
+            if len(cab) < 24 or cab[8:16] != b"\x00\x00\x00\rIHDR":
+                raise ValueError("cabecera PNG inválida en ICO")
+            if struct.unpack_from(">II", cab, 16) != (w or 256, h or 256):
+                raise ValueError("dimensiones ICO y PNG contradictorias")
+        else:
+            n = _u32(cab, 0, be=False)
+            if n not in (40, 108, 124):
+                continue  # Variante desconocida. Aún hay que comprobar las demás.
+            if n > largo:
+                raise ValueError("cabecera DIB truncada en ICO")
+            an, al, planos_dib, bpp = struct.unpack_from("<iiHH", cab, 4)
+            if ((an, al) != (w or 256, 2 * (h or 256)) or planos_dib != 1
+                    or planos not in (0, 1) or bits not in (0, bpp)):
+                raise ValueError("dimensiones, planos o profundidad ICO y DIB contradictorios")
+
+
 def _dib(fh, ico=False):
     """BMP Windows o un único icono DIB. Las demás variantes siguen parciales."""
     tam = fh.seek(0, io.SEEK_END)
@@ -992,6 +1020,7 @@ def _dib(fh, ico=False):
         if reservado or tipo != 1 or not cantidad:
             raise ValueError("directorio ICO inválido")
         if cantidad != 1:
+            _directorio_ico_multiple(fh, cantidad, tam)
             raise _SinCobertura
         w, h, _, _, planos, bits, largo, inicio = struct.unpack("<4BHHII", fh.read(16))
         if inicio < 22 or inicio + largo > tam:
