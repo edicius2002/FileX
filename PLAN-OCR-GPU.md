@@ -507,6 +507,84 @@ Con giro cero se miden los 18 originales. Con otros giros se usan únicamente
 las cuatro portadas rotadas en sentido antihorario. Estos controles derivados
 se informan aparte y no aumentan el tamaño de la muestra real.
 
+## Ronda 6 · Cifras y orden en dos tablas históricas
+
+**Medición en CPU del 22/12/2026.** Se usaron dos recortes reales de
+[A Century of Population Growth, U.S. Census Bureau, junio de 1909](https://www.census.gov/library/publications/1909/decennial/century-populaton-growth.html).
+Son las tablas 11 y 12 del [capítulo IV](https://www2.census.gov/library/publications/1909/decennial/century-populaton-growth-part05.pdf#page=7),
+páginas impresas 57 y 58, páginas 7 y 8 del PDF. Solo se usaron datos
+agregados de New England y Middle states. Cada bloque incluye diez estados
+y dos filas regionales, sin encabezados. El primero muestra población en
+doce censos de 1790 a 1900. El segundo muestra densidad en 1790 y 1900.
+
+Las 168 cantidades se transcribieron visualmente antes de ejecutar los motores.
+Los 24 subtotales de población se comprobaron sumando los estados de cada
+región y década. Las densidades no se suman. El [evaluador](scripts/evaluar_tablas_ocr.py)
+verifica la huella del PDF antes de rasterizar en gris a 300 ppp. Recorta
+los bloques y enmascara los bordes oblicuos de la tabla 11 sin enderezarla.
+Los cuatro controles adicionales aíslan cada fila regional en la misma imagen.
+
+| Bloque | Motor CPU | Cifras leídas | Presentes | En orden | Etiquetas únicas | Filas exactas |
+|---|---|---:|---:|---:|---:|---:|
+| Población | RapidOCR | 145 | 140/144 | 56/144 | 12/12 | 2/12 |
+| Población | Tesseract | 162 | 70/144 | 70/144 | 8/12 | 0/12 |
+| Densidad | RapidOCR | 24 | 22/24 | 22/24 | 12/12 | 10/12 |
+| Densidad | Tesseract | 14 | 10/24 | 10/24 | 5/12 | 0/12 |
+
+Las cifras se extraen con el patrón del [banco sintético](scripts/banco_ocr.py).
+Se respetan signos, comas de millares y puntos decimales. Un espacio dentro
+de una cifra puede dividirla. «Presentes» cuenta coincidencias de cantidades
+completas, limitadas a las repeticiones de la referencia. «En orden» mide
+la subsecuencia común más larga, de izquierda a derecha y de arriba abajo.
+Puede omitir inserciones y no exige que el nombre de fila sea correcto.
+
+Una fila exacta exige que su etiqueta aparezca una sola vez y que todas las
+cifras desde ella hasta la siguiente etiqueta reconocida o el final coincidan
+en cantidad, contenido y orden. Se ignoran mayúsculas y espacios repetidos.
+Una etiqueta perdida puede perjudicar a la fila anterior. El criterio permite
+filas completas desplazadas. El JSON indica por separado si las etiquetas
+aparecen en el orden esperado y da el detalle por fila en orden de referencia.
+La evaluación usa texto plano y no verifica coordenadas de celdas.
+
+En población, las dos únicas filas exactas de RapidOCR fueron los subtotales.
+Al **aislar las filas regionales** conservó 22/24 cifras en orden y una de
+las dos filas completas. Tesseract conservó 9/24 y ninguna fila completa.
+En los controles de densidad se conservaron 4/4 y 0/4 cifras en orden,
+respectivamente. Estos controles reutilizan los bloques y no amplían la
+muestra. El CER auxiliar que devuelve el comparador combina bloques y
+controles y no mide la asociación entre filas y cantidades.
+
+Se verificaron las seis huellas de imagen y referencia entre motores y los
+proveedores CPU de RapidOCR Small + R6 (ONNX Runtime 1.29.0) y Tesseract
+5.5.0 (spa+eng). Las doce lecturas devolvieron texto. El primer arranque
+de Tesseract falló por falta de acceso a Python 3.12 en el entorno restringido.
+Se repitió solo ese motor con acceso a su intérprete. Se usaron Ghostscript
+10.08.0 y Pillow 13.0.0. Hubo otras cargas en el equipo.
+
+**Límite.** La diferencia entre 140 cifras presentes y 56 en orden muestra
+por qué conviene revisar la asignación a filas al reutilizar el TXT. Son dos
+fragmentos de un solo libro en inglés, transcritos sin segunda anotación
+independiente. Quedan pendientes inventarios reales en castellano, códigos
+alfanuméricos, importes y fechas. Este ensayo no certifica esos usos.
+
+### Repetir el ensayo de tablas
+
+La descarga opcional es de 2,77 MB. El ensayo admite una copia local del
+capítulo y se ejecuta sin red en los entornos OCR ya preparados. De forma
+predeterminada ejecuta Tesseract y después RapidOCR. Para medirlos por
+separado añade `--motor tesseract` o `--motor rapidocr`. Al comparar informes
+exige `completo=true` en cada motor y las mismas seis entradas en `muestras`.
+
+```powershell
+$pdf = Join-Path $env:TEMP ("censo-" + [guid]::NewGuid().ToString() + ".pdf")
+Invoke-WebRequest -UseBasicParsing "https://www2.census.gov/library/publications/1909/decennial/century-populaton-growth-part05.pdf" -OutFile $pdf
+$py = ".\.venv-ocr\Scripts\python.exe"
+$env:OMP_THREAD_LIMIT = "4"
+& $py -X utf8 scripts/evaluar_tablas_ocr.py $pdf
+if ($LASTEXITCODE) { throw "Ensayo de tablas incompleto" }
+& $py -X utf8 -m unittest pruebas.test_tablas_ocr
+```
+
 ## Equipo y límites
 
 **MEDIDO** en esta HP OMEN 16-am0xxx con Windows 11 Home x64 10.0.26300 y Python 3.11.18.
