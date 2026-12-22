@@ -110,15 +110,23 @@ class Camino:
 
     @property
     def riesgos_intermedios(self) -> list[str]:
-        """Pérdidas que dependen del adaptador y del contenido de la fuente.
+        """Riesgos que dependen del adaptador y del contenido de la fuente.
 
         FFmpeg escribe WAV en PCM16 y FLAC con muestras enteras. Al renderizar
         el PDF de una imagen, Ghostscript devuelve RGB de 8 bits. Pueden alterar
         muestras aunque el formato intermedio admita más precisión.
         """
         riesgos = []
+        epub_de_calibre = False
         for actual, siguiente in zip(self.pasos, self.pasos[1:]):
             a, b = actual.arista, siguiente.arista
+            # La portada puede quedar como referencia en Markdown incluso
+            # pasando por HTML o DOCX (PLAN-RONDAS.md, alternativas hacia PPTX).
+            if a.motor == "doc_calibre" and a.destino == "epub":
+                epub_de_calibre = True
+            if epub_de_calibre and b.motor == "doc_pandoc" and (b.origen, b.destino) == ("md", "pptx"):
+                riesgos.append("Pandoc puede fallar al crear PPTX si Markdown referencia "
+                               "imágenes del EPUB de Calibre que no se trasladaron")
             if a.motor == "ffmpeg" and a.destino == "wav":
                 riesgos.append("FFmpeg limita el WAV intermedio a 16 bits")
             elif a.motor == "ffmpeg" and a.destino == "flac":
