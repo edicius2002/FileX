@@ -217,6 +217,29 @@ class DegradacionSinIntervencion(unittest.TestCase):
         self.assertTrue(info["nvenc"])
         self.assertEqual(info["degradado_de"], "")
 
+    def test_motivo_de_degradacion_y_reintento_tras_fallo_transitorio(self):
+        for texto, motivo, transitorio in (
+            (b"Unknown encoder 'hevc_nvenc'", "compilación", False),
+            (b"No capable devices found", "tarjeta", False),
+            (b"OpenEncodeSessionEx failed: out of memory (10)", "memoria", True),
+            (b"CUDA_ERROR_OUT_OF_MEMORY", "memoria", True),
+            (b"Cannot load nvcuda.dll", "inicializar", True),
+            (b"Error while opening encoder", "abrirse", True),
+        ):
+            with self.subTest(texto=texto):
+                gpu.olvidar()
+                fallo = subprocess.CompletedProcess([], gpu.AVERROR_EXTERNAL, texto)
+                exito = subprocess.CompletedProcess([], 0, b"")
+                with mock.patch.object(gpu, "poseido", return_value=True), \
+                        mock.patch.object(gpu.subprocess, "run", side_effect=[fallo, exito]) as ejecutar:
+                    primero = self.m.elegir_codec("hevc")
+                    self.assertEqual(primero["codec_video_real"], "libx265")
+                    self.assertIn(motivo, primero["degradado_motivo"])
+                    self.assertEqual(primero["degradado_rc"], gpu.AVERROR_EXTERNAL)
+                    segundo = self.m.elegir_codec("hevc")
+                    self.assertEqual(segundo["nvenc"], transitorio)
+                    self.assertEqual(ejecutar.call_count, 2 if transitorio else 1)
+
     def test_av1_degrada_a_libsvtav1_y_lo_declara(self):
         gpu._CACHE["av1_nvenc"] = (False, gpu.AVERROR_EXTERNAL, "sin codificador")
         info = self.m.elegir_codec("av1")

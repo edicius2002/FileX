@@ -138,6 +138,10 @@ class Camino:
                 riesgos.append("la primera diapositiva puede contener solo los metadatos del EPUB")
             if a.destino == "txt" and a.origen == "epub":
                 riesgos.append("el texto plano intermedio pierde el formato y las imágenes del libro")
+            if (epub_de_calibre and a.motor == "doc_pandoc" and a.origen == "epub"
+                    and a.destino in ("html", "md") and b.destino == "odt"):
+                riesgos.append("el HTML o Markdown intermedio puede separar las imágenes del "
+                               "libro y repetir los metadatos al crear el ODT")
             if (a.motor == b.motor == "doc_pandoc" and a.destino == "html"
                     and b.destino == "epub"):
                 riesgos.append("Pandoc puede repetir el título del HTML intermedio "

@@ -229,7 +229,7 @@ class EntradaDeContenedor(unittest.TestCase):
             destino.write(b"parcial")
             raise OSError("sin espacio")
 
-        with patch("filex.nucleo.shutil.copyfileobj", side_effect=fallar), \
+        with patch("filex.nucleo._copiar_documento", side_effect=fallar), \
                 patch("filex.nucleo.invocacion.ejecutar") as invocar:
             c = self.fx.convertir(str(self.entrada), str(self.salida))
         invocar.assert_not_called()

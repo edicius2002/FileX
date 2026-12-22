@@ -47,6 +47,37 @@ def _pedido_intermedio(pedido: dict) -> dict:
     return {k: v for k, v in (pedido or {}).items() if k in CLAVES_DE_PIXEL}
 
 
+def _copiar_documento(fuente, copia) -> None:
+    """Acota la copia al tamaño inicial y coteja los bytes del mismo descriptor.
+
+    Un descriptor estable protege la identidad del archivo, pero permite
+    escrituras simultáneas. Una segunda lectura detecta también ediciones
+    del mismo tamaño cuando el sistema aún no ha actualizado la fecha.
+    No proporciona una instantánea atómica del sistema de archivos.
+    """
+    inicial = os.fstat(fuente.fileno())
+    bloque = 1024 * 1024
+    for comparar in (False, True):
+        if comparar:
+            fuente.seek(0)
+            copia.seek(0)
+        restantes = inicial.st_size
+        while restantes:
+            datos = fuente.read(min(bloque, restantes))
+            if not datos:
+                raise OSError("documento truncado durante la copia")
+            if comparar:
+                if copia.read(len(datos)) != datos:
+                    raise OSError("documento modificado durante la copia")
+            elif copia.write(datos) != len(datos):
+                raise OSError("copia incompleta")
+            restantes -= len(datos)
+        actual = os.fstat(fuente.fileno())
+        if (actual.st_size != inicial.st_size or actual.st_mtime_ns != inicial.st_mtime_ns
+                or fuente.read(1)):
+            raise OSError("documento modificado durante la copia")
+
+
 def _es_motor_contenedor(motor) -> bool:
     """N38: ¿es un motor de contenedor? (bind mount + formato por extensión).
 
@@ -789,8 +820,8 @@ class FileX:
                     temporales.append(privado)
                     actual = privado.destino(f"entrada.{primera.origen}")
                     with (os.fdopen(os.dup(ent_seg.fd), "rb") as fuente,
-                          open(actual, "xb") as copia):
-                        shutil.copyfileobj(fuente, copia)
+                          open(actual, "x+b") as copia):
+                        _copiar_documento(fuente, copia)
                 except OSError:
                     conv.motivo = "no se pudo preparar la copia de entrada para el contenedor"
                     return conv

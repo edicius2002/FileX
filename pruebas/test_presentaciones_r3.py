@@ -47,6 +47,19 @@ class PlanDePresentacion(unittest.TestCase):
                 g.añadir(Arista(puente, destino, "doc_calibre", coste=5))
                 self.assertEqual(g.camino(o, destino).camino.pasos[-1].arista.motor, "doc_calibre")
 
+    def test_odt_desde_libro_prefiere_un_paquete_con_los_recursos(self):
+        for puente in ("html", "md"):
+            with self.subTest(puente=puente):
+                g = Grafo([Arista("azw3", "epub", "doc_calibre"),
+                           Arista("epub", puente, "doc_pandoc"),
+                           Arista(puente, "odt", "doc_pandoc")])
+                self.assertIn("metadatos", g.camino("azw3", "odt").aviso)
+                self.assertFalse(g.camino("epub", "odt").aviso)
+                g.añadir(Arista("epub", "docx", "doc_calibre", coste=8))
+                g.añadir(Arista("docx", "odt", "doc_pandoc"))
+                self.assertEqual(g.camino("azw3", "odt").camino.formatos,
+                                 ["azw3", "epub", "docx", "odt"])
+
     @staticmethod
     def sin_pptx_desde_epub():
         return Grafo([a for a in catalogo().aristas

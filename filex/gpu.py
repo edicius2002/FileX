@@ -98,10 +98,8 @@ SONDA_FRAMES = 8
 #: Tope del cliente, ADEMÁS del de dentro. La sonda medida tarda ~250 ms.
 SONDA_TIMEOUT = 30.0
 
-#: `AVERROR_EXTERNAL`. Es el `rc` con el que NVENC dice «esta tarjeta no sabe
-#: hacer esto», y **no es el mismo** que el `-22` (EINVAL) de una invocación
-#: mal formada. Registrar el `rc` es lo único que separa las dos cosas
-#: (trampa 25, trampa 72).
+#: AVERROR_EXTERNAL no distingue entre falta de soporte y un fallo al abrir
+#: una sesión. Conservar el rc y consultar el diagnóstico de FFmpeg.
 AVERROR_EXTERNAL = -542398533
 EINVAL = -22
 
@@ -479,6 +477,8 @@ if __name__ == "__main__":
 # --------------------------------------------------------------------------
 #: `codec -> (funciona, rc, motivo)`. Se rellena la primera vez que se pregunta.
 _CACHE: dict[str, tuple[bool, int, str]] = {}
+_SIN_CODIFICADOR = "la compilación de FFmpeg no incluye ese codificador"
+_SIN_SOPORTE = "la tarjeta no tiene ese codificador"
 
 
 def _ffmpeg() -> str:
@@ -505,9 +505,16 @@ def _sondear(codec: str) -> tuple[bool, int, str]:
         rc -= 2 ** 32
     if rc == 0:
         return True, 0, ""
-    txt = r.stdout.decode("utf-8", "replace")
-    if "No capable devices found" in txt or "Codec not supported" in txt:
-        motivo = "la tarjeta no tiene ese codificador"
+    txt = r.stdout.decode("utf-8", "replace").lower()
+    if "unknown encoder" in txt or "encoder not found" in txt:
+        motivo = _SIN_CODIFICADOR
+    elif any(m in txt for m in ("out of memory", "out_of_memory", "cannot allocate memory")):
+        motivo = "FFmpeg informó memoria insuficiente al abrir el codificador"
+    elif any(m in txt for m in ("cannot load", "cannot init cuda", "failed to initialise",
+                                 "driver does not support", "minimum required nvidia driver")):
+        motivo = "no se pudo inicializar el controlador o la biblioteca de NVENC"
+    elif "no capable devices found" in txt or "codec not supported" in txt:
+        motivo = _SIN_SOPORTE
     elif rc == AVERROR_EXTERNAL:
         motivo = "el codificador falló al abrirse (AVERROR_EXTERNAL)"
     elif rc == EINVAL:
@@ -519,6 +526,15 @@ def _sondear(codec: str) -> tuple[bool, int, str]:
     else:
         motivo = f"el sondeo falló (rc={rc})"
     return False, rc, motivo
+
+
+def _medir_capacidad(codec: str) -> tuple[bool, int, str]:
+    # La falta de memoria y los errores de inicialización pueden desaparecer
+    # entre dos trabajos. No fuerzan la CPU durante toda la vida del proceso.
+    resultado = _sondear(codec)
+    if resultado[0] or resultado[2] in (_SIN_CODIFICADOR, _SIN_SOPORTE):
+        _CACHE[codec] = resultado
+    return resultado
 
 
 def capacidad(codec: str, *, lock: bool = True) -> tuple[bool, int, str]:
@@ -534,8 +550,7 @@ def capacidad(codec: str, *, lock: bool = True) -> tuple[bool, int, str]:
     if not lock or poseido():
         # `poseido()` no es una optimización: sin él, quien tomó el lock para su
         # tanda entera se bloquearía contra sí mismo y cachearía un «no» falso.
-        _CACHE[codec] = _sondear(codec)
-        return _CACHE[codec]
+        return _medir_capacidad(codec)
     l = Lock(f"filex-sonda-{codec}")
     if not l.tomar(espera=float(os.environ.get("FILEX_GPU_ESPERA_SONDA", "30"))):
         # No se cachea: no hemos medido nada, hemos medido que estaba ocupado.
@@ -552,8 +567,7 @@ def capacidad(codec: str, *, lock: bool = True) -> tuple[bool, int, str]:
             return False, 0, str(exc)
         if anterior is not None:
             return anterior
-        _CACHE[codec] = _sondear(codec)
-        return _CACHE[codec]
+        return _medir_capacidad(codec)
     finally:
         l.soltar()
 
