@@ -625,6 +625,7 @@ class PandocEnContenedor(_EnContenedor, Motor):
     _DECLARADAS = {("html", "epub"): False, ("html", "odt"): False,
                    ("html", "rtf"): False, ("docx", "odt"): False,
                    ("epub", "docx"): False, ("epub", "txt"): False,
+                   ("epub", "pptx"): False,
                    ("rtf", "md"): False, ("rtf", "html"): False,
                    ("md", "rtf"): False, ("md", "pptx"): False,
                    ("md", "tex"): False, ("docx", "tex"): False,
@@ -637,7 +638,36 @@ class PandocEnContenedor(_EnContenedor, Motor):
         self.imagen = ""
         self.motivo_ausencia = ""
 
+    # MEDIDO en filex-c13 (Pandoc 3.9.0.2). Vía Markdown se pierden los
+    # recursos. La lectura directa conserva la portada de Calibre, pero el
+    # escritor también intentaría abrir imágenes ajenas al EPUB. --sandbox
+    # impide leer la plantilla PPTX en esta imagen. Exigimos que el lector
+    # ya tenga cada imagen en memoria antes de que la use el escritor.
+    # pandoc.pipe entrega el filtro fijo por stdin, sin shell ni montajes
+    # extra. Las dos rutas son argumentos, nunca forman parte del código.
+    _EPUB_PPTX = """
+pandoc.pipe('pandoc', {arg[1], '--fail-if-warnings', '--lua-filter=/dev/stdin',
+                       '-o', arg[2]}, [[
+local function exigir_interna(src)
+    if src and not pandoc.mediabag.lookup(src) then
+        error('Imagen ausente o externa al EPUB')
+    end
+end
+function Image(imagen)
+    exigir_interna(imagen.src)
+end
+function Header(titulo)
+    exigir_interna(titulo.attributes['background-image'])
+end
+function Div(bloque)
+    exigir_interna(bloque.attributes['background-image'])
+end
+]])
+"""
+
     def _cmd(self, ent: str, sal: str, d: str, pedido: dict) -> list[str]:
+        if ent.endswith(".epub") and d == "pptx":
+            return ["pandoc", "lua", "-e", self._EPUB_PPTX, "-", ent, sal]
         cmd = ["pandoc", ent]
         if d in ("html", "rtf", "tex"):
             # Sin `-s`, pandoc emite un FRAGMENTO sin `<html>`. Pasaría el punto
@@ -699,4 +729,8 @@ class CalibreEnContenedor(_EnContenedor, Motor):
         self.motivo_ausencia = ""
 
     def _cmd(self, ent: str, sal: str, d: str, pedido: dict) -> list[str]:
-        return ["ebook-convert", ent, sal]
+        cmd = ["ebook-convert", ent, sal]
+        if ent.endswith(".html") and d == "epub":
+            # No insertar una imagen de portada generada a partir del título.
+            cmd.append("--no-default-epub-cover")
+        return cmd

@@ -16,8 +16,44 @@ from scripts.matriz_rutas import catalogo
 
 
 class PlanDePresentacion(unittest.TestCase):
+    def test_desde_libros_evitar_markdown_y_desde_txt_evitar_portadas(self):
+        g = catalogo()
+        for origen in ("azw3", "mobi", "txt"):
+            for destino in ("pptx", "odp"):
+                with self.subTest(origen=origen, destino=destino):
+                    decision = g.camino(origen, destino)
+                    if (origen, destino) == ("txt", "pptx"):
+                        self.assertEqual(decision.camino.formatos[1::2], ["odt", "md"])
+                        self.assertFalse(decision.aviso)
+                    else:
+                        esperado = [origen, "epub", "pptx"]
+                        if destino == "odp":
+                            esperado.append(destino)
+                        self.assertEqual(decision.camino.formatos, esperado)
+
+    def test_no_elegir_una_diapositiva_de_metadatos_como_imagen_del_libro(self):
+        g = Grafo([Arista("epub", "pptx", "doc_pandoc"),
+                   Arista("pptx", "png", "doc_libreoffice", rasteriza=True),
+                   Arista("epub", "docx", "doc_pandoc", coste=9),
+                   Arista("docx", "png", "doc_libreoffice", rasteriza=True)])
+        self.assertEqual(g.camino("epub", "png").camino.formatos, ["epub", "docx", "png"])
+
+    def test_evitar_repetir_metadatos_en_el_cuerpo(self):
+        for o, puente, destino, motor in (("mobi", "epub", "docx", "doc_calibre"),
+                                           ("tex", "html", "epub", "doc_pandoc")):
+            with self.subTest(origen=o):
+                g = Grafo([Arista(o, puente, motor), Arista(puente, destino, "doc_pandoc")])
+                self.assertIn("título", g.camino(o, destino).aviso)
+                g.añadir(Arista(puente, destino, "doc_calibre", coste=5))
+                self.assertEqual(g.camino(o, destino).camino.pasos[-1].arista.motor, "doc_calibre")
+
+    @staticmethod
+    def sin_pptx_desde_epub():
+        return Grafo([a for a in catalogo().aristas
+                      if (a.origen, a.destino) != ("epub", "pptx")])
+
     def test_prefiere_odt_aunque_el_epub_sea_mas_barato(self):
-        decision = catalogo().camino("txt", "pptx")
+        decision = self.sin_pptx_desde_epub().camino("txt", "pptx")
         self.assertIn(decision.camino.formatos, [
             ["txt", "odt", puente, "md", "pptx"] for puente in ("docx", "html")
         ])
@@ -29,7 +65,7 @@ class PlanDePresentacion(unittest.TestCase):
             self.assertIn("imágenes", motivo)
 
     def test_conserva_la_ruta_y_advierte_si_no_cabe_la_alternativa(self):
-        g = catalogo()
+        g = self.sin_pptx_desde_epub()
         for origen in ("txt", "azw3", "mobi"):
             for destino in ("pptx", "odp"):
                 with self.subTest(origen=origen, destino=destino):

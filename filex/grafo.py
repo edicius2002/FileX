@@ -124,7 +124,27 @@ class Camino:
             # pasando por HTML o DOCX (PLAN-RONDAS.md, alternativas hacia PPTX).
             if a.motor == "doc_calibre" and a.destino == "epub":
                 epub_de_calibre = True
+                if b.motor == "doc_pandoc" and b.destino == "docx":
+                    riesgos.append("Pandoc puede repetir el título y el autor del EPUB "
+                                   "de Calibre en el cuerpo del DOCX")
+            # Una presentación desde un libro existente necesita las imágenes
+            # del EPUB. Fabricar ese libro solo para pasar a PPTX puede añadir
+            # una diapositiva de metadatos que no estaba en el documento.
+            if (a.destino == "epub" and a.origen not in ("azw3", "mobi")
+                    and b.motor == "doc_pandoc" and b.destino == "pptx"):
+                riesgos.append("Pandoc puede añadir una diapositiva de metadatos del EPUB intermedio")
+            if (a.motor == "doc_pandoc" and (a.origen, a.destino) == ("epub", "pptx")
+                    and b.destino != "odp"):
+                riesgos.append("la primera diapositiva puede contener solo los metadatos del EPUB")
+            if a.destino == "txt" and a.origen == "epub":
+                riesgos.append("el texto plano intermedio pierde el formato y las imágenes del libro")
+            if (a.motor == b.motor == "doc_pandoc" and a.destino == "html"
+                    and b.destino == "epub"):
+                riesgos.append("Pandoc puede repetir el título del HTML intermedio "
+                               "en el cuerpo del EPUB")
             if epub_de_calibre and b.motor == "doc_pandoc" and (b.origen, b.destino) == ("md", "pptx"):
+                if self.pasos[0].arista.origen == "txt":
+                    riesgos.append("Calibre puede añadir una portada al texto de la presentación")
                 riesgos.append("Pandoc puede fallar al crear PPTX si Markdown referencia "
                                "imágenes del EPUB de Calibre que no se trasladaron")
             # Un TIFF posterior al PNG ya no recupera las otras páginas.

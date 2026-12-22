@@ -333,6 +333,11 @@ class Ghostscript(Motor):
         if d == "jpg":
             argv.append(f"-dJPEGQ={pedido.get('calidad', 85)}")
         if dev != "pdfwrite":
+            if "pagina" in pedido:
+                pagina = pedido["pagina"]
+                if type(pagina) is not int or not 1 <= pagina <= 2147483647:
+                    raise ValueError("pagina fuera de rango")
+                argv.extend([f"-dFirstPage={pagina}", f"-dLastPage={pagina}"])
             # MEDIDO, y es la trampa nº 6 del proyecto: **no sobremuestrear**.
             # El arnés de la fase 2 rasterizaba a 200 ppp documentos con imagen
             # incrustada a 100 nativos, y ese ×2 de interpolación INVENTÓ las

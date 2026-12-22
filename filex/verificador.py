@@ -4928,6 +4928,12 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
                                "densidad declarada", "1:1"))
 
     # ---------- paginas de PDF ----------
+    if cat_e == "pdf" and cat == "imagen" and p.get("pagina_bmp_automatica"):
+        if sonda_ent.get("n_paginas") != 1:
+            h.append(_hallazgo(4, "P1", "aviso",
+                               "BMP solo incluye la primera página del PDF. "
+                               "Use el parámetro pagina para elegir otra.",
+                               sonda_ent.get("n_paginas"), 1))
     if cat == "pdf" and cat_e == "pdf":
         if sonda.get("n_paginas") and sonda_ent.get("n_paginas"):
             if sonda["n_paginas"] != sonda_ent["n_paginas"]:

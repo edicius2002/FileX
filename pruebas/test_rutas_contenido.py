@@ -300,14 +300,47 @@ class Imagen(_Contenido):
         self.assertFalse(any(h["regla"] == "I1" for h in reducido.saltos[-1].hallazgos))
         self._comprobar_bandas(salida, 165, 234)
 
-    def test_pdf_via_tiff_a_ico_conserva_las_tres_paginas_en_orden(self):
-        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
-        fuente, salida = self.base / "paginas.pdf", self.base / "paginas.ico"
+    def _pdf_tres_paginas(self, fx):
+        fuente = self.base / "paginas.pdf"
         _ejecutar(fx.motores["ghostscript"].binario, "-q", "-dBATCH", "-dNOPAUSE",
                   "-dSAFER", "-sDEVICE=pdfwrite", f"-sOutputFile={fuente}", "-c",
                   "<< /PageSize [144 72] >> setpagedevice " +
                   " ".join(f"{color} setrgbcolor 0 0 144 72 rectfill showpage"
                            for color in ("1 0 0", "0 1 0", "0 0 1")))
+        return fuente
+
+    def test_pdf_a_bmp_seleccion_y_aviso(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fuente = self._pdf_tres_paginas(fx)
+        for pagina, color in enumerate(("ff0000", "ff0000", "00ff00", "0000ff")):
+            with self.subTest(pagina=pagina):
+                salida = self.base / f"pagina-{pagina}.bmp"
+                pedido = {"pagina": pagina} if pagina else {}
+                c = fx.convertir(str(fuente), str(salida), pedido)
+                self.assertTrue(c.ok, c.motivo)
+                self.assertEqual(c.camino.formatos, ["pdf", "tif", "bmp"])
+                self.assertEqual(any(h["regla"] == "P1" and h["severidad"] == "aviso"
+                                     for h in c.saltos[0].hallazgos), pagina == 0)
+                rgb = _ejecutar("magick", str(salida), "-depth", "8", "rgb:-")
+                self.assertTrue(rgb == bytes.fromhex(color) * (300 * 150))
+
+    def test_pagina_invalida_no_publica(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fuente = self._pdf_tres_paginas(fx)
+        salida = self.base / "anterior.bmp"
+        salida.write_bytes(b"original")
+        for pagina in (0, -1, True, 1.5, "2", None, 2**32, 4):
+            with self.subTest(pagina=pagina):
+                c = fx.convertir(str(fuente), str(salida), {"pagina": pagina})
+                self.assertFalse(c.ok)
+                self.assertEqual(salida.read_bytes(), b"original")
+        c = fx.convertir(str(salida), str(self.base / "x.png"), {"pagina": 1})
+        self.assertIn("pagina", c.motivo)
+        self.assertFalse(c.saltos)
+
+    def test_pdf_via_tiff_a_ico_conserva_las_tres_paginas_en_orden(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fuente, salida = self._pdf_tres_paginas(fx), self.base / "paginas.ico"
         self.assertEqual(self.convertir(fx, fuente, salida), ["pdf", "tif", "ico"])
         medidas = _ejecutar("magick", "identify", "-format", "%wx%h ", str(salida))
         self.assertEqual(medidas.split(), [b"256x128"] * 3)

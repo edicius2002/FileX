@@ -716,6 +716,18 @@ class FileX:
             conv.motivo = "origen y destino son el mismo formato"
             return conv
 
+        # BMP solo admite una imagen. Elegir en Ghostscript evita crear un
+        # TIFF completo para que ImageMagick lo divida en ficheros numerados.
+        raster = next((p.arista for p in dec.camino.pasos
+                       if p.arista.motor == "ghostscript" and p.arista.rasteriza), None)
+        if "pagina" in pedido:
+            if raster is None:
+                conv.motivo = "pagina requiere una ruta que rasterice un PDF con Ghostscript"
+                return conv
+            if type(pedido["pagina"]) is not int or not 1 <= pedido["pagina"] <= 2147483647:
+                conv.motivo = "pagina debe ser un entero entre 1 y 2147483647"
+                return conv
+
         # Nadie más puede estar escribiendo este destino. Se reserva DESPUÉS de
         # saber que hay camino —reservar para luego decir «no hay camino» sería
         # bloquear un destino por nada— y se suelta en el `finally`.
@@ -784,7 +796,10 @@ class FileX:
                     return conv
             for i, paso in enumerate(dec.camino.pasos):
                 ultimo = i == len(dec.camino.pasos) - 1
-                s = self._un_salto(paso.arista, actual, sal_abs, pedido,
+                peticion = pedido
+                if paso.arista is raster and dec.camino.formatos[-1] == "bmp" and "pagina" not in pedido:
+                    peticion = dict(pedido, pagina=1, pagina_bmp_automatica=True)
+                s = self._un_salto(paso.arista, actual, sal_abs, peticion,
                                    ultimo=ultimo, timeout=timeout,
                                    temporales=temporales)
                 conv.saltos.append(s)
@@ -815,9 +830,10 @@ class FileX:
         try:
             # El motor recibe el tope de QUIEN LLAMA: el de aquí solo alcanza
             # al cliente, y hay motores cuyo trabajo real vive en otro proceso.
-            argv = motor.orden(entrada, dentro,
-                               pedido if ultimo else _pedido_intermedio(pedido),
-                               timeout=timeout)
+            opciones = pedido if ultimo else _pedido_intermedio(pedido)
+            if not ultimo and arista.motor == "ghostscript" and "pagina" in pedido:
+                opciones["pagina"] = pedido["pagina"]
+            argv = motor.orden(entrada, dentro, opciones, timeout=timeout)
             # `orden()` puede devolver `(argv, decidido)`: lo que el motor eligio
             # por su cuenta y el contrato tiene que saber. Es aditivo — quien
             # devuelva solo `argv` sigue funcionando — y evita la unica
