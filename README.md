@@ -90,15 +90,18 @@ aplicable por separado. Puedes repetirlo con `filex certificar --repetir --json`
 | ImageMagick | 67 | 0 | 0 | 0 | 0 |
 | Ghostscript | 3 | 0 | 0 | 0 | 1 |
 | LibreOffice | 26 | 0 | 0 | 0 | 2 |
-| Pandoc | 31 | 0 | 0 | 0 | 0 |
+| Pandoc | 31 | 0 | 1 | 0 | 0 |
 | Calibre | 10 | 5 | 0 | 0 | 2 |
-| **Total** | **222** | **5** | **0** | **0** | **5** |
+| **Total** | **222** | **5** | **1** | **0** | **5** |
 
 La tabla corresponde al código posterior a [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0).
 En esa versión hubo 167 completas, 53 parciales y siete avisos. Al repetir en una
 caché vacía se mantuvieron los 167 resultados completos y se verificaron 55 más.
-De las 227 salidas actuales, 222 pasaron todos los controles aplicables a su muestra.
+De las 228 salidas actuales, 222 pasaron todos los controles aplicables a su muestra.
 
+- **Aviso D9** · EPUB → PPTX con Pandoc. Revisa el contenido de las primeras
+  diapositivas. El título, el autor o la fecha del libro pueden aparecer como
+  texto adicional en la presentación.
 - **Parciales** · Calibre en AZW3 → EPUB, MOBI → EPUB, EPUB → AZW3, EPUB → MOBI
   y MOBI → AZW3. La relectura de control con Calibre conservó texto y cifras.
   Falta una verificación independiente y comprobar propiedades internas de MOBI y AZW3.
@@ -120,8 +123,7 @@ par de formatos puede aparecer varias veces si lo ofrecen motores distintos.
 **MEDIDO** en el inventario de referencia de septiembre de 2026, reconstruido desde los
 [adaptadores nativos](filex/motores.py), los [documentales](filex/motor_contenedor.py) y los
 [sondeos de esa revisión](https://github.com/edicius2002/FileX/tree/474227b/filex/sondeo).
-En diciembre se repitieron los 172 sondeos de los cinco motores que distribuyen
-estas referencias. La etiqueta histórica `real` incluye resultados con avisos o con
+La etiqueta histórica `real` incluye resultados con avisos o con
 verificación parcial. La etiqueta `nominal` identifica una prueba fallida del motor o del
 verificador en ese entorno.
 
@@ -136,7 +138,8 @@ verificador en ese entorno.
 | **Total** | **232** | **227** | **5** |
 
 El total incluye dos entradas de origen y destino iguales, PDF y EPUB, que el núcleo rechaza.
-Los [172 sondeos guardados](filex/sondeo/) forman parte de estas 232 entradas. Las restantes
+En diciembre se incorporó EPUB → PPTX a las 232 entradas históricas. El paquete
+actual incluye [173 sondeos](filex/sondeo/) de cinco motores. Las otras 60 entradas
 proceden de las tablas de los adaptadores. El [catálogo experimental](bench/aristas-escribibles.md)
 estudia muchas más combinaciones y se mantiene separado del producto.
 

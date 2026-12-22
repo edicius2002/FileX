@@ -230,8 +230,8 @@ El script comprueba la compatibilidad del entorno y la procedencia local de las
 mediciones seleccionadas. Además ejecuta el paso interno EPUB → EPUB de Calibre
 con una muestra temporal en cada invocación. La CLI excluye este par por
 coincidir los formatos. Solo la orden con `--escribir` reemplaza los cinco JSON
-de `filex/sondeo`. Revisa sus 172 entradas y conserva el informe fuera de Git.
-Al cambiar la imagen de Docker caducan los 40 sondeos documentales.
+de `filex/sondeo`. Revisa sus 173 entradas y conserva el informe fuera de Git.
+Al cambiar la imagen de Docker caducan los 41 sondeos documentales.
 
 ## 4. Elegir una ruta y convertir
 
@@ -253,9 +253,21 @@ convertir un GIF de una sola imagen a PNG o BMP.
 Para GIF → PDF o TIFF se recompone cada cuadro antes de escribir la página.
 Si el origen es un PDF de varias páginas, el paso por PNG puede conservar
 solo la primera. Por eso, hacia ICO o BMP, FileX prioriza TIFF cuando está
-disponible. Un BMP no admite varias páginas. Si el motor genera varios BMP
-numerados, FileX rechaza la operación y limpia los temporales. Para conservar
+disponible. Un BMP admite una sola imagen. Si la ruta rasteriza un PDF con
+Ghostscript, FileX guarda la primera página en el BMP y avisa cuando el PDF
+tiene varias páginas o no puede confirmar que sea una sola. Para conservar
 todas las páginas usa TIFF.
+
+Puedes elegir una página al rasterizar un PDF con Ghostscript, también cuando
+el PDF es intermedio. Con una instancia de FileX en Python puedes pedir la
+segunda página de un libro que pase por PDF.
+
+```python
+fx.convertir("libro.mobi", "pagina.bmp", {"pagina": 2})
+```
+
+En la CLI pasa el mismo objeto JSON a `--params`. La numeración empieza en 1.
+Si la página no existe o la ruta no rasteriza un PDF, la salida anterior se conserva.
 
 Al escribir un ICO, FileX limita cada imagen a 256 × 256 píxeles, conserva
 la proporción y avisa si tuvo que reducirla. Las imágenes pequeñas mantienen
@@ -270,10 +282,16 @@ en orden y se rechaza la salida si no se pudo contar el archivo completo.
 La comprobación de dimensiones de un ICO múltiple no acredita el color
 ni la transparencia de cada imagen.
 
-Para TXT → PPTX se prefiere una ruta por ODT cuando está disponible.
-Las rutas por EPUB de Calibre pueden dejar referencias a imágenes que
-Pandoc no encuentra al crear la presentación. Revisa el aviso de `plan`
-antes de convertir a PPTX u ODP.
+Para TXT → PPTX se prefiere ODT cuando está disponible. Los libros AZW3
+y MOBI pasan por EPUB antes de crear la presentación. La ruta EPUB → PPTX
+requiere Pandoc con Lua en la imagen de Docker. El filtro rechaza imágenes
+externas o ausentes. Para crear ODP se convierte después el PPTX con LibreOffice.
+
+Revisa las primeras diapositivas y los avisos D9. Pandoc puede añadir una
+diapositiva con el título, el autor o la fecha del EPUB. Si el plan usa
+Markdown entre el libro y la presentación, puede perder las imágenes
+incrustadas. En documentos sin título o autor, Calibre puede rellenar los
+metadatos con el nombre temporal o con `Unknown`.
 
 Coloca un MKV con audio en una carpeta de trabajo. Elige un nombre de salida libre.
 Si usas la copia del repositorio, puedes dejar el archivo en una subcarpeta y ajustar

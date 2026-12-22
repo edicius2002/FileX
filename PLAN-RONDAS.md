@@ -6,6 +6,102 @@ Este plan indica quién puede empezar, qué debe entregar y qué depende de ello
 
 ## Resultados de las rondas locales
 
+### Ronda 4 local · Libros, presentaciones y páginas en `0bcd7ac`
+
+**MEDIDO el 22/12/2026** en Windows con los seis motores de referencia.
+La certificación de 233 entradas dio 222 completas, cinco parciales de
+Calibre, un aviso D9, cinco exclusiones y ningún fallo. El nuevo paso
+EPUB → PPTX de Pandoc convirtió una muestra generada desde Markdown.
+Al inspeccionar el XML, la primera diapositiva contenía una fecha ISO
+procedente de los metadatos. La segunda contenía el título y el párrafo
+originales. El control D9 siguió señalando el texto adicional.
+
+Se renovaron los 173 sondeos, 41 de ellos documentales. La importación
+en otra caché del mismo equipo reutilizó las 233 entradas con idénticos
+veredictos. Se mantuvieron los 232 veredictos anteriores, incluida cada
+omisión. De los 1.225 pares de la matriz, 35 son idénticos y 731 no
+tienen ruta con el límite actual. El catálogo elige 208 pares directos
+y 251 cadenas. En la instalación con sondeos son 216 y 243. Hay 144 cadenas
+de dos saltos, 90 de tres y nueve de cuatro. Cambian 72 recorridos respecto
+al catálogo. Se mantienen 459 pares alcanzables.
+
+| Cadenas medidas | Total | `ok` | `ok_parcial` | `aviso` | Fallo |
+|---|---:|---:|---:|---:|---:|
+| Documentos con Docker | 203 | 147 | 33 | 23 | 0 |
+| Motores nativos | 40 | 9 | 25 | 6 | 0 |
+| Total | 243 | 156 | 58 | 29 | 0 |
+
+Las 243 cadenas se ejecutaron de nuevo. Se cotejaron los motores y saltos
+con el plan final. Los veredictos corresponden a cada paso. Aún se necesitan
+controles de contenido de origen a destino para generalizar los resultados.
+Las siete cadenas que fallaban ahora entregan archivo con aviso.
+
+De los 29 avisos, 19 son de ICO, dos de página en BMP y ocho de texto D9.
+De las 18 cadenas con D9 en la ronda anterior, seis pasaron a completas,
+diez a parciales y dos mantienen D9 (AZW3 y MOBI → ODT). Los otros seis
+avisos de texto se dieron al crear presentaciones, incluidas las cinco que
+fallaban y EPUB → ODP. EPUB → PPTX se cuenta aparte como conversión directa.
+
+En la repetición de AZW3 y MOBI → ODT se extrajo el texto de cada paso.
+Pandoc añadió título, `Unknown` y fecha al pasar del EPUB a HTML. Al crear
+el ODT se repitieron título y autor. El párrafo de la prueba se mantuvo.
+Hay que evitar esa duplicación sin borrar repeticiones propias del documento.
+
+**Pruebas dirigidas de las siete conversiones que fallaron en la ronda 3**
+
+- AZW3 y MOBI → BMP entregaron la primera página del PDF intermedio con
+  un aviso P1. También se extrajo la segunda por petición explícita. En un
+  PDF de tres páginas de color sólido se cotejó cada píxel de las tres
+  selecciones. Una página inexistente dejó intacto el archivo anterior.
+  La conversión a ICO conservó las tres imágenes en el orden original.
+- TXT → ODP y AZW3 o MOBI → PPTX u ODP pasaron por EPUB sin separar el
+  libro de sus imágenes. En la prueba con ilustraciones se cotejaron texto,
+  importes y las huellas de los recursos de EPUB, PPTX y ODP. El control
+  de identidad de las imágenes empieza en el EPUB intermedio. Al fabricar
+  la muestra MOBI, Calibre ya había transformado un PNG en JPEG.
+- En la imagen `filex-c13@3def4d4b4071`, Pandoc 3.9.0.2 con Lua rechazó
+  cinco imágenes ausentes o externas sin publicar el PPTX. Se comprobó
+  además la relación entre los recursos y las diapositivas. Véanse
+  [las pruebas del adaptador](pruebas/test_recursos_r4.py).
+
+**Títulos y autores** · El [banco de metadatos](scripts/medir_metadatos.py)
+compara los pasos comunes a las 18 cadenas con D9 de la ronda anterior y
+controles adicionales. Hubo 10 avisos con Pandoc. Los 14 pasos alternativos
+con Calibre conservaron el texto normalizado sin avisos, incluidas dos
+repeticiones intencionales de un título y un autor. Queda por comprobar la
+fidelidad de las propiedades del documento. Calibre puede insertar
+`Unknown` o `salida` en propiedades vacías y Pandoc puede perder el título
+y el autor al pasar de DOCX a ODT. La planificación tiene en cuenta las
+secuencias que duplican metadatos y las que pierden formato al pasar por TXT.
+
+**OCR** · El [banco independiente de FoNDUE](PLAN-OCR-GPU.md#c2--pliegos-históricos-de-fondue)
+incluye 18 páginas de cuatro pliegos con referencias corregidas. Se mide
+aparte de las conversiones y del banco sintético. Los dos motores leyeron
+las mismas páginas en CPU. Se verificaron las huellas de los originales,
+los PNG, las referencias y los XML.
+
+| Motor | Error de caracteres | Error de palabras | Ediciones en las secuencias de cifras |
+|---|---:|---:|---:|
+| Tesseract | 21,44 % | 33,20 % | 86 |
+| RapidOCR | 45,78 % | 58,77 % | 20 |
+
+Las referencias solo incluyen 17 grupos de cifras. Las inserciones explican
+que las ediciones puedan superar ese total. Estas muestras de impresos del
+siglo XIX no bastan para elegir un motor de lectura de importes.
+
+Se completaron 60 lecturas en CPU, 36 originales y 24 controles de giro.
+No hubo salidas vacías. Faltan otras familias de documentos, páginas en
+blanco, PaddleOCR y EasyOCR. Sigue abierta la
+[validación entre equipos y de rendimiento](#ronda-4--portabilidad-y-rendimiento).
+
+**Integración** · La suite de Windows registró 724 pruebas y siete omisiones.
+Fallaron tres subcasos de una misma prueba que simulaba la salida de Calibre
+tomando el último argumento como destino. Con la opción de portada al final,
+la simulación escribía en otro nombre. Tras corregirla en `77eb9b7`, se
+repitió el módulo completo de certificación y pasaron las siete pruebas.
+En conjunto quedaron 717 aprobadas y siete omitidas. Pasaron los nueve
+controles de integridad y la instalación aislada del paquete sin red.
+
 ### Ronda 3 · Revisión de las cadenas en `ffede1c`
 
 **MEDIDO el 22/12/2026** en Windows con los seis motores de referencia. La
@@ -411,9 +507,10 @@ parcial que la evidencia todavía justifique.
   limpia, B revisa las regresiones de formatos y C repite OCR sobre la revisión
   congelada. Usar equipos distintos o ventanas separadas para las pruebas pesadas.
 - [ ] I ejecuta los [controles de integración](PENDIENTE.md#condiciones-para-integrar-en-main).
-  Contrastar las 232 entradas con las 218 completas, 5 parciales, 4 avisos,
+  Contrastar las 232 entradas originales con las 218 completas, 5 parciales, 4 avisos,
   5 omisiones y 0 fallos de referencia. Investigar cada retroceso y explicar
-  cualquier cambio del inventario. Informar el OCR y las cadenas por separado.
+  cualquier cambio del inventario. Medir aparte la nueva EPUB → PPTX con
+  aviso D9. Informar el OCR y las cadenas por separado.
 - [ ] Revisar suite con corpus, nueve controles de integridad, paquete aislado
   y CI de Linux y Windows. Elegir versión y actualizar guía, historial y metadatos
   antes de validar la revisión definitiva. Verificar el SHA remoto al integrar.

@@ -5,6 +5,15 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
 ## Sin publicar
 
+- Conversión directa EPUB → PPTX con Pandoc y Lua. Se comprueban las imágenes
+  internas del libro antes de escribir las diapositivas. El planificador
+  evita rutas que pueden duplicar el título o el autor en el cuerpo.
+- Selección mediante `pagina` al rasterizar PDF con Ghostscript. Si el destino
+  es BMP y no se especifica página, se guarda la primera y se advierte
+  cuando el PDF es múltiple o su recuento es incierto.
+- Evaluación en CPU con 18 páginas de pliegos históricos de FoNDUE y sus
+  transcripciones revisadas, separada del banco sintético.
+
 - Comando experimental `ocr` para PNG, JPEG y PDF a TXT, con metadatos por
   página y publicación atómica. RapidOCR, EasyOCR y PaddleOCR admiten CPU
   y CUDA. Tesseract funciona en CPU.
@@ -29,16 +38,16 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 - D9 compara las tablas simples de Markdown con las celdas de PPTX y el
   identificador de diapositiva con el ancla de DOCX, ODT o EPUB.
 - Al pasar de GIF a PDF o TIFF, se recompone cada cuadro antes de crear la
-  página. Las rutas PDF → ICO o BMP priorizan conservar las páginas vía TIFF.
+  página. Las rutas PDF → ICO priorizan conservar las páginas vía TIFF.
 - El resumen de conversión da prioridad a un aviso sobre una comprobación
   parcial, aunque aparezca en un paso posterior.
 - Corrección del relleno temporal en AVI, de la elección de rutas con riesgo de
   perder precisión o transparencia y del barrido de temporales en Windows.
 - A6 compara la profundidad de la primera pista de audio entre códecs sin
   pérdida. Se corrigieron cuatro falsos avisos al convertir AAC y Opus a FLAC.
-- Renovados los 172 sondeos del paquete. La certificación local pasó de 167 a
-  222 resultados completos de 232 entradas. Quedan cinco parciales de Calibre
-  y cinco exclusiones.
+- Renovados los 173 sondeos del paquete. La certificación local pasó de 167 a
+  222 resultados completos de 233 entradas. Quedan cinco parciales de Calibre,
+  un aviso D9 en EPUB → PPTX y cinco exclusiones.
 
 ## [0.1.0] · 22/12/2026
 
