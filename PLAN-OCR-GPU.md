@@ -357,6 +357,126 @@ foreach ($motor in "rapidocr","paddleocr","easyocr") {
 frases largas en ambas celdas puede parecer un artículo. Las páginas con
 tres columnas o secciones entrelazadas requieren controles adicionales.
 
+## C2 · Pliegos históricos de FoNDUE
+
+El conjunto [FoNDUE Spanish chapbooks](https://github.com/DesenrollandoElCordel/FoNDUE-Spanish-chapbooks-Dataset/tree/7a8f90bc654bf4ca6d7cd7ee5a03623a42bbc70d)
+de Desenrollando el Cordel (Universidad de Ginebra, CC0) ofrece escaneos reales
+del siglo XIX con transcripciones corregidas manualmente por sus autores.
+Se reservó la totalidad de [test](https://github.com/DesenrollandoElCordel/FoNDUE-Spanish-chapbooks-Dataset/blob/7a8f90bc654bf4ca6d7cd7ee5a03623a42bbc70d/Split/test.txt)
+antes de medir la revisión `786d22e` de FileX. Son **cuatro pliegos**, tres en
+castellano (14 páginas) y uno en catalán (4 páginas). Son independientes de
+B11 y del banco sintético. No se conoce el material de entrenamiento completo
+de los motores. Las páginas de un mismo pliego comparten tipografía y disposición.
+Las 1.159 líneas contienen 27.714 caracteres y 5.466 palabras normalizados.
+
+Se validaron nombres y dimensiones contra cada XML de `Data/Groundtruth`.
+La referencia sigue las líneas en el orden de ALTO, incluidas las cifras de
+paginación. Se conserva la ortografía de época. El evaluador comprueba la
+huella conjunta de los 36 originales antes de decodificarlos. Convierte a PNG
+RGB a tamaño nativo, sin recortar ni corregir el contraste. Los PNG son
+temporales. El JSON local guarda huellas, versiones y recuentos por página.
+Omite texto, coordenadas y rutas. No se versionan los datos descargados.
+
+### Medición en CPU
+
+Una inferencia por página. El CER y el WER son medias por página de la
+distancia de edición dividida por la longitud de la referencia en caracteres
+o palabras. Se normaliza a NFC y minúsculas, sustituyendo puntuación y
+separadores por un espacio. Se retienen letras y números Unicode para conservar
+también la grafía catalana. La normalización difiere de la de B11.
+
+Para las cifras y las palabras con `áéíóúàèòïüñ` se suman las distancias de
+edición por página entre secuencias de elementos completos. Las inserciones
+cuentan incluso en páginas sin cifras. Un error en otra letra de una palabra
+acentuada también cuenta. La fecha se comprueba como frase completa normalizada
+en la primera página de Moreno 026. Las cifras son sobre todo numeración
+editorial. Un único ejemplo de fecha no basta para estimar fiabilidad en
+facturas o formularios. Las lecturas vacías incluyen cadenas de espacios.
+
+**MEDIDO el 22/12/2026.** Con Pillow 13.0.0 se verificaron las mismas 18
+huellas de PNG, JPEG, XML y referencia en ambos informes. Se comprobaron los
+proveedores CPU y las 36 lecturas, una por página y motor. El primer arranque
+de Tesseract en el entorno restringido no pudo acceder a Python 3.12 y no
+produjo lecturas. El lote se ejecutó con acceso al intérprete del entorno
+`.venv-ocr-tess`. Las pruebas coincidieron con otras cargas del equipo.
+
+| Motor CPU | CER medio | CER mediano | WER medio | Ediciones en cifras (17) | Ediciones en palabras con diacríticos (659) | Fecha exacta | Vacías |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| RapidOCR Small + R6, ONNX Runtime 1.29.0 | 45,78 % | 65,66 % | 58,77 % | 20 | 421 | 1/1 | 0/18 |
+| Tesseract 5.5.0, spa+eng | 21,44 % | 3,11 % | 33,20 % | 86 | 241 | 1/1 | 0/18 |
+
+| Subconjunto | Páginas | CER RapidOCR | WER RapidOCR | CER Tesseract | WER Tesseract |
+|---|---:|---:|---:|---:|---:|
+| Castellano | 14 | 40,78 % | 52,17 % | 19,86 % | 31,81 % |
+| Catalán | 4 | 63,30 % | 81,90 % | 26,97 % | 38,07 % |
+
+En esta colección de impresos a dos columnas, Tesseract redujo el error
+medio de caracteres y palabras, aunque produjo más ediciones de cifras.
+El CER superó el 50 % en 12 páginas con RapidOCR y en 4 con Tesseract.
+La peor página de ambos fue `Moreno_292_1` (83,74 % y 101,46 %). Las
+inserciones pueden elevar la distancia por encima del tamaño de la referencia.
+El CER de `Moreno_078_2` fue 71,9 % y 1,5 %, respectivamente. Conviene revisar
+el orden de lectura en estas páginas. La distancia por sí sola no distingue
+entre líneas desordenadas y errores de reconocimiento. Esta muestra no
+justifica cambiar el motor predeterminado para todos los documentos.
+
+### Controles de orientación
+
+Se tomaron las cuatro portadas de los originales como control a 0°. Se midieron
+por separado tras girarlas 90°, 180° y 270° en sentido antihorario. Cada
+fila compara las mismas cuatro referencias. Se verificaron las huellas de
+entrada entre motores por cada ángulo. No hubo lecturas vacías.
+
+| Giro | CER RapidOCR | WER RapidOCR | CER Tesseract | WER Tesseract |
+|---|---:|---:|---:|---:|
+| 0° | 49,88 % | 61,99 % | 60,81 % | 90,99 % |
+| 90° | 68,31 % | 91,64 % | 77,04 % | 110,20 % |
+| 180° | 69,20 % | 96,44 % | 83,47 % | 125,72 % |
+| 270° | 69,15 % | 92,75 % | 41,77 % | 59,57 % |
+
+En las portadas el resultado depende del giro. El descenso de CER de
+Tesseract a 270° se concentra en `Varios_105_1` (55,65 % a 5,54 %) y
+`Moreno_292_1` (101,46 % a 74,76 %). Cuatro portadas no permiten elegir
+una rotación común para los documentos de entrada.
+
+**PENDIENTE.** Medir PaddleOCR y EasyOCR en este lote, y reservar otro
+conjunto con fechas, importes y códigos de inventario antes de evaluar el
+uso administrativo. La colección de pliegos no incluye páginas en blanco.
+
+### Reproducción
+
+Desde PowerShell, con los entornos OCR locales ya preparados, esta descarga
+opcional guarda solo los 18 JPEG y sus 18 XML en una carpeta temporal nueva
+(13,9 MB). El evaluador también acepta una copia local de `Data/Groundtruth`.
+No requiere conexión para medir.
+
+```powershell
+$rev = '7a8f90bc654bf4ca6d7cd7ee5a03623a42bbc70d'
+$url = "https://raw.githubusercontent.com/DesenrollandoElCordel/FoNDUE-Spanish-chapbooks-Dataset/$rev/Data/Groundtruth"
+$dir = (New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))).FullName
+$pliegos = [ordered]@{Moreno_026=8; Moreno_078=4; Moreno_292=2; Varios_105=4}
+foreach ($pliego in $pliegos.Keys) {
+    $ext = if ($pliego -eq 'Moreno_292') { 'jpeg' } else { 'jpg' }
+    foreach ($pagina in 1..$pliegos[$pliego]) {
+        foreach ($tipo in @($ext, 'xml')) {
+            $nombre = "${pliego}_$pagina.$tipo"
+            Invoke-WebRequest -UseBasicParsing "$url/$nombre" -OutFile (Join-Path $dir $nombre)
+        }
+    }
+}
+$py = ".\.venv-ocr\Scripts\python.exe"
+foreach ($giro in @(0,90,180,270)) {
+    & $py -X utf8 scripts/evaluar_ocr_real.py $dir --giro $giro --motor rapidocr --motor tesseract
+    if ($LASTEXITCODE) { throw "Evaluación incompleta con giro de $giro grados" }
+}
+& $py -X utf8 -m unittest pruebas.test_ocr_real
+```
+
+Conserva solo los argumentos `--motor` que correspondan a entornos instalados.
+Con giro cero se miden los 18 originales. Con otros giros se usan únicamente
+las cuatro portadas rotadas en sentido antihorario. Estos controles derivados
+se informan aparte y no aumentan el tamaño de la muestra real.
+
 ## Equipo y límites
 
 **MEDIDO** en esta HP OMEN 16-am0xxx con Windows 11 Home x64 10.0.26300 y Python 3.11.18.
