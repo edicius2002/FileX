@@ -15,7 +15,8 @@ if (-not [Environment]::Is64BitOperatingSystem) {
     throw 'Esta receta requiere Windows de 64 bits.'
 }
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
-    $conda = Get-Command conda.exe -ErrorAction SilentlyContinue
+    $conda = Get-Command conda.exe -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
     if ($conda) {
         $conda = $conda.Source
     } else {

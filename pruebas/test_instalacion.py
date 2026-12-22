@@ -26,7 +26,12 @@ class InstalacionWindows(unittest.TestCase):
 
     def ejecutar(self, script, *args):
         entorno = os.environ.copy()
-        entorno["PATH"] = str(Path(sys.executable).parent) + os.pathsep + entorno["PATH"]
+        # Un segundo intérprete en PATH no se debe concatenar con el primero.
+        otro = self.raiz / "otro"
+        otro.mkdir()
+        (otro / "python.exe").touch()
+        entorno["PATH"] = os.pathsep.join([str(Path(sys.executable).parent),
+                                           str(otro), entorno["PATH"]])
         entorno.pop("PYTHONPATH", None)
         return subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
@@ -44,7 +49,10 @@ class InstalacionWindows(unittest.TestCase):
         args = ["plan", "un archivo.mp4", "salida.wav"]
         resultado = self.ejecutar("filex.ps1", *args)
         self.assertEqual(resultado.returncode, 0, resultado.stderr)
-        self.assertEqual(json.loads(resultado.stdout), [str(self.raiz), *args])
+        self.assertTrue(resultado.stdout, resultado.stderr)
+        directorio, *recibidos = json.loads(resultado.stdout)
+        self.assertTrue(self.raiz.samefile(directorio))
+        self.assertEqual(recibidos, args)
 
     def preparar_simulado(self, *args, ausente=None, descarga=False):
         entorno = self.clon / ".venv-motores"

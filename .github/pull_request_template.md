@@ -1,5 +1,5 @@
 <!--
-La CI comprueba integridad y ejecuta subconjuntos en Linux y Windows.
+La CI comprueba integridad, descubre la suite en Linux y Windows y verifica el paquete.
 Declara aparte los motores, el corpus, Docker y la GPU que usaste en local.
 Si cambias conversiones, indica qué certificaste y qué quedó sin verificar.
 Ver CONTRIBUTING.md §1.
