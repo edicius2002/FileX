@@ -86,24 +86,26 @@ aplicable por separado. Puedes repetirlo con `filex certificar --repetir --json`
 
 | Motor | Completas | Parciales | Avisos | Fallos o errores | Omitidas |
 |---|---:|---:|---:|---:|---:|
-| FFmpeg | 81 | 0 | 4 | 0 | 0 |
+| FFmpeg | 85 | 0 | 0 | 0 | 0 |
 | ImageMagick | 67 | 0 | 0 | 0 | 0 |
 | Ghostscript | 3 | 0 | 0 | 0 | 1 |
 | LibreOffice | 26 | 0 | 0 | 0 | 2 |
 | Pandoc | 31 | 0 | 0 | 0 | 0 |
 | Calibre | 10 | 5 | 0 | 0 | 2 |
-| **Total** | **218** | **5** | **4** | **0** | **5** |
+| **Total** | **222** | **5** | **0** | **0** | **5** |
 
 La tabla corresponde al código posterior a [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0).
 En esa versión hubo 167 completas, 53 parciales y siete avisos. Al repetir en una
-caché vacía se mantuvieron los 167 resultados completos y se verificaron 51 más.
-De las 227 salidas actuales, 218 pasaron todos los controles aplicables a su muestra.
+caché vacía se mantuvieron los 167 resultados completos y se verificaron 55 más.
+De las 227 salidas actuales, 222 pasaron todos los controles aplicables a su muestra.
 
 - **Parciales** · Calibre en AZW3 → EPUB, MOBI → EPUB, EPUB → AZW3, EPUB → MOBI
-  y MOBI → AZW3. Falta verificar la conservación del contenido y, al escribir
-  MOBI o AZW3, también propiedades internas.
-- **Avisos** · M4A, MOV, MP4 y WebM → FLAC por aumento de la profundidad de
-  bits sin información nueva en las muestras.
+  y MOBI → AZW3. La relectura de control con Calibre conservó texto y cifras.
+  Falta una verificación independiente y comprobar propiedades internas de MOBI y AZW3.
+- **FLAC** · M4A, MOV, MP4 y WebM coincidieron con el PCM24 decodificado
+  directamente de la primera pista. Los bits declarados para AAC u Opus en el
+  contenedor no determinan la precisión de la señal decodificada. A6 sigue
+  avisando si aumenta la profundidad declarada entre pistas sin pérdida.
 
 Se omitieron PDF → PDF y EPUB → EPUB, y las tres operaciones bloqueadas por sus
 adaptadores (DOCX → TXT y EPUB → PDF en LibreOffice, EPUB → HTML en Calibre).

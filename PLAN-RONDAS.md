@@ -1,0 +1,360 @@
+# FileX · Plan de trabajo por rondas
+
+**En ejecución · 22/12/2026.** Base de planificación
+`30a5627`. El seguimiento de cada problema vive en [PENDIENTE.md](PENDIENTE.md).
+Este plan indica quién puede empezar, qué debe entregar y qué depende de ello.
+
+## Resultados de las rondas locales
+
+**MEDIDO** en Windows, Python 3.11.18, con el [entorno del README](README.md#certificación-del-22122026)
+y trabajo concurrente. Las cifras describen calidad y cobertura. Los tiempos
+de esta ronda incluyen carga de otras tareas.
+
+| Encargo | Resultado | Pendiente |
+|---|---|---|
+| A1 | Pandoc conservó el texto tras actualizar el original en Windows y WSL2. En WSL2 también se sustituyó la ruta. En ambos se eliminó la copia privada. | Linux nativo y cambios durante la copia. En WSL2 se usaron DrvFs y el cliente Docker de Windows. |
+| B1 y B2 | Cuatro cotejos PCM correctos. Cuatro FLAC coincidieron con PCM24 y el error máximo respecto a las muestras flotantes fue inferior a un paso PCM24. Los cuatro controles truncados se distinguieron. | Otro equipo físico. |
+| C1 | [Comparación sobre 24 páginas por motor](PLAN-OCR-GPU.md#orden-de-lectura-por-geometría) con referencia original por columnas. | Validación en documentos reales independientes. |
+| I1 | Matriz reproducible con dos listas disjuntas y comparación del plan local con la referencia. | Verificar el contenido de cada ruta, incluida cualquier alternativa seleccionada al cambiar los costes. |
+| A2 | Las tres alternativas documentales conservaron el texto de prueba. Las cinco conversiones de libros superaron la relectura y el control de cifra modificada. | Un lector independiente y verificación interna de MOBI y AZW3. |
+| I2 | La certificación recuperó los cuatro casos de FLAC. Hubo 222 completas, cinco parciales, cinco omisiones y cero fallos. Se renovaron los 172 sondeos. | Comprobar en una instalación física distinta. |
+| C3 | Se seleccionó el intervalo 2–3 de un PDF de cuatro páginas con Ghostscript y RapidOCR en CPU. El JSON conservó la numeración de origen. | PDF mixto, límites previos al rasterizado y capa buscable. |
+| I3 | Se clasificaron los 244 pares encadenados sin duplicados. Se repitieron los 33 recorridos que cambiaron de plan. | Los veredictos por salto aún requieren cotejos independientes de extremo a extremo. |
+
+### Docker y controles locales
+
+**C51** · Se conservó `filex-c13` (`3def4d4b4071`) y se construyó
+`filex-c13:r4-708695d` (`50acccc9bfde`) con Docker 29.7.2. La compilación
+reutilizó la capa de instalación de paquetes. El cambio de identidad invalidó
+40 sondeos, 16 de LibreOffice, 16 de Pandoc y ocho de Calibre. Con la nueva
+imagen y una caché vacía, `--importar` y `--completar` reutilizaron las 156
+entradas nativas y evaluaron de nuevo las 76 documentales. Se obtuvieron
+67 completas, cinco parciales y cuatro omitidas entre las documentales.
+Los 40 sondeos se regeneraron fuera del paquete para preservar la referencia.
+Quedan por probar la instalación sin capas previas y otra máquina, y por
+decidir si se distribuye una imagen fija.
+
+```powershell
+docker build --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13:r4-708695d docker/
+# En una sesión de prueba, con un informe previo de la imagen de referencia.
+$env:FILEX_IMAGEN_DOC = "filex-c13:r4-708695d"
+$env:FILEX_CACHE_DIR = "$PWD\.filex-cache\prueba-c51"
+python -X utf8 -m filex certificar --importar informe.json --completar --exportar c51.json
+```
+
+**Regresión local en `708695d`** · Con el corpus LFS y los seis motores,
+`python -X utf8 -m unittest discover -s pruebas -v` ejecutó 678 pruebas en
+Windows. Pasaron 671 y se omitieron siete. Tres requerían la configuración
+GPU de referencia, una requería una ruta de rasterizado a texto, otra el
+trabajador OCR opcional, otra un ráster ausente y la última sustituir una
+entrada abierta en Windows. El paquete aislado pasó `python ci/paquete.py
+--sin-red`, incluida la comprobación de sus cinco archivos de sondeos.
+Tras ajustar la composición del banco en `0d848c8`, pasaron sus ocho pruebas
+específicas con `python -X utf8 -m unittest pruebas.test_banco_ocr -v`.
+Los 192 PNG de evaluación coincidieron byte por byte con la referencia
+tanto con RAQM disponible como sin él.
+En `3c90ea1` se repitieron los módulos afectados con
+`python -X utf8 -m unittest -v pruebas.test_banco_ocr pruebas.test_rutas_portables.DocumentosEnDocker`.
+Pasaron 12 de 13 pruebas. Windows impidió la sustitución de la entrada abierta.
+Esta repetición incluye los dos controles nuevos de contenido en PPTX.
+
+### Matriz de rutas
+
+**MEDIDO** sobre 35 extensiones. Las dos configuraciones conservan 35 pares
+idénticos y 731 sin ruta. Cada fila de esta tabla cuenta pares de formatos.
+La certificación directa cuenta cada opción de motor por separado.
+
+| Configuración | Directos | Dos pasos | Tres pasos | Cuatro pasos | A3 | B3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Catálogo sin sondeos adicionales | 207 | 147 | 92 | 13 | 209 | 43 |
+| Seis motores con sondeos renovados | 215 | 142 | 91 | 11 | 204 | 40 |
+
+Al cruzar los pares elegidos con la certificación por motor, las 215 rutas
+directas de la instalación corresponden a 210 completas y cinco parciales.
+Las otras 17 entradas del informe de 232 son 12 alternativas completas que el
+planificador no eligió como directas y las cinco omisiones. Los 731 pares
+sin ruta no generan una conversión que se pueda certificar.
+
+En la primera medición local, 109 pares cambiaron de pasos o motor frente al
+catálogo. Ocho pasaron a ser directos. Un ejemplo de cambio de puente es
+DOCX → EPUB → TXT en vez de DOCX → MD → TXT. La prueba de la alternativa con
+Markdown aísla esa cadena para que la elección por coste no oculte su resultado.
+
+**Barrido inicial** · Se ejecutaron los 244 planes de la instalación tras el
+ajuste de A6 y antes del control de ICO múltiples. Se usó una muestra generada
+por origen y motor inicial. Las cifras de la tabla son veredictos de los pasos.
+
+| Grupo | Planes | `ok` | `ok_parcial` | `aviso` | Fallo |
+|---|---:|---:|---:|---:|---:|
+| A3 · Documentales | 204 | 135 | 31 | 17 | 21 |
+| B3 · Nativos | 40 | 9 | 30 | 0 | 1 |
+| Total | 244 | 144 | 61 | 17 | 22 |
+
+**A3** · Los 13 orígenes documentales fallaron al escribir ICO. AZW3 y MOBI
+fallaron también hacia BMP al pasar por PDF y TIFF. En el control MOBI,
+ImageMagick produjo tres BMP numerados y faltó el archivo único solicitado.
+Las otras seis rutas fallaron al convertir Markdown a PPTX, con origen AZW3,
+MOBI o TXT y destino PPTX u ODP. Pandoc devolvió 99. En los controles de TXT y
+AZW3 el Markdown referenciaba imágenes ausentes del EPUB intermedio.
+
+**B3** · De 40 planes nativos ejecutados, nueve dieron `ok` y los 30 que
+pasaron por GIF animado dieron `ok_parcial`. Falló PDF → TIFF → ICO por
+dimensiones. En controles separados con PNG intermedio se compararon tamaño y
+dos bandas de color en once pares de PDF y SVG. Un A4 a 150 ppp produjo
+1.240 × 1.754 píxeles, fuera del límite de ICO. A 20 ppp se obtuvo un icono
+de 165 × 234. No se cambió el tamaño predeterminado.
+
+**Corrección posterior al barrido** · `python -X utf8 scripts/medir_gif.py`
+registró 24 cuadros de GIF por vídeo y 25 para AVI. AVIF, WebP, PDF y TIFF
+conservaron el recuento. JPEG produjo una imagen por vídeo. Los cinco ICO
+publicados como parciales declararon anchura 64 aunque los 121 cuadros medían
+320. Tras contrastar cada entrada del directorio con las cabeceras DIB o PNG,
+los cinco casos devolvieron G2 y ninguno publicó el archivo. En esta versión,
+el comando devuelve código distinto de cero al reproducir esos rechazos.
+El control de dimensiones no demuestra fidelidad visual ni orden de fotogramas.
+
+**Balance tras renovar los sondeos de ICO** · En `708695d`, el plan de 85
+pares difiere del catálogo base. Entre las dos mediciones locales cambiaron
+33 cadenas. Se volvieron a ejecutar esas cadenas, los fallos anteriores y todos
+los destinos ICO, en total 50 pares distintos. Para los otros 194 se conservó
+la medición del mismo recorrido. Se comprobó que los 244 recorridos coinciden
+con el plan final. El balance combina las dos pasadas.
+
+| Grupo | Planes | `ok` | `ok_parcial` | `aviso` | Fallo |
+|---|---:|---:|---:|---:|---:|
+| A3 · Documentales | 204 | 136 | 31 | 18 | 19 |
+| B3 · Nativos | 40 | 9 | 25 | 0 | 6 |
+| Total | 244 | 145 | 56 | 18 | 25 |
+
+Los 25 fallos se distribuyen entre 14 rechazos del motor al escribir ICO,
+cinco ICO incoherentes detenidos por G2 y seis rutas de presentación que
+requieren imágenes ausentes. El cambio de TIFF a PNG permitió producir un BMP
+desde MOBI y AZW3. Queda por confirmar qué página conserva cada salida y cómo
+debe tratar FileX los documentos multipágina con destino de imagen única.
+
+**Alternativas hacia PPTX** · Se forzaron ocho cadenas de cuatro pasos.
+TXT → ODT → HTML → MD → PPTX y TXT → ODT → DOCX → MD → PPTX produjeron
+una diapositiva con `FileX 2026` y la frase completa. En las otras seis,
+TXT, MOBI y AZW3 pasaron por EPUB, luego HTML o DOCX y por último Markdown.
+Pandoc volvió a devolver 99 al escribir PPTX. Los dos recorridos que dieron
+resultado no sustituyen la planificación predeterminada ni modifican el
+balance de los 244 pares. Añadir ODP al final exigiría un quinto paso.
+
+De las 56 cadenas parciales, 25 pasan por GIF y terminan en AVIF, JPEG,
+PDF, TIFF o WebP. En las otras 31 se registraron 30 pasos parciales de
+Calibre y dos de Markdown a PPTX con Pandoc. Una cadena reúne dos pasos
+parciales. Los 18 avisos proceden de seis conversiones de Pandoc.
+
+| Paso con aviso | Cadenas afectadas |
+|---|---:|
+| HTML → EPUB | 7 |
+| MD → PPTX | 3 |
+| MD → EPUB | 3 |
+| EPUB → DOCX | 3 |
+| MD → DOCX | 1 |
+| MD → ODT | 1 |
+
+**Control D9** · Se repitieron las 18 rutas y coincidieron todos los pasos y
+veredictos. En otra pasada se comparó el texto que coteja D9 tras normalizar
+Unicode y retirar espacios. Se observaron cuatro diferencias en las muestras.
+
+| Origen | Rutas | Diferencia en el paso con aviso |
+|---|---:|---|
+| CSV, XLSX | 3 | Desaparecen dos separadores Markdown de 24 guiones al escribir PPTX. |
+| PPTX | 5 | Desaparece el identificador `{#slide-1}` al pasar de Markdown a DOCX, EPUB u ODT. |
+| RTF, TEX | 7 | Al escribir EPUB desde HTML el texto extraído incorpora `salidasalida`. |
+| TXT | 3 | Al escribir DOCX desde EPUB el texto extraído incorpora `salidaUnknown`. |
+
+Se abrieron los paquetes de seis controles. Desde CSV y XLSX las nueve celdas
+de PPTX conservaron fila, columna y valor. Desde PPTX, el DOCX conserva el
+encabezado y su párrafo sin el identificador Markdown. Desde RTF y TEX el título
+HTML `salida` aparece en la portada y como encabezado del capítulo en EPUB.
+Desde TXT, el título `salida` y el autor `Unknown` de los metadatos del EPUB
+pasan a párrafos visibles de DOCX con estilos `Title` y `Author`.
+
+Se mantienen los avisos porque las adiciones pueden ser visibles. La prueba
+`DocumentosEnDocker.test_tabla_de_csv_y_xlsx_conserva_celdas_y_orden_en_pptx`
+pasó en los dos orígenes. Falta verificar casos con filas vacías, celdas
+combinadas, enlaces al identificador y títulos deliberadamente repetidos.
+Retirar guiones, llaves o palabras de forma general podría ocultar cambios.
+
+**Próximas pruebas por orden de prioridad**
+
+1. Comprobar la conservación de páginas y recursos al convertir libros en
+   imágenes o presentaciones. Resolver el traslado de la portada en las
+   rutas que usan EPUB → Markdown → PPTX. Evaluar si conviene priorizar
+   ODT para TXT → PPTX en documentos con listas, tablas y varias secciones.
+2. Definir el tamaño de salida ICO y la selección de fotograma. Conservar
+   los rechazos si el directorio no coincide con el contenido real.
+3. Validar las cuatro diferencias de D9 y los 56 resultados parciales por salto. Cruzar los
+   145 resultados `ok` con controles independientes de contenido antes de
+   atribuir fidelidad a toda la cadena.
+
+### Reproducción
+
+Ejecutar desde el clon, con los motores en el PATH y un nombre nuevo para cada
+informe. Los JSON de ejecución incluyen los veredictos por salto. El campo
+`contenido` queda pendiente porque los cotejos de texto, PCM y colores son
+pruebas independientes. Las dos últimas órdenes ejecutan conversiones reales
+con muestras temporales. Un bloqueo o fallo da un código de salida distinto de cero.
+
+```sh
+python -X utf8 -m unittest -v pruebas.test_rutas_portables pruebas.test_rutas_contenido
+python -X utf8 scripts/matriz_rutas.py --grupo A3 --salida A3.json
+python -X utf8 scripts/matriz_rutas.py --grupo B3 --salida B3.json
+python -X utf8 scripts/matriz_rutas.py --instalacion --salida instalacion.json
+python -X utf8 scripts/matriz_rutas.py --grupo A3 --ejecutar --salida documentos.json
+python -X utf8 scripts/matriz_rutas.py --grupo B3 --ejecutar --salida nativas.json
+```
+
+## Reparto
+
+Tres responsables técnicos (A, B y C) y una persona de coordinación (I).
+Las letras identifican encargos que se pueden reasignar al cambiar de ronda.
+**Se avanza por dependencia.** Si falta el segundo equipo, queda pendiente la
+medición externa y pueden seguir los trabajos locales independientes.
+
+| Ronda | A · Documentos y Docker | B · Conversiones y CPU | C · OCR y GPU | I · Coordinación |
+|---|---|---|---|---|
+| 1 | N40 | Audio y portabilidad | Orden de lectura | Matriz de rutas |
+| 2 | Calibre y alternativas | FLAC y controles PCM | Evaluación independiente | Integrar verificadores |
+| 3 | Cadenas documentales | Cadenas restantes | PDF y OCR | Conciliar cobertura |
+| 4 | C51 e instalación | FFmpeg y GPU | Perfiles y rendimiento | Comparar entornos |
+| 5 | Entorno limpio | Regresión de formatos | Regresión OCR | Certificar la candidata |
+
+## Ronda 1 · Arranque simultáneo
+
+Los cuatro encargos parten de la misma revisión. Antes de comenzar, I registra
+el SHA, la identidad de la imagen Docker y las versiones de los motores.
+En cada árbol de trabajo se comprueba que el corpus LFS contiene archivos
+reales y se asignan una caché y un directorio de resultados propios.
+
+### A1 · `cpu/r1-n40` · Docker de referencia
+
+- [x] Revisar [el límite de N39](bench/toctou-fd.md) y las pruebas de
+  `EntradaDeContenedor` en `pruebas/test_rutas_portables.py`. Reservar
+  `filex/nucleo.py`, `filex/trabajo.py` y las nuevas pruebas de N40 para A.
+- [ ] Con archivos de prueba controlados, comprobar en Windows y Linux que el
+  contenido recibido coincide con el validado o que la operación se rechaza
+  de forma segura. Conservar trazas de la concurrencia efectiva y de la limpieza.
+- [ ] Entregar por plataforma los intentos, los casos con concurrencia
+  confirmada, los rechazos y las discrepancias. Si no se observó concurrencia,
+  la prueba queda inconclusa. Una discrepancia bloquea la integración afectada.
+
+### B1 · `cpu/r1-audio` · FFmpeg por CPU
+
+- [ ] Ejecutar `python -X utf8 -m unittest -v pruebas.test_rutas_portables.FidelidadAudio`
+  en el segundo equipo. Registrar sistema, intérprete, FFmpeg y pista elegida.
+- [ ] Entregar cuatro cotejos PCM de la primera pista de un MP4 de dos pistas,
+  hacia WAV y FLAC, con y sin certificación. Exigir igualdad byte a byte.
+- [x] Si solo está disponible el primer equipo, preparar las muestras A6 de B2
+  en `pruebas/test_rutas_contenido.py`. La repetición local no cierra B1.
+
+### C1 · `gpu/r1-columnas` · Único acceso a CUDA
+
+- [x] Reservar `filex/sidecar.py`, `filex/ocr.py` y las pruebas OCR. Conservar
+  las cajas de texto y reconstruir el orden de las columnas. Ajustar solo con
+  desarrollo. Incluir controles de una columna y cabeceras de ancho completo.
+- [x] Comparar antes y después con la referencia original por columnas y los
+  mismos motores e imágenes. Usar [el banco y sus órdenes](PLAN-OCR-GPU.md#banco-sintético-de-240-páginas).
+  Informar por motor el error de caracteres y palabras, cifras exactas y vacíos.
+- [x] Medir el efecto del orden por página y familia. En las 24 páginas de
+  columnas mejoraron 24 con RapidOCR, 22 con PaddleOCR y 11 con EasyOCR.
+  Ninguna empeoró. Las otras 168 conservaron el texto en los tres motores.
+- [ ] Alcanzar mejora en las 24 páginas de dos columnas con cada motor.
+  Faltan dos con PaddleOCR y 13 con EasyOCR. Conservar la referencia original.
+
+### I1 · `nucleo/r1-matriz` · Planificación sin conversiones
+
+- [x] Crear un enumerador reproducible en `scripts/matriz_rutas.py` siguiendo
+  `Catalogo.test_todos_los_pares_del_catalogo_de_adaptadores`. Registrar revisión,
+  motores, origen, destino, pasos, motivo de descarte y advertencias.
+- [x] Contrastar los 1.225 pares del catálogo base con el recuento previo de
+  35 iguales, 731 sin ruta, 207 directos y 252 encadenados (147 de dos pasos,
+  92 de tres y 13 de cuatro). Explicar diferencias por instalación o perfil.
+- [x] Cruzar con `pruebas/test_rutas_contenido.py` y los informes existentes.
+  Distinguir plan calculado, ejecución, verificación de contenido y bloqueo.
+  Entregar dos listas sin solapamiento para A3 y B3. Recalcular si cambia el grafo.
+
+## Ronda 2 · Conversiones directas y precisión OCR
+
+| Tarea | Puede empezar cuando | Entrega para cerrar |
+|---|---|---|
+| A2 · Libros y documentos | A1 libera el Docker de referencia | Cinco pares de Calibre con texto y propiedades internas comprobados en muestras íntegras y degradadas. Medir por separado DOCX → MD → TXT con Pandoc, EPUB → PDF con Calibre y EPUB → HTML con Pandoc. Registrar cada motor original bloqueado aunque su alternativa funcione. |
+| B2 · FLAC | Hay muestras de los cuatro orígenes | Comparar la precisión efectiva de M4A, MOV, MP4 y WebM hacia FLAC. Documentar por qué se conserva o cambia cada aviso A6 y añadir un control degradado. |
+| C2 · Calidad OCR | La reserva de documentos reales puede empezar en R1. La evaluación final requiere C1 congelado | Corpus independiente con referencias revisadas. Informar errores, fechas, cifras, tildes, rotaciones y páginas vacías por motor. Mantener los resultados reales separados de los sintéticos. |
+| I2 · Verificación | A2 o B2 aporta sus casos | Integrar por separado los cambios en `filex/verificador.py` y `filex/contrato.py`. Comparar los 12 casos con la referencia. Conservar aparte las dos exclusiones por formato idéntico. |
+
+A2 y B2 entregan pruebas en módulos separados. I2 es el único responsable de
+editar los dos archivos compartidos. Se mantiene cualquier aviso o resultado
+parcial que la evidencia todavía justifique.
+
+## Ronda 3 · Cadenas y PDF
+
+- [ ] **A3**, tras I1 y los cambios documentales de I2, ejecuta cada plan que
+  use Docker. Comprobar texto, importes, tablas y páginas en documentos complejos.
+- [ ] **B3**, tras I1 y los cambios audiovisuales de I2, ejecuta el resto.
+  Comprobar pistas, fotogramas, transparencia y profundidad cuando corresponda.
+  Incluir OpenDML, ICO con varios tamaños y selección de fotograma. Registrar
+  las decisiones pendientes sobre vídeo → imagen fuera de la cuenta de éxitos.
+- [ ] **C3**, tras C1, trabaja en `filex/ocr_pdf.py` y `filex/ocr.py`. Limitar
+  recursos antes de rasterizar, seleccionar páginas y conservar texto nativo
+  en PDF mixtos. Probar por separado la capa buscable, su alineación, la
+  selección y la fidelidad visual. Incluir varios árboles PDF.
+- [x] **I3** reúne ambas listas por par y revisión. Registrar el camino real,
+  veredicto por paso, propiedad final cotejada y motivo de cada bloqueo. Si una
+  ruta cambió desde I1, registrar el nuevo plan y repetirla. Cerrar el recuento
+  sin duplicados ni pares sin clasificar. Informar cuántos siguen sin verificar.
+
+## Ronda 4 · Portabilidad y rendimiento
+
+- [x] **A4 · Docker**, al terminar los usos de la imagen de referencia en A1, A2 y A3,
+  conserva su identificador y reconstruye C51 con otra etiqueta. Comprobar la
+  renovación de los 40 sondeos documentales.
+- [ ] **A4 · Portabilidad**. Probar instalación limpia en Linux
+  con los seis motores y en otro equipo físico. Al importar un informe con
+  `--completar`, comparar entradas reutilizadas y repetidas con las incompatibles.
+- [ ] **B4** prueba FFmpeg con otros controladores y compilaciones. Distinguir
+  falta de memoria, ausencia del codificador y fallo de inicialización. Verificar
+  la alternativa por CPU. Coordinar cambios de `filex/gpu.py` con C4.
+- [ ] **C4** comprueba instalaciones con y sin GPU, inferencia sin red y perfiles
+  por dispositivo. Validar pesos, modelo, rasterizador, adaptador y versiones con
+  una prueba corta. Medir tres arranques y veinte lecturas por tamaño y motor.
+  En lotes de 1, 10 y 50 páginas registrar mediana, p95, total, RAM máxima y
+  VRAM libre mínima.
+- [ ] **I4** compara plataformas y registra omisiones reales. En una sola GPU,
+  reservar primero B4 y después C4 bajo el candado del proyecto. Durante las
+  mediciones de rendimiento, suspender las cargas concurrentes en esa máquina.
+
+## Ronda 5 · Integración y candidata
+
+- [ ] I congela una revisión, reúne los cambios aceptados, renueva los sondeos
+  afectados y registra las limitaciones pendientes. A prueba la instalación
+  limpia, B revisa las regresiones de formatos y C repite OCR sobre la revisión
+  congelada. Usar equipos distintos o ventanas separadas para las pruebas pesadas.
+- [ ] I ejecuta los [controles de integración](PENDIENTE.md#condiciones-para-integrar-en-main).
+  Contrastar las 232 entradas con las 218 completas, 5 parciales, 4 avisos,
+  5 omisiones y 0 fallos de referencia. Investigar cada retroceso y explicar
+  cualquier cambio del inventario. Informar el OCR y las cadenas por separado.
+- [ ] Revisar suite con corpus, nueve controles de integridad, paquete aislado
+  y CI de Linux y Windows. Elegir versión y actualizar guía, historial y metadatos
+  antes de validar la revisión definitiva. Verificar el SHA remoto al integrar.
+  La publicación de la etiqueta queda como decisión aparte.
+
+## Entrega entre rondas
+
+Cada tarea usa una rama y un directorio de resultados propios según
+[CONTRIBUTING.md](CONTRIBUTING.md#2-los-carriles). Solo I consolida
+`PENDIENTE.md`, inventarios de CI y sondeos comunes. Quien requiera cambios en
+un archivo de otro responsable entrega la prueba y acuerda el traspaso.
+Los informes personales y las cachés se mantienen fuera de Git.
+
+**Formato de entrega** · ID, SHA, responsable, archivos modificados, comando,
+intérprete, entorno y carga, muestra, resultado, omisiones con causa, evidencia
+y siguiente dependencia. Distinguir **MEDIDO** de **PENDIENTE**. Si una tarea
+queda bloqueada, registrar qué falta y qué otras tareas pueden seguir.
+
+**Seguimiento independiente** · C28, C36, C7 y la comprobación externa de
+SnapOtter siguen en [el inventario](PENDIENTE.md#3-seguimiento-del-inventario-histórico).
+MCP y el monitor de carpetas esperan al contrato OCR validado y a la revisión
+de la resolución de ejecutables en Windows.

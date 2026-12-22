@@ -322,6 +322,7 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
 .\filex.ps1 --raiz . ocr foto.jpg foto.txt --dispositivo cpu
 .\filex.ps1 --raiz . ocr pagina.png pagina.txt --dispositivo cuda
 .\filex.ps1 --raiz . ocr informe.pdf informe.txt --ppp 200 --timeout 120 --json
+.\filex.ps1 --raiz . ocr informe.pdf extracto.txt --paginas 2-4 --json
 ```
 
 - `auto` intenta CUDA con RapidOCR si hay memoria y la tarjeta está libre.
@@ -333,11 +334,15 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
   página. La transcripción queda solo en el TXT. Un aviso de página sin texto
   puede significar que el reconocimiento falló. Incluso con `ok`, revisa cifras,
   tildes y el orden de lectura.
-- El límite de entrada es 256 MiB. Los PDF admiten hasta 100 páginas a 72–400 ppp
+- Para PDF, `--paginas 3` selecciona una sola página y `--paginas 2-4` incluye
+  la segunda, la tercera y la cuarta. La numeración comienza en 1. El JSON
+  conserva los números originales. Si falta alguna página solicitada no se
+  publica el TXT. Sin esta opción se procesa el PDF completo.
+- El límite de entrada es 256 MiB. Se admiten hasta 100 páginas por operación a 72–400 ppp
   (200 por defecto). Se comprueban los 50 Mpx por imagen después de rasterizar.
   Reserva espacio temporal para el documento completo. El plazo se aplica a
   Ghostscript y a cada lectura de página. La carga del motor tiene su propio plazo.
-- Esta operación rasteriza todas las páginas, incluso las que ya contienen texto.
+- Esta operación rasteriza las páginas seleccionadas, incluso si ya contienen texto.
   El TXT pierde la maquetación. La generación de un PDF buscable queda pendiente.
 
 ### Otros motores y entornos de CPU
@@ -380,3 +385,6 @@ mediana por página en GPU. El arranque y el contenido afectan el tiempo total.
 La [comparación reproducible](PLAN-OCR-GPU.md) permite medirlo en otro equipo.
 El [banco sintético](PLAN-OCR-GPU.md#banco-sintético-de-240-páginas) añade
 facturas, tablas y páginas en columnas. Mide palabras y cifras por separado.
+Los tres motores con cajas de texto intentan reconstruir dos columnas. Para
+tablas de dos columnas con frases largas revisa especialmente que cada celda
+siga asociada a su fila.

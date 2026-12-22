@@ -245,8 +245,117 @@ principal recorre cada columna de arriba abajo. Al evaluar las mismas lecturas
 contra una referencia alternativa por filas, el CER bajó a 4,10 %, 4,10 % y
 10,12 %. Este contraste identifica el orden de lectura como prioridad. No se
 cambió la referencia original ni se reordenó la salida para mejorar el resultado.
-**PENDIENTE** validar una reconstrucción del orden con cajas de texto y páginas
-reales, distinguiendo las tablas de los artículos en columnas.
+
+### Orden de lectura por geometría
+
+**MEDIDO · Ronda 1, 22/12/2026.** En [el trabajador](filex/sidecar.py) se
+comparan los márgenes y alturas de las cajas de texto. Si hay dos grupos de
+líneas separados y con recorrido vertical común, se lee primero la columna
+izquierda y después la derecha, dejando encabezado y pie fuera del cuerpo.
+Cuando faltan cajas, hay solapamiento o predominan celdas cortas o numéricas,
+se conserva el orden que entrega el motor.
+
+La referencia sigue leyendo por columnas. Las 24 páginas de evaluación tuvieron
+las mismas huellas de imagen y de texto de referencia entre los tres motores.
+La columna anterior reproduce la medición histórica de esta misma familia.
+
+| Motor CUDA | CER anterior | CER actual | Error de palabras actual | Cifras exactas |
+|---|---:|---:|---:|---:|
+| RapidOCR | 54,98 % | 0,38 % | 2,28 % | 24/24 |
+| PaddleOCR | 54,98 % | 5,75 % | 8,60 % | 23/24 |
+| EasyOCR | 56,95 % | 33,20 % | 41,53 % | 16/24 |
+
+**Evaluación completa de esta ronda** · Una lectura por motor en cada una de
+las 192 páginas de evaluación. Coincidieron las huellas de las imágenes y las
+referencias entre motores. Ninguna lectura quedó vacía.
+
+| Motor CUDA | CER | Error de palabras | Páginas con todas las cifras exactas |
+|---|---:|---:|---:|
+| RapidOCR | 0,89 % | 2,22 % | 178/192 |
+| PaddleOCR | 1,35 % | 2,84 % | 179/192 |
+| EasyOCR | 10,26 % | 17,66 % | 66/192 |
+
+**Cifras por familia** · Páginas donde la secuencia completa de cifras
+coincidió con la referencia, incluidas fechas y signos. Cada grupo tiene 24
+páginas. Un CER bajo puede ocultar errores en los importes o las cantidades.
+
+| Familia | RapidOCR | PaddleOCR | EasyOCR |
+|---|---:|---:|---:|
+| Agenda | 23 | 24 | 5 |
+| Artículo | 23 | 23 | 13 |
+| Bilingüe | 24 | 24 | 9 |
+| Carta | 24 | 24 | 2 |
+| Dos columnas | 24 | 23 | 16 |
+| Factura | 23 | 24 | 14 |
+| Inventario | 16 | 15 | 0 |
+| Tabla | 21 | 22 | 7 |
+
+En inventarios, RapidOCR y PaddleOCR tuvieron un CER del 0,33 % y aun así
+fallaron en al menos una cifra de ocho y nueve páginas respectivamente.
+La siguiente validación debe incluir cantidades y códigos de inventario
+con referencia independiente, además de importes en facturas.
+
+**Reproducibilidad del banco** · Al cambiar el PATH del proceso generador,
+Pillow 13.0.0 encontró RAQM y cambió la composición del texto. Las 192
+referencias siguieron iguales, pero cambiaron las 192 imágenes. Se excluyeron
+las lecturas con esos PNG. El banco ahora fija `ImageFont.Layout.BASIC` y
+declara la composición en el informe. Con las mismas fuentes y FreeType,
+las 192 huellas SHA-256 originales se reprodujeron tanto con RAQM disponible
+como sin él. Comparar las huellas de imagen y referencia antes de reunir lotes.
+
+**Efecto del orden con las mismas detecciones** · Para aislar el cambio,
+cada imagen se procesó una sola vez por motor y se puntuó el texto antes
+y después de reordenar las cajas. El CER anterior en esta prueba puede
+diferir del histórico, que procede de otra ejecución.
+
+| Motor CUDA | CER antes en columnas | CER después | Páginas que mejoran | Empeoran | Cifras exactas antes y después |
+|---|---:|---:|---:|---:|---:|
+| RapidOCR | 54,94 % | 0,38 % | 24/24 | 0 | 22 → 24 |
+| PaddleOCR | 54,96 % | 5,75 % | 22/24 | 0 | 21 → 23 |
+| EasyOCR | 56,34 % | 33,20 % | 11/24 | 0 | 16 → 16 |
+
+Las demás páginas de columnas quedaron idénticas. En los tres motores se
+conservó exactamente el texto de las otras 168 páginas, 144 de una columna
+y 24 tablas. Las 576 lecturas tuvieron texto. La comparación de RapidOCR y
+EasyOCR se completó en lotes tras varias esperas por memoria de GPU. Se
+comprobaron las huellas originales de cada imagen y referencia y se reunió
+una sola lectura por motor y página.
+
+| Motor CUDA | CER global antes → después | Error global de palabras antes → después |
+|---|---:|---:|
+| RapidOCR | 7,71 % → 0,89 % | 10,20 % → 2,22 % |
+| PaddleOCR | 7,50 % → 1,35 % | 10,05 % → 2,84 % |
+| EasyOCR | 13,15 % → 10,26 % | 21,06 % → 17,66 % |
+
+El control
+de EasyOCR en CPU reprodujo los dos CER y los 11 cambios en estas 24 páginas.
+Su error de palabras después del cambio fue 41,67 % en CPU.
+
+El primer intento de PaddleOCR se interrumpió en
+`factura-desenfoque-4`. El motivo quedó indeterminado. La repetición en CUDA
+y el control en CPU leyeron los 157 caracteres de esa página sin errores.
+El comparador ya distingue admisión, inferencia, proveedor y respuesta inválida.
+
+En desarrollo, RapidOCR pasó de 56,12 % a 0,18 % de CER en seis páginas de
+columnas. Las métricas de las otras 42 páginas se mantuvieron página por página,
+incluidas las seis tablas. Al comparar con la tabla histórica, cambiaron
+algunos resultados en páginas ruidosas. En tres de ellas el control de CPU
+reprodujo los errores incluso antes de reordenar las líneas.
+No se usaron los tiempos de esta ronda para comparar
+rendimiento porque el equipo ejecutaba otras tareas.
+
+```powershell
+$py = ".\.venv-ocr\Scripts\python.exe"
+& $py -X utf8 scripts/banco_ocr.py --grupo evaluacion --tipo columnas --motor rapidocr --motor paddleocr --motor easyocr --dispositivo cuda --esperar-gpu 300
+& $py -X utf8 scripts/banco_ocr.py --grupo evaluacion --motor rapidocr --motor paddleocr --motor easyocr --dispositivo cuda --esperar-gpu 300
+foreach ($motor in "rapidocr","paddleocr","easyocr") {
+    & $py -X utf8 scripts/auditar_orden_ocr.py --grupo evaluacion --motor $motor --dispositivo cuda --esperar-gpu 300
+}
+```
+
+**PENDIENTE** · Confirmar en documentos reales. Una tabla de dos columnas con
+frases largas en ambas celdas puede parecer un artículo. Las páginas con
+tres columnas o secciones entrelazadas requieren controles adicionales.
 
 ## Equipo y límites
 

@@ -12,13 +12,23 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
   y comprobación de operaciones CUDA por etapa mediante ONNX Runtime.
 - Banco de OCR de 240 páginas sintéticas con medición de caracteres, palabras,
   cifras y orden de lectura en dos columnas.
+- RapidOCR, PaddleOCR y EasyOCR usan las cajas de las líneas para leer dos
+  columnas de arriba abajo cuando detectan dos márgenes estables.
+- Selección de páginas PDF en OCR mediante `--paginas 3` o `--paginas 2-4`,
+  con numeración original en los metadatos.
+- Matriz reproducible de rutas por catálogo e instalación, con ejecución
+  opcional sobre muestras temporales y veredictos por salto.
 - Controles de imágenes BMP, ICO y GIF, audio y vídeo en AVI, texto de
   documentos empaquetados y páginas comprimidas en PDF de Pandoc.
+- El verificador rechaza contradicciones entre el directorio de un ICO de
+  varias imágenes y las dimensiones internas de sus entradas DIB y PNG.
 - Corrección del relleno temporal en AVI, de la elección de rutas con riesgo de
   perder precisión o transparencia y del barrido de temporales en Windows.
+- A6 compara la profundidad de la primera pista de audio entre códecs sin
+  pérdida. Se corrigieron cuatro falsos avisos al convertir AAC y Opus a FLAC.
 - Renovados los 172 sondeos del paquete. La certificación local pasó de 167 a
-  218 resultados completos de 232 entradas. Quedan cinco parciales, cuatro
-  avisos de FLAC y cinco exclusiones.
+  222 resultados completos de 232 entradas. Quedan cinco parciales de Calibre
+  y cinco exclusiones.
 
 ## [0.1.0] · 22/12/2026
 
