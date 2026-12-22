@@ -34,8 +34,37 @@ from filex.grafo import NOMINAL, REAL, SIN_SONDEAR, Arista, Grafo  # noqa: E402
 from filex.motor_contenedor import _EnContenedor  # noqa: E402
 from filex.motor_contenedor import (CalibreEnContenedor,  # noqa: E402
                                     LibreOfficeEnContenedor, PandocEnContenedor)
+from scripts import matriz_rutas
 
 FUENTE_MOTOR_CONTENEDOR = os.path.join(RAIZ, "filex", "motor_contenedor.py")
+
+
+class MatrizDeRutas(unittest.TestCase):
+    def test_separar_cadenas_por_cualquier_paso_documental(self):
+        g = Grafo([Arista("csv", "pdf", "doc_libreoffice"),
+                   Arista("pdf", "png", "ghostscript", rasteriza=True),
+                   Arista("png", "bmp", "imagemagick")])
+        filas = list(matriz_rutas.enumerar(g))
+        por_par = {(f["origen"], f["destino"]): f for f in filas}
+        self.assertEqual(len(filas), 16)
+        self.assertEqual(len(por_par), 16)
+        self.assertEqual(por_par["csv", "csv"]["tipo"], "identico")
+        self.assertEqual(por_par["bmp", "csv"]["tipo"], "sin_ruta")
+        self.assertTrue(por_par["bmp", "csv"]["motivo"])
+        self.assertIsNone(por_par["csv", "pdf"]["grupo"])
+        self.assertEqual(por_par["pdf", "bmp"]["grupo"], "B3")
+        self.assertEqual(por_par["csv", "bmp"]["grupo"], "A3")
+        self.assertFalse(any("resultado" in f for f in filas))
+
+    def test_la_instalacion_puede_cambiar_el_reparto_o_perder_un_motor(self):
+        g = Grafo([Arista("pdf", "png", "ghostscript"), Arista("png", "bmp", "imagemagick")])
+        local = Grafo([Arista("pdf", "bmp", "otro")])
+        filas = {(f["origen"], f["destino"]): f for f in matriz_rutas.enumerar(g, local)}
+        self.assertEqual(len(filas), 9)
+        self.assertEqual(filas["pdf", "bmp"]["referencia"]["grupo"], "B3")
+        self.assertIsNone(filas["pdf", "bmp"]["grupo"])
+        self.assertEqual(filas["pdf", "bmp"]["tipo"], "directa")
+        self.assertEqual(filas["png", "bmp"]["tipo"], "sin_ruta")
 
 
 # ---------------------------------------------------------------- la FORMA
