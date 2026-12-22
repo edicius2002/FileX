@@ -63,14 +63,14 @@ def _copiar(fx, entrada, copia):
                 destino.write(bloque)
 
 
-def _preparar(fx, entrada, carpeta, ext, ppp, timeout):
+def _preparar(fx, entrada, carpeta, ext, ppp, timeout, limites):
     copia = carpeta / f"entrada.{ext}"
     _copiar(fx, entrada, copia)
     if verificador.firma_real(str(copia)) != _FIRMAS[ext]:
         raise ErrorOCR("el contenido no corresponde al formato de entrada")
     if ext == "pdf":
         try:
-            paginas = ocr_pdf.rasterizar(copia, carpeta, timeout=timeout, ppp=ppp)
+            paginas = ocr_pdf.rasterizar(copia, carpeta, timeout=timeout, ppp=ppp, limites=limites)
         except ValueError as exc:
             _comprobar_cancelacion()
             raise ErrorOCR(str(exc)) from exc
@@ -108,7 +108,7 @@ def _leer(paginas, motor, dispositivo, timeout):
     # mezclar resultados de dos dispositivos. El registro vive dentro del lock.
     textos, filas = [], []
     with sidecar.Registro(python=python_ocr(motor, dispositivo)) as registro:
-        for numero, ruta in enumerate(paginas, 1):
+        for numero, ruta in paginas:
             _comprobar_cancelacion()
             r = registro.procesar(motor, str(ruta), dispositivo=dispositivo, timeout=timeout)
             _comprobar_cancelacion()
@@ -173,11 +173,14 @@ def _publicar(destino: Path, texto: str):
 
 
 def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
-              dispositivo="auto", timeout=120.0, ppp=200) -> dict:
+              dispositivo="auto", timeout=120.0, ppp=200, paginas: str | None = None) -> dict:
     """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
     ext = formatos.normaliza(Path(entrada).suffix)
     if ext not in _FIRMAS or Path(salida).suffix.lower() != ".txt":
         raise ValueError("OCR admite PNG, JPEG o PDF como entrada y TXT como salida")
+    if paginas is not None and ext != "pdf":
+        raise ValueError("--paginas solo se admite para PDF")
+    limites = ocr_pdf.intervalo(paginas) if paginas is not None else None
     if motor not in ENTORNOS or dispositivo not in DISPOSITIVOS:
         raise ValueError("motor o dispositivo OCR desconocido")
     if not 0 < timeout <= threading.TIMEOUT_MAX or not 72 <= ppp <= 400:
@@ -192,8 +195,11 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
         raise ErrorOCR("otra conversión ya está escribiendo esa ruta de salida")
     try:
         with tempfile.TemporaryDirectory(prefix="filex-ocr-") as tmp:
-            paginas = _preparar(fx, entrada, Path(tmp), ext, ppp, timeout)
-            texto, filas, aviso = _procesar(paginas, motor, dispositivo, timeout)
+            imagenes = _preparar(fx, entrada, Path(tmp), ext, ppp, timeout, limites)
+            # Ghostscript numera los PNG desde uno. Conservar el número original
+            # incluso al repetir todo el lote en CPU tras un fallo de CUDA.
+            numeradas = list(enumerate(imagenes, start=limites[0] if limites else 1))
+            texto, filas, aviso = _procesar(numeradas, motor, dispositivo, timeout)
         _comprobar_cancelacion()
         if fx._resolver(entrada, salida) != (origen, destino):
             raise Denegado()

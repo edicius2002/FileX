@@ -3,13 +3,14 @@
 import io
 import json
 import os
+import subprocess
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from filex import cli, gpu, invocacion, ocr, sidecar
+from filex import cli, gpu, invocacion, ocr, ocr_pdf, sidecar
 
 
 def png(ancho=320, alto=200):
@@ -240,6 +241,65 @@ class ComandoOCR(TestCase):
             self.assertEqual(len(datos["paginas"]), 2)
             self.assertEqual(self.salida.read_text(encoding="utf-8"), "primera\n\f\nsegunda")
             self.assertFalse(any(p.exists() for p in self.paginas))
+
+    def test_paginas_exige_pdf_y_un_intervalo_positivo_de_hasta_cien(self):
+        self.ejecutar("--paginas", "3", rc=2)
+        self.entrada = self.raiz / "entrada.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+        with patch.object(ocr_pdf, "rasterizar") as rasterizar:
+            for valor in ("", "0", "-1", "1-0", "5-3", "2-102", "1,2", "3-", "1-2-3",
+                          "+1", " 1", "1.0", "٠١", "9999999999"):
+                with self.subTest(valor=valor):
+                    self.ejecutar("--paginas", valor, rc=2)
+            rasterizar.assert_not_called()
+        self.clase.assert_not_called()
+        self.assertFalse(self.salida.exists())
+
+    def test_paginas_delimita_ghostscript_y_rechaza_un_intervalo_incompleto(self):
+        self.entrada = self.raiz / "entrada.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+
+        def generar(orden, cwd, timeout):
+            self.assertIn("-dFirstPage=51", orden)
+            self.assertIn("-dLastPage=150", orden)
+            Path(cwd, "pagina-0001.png").write_bytes(png())
+            return invocacion.Resultado(orden, 0, 1)
+
+        with patch.object(ocr_pdf, "_ghostscript", return_value="gs"), \
+                patch.object(invocacion, "ejecutar", side_effect=generar) as ejecutar:
+            datos = self.ejecutar("--paginas", "51-150", rc=1)
+            ejecutar.assert_called_once()
+        self.assertIn("intervalo", datos["motivo"])
+        self.clase.assert_not_called()
+        self.assertFalse(self.salida.exists())
+
+    def test_paginas_con_ghostscript_real_usa_la_numeracion_del_documento(self):
+        gs = ocr_pdf._ghostscript()
+        if not gs:
+            self.skipTest("falta Ghostscript")
+        self.entrada = self.raiz / "cuatro.pdf"
+        # A 72 ppp el ancho en píxeles identifica la página sin necesitar un modelo OCR.
+        paginas = " ".join(f"<< /PageSize [{n * 100} 200] >> setpagedevice showpage"
+                           for n in range(1, 5))
+        subprocess.run([gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite",
+                        f"-sOutputFile={self.entrada}", "-c", paginas], check=True, timeout=30)
+
+        def leer(motor, ruta, **kw):
+            with open(ruta, "rb") as imagen:
+                ancho = int.from_bytes(imagen.read(20)[16:20], "big")
+            return lectura(str(ancho))
+
+        self.reg.procesar.side_effect = leer
+        for rango in ("4-5", "5"):
+            self.ejecutar("--paginas", rango, rc=1)
+            self.assertFalse(self.salida.exists())
+        self.clase.assert_not_called()
+        for rango, numeros in (("2-4", [2, 3, 4]), ("3", [3])):
+            datos = self.ejecutar("--paginas", rango, "--ppp", "72")
+            self.assertEqual([p["pagina"] for p in datos["paginas"]], numeros)
+            self.assertEqual(self.salida.read_text(encoding="utf-8"),
+                             "\n\f\n".join(str(n * 100) for n in numeros))
+            self.salida.unlink()
 
     def test_cancelacion_y_error_no_publican_ni_retienen_destino(self):
         with patch.object(invocacion, "hilo_cancelado", return_value=True):

@@ -123,7 +123,8 @@ def _ocr(fx: FileX, args) -> int:
 
     try:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
-                              dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp)
+                              dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp,
+                              paginas=args.paginas)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -279,6 +280,8 @@ def construir_parser() -> argparse.ArgumentParser:
     o.add_argument("--dispositivo", choices=DISPOSITIVOS, default="auto",
                    help="auto intenta CUDA con RapidOCR. CUDA explícita también admite PaddleOCR y EasyOCR.")
     o.add_argument("--ppp", type=int, default=200, help="resolución PDF, de 72 a 400 (200)")
+    o.add_argument("--paginas", metavar="N[-M]",
+                   help="página o intervalo inclusivo de un PDF (ej. 3 o 2-4, máximo 100 páginas)")
     o.add_argument("--timeout", type=float, default=120.0,
                    help="segundos por página y por invocación del rasterizador")
     o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")
