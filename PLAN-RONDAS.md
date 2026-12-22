@@ -6,6 +6,84 @@ Este plan indica quién puede empezar, qué debe entregar y qué depende de ello
 
 ## Resultados de las rondas locales
 
+### Ronda 3 · Revisión de las cadenas en `ffede1c`
+
+**MEDIDO el 22/12/2026** en Windows con los seis motores de referencia. La
+certificación directa se repitió sin reutilizar entradas. Se mantuvieron 222
+completas, cinco parciales de Calibre y cinco omitidas, sin avisos ni fallos.
+En otra caché del mismo equipo se reutilizaron las 232 entradas. Se renovaron
+los 172 sondeos y se comprobó la instalación aislada sin red.
+
+| Grupo | Pares | `ok` | `ok_parcial` | `aviso` | Fallo |
+|---|---:|---:|---:|---:|---:|
+| Documentos con Docker | 204 | 141 | 25 | 31 | 7 |
+| Motores nativos | 40 | 9 | 25 | 6 | 0 |
+| Total | 244 | 150 | 50 | 37 | 7 |
+
+Los recuentos anteriores quedan en [la matriz histórica](#matriz-de-rutas).
+En la instalación final se eligieron 215 pares directos y 244 encadenados
+(142 de dos pasos, 90 de tres y 12 de cuatro). El catálogo sin sondeos eligió
+207 directos y 252 encadenados (147, 91 y 14). Cambiaron 78 planes respecto
+al catálogo y 30 cadenas respecto a la medición de `708695d`. Se mantuvieron
+35 pares idénticos y 731 sin ruta.
+
+Tras el barrido completo, se repitieron 99 recorridos, incluidos los 12 que
+cambiaron con la última calibración, los destinos ICO, BMP, PPTX y ODP y las
+rutas que pasan por GIF. Se conservaron 145 mediciones con los mismos pasos
+y motores. Se cotejó cada recorrido con el plan final, sin pares duplicados ni
+omitidos. El estado refleja los controles de cada salto. La fidelidad integral
+se ha comprobado solo en las muestras descritas.
+
+**Cambios frente a los 25 fallos anteriores**
+
+- Las 19 conversiones a ICO producen una salida legible con aviso de ajuste
+  proporcional. Se conserva cada cuadro de GIF como imagen estática. Se
+  cotejaron las 121 entradas de los cinco vídeos a 256 × 144 con el directorio.
+- TXT → PPTX funciona por ODT, con HTML o DOCX antes de Markdown. Los
+  controles incluyeron dos secciones, tildes, lista y cantidades.
+- Siguen fallando TXT → ODP y AZW3 o MOBI → PPTX u ODP. Pandoc devuelve
+  99 en Markdown → PPTX. Falta conservar los recursos del libro intermedio.
+- AZW3 y MOBI → BMP volvieron a fallar al pasar por TIFF. ImageMagick
+  escribió varios BMP y faltó la salida única (G1). El resultado previo
+  por PNG conservaba únicamente la primera página.
+
+**Páginas y cuadros** · Se cotejaron los píxeles de un PDF de tres páginas
+de colores y los PDF de dos y tres páginas generados desde AZW3 y MOBI.
+Pasando por TIFF, las ocho imágenes ICO coincidieron en orden con sus páginas
+reducidas. Por PNG solo apareció la primera de cada documento. Se prioriza TIFF
+frente a PNG o JPEG para PDF → ICO o BMP. Queda por definir la selección de
+página o la entrega de varios BMP.
+
+En las 30 rutas de vídeo se compararon miniaturas RGB de 32 × 18 contra
+cada cuadro recompuesto del GIF. Antes del ajuste coincidió la posición más
+próxima en 77 de 121 páginas PDF y 81 de 121 TIFF. Tras recomponer los cuadros
+antes de escribir páginas, las 121 miniaturas coincidieron exactamente en
+ambos formatos. AVIF, WebP e ICO también conservaron la posición más próxima
+en las 121 imágenes. Los cinco JPEG se parecieron más al último cuadro.
+Estas medidas no acreditan la duración ni la fidelidad a resolución completa.
+
+**Avisos y parciales** · Hay 19 rutas con aviso de ICO y 18 con diferencias de
+texto D9. D9 se activó en 20 pasos. AZW3 → ODT y MOBI → ODT lo activaron dos veces.
+Ocho avisos de D9 antes quedaban ocultos por un parcial de Calibre en un
+paso anterior. El resumen ahora prioriza el aviso. De los 18 avisos D9
+anteriores, ocho se resolvieron al contrastar celdas o anclas, seis quedaron
+completos y dos conservan un parcial posterior. Siguen pendientes las adiciones
+visibles de metadatos. Los 50 parciales se reparten entre 25 documentales y
+25 rutas por GIF.
+
+**Regresión** · Durante la integración se ejecutaron 705 pruebas con el corpus.
+Pasaron 698 y se omitieron siete por las mismas causas que en los
+[controles locales](#docker-y-controles-locales). Tras los últimos cambios de
+planificación, cuadros y prioridad se ejecutaron 126 pruebas específicas,
+todas aprobadas. Los dos recuentos se solapan.
+
+```sh
+python -X utf8 scripts/medir_gif.py --comparar-cuadros
+python -X utf8 -m unittest pruebas.test_cuadros_r3 pruebas.test_grafo_rasteriza pruebas.test_rutas_contenido.Imagen pruebas.test_ico_r3 pruebas.test_d9_r3 pruebas.test_verificacion_cobertura pruebas.test_presentaciones_r3 pruebas.test_rutas_portables.Catalogo pruebas.test_sondeo
+```
+
+### Punto de partida de las rondas
+
 **MEDIDO** en Windows, Python 3.11.18, con el [entorno del README](README.md#certificación-del-22122026)
 y trabajo concurrente. Las cifras describen calidad y cobertura. Los tiempos
 de esta ronda incluyen carga de otras tareas.
@@ -178,7 +256,7 @@ pasó en los dos orígenes. Falta verificar casos con filas vacías, celdas
 combinadas, enlaces al identificador y títulos deliberadamente repetidos.
 Retirar guiones, llaves o palabras de forma general podría ocultar cambios.
 
-**Próximas pruebas por orden de prioridad**
+**Prioridades registradas antes de la revisión de la ronda 3**
 
 1. Comprobar la conservación de páginas y recursos al convertir libros en
    imágenes o presentaciones. Resolver el traslado de la portada en las

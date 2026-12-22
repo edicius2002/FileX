@@ -22,6 +22,16 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
   documentos empaquetados y páginas comprimidas en PDF de Pandoc.
 - El verificador rechaza contradicciones entre el directorio de un ICO de
   varias imágenes y las dimensiones internas de sus entradas DIB y PNG.
+- Ajuste proporcional de las imágenes ICO hasta 256 × 256, con aviso de
+  reducción y comprobación del número de cuadros GIF o páginas TIFF.
+- La planificación de presentaciones tiene en cuenta el riesgo de perder
+  referencias a imágenes al pasar por EPUB de Calibre y Markdown.
+- D9 compara las tablas simples de Markdown con las celdas de PPTX y el
+  identificador de diapositiva con el ancla de DOCX, ODT o EPUB.
+- Al pasar de GIF a PDF o TIFF, se recompone cada cuadro antes de crear la
+  página. Las rutas PDF → ICO o BMP priorizan conservar las páginas vía TIFF.
+- El resumen de conversión da prioridad a un aviso sobre una comprobación
+  parcial, aunque aparezca en un paso posterior.
 - Corrección del relleno temporal en AVI, de la elección de rutas con riesgo de
   perder precisión o transparencia y del barrido de temporales en Windows.
 - A6 compara la profundidad de la primera pista de audio entre códecs sin

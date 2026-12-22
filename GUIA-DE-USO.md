@@ -250,6 +250,31 @@ vídeo no sirven de paso intermedio hacia PNG o BMP. ImageMagick produciría un 
 por fotograma. La extracción de un fotograma concreto queda pendiente. Esto no impide
 convertir un GIF de una sola imagen a PNG o BMP.
 
+Para GIF → PDF o TIFF se recompone cada cuadro antes de escribir la página.
+Si el origen es un PDF de varias páginas, el paso por PNG puede conservar
+solo la primera. Por eso, hacia ICO o BMP, FileX prioriza TIFF cuando está
+disponible. Un BMP no admite varias páginas. Si el motor genera varios BMP
+numerados, FileX rechaza la operación y limpia los temporales. Para conservar
+todas las páginas usa TIFF.
+
+Al escribir un ICO, FileX limita cada imagen a 256 × 256 píxeles, conserva
+la proporción y avisa si tuvo que reducirla. Las imágenes pequeñas mantienen
+su tamaño por defecto. Si pides `ancho` o `alto`, usa enteros de 1 a 256.
+Una medida incompatible con la proporción o el límite impide publicar el
+archivo. Por ejemplo, una imagen de 320 × 180 se guarda como 256 × 144.
+
+Desde un GIF animado, cada cuadro se recompone y se guarda como una imagen
+estática dentro del ICO. Un visor de iconos puede mostrar solo una de ellas.
+Se pierden los tiempos de animación. Desde TIFF se cotejan hasta 64 páginas
+en orden y se rechaza la salida si no se pudo contar el archivo completo.
+La comprobación de dimensiones de un ICO múltiple no acredita el color
+ni la transparencia de cada imagen.
+
+Para TXT → PPTX se prefiere una ruta por ODT cuando está disponible.
+Las rutas por EPUB de Calibre pueden dejar referencias a imágenes que
+Pandoc no encuentra al crear la presentación. Revisa el aviso de `plan`
+antes de convertir a PPTX u ODP.
+
 Coloca un MKV con audio en una carpeta de trabajo. Elige un nombre de salida libre.
 Si usas la copia del repositorio, puedes dejar el archivo en una subcarpeta y ajustar
 los ejemplos.
@@ -299,7 +324,8 @@ conocer los detalles por formato.
 Para automatizar, usa `convertir … --json`. El código de salida 0 admite `ok`,
 `ok_parcial` y `aviso`. El código 1 corresponde a una operación rechazada y el 2 a un
 problema de uso o entrada. Si necesitas comprobación completa, exige `veredicto == "ok"`
-y comprueba `saltos`, `cobertura` y `hallazgos`. Mantén los originales hasta revisar
+y comprueba `saltos`, `cobertura` y `hallazgos`. Un `aviso` tiene prioridad
+sobre `ok_parcial` sin importar el orden de los pasos. Mantén los originales hasta revisar
 el resultado.
 
 ## 6. OCR experimental
