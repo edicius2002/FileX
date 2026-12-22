@@ -3,12 +3,13 @@ import math
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from filex import motores
+from filex import motores, verificador
 from filex.certificacion import _fuente_ffmpeg
 from filex.grafo import Arista, Grafo, REAL
 from filex.nucleo import FileX
@@ -61,6 +62,14 @@ def _pcm(ruta, bits, pista=0):
                      "-f", formato, "pipe:1")
 
 
+def _error_pcm24(flotantes, pcm24):
+    """Máximo error por muestra en unidades de un paso PCM24, canales intercalados."""
+    if not pcm24 or len(pcm24) % 3 or len(flotantes) != 4 * (len(pcm24) // 3):
+        raise ValueError("cuentas de muestras incompatibles")
+    return max(abs(f * (1 << 23) - int.from_bytes(pcm24[i:i+3], "little", signed=True))
+               for (f,), i in zip(struct.iter_unpack("<f", flotantes), range(0, len(pcm24), 3)))
+
+
 class _Contenido(unittest.TestCase):
     def setUp(self):
         self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -89,6 +98,51 @@ class _Contenido(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "falta FFmpeg")
 class Audio(_Contenido):
+    def test_a6_pcm16_ampliado_a_flac24_rellena_con_ceros(self):
+        fuente, salida = self.base / "tono.wav", self.base / "ampliado.flac"
+        _ejecutar(*_fuente_ffmpeg("ffmpeg", fuente))
+        _ejecutar("ffmpeg", "-nostdin", "-v", "error", "-i", str(fuente),
+                  "-c:a", "flac", "-sample_fmt", "s32", str(salida))
+        entrada = verificador.sondear_en_proceso(str(fuente))
+        destino = verificador.sondear_en_proceso(str(salida))
+        self.assertEqual(entrada["pistas"][0]["profundidad_bits"], 16)
+        self.assertEqual(destino["pistas"][0]["profundidad_bits"], 24)
+        pcm = _pcm(salida, 24)
+        self.assertTrue(any(pcm) and pcm == _pcm(fuente, 24))
+        self.assertFalse(any(pcm[::3]))
+        avisos = verificador.punto4_pedido(destino, entrada, {"destino": "flac"})
+        self.assertTrue(any(h["regla"] == "A6" and h["severidad"] == "aviso" for h in avisos))
+
+    def test_a6_flac_conserva_la_precision_de_la_decodificacion_a_pcm24(self):
+        fx = self.sistema(motores.FFmpeg)
+        for ext in ("m4a", "mov", "mp4", "webm"):
+            with self.subTest(origen=ext):
+                fuente, salida = self.base / f"tono.{ext}", self.base / f"{ext}.flac"
+                _ejecutar(*_fuente_ffmpeg("ffmpeg", fuente))
+                self.assertEqual(self.convertir(fx, fuente, salida), [ext, "flac"])
+                # La profundidad del contenedor no mide la del audio decodificado.
+                # Usar los flotantes antes de redondear a PCM y la primera pista.
+                flotantes = _ejecutar("ffmpeg", "-nostdin", "-v", "error", "-i", str(fuente),
+                                       "-map", "0:a:0", "-f", "f32le", "pipe:1")
+                pcm = _pcm(salida, 24)
+                self.assertTrue(pcm == _pcm(fuente, 24), "difiere del PCM24 directo")
+                self.assertLessEqual(_error_pcm24(flotantes, pcm), 1)
+
+                # El control degradado conserva los mismos 16 bits superiores y
+                # anuncia FLAC24, pero pierde los ocho bits bajos de cada muestra.
+                degradado = self.base / f"degradado-{ext}.flac"
+                truncado = bytearray(pcm)
+                truncado[::3] = bytes(len(pcm) // 3)
+                _ejecutar("ffmpeg", "-nostdin", "-v", "error", "-f", "s24le", "-ar", "48000",
+                          "-ac", "2", "-i", "pipe:0", "-c:a", "flac", str(degradado), datos=truncado)
+                for ruta in (salida, degradado):
+                    pista, = verificador.sondear_en_proceso(str(ruta))["pistas"]
+                    self.assertEqual((pista["profundidad_bits"], pista["canales"],
+                                      pista["sample_rate"]), (24, 2, 48000))
+                control = _pcm(degradado, 24)
+                self.assertTrue(control == truncado, "el control no conservó el PCM truncado")
+                self.assertGreater(_error_pcm24(flotantes, control), 1)
+
     def test_cinco_contenedores_multipista_a_wav_y_flac(self):
         fx = self.sistema(motores.FFmpeg)
         for ext in motores.FFmpeg._VIDEO:
