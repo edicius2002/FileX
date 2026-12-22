@@ -830,6 +830,75 @@ class Registro:
 # ==========================================================================
 # MODO TRABAJADOR — este mismo fichero, bajo el interprete del venv
 # ==========================================================================
+def _leer_columnas(textos, cajas):
+    """Lee dos columnas de izquierda a derecha si hay dos márgenes estables.
+
+    Recibe un cuadrilátero por línea. Ante una geometría ambigua conserva el
+    orden del motor, incluidas las filas de tablas. Nunca descarta una línea.
+    """
+    import math
+    from statistics import median
+
+    original = "\n".join(textos)
+    if len(textos) < 6 or cajas is None or len(cajas) != len(textos):
+        return original
+
+    lineas = []
+    alturas = []
+    for indice, caja in enumerate(cajas):
+        try:
+            if len(caja) != 4:
+                return original
+            xs, ys = zip(*[(float(x), float(y)) for x, y in caja])
+        except (TypeError, ValueError, OverflowError):
+            return original
+        if not all(math.isfinite(v) for v in (*xs, *ys)):
+            return original
+        if max(xs) <= min(xs) or max(ys) <= min(ys):
+            return original
+        alturas.append(max(ys) - min(ys))
+        lineas.append(((min(ys) + max(ys)) / 2, indice, min(xs), max(xs)))
+
+    # Los cuartiles de los inicios de línea toleran sangrías y un título
+    # centrado. Usar unidades de altura evita depender de los ppp.
+    alto = median(alturas)
+    inicios = sorted(l[2] for l in lineas)
+    cuarto = len(lineas) // 4
+    izq, der = inicios[cuarto], inicios[-cuarto - 1]
+    if der - izq < 4 * alto:
+        return original
+    izquierda, derecha, anchas = [], [], []
+    for linea in lineas:
+        _, _, x, fin = linea
+        if abs(x - der) <= alto:
+            derecha.append(linea)
+        elif abs(x - izq) <= alto and fin < der:
+            izquierda.append(linea)
+        else:
+            anchas.append(linea)
+
+    for columna in (izquierda, derecha):
+        if len(columna) < 3:
+            return original
+        # Las celdas breves o predominantemente numéricas suelen ser
+        # claves e importes que deben seguir asociados por fila.
+        if sum(len(textos[i].split()) >= 2 and any(c.isalpha() for c in textos[i])
+               for _, i, _, _ in columna) <= len(columna) / 2:
+            return original
+        columna.sort()
+    if max(izquierda[0][0], derecha[0][0]) >= min(izquierda[-1][0], derecha[-1][0]):
+        return original
+    if max(l[3] for l in izquierda) >= min(l[2] for l in derecha):
+        return original
+    arriba = min(izquierda[0][0], derecha[0][0])
+    abajo = max(izquierda[-1][0], derecha[-1][0])
+    if any(arriba <= l[0] <= abajo for l in anchas):
+        return original
+    cabecera = sorted(l for l in anchas if l[0] < arriba)
+    pie = sorted(l for l in anchas if l[0] > abajo)
+    return "\n".join(textos[i] for _, i, _, _ in cabecera + izquierda + derecha + pie)
+
+
 def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cover
     """Carga el motor, dice `listo` y atiende ordenes por lineas de JSON.
 
@@ -892,7 +961,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
 
         def leer(ruta):
             r = lector(ruta)
-            return "\n".join(r.txts) if r and r.txts else ""
+            return _leer_columnas(r.txts, getattr(r, "boxes", None)) if r and r.txts else ""
 
     elif motor == "tesseract":
         import shutil
@@ -948,7 +1017,8 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
                     version=easyocr.__version__)
 
         def leer(ruta):
-            return "\n".join(lector.readtext(ruta, detail=0, paragraph=False))
+            lineas = lector.readtext(ruta, detail=1, paragraph=False)
+            return _leer_columnas([l[1] for l in lineas], [l[0] for l in lineas])
 
     elif motor == "paddleocr":
         from pathlib import Path
@@ -998,7 +1068,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
             out = []
             for p in lector.predict(ruta):
                 d = p if isinstance(p, dict) else getattr(p, "json", {}).get("res", {})
-                out.extend(d.get("rec_texts", []))
+                out.append(_leer_columnas(d.get("rec_texts", []), d.get("rec_polys")))
             return "\n".join(out)
 
     else:
