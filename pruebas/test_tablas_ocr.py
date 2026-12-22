@@ -7,9 +7,25 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from scripts import evaluar_tablas_ocr as tablas
+from scripts.ensayar_filas_ocr import ordenar
 
 
 class TablasOCR(TestCase):
+    def test_filas_inclinadas_con_repeticiones_y_orden_de_entrada_por_columna(self):
+        textos, cajas = [], []
+        for columna in range(9):
+            for fila in range(3):
+                x = columna * 110
+                y = fila * 15 + columna * 2
+                cajas.append([(x, y), (x + 35, y), (x + 35, y + 10), (x, y + 10)])
+                textos.append(str(fila) if columna else "Fila " + str(fila))
+        esperado = [dato for i in range(3) for dato in ["Fila " + str(i)] + [str(i)] * 8]
+        self.assertEqual(ordenar(textos, cajas).splitlines(), esperado)
+
+    def test_sin_geometria_completa_conserva_las_lineas(self):
+        for cajas in (None, [], [[(0, 0)] * 4]):
+            self.assertEqual(ordenar(["A", "B"], cajas), "A\nB")
+
     def test_subtotales_por_decada_y_tamano_de_referencias(self):
         poblacion = list(tablas.referencia(11).values())
         densidad = list(tablas.referencia(12).values())

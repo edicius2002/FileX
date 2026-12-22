@@ -567,6 +567,28 @@ fragmentos de un solo libro en inglés, transcritos sin segunda anotación
 independiente. Quedan pendientes inventarios reales en castellano, códigos
 alfanuméricos, importes y fechas. Este ensayo no certifica esos usos.
 
+### Ensayo de orden por filas
+
+Al ver los errores de orden se probó una variante para tablas conocidas.
+El [ensayo](scripts/ensayar_filas_ocr.py) estima la inclinación a partir
+de pares de cajas y agrupa sus centros por altura. Dentro de cada fila
+ordena de izquierda a derecha. Ambos resultados usan una única lectura de
+RapidOCR en CPU por bloque. Se comprobó que mantienen las mismas líneas,
+incluidas las repeticiones, y que el orden habitual reproduce las métricas
+de la primera medición sobre las mismas imágenes.
+
+| Bloque | Cantidades presentes | En orden habitual → por filas | Filas exactas habituales → por filas |
+|---|---:|---:|---:|
+| Población | 140/144 | 56 → 140 | 2 → 9 de 12 |
+| Densidad | 22/24 | 22 → 22 | 10 → 10 de 12 |
+
+Se reutilizaron los dos bloques tras observar sus errores. El resultado
+es exploratorio y no cambia el TXT de producción. La variante presupone
+filas horizontales con poca inclinación. Falta contrastarla en tablas
+reservadas de otros documentos, comprobar importes, celdas vacías y
+renglones partidos, y detectar cuándo conviene conservar la lectura por
+columnas en prosa.
+
 ### Repetir el ensayo de tablas
 
 La descarga opcional es de 2,77 MB. El ensayo admite una copia local del
@@ -583,6 +605,8 @@ $env:OMP_THREAD_LIMIT = "4"
 & $py -X utf8 scripts/evaluar_tablas_ocr.py $pdf
 if ($LASTEXITCODE) { throw "Ensayo de tablas incompleto" }
 & $py -X utf8 -m unittest pruebas.test_tablas_ocr
+$informe = Join-Path $env:TEMP ("filas-" + [guid]::NewGuid().ToString() + ".json")
+& $py -X utf8 -m scripts.ensayar_filas_ocr $pdf $informe --gs .\.venv-motores\Library\bin\gswin64c.exe
 ```
 
 ## Equipo y límites
