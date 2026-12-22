@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from filex import motores, perfiles
+from filex import invocacion, motores, perfiles
 from filex.certificacion import _fuente_ffmpeg, _Muestras
 from filex.confinamiento import _EntradaConfinada
 from filex.grafo import NOMINAL, REAL, Arista, Grafo
@@ -330,3 +330,60 @@ class DocumentosEnDocker(unittest.TestCase):
                     destino = txt
                 texto = " ".join(destino.read_text(encoding="utf-8").split())
                 self.assertIn("Texto de prueba para la conversion de documentos.", texto)
+
+
+@unittest.skipUnless(shutil.which("docker"), "falta Docker")
+class TextoDeCalibre(unittest.TestCase):
+    """La relectura con Calibre es un control externo al contrato de FileX."""
+
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, FILEX_CACHE_DIR=str(self.base / "cache")))
+        self.fx = FileX(raices_lectura=[str(self.base)])
+        self.motor = self.fx.motores.get("doc_calibre")
+        if not self.motor or not self.motor.disponible:
+            self.skipTest("falta Calibre en Docker")
+
+    def convertir_directa(self, entrada, salida):
+        par = (entrada.suffix[1:], salida.suffix[1:])
+        self.fx.grafo = Grafo([a for a in self.motor.aristas if (a.origen, a.destino) == par])
+        c = self.fx.convertir(str(entrada), str(salida), timeout=90)
+        self.assertTrue(c.ok, c.motivo)
+        self.assertEqual(c.camino.formatos, list(par))
+        return salida
+
+    def releer(self, libro):
+        # El lector admite MOBI y AZW3 a TXT fuera del catálogo del producto.
+        # Mantener el montaje de entrada de solo lectura y la red desactivada.
+        with tempfile.TemporaryDirectory() as carpeta:
+            cmd = ["ebook-convert", f"/ent/{libro.name}", "/trabajo/lectura.txt"]
+            argv = self.motor._argv_docker(str(libro), carpeta, libro.name, cmd, tope=75)
+            r = invocacion.ejecutar(argv, cwd=carpeta, timeout=90)
+            if r.agotado:
+                self.motor.parar()
+            self.assertTrue(r.ok, r.motivo)
+            texto = (Path(carpeta) / "lectura.txt").read_text(encoding="utf-8-sig")
+            return " ".join(texto.split())
+
+    def test_cinco_pares_con_cifra_original_y_alterada(self):
+        referencia = "Café de Piura con 12345 unidades. Té de Cusco con 23014 unidades."
+        for variante, esperado in (("original", referencia),
+                                   ("alterada", referencia.replace("12345", "12346"))):
+            carpeta = self.base / variante
+            carpeta.mkdir()
+            fuente = carpeta / "fuente.html"
+            fuente.write_text('<!doctype html><html><head><meta charset="utf-8">'
+                              f'<title>Inventario</title></head><body><p>{esperado}</p></body></html>',
+                              encoding="utf-8")
+            epub = self.convertir_directa(fuente, carpeta / "fuente.epub")
+            # Reutilizar los dos primeros libros como fuentes de las otras tres aristas.
+            libros = {"epub": epub}
+            for origen, destino in (("epub", "azw3"), ("epub", "mobi"),
+                                    ("azw3", "epub"), ("mobi", "epub"), ("mobi", "azw3")):
+                with self.subTest(variante=variante, origen=origen, destino=destino):
+                    salida = carpeta / f"desde-{origen}.{destino}"
+                    self.convertir_directa(libros[origen], salida)
+                    libros.setdefault(destino, salida)
+                    texto = self.releer(salida)
+                    self.assertIn(esperado, texto)
+                    self.assertEqual(referencia in texto, variante == "original")
