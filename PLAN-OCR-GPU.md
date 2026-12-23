@@ -671,6 +671,70 @@ if ($LASTEXITCODE) { throw "Ensayo R7 incompleto" }
 & $py -X utf8 -m unittest pruebas.test_ocr_r7 pruebas.test_tablas_ocr
 ```
 
+## Ronda 8 · Inventario escaneado y orden de prosa
+
+El 23/12/2026 se tomó la primera página del
+[inventario de julio de 2018 de la Dirección General de Ganadería de República Dominicana](https://ganaderia.portales-dev.ogtic.gob.do/wp-content/uploads/2026/05/Inventario-en-Almacn-Julio-2018.pdf#page=1).
+Es un escaneo de CamScanner. Se reservaron las 13 primeras filas, por encima
+del sello y la firma. Para prosa en inglés se eligieron dos recortes de las
+páginas 1 y 9 del [capítulo IV del censo de 1909](https://www2.census.gov/library/publications/1909/decennial/century-populaton-growth-part05.pdf).
+El PDF ya se usó para las tablas de la ronda 6 en otra página.
+
+El [ensayo R8](scripts/evaluar_r8_ocr.py) comprueba los SHA-256 de los PDF
+y ejecuta RapidOCR una vez por recorte en CPU. Se usan las mismas cajas en
+ambos órdenes, sin ajustar reglas. Las divisiones de la cuadrícula y las
+cifras se tomaron por inspección visual. Las 13 multiplicaciones de cantidad
+por precio coinciden con sus totales al comprobarlas con decimales.
+
+| Recorte | Posiciones ocupadas | En orden habitual | En orden por filas | Partidas | Ausentes |
+|---|---:|---:|---:|---:|---:|
+| Ganadería a 400 ppp | 117 | 117 | 117 | 0 | 0 |
+| Prosa a dos columnas, p. 1 a 300 ppp | 16 | 16 | 9 | 0 | 0 |
+| Prosa a una columna, p. 9 a 300 ppp | 13 | 13 | 13 | 0 | 0 |
+
+La tabla mide la subsecuencia común más larga de **posiciones**, incluso si
+el texto tiene errores. Se espera el orden por filas para el inventario y
+por columnas para la prosa. El centro de cada caja se asigna a una posición
+solo al puntuar. Dos o más centros en la misma posición ocupada cuentan como
+una celda partida, aunque también podrían indicar una duplicación.
+Los [controles](pruebas/test_ocr_r8.py) simulan una partición, un hueco
+ocupado, una omisión y una caja fuera de la cuadrícula.
+
+En ambos órdenes se leyeron literalmente y en secuencia los 13 códigos
+institucionales, 26 importes (precios y totales), 26 fechas, 13 cantidades
+y 13 existencias. Se exigió una única caja por valor, incluidos signos y
+separadores. La columna de códigos de Bienes Nacionales tenía 13 huecos y
+ninguno recibió caja. El TXT sigue sin señalar los huecos. De las
+descripciones, las unidades y la prosa solo se evaluó la posición.
+
+Se conserva el orden habitual en producción. En esta muestra, ordenar por
+filas intercaló las dos columnas de prosa y no mejoró la tabla. Quedan por
+medir huecos intercalados en una misma columna, celdas de varias líneas y
+particiones reales en otros escaneos.
+
+### Repetir la medición R8
+
+Se usaron RapidOCR 3.9.2, PP-OCRv6 small + R6, ONNX Runtime 1.29.0 con
+`CPUExecutionProvider`, Ghostscript 10.08.0 y Pillow 13.0.0. El JSON incluye
+versiones, huellas, recortes y recuentos, sin texto de las lecturas.
+
+```powershell
+$dir = ".filex-cache/r8-ocr"
+New-Item -ItemType Directory -Path $dir -Force | Out-Null
+$ganaderia = "https://ganaderia.portales-dev.ogtic.gob.do/wp-content/uploads/2026/05/Inventario-en-Almacn-Julio-2018.pdf"
+$censo = ".filex-cache/r6-ocr/censo.pdf"
+if (!(Test-Path "$dir/ganaderia.pdf")) { Invoke-WebRequest -UseBasicParsing $ganaderia -OutFile "$dir/ganaderia.pdf" }
+if (!(Test-Path $censo)) {
+    $censo = "$dir/censo.pdf"
+    if (!(Test-Path $censo)) { Invoke-WebRequest -UseBasicParsing "https://www2.census.gov/library/publications/1909/decennial/century-populaton-growth-part05.pdf" -OutFile $censo }
+}
+$py = ".\.venv-ocr\Scripts\python.exe"
+$env:OMP_THREAD_LIMIT = "4"
+& $py -X utf8 -m scripts.evaluar_r8_ocr "$dir/ganaderia.pdf" $censo "$dir/informe.json" --gs .\.venv-motores\Library\bin\gswin64c.exe
+if ($LASTEXITCODE) { throw "Ensayo R8 incompleto" }
+& $py -X utf8 -m unittest pruebas.test_ocr_r8 pruebas.test_ocr_r7 pruebas.test_tablas_ocr
+```
+
 ## Equipo y límites
 
 **MEDIDO** en esta HP OMEN 16-am0xxx con Windows 11 Home x64 10.0.26300 y Python 3.11.18.
