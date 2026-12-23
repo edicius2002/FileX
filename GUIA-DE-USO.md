@@ -264,6 +264,14 @@ controlador. Si la sonda falla por memoria o al iniciar el controlador, se
 selecciona la alternativa de CPU y se puede reintentar NVENC en el próximo
 trabajo. La reserva de memoria de la GPU también puede activar la vía de CPU.
 
+Con AV1 y NVENC, FileX usa 4:2:0 tanto en la prueba inicial como en la
+conversión. Admite 8 y 10 bits. En material 4:4:4 se reduce la resolución
+de color. La lista de codificadores de FFmpeg no garantiza que el controlador
+permita abrirlos. Para comprobar tu equipo desde el repositorio ejecuta
+`python -m scripts.medir_nvenc informe.json`. El informe de las cuatro
+muestras indica qué codificador se usó, el formato de píxel y los cuadros
+decodificados. Un resultado correcto puede corresponder a la CPU.
+
 El planificador da prioridad a conservar el texto y evitar pérdidas antes de
 comparar tiempos. Penaliza los pasos por WAV de 16 bits o FLAC cuando pueden
 redondear muestras y los PDF intermedios que al renderizar una imagen pueden
