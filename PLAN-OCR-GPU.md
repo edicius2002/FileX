@@ -735,6 +735,66 @@ if ($LASTEXITCODE) { throw "Ensayo R8 incompleto" }
 & $py -X utf8 -m unittest pruebas.test_ocr_r8 pruebas.test_ocr_r7 pruebas.test_tablas_ocr
 ```
 
+## Ronda 9 · Cifras partidas, etiquetas multilínea y huecos entre códigos
+
+El 23/12/2026 se ampliaron los controles con tres recortes sin solapamiento
+con las tablas anteriores. Se usaron los dos PDF de R8. El
+[ensayo R9](scripts/evaluar_r9_ocr.py) vuelve a comprobar sus huellas y usa
+las mismas cajas en ambos órdenes. La referencia se transcribió visualmente.
+La selección fue exploratoria, incluida la búsqueda de particiones reales.
+
+| Recorte | Posiciones esperadas | En orden habitual | Por filas | Con varias cajas | Sin caja |
+|---|---:|---:|---:|---:|---:|
+| Ganadería, p. 3 a 400 ppp | 133 | 133 | 133 | 0 | 0 |
+| Censo, tabla 11, sur, p. 7 a 300 ppp | 37 | 37 | 37 | 1 | 0 |
+| Censo, tabla 8, p. 4 a 300 ppp | 84 | 73 | 73 | 14 | 11 |
+| Prosa a dos columnas de R8, p. 1 a 300 ppp | 16 | 16 | 9 | 0 | 0 |
+
+El orden se mide con la subsecuencia común más larga de posiciones de R8.
+Los rótulos de Maryland y Virginia ocupan dos líneas cada uno. Cada línea
+tiene su propia posición antes de las cifras, sin añadir huecos ficticios.
+Las cifras se comparan literalmente, incluidos separadores y ceros iniciales.
+Se exige una sola caja para acreditar un acierto.
+
+- **Inventario.** En las 14 primeras filas, ambos órdenes conservaron las
+  28 fechas, los 21 códigos, las 14 cantidades y las 14 existencias. De
+  28 importes acertaron 26. En dos, una coma se leyó como punto. Se respetó
+  el total impreso de la fila 10 (`26,599.98`) en la referencia aunque
+  4 × 6.650,00 da 26.600,00. Ninguno de los siete huecos de Bienes Nacionales
+  recibió caja, incluidos los dos entre los códigos de las filas 8 y 11.
+- **Población.** Se acertaron 25 de las 28 cifras de 1790 a 1820. Aunque
+  las 37 posiciones aparecen en orden, hay 38 cajas. Un centro adicional
+  cayó en una posición numérica. La coincidencia de la subsecuencia no
+  garantiza una lectura limpia.
+- **Superficie.** Se midió el orden de siete columnas y la exactitud de
+  los años y totales. Faltaron 11 años y el restante se leyó mal. Ninguno
+  de los 12 totales fue exacto en una sola caja. Nueve tenían varias cajas.
+  Solo uno se recuperó al concatenar los textos en el orden de lectura
+  (`820,` y `377` en la fila de 1800). Esta comprobación usa la cuadrícula
+  de referencia y no modifica la salida. Varias cajas también pueden
+  indicar ruido o duplicaciones, como comprueban los
+  [controles sin motor](pruebas/test_ocr_r9.py).
+
+El control de prosa vuelve a perder siete posiciones por filas. Se mantiene
+el orden habitual. El TXT sigue sin identificar huecos ni reconstruir celdas.
+
+### Repetir la medición R9
+
+Se usaron las versiones de R8 y el proveedor de CPU. Con los PDF descargados
+según la sección anterior, ejecuta lo siguiente en PowerShell desde la raíz del clon.
+
+```powershell
+$dir = ".filex-cache/r9-ocr"
+New-Item -ItemType Directory -Path $dir -Force | Out-Null
+$censo = ".filex-cache/r6-ocr/censo.pdf"
+if (!(Test-Path $censo)) { $censo = ".filex-cache/r8-ocr/censo.pdf" }
+$py = ".\.venv-ocr\Scripts\python.exe"
+$env:OMP_THREAD_LIMIT = "4"
+& $py -X utf8 -m scripts.evaluar_r9_ocr .filex-cache/r8-ocr/ganaderia.pdf $censo "$dir/informe.json" --gs .\.venv-motores\Library\bin\gswin64c.exe
+if ($LASTEXITCODE) { throw "Ensayo R9 incompleto" }
+& $py -X utf8 -m unittest pruebas.test_ocr_r9 pruebas.test_ocr_r8 pruebas.test_ocr_r7 pruebas.test_tablas_ocr
+```
+
 ## Equipo y límites
 
 **MEDIDO** en esta HP OMEN 16-am0xxx con Windows 11 Home x64 10.0.26300 y Python 3.11.18.

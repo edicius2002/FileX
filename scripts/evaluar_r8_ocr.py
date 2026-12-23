@@ -52,7 +52,7 @@ MUESTRAS = {
 }
 
 
-def evaluar(filas, plano, textos, cajas, orden, prosa=False):
+def evaluar(filas, plano, textos, cajas, orden, prosa=False, *, fragmentos=False):
     """Asigna centros a la rejilla solo al puntuar, sin modificar el orden."""
     paso = (plano.centro_final - plano.centro_inicial) / (len(filas) - 1)
     celdas = defaultdict(list)
@@ -76,6 +76,10 @@ def evaluar(filas, plano, textos, cajas, orden, prosa=False):
         exactas = [p for p in recorrido if p in esperadas and celdas[p] == [ref[p]]]
         medidas[campo] = dict(ref=len(esperadas), exactas=len(exactas),
                               en_orden=en_orden(esperadas, exactas))
+        if fragmentos:
+            partidas = [p for p in esperadas if len(celdas[p]) > 1]
+            medidas[campo].update(partidas=len(partidas), recuperables=sum(
+                "".join(celdas[p]) == ref[p] for p in partidas))
     return dict(posiciones=len(ocupadas), en_orden=en_orden(ocupadas, recorrido),
                 orden_exacto=ocupadas == recorrido, campos=medidas,
                 partidas=sum(len(celdas[p]) > 1 for p in ocupadas),
@@ -84,8 +88,8 @@ def evaluar(filas, plano, textos, cajas, orden, prosa=False):
                 cajas_fuera=sum(p not in ref for p in recorrido))
 
 
-def preparar(pdf, doc, gs, base):
-    origen, pagina, ppp, zona, filas, plano = MUESTRAS[doc]
+def preparar(pdf, doc, gs, base, muestras=MUESTRAS):
+    origen, pagina, ppp, zona, filas, plano = muestras[doc]
     datos = pdf.read_bytes()
     if sha256(datos).hexdigest() != origen:
         raise ValueError(f"PDF distinto de la reserva para {doc}")
@@ -103,7 +107,7 @@ def preparar(pdf, doc, gs, base):
                 referencia_sha256=huella([filas, vars(plano)]))
 
 
-def comparar(base):
+def comparar(base, muestras=MUESTRAS, prosa=("dos", "una"), *, fragmentos=False):
     habitual = sidecar._leer_columnas
     lecturas = []
 
@@ -111,44 +115,45 @@ def comparar(base):
         lecturas.append((textos, cajas))
         return habitual(textos, cajas)
 
-    ordenes = [dict(orden="ocr", ruta=str(base / (doc + ".png"))) for doc in MUESTRAS]
+    ordenes = [dict(orden="ocr", ruta=str(base / (doc + ".png"))) for doc in muestras]
     entrada = io.StringIO("\n".join(map(json.dumps, ordenes)))
     salida = io.StringIO()
     with patch.object(sidecar, "_leer_columnas", capturar), patch.object(sys, "stdin", entrada), \
             redirect_stdout(salida):
         sidecar._trabajador("rapidocr", "cpu")
     meta, *respuestas = map(json.loads, salida.getvalue().splitlines())
-    if (meta["proveedor"] != "CPUExecutionProvider" or len(lecturas) != len(MUESTRAS)
-            or len(respuestas) != len(MUESTRAS) or not all(r["ok"] for r in respuestas)):
+    if (meta["proveedor"] != "CPUExecutionProvider" or len(lecturas) != len(muestras)
+            or len(respuestas) != len(muestras) or not all(r["ok"] for r in respuestas)):
         raise RuntimeError("Faltan lecturas válidas de RapidOCR en CPU")
     resultados = {}
-    for doc, (textos, cajas) in zip(MUESTRAS, lecturas, strict=True):
-        *_, filas, plano = MUESTRAS[doc]
+    for doc, (textos, cajas) in zip(muestras, lecturas, strict=True):
+        *_, filas, plano = muestras[doc]
         resultado = dict(cajas=len(textos))
         for nombre, funcion in [("habitual", habitual), ("por_filas", ordenar)]:
             orden = indices(funcion, textos, cajas)
-            resultado[nombre] = evaluar(filas, plano, textos, cajas, orden, doc != "ganaderia")
+            resultado[nombre] = evaluar(filas, plano, textos, cajas, orden, doc in prosa,
+                                         fragmentos=fragmentos)
         resultados[doc] = resultado
     return dict(modelo=meta["modelo"], proveedor=meta["proveedor"], ort=meta["version"],
                 rapidocr=version("rapidocr"), resultados=resultados)
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+def ejecutar(descripcion, muestras, *, fragmentos=False):
+    p = argparse.ArgumentParser(description=descripcion)
     p.add_argument("ganaderia", type=Path)
     p.add_argument("censo", type=Path)
     p.add_argument("informe", type=Path)
     p.add_argument("--gs", default="gs")
     args = p.parse_args()
-    with tempfile.TemporaryDirectory(prefix="filex-r8-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="filex-ocr-") as tmp:
         base = Path(tmp)
-        reserva = {doc: preparar(args.ganaderia if doc == "ganaderia" else args.censo,
-                                 doc, args.gs, base) for doc in MUESTRAS}
-        datos = comparar(base)
+        reserva = {doc: preparar(args.ganaderia if muestra[0] == GANADERIA else args.censo,
+                                 doc, args.gs, base, muestras) for doc, muestra in muestras.items()}
+        datos = comparar(base, muestras, fragmentos=fragmentos)
         datos.update(reserva=reserva, pillow=version("pillow"), ghostscript=subprocess.check_output(
             [args.gs, "--version"], timeout=15, text=True).strip())
     args.informe.write_text(json.dumps(datos, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main()
+    ejecutar(__doc__, MUESTRAS)
