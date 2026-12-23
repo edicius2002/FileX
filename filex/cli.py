@@ -160,7 +160,9 @@ def _ocr(fx: FileX, args) -> int:
 
 
 def _plan(fx: FileX, args) -> int:
-    if args.fotograma is None:
+    if args.pagina is not None:
+        dec = fx.planificar(args.entrada, args.salida, {"pagina": args.pagina})
+    elif args.fotograma is None:
         dec = fx.planificar(args.entrada, args.salida)
     else:
         dec = fx.planificar(args.entrada, args.salida, {"fotograma": args.fotograma})
@@ -202,12 +204,15 @@ def _convertir(fx: FileX, args) -> int:
                   f"{type(pedido).__name__}", file=sys.stderr)
             return 2
 
-    if args.fotograma is not None:
+    for clave in ("fotograma", "pagina"):
+        valor = getattr(args, clave)
+        if valor is None:
+            continue
         pedido = pedido or {}
-        if "fotograma" in pedido:
-            print("indica fotograma una sola vez, en --fotograma o --params", file=sys.stderr)
+        if clave in pedido:
+            print(f"indica {clave} una sola vez, en --{clave} o --params", file=sys.stderr)
             return 2
-        pedido["fotograma"] = args.fotograma
+        pedido[clave] = valor
     conv = fx.convertir(args.entrada, args.salida, pedido, timeout=args.timeout)
 
     if args.json:
@@ -321,8 +326,11 @@ def construir_parser() -> argparse.ArgumentParser:
     pl.add_argument("entrada")
     pl.add_argument("salida")
     for comando in (pl, c):
-        comando.add_argument("--fotograma", type=int, metavar="N",
-                             help="extraer un cuadro de vídeo o GIF a PNG, JPG o BMP, desde 1")
+        seleccion = comando.add_mutually_exclusive_group()
+        seleccion.add_argument("--fotograma", type=int, metavar="N",
+                               help="extraer un cuadro de vídeo o GIF a PNG, JPG o BMP, desde 1")
+        seleccion.add_argument("--pagina", type=int, metavar="N",
+                               help="elegir la página al rasterizar un PDF con Ghostscript, desde 1")
     pl.set_defaults(func=_plan)
     return p
 

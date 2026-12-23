@@ -646,7 +646,8 @@ class Servicio:
         # microsegundos, y es lo que hace que el modelo sepa desde el primer
         # turno que el camino rasteriza — en vez de descubrirlo al recoger.
         dec = (self.fx.planificar(entrada, salida, parametros)
-               if parametros and "fotograma" in parametros else self.fx.planificar(entrada, salida))
+               if parametros and ("fotograma" in parametros or "pagina" in parametros)
+               else self.fx.planificar(entrada, salida))
         if not dec.hay or (dec.camino is not None and dec.camino.saltos == 0):
             # **Falla AQUÍ, no dentro del trabajo.** Que no haya camino se sabe
             # en microsegundos y sin tocar el disco: devolver un `job_id` para

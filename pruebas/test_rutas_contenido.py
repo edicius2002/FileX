@@ -1,4 +1,6 @@
 """Contrastes de contenido. El catálogo sin sondas selecciona la ruta, no el oráculo."""
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import math
 import os
 from pathlib import Path
@@ -9,13 +11,30 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from filex import motores, verificador
+from filex import cli, motores, verificador
 from filex.certificacion import _fuente_ffmpeg
 from filex.grafo import Arista, Grafo, REAL
 from filex.nucleo import FileX
+from filex.servicio import COMPLETADO, Servicio, Trabajos
 
 
 class Intermedios(unittest.TestCase):
+    def test_pagina_de_presentacion_necesita_pdf_aunque_png_directo_sea_mas_barato(self):
+        with patch("filex.nucleo._motores.sondear_todos", return_value=[]):
+            fx = FileX()
+        for origen in ("pptx", "odp"):
+            fx.grafo = Grafo([Arista(origen, "png", "doc_libreoffice"),
+                              Arista(origen, "pdf", "doc_libreoffice", coste=20),
+                              *motores.Ghostscript()._aristas()])
+            entrada = "original." + origen
+            self.assertEqual(fx.planificar(entrada, "a.png").camino.formatos, [origen, "png"])
+            p = fx.planificar(entrada, "a.png", {"pagina": 2})
+            self.assertEqual(p.camino.formatos, [origen, "pdf", "png"])
+            for valor in (0, -1, 2**31, True, 1.5, "1", None):
+                self.assertFalse(fx.planificar(entrada, "a.png", {"pagina": valor}).hay)
+            self.assertFalse(fx.planificar(entrada, "a.png", {"pagina": 1, "fotograma": 2}).hay)
+            self.assertFalse(fx.planificar(entrada, "a.pdf", {"pagina": 1}).hay)
+
     def test_evitar_cuantizar_o_aplanar_antes_del_destino_final(self):
         g = Grafo(motores.FFmpeg()._aristas() + motores.ImageMagick()._aristas()
                   + motores.Ghostscript()._aristas())
@@ -269,6 +288,23 @@ class Imagen(_Contenido):
                     salida = raster
                 self._comprobar_bandas(salida, ancho, alto)
 
+    def test_png_por_centimetro_respeta_dpi_al_escribir_pdf(self):
+        fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
+        fuente = self.base / "centimetros.png"
+        _ejecutar("magick", "-size", "300x150", "xc:red", "-units", "PixelsPerCentimeter",
+                  "-density", "40", str(fuente))
+        self.assertEqual(_ejecutar("magick", "identify", "-format", "%U", str(fuente)),
+                         b"PixelsPerCentimeter")
+        pdf = self.base / "pulgadas.pdf"
+        vuelta = self.base / "vuelta.png"
+        for pedido, esperado in (({}, b"300 150"), ({"dpi": 75}, b"600 300")):
+            c = fx.convertir(str(fuente), str(pdf), pedido)
+            self.assertTrue(c.ok, c.motivo)
+            _ejecutar(fx.motores["ghostscript"].binario, "-q", "-dBATCH", "-dNOPAUSE",
+                      "-dSAFER", "-sDEVICE=png16m", "-r150", f"-sOutputFile={vuelta}", str(pdf))
+            self.assertEqual(_ejecutar("magick", "identify", "-format", "%w %h", str(vuelta)),
+                             esperado)
+
     def test_pdf_via_png_conserva_posiciones_y_colores(self):
         fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
         fx.grafo = Grafo([a for a in fx.grafo.aristas if a.origen != "pdf" or a.destino == "png"])
@@ -309,6 +345,30 @@ class Imagen(_Contenido):
                            for color in ("1 0 0", "0 1 0", "0 0 1")))
         return fuente
 
+    def test_pagina_en_cli_y_servicio(self):
+        fx = self.sistema(motores.Ghostscript)
+        entrada = str(self._pdf_tres_paginas(fx))
+        salida = self.base / "cli.png"
+        args = [entrada, str(salida), "--pagina", "2"]
+        with patch("filex.cli.FileX", return_value=fx), redirect_stdout(io.StringIO()), \
+                redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(cli.main(["plan", *args]), 0)
+            self.assertEqual(cli.main(["convertir", *args, "--params", '{"pagina": 1}']), 2)
+            self.assertIn("una sola vez", err.getvalue())
+            self.assertFalse(salida.exists())
+            self.assertEqual(cli.main(["convertir", *args]), 0)
+        servicio = Servicio(fx, Trabajos(str(self.base / "trabajos")))
+        otra = self.base / "servicio.png"
+        self.assertNotIn("job_id", servicio.convert(entrada, str(otra), parametros={"pagina": 0}))
+        r = servicio.convert(entrada, str(otra), parametros={"pagina": 2})
+        self.assertEqual(r["camino"], ["pdf", "png"])
+        trabajo = servicio.trabajos.get(r["job_id"])
+        trabajo.hilo.join(30)
+        self.assertEqual(trabajo.estado, COMPLETADO)
+        self.assertTrue(salida.read_bytes() == otra.read_bytes())
+        rgb = _ejecutar("magick", str(otra), "-depth", "8", "rgb:-")
+        self.assertTrue(rgb == bytes.fromhex("00ff00") * (300 * 150))
+
     def test_pdf_a_bmp_seleccion_y_aviso(self):
         fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
         fuente = self._pdf_tres_paginas(fx)
@@ -323,6 +383,27 @@ class Imagen(_Contenido):
                                      for h in c.saltos[0].hallazgos), pagina == 0)
                 rgb = _ejecutar("magick", str(salida), "-depth", "8", "rgb:-")
                 self.assertTrue(rgb == bytes.fromhex(color) * (300 * 150))
+
+    def test_pdf_no_concatena_imagenes_y_advierte_al_elegir_la_primera(self):
+        fx = self.sistema(motores.Ghostscript)
+        fuente = self._pdf_tres_paginas(fx)
+        for ext in ("jpg", "png"):
+            with self.subTest(ext=ext):
+                salida = self.base / ("pagina." + ext)
+                paginas = []
+                for n in (1, 2, 3):
+                    c = fx.convertir(str(fuente), str(salida), {"pagina": n})
+                    self.assertEqual(c.veredicto, "ok", c.motivo)
+                    paginas.append(salida.read_bytes())
+                self.assertEqual(len(set(paginas)), 3)
+                c = fx.convertir(str(fuente), str(salida))
+                self.assertTrue(c.ok, c.motivo)
+                self.assertTrue(salida.read_bytes() == paginas[0], "salida distinta de la primera página")
+                self.assertEqual(c.veredicto, "aviso")
+                self.assertTrue(any(h["regla"] == "P1" for h in c.saltos[0].hallazgos))
+                invalida = fx.convertir(str(fuente), str(salida), {"pagina": 4})
+                self.assertFalse(invalida.ok)
+                self.assertTrue(salida.read_bytes() == paginas[0])
 
     def test_pagina_invalida_no_publica(self):
         fx = self.sistema(motores.ImageMagick, motores.Ghostscript)
@@ -377,6 +458,28 @@ class Documentos(_Contenido):
                  if "ARROZ937" in linea or "PAPA672" in linea]
         self.assertEqual(filas, [["ARROZ937", "12345"], ["PAPA672", "23014"]], ruta)
         return ruta
+
+    def test_pptx_via_pdf_no_concatena_diapositivas(self):
+        if "ghostscript" not in self.fx.motores or not self.fx.motores["ghostscript"].disponible:
+            self.skipTest("falta Ghostscript")
+        md = self.base / "diapositivas.md"
+        md.write_text("# PRIMERA\n\n123456\n\n---\n\n# SEGUNDA\n\n987654\n", encoding="utf-8")
+        pptx = md.with_suffix(".pptx")
+        self.convertir(self.fx, md, pptx)
+        # Aislar el recorrido que concatenaba imágenes sin depender de tiempos locales.
+        self.fx.grafo = Grafo([a for a in self.fx.grafo.aristas if
+                               (a.origen, a.destino) in {("pptx", "pdf"), ("pdf", "jpg")}])
+        salida = pptx.with_suffix(".jpg")
+        def extraer(pedido):
+            c = self.fx.convertir(str(pptx), str(salida), pedido)
+            self.assertTrue(c.ok, c.motivo)
+            self.assertEqual(c.camino.formatos, ["pptx", "pdf", "jpg"])
+            self.assertEqual(c.veredicto, "ok" if pedido else "aviso")
+            return salida.read_bytes()
+        primera = extraer({"pagina": 1})
+        segunda = extraer({"pagina": 2})
+        self.assertTrue(primera != segunda)
+        self.assertTrue(extraer({}) == primera)
 
     def test_tabla_csv_conserva_importes_con_los_costes_de_la_instalacion(self):
         self.comprobar_importes(self.base / "elegida.txt")

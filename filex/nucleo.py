@@ -662,6 +662,25 @@ class FileX:
     def planificar(self, entrada: str, salida: str, pedido: dict | None = None) -> Decision:
         o = formatos.normaliza(os.path.splitext(entrada)[1])
         d = formatos.normaliza(os.path.splitext(salida)[1])
+        if pedido and "pagina" in pedido:
+            n = pedido["pagina"]
+            if type(n) is not int or not 1 <= n <= 2147483647:
+                return Decision(None, motivo="pagina debe ser un entero entre 1 y 2147483647")
+            if "fotograma" in pedido:
+                return Decision(None, motivo="pagina y fotograma son incompatibles")
+            # La salida directa PNG de LibreOffice no permite seleccionar
+            # diapositiva. El coste local no debe anular un índice explícito.
+            if o in ("pptx", "odp") and d in ("jpg", "png"):
+                decision = Grafo([a for a in self.grafo.aristas
+                                  if (a.origen == o and a.destino == "pdf") or
+                                  (a.origen == "pdf" and a.destino == d
+                                   and a.motor == "ghostscript")]).camino(o, d)
+            else:
+                decision = self.grafo.camino(o, d)
+            if not decision.hay or not any(p.arista.motor == "ghostscript" and p.arista.rasteriza
+                                           for p in decision.camino.pasos):
+                return Decision(None, motivo="pagina requiere una ruta que rasterice un PDF con Ghostscript")
+            return decision
         if not pedido or "fotograma" not in pedido:
             return self.grafo.camino(o, d)
 
@@ -772,17 +791,10 @@ class FileX:
             conv.motivo = "origen y destino son el mismo formato"
             return conv
 
-        # BMP solo admite una imagen. Elegir en Ghostscript evita crear un
-        # TIFF completo para que ImageMagick lo divida en ficheros numerados.
+        # Ghostscript puede escribir varios JPEG o PNG consecutivos en un
+        # mismo fichero. Para BMP también hay que limitar el TIFF intermedio.
         raster = next((p.arista for p in dec.camino.pasos
                        if p.arista.motor == "ghostscript" and p.arista.rasteriza), None)
-        if "pagina" in pedido:
-            if raster is None:
-                conv.motivo = "pagina requiere una ruta que rasterice un PDF con Ghostscript"
-                return conv
-            if type(pedido["pagina"]) is not int or not 1 <= pedido["pagina"] <= 2147483647:
-                conv.motivo = "pagina debe ser un entero entre 1 y 2147483647"
-                return conv
 
         # Nadie más puede estar escribiendo este destino. Se reserva DESPUÉS de
         # saber que hay camino —reservar para luego decir «no hay camino» sería
@@ -853,8 +865,9 @@ class FileX:
             for i, paso in enumerate(dec.camino.pasos):
                 ultimo = i == len(dec.camino.pasos) - 1
                 peticion = pedido
-                if paso.arista is raster and dec.camino.formatos[-1] == "bmp" and "pagina" not in pedido:
-                    peticion = dict(pedido, pagina=1, pagina_bmp_automatica=True)
+                if (paso.arista is raster and "pagina" not in pedido
+                        and (raster.destino in ("jpg", "png") or dec.camino.formatos[-1] == "bmp")):
+                    peticion = dict(pedido, pagina=1, pagina_automatica=True)
                 s = self._un_salto(paso.arista, actual, sal_abs, peticion,
                                    ultimo=ultimo, timeout=timeout,
                                    temporales=temporales)

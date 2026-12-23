@@ -288,7 +288,9 @@ class ImageMagick(Motor):
         elif d == "avif":
             argv += ["-quality", str(pedido.get("calidad", 50))]
         elif d == "pdf":
-            argv += ["-density", str(pedido.get("dpi", 150))]
+            # Un PNG con pHYs puede traer píxeles por centímetro. El usuario
+            # indica puntos por pulgada, también en un PNG intermedio de SVG.
+            argv += ["-units", "PixelsPerInch", "-density", str(pedido.get("dpi", 150))]
 
         argv.append(salida)
         return (argv, decidido) if decidido else argv

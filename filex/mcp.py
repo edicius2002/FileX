@@ -126,6 +126,8 @@ def _enum_destino(fx: FileX) -> list[str]:
 #: 25. La superficie de parámetros es la que fija el precio, no el número de
 #: herramientas.
 _PARAMETROS = {
+    "pagina": {"type": "integer", "minimum": 1, "maximum": 2147483647,
+               "description": "Página desde 1 al rasterizar un PDF con Ghostscript, incluso un PDF intermedio."},
     "fotograma": {"type": "integer", "minimum": 1, "maximum": 2147483647,
                   "description": "Cuadro de vídeo o GIF desde 1, solo para PNG, JPG o BMP."},
     "ancho": {"type": "integer", "minimum": 1,
