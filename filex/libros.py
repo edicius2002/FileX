@@ -52,7 +52,7 @@ def _palmdoc(datos, longitud):
     return bytes(salida)
 
 
-def _texto_palmdoc(registros, longitud):
+def _texto_palmdoc(registros, longitud, con_indice=True):
     """Registros de 4096 bytes salvo el último, con un tráiler y solape UTF-8."""
     _exigir(0 < longitud and len(registros) == (longitud + 4095) // 4096,
             "cantidad de registros PalmDOC")
@@ -60,8 +60,10 @@ def _texto_palmdoc(registros, longitud):
     pendiente = b""
     for registro in registros:
         _exigir(bool(registro), "registro PalmDOC vacío")
-        tam = registro[-1] & 127
-        _exigir(registro[-1] & 128 and 0 < tam < len(registro), "tráiler PalmDOC")
+        tam = 0
+        if con_indice:
+            tam = registro[-1] & 127
+            _exigir(registro[-1] & 128 and 0 < tam < len(registro), "tráiler PalmDOC")
         fin = len(registro) - tam - 1
         solape = registro[fin]
         _exigir(solape <= 3 and fin > solape, "tamaño de solape PalmDOC")
@@ -126,6 +128,12 @@ def _texto(nodo):
     return " ".join(" ".join(nodo.itertext()).split())
 
 
+@dataclass(frozen=True)
+class _NavegacionPandoc:
+    """Enlaces con texto, incluido el retorno a la portada."""
+    enlaces: list[str]
+
+
 def _muestra(titulo, autores, paginas, destinos=None):
     """Separar sólo la última página declarada como índice por la guía.
 
@@ -137,12 +145,23 @@ def _muestra(titulo, autores, paginas, destinos=None):
         tabla = paginas[-1]
         paginas = paginas[:-1]
         enlaces = tabla.findall(".//{*}a[@href]")
+        pandoc = isinstance(destinos, _NavegacionPandoc)
+        if pandoc:
+            enlaces = [a for a in enlaces if _texto(a)]
+            destinos = destinos.enlaces
         _exigir(destinos and [a.get("href") for a in enlaces] == destinos,
                 "destinos del índice")
         etiquetas = [_texto(a) for a in enlaces]
         indice = _texto(tabla)
-        _exigir(all(etiquetas) and indice == "Table of Contents " + " ".join(etiquetas)
-                and tabla.find(".//{*}img") is None, "contenido del índice")
+        if pandoc:
+            # Pandoc escribe una guía separada con un enlace a la portada.
+            # Se compara todo su texto, incluido el título si existe.
+            _exigir(etiquetas[-1] == "Title Page" and indice.endswith(" ".join(etiquetas)),
+                    "contenido de navegación")
+        else:
+            _exigir(all(etiquetas) and indice == "Table of Contents " + " ".join(etiquetas),
+                    "contenido del índice")
+        _exigir(tabla.find(".//{*}img") is None, "imagen en el índice")
     texto = " ".join(filter(None, map(_texto, paginas)))
     _exigir(titulo and texto, "libro vacío")
     alternativas = tuple(img.get("alt") for p in paginas for img in p.findall(".//{*}img"))
@@ -218,8 +237,29 @@ def _kf8(registros, texto):
     if guia == 0xffffffff:
         return paginas, None
     _exigir(_indice(registros, guia, 3, 3, 1) == [(b"toc", [0, primeros[-1], 0])]
-            and guia + 2 < len(registros)
-            and registros[guia + 2].startswith(b"\x91Table of Contents"), "guía KF8")
+            and guia + 2 < len(registros), "guía KF8")
+    nombre = b"Table of Contents"
+    if len(paginas) == 3 and paginas[-1].find("{*}nav[@id='toc']") is not None:
+        nav = paginas[-1]
+        nombre = (nav.findtext("{*}nav/{*}h1") or "Table of Contents").encode()
+        destinos = ["kindle:pos:fid:0000:off:0000000000"]
+        enlaces = nav.findall(".//{*}a[@href]")
+        if len(enlaces) == 2:
+            # El enlace del único capítulo puede apuntar a una sección
+            # interior. Verificar el desplazamiento dentro de su fragmento.
+            enlace = enlaces[0].get("href")
+            m = re.fullmatch(r"kindle:pos:fid:0001:off:([0-9A-V]{10})", enlace)
+            _exigir(m and primeros == [0, 1, 2], "enlace KF8")
+            desplazamiento = int(m[1], 32)
+            inicio = esqueletos[1][1][2] + esqueletos[1][1][3]
+            fragmento = html[inicio:inicio + fragmentos[1][1][4]]
+            _exigir(fragmento[desplazamiento:].startswith(b"<section ")
+                    and _texto(enlaces[0]) in _texto(paginas[1]), "sección KF8")
+            destinos.insert(0, enlace)
+        _exigir(0 < len(nombre) < 128 and registros[guia+2].startswith(
+            bytes([128 + len(nombre)]) + nombre), "título de guía KF8")
+        return paginas, _NavegacionPandoc(destinos)
+    _exigir(registros[guia + 2].startswith(b"\x91Table of Contents"), "guía KF8")
     # El perfil admite 32 fragmentos, numerados en base 32 de 0 a V.
     destinos = ["kindle:pos:fid:000" + "0123456789ABCDEFGHIJKLMNOPQRSTUV"[fid]
                 + ":off:0000000000" for fid in primeros[:-1]]
@@ -313,19 +353,23 @@ def _mobi(datos, version, con_imagenes):
     longitud = _entero(cab, 4)
     primero = _entero(cab, 80)
     _exigir(cantidad < primero < n, "primer registro auxiliar MOBI")
-    referencias = [(200, b"FCIS"), (208, b"FLIS"), (244, b"INDX")]
+    con_indice = _entero(cab, 244) != 0xffffffff
+    referencias = [(200, b"FCIS"), (208, b"FLIS")]
+    if con_indice:
+        referencias.append((244, b"INDX"))
     if version == 8:
         referencias.extend([(192, b"FDST"), (248, b"INDX"), (252, b"INDX")])
     for campo, marca in referencias:
         pos = _entero(cab, campo)
         _exigir(primero <= pos < n and registros[pos].startswith(marca), "referencia MOBI")
-    _exigir(_entero(cab, 244 if version == 6 else 248) == primero, "primer índice MOBI")
+    if version == 8 or con_indice:
+        _exigir(_entero(cab, 244 if version == 6 else 248) == primero, "primer índice MOBI")
     _exigir(_entero(registros[_entero(cab, 200)], 20) == longitud, "longitud FCIS")
     if b"\xe9\x8e\r\n".startswith(registros[-1]) and len(registros[-1]) < 4:
         raise LibroDanado("fin MOBI truncado")
     _exigir(registros[-1] == b"\xe9\x8e\r\n", "fin MOBI")
-    _exigir(_entero(cab, 240) == 3, "banderas PalmDOC")
-    texto = _texto_palmdoc(registros[1:cantidad + 1], longitud)
+    _exigir(_entero(cab, 240) == (3 if con_indice else 1), "banderas PalmDOC")
+    texto = _texto_palmdoc(registros[1:cantidad + 1], longitud, con_indice)
     autores, portada = _metadatos(cab, exth)
     paginas, destinos = _kf8(registros, texto) if version == 8 else _html_mobi6(texto)
     muestra = _muestra(titulo, autores, paginas, destinos)
@@ -341,8 +385,26 @@ def _html_mobi6(texto):
     inicio = texto.index(b"<body>") + len(b"<body>")
     salto = b"<mbp:pagebreak/>"
     cortes = [inicio] + [m.end() for m in re.finditer(salto, texto)]
-    _exigir(3 <= len(cortes) <= 10 and all(texto.startswith(b"<p ", i) for i in cortes[:-1])
-            and list(map(int, posiciones)) == [cortes[-2], *cortes[:-2]]
+    pandoc = b">Title Page</" in texto[cortes[-2]:] if len(cortes) >= 3 else False
+    if len(cortes) == 2 and not posiciones and texto.startswith(b"<html><head></head><body>"):
+        return [_xml(texto.replace(salto, b"")).find("body")], None
+    destinos = cortes[:-2]
+    if pandoc:
+        _exigir(len(cortes) == 4, "páginas MOBI")
+        # MOBI6 mueve la portada vacía detrás del capítulo con título.
+        # Una cubierta con título es la primera página. Si falta el título,
+        # Calibre deja una página vacía al principio o antes del índice.
+        cubierta = texto[inicio:cortes[1]]
+        titulo = re.search(rb'<reference type="toc" title="([^"]+)"', texto[:inicio])
+        _exigir(titulo is not None, "título de guía MOBI")
+        visible = re.sub(rb"<[^>]*>", b"", cubierta).strip()
+        portada = inicio if not visible or visible == titulo[1] else cortes[1]
+        destinos = [portada]
+        if len(posiciones) == 3:
+            destinos.insert(0, cortes[1] if portada == inicio else inicio)
+    else:
+        _exigir(all(texto.startswith(b"<p ", i) for i in cortes[:-1]), "páginas MOBI")
+    _exigir(3 <= len(cortes) <= 10 and list(map(int, posiciones)) == [cortes[-2], *destinos]
             and b'<reference type="toc"' in texto[:inicio], "referencias filepos MOBI")
     html = re.sub(rb' filepos=(\d+)', rb' href="\1"', texto.replace(salto, b"<salto/>"))
     cuerpo = _xml(html).find("body")
@@ -354,7 +416,8 @@ def _html_mobi6(texto):
             paginas.append(ET.Element("div"))
         else:
             paginas[-1].append(nodo)
-    return paginas, [f"{i:010d}" for i in cortes[:-2]]
+    enlaces = [f"{i:010d}" for i in destinos]
+    return paginas, _NavegacionPandoc(enlaces) if pandoc else enlaces
 
 
 def _imagenes_epub(z, paquete, recursos, rutas, capitulos):
@@ -390,13 +453,16 @@ def _epub(datos, con_imagenes):
                 and "META-INF/encryption.xml" not in nombres, "perfil EPUB")
         contenedor = _xml(z.read("META-INF/container.xml"))
         opf = contenedor.findall(".//{*}rootfile")
-        _exigir(len(opf) == 1 and opf[0].get("full-path") == "content.opf", "paquete EPUB")
-        paquete = _xml(z.read("content.opf"))
+        _exigir(len(opf) == 1 and opf[0].get("full-path") in
+                ("content.opf", "EPUB/content.opf"), "paquete EPUB")
+        prefijo = "EPUB/" if opf[0].get("full-path") == "EPUB/content.opf" else ""
+        paquete = _xml(z.read(prefijo + "content.opf"))
         titulo = paquete.findtext("{*}metadata/{*}title")
         autores = [a.text for a in paquete.findall("{*}metadata/{*}creator")]
         items = paquete.findall("{*}manifest/{*}item")
         recursos = {i.get("id"): i for i in items}
-        _exigir(len(recursos) == len(items) and all(i.get("href") in nombres for i in items),
+        _exigir(len(recursos) == len(items) and all(i.get("href") and
+                prefijo + i.get("href") in nombres for i in items),
                 "manifiesto EPUB")
         paginas = []
         lomos = paquete.findall("{*}spine")
@@ -408,11 +474,29 @@ def _epub(datos, con_imagenes):
             item = recursos.get(ref.get("idref"))
             _exigir(item is not None and item.get("media-type") == "application/xhtml+xml",
                     "referencia EPUB")
-            paginas.append(_xhtml(z.read(item.get("href"))))
+            paginas.append(_xhtml(z.read(prefijo + item.get("href"))))
             rutas.append(item.get("href"))
         guia = paquete.findall("{*}guide/{*}reference[@type='toc']")
         destinos = None
-        if guia:
+        if prefijo:
+            _exigir(not con_imagenes and rutas == ["text/title_page.xhtml", "text/ch001.xhtml"]
+                    and len(guia) == 1 and guia[0].get("href") == "nav.xhtml"
+                    and "nav" in recursos and recursos["nav"].get("properties") == "nav"
+                    and recursos["nav"].get("href") == "nav.xhtml", "perfil Pandoc")
+            nav = _xhtml(z.read(prefijo + "nav.xhtml"))
+            enlaces = nav.findall(".//{*}a[@href]")
+            _exigir(2 <= len(enlaces) <= 3 and enlaces[-1].get("href") == rutas[0]
+                    and _texto(enlaces[-1]) == "Title Page", "portada Pandoc")
+            for enlace in enlaces[:-1]:
+                ruta, _, ancla = enlace.get("href").partition("#")
+                _exigir(ruta == rutas[1] and ancla and
+                        sum(n.get("id") == ancla for n in paginas[1].iter()) == 1,
+                        "ancla Pandoc")
+            destinos = _NavegacionPandoc([a.get("href") for a in enlaces if _texto(a)])
+            paginas.append(nav)
+            titulo = titulo or "Unknown"
+            autores = autores or ["Unknown"]
+        elif guia:
             ruta, _, ancla = guia[0].get("href", "").partition("#")
             _exigir(len(guia) == 1 and ruta == rutas[-1] and ancla and len(paginas[-1])
                     and paginas[-1][0].get("id") == ancla, "guía EPUB")

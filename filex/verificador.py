@@ -932,7 +932,8 @@ def _webp(fh) -> dict:
             d["tiene_alfa"] = bool(cuerpo[0] & 0x10)
             d["ancho"] = 1 + int.from_bytes(cuerpo[4:7], "little")
             d["alto"] = 1 + int.from_bytes(cuerpo[7:10], "little")
-            d["n_imagenes"] = 1
+            # VP8X describe el lienzo. Sólo ANMF cuenta en una animación.
+            d["n_imagenes"] = 0 if cuerpo[0] & 2 else 1
         elif tipo == b"VP8 " and "ancho" not in d:
             d["ancho"] = _u16(cuerpo, 6, be=False) & 0x3FFF
             d["alto"] = _u16(cuerpo, 8, be=False) & 0x3FFF
@@ -1124,7 +1125,10 @@ def _gif(fh) -> dict:
             desc = fh.read(9)
             if len(desc) < 9:
                 break
-            opaco &= struct.unpack_from("<4H", desc) == (0, 0, d["ancho"], d["alto"])
+            x, y, w, h = struct.unpack_from("<4H", desc)
+            opaco &= w > 0 and h > 0 and x+w <= d["ancho"] and y+h <= d["alto"]
+            if n == 1:
+                opaco &= (w, h) == (d["ancho"], d["alto"])
             if desc[8] & 0x80:
                 fh.seek(3 * 2 ** ((desc[8] & 0x07) + 1), io.SEEK_CUR)
             codigo = fh.read(1)
@@ -1143,8 +1147,15 @@ def _gif(fh) -> dict:
                 control = fh.read(6)
                 if len(control) != 6 or control[0] != 4 or control[-1] != 0:
                     break
-                opaco &= not (control[1] & 1)
+                # Tras pintar todo el lienzo opaco, un índice transparente
+                # deja intacto el píxel anterior. Sólo admitimos conservar
+                # el lienzo (disposición 0 o 1), nunca borrarlo/restaurarlo.
+                opaco &= (control[1] >> 2) in (0, 1)
+                if n == 0:
+                    opaco &= not (control[1] & 1)
                 continue
+            if etiqueta == b"\x01":
+                opaco = False  # La extensión de texto también dibuja.
             while True:
                 s = fh.read(1)
                 if not s or s == b"\x00":
@@ -1152,9 +1163,7 @@ def _gif(fh) -> dict:
                 fh.seek(s[0], io.SEEK_CUR)
         else:
             break
-    # Un fotograma completo sin índice transparente no requiere decodificar LZW.
-    # No se extrapola a animaciones, subrectángulos ni controles truncados.
-    if n == 1 and opaco and b == b";":
+    if n and opaco and b == b";":
         d["alfa_no_trivial"] = False
         d["tiene_alfa"] = False
     d["n_imagenes"] = n
@@ -1251,6 +1260,7 @@ def _isobmff(fh, tam_fichero: str) -> dict:
     d = {"categoria": "av", "pistas": [], "n_video": 0, "n_audio": 0,
          "n_subtitulo": 0}
     estado = {"handler": None, "timescale": 1000, "dur_mov": 0}
+    secuencias = []
 
     def recorre(ini, fin, prof=0):
         if prof > 6:
@@ -1275,6 +1285,9 @@ def _isobmff(fh, tam_fichero: str) -> dict:
                 recorre(di, df, prof + 1)
                 p = estado.get("pista") or {}
                 h = estado["handler"]
+                if h == b"pict":
+                    total = p.get("muestras")
+                    secuencias.append(total if total == p.get("tiempos") else None)
                 if h == b"vide":
                     p["tipo"] = "video"
                     d["n_video"] += 1
@@ -1338,6 +1351,28 @@ def _isobmff(fh, tam_fichero: str) -> dict:
                 if estado.get("handler") is None:
                     fh.seek(di + 8)
                     estado["handler"] = fh.read(4)
+            elif (tipo in (b"stsz", b"stts") and estado["handler"] == b"pict"
+                  and prof == 5 and "pista" in estado):
+                # Perfil AVIF no fragmentado. Contrastar dos tablas sin
+                # inferir el número de cuadros a partir de la duración.
+                p = estado["pista"]
+                clave = "muestras" if tipo == b"stsz" else "tiempos"
+                if clave in p or not 12 <= df-di <= 524296:
+                    p[clave] = None
+                    continue
+                c = fh.read(df-di)
+                p[clave] = None
+                if len(c) != df-di or c[:4] != bytes(4):
+                    continue
+                if tipo == b"stsz":
+                    fijo, n = struct.unpack_from(">II", c, 4)
+                    if (0 < n <= 65536 and len(c) == 12 + (0 if fijo else 4*n)
+                            and all(t for t, in struct.iter_unpack(">I", c[12:]))):
+                        p[clave] = n
+                elif len(c) == 8 + 8 * _u32(c, 4):
+                    filas = list(struct.iter_unpack(">II", c[8:]))
+                    if all(n and dur for n, dur in filas):
+                        p[clave] = sum(n for n, _ in filas)
             elif tipo == b"stsd":
                 fh.seek(di + 8)
                 c = fh.read(min(df - di - 8, 200))
@@ -1386,7 +1421,8 @@ def _isobmff(fh, tam_fichero: str) -> dict:
     d["n_pistas"] = len(d["pistas"])
     if d["categoria"] == "imagen":
         d.setdefault("formato", "avif")
-        d.setdefault("n_imagenes", 1)
+        d["n_imagenes"] = (secuencias[0] if len(secuencias) == 1
+                           else None if secuencias else 1)
         d.setdefault("tiene_alfa", False)
         for k in ("pistas", "n_video", "n_audio", "n_subtitulo", "n_pistas"):
             d.pop(k, None)
@@ -5002,6 +5038,21 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
     p = pedido.get("params", {})
     dest = pedido.get("destino", "").lower().lstrip(".")
     cat, cat_e = sonda.get("categoria"), sonda_ent.get("categoria")
+
+    if (sonda_ent.get("firma") == "gif" and (sonda_ent.get("n_imagenes") or 0) > 1
+            and dest in ("jpg", "jpeg", "avif", "webp", "tif", "tiff", "pdf")
+            and "fotograma" not in p):
+        antes = sonda_ent["n_imagenes"]
+        despues = sonda.get("n_paginas" if dest == "pdf" else "n_imagenes")
+        if antes == despues and not sonda.get("paginas_por_flujo_comprimido"):
+            h.append(_hallazgo(4, "I-SEQ", "informativo",
+                               "coincide el recuento de cuadros o páginas, sin cotejar tiempos ni audio",
+                               antes, despues))
+        else:
+            h.append(_hallazgo(4, "I-SEQ", "aviso",
+                               "la salida sólo contiene una imagen de la animación" if despues == 1
+                               else "no se confirma el mismo número de cuadros o páginas",
+                               antes, despues))
 
     if sonda.get("diferencias_libro"):
         h.append(_hallazgo(4, "D9", "aviso", "diferencias en el libro (" +
