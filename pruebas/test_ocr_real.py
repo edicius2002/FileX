@@ -79,7 +79,6 @@ class FoNDUE(TestCase):
 
         def medir(motor, python, base, muestras, repeticiones, dispositivo, evaluar):
             self.assertEqual((motor, repeticiones, dispositivo), ("rapidocr", 1, "cpu"))
-            self.assertEqual(len(muestras), 4)
             filas = [dict(doc=m["doc"], mediciones=[dict(vacia=False, **evaluar(m, ref))])
                      for m in muestras]
             return dict(completo=True, filas=filas)
@@ -88,6 +87,11 @@ class FoNDUE(TestCase):
                 patch.object(real, "transcripcion", return_value=ref), \
                 patch.object(real.banco, "medir", medir):
             informe = real.ejecutar(Path("carpeta_privada"), ["rapidocr"], 90)
+            parcial = real.ejecutar(Path("carpeta_privada"), ["rapidocr"], 90, "Varios_105_1")
+        self.assertEqual(parcial["portada"], "Varios_105_1")
+        self.assertEqual(len(parcial["muestras"]), 1)
+        self.assertEqual(set(parcial["resultados"][0]["grupos"]), {"total", "catalan"})
+        self.assertEqual(len(informe["muestras"]), 4)
         rgb.rotate.assert_called_with(90, expand=True)
         grupos = informe["resultados"][0]["grupos"]
         self.assertEqual(grupos["castellano"]["paginas"], 3)

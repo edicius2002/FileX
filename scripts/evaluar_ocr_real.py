@@ -68,12 +68,14 @@ def transcripcion(xml, nombre, dimensiones):
     return "\n".join(lineas)
 
 
-def preparar(carpeta, base, giro):
+def preparar(carpeta, base, giro, portada=None):
     from PIL import Image
 
     muestras, referencias = [], {}
     for nombre, imagen, xml in corpus(carpeta):
         doc = Path(nombre).stem
+        if portada is not None and doc != portada:
+            continue
         if giro and not doc.endswith("_1"):
             continue
         ruta = base / (doc + ".png")
@@ -127,13 +129,13 @@ def resumir(filas):
                 wer_pct=media("cambios_palabras", "palabras_ref"), **totales)
 
 
-def ejecutar(carpeta, motores, giro):
+def ejecutar(carpeta, motores, giro, portada=None):
     from PIL import __version__ as pillow
 
     resultados = []
     with tempfile.TemporaryDirectory(prefix="filex-fondue-") as tmp:
         base = Path(tmp)
-        muestras, refs = preparar(carpeta, base, giro)
+        muestras, refs = preparar(carpeta, base, giro, portada)
         for motor in motores:
             python = banco.ocr.python_ocr(motor, "cpu")
             resultado = banco.medir(
@@ -144,9 +146,11 @@ def ejecutar(carpeta, motores, giro):
                 resultado["grupos"] = {
                     k: resumir([f for f in filas if f["doc"].startswith(prefijo)])
                     for k, prefijo in (("total", ""), ("castellano", "Moreno_"), ("catalan", "Varios_"))
+                    if any(f["doc"].startswith(prefijo) for f in filas)
                 }
             resultados.append(resultado)
     return dict(banco="FoNDUE-test", revision=REVISION, corpus_sha256=HUELLA,
+                **({"portada": portada} if portada else {}),
                 metrica="alfanumerica-nfc", giro=giro, pillow=pillow,
                 muestras=muestras, resultados=resultados)
 
@@ -155,6 +159,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("carpeta", type=Path)
     p.add_argument("--motor", action="append", choices=tuple(banco.ocr.ENTORNOS))
+    p.add_argument("--portada", choices=[nombre + "_1" for nombre, _ in PLIEGOS],
+                   help="Limitar la medición a una portada, incluso con giro cero")
     p.add_argument("--giro", choices=(0, 90, 180, 270), default=0, type=int,
                    help="Si es distinto de cero, gira solo las cuatro portadas en sentido antihorario")
     args = p.parse_args()
@@ -162,7 +168,7 @@ def main():
     if len(set(motores)) != len(motores) or len(motores) > 1 and os.environ.get("FILEX_PY_OCR"):
         p.error("Usa motores distintos y desactiva FILEX_PY_OCR al comparar varios")
     try:
-        informe = ejecutar(args.carpeta, motores, args.giro)
+        informe = ejecutar(args.carpeta, motores, args.giro, args.portada)
     except ImportError:
         p.error("Usa el entorno de RapidOCR con Pillow")
     except (OSError, ValueError, KeyError, ElementTree.ParseError):
