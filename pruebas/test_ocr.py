@@ -230,9 +230,9 @@ class ComandoOCR(TestCase):
             self.paginas = [carpeta / "1.png", carpeta / "2.png"]
             for i, p in enumerate(self.paginas):
                 p.write_bytes(png(100 + i))
-            return self.paginas
+            return [ocr_pdf.Pagina(i, ruta) for i, ruta in enumerate(self.paginas, 1)]
 
-        with patch("filex.ocr_pdf.rasterizar", side_effect=rasterizar):
+        with patch("filex.ocr_pdf.preparar", side_effect=rasterizar):
             self.reg.procesar.side_effect = [lectura(), {"ok": False, "error": "privada"}]
             self.ejecutar(rc=1)
             self.assertFalse(self.salida.exists())
@@ -246,7 +246,7 @@ class ComandoOCR(TestCase):
         self.ejecutar("--paginas", "3", rc=2)
         self.entrada = self.raiz / "entrada.pdf"
         self.entrada.write_bytes(b"%PDF-1.4")
-        with patch.object(ocr_pdf, "rasterizar") as rasterizar:
+        with patch.object(ocr_pdf, "preparar") as rasterizar:
             for valor in ("", "0", "-1", "1-0", "5-3", "2-102", "1,2", "3-", "1-2-3",
                           "+1", " 1", "1.0", "٠١", "9999999999"):
                 with self.subTest(valor=valor):
@@ -262,8 +262,8 @@ class ComandoOCR(TestCase):
         def generar(orden, cwd, timeout):
             self.assertIn("-dFirstPage=51", orden)
             self.assertIn("-dLastPage=150", orden)
-            Path(cwd, "pagina-0001.png").write_bytes(png())
-            return invocacion.Resultado(orden, 0, 1)
+            self.assertIn("-dNODISPLAY", orden)
+            return invocacion.Resultado(orden, 0, 1, salida_txt="149\n")
 
         with patch.object(ocr_pdf, "_ghostscript", return_value="gs"), \
                 patch.object(invocacion, "ejecutar", side_effect=generar) as ejecutar:
@@ -300,6 +300,75 @@ class ComandoOCR(TestCase):
             self.assertEqual(self.salida.read_text(encoding="utf-8"),
                              "\n\f\n".join(str(n * 100) for n in numeros))
             self.salida.unlink()
+
+    def test_mixto_con_ghostscript_conserva_texto_y_solo_lee_los_escaneos(self):
+        gs = ocr_pdf._ghostscript()
+        if not gs:
+            self.skipTest("falta Ghostscript")
+        self.entrada = self.raiz / "mixto.pdf"
+        paginas = " ".join(
+            f"<< /PageSize [{n * 100} 200] >> setpagedevice "
+            f"/Helvetica 10 selectfont 5 100 moveto ({texto}) show showpage"
+            for n, texto in enumerate(["", "Linea privada exacta", "", "42", "Final privado"], 1))
+        subprocess.run([gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite",
+                        f"-sOutputFile={self.entrada}", "-c", paginas], check=True, timeout=30)
+        anchos = []
+
+        def leer(motor, ruta, **kw):
+            ancho = int.from_bytes(Path(ruta).read_bytes()[16:20], "big")
+            anchos.append(ancho)
+            return lectura("42\ncuarta" if ancho == 400 else str(ancho))
+
+        self.reg.procesar.side_effect = leer
+        datos = self.ejecutar("--paginas", "2", dispositivo="auto")
+        self.assertEqual(datos["motor"], "txtwrite")
+        self.assertEqual(self.salida.read_text("utf-8"), "Linea privada exacta")
+        self.clase.assert_not_called()
+        self.lock.tomar.assert_not_called()
+        self.salida.unlink()
+        datos = self.ejecutar("--paginas", "2-5", "--ppp", "72")
+        self.assertEqual(anchos, [300, 400])
+        self.assertEqual([p["pagina"] for p in datos["paginas"]], [2, 3, 4, 5])
+        self.assertEqual([p["origen"] for p in datos["paginas"]], ["nativo", "ocr", "ocr", "nativo"])
+        self.assertEqual(datos["motor"], "rapidocr")
+        self.assertEqual(self.salida.read_text("utf-8"),
+                         "Linea privada exacta\n\f\n300\n\f\n42\ncuarta\n\f\nFinal privado")
+        self.salida.unlink()
+        self.ejecutar("--paginas", "2", "--ppp", "72", "--forzar-ocr")
+        self.assertEqual(self.salida.read_text("utf-8"), "200")
+
+    def test_capa_corta_no_oculta_el_escaneo_y_no_hay_salida_parcial(self):
+        self.ejecutar("--forzar-ocr", rc=2)
+        self.entrada = self.raiz / "entrada.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+        hojas = [ocr_pdf.Pagina(1, None, "Linea privada exacta"),
+                 ocr_pdf.Pagina(2, self.entrada, "42")]
+        with patch.object(ocr_pdf, "preparar", return_value=hojas):
+            self.reg.procesar.side_effect = [{"ok": False}, lectura("escaneo")]
+            self.ejecutar(rc=1)
+            self.assertFalse(self.salida.exists())
+            datos = self.ejecutar()
+        self.assertEqual(datos["paginas"][1]["origen"], "mixto")
+        self.assertEqual(self.salida.read_text("utf-8"), "Linea privada exacta\n\f\n42\nescaneo")
+
+    def test_escala_herencia_y_seleccion_antes_de_rasterizar(self):
+        if not ocr_pdf._ghostscript():
+            self.skipTest("falta Ghostscript")
+        from pruebas.test_pdf_r7 import clasico
+        self.entrada = self.raiz / "escala.pdf"
+        self.entrada.write_bytes(clasico(
+            b"<</Type/Catalog/Pages 2 0 R>>",
+            b"<</Type/Pages/Count 2/Kids [3 0 R 4 0 R]/Resources<<>>/MediaBox[-10 5 100 200]>>",
+            b"<</Type/Page/Parent 2 0 R>>",
+            b"<</Type/Page/Parent 2 0 R/UserUnit 50/Rotate 90>>"))
+        with patch.object(invocacion, "ejecutar", wraps=invocacion.ejecutar) as lanzar:
+            datos = self.ejecutar("--ppp", "72", rc=1)
+            lanzar.assert_called_once()
+            self.assertIn("página 2", datos["motivo"])
+            self.assertFalse(self.salida.exists())
+            self.clase.assert_not_called()
+        self.ejecutar("--ppp", "72", "--paginas", "1")
+        self.reg.procesar.assert_called_once()
 
     def test_cancelacion_y_error_no_publican_ni_retienen_destino(self):
         with patch.object(invocacion, "hilo_cancelado", return_value=True):

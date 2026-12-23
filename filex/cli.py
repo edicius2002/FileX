@@ -124,7 +124,7 @@ def _ocr(fx: FileX, args) -> int:
     try:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
                               dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp,
-                              paginas=args.paginas)
+                              paginas=args.paginas, forzar_ocr=args.forzar_ocr)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -142,11 +142,12 @@ def _ocr(fx: FileX, args) -> int:
         if args.json:
             print(json.dumps(datos, ensure_ascii=False, indent=2))
         else:
-            print(f"{args.salida} [{datos['veredicto']}] · {args.motor} "
+            print(f"{args.salida} [{datos['veredicto']}] · {datos['motor']} "
                   f"({datos['dispositivo']}) · {len(datos['paginas'])} página(s), "
                   f"{datos['caracteres']} caracteres")
-            print(f"Proveedor {datos['proveedor']} · versión {datos['version']} · "
-                  f"modelo {datos['modelo']}")
+            if datos["motor"] != "txtwrite":
+                print(f"Proveedor {datos['proveedor']} · versión {datos['version']} · "
+                      f"modelo {datos['modelo']}")
             if datos["aviso"]:
                 print(datos["aviso"])
         return 0
@@ -287,7 +288,7 @@ def construir_parser() -> argparse.ArgumentParser:
     c.set_defaults(func=_convertir)
 
     from .ocr import DISPOSITIVOS, ENTORNOS
-    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF escaneado")
+    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
     o.add_argument("salida", help="archivo TXT nuevo, codificado en UTF-8")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
@@ -296,6 +297,8 @@ def construir_parser() -> argparse.ArgumentParser:
     o.add_argument("--ppp", type=int, default=200, help="resolución PDF, de 72 a 400 (200)")
     o.add_argument("--paginas", metavar="N[-M]",
                    help="página o intervalo inclusivo de un PDF (ej. 3 o 2-4, máximo 100 páginas)")
+    o.add_argument("--forzar-ocr", action="store_true",
+                   help="ignorar la capa de texto del PDF y reconocer todas las páginas elegidas")
     o.add_argument("--timeout", type=float, default=120.0,
                    help="segundos por página y por invocación del rasterizador")
     o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")

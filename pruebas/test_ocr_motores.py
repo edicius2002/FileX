@@ -28,13 +28,15 @@ class Rasterizado(unittest.TestCase):
         def generar(orden, cwd, timeout):
             self.assertEqual(timeout, 30)
             self.assertIn("-dSAFER", orden)
-            self.assertIn("-dLastPage=101", orden)
+            self.assertIn("-dLastPage=100", orden)
+            if "-dNODISPLAY" in orden:
+                return Mock(ok=True, salida_txt=f"{len(numeros)}\n" + "5000\n10000\n" * min(100, len(numeros)))
             self.assertIn("-sOutputFile=pagina-%04d.png", orden)
             for n in numeros:
                 Path(cwd, f"pagina-{n:04d}.png").write_bytes(
                     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
                     + ancho.to_bytes(4, "big") + (10000).to_bytes(4, "big"))
-            return Mock(ok=True)
+            return Mock(ok=True, salida_txt="")
         self.ejecutar.side_effect = generar
 
     def test_limite_y_orden(self):
@@ -78,6 +80,23 @@ class Rasterizado(unittest.TestCase):
         self.ejecutar.return_value = Mock(ok=False, agotado=True)
         with self.assertRaisesRegex(ValueError, "tiempo"):
             self.convertir()
+
+    def test_rechazo_antes_de_extraer_texto_o_generar_imagenes(self):
+        for medidas in ("101\n", "1\n5001\n10000\n", "1\n32769\n1\n",
+                        "11\n" + "5000\n10000\n" * 11, "1\n0\n200\n",
+                        "1\n1e99\n1\n", "2\n1\n2\n", "privada\n"):
+            with self.subTest(medidas=medidas):
+                self.ejecutar.reset_mock()
+                self.ejecutar.return_value = Mock(ok=True, salida_txt=medidas)
+                with self.assertRaises(ValueError) as error:
+                    ocr_pdf.preparar(self.pdf, self.base, timeout=30, ppp=200)
+                self.assertNotIn("privada", str(error.exception))
+                self.ejecutar.assert_called_once()
+                orden = self.ejecutar.call_args.args[0]
+                self.assertIn("-dNODISPLAY", orden)
+                self.assertIn("-dSAFER", orden)
+                self.assertNotIn(str(self.pdf), orden[-1])
+                self.assertEqual(list(self.base.iterdir()), [self.pdf])
 
 
 class OrdenLectura(unittest.TestCase):
