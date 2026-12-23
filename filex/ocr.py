@@ -9,7 +9,7 @@ import threading
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from . import formatos, gpu, invocacion, nucleo, ocr_pdf, sidecar, verificador
+from . import formatos, gpu, invocacion, nucleo, ocr_pdf, ocr_perfil, sidecar, verificador
 from .confinamiento import Denegado
 
 
@@ -17,6 +17,8 @@ ENTORNOS = {"rapidocr": ".venv-ocr", "easyocr": ".venv-ocr-easy",
             "paddleocr": ".venv-ocr-paddle", "tesseract": ".venv-ocr-tess"}
 PROVEEDORES_CUDA = {"rapidocr": "CUDAExecutionProvider", "paddleocr": "gpu:0",
                     "easyocr": "cuda"}
+PROVEEDORES_CPU = {"rapidocr": "CPUExecutionProvider", "paddleocr": "cpu",
+                   "easyocr": "cpu", "tesseract": "CPU"}
 DISPOSITIVOS = ("auto", "cpu", "cuda")
 _FIRMAS = {"png": "png", "jpg": "jpeg", "pdf": "pdf"}
 _MAX_BYTES = 256 * 1024 * 1024
@@ -104,13 +106,24 @@ def _tarjeta():
         lock.soltar()
 
 
-def _leer(paginas, motor, dispositivo, timeout):
+def _leer(paginas, motor, dispositivo, timeout, perfil_ppp):
     # Reintentar en CPU significa empezar el documento entero en CPU, sin
     # mezclar resultados de dos dispositivos. El registro vive dentro del lock.
     textos, filas = [], []
-    contexto = (sidecar.Registro(python=python_ocr(motor, dispositivo))
-                if any(p.imagen for p in paginas) else nullcontext())
+    contexto = nullcontext()
+    perfil = None
+    if any(p.imagen for p in paginas):
+        python = python_ocr(motor, dispositivo)
+        if perfil_ppp is not None:
+            contexto = sidecar.Registro(fabrica=lambda m, d: sidecar.Trabajador(
+                m, d, python=python, perfil_local=True))
+        else:
+            contexto = sidecar.Registro(python=python)
     with contexto as registro:
+        if registro is not None and perfil_ppp is not None:
+            proveedor = (PROVEEDORES_CUDA if dispositivo == "cuda" else PROVEEDORES_CPU)[motor]
+            perfil, instalacion = ocr_perfil.validar(
+                registro, motor, dispositivo, proveedor, timeout, perfil_ppp)
         for pagina in paginas:
             _comprobar_cancelacion()
             numero, nativo = pagina.numero, pagina.nativo
@@ -131,6 +144,9 @@ def _leer(paginas, motor, dispositivo, timeout):
                 raise sidecar.ErrorTrabajador("el trabajador no confirmó el dispositivo solicitado")
             if dispositivo == "cuda" and r["proveedor"] != PROVEEDORES_CUDA[motor]:
                 raise sidecar.ErrorTrabajador("el proveedor no confirmó el uso de CUDA")
+            if perfil and (r["proveedor"] != proveedor or
+                           registro.residentes[motor, dispositivo].meta.get("instalacion") != instalacion):
+                raise sidecar.ErrorTrabajador("la instalación OCR cambió tras validar el perfil")
             texto = r.get("texto")
             if not isinstance(texto, str) or r.get("chars", len(texto)) != len(texto):
                 raise ErrorOCR(f"respuesta OCR incompleta en la página {numero}")
@@ -153,10 +169,10 @@ def _leer(paginas, motor, dispositivo, timeout):
                               ms=r.get("ms"), aviso=aviso, veredicto="aviso" if aviso else "ok"))
         if registro is not None and any(t.sobrantes() for t in registro.residentes.values()):
             raise ErrorOCR("el trabajador OCR produjo archivos adicionales")
-    return "\n\f\n".join(textos), filas
+    return "\n\f\n".join(textos), filas, perfil
 
 
-def _procesar(paginas, motor, dispositivo, timeout):
+def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp):
     aviso = ""
     if dispositivo != "cpu" and any(p.imagen for p in paginas):
         try:
@@ -165,16 +181,14 @@ def _procesar(paginas, motor, dispositivo, timeout):
             if motor != "rapidocr" and dispositivo == "auto":
                 raise gpu.GpuOcupada(f"para usar CUDA con {motor} indica --dispositivo cuda")
             with _tarjeta() as aviso:
-                texto, filas = _leer(paginas, motor, "cuda", timeout)
-                return texto, filas, aviso
+                return (*_leer(paginas, motor, "cuda", timeout, perfil_ppp), aviso)
         except sidecar.TiempoAgotado:
             raise
         except (gpu.GpuOcupada, sidecar.ErrorTrabajador) as exc:
             if dispositivo == "cuda":
                 raise
             aviso = f"Se usó CPU. {exc}"
-    texto, filas = _leer(paginas, motor, "cpu", timeout)
-    return texto, filas, aviso
+    return (*_leer(paginas, motor, "cpu", timeout, perfil_ppp), aviso)
 
 
 def _publicar(destino: Path, texto: str):
@@ -195,7 +209,7 @@ def _publicar(destino: Path, texto: str):
 
 def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
               dispositivo="auto", timeout=120.0, ppp=200, paginas: str | None = None,
-              forzar_ocr=False) -> dict:
+              forzar_ocr=False, perfil_local=False) -> dict:
     """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
     ext = formatos.normaliza(Path(entrada).suffix)
     if ext not in _FIRMAS or Path(salida).suffix.lower() != ".txt":
@@ -220,7 +234,8 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
     try:
         with tempfile.TemporaryDirectory(prefix="filex-ocr-") as tmp:
             numeradas = _preparar(fx, entrada, Path(tmp), ext, ppp, timeout, limites, forzar_ocr)
-            texto, filas, aviso = _procesar(numeradas, motor, dispositivo, timeout)
+            texto, filas, perfil, aviso = _procesar(
+                numeradas, motor, dispositivo, timeout, ppp if perfil_local else None)
         _comprobar_cancelacion()
         if fx._resolver(entrada, salida) != (origen, destino):
             raise Denegado()
@@ -241,4 +256,5 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                 dispositivo=inicio["dispositivo"],
                 motivo_alternativa=alternativa,
                 proveedor=inicio["proveedor"], modelo=inicio["modelo"], version=inicio["version"],
-                caracteres=sum(f["caracteres"] for f in filas), paginas=filas)
+                caracteres=sum(f["caracteres"] for f in filas), paginas=filas,
+                **({"perfil_local": perfil} if perfil_local else {}))

@@ -124,7 +124,8 @@ def _ocr(fx: FileX, args) -> int:
     try:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
                               dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp,
-                              paginas=args.paginas, forzar_ocr=args.forzar_ocr)
+                              paginas=args.paginas, forzar_ocr=args.forzar_ocr,
+                              perfil_local=args.perfil_local)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -148,6 +149,8 @@ def _ocr(fx: FileX, args) -> int:
             if datos["motor"] != "txtwrite":
                 print(f"Proveedor {datos['proveedor']} · versión {datos['version']} · "
                       f"modelo {datos['modelo']}")
+            if perfil := datos.get("perfil_local"):
+                print(f"Perfil OCR {perfil['estado']} · {perfil['huella']}")
             if datos["aviso"]:
                 print(datos["aviso"])
         return 0
@@ -299,6 +302,9 @@ def construir_parser() -> argparse.ArgumentParser:
                    help="página o intervalo inclusivo de un PDF (ej. 3 o 2-4, máximo 100 páginas)")
     o.add_argument("--forzar-ocr", action="store_true",
                    help="ignorar la capa de texto del PDF y reconocer todas las páginas elegidas")
+    o.add_argument("--perfil-local", action="store_true",
+                   help="validar el motor con Ghostscript y pesos locales antes del OCR, "
+                        "con conexiones de Python bloqueadas en el trabajador")
     o.add_argument("--timeout", type=float, default=120.0,
                    help="segundos por página y por invocación del rasterizador")
     o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")

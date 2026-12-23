@@ -410,11 +410,12 @@ class Trabajador:
     """
 
     def __init__(self, motor: str, dispositivo: str, python: str | None = None,
-                 guion: str | None = None, cwd: str | None = None):
+                 guion: str | None = None, cwd: str | None = None, *, perfil_local=False):
         self.motor = motor
         self.dispositivo = dispositivo
         self.python = python or sys.executable
         self.guion = guion or os.path.abspath(__file__)
+        self.perfil_local = perfil_local
         #: Directorio de trabajo DESECHABLE (R18/R21). Hay motores que escriben
         #: fuera del destino, en el `cwd` del proceso —`ffmpeg -i x out.mpd` deja
         #: los segmentos DASH ahi—, y un trabajador de vida larga los acumularia
@@ -454,6 +455,8 @@ class Trabajador:
         self.censo_inicial = self.censo()
         argv = [self.python, "-X", "utf8", self.guion, "--trabajador", self.motor,
                 self.dispositivo]
+        if self.perfil_local:
+            argv.append("--perfil-local")
         # Sin shell y con el argv en array. `stdin` es el canal del protocolo:
         # es la excepcion declarada en la cabecera de este modulo.
         self.proc = subprocess.Popen(
@@ -899,6 +902,29 @@ def _leer_columnas(textos, cajas):
     return "\n".join(textos[i] for _, i, _, _ in cabecera + izquierda + derecha + pie)
 
 
+def _sin_red(evento, argumentos):
+    """Solo en el trabajador de validación. No cubre llamadas nativas al SO."""
+    if evento in {"socket.connect", "socket.sendto", "socket.sendmsg",
+                  "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"}:
+        raise PermissionError("el perfil local no admite conexiones de red")
+
+
+def _instalacion(pesos, paquetes):
+    """Medir en el intérprete que carga los pesos, sin comunicar rutas privadas."""
+    import hashlib
+    import platform
+    from importlib.metadata import version
+
+    def huella(ruta):
+        with open(ruta, "rb") as archivo:
+            return hashlib.file_digest(archivo, "sha256").hexdigest()
+
+    return dict(pesos={nombre: huella(ruta) for nombre, ruta in pesos.items()},
+                paquetes={p: version(p) for p in paquetes}, python=platform.python_version(),
+                interprete=huella(sys.executable), sistema=platform.system(),
+                arquitectura=platform.machine(), procesador=platform.processor())
+
+
 def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cover
     """Carga el motor, dice `listo` y atiende ordenes por lineas de JSON.
 
@@ -914,6 +940,9 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
     t1 = t0
     gpu = dispositivo == "cuda"
     pico_asignado = None
+    perfil = "--perfil-local" in sys.argv
+    if perfil:
+        sys.addaudithook(_sin_red)
 
     if motor == "rapidocr":
         from pathlib import Path
@@ -947,6 +976,9 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
             "Det.thresh": 0.2, "Det.box_thresh": 0.45,
             "Det.unclip_ratio": 1.4, "Det.max_candidates": 3000,
         }
+        if perfil:
+            meta["instalacion"] = _instalacion(
+                {k: v for k, v in params.items() if k.endswith(".model_path")}, ["rapidocr"])
         lector = RapidOCR(params=params)
         sesiones = {etapa: getattr(lector, "text_" + etapa).session.session
                     for etapa in ("det", "cls", "rec")}
@@ -977,6 +1009,10 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         if not datos.is_dir() and os.environ.get("TESSDATA_PREFIX"):
             datos = Path(os.environ["TESSDATA_PREFIX"])
         opciones = ["--tessdata-dir", str(datos)] if datos.is_dir() else []
+        if perfil:
+            meta["instalacion"] = _instalacion(
+                {"tesseract": exe, "spa": datos / "spa.traineddata",
+                 "eng": datos / "eng.traineddata"}, [])
         version = subprocess.check_output([exe, "--version"], timeout=10, text=True)
         idiomas = subprocess.check_output([exe, "--list-langs", *opciones], timeout=10,
                                           text=True, errors="replace").splitlines()
@@ -1001,6 +1037,10 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         if gpu and not meta["torch_cuda"]:
             raise RuntimeError("PyTorch no detectó CUDA")
         base = os.environ.get("EASYOCR_MODULE_PATH", os.path.join(sys.prefix, "easyocr-cache"))
+        if perfil:
+            meta["instalacion"] = _instalacion(
+                {p: os.path.join(base, "model", p) for p in ("craft_mlt_25k.pth", "latin_g2.pth")},
+                ["easyocr", "torch", "torchvision"])
         lector = easyocr.Reader(["es", "en"], gpu=gpu, verbose=False,
                                 model_storage_directory=os.path.join(base, "model"),
                                 user_network_directory=os.path.join(base, "user_network"),
@@ -1027,6 +1067,11 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         rec = modelos / "PP-OCRv6_small_rec"
         if not all(p.is_dir() for p in (det, rec)):
             raise FileNotFoundError("faltan los modelos locales de PaddleOCR")
+        if perfil:
+            meta["instalacion"] = _instalacion(
+                {f"{d.name}/{p}": d / p for d in (det, rec)
+                 for p in ("inference.json", "inference.pdiparams", "inference.yml")},
+                ["paddleocr", "paddlex"])
         # Paddle también usa expanduser para su caché de datasets.
         os.environ.update(USERPROFILE=sys.prefix, HOME=sys.prefix,
                           PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK="True",

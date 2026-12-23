@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from filex import cli, gpu, invocacion, ocr, ocr_pdf, sidecar
+from filex import cli, gpu, invocacion, ocr, ocr_pdf, ocr_perfil, sidecar
 
 
 def png(ancho=320, alto=200):
@@ -66,7 +66,10 @@ class ComandoOCR(TestCase):
             return lectura()
 
         self.reg.procesar.side_effect = procesar
-        datos = self.ejecutar("--timeout", "8")
+        with patch.object(ocr_perfil, "validar") as validar:
+            datos = self.ejecutar("--timeout", "8")
+            validar.assert_not_called()
+        self.assertNotIn("perfil_local", datos)
         self.assertTrue(datos["ok"])
         self.assertEqual(datos["veredicto"], "ok")
         self.assertEqual(datos["paginas"][0]["proveedor"], "simulado")
@@ -86,6 +89,94 @@ class ComandoOCR(TestCase):
             self.assertFalse(self.ejecutar(rc=1)["ok"])
             self.assertFalse(salida.exists())
         self.clase.assert_not_called()
+
+    def preparar_control(self):
+        self.cache = self.base / "cache"
+        self.enterContext(patch.dict(os.environ, FILEX_CACHE_DIR=str(self.cache)))
+        self.control = self.enterContext(patch.object(
+            ocr_perfil, "_control", return_value=(self.base / "control.png",
+                                                 {"sha256": "a" * 64, "version": "10"})))
+        self.instalacion = dict(pesos={"rec": "b" * 64}, paquetes={"rapidocr": "3.9"})
+        self.reg.meta = {"instalacion": self.instalacion}
+        self.reg.residentes = {("rapidocr", "cpu"): self.reg}
+        self.reg.sobrantes.return_value = []
+        self.correcta = dict(lectura("TEXTO 2026"), motor="rapidocr", proveedor="CPUExecutionProvider")
+        self.documento = dict(lectura(), motor="rapidocr", proveedor="CPUExecutionProvider")
+
+    def test_perfil_local_exige_lectura_incluso_para_reutilizar(self):
+        self.preparar_control()
+        claves = []
+        for i, estado in enumerate(("creado", "reutilizado", "creado", "creado", "creado")):
+            if i == 2:
+                self.instalacion["pesos"]["rec"] = "c" * 64
+            if i == 3:
+                self.instalacion["paquetes"]["rapidocr"] = "4"
+            if i == 4:
+                self.control.return_value[1]["sha256"] = "d" * 64
+            self.reg.procesar.side_effect = [self.correcta, self.documento]
+            datos = self.ejecutar("--perfil-local")
+            self.assertEqual(datos["perfil_local"]["estado"], estado)
+            claves.append(datos["perfil_local"]["huella"])
+            self.assertEqual(self.salida.read_text("utf-8"), "Línea privada")
+            self.assertEqual(len(datos["paginas"]), 1)
+            self.salida.unlink()
+        self.assertTrue(self.clase.call_args.kwargs["fabrica"]("rapidocr", "cpu").perfil_local)
+        self.assertEqual(claves[0], claves[1])
+        self.assertEqual(len(set(claves)), 4)
+        archivo = self.cache / "ocr" / (claves[-1] + ".json")
+        self.assertNotIn("privada", archivo.read_text("utf-8"))
+        archivo.write_text("{}")
+        self.reg.procesar.side_effect = [self.correcta]
+        self.ejecutar("--perfil-local", rc=1)
+        self.assertFalse(self.salida.exists())
+        self.assertEqual(self.reg.procesar.call_count, 11)
+
+    def test_perfil_local_falla_antes_del_documento_y_no_crea_cache(self):
+        self.preparar_control()
+        for cambios in (dict(ok=False), dict(texto="TEXTO 2025"), dict(chars=1),
+                        dict(dispositivo="cuda"), dict(proveedor="otro"), dict(modelo=None)):
+            self.reg.procesar.side_effect = [dict(self.correcta, **cambios)]
+            self.ejecutar("--perfil-local", rc=1)
+            self.assertFalse(self.salida.exists())
+            self.assertFalse((self.cache / "ocr").exists())
+
+    def test_perfil_local_rechaza_cambio_de_trabajador_tras_control(self):
+        self.preparar_control()
+
+        def procesar(motor, ruta, **kw):
+            if Path(ruta).name == "control.png":
+                return self.correcta
+            self.reg.meta = {"instalacion": {"pesos": {"rec": "0" * 64}}}
+            return self.documento
+
+        self.reg.procesar.side_effect = procesar
+        self.ejecutar("--perfil-local", rc=1)
+        self.assertFalse(self.salida.exists())
+
+    def test_perfil_local_bloquea_conexiones_solo_en_el_hijo(self):
+        import sys
+        programa = """
+import socket, sys
+from filex import sidecar
+sys.addaudithook(sidecar._sin_red)
+try:
+    socket.getaddrinfo('127.0.0.1', 80)
+except PermissionError:
+    sys.exit(0)
+sys.exit(1)
+"""
+        subprocess.run([sys.executable, "-X", "utf8", "-c", programa],
+                       cwd=Path(__file__).resolve().parents[1], check=True, timeout=20)
+        for evento in ("socket.connect", "socket.sendto", "socket.sendmsg"):
+            with self.assertRaises(PermissionError):
+                sidecar._sin_red(evento, ())
+
+    def test_perfil_local_huella_de_pesos_sin_rutas(self):
+        perfil = sidecar._instalacion({"modelo": self.entrada}, [])
+        self.assertNotIn(str(self.entrada), str(perfil))
+        self.entrada.write_bytes(png(321))
+        nuevo = sidecar._instalacion({"modelo": self.entrada}, [])
+        self.assertNotEqual(perfil["pesos"], nuevo["pesos"])
 
     def test_no_sobrescribe_antes_ni_durante_el_trabajo(self):
         self.salida.write_text("original")
