@@ -1,108 +1,114 @@
 {
   "motor": "doc_pandoc",
   "build": "doc_pandoc 29.7.2 · filex-c13@3def4d4b4071",
-  "fecha": "2026-12-22",
+  "fecha": "2026-12-23",
   "informe": "GUIA-DE-USO.md §3",
   "huella": {
-    "motor": "f82b19cb9263ef45",
+    "motor": "dbbcda35e1b3c49c",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "4339b5080e20de9f"
+    "contrato": "451e47d50544e67c"
   },
   "interprete": "3.11",
   "aristas": {
     "docx>odt": {
       "estado": "real",
-      "ms": 330.41,
+      "ms": 764.21,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "docx>tex": {
       "estado": "real",
-      "ms": 329.51,
+      "ms": 430.46,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "epub>docx": {
       "estado": "real",
-      "ms": 303.07,
+      "ms": 434.57,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
+    },
+    "epub>pptx": {
+      "estado": "real",
+      "ms": 496.15,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "epub>txt": {
       "estado": "real",
-      "ms": 267.76,
+      "ms": 350.91,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "html>epub": {
       "estado": "real",
-      "ms": 295.87,
+      "ms": 473.3,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "html>odt": {
       "estado": "real",
-      "ms": 289.18,
+      "ms": 553.53,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "html>rtf": {
       "estado": "real",
-      "ms": 280.76,
+      "ms": 835.02,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "md>pptx": {
       "estado": "real",
-      "ms": 351.45,
+      "ms": 385.7,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "md>rtf": {
       "estado": "real",
-      "ms": 358.33,
+      "ms": 334.4,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "md>tex": {
       "estado": "real",
-      "ms": 327.45,
+      "ms": 417.64,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "pptx>md": {
       "estado": "real",
-      "ms": 308.3,
+      "ms": 390.96,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "rtf>html": {
       "estado": "real",
-      "ms": 409.27,
+      "ms": 431.59,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "rtf>md": {
       "estado": "real",
-      "ms": 270.45,
+      "ms": 331.34,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tex>docx": {
       "estado": "real",
-      "ms": 358.02,
+      "ms": 445.58,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tex>html": {
       "estado": "real",
-      "ms": 337.14,
+      "ms": 410.39,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tex>pdf": {
       "estado": "real",
-      "ms": 3614.84,
+      "ms": 4066.83,
       "veredicto": "ok",
       "motivo": "contrato ok"
     }

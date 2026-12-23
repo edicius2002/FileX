@@ -3,8 +3,8 @@
 # Es `ghcr.io/c4illin/convertx` con los DOS motores que esa imagen no trae:
 # `qpdf` y `tesseract`. De aquí salen LibreOffice, Pandoc y Calibre, que son
 # los tres motores que FileX invoca dentro de un contenedor
-# (`filex/motor_contenedor.py`), y que sostienen **40 de las 172 aristas
-# selladas** del proyecto (16 LibreOffice + 16 Pandoc + 8 Calibre).
+# (`filex/motor_contenedor.py`), y que sostienen **41 de las 173 aristas
+# selladas** del proyecto (16 LibreOffice + 17 Pandoc + 8 Calibre).
 #
 # ORDEN QUE LA CONSTRUYE:
 #     docker build --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13 docker/
@@ -76,5 +76,6 @@ FROM ghcr.io/c4illin/convertx@sha256:b515b04bfd25298a5cdc775b2fcd48b9399bab658ce
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      qpdf tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
+      qpdf tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng libemail-address-perl \
+ && perl -c /usr/bin/msgconvert \
  && rm -rf /var/lib/apt/lists/*

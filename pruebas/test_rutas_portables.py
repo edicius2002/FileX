@@ -1,4 +1,5 @@
-"""Planificación portable y contraste del PCM cuando hay FFmpeg disponible."""
+"""Planificación portable y contrastes de audio y documentos con motores reales."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
@@ -6,9 +7,11 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
+import zipfile
 
-from filex import motores, perfiles
-from filex.certificacion import _fuente_ffmpeg
+from filex import invocacion, motores, perfiles
+from filex.certificacion import _fuente_ffmpeg, _Muestras
 from filex.confinamiento import _EntradaConfinada
 from filex.grafo import NOMINAL, REAL, Arista, Grafo
 from filex.invocacion import Resultado
@@ -226,7 +229,7 @@ class EntradaDeContenedor(unittest.TestCase):
             destino.write(b"parcial")
             raise OSError("sin espacio")
 
-        with patch("filex.nucleo.shutil.copyfileobj", side_effect=fallar), \
+        with patch("filex.nucleo._copiar_documento", side_effect=fallar), \
                 patch("filex.nucleo.invocacion.ejecutar") as invocar:
             c = self.fx.convertir(str(self.entrada), str(self.salida))
         invocar.assert_not_called()
@@ -235,3 +238,208 @@ class EntradaDeContenedor(unittest.TestCase):
         self.assertIsNone(self.segura.fd)
         self.assertFalse(self.copia.parent.exists())
         self.assertFalse(self.salida.exists())
+
+
+@unittest.skipUnless(shutil.which("docker"), "falta Docker")
+class DocumentosEnDocker(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, FILEX_CACHE_DIR=str(self.base / "cache")))
+        self.fx = FileX(raices_lectura=[str(self.base)])
+        self.pandoc = self.fx.motores.get("doc_pandoc")
+        if not self.pandoc or not self.pandoc.disponible:
+            self.skipTest("falta Pandoc en Docker")
+
+    def comprobar_copia(self, sustituir):
+        # Sin simular el descriptor, el montaje ni la ejecución de Pandoc.
+        # Ordenar el cambio después de copiar y antes de lanzar Docker elimina
+        # la dependencia de tiempos y no mide escrituras durante la propia copia.
+        entrada = self.base / "nota.md"
+        destino = self.base / "nota.txt"
+        inicial = b"Original937 con 12345 unidades.\n"
+        nuevo = b"Actualizado672 con 23014 unidades.\n"
+        entrada.write_bytes(inicial)
+        reemplazo = self.base / "nueva.md"
+        reemplazo.write_bytes(nuevo)
+        orden = self.pandoc.orden
+        copias = []
+        denegada = False
+
+        def observar(ruta, *args, **kwargs):
+            nonlocal denegada
+            copia = Path(ruta)
+            copias.append(copia)
+            self.assertNotEqual(copia, entrada)
+            if sustituir:
+                try:
+                    hilo.submit(reemplazo.replace, entrada).result(timeout=10)
+                except PermissionError:
+                    if os.name != "nt":
+                        raise
+                    denegada = True
+            else:
+                hilo.submit(entrada.write_bytes, nuevo).result(timeout=10)
+            self.assertEqual(entrada.read_bytes(), inicial if denegada else nuevo)
+            self.assertEqual(copia.read_bytes(), inicial)
+            return orden(ruta, *args, **kwargs)
+
+        with ThreadPoolExecutor(max_workers=1) as hilo, \
+                patch.object(self.pandoc, "orden", side_effect=observar):
+            c = self.fx.convertir(str(entrada), str(destino), timeout=90)
+        self.assertTrue(c.ok, c.motivo)
+        self.assertEqual(len(copias), 1)
+        self.assertFalse(copias[0].parent.exists())
+        self.assertEqual(destino.read_bytes().strip(), inicial.strip())
+        if denegada:
+            # Distinguir la protección del descriptor de una ruta sin permisos.
+            reemplazo.replace(entrada)
+            self.assertEqual(entrada.read_bytes(), nuevo)
+            self.skipTest("Windows impidió sustituir la entrada abierta")
+
+    def test_pandoc_lee_copia_si_se_actualiza_el_contenido(self):
+        self.comprobar_copia(sustituir=False)
+
+    def test_pandoc_lee_copia_si_se_sustituye_la_entrada(self):
+        self.comprobar_copia(sustituir=True)
+
+    def test_tabla_de_csv_y_xlsx_conserva_celdas_y_orden_en_pptx(self):
+        # D9 ve los separadores de Markdown. Comprobar la tabla como matriz
+        # permite distinguir su ausencia de la pérdida de una fila o columna.
+        libreoffice = self.fx.motores.get("doc_libreoffice")
+        if not libreoffice or not libreoffice.disponible:
+            self.skipTest("falta LibreOffice en Docker")
+        muestras = _Muestras(self.fx, "doc_libreoffice", self.base, 90)
+        ruta = ["csv", "xlsx", "html", "md", "pptx"]
+        pares = set(zip(ruta, ruta[1:]))
+        self.fx.grafo = Grafo([a for m in (libreoffice, self.pandoc) for a in m.aristas
+                               if (a.origen, a.destino) in pares])
+        esperado = [["id", "producto", "cantidad"], ["1", "FileX", "2026"],
+                    ["2", "Prueba", "15"]]
+        ns = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+        for i, origen in enumerate(ruta[:2]):
+            with self.subTest(origen=origen):
+                entrada, motivo = muestras.obtener(origen)
+                self.assertIsNotNone(entrada, motivo)
+                destino = self.base / (origen + ".pptx")
+                c = self.fx.convertir(str(entrada), str(destino), timeout=90)
+                self.assertTrue(c.ok, c.motivo)
+                self.assertEqual(c.camino.formatos, ruta[i:])
+                with zipfile.ZipFile(destino) as z:
+                    diapo = ET.fromstring(z.read("ppt/slides/slide1.xml"))
+                tablas = list(diapo.iter(ns + "tbl"))
+                self.assertEqual(len(tablas), 1)
+                celdas = [["".join(t.text or "" for t in celda.iter(ns + "t"))
+                           for celda in fila.findall(ns + "tc")]
+                          for fila in tablas[0].findall(ns + "tr")]
+                self.assertEqual(celdas, esperado)
+
+    def test_txt_a_pptx_por_odt_conserva_texto_y_cifra(self):
+        libreoffice = self.fx.motores.get("doc_libreoffice")
+        if not libreoffice or not libreoffice.disponible:
+            self.skipTest("falta LibreOffice en Docker")
+        entrada, motivo = _Muestras(self.fx, "doc_libreoffice", self.base, 90).obtener("txt")
+        self.assertIsNotNone(entrada, motivo)
+        for puente in ("html", "docx"):
+            with self.subTest(puente=puente):
+                ruta = ["txt", "odt", puente, "md", "pptx"]
+                pares = set(zip(ruta, ruta[1:]))
+                self.fx.grafo = Grafo([a for m in (libreoffice, self.pandoc) for a in m.aristas
+                                       if (a.origen, a.destino) in pares])
+                destino = self.base / (puente + ".pptx")
+                c = self.fx.convertir(str(entrada), str(destino), timeout=90)
+                self.assertTrue(c.ok, c.motivo)
+                self.assertEqual(c.camino.formatos, ruta)
+                with zipfile.ZipFile(destino) as z:
+                    diapo = ET.fromstring(z.read("ppt/slides/slide1.xml"))
+                etiqueta = "{http://schemas.openxmlformats.org/drawingml/2006/main}t"
+                texto = "".join(t.text or "" for t in diapo.iter(etiqueta))
+                self.assertIn("FileX 2026", texto)
+                self.assertIn("Texto de prueba para la conversion de documentos.", texto)
+
+    def test_contenido_de_las_alternativas_documentales(self):
+        muestras = _Muestras(self.fx, "doc_pandoc", self.base, 90)
+        for origen, ruta, motor in (
+            ("docx", ["docx", "md", "txt"], "doc_pandoc"),
+            ("epub", ["epub", "html"], "doc_pandoc"),
+            ("epub", ["epub", "pdf"], "doc_calibre"),
+        ):
+            with self.subTest(ruta=ruta):
+                if motor not in self.fx.motores or not self.fx.motores[motor].disponible:
+                    self.skipTest(f"falta {motor}")
+                if ruta[-1] == "pdf" and not self.fx.motores["ghostscript"].disponible:
+                    self.skipTest("falta Ghostscript para leer texto PDF")
+                entrada, motivo = muestras.obtener(origen)
+                self.assertIsNotNone(entrada, motivo)
+                # Los costes de la instalación pueden elegir otras rutas válidas.
+                pares = set(zip(ruta, ruta[1:]))
+                self.fx.grafo = Grafo([a for a in self.fx.motores[motor].aristas
+                                       if (a.origen, a.destino) in pares])
+                destino = self.base / ("resultado." + ruta[-1])
+                c = self.fx.convertir(str(entrada), str(destino), timeout=90)
+                self.assertTrue(c.ok, c.motivo)
+                self.assertEqual(c.camino.formatos, ruta)
+                if ruta[-1] == "pdf":
+                    txt = self.base / "extraido.txt"
+                    subprocess.run([self.fx.motores["ghostscript"].binario, "-q", "-dBATCH",
+                                    "-dNOPAUSE", "-dSAFER", "-sDEVICE=txtwrite",
+                                    f"-sOutputFile={txt}", str(destino)], check=True, timeout=30)
+                    destino = txt
+                texto = " ".join(destino.read_text(encoding="utf-8").split())
+                self.assertIn("Texto de prueba para la conversion de documentos.", texto)
+
+
+@unittest.skipUnless(shutil.which("docker"), "falta Docker")
+class TextoDeCalibre(unittest.TestCase):
+    """La relectura con Calibre es un control externo al contrato de FileX."""
+
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.dict(os.environ, FILEX_CACHE_DIR=str(self.base / "cache")))
+        self.fx = FileX(raices_lectura=[str(self.base)])
+        self.motor = self.fx.motores.get("doc_calibre")
+        if not self.motor or not self.motor.disponible:
+            self.skipTest("falta Calibre en Docker")
+
+    def convertir_directa(self, entrada, salida):
+        par = (entrada.suffix[1:], salida.suffix[1:])
+        self.fx.grafo = Grafo([a for a in self.motor.aristas if (a.origen, a.destino) == par])
+        c = self.fx.convertir(str(entrada), str(salida), timeout=90)
+        self.assertTrue(c.ok, c.motivo)
+        self.assertEqual(c.camino.formatos, list(par))
+        return salida
+
+    def releer(self, libro):
+        # El lector admite MOBI y AZW3 a TXT fuera del catálogo del producto.
+        # Mantener el montaje de entrada de solo lectura y la red desactivada.
+        with tempfile.TemporaryDirectory() as carpeta:
+            cmd = ["ebook-convert", f"/ent/{libro.name}", "/trabajo/lectura.txt"]
+            argv = self.motor._argv_docker(str(libro), carpeta, libro.name, cmd, tope=75)
+            r = invocacion.ejecutar(argv, cwd=carpeta, timeout=90)
+            if r.agotado:
+                self.motor.parar()
+            self.assertTrue(r.ok, r.motivo)
+            texto = (Path(carpeta) / "lectura.txt").read_text(encoding="utf-8-sig")
+            return " ".join(texto.split())
+
+    def test_cinco_pares_con_cifra_original_y_alterada(self):
+        referencia = "Café de Piura con 12345 unidades. Té de Cusco con 23014 unidades."
+        for variante, esperado in (("original", referencia),
+                                   ("alterada", referencia.replace("12345", "12346"))):
+            carpeta = self.base / variante
+            carpeta.mkdir()
+            fuente = carpeta / "fuente.html"
+            fuente.write_text('<!doctype html><html><head><meta charset="utf-8">'
+                              f'<title>Inventario</title></head><body><p>{esperado}</p></body></html>',
+                              encoding="utf-8")
+            epub = self.convertir_directa(fuente, carpeta / "fuente.epub")
+            # Reutilizar los dos primeros libros como fuentes de las otras tres aristas.
+            libros = {"epub": epub}
+            for origen, destino in (("epub", "azw3"), ("epub", "mobi"),
+                                    ("azw3", "epub"), ("mobi", "epub"), ("mobi", "azw3")):
+                with self.subTest(variante=variante, origen=origen, destino=destino):
+                    salida = carpeta / f"desde-{origen}.{destino}"
+                    self.convertir_directa(libros[origen], salida)
+                    libros.setdefault(destino, salida)
+                    texto = self.releer(salida)
+                    self.assertIn(esperado, texto)
+                    self.assertEqual(referencia in texto, variante == "original")

@@ -110,15 +110,52 @@ class Camino:
 
     @property
     def riesgos_intermedios(self) -> list[str]:
-        """Pérdidas que dependen del adaptador y del contenido de la fuente.
+        """Riesgos que dependen del adaptador y del contenido de la fuente.
 
         FFmpeg escribe WAV en PCM16 y FLAC con muestras enteras. Al renderizar
         el PDF de una imagen, Ghostscript devuelve RGB de 8 bits. Pueden alterar
         muestras aunque el formato intermedio admita más precisión.
         """
         riesgos = []
+        epub_de_calibre = False
         for actual, siguiente in zip(self.pasos, self.pasos[1:]):
             a, b = actual.arista, siguiente.arista
+            # La portada puede quedar como referencia en Markdown incluso
+            # pasando por HTML o DOCX (PLAN-RONDAS.md, alternativas hacia PPTX).
+            if a.motor == "doc_calibre" and a.destino == "epub":
+                epub_de_calibre = True
+                if b.motor == "doc_pandoc" and b.destino == "docx":
+                    riesgos.append("Pandoc puede repetir el título y el autor del EPUB "
+                                   "de Calibre en el cuerpo del DOCX")
+            # Una presentación desde un libro existente necesita las imágenes
+            # del EPUB. Fabricar ese libro solo para pasar a PPTX puede añadir
+            # una portada gráfica que no estaba en el documento.
+            if (a.destino == "epub" and a.origen not in ("azw3", "mobi")
+                    and b.motor == "doc_pandoc" and b.destino == "pptx"):
+                riesgos.append("el EPUB intermedio puede añadir una portada gráfica a la presentación")
+            if (a.motor == "doc_pandoc" and (a.origen, a.destino) == ("epub", "pptx")
+                    and b.destino != "odp"):
+                riesgos.append("la primera diapositiva puede contener solo la portada gráfica del EPUB")
+            if a.destino == "txt" and a.origen == "epub":
+                riesgos.append("el texto plano intermedio pierde el formato y las imágenes del libro")
+            if (epub_de_calibre and a.motor == "doc_pandoc" and a.origen == "epub"
+                    and a.destino in ("html", "md") and b.destino == "odt"):
+                riesgos.append("el HTML o Markdown intermedio puede separar las imágenes del "
+                               "libro y repetir los metadatos al crear el ODT")
+            if (a.motor == b.motor == "doc_pandoc" and a.destino == "html"
+                    and b.destino == "epub"):
+                riesgos.append("Pandoc puede repetir el título del HTML intermedio "
+                               "en el cuerpo del EPUB")
+            if epub_de_calibre and b.motor == "doc_pandoc" and (b.origen, b.destino) == ("md", "pptx"):
+                if self.pasos[0].arista.origen == "txt":
+                    riesgos.append("Calibre puede añadir una portada al texto de la presentación")
+                riesgos.append("Pandoc puede fallar al crear PPTX si Markdown referencia "
+                               "imágenes del EPUB de Calibre que no se trasladaron")
+            # Un TIFF posterior al PNG ya no recupera las otras páginas.
+            if (a.motor == "ghostscript" and a.origen == "pdf" and a.destino in ("png", "jpg")
+                    and self.pasos[-1].arista.destino in ("ico", "bmp")):
+                riesgos.append("al pasar de PDF a una imagen intermedia de una sola página "
+                               "pueden perderse las páginas siguientes")
             if a.motor == "ffmpeg" and a.destino == "wav":
                 riesgos.append("FFmpeg limita el WAV intermedio a 16 bits")
             elif a.motor == "ffmpeg" and a.destino == "flac":
@@ -370,7 +407,7 @@ class Grafo:
         escriben_d = [a for a in self.aristas if a.destino == d]
         if _es_video(o) and d in _SALIDAS_POR_FOTOGRAMA and "gif" in alcanzables:
             return (f"un GIF animado produciría un {d.upper()} por fotograma. "
-                    "No hay una ruta para extraer una imagen única")
+                    "Indica el fotograma para extraer una imagen única con FFmpeg")
         if not escriben_d:
             return f"ningún motor disponible escribe '{d}'"
         faltan = sorted({a.origen for a in escriben_d} - alcanzables.keys())

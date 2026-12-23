@@ -67,6 +67,11 @@
 
 ## 1. Estado material del repositorio
 
+Actualización del 23/12/2026 · [Ronda 12, OCR en MCP y vigilancia, versión 0.2.0](bench/ronda-12.md).
+
+Actualización del 23/12/2026 · [Ronda 11, cadenas y controles OCR](bench/ronda-11.md).
+Las cifras que siguen corresponden al inventario histórico.
+
 **Ochenta y dos commits**, de `f0a0858` a `0b1946f`, y tras el último el árbol de trabajo quedó **limpio**. ~~Dieciséis commits, de `87091fe` a `69f08df`~~ — **los dos hashes murieron el 31/08**: el `git filter-repo --replace-text` que borró la credencial reescribió las 65 revisiones, así que **ningún hash citado antes de esa fecha resuelve**. El mapa exacto sobrevive en `.git/filter-repo/commit-map` y con él se repararon las **cuatro** citas del repositorio (§10). ~~**Un solo commit** (`87091fe`, *Investigación del ecosistema de conversión de archivos*). Todo lo posterior está sin versionar~~ — **CORREGIDO el 27/08: esa frase era del 21/08 y sobrevivió a quince commits**, entre ellos los cinco hitos y el paquete `filex/` entero. La tabla de abajo es el `git status` de aquel día y se conserva como registro histórico, no como estado:
 
 | Estado | Ficheros |

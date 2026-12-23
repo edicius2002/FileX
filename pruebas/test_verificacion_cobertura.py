@@ -62,6 +62,36 @@ class Cobertura(TestCase):
 
 
 class Avisos(TestCase):
+    def test_ico_solo_admite_el_ajuste_proporcional_declarado(self):
+        origen = dict(categoria="imagen", firma="png", ancho=1240, alto=1754)
+        salida = dict(categoria="imagen", firma="ico", ancho=181, alto=256)
+        pedido = dict(destino="ico", params={"limite_ico": 256})
+        def evaluar(destino, solicitud):
+            return [(h["regla"], h["severidad"])
+                    for h in v.punto4_pedido(destino, origen, solicitud)]
+        self.assertEqual(evaluar(salida, pedido), [("I1", "aviso")])
+        self.assertIn(("I1/V7", "fallo"), evaluar(salida, {"destino": "ico"}))
+        self.assertIn(("I1", "fallo"), evaluar(dict(salida, ancho=182), pedido))
+        self.assertIn(("I1", "fallo"), evaluar(dict(salida, ancho=90, alto=128), pedido))
+        self.assertIn(("I1/V7", "fallo"), evaluar(dict(salida, firma="png"),
+                                                   dict(pedido, destino="png")))
+        pedido["params"]["alto"] = 128
+        self.assertIn(("I1", "fallo"), evaluar(salida, pedido))
+        self.assertEqual(evaluar(dict(salida, ancho=90, alto=128), pedido), [])
+
+    def test_gif_a_ico_exige_todos_los_cuadros_del_tamano_correcto(self):
+        origen = dict(categoria="imagen", firma="gif", ancho=320, alto=180, n_imagenes=4)
+        salida = dict(categoria="desconocida", firma="ico", n_imagenes=4,
+                      tamano_comun_ico=(256, 144))
+        pedido = dict(destino="ico", params={"limite_ico": 256})
+        avisos = v.punto4_pedido(salida, origen, pedido)
+        self.assertEqual([h["severidad"] for h in avisos], ["aviso", "aviso"])
+        for cambio in (dict(n_imagenes=3), dict(tamano_comun_ico=None),
+                       dict(tamano_comun_ico=(256, 145))):
+            with self.subTest(cambio=cambio):
+                hallazgos = v.punto4_pedido(dict(salida, **cambio), origen, pedido)
+                self.assertIn("fallo", {h["severidad"] for h in hallazgos})
+
     def test_p1_distingue_paginas_contadas_comprimidas_y_ausentes(self):
         sonda = dict(categoria="pdf", n_paginas=1)
         self.assertEqual(v.punto3_propiedades(sonda, None, {}), [])
@@ -71,7 +101,7 @@ class Avisos(TestCase):
             self.assertEqual((h["regla"], h["severidad"]), ("P1", severidad))
 
     def test_a6_flac_con_mas_bits_que_el_origen_mantiene_el_aviso(self):
-        entrada = dict(categoria="av", pistas=[dict(tipo="audio", codec="aac", profundidad_bits=16)])
+        entrada = dict(categoria="av", pistas=[dict(tipo="audio", codec="pcm_s16le", profundidad_bits=16)])
         pista = dict(tipo="audio", codec="flac", profundidad_bits=16)
         salida = dict(categoria="av", pistas=[pista])
         pedido = {"destino": "flac"}
@@ -79,6 +109,19 @@ class Avisos(TestCase):
         pista["profundidad_bits"] = 24
         h, = v.punto4_pedido(salida, entrada, pedido)
         self.assertEqual((h["regla"], h["severidad"]), ("A6", "aviso"))
+
+    def test_a6_no_confunde_video_ni_profundidad_de_contenedor_con_pcm(self):
+        def audio(codec, bits):
+            return dict(tipo="audio", codec=codec, profundidad_bits=bits)
+
+        video = dict(tipo="video", codec="avc1", profundidad_bits=8)
+        salida = dict(categoria="av", pistas=[audio("flac", 24)])
+        for codec, bits in (("mp4a", 16), ("aac", 16), ("A_OPUS", 16), ("flac", 24),
+                            ("flac", None), ("flac", "0"), ("flac", "N/A")):
+            with self.subTest(codec=codec, bits=bits):
+                entrada = dict(categoria="av", pistas=[video, audio(codec, bits), audio("flac", 16)])
+                hs = v.punto4_pedido(salida, entrada, {"destino": "flac"})
+                self.assertFalse(any(h["regla"] == "A6" for h in hs))
 
 
 class Imagenes(Cobertura):
@@ -109,6 +152,39 @@ class Imagenes(Cobertura):
         self.comprobar(self.guardar("a.ico", ico(mascara=1)), salida)  # bit de relleno
         for a in (ico(mascara=128), ico(canal=120)):
             self.comprobar(self.guardar("a.ico", a), salida, "fallo", "I2")
+
+    def test_ico_multiple_no_oculta_ancho_truncado_en_otra_entrada(self):
+        entrada = self.guardar("a.bmp", bmp())
+
+        def dos(ancho):
+            uno = ico()[22:]
+            otro = dib(ancho=ancho, alto=4, bits=32) + bytes(8 * ancho + 8 * ((ancho + 31) // 32))
+            return (struct.pack("<3H", 0, 1, 2) +
+                    struct.pack("<4B2H2I", 2, 2, 0, 0, 1, 32, len(uno), 38) +
+                    struct.pack("<4B2H2I", ancho % 256, 2, 0, 0, 1, 32, len(otro), 38 + len(uno)) +
+                    uno + otro)
+
+        for ancho in (64, 256):
+            self.comprobar(entrada, self.guardar("b.ico", dos(ancho)), "ok_parcial")
+        for malo in (dos(320), dos(64)[:-1], dos(64)[:35]):
+            self.comprobar(entrada, self.guardar("b.ico", malo), "fallo", "G2")
+
+    def test_ico_multiple_con_png_y_dib_contrasta_cada_entrada(self):
+        import zlib
+
+        def bloque(tipo, datos):
+            return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos))
+
+        png = (b"\x89PNG\r\n\x1a\n" + bloque(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0))
+               + bloque(b"IDAT", zlib.compress(bytes(5))) + bloque(b"IEND", b""))
+        imagen = ico()[22:]
+        directorio = (struct.pack("<3H", 0, 1, 2)
+                      + struct.pack("<4B2H2I", 2, 2, 0, 0, 1, 32, len(imagen), 38)
+                      + struct.pack("<4B2H2I", 1, 1, 0, 0, 1, 32, len(png), 38 + len(imagen)))
+        entrada = self.guardar("a.bmp", bmp())
+        self.comprobar(entrada, self.guardar("b.ico", directorio + imagen + png), "ok_parcial")
+        malo = directorio[:22] + b"\x02" + directorio[23:] + imagen + png
+        self.comprobar(entrada, self.guardar("b.ico", malo), "fallo", "G2")
 
     def test_gif_opaco_declarado_y_control_ambiguo(self):
         salida = self.guardar("b.bmp", bmp())
@@ -216,6 +292,15 @@ class Documentos(Cobertura):
                     salida = self.paquete(formato, construir("Confidencial café " + malo))
                     self.comprobar(entrada, salida, "aviso", "D9")
                 self.comprobar(entrada, self.paquete(formato, construir("")), "fallo", "D9")
+
+    def test_png_cuenta_diapositivas_referenciadas_y_avisa_si_falta_una(self):
+        from pruebas.test_recursos_r4 import PORTADA
+        salida = self.guardar("una.png", PORTADA)
+        partes = ooxml("Título", "pptx")
+        partes["ppt/slides/s2.xml"] = partes["ppt/slides/s1.xml"]
+        self.comprobar(self.paquete("pptx", partes), salida)
+        del partes["ppt/slides/s1.xml"]
+        self.comprobar(self.paquete("pptx", partes), salida, "aviso", "P1")
 
     def test_presentacion_con_y_sin_texto(self):
         entrada = self.paquete("pptx", ooxml("Título", "pptx"))

@@ -3,7 +3,54 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
-## Sin publicar
+## [0.2.0] · 23/12/2026
+
+- La herramienta MCP `ocr` devuelve un identificador de trabajo. El monitor de
+  carpetas admite `--ocr`. Ambos guardan el texto en el destino y devuelven
+  sólo metadatos. La búsqueda de Tesseract descarta las rutas relativas.
+- Antes de publicar un PDF buscable se cotejan por página los caracteres
+  de las palabras de Tesseract con el texto que recupera Ghostscript.
+  Consulta el [alcance del cotejo](bench/ronda-12.md).
+
+- Las cadenas por EPUB de Pandoc cotejan texto e índice de libros compatibles
+  en MOBI6 y AZW3. El verificador contrasta los recuentos al salir de un GIF
+  animado y avisa si el JPG sólo entrega una imagen.
+- La CLI de OCR crea PDF buscables con Tesseract en CPU. Para TXT se puede
+  combinar una capa nativa con el OCR de la misma página mediante `--completar-texto`
+  o solicitar el orden experimental de tablas con `--por-filas`.
+
+- Las conversiones entre EPUB, MOBI6 y AZW3 cotejan el cuerpo, los autores,
+  el título y las alternativas de las imágenes en libros pequeños compatibles.
+  El escritor MOBI6 conserva las descripciones por aparición. Los libros ilustrados
+  conservan cobertura parcial si falta el contraste visual.
+- El verificador reconoce índices OpenDML DIB24 y referencias híbridas de PDF
+  con tabla clásica y flujo suplementario `/XRefStm` dentro del perfil admitido.
+- En OCR de PDF se comprueban las dimensiones antes del rasterizado y se conserva
+  el texto nativo por página. Se añaden `--forzar-ocr` y `--perfil-local`.
+
+- Al convertir PPTX directamente a PNG, FileX avisa si hay varias
+  diapositivas, incluso ocultas, o si no se puede confirmar el recuento.
+- El lector de PDF admite revisiones incrementales con flujos XRef
+  comprimidos de generación cero. Comprueba las referencias de cada revisión.
+- Los sondeos simultáneos comparten la huella del contrato y el registro de
+  motores solo cuando cada uno está completo.
+- Receta de prueba de los motores nativos en Linux con complementos de
+  lectura de SVG y escritura de AVIF para ImageMagick.
+- Las entradas documentales confinadas se cotejan con la copia privada
+  antes de iniciar Docker. Se rechazan cambios detectados durante la copia.
+- Para AZW3 y MOBI a ODT se prioriza conservar los recursos dentro de un
+  paquete y evitar títulos y autores duplicados al pasar por HTML.
+- La sonda NVENC distingue la falta de memoria y los errores de inicialización.
+  Un fallo transitorio permite volver a probar la GPU en el siguiente trabajo.
+
+- Conversión directa EPUB → PPTX con Pandoc y Lua. Se comprueban las imágenes
+  internas del libro antes de escribir las diapositivas. El planificador
+  evita rutas que pueden duplicar el título o el autor en el cuerpo.
+- Selección mediante `pagina` al rasterizar PDF con Ghostscript. Si el destino
+  es BMP y no se especifica página, se guarda la primera y se advierte
+  cuando el PDF es múltiple o su recuento es incierto.
+- Evaluación en CPU con 18 páginas de pliegos históricos de FoNDUE y sus
+  transcripciones revisadas, separada del banco sintético.
 
 - Comando experimental `ocr` para PNG, JPEG y PDF a TXT, con metadatos por
   página y publicación atómica. RapidOCR, EasyOCR y PaddleOCR admiten CPU
@@ -12,13 +59,33 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
   y comprobación de operaciones CUDA por etapa mediante ONNX Runtime.
 - Banco de OCR de 240 páginas sintéticas con medición de caracteres, palabras,
   cifras y orden de lectura en dos columnas.
+- RapidOCR, PaddleOCR y EasyOCR usan las cajas de las líneas para leer dos
+  columnas de arriba abajo cuando detectan dos márgenes estables.
+- Selección de páginas PDF en OCR mediante `--paginas 3` o `--paginas 2-4`,
+  con numeración original en los metadatos.
+- Matriz reproducible de rutas por catálogo e instalación, con ejecución
+  opcional sobre muestras temporales y veredictos por salto.
 - Controles de imágenes BMP, ICO y GIF, audio y vídeo en AVI, texto de
   documentos empaquetados y páginas comprimidas en PDF de Pandoc.
+- El verificador rechaza contradicciones entre el directorio de un ICO de
+  varias imágenes y las dimensiones internas de sus entradas DIB y PNG.
+- Ajuste proporcional de las imágenes ICO hasta 256 × 256, con aviso de
+  reducción y comprobación del número de cuadros GIF o páginas TIFF.
+- La planificación de presentaciones tiene en cuenta el riesgo de perder
+  referencias a imágenes al pasar por EPUB de Calibre y Markdown.
+- D9 compara las tablas simples de Markdown con las celdas de PPTX y el
+  identificador de diapositiva con el ancla de DOCX, ODT o EPUB.
+- Al pasar de GIF a PDF o TIFF, se recompone cada cuadro antes de crear la
+  página. Las rutas PDF → ICO priorizan conservar las páginas vía TIFF.
+- El resumen de conversión da prioridad a un aviso sobre una comprobación
+  parcial, aunque aparezca en un paso posterior.
 - Corrección del relleno temporal en AVI, de la elección de rutas con riesgo de
   perder precisión o transparencia y del barrido de temporales en Windows.
-- Renovados los 172 sondeos del paquete. La certificación local pasó de 167 a
-  218 resultados completos de 232 entradas. Quedan cinco parciales, cuatro
-  avisos de FLAC y cinco exclusiones.
+- A6 compara la profundidad de la primera pista de audio entre códecs sin
+  pérdida. Se corrigieron cuatro falsos avisos al convertir AAC y Opus a FLAC.
+- Renovados los 173 sondeos del paquete. La certificación local pasó de 167 a
+  223 resultados completos de 233 entradas. Quedan cinco parciales de Calibre
+  y cinco exclusiones. EPUB → PPTX sigue avisando si aparecen pies visibles.
 
 ## [0.1.0] · 22/12/2026
 

@@ -1,6 +1,7 @@
 """N40 y C51 sin Docker, con directorios e identificadores de imagen de prueba."""
 
 import copy
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import tempfile
@@ -30,6 +31,54 @@ class EntradaDocumental(unittest.TestCase):
 
     def convertir(self):
         return self.fx.convertir(str(self.entrada), str(self.salida))
+
+    def test_no_monta_un_documento_que_cambia_durante_la_copia(self):
+        # La primera escritura en el archivo privado sincroniza al editor.
+        # No dependemos de una pausa ni del tiempo de arranque de Docker.
+        tam = 3 * 1024 * 1024
+        self.salida.write_bytes(b"anterior")
+        with ThreadPoolExecutor(max_workers=1) as editor:
+            for cambio in ("reescribir", "truncar", "ampliar"):
+                with self.subTest(cambio=cambio):
+                    self.entrada.write_bytes(b"A" * tam)
+                    marcas = []
+
+                    def modificar():
+                        with self.entrada.open("r+b") as f:
+                            if cambio == "reescribir":
+                                f.write(b"B" * tam)
+                            elif cambio == "truncar":
+                                f.truncate(1)
+                            else:
+                                f.seek(0, os.SEEK_END)
+                                f.write(b"B")
+
+                    def abrir(ruta, modo, *args, **kwargs):
+                        archivo = open(ruta, modo, *args, **kwargs)
+                        if Path(ruta).name != "entrada.md" or "x" not in modo:
+                            return archivo
+                        escribir = archivo.write
+
+                        def sincronizar(datos):
+                            n = escribir(datos)
+                            if not marcas:
+                                marcas.append(archivo.tell())
+                                editor.submit(modificar).result(timeout=10)
+                            return n
+
+                        archivo.write = sincronizar
+                        return archivo
+
+                    with patch.object(nucleo, "open", abrir, create=True), \
+                            patch.object(nucleo.invocacion, "ejecutar") as invocar:
+                        resultado = self.convertir()
+                    self.assertEqual(len(marcas), 1)
+                    self.assertTrue(0 < marcas[0] < tam)
+                    invocar.assert_not_called()
+                    self.assertFalse(resultado.ok)
+                    self.assertIn("copia", resultado.motivo)
+                    self.assertEqual(self.salida.read_bytes(), b"anterior")
+                    self.assertEqual(list(self.base.glob("filex-*")), [])
 
     def test_monta_la_copia_privada_separada_y_la_recoge_al_fallar_el_motor(self):
         observado = {}
@@ -62,7 +111,7 @@ class EntradaDocumental(unittest.TestCase):
             raise OSError("escritura interrumpida")
 
         self.salida.write_bytes(b"anterior")
-        with patch.object(nucleo.shutil, "copyfileobj", side_effect=interrumpir), \
+        with patch.object(nucleo, "_copiar_documento", side_effect=interrumpir), \
                 patch.object(nucleo.invocacion, "ejecutar") as llamada:
             for _ in range(2):
                 resultado = self.convertir()

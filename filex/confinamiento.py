@@ -136,6 +136,11 @@ class Denegado(Exception):
         super().__init__(MENSAJE_OPACO)
 
 
+def mismo_directorio(a: str, b: str) -> bool:
+    """Identidad de carpetas, incluso si el destino aún no existe. No concede acceso."""
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
 def _norm(p: str) -> str:
     """R3: `normcase` para que la comparación no dependa de mayúsculas ni de
     la barra. Cinco falsos negativos medidos en Windows por saltárselo."""

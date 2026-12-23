@@ -123,7 +123,10 @@ def _ocr(fx: FileX, args) -> int:
 
     try:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
-                              dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp)
+                              dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp,
+                              paginas=args.paginas, forzar_ocr=args.forzar_ocr,
+                              perfil_local=args.perfil_local, por_filas=args.por_filas,
+                              completar_texto=args.completar_texto)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -141,11 +144,14 @@ def _ocr(fx: FileX, args) -> int:
         if args.json:
             print(json.dumps(datos, ensure_ascii=False, indent=2))
         else:
-            print(f"{args.salida} [{datos['veredicto']}] · {args.motor} "
+            print(f"{args.salida} [{datos['veredicto']}] · {datos['motor']} "
                   f"({datos['dispositivo']}) · {len(datos['paginas'])} página(s), "
                   f"{datos['caracteres']} caracteres")
-            print(f"Proveedor {datos['proveedor']} · versión {datos['version']} · "
-                  f"modelo {datos['modelo']}")
+            if datos["motor"] != "txtwrite":
+                print(f"Proveedor {datos['proveedor']} · versión {datos['version']} · "
+                      f"modelo {datos['modelo']}")
+            if perfil := datos.get("perfil_local"):
+                print(f"Perfil OCR {perfil['estado']} · {perfil['huella']}")
             if datos["aviso"]:
                 print(datos["aviso"])
         return 0
@@ -159,7 +165,12 @@ def _ocr(fx: FileX, args) -> int:
 
 
 def _plan(fx: FileX, args) -> int:
-    dec = fx.planificar(args.entrada, args.salida)
+    if args.pagina is not None:
+        dec = fx.planificar(args.entrada, args.salida, {"pagina": args.pagina})
+    elif args.fotograma is None:
+        dec = fx.planificar(args.entrada, args.salida)
+    else:
+        dec = fx.planificar(args.entrada, args.salida, {"fotograma": args.fotograma})
     if not dec.hay:
         print(f"NO HAY CAMINO — {dec.motivo}")
         return 1
@@ -198,6 +209,15 @@ def _convertir(fx: FileX, args) -> int:
                   f"{type(pedido).__name__}", file=sys.stderr)
             return 2
 
+    for clave in ("fotograma", "pagina"):
+        valor = getattr(args, clave)
+        if valor is None:
+            continue
+        pedido = pedido or {}
+        if clave in pedido:
+            print(f"indica {clave} una sola vez, en --{clave} o --params", file=sys.stderr)
+            return 2
+        pedido[clave] = valor
     conv = fx.convertir(args.entrada, args.salida, pedido, timeout=args.timeout)
 
     if args.json:
@@ -272,13 +292,24 @@ def construir_parser() -> argparse.ArgumentParser:
     c.set_defaults(func=_convertir)
 
     from .ocr import DISPOSITIVOS, ENTORNOS
-    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF escaneado")
+    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
-    o.add_argument("salida", help="archivo TXT nuevo, codificado en UTF-8")
+    o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
     o.add_argument("--dispositivo", choices=DISPOSITIVOS, default="auto",
                    help="auto intenta CUDA con RapidOCR. CUDA explícita también admite PaddleOCR y EasyOCR.")
     o.add_argument("--ppp", type=int, default=200, help="resolución PDF, de 72 a 400 (200)")
+    o.add_argument("--paginas", metavar="N[-M]",
+                   help="página o intervalo inclusivo de un PDF (ej. 3 o 2-4, máximo 100 páginas)")
+    o.add_argument("--forzar-ocr", action="store_true",
+                   help="ignorar la capa de texto del PDF y reconocer todas las páginas elegidas")
+    o.add_argument("--por-filas", action="store_true",
+                   help="orden experimental para tablas escaneadas, no para prosa en columnas")
+    o.add_argument("--completar-texto", action="store_true",
+                   help="PDF a TXT, leer también las imágenes y añadir líneas nativas ausentes")
+    o.add_argument("--perfil-local", action="store_true",
+                   help="validar el motor con Ghostscript y pesos locales antes del OCR, "
+                        "con conexiones de Python bloqueadas en el trabajador")
     o.add_argument("--timeout", type=float, default=120.0,
                    help="segundos por página y por invocación del rasterizador")
     o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")
@@ -308,6 +339,12 @@ def construir_parser() -> argparse.ArgumentParser:
     pl = sub.add_parser("plan", help="qué camino se elegiría, y qué se descarta")
     pl.add_argument("entrada")
     pl.add_argument("salida")
+    for comando in (pl, c):
+        seleccion = comando.add_mutually_exclusive_group()
+        seleccion.add_argument("--fotograma", type=int, metavar="N",
+                               help="extraer un cuadro de vídeo o GIF a PNG, JPG o BMP, desde 1")
+        seleccion.add_argument("--pagina", type=int, metavar="N",
+                               help="elegir la página al rasterizar un PDF con Ghostscript, desde 1")
     pl.set_defaults(func=_plan)
     return p
 

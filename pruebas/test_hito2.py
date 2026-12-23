@@ -63,6 +63,27 @@ def _ffmpeg():
 class TablaDeCodecs(unittest.TestCase):
     """Lo que se puede comprobar sin tocar la tarjeta."""
 
+    def test_av1_nvenc_sondea_y_codifica_en_420_sin_forzar_ocho_bits(self):
+        # El testsrc RGB puede negociar YUV444P, que la RTX 5060 Laptop
+        # rechaza con AV1 incluso cuando codifica 4:2:0 a 8 y 10 bits.
+        with mock.patch.object(gpu.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, stdout=b"")
+            self.assertTrue(gpu._sondear("av1_nvenc")[0])
+            sonda = run.call_args.args[0]
+        with mock.patch.object(gpu, "capacidad", return_value=(True, 0, "")):
+            orden, _ = motores.FFmpeg().orden("e.mkv", "s.mp4", {"codec_video": "av1"})
+        for argv in (sonda, orden):
+            self.assertIn("av1_nvenc", argv)
+            self.assertIn("-vf", argv)
+            self.assertEqual(argv[argv.index("-vf") + 1], "format=yuv420p|p010le")
+
+    def test_el_filtro_av1_nvenc_no_se_aplica_a_otros_codificadores(self):
+        for codec, admite in (("av1", False), ("h264", True), ("hevc", True)):
+            with self.subTest(codec=codec), mock.patch.object(
+                    gpu, "capacidad", return_value=(admite, 0, "")):
+                orden, _ = motores.FFmpeg().orden("e.mkv", "s.mp4", {"codec_video": codec})
+                self.assertNotIn("-vf", orden)
+
     def test_toda_familia_tiene_una_salida_de_cpu(self):
         """**El criterio del hito es «degrada sin intervención», y eso exige que
         haya adónde degradar.** Una familia cuyos candidatos sean todos de NVENC
@@ -216,6 +237,29 @@ class DegradacionSinIntervencion(unittest.TestCase):
         self.assertEqual(info["codec_video_real"], "hevc_nvenc")
         self.assertTrue(info["nvenc"])
         self.assertEqual(info["degradado_de"], "")
+
+    def test_motivo_de_degradacion_y_reintento_tras_fallo_transitorio(self):
+        for texto, motivo, transitorio in (
+            (b"Unknown encoder 'hevc_nvenc'", "compilación", False),
+            (b"No capable devices found", "tarjeta", False),
+            (b"OpenEncodeSessionEx failed: out of memory (10)", "memoria", True),
+            (b"CUDA_ERROR_OUT_OF_MEMORY", "memoria", True),
+            (b"Cannot load nvcuda.dll", "inicializar", True),
+            (b"Error while opening encoder", "abrirse", True),
+        ):
+            with self.subTest(texto=texto):
+                gpu.olvidar()
+                fallo = subprocess.CompletedProcess([], gpu.AVERROR_EXTERNAL, texto)
+                exito = subprocess.CompletedProcess([], 0, b"")
+                with mock.patch.object(gpu, "poseido", return_value=True), \
+                        mock.patch.object(gpu.subprocess, "run", side_effect=[fallo, exito]) as ejecutar:
+                    primero = self.m.elegir_codec("hevc")
+                    self.assertEqual(primero["codec_video_real"], "libx265")
+                    self.assertIn(motivo, primero["degradado_motivo"])
+                    self.assertEqual(primero["degradado_rc"], gpu.AVERROR_EXTERNAL)
+                    segundo = self.m.elegir_codec("hevc")
+                    self.assertEqual(segundo["nvenc"], transitorio)
+                    self.assertEqual(ejecutar.call_count, 2 if transitorio else 1)
 
     def test_av1_degrada_a_libsvtav1_y_lo_declara(self):
         gpu._CACHE["av1_nvenc"] = (False, gpu.AVERROR_EXTERNAL, "sin codificador")

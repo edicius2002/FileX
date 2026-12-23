@@ -3,13 +3,17 @@
 import io
 import json
 import os
+import subprocess
+import threading
+import time
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from filex import cli, gpu, invocacion, ocr, sidecar
+from filex import cli, gpu, invocacion, mcp, ocr, ocr_pdf, ocr_perfil, servicio, sidecar, watcher
+from filex.nucleo import FileX
 
 
 def png(ancho=320, alto=200):
@@ -22,6 +26,117 @@ def lectura(texto="Línea privada", dispositivo="cpu"):
     return dict(ok=True, texto=texto, chars=len(texto), dispositivo=dispositivo,
                 proveedor="CUDAExecutionProvider" if dispositivo == "cuda" else "simulado",
                 modelo="prueba", version="1.0", idioma="es", ms=4.4)
+
+
+class SuperficiesOCR(TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(TemporaryDirectory()))
+        self.raiz = self.base / "permitida"
+        self.raiz.mkdir()
+        self.entrada = self.raiz / "pagina.png"
+        self.entrada.write_bytes(png())
+        self.salida = self.raiz / "salida.txt"
+        self.enterContext(patch("filex.nucleo._motores.sondear_todos", return_value=[]))
+        self.enterContext(patch("filex.nucleo.barrer_huerfanos"))
+        self.fx = FileX(raices_lectura=[str(self.raiz)])
+        self.trabajos = servicio.Trabajos(str(self.base / "trabajos"))
+        self.sv = servicio.Servicio(self.fx, self.trabajos)
+        self.reg = self.enterContext(patch.object(sidecar, "Registro")).return_value.__enter__.return_value
+        self.reg.residentes = {}
+        self.reg.procesar.return_value = lectura("privada 99012")
+
+    def solicitar(self, **kw):
+        campos = dict(entrada=str(self.entrada), salida=str(self.salida), dispositivo="cpu")
+        return self.sv.despachar("ocr", campos | kw)
+
+    def resultado(self, inicio):
+        self.assertIn("job_id", inicio)
+        for _ in range(200):
+            dato = self.sv.despachar("job", dict(job_id=inicio["job_id"], accion="resultado"))
+            if dato["estado"] != servicio.TRABAJANDO:
+                return dato
+            time.sleep(0.025)
+        self.fail("no terminó el trabajo")
+
+    def test_mcp_ocr_es_un_trabajo_sin_transcripcion_en_el_registro(self):
+        catalogo = json.loads(mcp.catalogo_serializado(self.fx))
+        herramienta, = [h for h in catalogo if h["name"] == "ocr"]
+        self.assertEqual(herramienta["inputSchema"]["required"], ["entrada", "salida"])
+        dato = self.resultado(self.solicitar(por_filas=True))
+        self.assertEqual(dato["estado"], servicio.COMPLETADO)
+        self.assertEqual(dato["veredicto"], "aviso")
+        self.assertEqual(dato["paginas"], 1)
+        self.assertEqual(dato["caracteres"], 13)
+        self.assertEqual(self.salida.read_text("utf8"), "privada 99012")
+        self.assertNotIn("privada", json.dumps(dato))
+        for registro in (self.base / "trabajos").glob("*.json"):
+            self.assertNotIn("privada", registro.read_text("utf8"))
+
+    def test_opciones_y_raices_se_rechazan_antes_de_arrancar(self):
+        with patch.object(self.trabajos, "nuevo") as alta:
+            for kw in (dict(salida=str(self.base / "fuera.txt")), dict(motor="otro"),
+                       dict(ppp=True), dict(por_filas="false"), dict(paginas="1"),
+                       dict(salida=str(self.raiz / "salida.pdf")), dict(python="otro")):
+                with self.subTest(kw=kw):
+                    self.assertIn("error", self.solicitar(**kw))
+            alta.assert_not_called()
+        self.assertFalse(self.salida.exists())
+
+    def test_fallo_opaco_y_destino_existente(self):
+        for excepcion in (ValueError, RuntimeError):
+            self.reg.procesar.side_effect = excepcion("privada")
+            dato = self.resultado(self.solicitar())
+            self.assertEqual(dato["estado"], servicio.FALLIDO)
+            self.assertNotIn("privada", json.dumps(dato))
+        self.assertFalse(self.salida.exists())
+        self.salida.write_text("anterior")
+        self.assertEqual(self.resultado(self.solicitar())["estado"], servicio.FALLIDO)
+        self.assertEqual(self.salida.read_text(), "anterior")
+
+    def test_cancelacion_durante_el_reconocimiento_impide_publicar(self):
+        leyendo, continuar = threading.Event(), threading.Event()
+
+        def leer(*args, **kwargs):
+            leyendo.set()
+            continuar.wait(10)
+            return lectura()
+
+        self.reg.procesar.side_effect = leer
+        inicio = self.solicitar()
+        try:
+            self.assertTrue(leyendo.wait(5))
+            self.sv.job(inicio["job_id"], "cancelar")
+        finally:
+            continuar.set()
+        self.assertEqual(self.resultado(inicio)["estado"], servicio.CANCELADO)
+        self.assertFalse(self.salida.exists())
+
+    def test_tesseract_no_busca_en_rutas_relativas(self):
+        exe = self.base / ("tesseract.exe" if os.name == "nt" else "tesseract")
+        exe.touch(mode=0o755)
+        with patch.dict(os.environ, {"PATH": os.pathsep.join(["", ".", str(self.base)])}):
+            self.assertEqual(sidecar.buscar_tesseract(), exe)
+        with patch.dict(os.environ, {"PATH": ".", "ProgramFiles": ""}):
+            self.assertIsNone(sidecar.buscar_tesseract())
+
+    def test_vigilante_ocr_filtra_y_no_reprocesa_sus_salidas(self):
+        carpeta = self.raiz / "salidas"
+        carpeta.mkdir()
+        (self.raiz / "ignorar.docx").write_bytes(b"no es una imagen")
+        v = watcher.Vigilante(self.fx, [self.raiz], carpeta, "txt", motor_ocr="rapidocr",
+                              parametros={"dispositivo": "cpu"}, trabajos=self.trabajos,
+                              estables=1, cerrojo=False, coherencia=False, recursivo=True)
+        atendido, = v.paso()
+        self.assertEqual(atendido.estado, "convertido")
+        self.assertEqual((carpeta / "pagina.txt").read_text("utf8"), "privada 99012")
+        self.assertEqual(v.paso(), [])
+        self.assertNotIn("privada", json.dumps(self.sv.job(atendido.job_id, "resultado")))
+        (carpeta / "generado.pdf").write_bytes(b"%PDF-1.4")
+        v = watcher.Vigilante(self.fx, [self.raiz], carpeta, "pdf", motor_ocr="tesseract",
+                              estables=1, cerrojo=False, coherencia=False, recursivo=True)
+        self.assertEqual([h.ruta for h in v.maduros()], [str(self.entrada)])
+        with self.assertRaises(ValueError):
+            watcher.Vigilante(self.fx, [self.raiz], self.raiz, "pdf", motor_ocr="tesseract")
 
 
 class ComandoOCR(TestCase):
@@ -54,6 +169,23 @@ class ComandoOCR(TestCase):
         self.assertNotIn("privada", salida.getvalue())
         return json.loads(salida.getvalue())
 
+    def test_filas_es_explicito_y_solo_para_motores_con_cajas(self):
+        datos = self.ejecutar("--por-filas")
+        self.assertTrue(self.reg.procesar.call_args.kwargs["por_filas"])
+        self.assertIn("filas", datos["aviso"])
+        self.salida.unlink()
+        self.ejecutar("--motor", "tesseract", "--por-filas", rc=2)
+        self.assertFalse(self.salida.exists())
+
+    def test_pdf_buscable_no_descarta_texto_nativo_sin_permiso(self):
+        self.entrada = self.raiz / "mixto.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+        self.salida = self.raiz / "buscable.pdf"
+        with patch("filex.ocr_pdf.preparar", return_value=[ocr_pdf.Pagina(1, None, "Texto nativo")]):
+            datos = self.ejecutar("--motor", "tesseract", rc=1)
+        self.assertIn("--forzar-ocr", datos["motivo"])
+        self.assertFalse(self.salida.exists())
+
     def test_imagen_usa_copia_privada_y_entrega_solo_metadatos(self):
         def procesar(motor, ruta, **kw):
             self.assertEqual(motor, "rapidocr")
@@ -65,7 +197,10 @@ class ComandoOCR(TestCase):
             return lectura()
 
         self.reg.procesar.side_effect = procesar
-        datos = self.ejecutar("--timeout", "8")
+        with patch.object(ocr_perfil, "validar") as validar:
+            datos = self.ejecutar("--timeout", "8")
+            validar.assert_not_called()
+        self.assertNotIn("perfil_local", datos)
         self.assertTrue(datos["ok"])
         self.assertEqual(datos["veredicto"], "ok")
         self.assertEqual(datos["paginas"][0]["proveedor"], "simulado")
@@ -85,6 +220,94 @@ class ComandoOCR(TestCase):
             self.assertFalse(self.ejecutar(rc=1)["ok"])
             self.assertFalse(salida.exists())
         self.clase.assert_not_called()
+
+    def preparar_control(self):
+        self.cache = self.base / "cache"
+        self.enterContext(patch.dict(os.environ, FILEX_CACHE_DIR=str(self.cache)))
+        self.control = self.enterContext(patch.object(
+            ocr_perfil, "_control", return_value=(self.base / "control.png",
+                                                 {"sha256": "a" * 64, "version": "10"})))
+        self.instalacion = dict(pesos={"rec": "b" * 64}, paquetes={"rapidocr": "3.9"})
+        self.reg.meta = {"instalacion": self.instalacion}
+        self.reg.residentes = {("rapidocr", "cpu"): self.reg}
+        self.reg.sobrantes.return_value = []
+        self.correcta = dict(lectura("TEXTO 2026"), motor="rapidocr", proveedor="CPUExecutionProvider")
+        self.documento = dict(lectura(), motor="rapidocr", proveedor="CPUExecutionProvider")
+
+    def test_perfil_local_exige_lectura_incluso_para_reutilizar(self):
+        self.preparar_control()
+        claves = []
+        for i, estado in enumerate(("creado", "reutilizado", "creado", "creado", "creado")):
+            if i == 2:
+                self.instalacion["pesos"]["rec"] = "c" * 64
+            if i == 3:
+                self.instalacion["paquetes"]["rapidocr"] = "4"
+            if i == 4:
+                self.control.return_value[1]["sha256"] = "d" * 64
+            self.reg.procesar.side_effect = [self.correcta, self.documento]
+            datos = self.ejecutar("--perfil-local")
+            self.assertEqual(datos["perfil_local"]["estado"], estado)
+            claves.append(datos["perfil_local"]["huella"])
+            self.assertEqual(self.salida.read_text("utf-8"), "Línea privada")
+            self.assertEqual(len(datos["paginas"]), 1)
+            self.salida.unlink()
+        self.assertTrue(self.clase.call_args.kwargs["fabrica"]("rapidocr", "cpu").perfil_local)
+        self.assertEqual(claves[0], claves[1])
+        self.assertEqual(len(set(claves)), 4)
+        archivo = self.cache / "ocr" / (claves[-1] + ".json")
+        self.assertNotIn("privada", archivo.read_text("utf-8"))
+        archivo.write_text("{}")
+        self.reg.procesar.side_effect = [self.correcta]
+        self.ejecutar("--perfil-local", rc=1)
+        self.assertFalse(self.salida.exists())
+        self.assertEqual(self.reg.procesar.call_count, 11)
+
+    def test_perfil_local_falla_antes_del_documento_y_no_crea_cache(self):
+        self.preparar_control()
+        for cambios in (dict(ok=False), dict(texto="TEXTO 2025"), dict(chars=1),
+                        dict(dispositivo="cuda"), dict(proveedor="otro"), dict(modelo=None)):
+            self.reg.procesar.side_effect = [dict(self.correcta, **cambios)]
+            self.ejecutar("--perfil-local", rc=1)
+            self.assertFalse(self.salida.exists())
+            self.assertFalse((self.cache / "ocr").exists())
+
+    def test_perfil_local_rechaza_cambio_de_trabajador_tras_control(self):
+        self.preparar_control()
+
+        def procesar(motor, ruta, **kw):
+            if Path(ruta).name == "control.png":
+                return self.correcta
+            self.reg.meta = {"instalacion": {"pesos": {"rec": "0" * 64}}}
+            return self.documento
+
+        self.reg.procesar.side_effect = procesar
+        self.ejecutar("--perfil-local", rc=1)
+        self.assertFalse(self.salida.exists())
+
+    def test_perfil_local_bloquea_conexiones_solo_en_el_hijo(self):
+        import sys
+        programa = """
+import socket, sys
+from filex import sidecar
+sys.addaudithook(sidecar._sin_red)
+try:
+    socket.getaddrinfo('127.0.0.1', 80)
+except PermissionError:
+    sys.exit(0)
+sys.exit(1)
+"""
+        subprocess.run([sys.executable, "-X", "utf8", "-c", programa],
+                       cwd=Path(__file__).resolve().parents[1], check=True, timeout=20)
+        for evento in ("socket.connect", "socket.sendto", "socket.sendmsg"):
+            with self.assertRaises(PermissionError):
+                sidecar._sin_red(evento, ())
+
+    def test_perfil_local_huella_de_pesos_sin_rutas(self):
+        perfil = sidecar._instalacion({"modelo": self.entrada}, [])
+        self.assertNotIn(str(self.entrada), str(perfil))
+        self.entrada.write_bytes(png(321))
+        nuevo = sidecar._instalacion({"modelo": self.entrada}, [])
+        self.assertNotEqual(perfil["pesos"], nuevo["pesos"])
 
     def test_no_sobrescribe_antes_ni_durante_el_trabajo(self):
         self.salida.write_text("original")
@@ -229,9 +452,9 @@ class ComandoOCR(TestCase):
             self.paginas = [carpeta / "1.png", carpeta / "2.png"]
             for i, p in enumerate(self.paginas):
                 p.write_bytes(png(100 + i))
-            return self.paginas
+            return [ocr_pdf.Pagina(i, ruta) for i, ruta in enumerate(self.paginas, 1)]
 
-        with patch("filex.ocr_pdf.rasterizar", side_effect=rasterizar):
+        with patch("filex.ocr_pdf.preparar", side_effect=rasterizar):
             self.reg.procesar.side_effect = [lectura(), {"ok": False, "error": "privada"}]
             self.ejecutar(rc=1)
             self.assertFalse(self.salida.exists())
@@ -240,6 +463,144 @@ class ComandoOCR(TestCase):
             self.assertEqual(len(datos["paginas"]), 2)
             self.assertEqual(self.salida.read_text(encoding="utf-8"), "primera\n\f\nsegunda")
             self.assertFalse(any(p.exists() for p in self.paginas))
+
+    def test_paginas_exige_pdf_y_un_intervalo_positivo_de_hasta_cien(self):
+        self.ejecutar("--paginas", "3", rc=2)
+        self.entrada = self.raiz / "entrada.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+        with patch.object(ocr_pdf, "preparar") as rasterizar:
+            for valor in ("", "0", "-1", "1-0", "5-3", "2-102", "1,2", "3-", "1-2-3",
+                          "+1", " 1", "1.0", "٠١", "9999999999"):
+                with self.subTest(valor=valor):
+                    self.ejecutar("--paginas", valor, rc=2)
+            rasterizar.assert_not_called()
+        self.clase.assert_not_called()
+        self.assertFalse(self.salida.exists())
+
+    def test_paginas_delimita_ghostscript_y_rechaza_un_intervalo_incompleto(self):
+        self.entrada = self.raiz / "entrada.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+
+        def generar(orden, cwd, timeout):
+            self.assertIn("-dFirstPage=51", orden)
+            self.assertIn("-dLastPage=150", orden)
+            self.assertIn("-dNODISPLAY", orden)
+            return invocacion.Resultado(orden, 0, 1, salida_txt="149\n")
+
+        with patch.object(ocr_pdf, "_ghostscript", return_value="gs"), \
+                patch.object(invocacion, "ejecutar", side_effect=generar) as ejecutar:
+            datos = self.ejecutar("--paginas", "51-150", rc=1)
+            ejecutar.assert_called_once()
+        self.assertIn("intervalo", datos["motivo"])
+        self.clase.assert_not_called()
+        self.assertFalse(self.salida.exists())
+
+    def test_paginas_con_ghostscript_real_usa_la_numeracion_del_documento(self):
+        gs = ocr_pdf._ghostscript()
+        if not gs:
+            self.skipTest("falta Ghostscript")
+        self.entrada = self.raiz / "cuatro.pdf"
+        # A 72 ppp el ancho en píxeles identifica la página sin necesitar un modelo OCR.
+        paginas = " ".join(f"<< /PageSize [{n * 100} 200] >> setpagedevice showpage"
+                           for n in range(1, 5))
+        subprocess.run([gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite",
+                        f"-sOutputFile={self.entrada}", "-c", paginas], check=True, timeout=30)
+
+        def leer(motor, ruta, **kw):
+            with open(ruta, "rb") as imagen:
+                ancho = int.from_bytes(imagen.read(20)[16:20], "big")
+            return lectura(str(ancho))
+
+        self.reg.procesar.side_effect = leer
+        for rango in ("4-5", "5"):
+            self.ejecutar("--paginas", rango, rc=1)
+            self.assertFalse(self.salida.exists())
+        self.clase.assert_not_called()
+        for rango, numeros in (("2-4", [2, 3, 4]), ("3", [3])):
+            datos = self.ejecutar("--paginas", rango, "--ppp", "72")
+            self.assertEqual([p["pagina"] for p in datos["paginas"]], numeros)
+            self.assertEqual(self.salida.read_text(encoding="utf-8"),
+                             "\n\f\n".join(str(n * 100) for n in numeros))
+            self.salida.unlink()
+
+    def test_mixto_con_ghostscript_conserva_texto_y_solo_lee_los_escaneos(self):
+        gs = ocr_pdf._ghostscript()
+        if not gs:
+            self.skipTest("falta Ghostscript")
+        self.entrada = self.raiz / "mixto.pdf"
+        paginas = " ".join(
+            f"<< /PageSize [{n * 100} 200] >> setpagedevice "
+            f"/Helvetica 10 selectfont 5 100 moveto ({texto}) show showpage"
+            for n, texto in enumerate(["", "Linea privada exacta", "", "42", "Final privado"], 1))
+        subprocess.run([gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-sDEVICE=pdfwrite",
+                        f"-sOutputFile={self.entrada}", "-c", paginas], check=True, timeout=30)
+        anchos = []
+
+        def leer(motor, ruta, **kw):
+            ancho = int.from_bytes(Path(ruta).read_bytes()[16:20], "big")
+            anchos.append(ancho)
+            return lectura("42\ncuarta" if ancho == 400 else str(ancho))
+
+        self.reg.procesar.side_effect = leer
+        datos = self.ejecutar("--paginas", "2", dispositivo="auto")
+        self.assertEqual(datos["motor"], "txtwrite")
+        self.assertEqual(self.salida.read_text("utf-8"), "Linea privada exacta")
+        self.clase.assert_not_called()
+        self.lock.tomar.assert_not_called()
+        self.salida.unlink()
+        datos = self.ejecutar("--paginas", "2-5", "--ppp", "72")
+        self.assertEqual(anchos, [300, 400])
+        self.assertEqual([p["pagina"] for p in datos["paginas"]], [2, 3, 4, 5])
+        self.assertEqual([p["origen"] for p in datos["paginas"]], ["nativo", "ocr", "ocr", "nativo"])
+        self.assertEqual(datos["motor"], "rapidocr")
+        self.assertEqual(self.salida.read_text("utf-8"),
+                         "Linea privada exacta\n\f\n300\n\f\n42\ncuarta\n\f\nFinal privado")
+        self.salida.unlink()
+        self.ejecutar("--paginas", "2", "--ppp", "72", "--forzar-ocr")
+        self.assertEqual(self.salida.read_text("utf-8"), "200")
+        self.salida.unlink()
+        datos = self.ejecutar("--paginas", "2", "--ppp", "72", "--completar-texto")
+        self.assertEqual(datos["paginas"][0]["origen"], "mixto")
+        self.assertEqual(self.salida.read_text("utf-8"), "Linea privada exacta\n200")
+        self.salida.unlink()
+        self.reg.procesar.side_effect = [lectura("Linea privada exacta\nImagen 45")]
+        self.ejecutar("--paginas", "2", "--ppp", "72", "--completar-texto")
+        self.assertEqual(self.salida.read_text("utf-8"), "Linea privada exacta\nImagen 45")
+        self.salida.unlink()
+        self.ejecutar("--forzar-ocr", "--completar-texto", rc=2)
+
+    def test_capa_corta_no_oculta_el_escaneo_y_no_hay_salida_parcial(self):
+        self.ejecutar("--forzar-ocr", rc=2)
+        self.entrada = self.raiz / "entrada.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+        hojas = [ocr_pdf.Pagina(1, None, "Linea privada exacta"),
+                 ocr_pdf.Pagina(2, self.entrada, "42")]
+        with patch.object(ocr_pdf, "preparar", return_value=hojas):
+            self.reg.procesar.side_effect = [{"ok": False}, lectura("escaneo")]
+            self.ejecutar(rc=1)
+            self.assertFalse(self.salida.exists())
+            datos = self.ejecutar()
+        self.assertEqual(datos["paginas"][1]["origen"], "mixto")
+        self.assertEqual(self.salida.read_text("utf-8"), "Linea privada exacta\n\f\n42\nescaneo")
+
+    def test_escala_herencia_y_seleccion_antes_de_rasterizar(self):
+        if not ocr_pdf._ghostscript():
+            self.skipTest("falta Ghostscript")
+        from pruebas.test_pdf_r7 import clasico
+        self.entrada = self.raiz / "escala.pdf"
+        self.entrada.write_bytes(clasico(
+            b"<</Type/Catalog/Pages 2 0 R>>",
+            b"<</Type/Pages/Count 2/Kids [3 0 R 4 0 R]/Resources<<>>/MediaBox[-10 5 100 200]>>",
+            b"<</Type/Page/Parent 2 0 R>>",
+            b"<</Type/Page/Parent 2 0 R/UserUnit 50/Rotate 90>>"))
+        with patch.object(invocacion, "ejecutar", wraps=invocacion.ejecutar) as lanzar:
+            datos = self.ejecutar("--ppp", "72", rc=1)
+            lanzar.assert_called_once()
+            self.assertIn("página 2", datos["motivo"])
+            self.assertFalse(self.salida.exists())
+            self.clase.assert_not_called()
+        self.ejecutar("--ppp", "72", "--paginas", "1")
+        self.reg.procesar.assert_called_once()
 
     def test_cancelacion_y_error_no_publican_ni_retienen_destino(self):
         with patch.object(invocacion, "hilo_cancelado", return_value=True):

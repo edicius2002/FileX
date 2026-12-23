@@ -10,15 +10,16 @@
 elige una ruta y comprueba cada paso. Por ejemplo, al pasar un MKV a MP4 compara las pistas de
 entrada y salida para detectar si se perdió una pista de audio.
 
-**FileX 0.1.0** está orientado al uso local con archivos de
+**FileX 0.2.0** está orientado al uso local con archivos de
 confianza. La cobertura depende de los motores disponibles, sus versiones y el contenido del
 archivo. Revisa los [límites conocidos](PENDIENTE.md) antes de automatizar un servicio.
 
 **OCR experimental desde el clon.** El comando `ocr` extrae texto de PNG, JPEG y PDF
 escaneados. Admite RapidOCR, PaddleOCR y EasyOCR en CPU o NVIDIA CUDA y Tesseract en CPU.
 Consulta la [instalación opcional](GUIA-DE-USO.md#6-ocr-experimental) y la
-[comparación de calidad](PLAN-OCR-GPU.md). La certificación de 0.1.0 cubre las
-conversiones tradicionales. El OCR se valida por separado.
+[comparación de calidad](PLAN-OCR-GPU.md). También puedes solicitarlo por
+[MCP y el monitor de carpetas](GUIA-DE-USO.md#ocr-en-mcp-y-en-carpetas).
+La certificación cubre las conversiones tradicionales. El OCR se valida por separado.
 
 ## Primera conversión
 
@@ -86,29 +87,37 @@ aplicable por separado. Puedes repetirlo con `filex certificar --repetir --json`
 
 | Motor | Completas | Parciales | Avisos | Fallos o errores | Omitidas |
 |---|---:|---:|---:|---:|---:|
-| FFmpeg | 81 | 0 | 4 | 0 | 0 |
+| FFmpeg | 85 | 0 | 0 | 0 | 0 |
 | ImageMagick | 67 | 0 | 0 | 0 | 0 |
 | Ghostscript | 3 | 0 | 0 | 0 | 1 |
 | LibreOffice | 26 | 0 | 0 | 0 | 2 |
-| Pandoc | 31 | 0 | 0 | 0 | 0 |
+| Pandoc | 32 | 0 | 0 | 0 | 0 |
 | Calibre | 10 | 5 | 0 | 0 | 2 |
-| **Total** | **218** | **5** | **4** | **0** | **5** |
+| **Total** | **223** | **5** | **0** | **0** | **5** |
 
 La tabla corresponde al código posterior a [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0).
 En esa versión hubo 167 completas, 53 parciales y siete avisos. Al repetir en una
-caché vacía se mantuvieron los 167 resultados completos y se verificaron 51 más.
-De las 227 salidas actuales, 218 pasaron todos los controles aplicables a su muestra.
+caché vacía se mantuvieron los 167 resultados completos y se verificaron 56 más.
+De las 228 salidas actuales, 223 pasaron todos los controles aplicables a su muestra.
 
+- **EPUB → PPTX** · Los metadatos de la muestra ya quedan en las propiedades
+  de la presentación. D9 sigue avisando cuando Pandoc hace visible el texto
+  alternativo de una ilustración.
 - **Parciales** · Calibre en AZW3 → EPUB, MOBI → EPUB, EPUB → AZW3, EPUB → MOBI
-  y MOBI → AZW3. Falta verificar la conservación del contenido y, al escribir
-  MOBI o AZW3, también propiedades internas.
-- **Avisos** · M4A, MOV, MP4 y WebM → FLAC por aumento de la profundidad de
-  bits sin información nueva en las muestras.
+  y MOBI → AZW3. La relectura de control con Calibre conservó texto y cifras.
+  Un lector independiente cotejó cinco muestras largas sin cifrar. Falta
+  verificar esas propiedades en libros de otros diseños desde el verificador general.
+- **FLAC** · M4A, MOV, MP4 y WebM coincidieron con el PCM24 decodificado
+  directamente de la primera pista. Los bits declarados para AAC u Opus en el
+  contenedor no determinan la precisión de la señal decodificada. A6 sigue
+  avisando si aumenta la profundidad declarada entre pistas sin pérdida.
 
 Se omitieron PDF → PDF y EPUB → EPUB, y las tres operaciones bloqueadas por sus
 adaptadores (DOCX → TXT y EPUB → PDF en LibreOffice, EPUB → HTML en Calibre).
 La certificación cubre conversiones directas con parámetros predeterminados.
 Las rutas encadenadas y el OCR experimental tienen pruebas independientes.
+Para extraer un cuadro de vídeo o GIF usa, por ejemplo,
+`filex convertir entrada.mp4 captura.png --fotograma 24`. La cuenta empieza en 1.
 
 ### Cobertura histórica del producto
 
@@ -118,8 +127,7 @@ par de formatos puede aparecer varias veces si lo ofrecen motores distintos.
 **MEDIDO** en el inventario de referencia de septiembre de 2026, reconstruido desde los
 [adaptadores nativos](filex/motores.py), los [documentales](filex/motor_contenedor.py) y los
 [sondeos de esa revisión](https://github.com/edicius2002/FileX/tree/474227b/filex/sondeo).
-En diciembre se repitieron los 172 sondeos de los cinco motores que distribuyen
-estas referencias. La etiqueta histórica `real` incluye resultados con avisos o con
+La etiqueta histórica `real` incluye resultados con avisos o con
 verificación parcial. La etiqueta `nominal` identifica una prueba fallida del motor o del
 verificador en ese entorno.
 
@@ -134,7 +142,8 @@ verificador en ese entorno.
 | **Total** | **232** | **227** | **5** |
 
 El total incluye dos entradas de origen y destino iguales, PDF y EPUB, que el núcleo rechaza.
-Los [172 sondeos guardados](filex/sondeo/) forman parte de estas 232 entradas. Las restantes
+En diciembre se incorporó EPUB → PPTX a las 232 entradas históricas. El paquete
+actual incluye [173 sondeos](filex/sondeo/) de cinco motores. Las otras 60 entradas
 proceden de las tablas de los adaptadores. El [catálogo experimental](bench/aristas-escribibles.md)
 estudia muchas más combinaciones y se mantiene separado del producto.
 

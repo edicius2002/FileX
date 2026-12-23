@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from . import cerrojo, contrato, formatos, gpu, invocacion, motores as _motores
 from .confinamiento import (Confinamiento, Denegado, _EntradaPassthrough,
                             nombre_seguro)
-from .grafo import Arista, Camino, Decision, Grafo
+from .grafo import Arista, Camino, Decision, Grafo, NOMINAL, Paso
 from .trabajo import DirectorioDeTrabajo, barrer_huerfanos
 
 
@@ -45,6 +45,37 @@ CLAVES_DE_PIXEL = ("dpi", "ancho", "alto", "profundidad_bits", "fondo")
 
 def _pedido_intermedio(pedido: dict) -> dict:
     return {k: v for k, v in (pedido or {}).items() if k in CLAVES_DE_PIXEL}
+
+
+def _copiar_documento(fuente, copia) -> None:
+    """Acota la copia al tamaño inicial y coteja los bytes del mismo descriptor.
+
+    Un descriptor estable protege la identidad del archivo, pero permite
+    escrituras simultáneas. Una segunda lectura detecta también ediciones
+    del mismo tamaño cuando el sistema aún no ha actualizado la fecha.
+    No proporciona una instantánea atómica del sistema de archivos.
+    """
+    inicial = os.fstat(fuente.fileno())
+    bloque = 1024 * 1024
+    for comparar in (False, True):
+        if comparar:
+            fuente.seek(0)
+            copia.seek(0)
+        restantes = inicial.st_size
+        while restantes:
+            datos = fuente.read(min(bloque, restantes))
+            if not datos:
+                raise OSError("documento truncado durante la copia")
+            if comparar:
+                if copia.read(len(datos)) != datos:
+                    raise OSError("documento modificado durante la copia")
+            elif copia.write(datos) != len(datos):
+                raise OSError("copia incompleta")
+            restantes -= len(datos)
+        actual = os.fstat(fuente.fileno())
+        if (actual.st_size != inicial.st_size or actual.st_mtime_ns != inicial.st_mtime_ns
+                or fuente.read(1)):
+            raise OSError("documento modificado durante la copia")
 
 
 def _es_motor_contenedor(motor) -> bool:
@@ -569,7 +600,9 @@ class Conversion:
         for s in self.saltos:
             if s.veredicto == "fallo":
                 return "fallo"
-            if s.veredicto in ("aviso", "ok_parcial") and peor == "ok":
+            # Un control incompleto en un salto no oculta una diferencia
+            # detectada en otro, independientemente del orden de los motores.
+            if s.veredicto == "aviso" or (s.veredicto == "ok_parcial" and peor == "ok"):
                 peor = s.veredicto
         return peor
 
@@ -626,11 +659,55 @@ class FileX:
         """
         return self.grafo.alcanzables(ext)
 
-    def planificar(self, entrada: str, salida: str) -> Decision:
-        return self.grafo.camino(
-            formatos.normaliza(os.path.splitext(entrada)[1]),
-            formatos.normaliza(os.path.splitext(salida)[1]),
-        )
+    def planificar(self, entrada: str, salida: str, pedido: dict | None = None) -> Decision:
+        o = formatos.normaliza(os.path.splitext(entrada)[1])
+        d = formatos.normaliza(os.path.splitext(salida)[1])
+        if pedido and "pagina" in pedido:
+            n = pedido["pagina"]
+            if type(n) is not int or not 1 <= n <= 2147483647:
+                return Decision(None, motivo="pagina debe ser un entero entre 1 y 2147483647")
+            if "fotograma" in pedido:
+                return Decision(None, motivo="pagina y fotograma son incompatibles")
+            # La salida directa PNG de LibreOffice no permite seleccionar
+            # diapositiva. El coste local no debe anular un índice explícito.
+            if o in ("pptx", "odp") and d in ("jpg", "png"):
+                decision = Grafo([a for a in self.grafo.aristas
+                                  if (a.origen == o and a.destino == "pdf") or
+                                  (a.origen == "pdf" and a.destino == d
+                                   and a.motor == "ghostscript")]).camino(o, d)
+            else:
+                decision = self.grafo.camino(o, d)
+            if not decision.hay or not any(p.arista.motor == "ghostscript" and p.arista.rasteriza
+                                           for p in decision.camino.pasos):
+                return Decision(None, motivo="pagina requiere una ruta que rasterice un PDF con Ghostscript")
+            return decision
+        if not pedido or "fotograma" not in pedido:
+            return self.grafo.camino(o, d)
+
+        # Una extracción con índice es una operación explícita. No añadir
+        # vídeo → PNG al catálogo: otros planes perderían la secuencia entera.
+        n = pedido["fotograma"]
+        if type(n) is not int or not 1 <= n <= 2147483647:
+            return Decision(None, motivo="fotograma debe ser un entero entre 1 y 2147483647")
+        if o not in (*_motores.FFmpeg._VIDEO, "gif") or d not in ("png", "jpg", "bmp"):
+            return Decision(None, motivo="fotograma requiere vídeo o GIF de entrada y PNG, JPG o BMP de salida")
+        permitidos = {"fotograma"}
+        if d == "jpg":
+            permitidos.update(("calidad", "fondo"))
+        if set(pedido) - permitidos:
+            return Decision(None, motivo="parámetros incompatibles con fotograma para este destino")
+        ff = self.motores.get("ffmpeg")
+        if not ff or not ff.disponible:
+            return Decision(None, motivo="extraer un fotograma requiere FFmpeg")
+        pasos = [Paso(Arista(o, "png", ff.nombre, parametrizacion=f"fotograma={n}", build=ff.build))]
+        if d != "png":
+            final = next((a for a in self.grafo.desde("png") if a.destino == d
+                          and a.motor == "imagemagick" and a.estado != NOMINAL), None)
+            if final is None:
+                return Decision(None, motivo="el fotograma en JPG o BMP requiere ImageMagick. Prueba PNG")
+            pasos.append(Paso(final))
+        return Decision(Camino(pasos, sum(p.arista.coste for p in pasos)),
+                        aviso=f"solo se extrae el fotograma {n} de la primera pista de vídeo")
 
     # ------------------------------------------------------------ conversión
 
@@ -703,7 +780,7 @@ class FileX:
             conv.motivo = "ruta no accesible"
             return conv
 
-        dec = self.planificar(entrada, salida)
+        dec = self.planificar(entrada, salida, pedido)
         conv.camino = dec.camino
         conv.rechazados = dec.rechazados
         conv.aviso = dec.aviso
@@ -713,6 +790,11 @@ class FileX:
         if dec.camino is not None and dec.camino.saltos == 0:
             conv.motivo = "origen y destino son el mismo formato"
             return conv
+
+        # Ghostscript puede escribir varios JPEG o PNG consecutivos en un
+        # mismo fichero. Para BMP también hay que limitar el TIFF intermedio.
+        raster = next((p.arista for p in dec.camino.pasos
+                       if p.arista.motor == "ghostscript" and p.arista.rasteriza), None)
 
         # Nadie más puede estar escribiendo este destino. Se reserva DESPUÉS de
         # saber que hay camino —reservar para luego decir «no hay camino» sería
@@ -775,14 +857,18 @@ class FileX:
                     temporales.append(privado)
                     actual = privado.destino(f"entrada.{primera.origen}")
                     with (os.fdopen(os.dup(ent_seg.fd), "rb") as fuente,
-                          open(actual, "xb") as copia):
-                        shutil.copyfileobj(fuente, copia)
+                          open(actual, "x+b") as copia):
+                        _copiar_documento(fuente, copia)
                 except OSError:
                     conv.motivo = "no se pudo preparar la copia de entrada para el contenedor"
                     return conv
             for i, paso in enumerate(dec.camino.pasos):
                 ultimo = i == len(dec.camino.pasos) - 1
-                s = self._un_salto(paso.arista, actual, sal_abs, pedido,
+                peticion = pedido
+                if (paso.arista is raster and "pagina" not in pedido
+                        and (raster.destino in ("jpg", "png") or dec.camino.formatos[-1] == "bmp")):
+                    peticion = dict(pedido, pagina=1, pagina_automatica=True)
+                s = self._un_salto(paso.arista, actual, sal_abs, peticion,
                                    ultimo=ultimo, timeout=timeout,
                                    temporales=temporales)
                 conv.saltos.append(s)
@@ -813,9 +899,12 @@ class FileX:
         try:
             # El motor recibe el tope de QUIEN LLAMA: el de aquí solo alcanza
             # al cliente, y hay motores cuyo trabajo real vive en otro proceso.
-            argv = motor.orden(entrada, dentro,
-                               pedido if ultimo else _pedido_intermedio(pedido),
-                               timeout=timeout)
+            opciones = pedido if ultimo else _pedido_intermedio(pedido)
+            if not ultimo and arista.motor == "ghostscript" and "pagina" in pedido:
+                opciones["pagina"] = pedido["pagina"]
+            if not ultimo and arista.motor == "ffmpeg" and "fotograma" in pedido:
+                opciones["fotograma"] = pedido["fotograma"]
+            argv = motor.orden(entrada, dentro, opciones, timeout=timeout)
             # `orden()` puede devolver `(argv, decidido)`: lo que el motor eligio
             # por su cuenta y el contrato tiene que saber. Es aditivo — quien
             # devuelva solo `argv` sigue funcionando — y evita la unica
@@ -853,6 +942,8 @@ class FileX:
                 pass
         if not r.ok:
             s.motivo = r.motivo
+            if arista.motor == "ffmpeg" and "fotograma" in pedido and not r.agotado:
+                s.motivo = f"no se pudo extraer el fotograma {pedido['fotograma']}: {r.motivo}"
             s.ruta = dentro
             return s
 

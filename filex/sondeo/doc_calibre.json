@@ -1,60 +1,60 @@
 {
   "motor": "doc_calibre",
   "build": "doc_calibre 29.7.2 · filex-c13@3def4d4b4071",
-  "fecha": "2026-12-22",
+  "fecha": "2026-12-23",
   "informe": "GUIA-DE-USO.md §3",
   "huella": {
-    "motor": "2291ddcd4246f75a",
+    "motor": "ade97ce2b84e3949",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "4339b5080e20de9f"
+    "contrato": "451e47d50544e67c"
   },
   "interprete": "3.11",
   "aristas": {
     "azw3>epub": {
       "estado": "real",
-      "ms": 1238.54,
-      "veredicto": "ok_parcial",
-      "motivo": "contrato ok_parcial"
+      "ms": 2248.84,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "azw3>pdf": {
       "estado": "real",
-      "ms": 3105.67,
+      "ms": 3709.02,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "epub>epub": {
       "estado": "real",
-      "ms": 1220.45,
+      "ms": 3004.83,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "md>epub": {
       "estado": "real",
-      "ms": 1527.65,
+      "ms": 1633.3,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mobi>azw3": {
       "estado": "real",
-      "ms": 1269.91,
-      "veredicto": "ok_parcial",
-      "motivo": "contrato ok_parcial"
+      "ms": 1396.59,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "mobi>epub": {
       "estado": "real",
-      "ms": 1209.18,
-      "veredicto": "ok_parcial",
-      "motivo": "contrato ok_parcial"
+      "ms": 1991.65,
+      "veredicto": "ok",
+      "motivo": "contrato ok"
     },
     "mobi>pdf": {
       "estado": "real",
-      "ms": 2687.04,
+      "ms": 2966.61,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "txt>epub": {
       "estado": "real",
-      "ms": 1668.15,
+      "ms": 1851.67,
       "veredicto": "ok",
       "motivo": "contrato ok"
     }

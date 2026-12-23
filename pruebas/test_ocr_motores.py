@@ -28,13 +28,15 @@ class Rasterizado(unittest.TestCase):
         def generar(orden, cwd, timeout):
             self.assertEqual(timeout, 30)
             self.assertIn("-dSAFER", orden)
-            self.assertIn("-dLastPage=101", orden)
+            self.assertIn("-dLastPage=100", orden)
+            if "-dNODISPLAY" in orden:
+                return Mock(ok=True, salida_txt=f"{len(numeros)}\n" + "5000\n10000\n" * min(100, len(numeros)))
             self.assertIn("-sOutputFile=pagina-%04d.png", orden)
             for n in numeros:
                 Path(cwd, f"pagina-{n:04d}.png").write_bytes(
                     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
                     + ancho.to_bytes(4, "big") + (10000).to_bytes(4, "big"))
-            return Mock(ok=True)
+            return Mock(ok=True, salida_txt="")
         self.ejecutar.side_effect = generar
 
     def test_limite_y_orden(self):
@@ -79,6 +81,65 @@ class Rasterizado(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tiempo"):
             self.convertir()
 
+    def test_rechazo_antes_de_extraer_texto_o_generar_imagenes(self):
+        for medidas in ("101\n", "1\n5001\n10000\n", "1\n32769\n1\n",
+                        "11\n" + "5000\n10000\n" * 11, "1\n0\n200\n",
+                        "1\n1e99\n1\n", "2\n1\n2\n", "privada\n"):
+            with self.subTest(medidas=medidas):
+                self.ejecutar.reset_mock()
+                self.ejecutar.return_value = Mock(ok=True, salida_txt=medidas)
+                with self.assertRaises(ValueError) as error:
+                    ocr_pdf.preparar(self.pdf, self.base, timeout=30, ppp=200)
+                self.assertNotIn("privada", str(error.exception))
+                self.ejecutar.assert_called_once()
+                orden = self.ejecutar.call_args.args[0]
+                self.assertIn("-dNODISPLAY", orden)
+                self.assertIn("-dSAFER", orden)
+                self.assertNotIn(str(self.pdf), orden[-1])
+                self.assertEqual(list(self.base.iterdir()), [self.pdf])
+
+
+class OrdenLectura(unittest.TestCase):
+    @staticmethod
+    def caja(x, y, ancho=90):
+        return [(x, y), (x + ancho, y), (x + ancho, y + 12), (x, y + 12)]
+
+    def setUp(self):
+        self.textos = [f"{lado} línea {i}" for i in range(4)
+                       for lado in ("Primera", "Segunda")]
+        self.cajas = [self.caja(x, 30 + i * 22 + x / 15)
+                      for i in range(4) for x in (10, 140)]
+
+    def leer(self, textos, cajas):
+        return sidecar._leer_columnas(textos, cajas).splitlines()
+
+    def test_columnas_inclinadas_con_cabecera_y_pie_de_ancho_completo(self):
+        esperado = self.textos[::2] + self.textos[1::2]
+        for x, ancho in ((10, 220), (75, 100)):
+            with self.subTest(x=x):
+                textos = ["Título"] + self.textos + ["Pie"]
+                cajas = [self.caja(x, 0, ancho)] + self.cajas + [self.caja(10, 150, 220)]
+                self.assertEqual(self.leer(textos, cajas), ["Título"] + esperado + ["Pie"])
+
+    def test_una_columna_y_márgenes_con_sangrías(self):
+        for sangria in (0, 25):
+            cajas = [self.caja(10 + sangria * (i % 2), i * 22) for i in range(8)]
+            self.assertEqual(self.leer(self.textos, cajas), self.textos)
+
+    def test_tabla_de_importes_y_tabla_de_tres_columnas(self):
+        tabla = [str(i) if i % 2 else s for i, s in enumerate(self.textos)]
+        self.assertEqual(self.leer(tabla, self.cajas), tabla)
+        cajas = [self.caja(x, i * 22) for i in range(4) for x in (10, 140, 270)]
+        textos = [f"texto largo {i}" for i in range(len(cajas))]
+        self.assertEqual(self.leer(textos, cajas), textos)
+
+    def test_geometría_ambigua_o_ausente_no_pierde_texto(self):
+        for caja in (None, [], self.caja(10, 55, 210), self.caja(float("nan"), 55)):
+            self.assertEqual(self.leer(self.textos, self.cajas[:4] + [caja] + self.cajas[5:]),
+                             self.textos)
+        for cajas in (None, [], self.cajas[1:]):
+            self.assertEqual(self.leer(self.textos, cajas), self.textos)
+
 
 class Motores(unittest.TestCase):
     def test_easyocr_exige_modelos_cuda_y_registra_pico(self):
@@ -90,7 +151,7 @@ class Motores(unittest.TestCase):
         lector.device = "cuda"
         lector.detector.parameters.side_effect = lambda: iter([Mock(is_cuda=True)])
         lector.recognizer.parameters.side_effect = lambda: iter([Mock(is_cuda=False)])
-        lector.readtext.return_value = ["línea"]
+        lector.readtext.return_value = [(OrdenLectura.caja(0, 0), "línea", 0.99)]
         with patch.dict(sys.modules, torch=torch, easyocr=easy):
             with self.assertRaisesRegex(RuntimeError, "ambos modelos"):
                 sidecar._trabajador("easyocr", "cuda")
@@ -103,6 +164,7 @@ class Motores(unittest.TestCase):
             self.assertEqual(inicio["proveedor"], "cuda")
             self.assertEqual(lectura["pico_asignado_mib"], 32)
             self.assertEqual(lectura["texto"], "línea")
+            lector.readtext.assert_called_once_with("imagen.png", detail=1, paragraph=False)
 
     def test_paddle_rechaza_cuda_sin_dispositivo(self):
         paddle, ocr = Mock(), Mock()

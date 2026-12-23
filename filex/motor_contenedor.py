@@ -625,6 +625,7 @@ class PandocEnContenedor(_EnContenedor, Motor):
     _DECLARADAS = {("html", "epub"): False, ("html", "odt"): False,
                    ("html", "rtf"): False, ("docx", "odt"): False,
                    ("epub", "docx"): False, ("epub", "txt"): False,
+                   ("epub", "pptx"): False,
                    ("rtf", "md"): False, ("rtf", "html"): False,
                    ("md", "rtf"): False, ("md", "pptx"): False,
                    ("md", "tex"): False, ("docx", "tex"): False,
@@ -637,7 +638,85 @@ class PandocEnContenedor(_EnContenedor, Motor):
         self.imagen = ""
         self.motivo_ausencia = ""
 
+    # MEDIDO en filex-c13 (Pandoc 3.9.0.2). Vía Markdown se pierden los
+    # recursos. La lectura directa conserva la portada de Calibre, pero el
+    # escritor también intentaría abrir imágenes ajenas al EPUB. --sandbox
+    # impide leer la plantilla PPTX en esta imagen. Exigimos que el lector
+    # ya tenga cada imagen en memoria antes de que la use el escritor.
+    # pandoc.pipe entrega el filtro fijo por stdin, sin shell ni montajes
+    # extra. Las dos rutas son argumentos, nunca forman parte del código.
+    # El escritor convierte los metadatos en una diapositiva adicional.
+    # Le pedimos por separado las propiedades y las diapositivas para no
+    # comparar ni borrar texto del cuerpo. El temporal vive en el contenedor.
+    _EPUB_PPTX = """
+local ruta = '/tmp/diapositivas.pptx'
+local propiedades = pandoc.pipe('pandoc', {arg[1], '--fail-if-warnings',
+                                '--lua-filter=/dev/stdin', '-o', ruta}, [[
+local function exigir_interna(src)
+    if src and not pandoc.mediabag.lookup(src) then
+        error('Imagen ausente o externa al EPUB')
+    end
+end
+function Image(imagen)
+    exigir_interna(imagen.src)
+    -- PPTX muestra el alt como pie y toma la descripción de title.
+    -- Conservar también el pie visible para que D9 detecte la diferencia.
+    local alt = pandoc.utils.stringify(imagen.caption)
+    if alt ~= '' and alt ~= imagen.title then
+        imagen.title = imagen.title == '' and alt or alt .. ' / ' .. imagen.title
+        return imagen
+    end
+end
+function Header(titulo)
+    exigir_interna(titulo.attributes['background-image'])
+end
+function Div(bloque)
+    exigir_interna(bloque.attributes['background-image'])
+end
+function Meta(meta)
+    -- El lector EPUB de esta versión antepone cada dc:creator a la lista.
+    -- Respetar cada nombre completo, incluso si contiene un separador.
+    if tostring(PANDOC_VERSION) == '3.9.0.2' and pandoc.utils.type(meta.author) == 'List' then
+        local autores = meta.author
+        for i = 1, #autores // 2 do
+            local j = #autores + 1 - i
+            autores[i], autores[j] = autores[j], autores[i]
+        end
+    end
+    if meta.date then
+        local descripcion = meta.description and pandoc.utils.stringify(meta.description) or ''
+        local fecha = 'Fecha del EPUB: ' .. pandoc.utils.stringify(meta.date)
+        meta.description = descripcion == '' and fecha or descripcion .. ' / ' .. fecha
+    end
+    local portada = pandoc.write(pandoc.Pandoc({}, meta), 'pptx')
+    for _, parte in ipairs(pandoc.zip.Archive(portada).entries) do
+        if parte.path == 'docProps/core.xml' then
+            assert(io.write(parte:contents()))
+            meta.title, meta.author, meta.date, meta.subtitle = nil, nil, nil, nil
+            return meta
+        end
+    end
+    error('Faltan propiedades del PPTX')
+end
+]])
+local entrada = assert(io.open(ruta, 'rb'))
+local partes = pandoc.zip.Archive(assert(entrada:read('a'))).entries
+entrada:close()
+for i, parte in ipairs(partes) do
+    if parte.path == 'docProps/core.xml' then
+        partes[i] = pandoc.zip.Entry(parte.path, propiedades)
+        local salida = assert(io.open(arg[2], 'wb'))
+        assert(salida:write(pandoc.zip.Archive(partes):bytestring()))
+        assert(salida:close())
+        return
+    end
+end
+error('Faltan propiedades del PPTX')
+"""
+
     def _cmd(self, ent: str, sal: str, d: str, pedido: dict) -> list[str]:
+        if ent.endswith(".epub") and d == "pptx":
+            return ["pandoc", "lua", "-e", self._EPUB_PPTX, "-", ent, sal]
         cmd = ["pandoc", ent]
         if d in ("html", "rtf", "tex"):
             # Sin `-s`, pandoc emite un FRAGMENTO sin `<html>`. Pasaría el punto
@@ -698,5 +777,45 @@ class CalibreEnContenedor(_EnContenedor, Motor):
         self.imagen = ""
         self.motivo_ausencia = ""
 
+    # El escritor MOBI6 descarta alt al construir el marcado. Copiarlo por
+    # aparición antes de serializar permite que Calibre escape el texto y
+    # calcule los índices y la compresión. Solo afecta al proceso de este
+    # contenedor. Las rutas se pasan en argv, siempre fuera del programa.
+    _MOBI_CON_ALT = """\
+import sys
+from calibre.ebooks.conversion.cli import main
+from calibre.ebooks.mobi.mobiml import MobiMLizer
+
+def instalar(clase):
+    elemento = clase.mobimlize_elem
+    contenido = clase.mobimlize_content
+
+    def con_alternativa(self, nodo, *args, **kwargs):
+        anterior = getattr(self, '_filex_alt', None)
+        self._filex_alt = nodo.get('alt')
+        try:
+            return elemento(self, nodo, *args, **kwargs)
+        finally:
+            self._filex_alt = anterior
+
+    def escribir(self, tag, texto, bloque, estados):
+        if tag == 'img' and self._filex_alt is not None:
+            estados[-1].attrib['alt'] = self._filex_alt
+        return contenido(self, tag, texto, bloque, estados)
+
+    clase.mobimlize_elem = con_alternativa
+    clase.mobimlize_content = escribir
+
+instalar(MobiMLizer)
+sys.argv.pop(0)
+sys.exit(main())
+"""
+
     def _cmd(self, ent: str, sal: str, d: str, pedido: dict) -> list[str]:
-        return ["ebook-convert", ent, sal]
+        cmd = ["ebook-convert", ent, sal]
+        if d == "mobi":
+            return ["calibre-debug", "-c", self._MOBI_CON_ALT, "--", *cmd]
+        if ent.endswith(".html") and d == "epub":
+            # No insertar una imagen de portada generada a partir del título.
+            cmd.append("--no-default-epub-cover")
+        return cmd

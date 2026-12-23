@@ -619,6 +619,48 @@ class ServidorReal(unittest.TestCase):
         self.assertIsInstance(sv, S.Servicio)
         self.assertIsInstance(raices, M.Raices)
 
+    def test_cambio_de_raices_por_stdio(self):
+        import anyio
+        import mcp.types as t
+        from mcp.client.session import ClientSession
+        from mcp.client.stdio import StdioServerParameters, stdio_client
+
+        async def probar(base):
+            a, b = base / "a", base / "b"
+            for carpeta in (a, b):
+                carpeta.mkdir()
+                (carpeta / "dato.txt").write_text("FileX", encoding="utf8")
+            actual = a
+            consultas = []
+
+            async def raices(ctx):
+                consultas.append(actual)
+                return t.ListRootsResult(roots=[t.Root(uri=actual.as_uri())])
+
+            servidor = StdioServerParameters(
+                command=sys.executable, args=["-X", "utf8", "-m", "filex.mcp", "--raiz", str(base)],
+                env={"FILEX_CACHE_DIR": str(base / "cache"), "MAGICK_OCL_DEVICE": "OFF"})
+            with anyio.fail_after(90):
+                async with stdio_client(servidor) as canales:
+                    async with ClientSession(*canales, list_roots_callback=raices) as cliente:
+                        await cliente.initialize()
+                        self.assertIn("ocr", [h.name for h in (await cliente.list_tools()).tools])
+
+                        async def denegada(carpeta):
+                            respuesta = await cliente.call_tool("inspect", {"ruta": str(carpeta / "dato.txt")})
+                            return respuesta.is_error
+
+                        self.assertFalse(await denegada(a))
+                        self.assertTrue(await denegada(b))
+                        actual = b
+                        await cliente.send_roots_list_changed()
+                        self.assertTrue(await denegada(a))
+                        self.assertFalse(await denegada(b))
+                        self.assertEqual(consultas, [a, b])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            anyio.run(probar, Path(tmp).resolve())
+
 
 class Subsuncion(unittest.TestCase):
     """C36 ítem 5 — `PLAN-ORQUESTADOR.md` §4.4: *si el esquema de A es un
@@ -708,7 +750,7 @@ class Subsuncion(unittest.TestCase):
 
     def test_el_catalogo_de_filex_no_tiene_ninguna_herramienta_que_sobre(self):
         cat = self._normalizar(M.catalogo(FileX()))
-        self.assertEqual(len(cat), 5, "el catálogo son cinco herramientas")
+        self.assertEqual(set(cat), {"convert", "inspect", "list_targets", "batch", "job", "ocr"})
         # Con las DOS variantes del predicado: si sólo pasara con la estricta,
         # el 0 sería del predicado y no del catálogo.
         self.assertEqual(self._sobrantes(cat, True), [])

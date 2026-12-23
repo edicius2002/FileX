@@ -148,6 +148,28 @@ def reservar(dispositivo, espera=0):
         candado.soltar()
 
 
+def _fallo_lectura(r, dispositivo, proveedor):
+    """Separa admisión, inferencia y contrato sin volcar texto ni errores crudos."""
+    if r.get("rechazada"):
+        causa = "admision"
+    elif not r.get("ok"):
+        causa = "inferencia"
+    elif r.get("dispositivo") != dispositivo or str(r.get("proveedor")).lower() != proveedor.lower():
+        causa = "proveedor"
+    elif not isinstance(r.get("texto"), str) or r.get("chars") != len(r["texto"]):
+        causa = "respuesta"
+    else:
+        return None
+    datos = dict(causa=causa)
+    decision = r.get("decision")
+    if isinstance(decision, dict):
+        for clave in ("libre_MiB", "coste_previsto_MiB", "margen_MiB"):
+            valor = decision.get(clave)
+            if type(valor) in (int, float) and math.isfinite(valor):
+                datos[clave] = valor
+    return datos
+
+
 def medir(motor, python, base, muestras, repeticiones, dispositivo, espera=0, evaluar=None):
     resultado = dict(motor=motor, dispositivo=dispositivo, completo=False, filas=[])
     proveedor = PROVEEDORES[dispositivo].get(motor)
@@ -175,10 +197,10 @@ def medir(motor, python, base, muestras, repeticiones, dispositivo, espera=0, ev
                     t = time.perf_counter()
                     r = reg.procesar(motor, str(base / (doc + ".png")), dispositivo=dispositivo)
                     ms = 1000 * (time.perf_counter() - t)
-                    if (not r.get("ok") or r.get("dispositivo") != dispositivo or
-                            str(r.get("proveedor")).lower() != proveedor.lower() or
-                            not isinstance(r.get("texto"), str) or r.get("chars") != len(r["texto"])):
-                        resultado["error"] = f"Fallo de inferencia {dispositivo} en {doc}"
+                    fallo = _fallo_lectura(r, dispositivo, proveedor)
+                    if fallo:
+                        resultado["error"] = f"Fallo de lectura {dispositivo} en {doc}"
+                        resultado["diagnostico"] = fallo
                         return resultado
                     for campo in ("proveedor", "modelo", "version", "idioma"):
                         resultado[campo] = r.get(campo)

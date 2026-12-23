@@ -410,11 +410,12 @@ class Trabajador:
     """
 
     def __init__(self, motor: str, dispositivo: str, python: str | None = None,
-                 guion: str | None = None, cwd: str | None = None):
+                 guion: str | None = None, cwd: str | None = None, *, perfil_local=False):
         self.motor = motor
         self.dispositivo = dispositivo
         self.python = python or sys.executable
         self.guion = guion or os.path.abspath(__file__)
+        self.perfil_local = perfil_local
         #: Directorio de trabajo DESECHABLE (R18/R21). Hay motores que escriben
         #: fuera del destino, en el `cwd` del proceso —`ffmpeg -i x out.mpd` deja
         #: los segmentos DASH ahi—, y un trabajador de vida larga los acumularia
@@ -454,6 +455,8 @@ class Trabajador:
         self.censo_inicial = self.censo()
         argv = [self.python, "-X", "utf8", self.guion, "--trabajador", self.motor,
                 self.dispositivo]
+        if self.perfil_local:
+            argv.append("--perfil-local")
         # Sin shell y con el argv en array. `stdin` es el canal del protocolo:
         # es la excepcion declarada en la cabecera de este modulo.
         self.proc = subprocess.Popen(
@@ -756,7 +759,7 @@ class Registro:
 
     def procesar(self, motor: str, ruta: str, *, dispositivo: str = "cuda",
                  mpx: float | None = None,
-                 timeout: float = TIMEOUT_PETICION_S) -> dict:
+                 timeout: float = TIMEOUT_PETICION_S, por_filas: bool = False) -> dict:
         """Una pagina, con la admision **por delante** y el reciclado dentro."""
         if mpx is None:
             mpx = megapixeles(ruta)
@@ -779,8 +782,10 @@ class Registro:
                         "motor": motor, "dispositivo": dispositivo,
                         "via_entrada": "ruta"}
             d = d2
-        r = t.pedir({"orden": "ocr", "ruta": os.path.abspath(ruta),
-                     "timeout": timeout}, timeout=timeout)
+        peticion = {"orden": "ocr", "ruta": os.path.abspath(ruta), "timeout": timeout}
+        if por_filas:
+            peticion["por_filas"] = True
+        r = t.pedir(peticion, timeout=timeout)
         t.paginas += 1
         t.mpx_max_visto = max(t.mpx_max_visto, mpx)
         r["decision"] = d.como_dict()
@@ -830,6 +835,145 @@ class Registro:
 # ==========================================================================
 # MODO TRABAJADOR — este mismo fichero, bajo el interprete del venv
 # ==========================================================================
+def buscar_tesseract():
+    """No resolver ejecutables relativos al directorio de trabajo del cliente."""
+    from pathlib import Path
+    nombre = "tesseract.exe" if os.name == "nt" else "tesseract"
+    rutas = [Path(d) / nombre for d in os.get_exec_path() if Path(d).is_absolute()]
+    programas = Path(os.environ.get("ProgramFiles", ""))
+    if os.name == "nt" and programas.is_absolute():
+        rutas.append(programas / "Tesseract-OCR" / nombre)
+    return next((p for p in rutas if p.is_file() and os.access(p, os.X_OK)), None)
+
+
+def _leer_filas(textos, cajas):
+    """Agrupar cajas por altura corregida. Sólo para tablas elegidas por el usuario."""
+    import math
+    from statistics import median
+
+    original = "\n".join(textos)
+    if not textos or cajas is None or len(cajas) != len(textos):
+        return original
+    centros = []
+    alturas = []
+    for i, caja in enumerate(cajas):
+        try:
+            if len(caja) != 4:
+                return original
+            xs, ys = zip(*[(float(x), float(y)) for x, y in caja])
+        except (ValueError, TypeError, OverflowError):
+            return original
+        if (not all(math.isfinite(v) for v in (*xs, *ys))
+                or min(xs) == max(xs) or min(ys) == max(ys)):
+            return original
+        centros.append((sum(xs) / 4, sum(ys) / 4, i))
+        alturas.append(max(ys) - min(ys))
+    alto = median(alturas)
+    # Acotar el coste cuadrático del ajuste sin excluir celdas de la lectura.
+    muestra = centros[::math.ceil(len(centros) / 256)]
+    pendientes = [(v-y) / (u-x) for x, y, _ in muestra for u, v, _ in muestra
+                  if 10*alto < u-x <= 30*alto and abs(v-y) < 0.6*alto]
+    pendiente = median(pendientes) if len(pendientes) >= 5 else 0
+    filas = []
+    for y, x, i in sorted((y - pendiente*x, x, i) for x, y, i in centros):
+        if not filas or y - filas[-1][0][0] > 0.6*alto:
+            filas.append([])
+        filas[-1].append((y, x, i))
+    return "\n".join(textos[i] for fila in filas for _, _, i in sorted(fila, key=lambda v: v[1]))
+
+
+def _leer_columnas(textos, cajas):
+    """Lee dos columnas de izquierda a derecha si hay dos márgenes estables.
+
+    Recibe un cuadrilátero por línea. Ante una geometría ambigua conserva el
+    orden del motor, incluidas las filas de tablas. Nunca descarta una línea.
+    """
+    import math
+    from statistics import median
+
+    original = "\n".join(textos)
+    if len(textos) < 6 or cajas is None or len(cajas) != len(textos):
+        return original
+
+    lineas = []
+    alturas = []
+    for indice, caja in enumerate(cajas):
+        try:
+            if len(caja) != 4:
+                return original
+            xs, ys = zip(*[(float(x), float(y)) for x, y in caja])
+        except (TypeError, ValueError, OverflowError):
+            return original
+        if not all(math.isfinite(v) for v in (*xs, *ys)):
+            return original
+        if max(xs) <= min(xs) or max(ys) <= min(ys):
+            return original
+        alturas.append(max(ys) - min(ys))
+        lineas.append(((min(ys) + max(ys)) / 2, indice, min(xs), max(xs)))
+
+    # Los cuartiles de los inicios de línea toleran sangrías y un título
+    # centrado. Usar unidades de altura evita depender de los ppp.
+    alto = median(alturas)
+    inicios = sorted(l[2] for l in lineas)
+    cuarto = len(lineas) // 4
+    izq, der = inicios[cuarto], inicios[-cuarto - 1]
+    if der - izq < 4 * alto:
+        return original
+    izquierda, derecha, anchas = [], [], []
+    for linea in lineas:
+        _, _, x, fin = linea
+        if abs(x - der) <= alto:
+            derecha.append(linea)
+        elif abs(x - izq) <= alto and fin < der:
+            izquierda.append(linea)
+        else:
+            anchas.append(linea)
+
+    for columna in (izquierda, derecha):
+        if len(columna) < 3:
+            return original
+        # Las celdas breves o predominantemente numéricas suelen ser
+        # claves e importes que deben seguir asociados por fila.
+        if sum(len(textos[i].split()) >= 2 and any(c.isalpha() for c in textos[i])
+               for _, i, _, _ in columna) <= len(columna) / 2:
+            return original
+        columna.sort()
+    if max(izquierda[0][0], derecha[0][0]) >= min(izquierda[-1][0], derecha[-1][0]):
+        return original
+    if max(l[3] for l in izquierda) >= min(l[2] for l in derecha):
+        return original
+    arriba = min(izquierda[0][0], derecha[0][0])
+    abajo = max(izquierda[-1][0], derecha[-1][0])
+    if any(arriba <= l[0] <= abajo for l in anchas):
+        return original
+    cabecera = sorted(l for l in anchas if l[0] < arriba)
+    pie = sorted(l for l in anchas if l[0] > abajo)
+    return "\n".join(textos[i] for _, i, _, _ in cabecera + izquierda + derecha + pie)
+
+
+def _sin_red(evento, argumentos):
+    """Solo en el trabajador de validación. No cubre llamadas nativas al SO."""
+    if evento in {"socket.connect", "socket.sendto", "socket.sendmsg",
+                  "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"}:
+        raise PermissionError("el perfil local no admite conexiones de red")
+
+
+def _instalacion(pesos, paquetes):
+    """Medir en el intérprete que carga los pesos, sin comunicar rutas privadas."""
+    import hashlib
+    import platform
+    from importlib.metadata import version
+
+    def huella(ruta):
+        with open(ruta, "rb") as archivo:
+            return hashlib.file_digest(archivo, "sha256").hexdigest()
+
+    return dict(pesos={nombre: huella(ruta) for nombre, ruta in pesos.items()},
+                paquetes={p: version(p) for p in paquetes}, python=platform.python_version(),
+                interprete=huella(sys.executable), sistema=platform.system(),
+                arquitectura=platform.machine(), procesador=platform.processor())
+
+
 def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cover
     """Carga el motor, dice `listo` y atiende ordenes por lineas de JSON.
 
@@ -845,6 +989,9 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
     t1 = t0
     gpu = dispositivo == "cuda"
     pico_asignado = None
+    perfil = "--perfil-local" in sys.argv
+    if perfil:
+        sys.addaudithook(_sin_red)
 
     if motor == "rapidocr":
         from pathlib import Path
@@ -878,6 +1025,9 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
             "Det.thresh": 0.2, "Det.box_thresh": 0.45,
             "Det.unclip_ratio": 1.4, "Det.max_candidates": 3000,
         }
+        if perfil:
+            meta["instalacion"] = _instalacion(
+                {k: v for k, v in params.items() if k.endswith(".model_path")}, ["rapidocr"])
         lector = RapidOCR(params=params)
         sesiones = {etapa: getattr(lector, "text_" + etapa).session.session
                     for etapa in ("det", "cls", "rec")}
@@ -892,22 +1042,23 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
 
         def leer(ruta):
             r = lector(ruta)
-            return "\n".join(r.txts) if r and r.txts else ""
+            return ordenar(r.txts, getattr(r, "boxes", None)) if r and r.txts else ""
 
     elif motor == "tesseract":
-        import shutil
         from pathlib import Path
         if gpu:
             raise ValueError("Tesseract requiere CPU")
-        exe = shutil.which("tesseract")
-        if not exe and os.name == "nt":
-            exe = str(Path(os.environ["ProgramFiles"]) / "Tesseract-OCR" / "tesseract.exe")
+        exe = buscar_tesseract()
         if not exe:
             raise FileNotFoundError("Tesseract")
         datos = Path(sys.prefix) / "tessdata"
         if not datos.is_dir() and os.environ.get("TESSDATA_PREFIX"):
             datos = Path(os.environ["TESSDATA_PREFIX"])
         opciones = ["--tessdata-dir", str(datos)] if datos.is_dir() else []
+        if perfil:
+            meta["instalacion"] = _instalacion(
+                {"tesseract": exe, "spa": datos / "spa.traineddata",
+                 "eng": datos / "eng.traineddata"}, [])
         version = subprocess.check_output([exe, "--version"], timeout=10, text=True)
         idiomas = subprocess.check_output([exe, "--list-langs", *opciones], timeout=10,
                                           text=True, errors="replace").splitlines()
@@ -932,6 +1083,10 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         if gpu and not meta["torch_cuda"]:
             raise RuntimeError("PyTorch no detectó CUDA")
         base = os.environ.get("EASYOCR_MODULE_PATH", os.path.join(sys.prefix, "easyocr-cache"))
+        if perfil:
+            meta["instalacion"] = _instalacion(
+                {p: os.path.join(base, "model", p) for p in ("craft_mlt_25k.pth", "latin_g2.pth")},
+                ["easyocr", "torch", "torchvision"])
         lector = easyocr.Reader(["es", "en"], gpu=gpu, verbose=False,
                                 model_storage_directory=os.path.join(base, "model"),
                                 user_network_directory=os.path.join(base, "user_network"),
@@ -948,7 +1103,8 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
                     version=easyocr.__version__)
 
         def leer(ruta):
-            return "\n".join(lector.readtext(ruta, detail=0, paragraph=False))
+            lineas = lector.readtext(ruta, detail=1, paragraph=False)
+            return ordenar([l[1] for l in lineas], [l[0] for l in lineas])
 
     elif motor == "paddleocr":
         from pathlib import Path
@@ -957,6 +1113,11 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         rec = modelos / "PP-OCRv6_small_rec"
         if not all(p.is_dir() for p in (det, rec)):
             raise FileNotFoundError("faltan los modelos locales de PaddleOCR")
+        if perfil:
+            meta["instalacion"] = _instalacion(
+                {f"{d.name}/{p}": d / p for d in (det, rec)
+                 for p in ("inference.json", "inference.pdiparams", "inference.yml")},
+                ["paddleocr", "paddlex"])
         # Paddle también usa expanduser para su caché de datasets.
         os.environ.update(USERPROFILE=sys.prefix, HOME=sys.prefix,
                           PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK="True",
@@ -998,7 +1159,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
             out = []
             for p in lector.predict(ruta):
                 d = p if isinstance(p, dict) else getattr(p, "json", {}).get("res", {})
-                out.extend(d.get("rec_texts", []))
+                out.append(ordenar(d.get("rec_texts", []), d.get("rec_polys")))
             return "\n".join(out)
 
     else:
@@ -1025,6 +1186,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         if orden.get("orden") == "ocr":
             t = time.perf_counter()
             try:
+                ordenar = _leer_filas if orden.get("por_filas") else _leer_columnas
                 texto = leer(orden["ruta"])
                 r = {"ok": True, "chars": len(texto), "texto": texto,
                      "ms": round((time.perf_counter() - t) * 1000, 1)}

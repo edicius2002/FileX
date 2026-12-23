@@ -142,7 +142,9 @@ def renderizar(caso, tipografias, ruta):
 
     def escribir(x, y, ancho, texto, tam):
         for pt in range(tam, 15, -1):
-            letra = ImageFont.truetype(fuente, pt)
+            # Fijar la composición del banco original. Pillow elige RAQM
+            # automáticamente cuando encuentra sus bibliotecas en el PATH.
+            letra = ImageFont.truetype(fuente, pt, layout_engine=ImageFont.Layout.BASIC)
             if dibujo.textlength(texto, font=letra) <= ancho:
                 dibujo.text((x, y), texto, font=letra, fill=20)
                 return
@@ -250,6 +252,7 @@ def ejecutar(args):
             resultados.append(resultado)
     return dict(banco=VERSION, grupo=args.grupo, tipo=args.tipo, metrica="acentos",
                 repeticiones=args.repeticiones, pillow=pillow, freetype=features.version("freetype2"),
+                composicion="BASIC",
                 fuentes=[dict(nombre=f.name, sha256=hashlib.sha256(f.read_bytes()).hexdigest())
                          for f in fuentes_usadas], muestras=muestras, resultados=resultados)
 

@@ -230,14 +230,47 @@ El script comprueba la compatibilidad del entorno y la procedencia local de las
 mediciones seleccionadas. Además ejecuta el paso interno EPUB → EPUB de Calibre
 con una muestra temporal en cada invocación. La CLI excluye este par por
 coincidir los formatos. Solo la orden con `--escribir` reemplaza los cinco JSON
-de `filex/sondeo`. Revisa sus 172 entradas y conserva el informe fuera de Git.
-Al cambiar la imagen de Docker caducan los 40 sondeos documentales.
+de `filex/sondeo`. Revisa sus 173 entradas y conserva el informe fuera de Git.
+Al cambiar la imagen de Docker caducan los 41 sondeos documentales.
+
+### Probar los motores nativos en un contenedor Linux
+
+Con la imagen documental local `filex-c13` ya preparada, esta prueba crea
+otra imagen para comprobar ImageMagick, Ghostscript y FFmpeg en Linux.
+Desde la raíz del repositorio en PowerShell ejecuta las dos órdenes.
+
+```powershell
+docker build --platform linux/amd64 -f docker/Dockerfile.nativos -t filex-native:prueba docker/
+docker run --rm --network none --cpus 1 --memory 512m --mount "type=bind,source=$PWD/filex,target=/app/filex,readonly" -w /app -e FILEX_CACHE_DIR=/tmp/cache -e MAGICK_OCL_DEVICE=OFF -e HOME=/tmp --entrypoint python3 filex-native:prueba -B -X utf8 -m filex certificar --repetir --json
+```
+
+Para usar otra etiqueta local, añade `--build-arg BASE=filex-c13:etiqueta`
+al construir. La instalación de Debian puede actualizar ImageMagick junto
+con los complementos. Comprueba que `magick -list format` muestre escritura
+para AVIF y lectura para SVG. El contenedor no usa el socket de Docker y
+solo certifica los tres motores nativos. La prueba de los seis motores en
+un sistema Linux independiente sigue pendiente.
 
 ## 4. Elegir una ruta y convertir
 
 Al extraer audio de un vídeo, FileX selecciona la primera pista de audio en el orden
 del archivo. Si tienes varias pistas de idioma, comprueba su orden antes de convertir.
 La pista marcada como predeterminada puede ser otra.
+
+Si FFmpeg no puede iniciar NVENC, revisa `degradado_motivo` en la decisión
+del códec. FileX distingue la ausencia del codificador en la compilación,
+la falta de soporte de la tarjeta y los diagnósticos de memoria o del
+controlador. Si la sonda falla por memoria o al iniciar el controlador, se
+selecciona la alternativa de CPU y se puede reintentar NVENC en el próximo
+trabajo. La reserva de memoria de la GPU también puede activar la vía de CPU.
+
+Con AV1 y NVENC, FileX usa 4:2:0 tanto en la prueba inicial como en la
+conversión. Admite 8 y 10 bits. En material 4:4:4 se reduce la resolución
+de color. La lista de codificadores de FFmpeg no garantiza que el controlador
+permita abrirlos. Para comprobar tu equipo desde el repositorio ejecuta
+`python -m scripts.medir_nvenc informe.json`. El informe de las cuatro
+muestras indica qué codificador se usó, el formato de píxel y los cuadros
+decodificados. Un resultado correcto puede corresponder a la CPU.
 
 El planificador da prioridad a conservar el texto y evitar pérdidas antes de
 comparar tiempos. Penaliza los pasos por WAV de 16 bits o FLAC cuando pueden
@@ -247,8 +280,85 @@ estos riesgos, el plan lo indica.
 
 El catálogo limita las rutas a cuatro saltos. Los GIF animados que FFmpeg crea desde
 vídeo no sirven de paso intermedio hacia PNG o BMP. ImageMagick produciría un archivo
-por fotograma. La extracción de un fotograma concreto queda pendiente. Esto no impide
-convertir un GIF de una sola imagen a PNG o BMP.
+por fotograma. Se puede convertir un GIF de una sola imagen a PNG o BMP.
+
+Para guardar un cuadro concreto de MP4, MKV, MOV, WebM, AVI o GIF, usa
+`--fotograma N`. El primero es el 1. El índice cuenta cuadros decodificados
+de la primera pista de vídeo, sin contar las carátulas adjuntas. No mide
+segundos. Por ejemplo, para ver el plan y extraer el cuadro 24:
+
+```console
+filex plan entrada.mp4 captura.png --fotograma 24
+filex convertir entrada.mp4 captura.png --fotograma 24
+```
+
+FFmpeg genera el PNG directamente. JPG y BMP requieren además ImageMagick.
+Para JPG también se admiten `calidad` y `fondo`. En la API o en MCP pasa
+`{"fotograma": 24}` en `parametros`. Si el índice excede la duración de la
+secuencia, la conversión falla y se conserva la salida anterior. Estos planes
+requieren un índice explícito y se miden aparte del catálogo predeterminado.
+
+Para GIF → PDF o TIFF se recompone cada cuadro antes de escribir la página.
+
+**Elegir una página o diapositiva.** Cuando Ghostscript convierte un PDF
+a JPG o PNG, FileX guarda una sola imagen. También lo hace al generar un BMP
+mediante un PDF. Sin índice, usa la primera página y avisa si hay varias
+o si no pudo confirmar que sea una sola. Para conservar todas las páginas,
+convierte el PDF a TIFF. Hacia ICO o BMP se prefiere TIFF como intermedio.
+
+Usa `--pagina N` desde 1. En PPTX hacia JPG o PNG, el índice pide una ruta
+por PDF aunque LibreOffice pueda generar directamente un PNG. La ruta
+directa PPTX → PNG entrega una sola imagen. FileX avisa si la presentación
+contiene varias diapositivas, incluidas las ocultas, o si no puede confirmar
+el recuento. Con `--pagina N`, el índice corresponde al PDF intermedio,
+que puede excluir las diapositivas ocultas.
+El catálogo actual admite ODP como destino y carece de ruta de ODP a imagen.
+
+```powershell
+filex plan diapositivas.pptx segunda.jpg --pagina 2
+filex convertir diapositivas.pptx segunda.jpg --pagina 2
+filex convertir informe.pdf portada.png --pagina 1
+```
+
+En Python usa el parámetro `pagina`. También se admite en `parametros`
+del servicio y de MCP, o en `--params` de la CLI.
+
+```python
+fx.convertir("diapositivas.pptx", "segunda.jpg", {"pagina": 2})
+fx.convertir("libro.mobi", "pagina.bmp", {"pagina": 2})
+```
+
+Si la página no existe o la ruta no rasteriza un PDF con Ghostscript, se
+conserva la salida anterior. Elige solo una opción entre `--pagina` y
+`--fotograma`. Al convertir imágenes a PDF, `dpi` siempre se interpreta en
+puntos por pulgada, aunque el PNG original indique píxeles por centímetro.
+
+Al escribir un ICO, FileX limita cada imagen a 256 × 256 píxeles, conserva
+la proporción y avisa si tuvo que reducirla. Las imágenes pequeñas mantienen
+su tamaño por defecto. Si pides `ancho` o `alto`, usa enteros de 1 a 256.
+Una medida incompatible con la proporción o el límite impide publicar el
+archivo. Por ejemplo, una imagen de 320 × 180 se guarda como 256 × 144.
+
+Desde un GIF animado, cada cuadro se recompone y se guarda como una imagen
+estática dentro del ICO. Un visor de iconos puede mostrar solo una de ellas.
+Se pierden los tiempos de animación. Desde TIFF se cotejan hasta 64 páginas
+en orden y se rechaza la salida si no se pudo contar el archivo completo.
+La comprobación de dimensiones de un ICO múltiple no acredita el color
+ni la transparencia de cada imagen.
+
+Para TXT → PPTX se prefiere ODT cuando está disponible. Los libros AZW3
+y MOBI pasan por EPUB antes de crear la presentación. La ruta EPUB → PPTX
+requiere Pandoc con Lua en la imagen de Docker. El filtro rechaza imágenes
+externas o ausentes. Para crear ODP se convierte después el PPTX con LibreOffice.
+
+FileX guarda el título y el autor en las propiedades del PPTX y añade la
+fecha del EPUB a la descripción. Así evita una diapositiva automática de
+metadatos y conserva las repeticiones del cuerpo y las portadas gráficas.
+Revisa los avisos D9 si una imagen tiene texto alternativo, que Pandoc puede
+hacer visible. Si hay varios autores, comprueba también su orden. Si el plan usa
+Markdown entre el libro y la presentación, puede perder las imágenes
+incrustadas. En documentos sin título o autor, Calibre puede rellenar los
+metadatos con el nombre temporal o con `Unknown`.
 
 Coloca un MKV con audio en una carpeta de trabajo. Elige un nombre de salida libre.
 Si usas la copia del repositorio, puedes dejar el archivo en una subcarpeta y ajustar
@@ -299,8 +409,17 @@ conocer los detalles por formato.
 Para automatizar, usa `convertir … --json`. El código de salida 0 admite `ok`,
 `ok_parcial` y `aviso`. El código 1 corresponde a una operación rechazada y el 2 a un
 problema de uso o entrada. Si necesitas comprobación completa, exige `veredicto == "ok"`
-y comprueba `saltos`, `cobertura` y `hallazgos`. Mantén los originales hasta revisar
+y comprueba `saltos`, `cobertura` y `hallazgos`. Un `aviso` tiene prioridad
+sobre `ok_parcial` sin importar el orden de los pasos. Mantén los originales hasta revisar
 el resultado.
+
+En EPUB → MOBI, EPUB → AZW3, MOBI → AZW3 y la vuelta de MOBI o AZW3 a EPUB,
+FileX coteja texto, título, autores y descripciones de imágenes en el perfil
+de Calibre probado. Un cambio de esos campos produce D9. El lector admite
+hasta 1.000.000 de bytes por libro, 64 registros PalmDB o 32 entradas de
+EPUB con hasta 2.000.000 de bytes expandidos. Un libro cifrado, un índice
+no compatible o ilustraciones sin contraste visual pueden dar `ok_parcial`.
+Revisa por separado la portada, la tipografía y la maquetación.
 
 ## 6. OCR experimental
 
@@ -315,13 +434,17 @@ instalación descarga paquetes y modelos. El script verifica los tres pesos.
 ```
 
 El ejemplo requiere el PDF del corpus descargado con Git LFS y Ghostscript
-en el entorno de motores o en PATH. Para una imagen basta con el motor de OCR.
+en el entorno de motores o en PATH. Para una imagen a TXT basta con el motor de OCR.
 Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
 
 ```powershell
 .\filex.ps1 --raiz . ocr foto.jpg foto.txt --dispositivo cpu
 .\filex.ps1 --raiz . ocr pagina.png pagina.txt --dispositivo cuda
 .\filex.ps1 --raiz . ocr informe.pdf informe.txt --ppp 200 --timeout 120 --json
+.\filex.ps1 --raiz . ocr informe.pdf extracto.txt --paginas 2-4 --json
+.\filex.ps1 --raiz . ocr mixto.pdf combinado.txt --completar-texto
+.\filex.ps1 --raiz . ocr inventario.png tabla.txt --por-filas --dispositivo cpu
+.\filex.ps1 --raiz . ocr escaneo.pdf buscable.pdf --motor tesseract --ppp 200
 ```
 
 - `auto` intenta CUDA con RapidOCR si hay memoria y la tarjeta está libre.
@@ -330,15 +453,46 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
   Una cancelación o un plazo agotado interrumpen el trabajo.
 - El TXT está en UTF-8. El separador entre páginas es `\n\f\n`. El JSON indica
   el dispositivo, el proveedor, el modelo, los tiempos y los caracteres por
-  página. La transcripción queda solo en el TXT. Un aviso de página sin texto
+  página para la salida TXT. El JSON omite la transcripción. Un aviso de página sin texto
   puede significar que el reconocimiento falló. Incluso con `ok`, revisa cifras,
   tildes y el orden de lectura.
-- El límite de entrada es 256 MiB. Los PDF admiten hasta 100 páginas a 72–400 ppp
-  (200 por defecto). Se comprueban los 50 Mpx por imagen después de rasterizar.
+- Para PDF, `--paginas 3` selecciona una sola página y `--paginas 2-4` incluye
+  la segunda, la tercera y la cuarta. La numeración comienza en 1. El JSON
+  conserva los números originales. Si falta alguna página solicitada no se
+  publica la salida. Sin esta opción se procesa el PDF completo.
+- El límite de entrada es 256 MiB. Se admiten hasta 100 páginas por operación a 72–400 ppp
+  (200 por defecto). Antes de rasterizar un PDF se comprueban los límites de
+  50 Mpx por página, 32.768 píxeles por lado y 500 Mpx por selección.
+  La capa de texto extraída puede ocupar hasta 16 MiB en total.
   Reserva espacio temporal para el documento completo. El plazo se aplica a
   Ghostscript y a cada lectura de página. La carga del motor tiene su propio plazo.
-- Esta operación rasteriza todas las páginas, incluso las que ya contienen texto.
-  El TXT pierde la maquetación. La generación de un PDF buscable queda pendiente.
+- En cada página con al menos diez caracteres alfanuméricos de texto nativo se
+  conserva esa capa y se avisa del riesgo de que falte texto de una imagen.
+  Las páginas con menos texto pasan por OCR y se conservan las líneas nativas
+  ausentes de la lectura. Usa `--forzar-ocr` si necesitas releer todas las
+  páginas seleccionadas. El TXT pierde la maquetación.
+- Para PDF a TXT, `--completar-texto` pasa todas las páginas seleccionadas por OCR
+  y antepone las líneas nativas que faltan. Compara líneas completas sin distinguir
+  mayúsculas y conserva las repeticiones. Revisa el orden y posibles duplicados si
+  el OCR cambió una palabra. Es incompatible con `--forzar-ocr`.
+- Para tablas escaneadas, `--por-filas` agrupa las cajas de RapidOCR, PaddleOCR
+  o EasyOCR por altura y las lee de izquierda a derecha. Es experimental y avisa.
+  Conserva una línea por caja, sin reconstruir celdas vacías. Evítalo en prosa
+  a dos columnas. El texto nativo de PDF mantiene el orden de Ghostscript.
+- La salida `.pdf` requiere `--motor tesseract`, CPU, los idiomas `spa` y `eng`,
+  `pdf.ttf` y Ghostscript. No admite `--perfil-local`. El plazo se aplica al lote
+  completo de Tesseract. La salida tiene un máximo de 256 MiB. Ghostscript relee
+  cada página antes de publicar y se avisa si no hay texto. Comprueba las cifras
+  y la selección en un visor. El PDF de entrada se rasteriza en gris y pierde
+  elementos como enlaces, formularios y firmas. Si tiene texto nativo, se exige
+  `--forzar-ocr` para reemplazarlo. Conserva siempre el original.
+- Con `--perfil-local`, el trabajador debe reconocer un control de Ghostscript
+  antes del documento. Se cotejan los pesos, el motor, el dispositivo, las
+  versiones y el código del adaptador. El JSON informa de creación o reutilización
+  en `perfil_local`. Si todas las páginas se leen de la capa nativa, el campo
+  queda a `null`. Los perfiles viven en la subcarpeta `ocr` de la caché.
+  El control bloquea conexiones de los sockets de Python del trabajador.
+  Las bibliotecas nativas y los programas externos requieren aislamiento aparte.
 
 ### Otros motores y entornos de CPU
 
@@ -360,6 +514,38 @@ paquete, indica la ruta al Python del motor con `FILEX_PY_OCR`. Esta variable
 tiene prioridad sobre la detección automática para **todos** los motores.
 Consulta las [pruebas y los límites medidos](PLAN-OCR-GPU.md) antes de elegir.
 
+### OCR en MCP y en carpetas
+
+Prepara el motor OCR en el equipo que ejecuta FileX. En MCP llama a `ocr`
+con rutas permitidas por las raíces de la sesión. Por ejemplo, para una página
+escaneada usa estos argumentos con las rutas de tu instalación.
+
+```json
+{"entrada":"D:/datos/factura.png","salida":"D:/datos/factura.pdf","motor":"tesseract","dispositivo":"cpu"}
+```
+
+Consulta `job` con el `job_id` recibido y `accion` igual a `resultado` o
+`cancelar`. El trabajo guarda metadatos y el archivo de salida contiene el
+texto. Al cancelar durante una lectura puede tardar hasta que termine esa
+lectura. Los trabajos OCR requieren un destino nuevo.
+
+Para procesar una carpeta desde la raíz del clon, crea antes las carpetas
+de entrada y salida. Usa el mismo intérprete con el que ejecutas FileX.
+
+```powershell
+python -m filex.watcher --raiz . --vigilar .\entrada --salida .\leidos --destino txt --ocr tesseract --json
+```
+
+El monitor acepta PNG, JPEG y PDF. Usa `--destino pdf` con Tesseract para
+crear PDF buscables. Las opciones exclusivas de PDF en `--params`, como
+`{"forzar_ocr":true}`, restringen la entrada a PDF. El monitor omite la
+carpeta de salida al recorrer subdirectorios. Para documentos con el mismo
+nombre y extensiones distintas usa `--conservar-extension`.
+
+La comprobación del PDF compara los caracteres por página con el registro
+de Tesseract. Revisa visualmente el orden de selección y las cifras. Una
+página sin palabras se señala con un aviso.
+
 ### PaddleOCR y EasyOCR con NVIDIA CUDA
 
 Con los modelos de CPU ya preparados, instala las variantes GPU en entornos
@@ -380,3 +566,6 @@ mediana por página en GPU. El arranque y el contenido afectan el tiempo total.
 La [comparación reproducible](PLAN-OCR-GPU.md) permite medirlo en otro equipo.
 El [banco sintético](PLAN-OCR-GPU.md#banco-sintético-de-240-páginas) añade
 facturas, tablas y páginas en columnas. Mide palabras y cifras por separado.
+Los tres motores con cajas de texto intentan reconstruir dos columnas. Para
+tablas de dos columnas con frases largas revisa especialmente que cada celda
+siga asociada a su fila.

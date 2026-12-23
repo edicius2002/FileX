@@ -22,6 +22,7 @@ calcula sobre TEXTO; el sellado se comprueba sobre JSON.
 from __future__ import annotations
 
 import ast
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import json
 import os
@@ -29,6 +30,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -389,6 +391,29 @@ def _aristas():
 def _fichero(dir_, motor, cuerpo):
     with open(os.path.join(dir_, f"{motor}.json"), "w", encoding="utf-8") as fh:
         json.dump(cuerpo, fh)
+
+
+class ArranqueSimultaneo(unittest.TestCase):
+    def test_otro_hilo_nunca_ve_una_huella_a_medias(self):
+        # El segundo sondeo termina mientras el primero aún calcula el contrato
+        # o descubre las clases. Forzar el cruce sin depender de pausas de reloj.
+        from filex import motores
+
+        for modulo, funcion in ((huella, "de_contrato"), (motores, "_descubrir")):
+            with self.subTest(funcion=funcion), patch.object(huella, "_CACHE", {}):
+                original = getattr(modulo, funcion)
+                consulta = huella.de_motor_por_nombre
+                otra = []
+
+                def intercalar():
+                    with patch.object(modulo, funcion, original), ThreadPoolExecutor(1) as pool:
+                        otra.append(pool.submit(consulta, "imagemagick").result(timeout=15))
+                    return original()
+
+                with patch.object(modulo, funcion, intercalar):
+                    primera = consulta("imagemagick")
+                self.assertEqual(set(primera), {"motor", "invocacion", "contrato"})
+                self.assertEqual(otra, [primera])
 
 
 class AplicarConHuella(unittest.TestCase):

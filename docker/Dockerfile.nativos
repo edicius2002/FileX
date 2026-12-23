@@ -1,0 +1,6 @@
+# Prueba aislada de los tres motores nativos en Linux. Construir primero
+# Dockerfile.c13 o pasar otra etiqueta de esa imagen mediante --build-arg BASE=...
+# El cliente Docker no necesita estar instalado dentro del contenedor.
+ARG BASE=filex-c13:latest
+FROM ${BASE}
+RUN apt-get update && apt-get install -y --no-install-recommends libheif-plugin-aomenc libmagickcore-7.q16-10-extra librsvg2-bin

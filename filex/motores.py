@@ -244,11 +244,30 @@ class ImageMagick(Motor):
         return out
 
     def orden(self, entrada: str, salida: str, pedido: dict,
-              *, timeout: float | None = None) -> list[str]:
+              *, timeout: float | None = None) -> list[str] | tuple[list[str], dict]:
         d = formatos.normaliza(os.path.splitext(salida)[1])
         argv = [self.binario, "-limit", "thread", HILOS, entrada]
+        decidido = {}
 
-        if pedido.get("ancho") or pedido.get("alto"):
+        if d in ("ico", "pdf", "tif") and formatos.normaliza(os.path.splitext(entrada)[1]) == "gif":
+            # Las páginas e iconos son independientes. Un cuadro optimizado
+            # de un GIF puede contener solo las diferencias con el anterior.
+            argv.append("-coalesce")
+        if d == "ico":
+            # ICONDIR representa 256 con un cero. Acotar cada imagen antes de
+            # escribirla evita que el directorio trunque el ancho o el alto.
+            limite = 256
+            for eje in ("ancho", "alto"):
+                medida = pedido.get(eje, limite)
+                if type(medida) is not int or not 1 <= medida <= limite:
+                    raise ValueError(f"ICO requiere {eje} entre 1 y {limite} píxeles")
+            geo = f"{pedido.get('ancho', limite)}x{pedido.get('alto', limite)}"
+            if "ancho" not in pedido and "alto" not in pedido:
+                geo += ">"  # Sin tamaño explícito, reducir sólo si no cabe.
+            # Una paleta ICO pierde la semitransparencia de un PNG indexado.
+            argv += ["-resize", geo, "-type", "TrueColorAlpha"]
+            decidido["limite_ico"] = limite
+        elif pedido.get("ancho") or pedido.get("alto"):
             geo = f"{pedido.get('ancho', '')}x{pedido.get('alto', '')}"
             argv += ["-resize", geo]
         if pedido.get("profundidad_bits"):
@@ -269,10 +288,12 @@ class ImageMagick(Motor):
         elif d == "avif":
             argv += ["-quality", str(pedido.get("calidad", 50))]
         elif d == "pdf":
-            argv += ["-density", str(pedido.get("dpi", 150))]
+            # Un PNG con pHYs puede traer píxeles por centímetro. El usuario
+            # indica puntos por pulgada, también en un PNG intermedio de SVG.
+            argv += ["-units", "PixelsPerInch", "-density", str(pedido.get("dpi", 150))]
 
         argv.append(salida)
-        return argv
+        return (argv, decidido) if decidido else argv
 
 
 # ---------------------------------------------------------------- Ghostscript
@@ -314,6 +335,11 @@ class Ghostscript(Motor):
         if d == "jpg":
             argv.append(f"-dJPEGQ={pedido.get('calidad', 85)}")
         if dev != "pdfwrite":
+            if "pagina" in pedido:
+                pagina = pedido["pagina"]
+                if type(pagina) is not int or not 1 <= pagina <= 2147483647:
+                    raise ValueError("pagina fuera de rango")
+                argv.extend([f"-dFirstPage={pagina}", f"-dLastPage={pagina}"])
             # MEDIDO, y es la trampa nº 6 del proyecto: **no sobremuestrear**.
             # El arnés de la fase 2 rasterizaba a 200 ppp documentos con imagen
             # incrustada a 100 nativos, y ese ×2 de interpolación INVENTÓ las
@@ -418,7 +444,7 @@ class FFmpeg(Motor):
         info = self.elegir_codec(pedido["codec_video"])
         decidido.update(info)
         cv = info["codec_video_real"]
-        argv = ["-c:v", cv]
+        argv = ["-c:v", cv, *gpu.formato_nvenc(cv)]
 
         # Las banderas de tasa son del CODIFICADOR REAL, el que se va a usar
         # tras la degradación — no del que se pidió. Cogerlas del pedido es lo
@@ -470,6 +496,17 @@ class FFmpeg(Motor):
         # `invocacion.py`: MEDIDO que `-y` es necesario y NO suficiente.
         argv = [self.binario, "-hide_banner", "-nostdin", "-y",
                 "-threads", HILOS, "-i", entrada]
+
+        if "fotograma" in pedido:
+            n = pedido["fotograma"]
+            if d != "png" or type(n) is not int or not 1 <= n <= 2147483647:
+                raise ValueError("fotograma no válido para la extracción a PNG")
+            # n del filtro empieza en cero y cuenta cuadros decodificados,
+            # no segundos. V excluye carátulas y miniaturas adjuntas.
+            return argv + ["-map", "0:V:0", "-vf", f"select=eq(n\\,{n - 1})",
+                           "-frames:v", "1", "-fps_mode", "passthrough",
+                           "-abort_on", "empty_output", "-c:v", "png",
+                           "-threads:v", "1", "-update", "1", salida]
 
         solo_audio = fo is not None and fo.categoria == "audio"
         if solo_audio:

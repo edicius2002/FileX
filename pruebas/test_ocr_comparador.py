@@ -86,6 +86,23 @@ class ComparadorOCR(TestCase):
                 self.assertNotIn("p95_ms", r)
                 self.assertNotIn("privada", json.dumps(r))
 
+    def test_fallo_identifica_la_etapa_y_solo_expone_mediciones(self):
+        valores = dict(libre_MiB=391, margen_MiB=500, coste_previsto_MiB=619)
+        self.reg.obtener.return_value.meta = dict(proveedor="gpu:0")
+        self.enterContext(patch.object(comparador.sidecar, "megapixeles", return_value=0.58))
+        for causa, datos in (("admision", dict(ok=False, rechazada=True)),
+                             ("inferencia", dict(ok=False, error="privada")),
+                             ("proveedor", dict(proveedor="privada")),
+                             ("respuesta", dict(chars=0))):
+            with self.subTest(causa=causa):
+                self.reg.procesar.return_value = dict(
+                    lectura("privada", "gpu:0", "cuda") | datos,
+                    decision=dict(valores, motivo="privada"))
+                r = self.medir("paddleocr", "cuda")
+                self.assertFalse(r["completo"])
+                self.assertEqual(r["diagnostico"], dict(valores, causa=causa))
+                self.assertNotIn("privada", json.dumps(r))
+
     def test_proveedores_cpu(self):
         for motor, proveedor in (("rapidocr", "CPUExecutionProvider"), ("easyocr", "cpu"),
                                  ("paddleocr", "cpu"), ("tesseract", "CPU")):

@@ -16,7 +16,7 @@ from filex import certificacion, huella, perfiles
 from filex.grafo import Camino, Decision, Paso
 from filex.nucleo import FileX
 
-SELECCION = {"doc_calibre": 8, "doc_libreoffice": 16, "doc_pandoc": 16,
+SELECCION = {"doc_calibre": 8, "doc_libreoffice": 16, "doc_pandoc": 17,
              "ffmpeg": 70, "imagemagick": 62}
 
 
