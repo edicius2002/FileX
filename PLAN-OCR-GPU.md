@@ -832,14 +832,17 @@ capa de texto completa. Se buscaron los 13 totales de la referencia de
 [Ganadería](scripts/evaluar_r8_ocr.py) como cadenas completas, sin otros
 dígitos, comas ni puntos contiguos.
 
-| Resolución | Caracteres extraídos | Importes presentes |
-|---|---:|---:|
-| 200 ppp | 8.724 | 5/13 |
-| 300 ppp | 9.503 | 11/13 |
-| 400 ppp | 7.837 | 13/13 |
+| Resolución | Caracteres extraídos | Importes presentes | Exactos en su celda |
+|---|---:|---:|---:|
+| 200 ppp | 8.724 | 5/13 | 2/13 |
+| 300 ppp | 9.503 | 11/13 | 11/13 |
+| 400 ppp | 7.837 | 13/13 | 13/13 |
 
-El resultado indica presencia en la página. Quedan por comprobar la fila y la
-posición de cada importe. En el recorte reservado de 13 filas a 400 ppp,
+Para la última columna se usó `txtwrite` con `-dTextFormat=0`. Se proyectó
+el centro de cada `bbox` a la rejilla de R8 a 400 ppp y se exigió un solo
+fragmento con el valor exacto en la fila y columna de importe. La coincidencia
+en un visor y la calidad de las demás filas siguen sin medirse.
+En el recorte reservado de 13 filas a 400 ppp,
 RapidOCR conservó el orden de las 117 cajas y las 26 cifras de precio e
 importe tanto en el modo habitual como con el algoritmo de `--por-filas`.
 Las 13 celdas vacías quedaron sin caja. La prueba se limita a un inventario.

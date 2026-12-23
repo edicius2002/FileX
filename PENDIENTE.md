@@ -13,16 +13,14 @@ registró 650 pruebas aprobadas, seis omitidas y ningún fallo.
 
 **Avance local de las [rondas de trabajo](PLAN-RONDAS.md)** · Con los seis motores
 se midieron 233 entradas tras incorporar EPUB → PPTX.
-**228 completas, 0 parciales, 0 avisos, 5 omitidas y 0 fallos** en Windows R10.
+**228 completas, 0 parciales, 0 avisos, 5 omitidas y 0 fallos** en Windows R11.
 El EPUB de certificación ya no añade una diapositiva de metadatos.
-Se renovaron los 173 sondeos con la certificación R10. Las 233 entradas se
+Se renovaron los 173 sondeos con la certificación R11. Las 233 entradas se
 reutilizaron en otra caché del mismo equipo sin diferencias de veredicto ni cobertura.
 El [borrador de las rondas 1–8](https://github.com/edicius2002/FileX/pull/38)
-pasó la CI en `f6ed2ab`. La ronda 9 sigue en la rama local
-`nucleo/r9-fidelidad`. La ronda 10 sigue en `nucleo/r10-p1`.
-La suite de Windows ejecutó 838 pruebas con siete omisiones y sin fallos.
-Pasaron aparte la geometría del ráster y dos casos nuevos de auditoría y OCR.
-La matriz de rutas y el OCR se evalúan por separado.
+pasó la CI en `f6ed2ab`. La rama local `nucleo/r11-p1` acumula las rondas 9–11.
+Entre las 243 cadenas de R11 hubo 206 completas y 37 avisos. No quedaron
+parciales ni fallos. Véase el [informe de la ronda](bench/ronda-11.md).
 
 ## Lista de trabajo
 
@@ -100,10 +98,10 @@ La matriz de rutas y el OCR se evalúan por separado.
   parciales de R9 y los 32 avisos. La instalación eligió 216 directas y
   243 cadenas con 166 `ok`, 45 parciales, 32 avisos y cero fallos.
   Véanse los [contrastes y límites](PLAN-RONDAS.md#ronda-10-local--prioridad-p1).
-- [ ] **Cobertura de cadenas.** Ampliar los perfiles de los 20 libros
-  generados desde otros formatos. En 25 salidas de vídeo a través de GIF,
-  distinguir conservación de cuadros y pérdida de secuencia. Mantener los
-  avisos por selección de página, reducción de ICO y pies de imagen visibles.
+- [x] **Cobertura de las 45 cadenas parciales.** En R11 se cotejaron
+  20 libros y 20 secuencias. Las cinco salidas JPG avisan de imagen única.
+  Permanecen los 19 avisos de ICO y los 13 de página. Los libros fuera
+  del perfil conservan cobertura parcial. El recuento no acredita tiempos ni audio.
 - [x] **Árboles PDF clásicos de una revisión.** El lector acotado dejó de
   sumar páginas por menciones en el título, los comentarios o el contenido.
   El recuento coincidió con Ghostscript en 24 PDF del corpus. Solo el escaneo
@@ -200,7 +198,9 @@ Las 48 páginas de desarrollo y las 192 de evaluación comparten plantillas.
   y motor. Para lotes de 1, 10 y 50 páginas registrar mediana, percentil 95,
   tiempo total, RAM máxima y VRAM libre mínima. Tesseract completó en CPU
   los tres tamaños de R10, con 243 lecturas sin salidas vacías. Quedan los
-  otros tres motores y la medición de VRAM en CUDA.
+  lotes completos de los otros tres motores y la medición de VRAM en CUDA.
+  El [ensayo corto de R11](PLAN-OCR-GPU.md#ronda-11--ocr-en-cpu) cubre un
+  arranque y dos lecturas calientes en cada combinación de motor y tamaño.
 - [ ] **Perfiles por dispositivo.** Probar instalaciones limpias con y sin GPU
   e inferencia sin red. `--perfil-local` valida modelo, pesos, rasterizador,
   adaptador, dispositivo y versiones con una lectura corta antes de cada uso.
@@ -211,9 +211,14 @@ Las 48 páginas de desarrollo y las 192 de evaluación comparten plantillas.
 - [x] **PDF mixto por páginas.** Se limitaron los recursos antes del
   rasterizado y se conservó la capa nativa en dos páginas que rodeaban
   un escaneo. Permanece el aviso por capas parciales en la misma página.
-- [ ] **PDF buscable.** El [ensayo de R10](scripts/comprobar_pdf_buscable.py)
-  verificó seis palabras por coordenadas en una página sintética. Falta
-  cubrir documentos reales, la selección en un visor y la salida desde la CLI.
+- [x] **PDF a TXT con capas mixtas.** `--completar-texto` combina líneas
+  de texto nativo y OCR en la misma página. Quedan por medir duplicados y
+  orden en documentos reales con cabeceras, imágenes y texto intercalado.
+- [x] **PDF buscable desde la CLI.** R11 cubre Tesseract en CPU, una prueba
+  de dos páginas y una página de inventario a tres resoluciones.
+- [ ] **Precisión de la capa de texto.** Comprobar la selección en un visor,
+  medir varias fuentes de escaneos y validar páginas completas en blanco.
+  El orden experimental `--por-filas` requiere más tablas independientes.
 
 ### Publicación y trabajo posterior
 

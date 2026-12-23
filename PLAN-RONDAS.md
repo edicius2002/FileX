@@ -6,6 +6,23 @@ Este plan indica quién puede empezar, qué debe entregar y qué depende de ello
 
 ## Resultados de las rondas locales
 
+### Ronda 11 local · Prioridad P1
+
+**MEDIDO · 23/12/2026.** En `nucleo/r11-p1`, a partir de la ronda 10,
+las 233 entradas directas conservaron veredicto y cobertura. Las 243
+cadenas pasaron de 166 a 206 completas, de 45 a cero parciales y de 32 a
+37 avisos. Las cinco imágenes JPG nuevas con aviso muestran un solo cuadro.
+No falló ninguna cadena. El [informe de R11](bench/ronda-11.md) distingue
+las propiedades verificadas de los controles específicos de las muestras.
+
+La CLI incorpora PDF buscable con Tesseract, OCR por filas a petición y
+combinación de texto nativo y reconocido dentro de una página. Se midieron
+[tres tamaños en CPU y tres resoluciones del inventario de R8](PLAN-OCR-GPU.md#ronda-11--ocr-en-cpu).
+
+**PENDIENTE.** Segundo equipo físico, Linux nativo, instalación aislada
+de los seis motores, CUDA y NVENC compatibles en Windows. El PR de las
+rondas 1–8 conserva el corte anterior.
+
 ### Ronda 10 local · Prioridad P1
 
 **Corte del 23/12/2026.** Rama `nucleo/r10-p1` a partir de `d615d96`.
