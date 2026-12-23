@@ -1,14 +1,7 @@
-# Rutas cuyo contenido binario es EVIDENCIA FORENSE IRREPRODUCIBLE, y a las que
-# por tanto NO les aplica la regla §6 -- que dice «no versiones salidas binarias
-# REGENERABLES», con la palabra regenerables dentro.
-#
-# Esto NO es una lista de perdon. Cada linea exige un motivo y el documento que
-# lo sostiene; una linea sin motivo no cuenta. Ampliar esta lista es una
-# afirmacion sobre el mundo -- «esto no se puede volver a generar» -- y se
-# defiende con una cita, no con una preferencia.
-#
-# Formato: <prefijo de ruta>  <motivo, con el documento que lo respalda>
+# Exceptions to the rule against committing regenerable binaries.
+# Each entry gives a path prefix, the reason reproduction is impractical,
+# and a reference to the evidence supporting that decision.
 
-bench/salidas-competidores/  Los contenedores de ConvertX y SnapOtter cambian de version, asi que sus fallos NO se regeneran: MANIFIESTO-retirado.md (2026-08-20) lo declara y por eso su poda fue conservadora, "no se ha retirado ninguna prueba". Son la evidencia de la tesis central del proyecto: siete fallos independientes en seis proyectos.
-bench/salidas-mcp-refs/multimedia/salidas/vam_trivial.mkv  El muxer Matroska de libavformat genera un UID EBML aleatorio (0x73C5) en cada mux, incluso con "-c copy": MEDIDO el 03/09/2026 -- dos mp4-a-mkv nativos, mismo ffmpeg N-121159, mismo comando, mismo tamano (552079 B), sha256 DISTINTO, primer byte que difiere en el mismo desplazamiento (~0xDA) las dos veces. No es un problema de venv (video-audio-mcp uso "-c copy", sin reencodificar) ni de version de ffmpeg: el propio formato no es reproducible byte a byte. bench/pcd-y-memoria.md sec.4, bench/salidas-mcp-refs/MANIFIESTO.md sec.9.
-bench/salidas-mcp-refs/multimedia/salidas_lite/trivial_converted.webm  Misma causa que el mkv de arriba: WebM es un perfil de Matroska y comparte el UID EBML aleatorio -- MEDIDO el 03/09/2026 con el mismo metodo (dos ffmpeg -c:v libvpx -c:a libvorbis nativos, sha256 distinto, byte que difiere en el mismo desplazamiento las dos veces). bench/pcd-y-memoria.md sec.4, bench/salidas-mcp-refs/MANIFIESTO.md sec.9.
+bench/salidas-competidores/  ConvertX and SnapOtter container versions change over time. Their historical failures cannot be reproduced reliably. MANIFIESTO-retirado.md (2026-08-20) records the retention decision. These artifacts support seven independent failures across six projects.
+bench/salidas-mcp-refs/multimedia/salidas/vam_trivial.mkv  The libavformat Matroska muxer generates a random EBML UID (0x73C5) even with "-c copy". On 2026-09-03, two native MP4-to-MKV runs using FFmpeg N-121159 and identical commands produced 552079-byte files with different SHA-256 digests. The first differing byte was near offset 0xDA in both trials. The original video-audio-mcp command copied the streams without re-encoding. See bench/pcd-y-memoria.md §4 and bench/salidas-mcp-refs/MANIFIESTO.md §9.
+bench/salidas-mcp-refs/multimedia/salidas_lite/trivial_converted.webm  WebM shares Matroska's random EBML UID. On 2026-09-03, two native FFmpeg runs with -c:v libvpx -c:a libvorbis produced different SHA-256 digests at the same first differing offset. See bench/pcd-y-memoria.md §4 and bench/salidas-mcp-refs/MANIFIESTO.md §9.

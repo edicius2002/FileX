@@ -1,23 +1,20 @@
-# Guía de uso de FileX
+# FileX user guide
 
-## 1. Requisitos
+## 1. Requirements
 
-Para la CLI necesitas Python 3.11 o superior y al menos un motor. Instala sólo los que
-necesites y comprueba desde la misma terminal que sus ejecutables están en el `PATH`.
+The command-line interface (CLI) requires Python 3.11 or later and at least one conversion engine. Install the engines you need. Run the checks below in the same terminal you plan to use for FileX.
 
-| Trabajo | Motor o paquete | Comprobación |
-|---|---|---|
-| Audio y vídeo | FFmpeg con los códecs necesarios | `ffmpeg -version` |
-| Imágenes | ImageMagick 7 | `magick -version` |
-| PDF a imágenes en Windows | Ghostscript | `gswin64c --version` |
-| PDF a imágenes en Linux o macOS | Ghostscript | `gs --version` |
-| Documentos y libros | Docker con la imagen documental | `docker image inspect filex-c13` |
+| Task | Requirement | Check |
+| --- | --- | --- |
+| Audio and video | FFmpeg with the required codecs | `ffmpeg -version` |
+| Images | ImageMagick 7 | `magick -version` |
+| PDF rendering on Windows | Ghostscript | `gswin64c --version` |
+| PDF rendering on Linux or macOS | Ghostscript | `gs --version` |
+| Documents and e-books | Docker with the document image | `docker image inspect filex-c13` |
 
-Para usar la CLI con tus propios archivos puedes prescindir del corpus en Git LFS.
-La GPU es opcional para las conversiones habituales de FFmpeg por CPU. Los servicios
-adicionales, como MCP y el proceso de OCR, tienen sus propios requisitos.
+You can convert your own files without downloading the Git LFS corpus. FFmpeg can run on CPU. Optional features such as MCP and optical character recognition (OCR) require additional packages. This guide retains the Spanish command names, JSON keys, and sample paths accepted by FileX.
 
-## 2. Arrancar desde el repositorio
+## 2. Run FileX from a checkout
 
 ```sh
 git clone https://github.com/edicius2002/FileX.git
@@ -27,13 +24,11 @@ python -m filex --version
 python -m filex motores
 ```
 
-Si tu intérprete se llama `python3` o `py -3.12`, sustituye `python` por ese comando
-en todos los ejemplos. Usa el mismo intérprete al certificar y al convertir.
+Replace `python` with `python3` or `py -3.12` if needed. Use the same interpreter for certification and conversion.
 
-También puedes instalar FileX en un entorno virtual. La instalación editable conserva
-la conexión con la copia de trabajo.
+You can also install FileX in a virtual environment. An editable installation follows changes in your checkout.
 
-**Windows, PowerShell**
+**Windows PowerShell**
 
 ```powershell
 python -m venv .venv
@@ -41,7 +36,7 @@ python -m venv .venv
 .\.venv\Scripts\filex.exe motores
 ```
 
-**Linux o macOS**
+**Linux or macOS**
 
 ```sh
 python3 -m venv .venv
@@ -49,44 +44,29 @@ python3 -m venv .venv
 .venv/bin/filex motores
 ```
 
-En el resto de esta guía, puedes sustituir `python -m filex` por el ejecutable instalado.
+In the rest of this guide you can replace `python -m filex` with the installed `filex` executable.
 
-### Opción con Conda para los motores nativos
+### Install native engines with Conda
 
-En Windows x64, desde la raíz del clon, [preparar-filex.ps1](preparar-filex.ps1)
-crea un entorno local con Miniconda. Usa el FFmpeg del sistema si existe, o solicita
-el de conda-forge al crear el entorno. Descarga ImageMagick 7.1.2-38 portátil y verifica
-su SHA-256 antes de extraerlo con `tar.exe`. Requiere `curl.exe` y una versión de
-`tar.exe` compatible con 7z. En esta prueba, la edición de ImageMagick de Conda
-carecía de AVIF. El lanzador [filex.ps1](filex.ps1) da prioridad a la edición portátil.
+On Windows x64, run [preparar-filex.ps1](preparar-filex.ps1) from the repository root with Miniconda installed. The script uses the system FFmpeg if available or requests it from conda-forge. It downloads portable ImageMagick 7.1.2-38, checks its SHA-256 digest, and extracts it using `tar.exe`. You need `curl.exe` and a version of `tar.exe` with 7z support. The Conda build tested here lacked AVIF support, so [filex.ps1](filex.ps1) gives priority to the portable build.
 
 ```powershell
 .\preparar-filex.ps1 -Documentos -Exportar dist\filex-certificacion.json
 .\filex.ps1 plan entrada.mp4 salida.wav
 ```
 
-Si PowerShell bloquea los scripts locales y tu política permite ejecutarlos, puedes
-usar una sesión limitada al proceso. Ejecuta las órdenes desde un clon de confianza.
+If PowerShell blocks local scripts and your policy permits them, run the following commands from a trusted checkout. The execution policy applies only to the new process.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\preparar-filex.ps1 -Documentos -Exportar dist\filex-certificacion.json
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\filex.ps1 motores
 ```
 
-Si el equipo está administrado, respeta su política y usa `python -m filex` con los
-motores en el `PATH`. El preparador comprueba que los tres motores nativos estén
-disponibles. Con `-Documentos` también exige los tres motores documentales.
+On managed computers, follow the applicable policy. You can run `python -m filex` directly with the engines on your `PATH`. The setup script checks all three native engines. With `-Documentos` it also requires the three document engines.
 
-En el equipo de destino copia tu informe de confianza y ejecuta
-`.\preparar-filex.ps1 -Documentos -Importar informe.json`. El preparador
-conserva los éxitos locales, importa las mediciones compatibles y prueba el resto.
-La opción `-Documentos` requiere Docker y construye la imagen
-solo si falta. Omítela para evitar la descarga. Cada ejecución comprueba los motores
-disponibles, incluidos los de imágenes de Docker que ya estén instaladas.
+To reuse a trusted report, copy it to the target computer and run `.\preparar-filex.ps1 -Documentos -Importar informe.json`. Setup retains successful local results, imports compatible measurements, and runs the remaining checks. `-Documentos` requires Docker and builds the image only if missing. Omit it to avoid that download. Each run checks available engines, including those in existing Docker images.
 
-Si ya tienes FFmpeg en el `PATH`, puedes instalar Python 3.11, ImageMagick y
-Ghostscript en un entorno privado del proyecto. En una terminal con Conda inicializado,
-desde la raíz del repositorio, ejecuta la primera orden una sola vez.
+If FFmpeg is already on your `PATH`, you can install Python 3.11, ImageMagick, and Ghostscript in a project environment. In a Conda-enabled terminal at the repository root, run the first command once.
 
 ```sh
 conda create --prefix ./.venv-motores --override-channels -c conda-forge python=3.11 pip setuptools wheel imagemagick ghostscript
@@ -94,44 +74,29 @@ conda activate ./.venv-motores
 python -m filex motores
 ```
 
-En Windows, el lanzador de PowerShell detecta `.venv-motores` desde la raíz. Una vez
-creado el entorno, puedes usarlo sin volver a activarlo en cada terminal.
+On Windows, the launcher detects `.venv-motores` at the repository root. You can use it without activating the environment in every new terminal.
 
 ```powershell
 .\filex.ps1 motores
 .\filex.ps1 certificar --motor ffmpeg
 ```
 
-### Activar LibreOffice, Pandoc y Calibre
+### Enable LibreOffice, Pandoc, and Calibre
 
-Desde la raíz del repositorio, con Docker en ejecución y soporte de contenedores Linux,
-construye la imagen si falta. La construcción puede descargar varios gigabytes.
+Start Docker with Linux container support. If the document image is missing, build it from the repository root. The build may download several gigabytes.
 
 ```sh
 docker build --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13 docker/
 python -m filex motores
 ```
 
-FileX busca primero la imagen configurada en `FILEX_IMAGEN_DOC`, después `filex-c13` y
-finalmente `ghcr.io/c4illin/convertx:latest` entre las imágenes locales. La imagen elegida
-puede cambiar al reconstruirla aunque uses la misma receta. El
-[informe de reproducibilidad](bench/contenedor-publicable.md) documenta cómo ese cambio
-invalidó 40 sondeos históricos. Vuelve a ejecutar la certificación tras reconstruir.
+FileX looks for local images in this order — `FILEX_IMAGEN_DOC`, `filex-c13`, then `ghcr.io/c4illin/convertx:latest`. A rebuild can produce a different image from the same recipe. The [reproducibility report](bench/contenedor-publicable.md) records a case that invalidated 40 historical probes. Repeat certification after rebuilding.
 
-**Precaución con las carpetas compartidas** · Docker vuelve a resolver la ruta de entrada
-al montar el archivo. Cuando el núcleo dispone de un descriptor de entrada validado,
-prepara una copia privada para el contenedor. En la prueba de [N40](bench/toctou-fd.md)
-con Pandoc real y una divergencia simulada entre ruta y descriptor, la salida conservó
-el contenido validado. Falta medir una carrera real de enlaces. Usa directorios de confianza
-donde terceros no puedan sustituir archivos o enlaces durante la conversión.
+**Shared directories.** Docker resolves the input path again at mount time. When the core holds a validated file descriptor it creates a private copy for the container. In [N40](bench/toctou-fd.md), a real Pandoc run with a simulated mismatch between path and descriptor preserved the validated content. A live link replacement race still requires testing. Use trusted directories where other users cannot replace files or links during conversion.
 
-## 3. Certificar una instalación y reutilizar el trabajo
+## 3. Certify an installation and reuse results
 
-Una prueba directa usa una muestra temporal generada en tu equipo y ejecuta un motor
-concreto. Por ejemplo, para FFmpeg se generan vídeos de dos segundos con dos pistas
-de audio. Esta comprobación evita que una ruta alternativa oculte el fallo de un motor.
-La certificación es opcional y funciona sin el corpus de Git LFS. Usa su propio
-directorio temporal y no admite la opción global `--raiz`.
+Certification runs each engine directly on temporary samples generated on your machine. For FFmpeg, these include two-second videos with two audio tracks. Testing an engine in isolation prevents another route from masking its failure. Certification is optional, requires no Git LFS corpus, and uses its own temporary directory. Omit the global `--raiz` flag for this command.
 
 ```sh
 python -m filex motores --json
@@ -139,33 +104,20 @@ python -m filex certificar --motor ffmpeg
 python -m filex certificar --exportar informe.json
 ```
 
-En el inventario, `estados` incluye las referencias históricas y `certificacion` cuenta
-los resultados compatibles guardados en este equipo. La segunda orden limita las pruebas
-a FFmpeg. La tercera incluye todos los motores disponibles y guarda un informe en UTF-8.
-Elige una ruta libre para el informe, pues la exportación sustituye el archivo si existe.
-Los nombres de motor son `ffmpeg`,
-`imagemagick`, `ghostscript`, `doc_libreoffice`, `doc_pandoc` y `doc_calibre`.
+In the inventory, `estados` includes historical references and `certificacion` counts compatible results stored locally. The second command limits testing to FFmpeg. The third covers all available engines and exports UTF-8 JSON. **Choose a new report path. Export replaces an existing file.** Valid engine names are `ffmpeg`, `imagemagick`, `ghostscript`, `doc_libreoffice`, `doc_pandoc`, and `doc_calibre`.
 
-FileX guarda las mediciones en `%LOCALAPPDATA%\filex` en Windows y en
-`$XDG_CACHE_HOME/filex` o `~/.cache/filex` en los demás sistemas. La variable
-`FILEX_CACHE_DIR` permite elegir una carpeta propia. Usa una ubicación privada, con
-permisos de escritura.
-En posteriores ejecuciones, `certificar` reutiliza los resultados satisfactorios compatibles
-y vuelve a intentar los fallos. Para repetir incluso las pruebas satisfactorias o ajustar
-el límite de tiempo por invocación del motor, usa las siguientes opciones.
+FileX stores measurements in `%LOCALAPPDATA%\filex` on Windows and `$XDG_CACHE_HOME/filex` or `~/.cache/filex` elsewhere. Set `FILEX_CACHE_DIR` to use a private, writable directory. Later runs reuse compatible successes and retry failures. To repeat successful checks as well, or change the timeout per engine invocation, use the following options.
 
 ```sh
 python -m filex certificar --motor ffmpeg --repetir --timeout 60
 python -m filex certificar --json
 ```
 
-### Pasar a otro equipo
+### Transfer results to another machine
 
-1. En el equipo de origen, genera el informe con `certificar --exportar informe.json`.
-2. Instala FileX y los motores en el equipo de destino. Copia allí tu informe por un
-   canal de confianza.
-3. Desde la carpeta donde se encuentra la copia, ejecuta las órdenes siguientes con
-   FileX instalado o ajusta la ruta del informe si ejecutas desde el repositorio.
+1. On the source machine, run `certificar --exportar informe.json`.
+2. Install FileX and the engines on the target machine. Transfer the report through a trusted channel.
+3. With FileX installed, run the following commands in the directory containing the report. If running from a checkout, adjust the report path.
 
 ```sh
 python -m filex motores --json
@@ -173,50 +125,24 @@ python -m filex certificar --importar informe.json
 python -m filex certificar
 ```
 
-La importación compara la plataforma y arquitectura, la versión mayor y menor de Python,
-la compilación del motor y las huellas del código y del ejecutable o imagen. Valida
-el conjunto seleccionado antes de sustituir los perfiles locales de esos motores.
-Si solo coincide FFmpeg, usa `certificar --motor ffmpeg --importar informe.json`.
-Importar no ejecuta las conversiones. La última orden completa las mediciones que
-falten en la instalación de destino.
+Import checks the platform, architecture, Python major and minor versions, engine build, and fingerprints of the code and executable or image. It validates the selected records before replacing local profiles for those engines. If only FFmpeg matches, use `certificar --motor ffmpeg --importar informe.json`. Import alone runs no conversions. The last command supplies missing measurements.
 
-Si hay diferencias entre los equipos, puedes resolverlo en una sola pasada con
-`python -m filex certificar --importar informe.json --completar`. Se conservan
-los éxitos locales y se importan los registros compatibles. Los motores disponibles
-que falten, sean incompatibles o tengan errores se prueban localmente.
+On different installations, use `python -m filex certificar --importar informe.json --completar`. This keeps local successes, imports compatible results, and tests missing, incompatible, or failed entries using locally available engines.
 
-Para comprobar si se repitió trabajo, consulta `evaluadas`, `reutilizadas` y `resumen`
-por motor en la salida de `certificar --json`. En `motores.ffmpeg.aristas["mkv>mp4"]`,
-por ejemplo, `importada` identifica la procedencia y `fecha` registra el momento de la
-prueba. Las siguientes ejecuciones de FileX aplican los resultados compatibles al
-planificador. Una arista con `fallo` se descarta y una con `error` conserva la clasificación
-de referencia.
+Check `evaluadas`, `reutilizadas`, and `resumen` for each engine in `certificar --json`. In `motores.ffmpeg.aristas["mkv>mp4"]`, for example, `importada` identifies the source and `fecha` records the test date. The planner applies compatible results on later runs. A `fallo` excludes an edge. An `error` retains its reference classification.
 
-**Importa únicamente informes de confianza.** La coincidencia de huellas permite evaluar la
-compatibilidad, pero no autentica al autor. Si cambian permisos, controladores, códecs o
-configuraciones del sistema, usa `--repetir` en el equipo de destino. Evita subir la caché
-o informes locales al repositorio.
+**Import reports only from trusted sources.** Matching fingerprints establish compatibility but cannot authenticate the author. Repeat the tests with `--repetir` after changes to permissions, drivers, codecs, or system settings. Keep local reports and caches out of Git.
 
-### Interpretar los resultados
+### Interpret certification results
 
-- Las rutas de origen y destino iguales y las conversiones documentales bloqueadas por
-  fallos conocidos quedan excluidas. Comprueba las omisiones antes de usar un total.
-- `error` puede indicar que faltó una muestra o se agotó el tiempo. Un `fallo` indica
-  que la conversión se ejecutó y fue rechazada. Consulta `motivo` para distinguirlos.
-- El código de salida 0 admite avisos y verificaciones parciales. El código 1 indica
-  que no había motores seleccionados disponibles, faltaron resultados satisfactorios
-  o hubo fallos de ejecución o de archivos. El código 2 indica uso incorrecto o un
-  informe inválido o incompatible. Revisa `motores` para identificar motores ausentes
-  aunque los disponibles hayan aprobado.
-- Una muestra certificada cubre ese motor, formato y configuración. Para comprobar un
-  archivo representativo de tu trabajo, ejecútalo también con `convertir`. Con vídeo,
-  prueba varias pistas y subtítulos. En documentos, revisa texto, páginas e imágenes.
+- Check skipped entries before quoting a total. Same-format operations and document conversions blocked by known failures are excluded.
+- `error` can indicate a missing sample or timeout. `fallo` means the engine ran and FileX rejected the conversion. Read `motivo` for details.
+- Exit code 0 allows warnings and partial checks. Code 1 indicates unavailable selected engines, missing successful results, execution failures, or file errors. Code 2 indicates incorrect usage or an invalid or incompatible report. Check `motores` for unavailable engines even when all available ones passed.
+- Certification applies to the tested sample, engine, format, and settings. Run `convertir` on representative files too. Check multiple audio tracks and subtitles for video, and inspect text, pages, and images for documents.
 
-### Renovar los sondeos de referencia del paquete
+### Refresh packaged reference probes
 
-Este paso es para quienes mantienen FileX. Para uso normal basta con la
-certificación local. En el repositorio, usa Python 3.11, los seis motores,
-una carpeta privada vacía en `FILEX_CACHE_DIR` y un informe local nuevo.
+Maintainers should use Python 3.11, all six engines, an empty private `FILEX_CACHE_DIR`, and a new local report. Regular users can stop after local certification.
 
 ```sh
 python -m filex certificar --repetir --exportar informe.json
@@ -225,94 +151,48 @@ python scripts/renovar_sondeos.py informe.json --escribir
 python -X utf8 -m unittest pruebas.test_sondeo
 ```
 
-Antes de usar `--escribir`, revisa los fallos, avisos y exclusiones del informe.
-El script comprueba la compatibilidad del entorno y la procedencia local de las
-mediciones seleccionadas. Además ejecuta el paso interno EPUB → EPUB de Calibre
-con una muestra temporal en cada invocación. La CLI excluye este par por
-coincidir los formatos. Solo la orden con `--escribir` reemplaza los cinco JSON
-de `filex/sondeo`. Revisa sus 173 entradas y conserva el informe fuera de Git.
-Al cambiar la imagen de Docker caducan los 41 sondeos documentales.
+Before running `--escribir`, review failures, warnings, and exclusions. The script checks environment compatibility and the local origin of selected measurements. Each invocation also runs Calibre's internal EPUB-to-EPUB step with a temporary sample. The CLI excludes same-format conversions. Only `--escribir` replaces the five JSON files under `filex/sondeo`. Review their 173 entries and keep the report outside Git. Changing the Docker image invalidates 41 document probes.
 
-### Probar los motores nativos en un contenedor Linux
+### Test native engines in a Linux container
 
-Con la imagen documental local `filex-c13` ya preparada, esta prueba crea
-otra imagen para comprobar ImageMagick, Ghostscript y FFmpeg en Linux.
-Desde la raíz del repositorio en PowerShell ejecuta las dos órdenes.
+With the local `filex-c13` document image available, run these PowerShell commands from the repository root to test ImageMagick, Ghostscript, and FFmpeg in a separate Linux image.
 
 ```powershell
 docker build --platform linux/amd64 -f docker/Dockerfile.nativos -t filex-native:prueba docker/
 docker run --rm --network none --cpus 1 --memory 512m --mount "type=bind,source=$PWD/filex,target=/app/filex,readonly" -w /app -e FILEX_CACHE_DIR=/tmp/cache -e MAGICK_OCL_DEVICE=OFF -e HOME=/tmp --entrypoint python3 filex-native:prueba -B -X utf8 -m filex certificar --repetir --json
 ```
 
-Para usar otra etiqueta local, añade `--build-arg BASE=filex-c13:etiqueta`
-al construir. La instalación de Debian puede actualizar ImageMagick junto
-con los complementos. Comprueba que `magick -list format` muestre escritura
-para AVIF y lectura para SVG. El contenedor no usa el socket de Docker y
-solo certifica los tres motores nativos. La prueba de los seis motores en
-un sistema Linux independiente sigue pendiente.
+For a different local tag, add `--build-arg BASE=filex-c13:etiqueta` at build time. Debian may update ImageMagick when installing plugins. Check `magick -list format` for AVIF write and SVG read support. This container has no Docker socket and certifies only the three native engines. Testing all six engines on an independent Linux installation remains pending.
 
-## 4. Elegir una ruta y convertir
+## 4. Plan a route and convert files
 
-Al extraer audio de un vídeo, FileX selecciona la primera pista de audio en el orden
-del archivo. Si tienes varias pistas de idioma, comprueba su orden antes de convertir.
-La pista marcada como predeterminada puede ser otra.
+### Audio and video
+FileX extracts the first audio track in file order. For multilingual content, check that order before conversion. The track marked as default may be different.
 
-Si FFmpeg no puede iniciar NVENC, revisa `degradado_motivo` en la decisión
-del códec. FileX distingue la ausencia del codificador en la compilación,
-la falta de soporte de la tarjeta y los diagnósticos de memoria o del
-controlador. Si la sonda falla por memoria o al iniciar el controlador, se
-selecciona la alternativa de CPU y se puede reintentar NVENC en el próximo
-trabajo. La reserva de memoria de la GPU también puede activar la vía de CPU.
+If FFmpeg cannot start NVENC, read `degradado_motivo` in the codec decision. FileX distinguishes a missing encoder, unsupported hardware, memory pressure, and driver diagnostics. A memory or driver initialization failure during probing selects CPU for that job. FileX may retry NVENC on the next job. The GPU memory reserve can also trigger CPU fallback.
 
-Con AV1 y NVENC, FileX usa 4:2:0 tanto en la prueba inicial como en la
-conversión. Admite 8 y 10 bits. En material 4:4:4 se reduce la resolución
-de color. La lista de codificadores de FFmpeg no garantiza que el controlador
-permita abrirlos. Para comprobar tu equipo desde el repositorio ejecuta
-`python -m scripts.medir_nvenc informe.json`. El informe de las cuatro
-muestras indica qué codificador se usó, el formato de píxel y los cuadros
-decodificados. Un resultado correcto puede corresponder a la CPU.
+AV1 with NVENC uses 4:2:0 in the probe and the conversion. Both 8-bit and 10-bit input are supported. Conversion from 4:4:4 reduces chroma resolution. An encoder listed by FFmpeg may still fail to initialize with the installed driver. Run `python -m scripts.medir_nvenc informe.json` from the checkout to check your configuration. The four-sample report includes the actual encoder, pixel format, and decoded frame count. A successful run may have used CPU.
 
-El planificador da prioridad a conservar el texto y evitar pérdidas antes de
-comparar tiempos. Penaliza los pasos por WAV de 16 bits o FLAC cuando pueden
-redondear muestras y los PDF intermedios que al renderizar una imagen pueden
-perder transparencia o profundidad. Si la ruta elegida conserva alguno de
-estos riesgos, el plan lo indica.
+The planner prioritizes text preservation and avoiding losses before comparing execution times. It penalizes intermediate 16-bit WAV and FLAC files that may round samples, and PDF intermediates that could lose transparency or bit depth when rendered. Check the plan for remaining risks.
 
-El catálogo limita las rutas a cuatro saltos. Los GIF animados que FFmpeg crea desde
-vídeo no sirven de paso intermedio hacia PNG o BMP. ImageMagick produciría un archivo
-por fotograma. Se puede convertir un GIF de una sola imagen a PNG o BMP.
+Routes have at most four steps. Animated GIFs produced from video cannot serve as intermediate files for PNG or BMP because ImageMagick would create one file per frame. A single-image GIF can be converted to PNG or BMP.
 
-Para guardar un cuadro concreto de MP4, MKV, MOV, WebM, AVI o GIF, usa
-`--fotograma N`. El primero es el 1. El índice cuenta cuadros decodificados
-de la primera pista de vídeo, sin contar las carátulas adjuntas. No mide
-segundos. Por ejemplo, para ver el plan y extraer el cuadro 24:
+### Extract a frame
+Use `--fotograma N` with MP4, MKV, MOV, WebM, AVI, or GIF. The index starts at 1 and counts decoded frames in the first video stream, excluding attached cover art. To preview and extract frame 24, run the following commands.
 
 ```console
 filex plan entrada.mp4 captura.png --fotograma 24
 filex convertir entrada.mp4 captura.png --fotograma 24
 ```
 
-FFmpeg genera el PNG directamente. JPG y BMP requieren además ImageMagick.
-Para JPG también se admiten `calidad` y `fondo`. En la API o en MCP pasa
-`{"fotograma": 24}` en `parametros`. Si el índice excede la duración de la
-secuencia, la conversión falla y se conserva la salida anterior. Estos planes
-requieren un índice explícito y se miden aparte del catálogo predeterminado.
+FFmpeg writes PNG directly. JPEG and BMP also require ImageMagick. JPEG accepts `calidad` and `fondo`. In the API or MCP, put `{"fotograma": 24}` in `parametros`. An out-of-range index fails the conversion and preserves any prior output. These routes require an explicit index and are measured separately from the default catalog.
 
-Para GIF → PDF o TIFF se recompone cada cuadro antes de escribir la página.
+For GIF to PDF or TIFF, FileX composites each frame before writing its page.
 
-**Elegir una página o diapositiva.** Cuando Ghostscript convierte un PDF
-a JPG o PNG, FileX guarda una sola imagen. También lo hace al generar un BMP
-mediante un PDF. Sin índice, usa la primera página y avisa si hay varias
-o si no pudo confirmar que sea una sola. Para conservar todas las páginas,
-convierte el PDF a TIFF. Hacia ICO o BMP se prefiere TIFF como intermedio.
+### Select a page or slide
+Ghostscript produces one image when rendering PDF to JPEG or PNG. The same applies to BMP through PDF. Without a page number, FileX uses the first page and warns when the source has multiple pages or the count is uncertain. Convert PDF to TIFF to retain all pages. The planner prefers TIFF as an intermediate for ICO and BMP.
 
-Usa `--pagina N` desde 1. En PPTX hacia JPG o PNG, el índice pide una ruta
-por PDF aunque LibreOffice pueda generar directamente un PNG. La ruta
-directa PPTX → PNG entrega una sola imagen. FileX avisa si la presentación
-contiene varias diapositivas, incluidas las ocultas, o si no puede confirmar
-el recuento. Con `--pagina N`, el índice corresponde al PDF intermedio,
-que puede excluir las diapositivas ocultas.
-El catálogo actual admite ODP como destino y carece de ruta de ODP a imagen.
+Use `--pagina N`, starting at 1. For PPTX to JPEG or PNG this selects a route through PDF, even when LibreOffice can export PNG directly. Direct PPTX-to-PNG export produces one image. FileX warns if the presentation contains multiple slides, including hidden slides, or if the count is unknown. With `--pagina N`, the index refers to the intermediate PDF, which may omit hidden slides. ODP is available as a destination. The catalog currently has no ODP-to-image route.
 
 ```powershell
 filex plan diapositivas.pptx segunda.jpg --pagina 2
@@ -320,49 +200,27 @@ filex convertir diapositivas.pptx segunda.jpg --pagina 2
 filex convertir informe.pdf portada.png --pagina 1
 ```
 
-En Python usa el parámetro `pagina`. También se admite en `parametros`
-del servicio y de MCP, o en `--params` de la CLI.
+In Python use `pagina`. Supply it in `parametros` for the service and MCP, or in `--params` for the CLI.
 
 ```python
 fx.convertir("diapositivas.pptx", "segunda.jpg", {"pagina": 2})
 fx.convertir("libro.mobi", "pagina.bmp", {"pagina": 2})
 ```
 
-Si la página no existe o la ruta no rasteriza un PDF con Ghostscript, se
-conserva la salida anterior. Elige solo una opción entre `--pagina` y
-`--fotograma`. Al convertir imágenes a PDF, `dpi` siempre se interpreta en
-puntos por pulgada, aunque el PNG original indique píxeles por centímetro.
+An invalid page or a route that does not render PDF through Ghostscript leaves any prior output intact. Choose either `--pagina` or `--fotograma`. For image-to-PDF conversions, `dpi` always means dots per inch, even if the original PNG uses pixels per centimeter.
 
-Al escribir un ICO, FileX limita cada imagen a 256 × 256 píxeles, conserva
-la proporción y avisa si tuvo que reducirla. Las imágenes pequeñas mantienen
-su tamaño por defecto. Si pides `ancho` o `alto`, usa enteros de 1 a 256.
-Una medida incompatible con la proporción o el límite impide publicar el
-archivo. Por ejemplo, una imagen de 320 × 180 se guarda como 256 × 144.
+### Export icons
+Each ICO image fits within 256 × 256 pixels. FileX preserves the aspect ratio and warns when it reduces an image. Smaller images retain their dimensions by default. For `ancho` or `alto`, specify an integer from 1 to 256. Incompatible dimensions prevent publication. For example, a 320 × 180 image becomes 256 × 144.
 
-Desde un GIF animado, cada cuadro se recompone y se guarda como una imagen
-estática dentro del ICO. Un visor de iconos puede mostrar solo una de ellas.
-Se pierden los tiempos de animación. Desde TIFF se cotejan hasta 64 páginas
-en orden y se rechaza la salida si no se pudo contar el archivo completo.
-La comprobación de dimensiones de un ICO múltiple no acredita el color
-ni la transparencia de cada imagen.
+Each composited frame of an animated GIF becomes a static image in the icon. A viewer may show only one image. Animation timing is lost. For TIFF, FileX compares up to 64 pages in order and rejects output if it cannot count the entire source. Checking dimensions in a multi-image ICO does not establish color or transparency fidelity.
 
-Para TXT → PPTX se prefiere ODT cuando está disponible. Los libros AZW3
-y MOBI pasan por EPUB antes de crear la presentación. La ruta EPUB → PPTX
-requiere Pandoc con Lua en la imagen de Docker. El filtro rechaza imágenes
-externas o ausentes. Para crear ODP se convierte después el PPTX con LibreOffice.
+### Create presentations
+For TXT to PPTX, FileX prefers ODT when available. AZW3 and MOBI books pass through EPUB. EPUB to PPTX requires Pandoc with Lua in the Docker image. The filter rejects external or missing images. To produce ODP, LibreOffice converts the resulting PPTX.
 
-FileX guarda el título y el autor en las propiedades del PPTX y añade la
-fecha del EPUB a la descripción. Así evita una diapositiva automática de
-metadatos y conserva las repeticiones del cuerpo y las portadas gráficas.
-Revisa los avisos D9 si una imagen tiene texto alternativo, que Pandoc puede
-hacer visible. Si hay varios autores, comprueba también su orden. Si el plan usa
-Markdown entre el libro y la presentación, puede perder las imágenes
-incrustadas. En documentos sin título o autor, Calibre puede rellenar los
-metadatos con el nombre temporal o con `Unknown`.
+FileX stores the title and author in PPTX properties and adds the EPUB date to the description. This avoids an automatic metadata slide and preserves repeated body content and graphical covers. Review D9 warnings when Pandoc exposes image descriptions as visible text. Verify the order of multiple authors. Markdown intermediates can lose embedded images. For documents without a title or author, Calibre may supply the temporary filename or `Unknown`.
 
-Coloca un MKV con audio en una carpeta de trabajo. Elige un nombre de salida libre.
-Si usas la copia del repositorio, puedes dejar el archivo en una subcarpeta y ajustar
-los ejemplos.
+### Run a conversion
+Place an MKV with audio in a working directory and choose an unused output name. When running from the repository, you can use a subdirectory and adjust the paths accordingly.
 
 ```sh
 python -m filex destinos mkv
@@ -370,72 +228,46 @@ python -m filex plan entrada.mkv salida.mp4
 python -m filex --raiz . convertir entrada.mkv salida.mp4
 ```
 
-`destinos` enumera formatos alcanzables con los motores disponibles. `plan` calcula la
-ruta por extensiones y muestra alternativas, sin convertir el archivo. El contenido
-determina si esa ruta funciona. Por ejemplo, pedir un MP3 de un vídeo sin audio fallará.
+`destinos` lists formats reachable with available engines. `plan` uses the extensions to calculate a route and show alternatives without performing a conversion. The content determines whether that route can succeed. Extracting MP3 from a silent video, for example, requires an audio stream.
 
-La opción global `--raiz` va antes del subcomando. Puede repetirse para permitir varias
-carpetas existentes. Con esa opción, tanto origen como destino deben estar dentro de
-las raíces autorizadas. La CLI **sin `--raiz` permite acceder a rutas sin lista blanca**
-y muestra un aviso al convertir. El mensaje `ruta no accesible` puede significar que
-el archivo no existe o que la ruta está fuera de las raíces permitidas.
+Place the global `--raiz` option before the subcommand. Repeat it to allow multiple existing directories. Both source and destination must be under authorized roots. **Omitting `--raiz` allows paths without an allowlist.** The CLI warns when converting without it. The message `ruta no accesible` covers both missing files and access outside the allowed roots.
 
 ```sh
 python -m filex --raiz entradas --raiz salidas convertir entradas/foto.png salidas/foto.webp --json
 ```
 
-Para reproducir el ejemplo de las dos pistas de audio desde el repositorio, descarga
-los objetos Git LFS si aún no están disponibles.
+To reproduce the two-audio-track example from the checkout, download the Git LFS objects if needed.
 
 ```sh
 git lfs pull
 python -m filex --raiz . convertir corpus/video/patologico_2pistas.mkv ejemplo.mp4 --json
 ```
 
-## 5. Comprobar la salida
+## 5. Verify the output
 
-Cada paso verifica la firma del archivo, los flujos, las propiedades, lo pedido y las
-escrituras del motor. La comprobación del canal alfa tiene su propia casilla de cobertura.
-Consulta [el verificador](filex/verificador.py) y [el contrato](filex/contrato.py) para
-conocer los detalles por formato.
+At each step FileX checks the file signature, streams, properties, requested operation, and files written by the engine. The alpha channel has a separate coverage field. See the [verifier](filex/verificador.py) and [verification contract](filex/contrato.py) for format-specific checks.
 
-| Veredicto | Interpretación | Acción recomendada |
-|---|---|---|
-| `ok` | Pasaron las comprobaciones aplicables. | Revisa la ruta si necesitas conservar propiedades específicas. |
-| `ok_parcial` | Alguna comprobación quedó sin cubrir. | Consulta `cobertura` en cada paso. |
-| `aviso` | La conversión terminó y el verificador encontró una incidencia. | Revisa `hallazgos` antes de aceptar el archivo. |
-| `fallo` | La operación no se pudo completar o el contrato rechazó el resultado. | Consulta `motivo` y los pasos ejecutados. |
+| Verdict | Meaning | Recommended action |
+| --- | --- | --- |
+| `ok` | All applicable checks passed. | Review the route if you need a specific property preserved. |
+| `ok_parcial` | A check was incomplete. | Inspect `cobertura` for each step. |
+| `aviso` | Conversion finished with a finding. | Review `hallazgos` before accepting the file. |
+| `fallo` | The operation failed or the contract rejected the output. | Inspect `motivo` and the executed steps. |
 
-Para automatizar, usa `convertir … --json`. El código de salida 0 admite `ok`,
-`ok_parcial` y `aviso`. El código 1 corresponde a una operación rechazada y el 2 a un
-problema de uso o entrada. Si necesitas comprobación completa, exige `veredicto == "ok"`
-y comprueba `saltos`, `cobertura` y `hallazgos`. Un `aviso` tiene prioridad
-sobre `ok_parcial` sin importar el orden de los pasos. Mantén los originales hasta revisar
-el resultado.
+For automation use `convertir … --json`. Exit code 0 covers `ok`, `ok_parcial`, and `aviso`. Code 1 indicates rejection and code 2 indicates a usage or input problem. For complete verification, require `veredicto == "ok"` and inspect `saltos`, `cobertura`, and `hallazgos`. Warnings take precedence over partial results regardless of step order. Keep the originals until you have reviewed the result.
 
-En EPUB → MOBI, EPUB → AZW3, MOBI → AZW3 y la vuelta de MOBI o AZW3 a EPUB,
-FileX coteja texto, título, autores y descripciones de imágenes en el perfil
-de Calibre probado. Un cambio de esos campos produce D9. El lector admite
-hasta 1.000.000 de bytes por libro, 64 registros PalmDB o 32 entradas de
-EPUB con hasta 2.000.000 de bytes expandidos. Un libro cifrado, un índice
-no compatible o ilustraciones sin contraste visual pueden dar `ok_parcial`.
-Revisa por separado la portada, la tipografía y la maquetación.
+In the tested Calibre profile, EPUB to MOBI or AZW3, MOBI to AZW3, and MOBI or AZW3 to EPUB compare text, title, authors, and image descriptions. Changes trigger D9. The reader accepts up to 1,000,000 bytes per book, 64 PalmDB records or 32 EPUB entries, and up to 2,000,000 expanded bytes. Encryption, unsupported indexes, or illustrations without visual comparison can yield `ok_parcial`. Check covers, fonts, and layout separately.
 
-## 6. OCR experimental
+## 6. Experimental OCR
 
-Desde la raíz de este clon en Windows x64, prepara una sola vez el entorno
-privado de RapidOCR con Python 3.11. Usa `-Cuda` para instalar además las
-bibliotecas NVIDIA en ese entorno. Omítelo en un equipo solo CPU. La primera
-instalación descarga paquetes y modelos. El script verifica los tres pesos.
+From a Windows x64 checkout, prepare the private RapidOCR environment once with Python 3.11. Include `-Cuda` to install NVIDIA libraries in that environment. Omit it for CPU-only use. Setup downloads packages and models and verifies the three weight files.
 
 ```powershell
 .\scripts\preparar-rapidocr.ps1 -Cuda
 .\filex.ps1 --raiz . ocr corpus\pdf\escaneado_d1.pdf lectura.txt --dispositivo auto --json
 ```
 
-El ejemplo requiere el PDF del corpus descargado con Git LFS y Ghostscript
-en el entorno de motores o en PATH. Para una imagen a TXT basta con el motor de OCR.
-Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
+This example requires the PDF corpus file from Git LFS and Ghostscript in the engine environment or on `PATH`. Image-to-text recognition needs only the OCR engine. Choose a new output file in an existing directory under an allowed root.
 
 ```powershell
 .\filex.ps1 --raiz . ocr foto.jpg foto.txt --dispositivo cpu
@@ -447,59 +279,20 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
 .\filex.ps1 --raiz . ocr escaneo.pdf buscable.pdf --motor tesseract --ppp 200
 ```
 
-- `auto` intenta CUDA con RapidOCR si hay memoria y la tarjeta está libre.
-  Si falla la admisión o el proveedor, reinicia el documento en CPU y da el
-  motivo. Con `cuda` obligatorio, la operación falla si no se puede usar la GPU.
-  Una cancelación o un plazo agotado interrumpen el trabajo.
-- El TXT está en UTF-8. El separador entre páginas es `\n\f\n`. El JSON indica
-  el dispositivo, el proveedor, el modelo, los tiempos y los caracteres por
-  página para la salida TXT. El JSON omite la transcripción. Un aviso de página sin texto
-  puede significar que el reconocimiento falló. Incluso con `ok`, revisa cifras,
-  tildes y el orden de lectura.
-- Para PDF, `--paginas 3` selecciona una sola página y `--paginas 2-4` incluye
-  la segunda, la tercera y la cuarta. La numeración comienza en 1. El JSON
-  conserva los números originales. Si falta alguna página solicitada no se
-  publica la salida. Sin esta opción se procesa el PDF completo.
-- El límite de entrada es 256 MiB. Se admiten hasta 100 páginas por operación a 72–400 ppp
-  (200 por defecto). Antes de rasterizar un PDF se comprueban los límites de
-  50 Mpx por página, 32.768 píxeles por lado y 500 Mpx por selección.
-  La capa de texto extraída puede ocupar hasta 16 MiB en total.
-  Reserva espacio temporal para el documento completo. El plazo se aplica a
-  Ghostscript y a cada lectura de página. La carga del motor tiene su propio plazo.
-- En cada página con al menos diez caracteres alfanuméricos de texto nativo se
-  conserva esa capa y se avisa del riesgo de que falte texto de una imagen.
-  Las páginas con menos texto pasan por OCR y se conservan las líneas nativas
-  ausentes de la lectura. Usa `--forzar-ocr` si necesitas releer todas las
-  páginas seleccionadas. El TXT pierde la maquetación.
-- Para PDF a TXT, `--completar-texto` pasa todas las páginas seleccionadas por OCR
-  y antepone las líneas nativas que faltan. Compara líneas completas sin distinguir
-  mayúsculas y conserva las repeticiones. Revisa el orden y posibles duplicados si
-  el OCR cambió una palabra. Es incompatible con `--forzar-ocr`.
-- Para tablas escaneadas, `--por-filas` agrupa las cajas de RapidOCR, PaddleOCR
-  o EasyOCR por altura y las lee de izquierda a derecha. Es experimental y avisa.
-  Conserva una línea por caja, sin reconstruir celdas vacías. Evítalo en prosa
-  a dos columnas. El texto nativo de PDF mantiene el orden de Ghostscript.
-- La salida `.pdf` requiere `--motor tesseract`, CPU, los idiomas `spa` y `eng`,
-  `pdf.ttf` y Ghostscript. No admite `--perfil-local`. El plazo se aplica al lote
-  completo de Tesseract. La salida tiene un máximo de 256 MiB. Ghostscript relee
-  cada página antes de publicar y se avisa si no hay texto. Comprueba las cifras
-  y la selección en un visor. El PDF de entrada se rasteriza en gris y pierde
-  elementos como enlaces, formularios y firmas. Si tiene texto nativo, se exige
-  `--forzar-ocr` para reemplazarlo. Conserva siempre el original.
-- Con `--perfil-local`, el trabajador debe reconocer un control de Ghostscript
-  antes del documento. Se cotejan los pesos, el motor, el dispositivo, las
-  versiones y el código del adaptador. El JSON informa de creación o reutilización
-  en `perfil_local`. Si todas las páginas se leen de la capa nativa, el campo
-  queda a `null`. Los perfiles viven en la subcarpeta `ocr` de la caché.
-  El control bloquea conexiones de los sockets de Python del trabajador.
-  Las bibliotecas nativas y los programas externos requieren aislamiento aparte.
+### Recognition options and limits
+- **Device.** `auto` tries CUDA for RapidOCR when memory and the GPU are available. On admission or provider failure, FileX restarts the document on CPU and reports the reason. Explicit `cuda` fails if the GPU is unavailable. Cancellation or timeout interrupts the job.
+- **Text output.** TXT uses UTF-8 and separates pages with `\n\f\n`. The JSON summary includes the device, provider, model, timings, and character counts by page. It omits the transcription. A blank-page warning can mean recognition failed. Review numbers, accents, and reading order even with `ok`.
+- **Page selection.** `--paginas 3` selects page 3. `--paginas 2-4` selects pages 2 through 4. Numbering starts at 1. JSON preserves source page numbers. A missing requested page prevents publication. Omit the option to process the entire PDF.
+- **Resource limits.** Inputs can be up to 256 MiB. Each operation accepts up to 100 pages at 72–400 dpi (default 200). Before rendering, FileX checks limits of 50 megapixels per page, 32,768 pixels per side, and 500 megapixels per selection. Extracted text is limited to 16 MiB in total. Reserve temporary space for the entire document. The timeout applies to Ghostscript and each page read. Engine startup has a separate deadline.
+- **Native text.** If a page contains at least ten alphanumeric characters, FileX keeps the native text and warns that text in images may be missing. Otherwise it runs OCR and retains native lines absent from recognition. `--forzar-ocr` rereads every selected page. TXT loses the original layout.
+- **Mixed pages.** For PDF to TXT, `--completar-texto` processes every selected page with OCR and prepends missing native lines. FileX compares whole lines case-insensitively and preserves repetitions. Review ordering and possible duplicates when OCR changes a word. This option conflicts with `--forzar-ocr`.
+- **Scanned tables.** `--por-filas` groups RapidOCR, PaddleOCR, or EasyOCR boxes by height and reads left to right. This experimental mode emits a warning and retains one line per box. It cannot reconstruct empty cells. Avoid it for two-column prose. Native PDF text retains Ghostscript's order.
+- **Searchable PDF.** Use `--motor tesseract` on CPU with `spa`, `eng`, `pdf.ttf`, and Ghostscript. `--perfil-local` is unavailable for PDF output. The timeout covers the entire Tesseract batch. Output is limited to 256 MiB. Ghostscript rereads each page before publication. FileX warns about pages without text. Inspect numbers and selection in a viewer. PDF inputs are rendered in grayscale and lose links, forms, and signatures. Replacing native text requires `--forzar-ocr`. Keep the original.
+- **Local profile.** `--perfil-local` first checks recognition on a Ghostscript control sample. FileX checks the weights, engine, device, versions, and adapter code. JSON reports creation or reuse in `perfil_local`. If all pages use native text, this field is `null`. Profiles live in the `ocr` cache subdirectory. The check blocks Python socket connections in the worker. Native libraries and external programs need separate isolation.
 
-### Otros motores y entornos de CPU
+### Other engines and CPU environments
 
-Instala únicamente los que quieras evaluar. El preparador de Tesseract requiere
-Tesseract 5 instalado y añade los idiomas español e inglés al entorno privado.
-Los comparadores de Tesseract y EasyOCR usan por defecto `py -3.12`. El de
-PaddleOCR usa Python 3.11 x64.
+Install only the engines you plan to use. The Tesseract setup requires an existing Tesseract 5 installation and adds Spanish and English data to the private environment. Tesseract and EasyOCR setup use `py -3.12` by default. PaddleOCR uses 64-bit Python 3.11.
 
 ```powershell
 .\scripts\preparar-comparadores.ps1 -Motor Ambos
@@ -509,50 +302,31 @@ PaddleOCR usa Python 3.11 x64.
 .\filex.ps1 --raiz . ocr pagina.png paddle.txt --motor paddleocr --dispositivo cpu
 ```
 
-El clon localiza los intérpretes junto al código. Si instalaste FileX como
-paquete, indica la ruta al Python del motor con `FILEX_PY_OCR`. Esta variable
-tiene prioridad sobre la detección automática para **todos** los motores.
-Consulta las [pruebas y los límites medidos](PLAN-OCR-GPU.md) antes de elegir.
+The checkout looks for interpreters alongside the source. For a package installation, set `FILEX_PY_OCR` to the OCR engine's Python executable. This overrides automatic discovery for **all** engines. Review the [measured results and limitations](PLAN-OCR-GPU.md) before choosing.
 
-### OCR en MCP y en carpetas
+### OCR through MCP and the folder watcher
 
-Prepara el motor OCR en el equipo que ejecuta FileX. En MCP llama a `ocr`
-con rutas permitidas por las raíces de la sesión. Por ejemplo, para una página
-escaneada usa estos argumentos con las rutas de tu instalación.
+Install the OCR engine on the machine running FileX. In MCP, call `ocr` with paths allowed by the session roots. For a scanned invoice, adapt the following example to your local paths.
 
 ```json
 {"entrada":"D:/datos/factura.png","salida":"D:/datos/factura.pdf","motor":"tesseract","dispositivo":"cpu"}
 ```
 
-Consulta `job` con el `job_id` recibido y `accion` igual a `resultado` o
-`cancelar`. El trabajo guarda metadatos y el archivo de salida contiene el
-texto. Al cancelar durante una lectura puede tardar hasta que termine esa
-lectura. Los trabajos OCR requieren un destino nuevo.
+Call `job` with the returned `job_id` and set `accion` to `resultado` or `cancelar`. The job records metadata. The output file contains the recognized text. Cancellation during a read can take until that read finishes. OCR jobs require a new output path.
 
-Para procesar una carpeta desde la raíz del clon, crea antes las carpetas
-de entrada y salida. Usa el mismo intérprete con el que ejecutas FileX.
+To monitor a directory from a checkout, first create the input and output folders. Use the same interpreter you normally use for FileX.
 
 ```powershell
 python -m filex.watcher --raiz . --vigilar .\entrada --salida .\leidos --destino txt --ocr tesseract --json
 ```
 
-El monitor acepta PNG, JPEG y PDF. Usa `--destino pdf` con Tesseract para
-crear PDF buscables. Las opciones exclusivas de PDF en `--params`, como
-`{"forzar_ocr":true}`, restringen la entrada a PDF. El monitor omite la
-carpeta de salida al recorrer subdirectorios. Para documentos con el mismo
-nombre y extensiones distintas usa `--conservar-extension`.
+The watcher accepts PNG, JPEG, and PDF. Use `--destino pdf` with Tesseract to create searchable PDFs. PDF-only options in `--params`, such as `{"forzar_ocr":true}`, restrict input to PDFs. Recursive scans skip the output directory. Use `--conservar-extension` to distinguish files with matching stems and different extensions.
 
-La comprobación del PDF compara los caracteres por página con el registro
-de Tesseract. Revisa visualmente el orden de selección y las cifras. Una
-página sin palabras se señala con un aviso.
+Searchable PDF verification compares character frequencies on each page against the Tesseract word record. Check selection order and figures visually. A page without recognized words produces a warning.
 
-### PaddleOCR y EasyOCR con NVIDIA CUDA
+### PaddleOCR and EasyOCR with NVIDIA CUDA
 
-Con los modelos de CPU ya preparados, instala las variantes GPU en entornos
-independientes. Se necesitan varios GB de descarga para PyTorch y PaddlePaddle.
-En el clon, deja `FILEX_PY_OCR` sin definir para que FileX elija el entorno de
-cada combinación. Usa `--dispositivo cuda` explícito para estos dos motores.
-Con `auto`, ambos conservan su comportamiento anterior en CPU.
+Prepare the CPU models first. Install GPU variants in separate environments. PyTorch and PaddlePaddle require several gigabytes of downloads. In a checkout, leave `FILEX_PY_OCR` unset so FileX can select each engine's environment. Request `--dispositivo cuda` explicitly for these engines. Both use CPU in `auto` mode.
 
 ```powershell
 .\scripts\preparar-paddle-gpu.ps1
@@ -561,11 +335,4 @@ Con `auto`, ambos conservan su comportamiento anterior en CPU.
 .\filex.ps1 --raiz . ocr informe.pdf easy-gpu.txt --motor easyocr --dispositivo cuda --json
 ```
 
-En el corpus local, RapidOCR dio el menor error medio y PaddleOCR la menor
-mediana por página en GPU. El arranque y el contenido afectan el tiempo total.
-La [comparación reproducible](PLAN-OCR-GPU.md) permite medirlo en otro equipo.
-El [banco sintético](PLAN-OCR-GPU.md#banco-sintético-de-240-páginas) añade
-facturas, tablas y páginas en columnas. Mide palabras y cifras por separado.
-Los tres motores con cajas de texto intentan reconstruir dos columnas. Para
-tablas de dos columnas con frases largas revisa especialmente que cada celda
-siga asociada a su fila.
+On the local GPU corpus, RapidOCR had the lowest mean error and PaddleOCR the lowest median page error. Startup and content affect total time. See the [reproducible comparison](PLAN-OCR-GPU.md) and the [240-page synthetic benchmark](PLAN-OCR-GPU.md#synthetic-benchmark-of-240-pages) covering invoices, tables, and columns. Evaluate words and figures separately. The three engines that return text boxes attempt to reconstruct two-column reading order. In tables with long phrases, check that each cell stays associated with its row.

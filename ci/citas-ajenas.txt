@@ -1,15 +1,7 @@
-# Hashes citados en los informes que NO TIENEN QUE RESOLVER contra `git cat-file`,
-# cada uno con su motivo. Formato: <hash> <por que no tiene que resolver>.
-#
-# Son DOS clases, y la segunda se anadio el 04/09 al ampliar la comprobacion:
-#   (a) AJENOS  — el hash es de otro repositorio.
-#   (b) MUERTOS A PROPOSITO — el hash es de este repositorio, esta muerto, y el
-#       documento lo cita PRECISAMENTE PARA DECIR QUE ESTA MUERTO. Marcarlos
-#       seria castigar al unico sitio donde el defecto esta explicado.
-#
-# Sin esta lista la comprobación `citas` da un falso rojo, que es justo lo que
-# no puede hacer: un rojo se investiga, y el que investiga el primero se
-# acostumbra a que la CI mienta. Cada línea es una afirmación verificable.
+# Commit references that cannot resolve in this repository.
+# Each line contains the hash and a verifiable reason for the exception.
+# Category (a) covers external commits. Category (b) covers a deliberately
+# unreachable hash cited to explain how a reference became invalid.
 
-e1a6226  (a) ajeno: clon de marker en repos/, leido el 2026-08-07 (AGENTES-PRUEBAS-PENDIENTES.md §143)
-23b8d3c  (b) muerto a proposito: murio al borrar las ramas ccb/w1..w3 (trampa 115) y bench/documentacion-publica.md lo cita para documentarlo; su sustituto vivo es dcd4057, ya puesto en RESULTADOS-MCP.md
+e1a6226  (a) External commit from the marker checkout in repos/, inspected on 2026-08-07 (AGENTES-PRUEBAS-PENDIENTES.md §143).
+23b8d3c  (b) Deleting branches ccb/w1..w3 made this commit unreachable (pitfall 115). See bench/documentacion-publica.md. RESULTADOS-MCP.md now uses dcd4057.

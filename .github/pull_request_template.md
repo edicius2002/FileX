@@ -1,52 +1,30 @@
-<!--
-La CI comprueba integridad, descubre la suite en Linux y Windows y verifica el paquete.
-Declara aparte los motores, el corpus, Docker y la GPU que usaste en local.
-Si cambias conversiones, indica qué certificaste y qué quedó sin verificar.
-Ver CONTRIBUTING.md §1.
--->
+## Scope
 
-## Qué cierra
+<!-- Link the issue or inventory entries. State the user-visible result and any finding that changes an earlier conclusion. -->
 
-<!-- Identificadores del inventario de ESTADO-Y-REPARTO.md §3: B21, C27, N9… -->
+## Verification
 
-## El resultado, en una frase
+<!-- Record measurements separately from engine certification. Include the exact reproduction commands and sample sizes. -->
 
-<!-- El hallazgo, no la lista de tareas. Si refuta algo, dilo aquí: refutar una
-     conclusión propia es el resultado más valioso que se puede traer. -->
+| Test context | Details |
+| --- | --- |
+| Interpreter, version, and platform | |
+| Engines, Docker, optional packages, and corpus | |
+| Skipped tests and reasons | |
+| Concurrent load and GPU lock status | |
 
----
+<!-- Include pass, skip, and failure counts, elapsed time, and any unverified conversions. -->
 
-## Las cuatro declaraciones de la suite
+## Checklist
 
-> Un `0 failed` no significa nada sin las cuatro. Trampas 94 y 101.
+- [ ] `python -X utf8 ci/integridad.py` passes.
+- [ ] Research claims are labeled **MEASURED** or **PENDING**.
+- [ ] New reports are registered in section 1 of `ESTADO-Y-REPARTO.md`.
+- [ ] Changed inventory rows agree with the expected count in section 3.
+- [ ] Changes respect the resource boundaries in [CONTRIBUTING.md](../CONTRIBUTING.md).
+- [ ] Large regenerable outputs are excluded. Their manifests include reproduction commands.
+- [ ] New pitfalls are appended with stable numbering and updated references.
 
-| | |
-|---|---|
-| **Intérprete** | <!-- p.ej. .venv-mcp-filex\Scripts\python.exe · win32 · 3.11.9 --> |
-| **Entorno** | <!-- ¿demonio de Docker levantado? ¿GPU libre? --> |
-| **Qué quedó fuera, y por qué** | <!-- los saltados, uno a uno --> |
-| **Estado de la máquina** | <!-- carga, y si el lock de GPU estaba tomado --> |
+## Open questions and limitations
 
-```
-<!-- pega aquí la línea de recuento: N passed · N skipped · N failed · Ns -->
-```
-
----
-
-## Comprobaciones
-
-- [ ] `python3 ci/integridad.py` en verde
-- [ ] Cada afirmación marcada **MEDIDO** o **PENDIENTE**, y las medidas traen su `n` y la
-      orden que las reproduce
-- [ ] El informe va en `bench/`, **uno por agente**, y está registrado en la tabla de §1 de
-      `ESTADO-Y-REPARTO.md`
-- [ ] Las filas del inventario que cierro están movidas, y la línea «Salida esperada hoy»
-      actualizada
-- [ ] No he tocado módulos de otro carril (`CONTRIBUTING.md` §2)
-- [ ] Si genero salidas grandes: borradas, con `MANIFIESTO.md` y la orden que las reproduce
-- [ ] Si añado una trampa: **al final**, y el número actualizado en `README.md` y en §10
-
-## Lo que dejo abierto
-
-<!-- PENDIENTES explícitos. Un pendiente declarado vale; uno callado es deuda que
-     alguien pagará sin saber que existía. -->
+<!-- Identify unverified cases, known regressions, and any commit references that would break after a squash merge. -->
