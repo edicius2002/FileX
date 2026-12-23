@@ -1,13 +1,10 @@
-# Salidas del agente T — N10, N11 y N13
+# Agent T's outputs — N10, N11 and N13
 
-Informe: `bench/cancelacion-entre-procesos.md`.
-Todo es texto: no hay ninguna salida binaria que borrar. **No se usó la GPU y no
-se lanzó ningún contenedor** (`docker ps -a` antes y después: los mismos seis de
-siempre, `filex-convertx`, `filex-snapotter`, `filex-snapotter-pg`,
-`filex-snapotter-redis`, `filex-gotenberg8` y `filex-gotenberg` — cero nuevos,
-cero huérfanos).
+Report: `bench/cancelacion-entre-procesos.md`.
+All is text: there is no binary output to delete. **The GPU was not used and no container was released** (`docker ps -a` before and after: the same six of all time, `filex-convertx`, `filex-snapotter`, `filex-snapotter-pg`,
+`filex-snapotter-redis`, `filex-gotenberg8` and `filex-gotenberg` — new zero, orphan zero).
 
-| Fichero | Bytes | `sha256` |
+| File | Bytes | `sha256` |
 |---|---:|---|
 | `arnes_procesos.py` | 13 929 | `eca6e9b91543007ecb7e636538b2c0f5e7a6811b9a9bc3bae9434bc276d33540` |
 | `n10_medidas.json` | 3 461 | `01e59339b45560669bcdc1c37124ab6762e9c07622f08d27d942fd00b7d8c406` |
@@ -21,12 +18,10 @@ cero huérfanos).
 | `logs/sondeo_antes.log` | 33 | `23e5105edf064691e359f6e63466249e1bf69e17575e841a572a93ab72610f00` |
 | `logs/sondeo_despues.log` | 203 | `87757088643a495b3c97b813f1e843d5aa8daf1048445faacc8c20cf6274d4c5` |
 
-## Cómo se reproduce cada una — las órdenes EXACTAS
+## How each one reproduces — EXACT orders
 
-Todas desde la raíz del repositorio (o del *worktree*), con el `python` del
-sistema (3.11.9). **`corpus/` tiene que estar descargado de LFS**: si
-`corpus/imagen/tipico.png` pesa 130 B en vez de 42 855, `git lfs checkout`
-primero (trampa 34).
+All from the root of the repository (or the *worktree*), with the `python` system (3.11.9). **`corpus/` has to be downloaded from LFS**: if
+`corpus/imagen/tipico.png` weighing 130 B instead 42 855, `git lfs checkout` first (trampas 34).
 
 ### `n10_medidas.json` + `logs/arnes_procesos.log`
 
@@ -34,18 +29,17 @@ primero (trampa 34).
 python bench/salidas-cancelacion-procesos/arnes_procesos.py --n 9 --micro 200
 ```
 
-Tarda ~7 min: la mitad `sin_canal` de M1 deja terminar nueve conversiones de
-`corpus/video/tipico.mp4 → webm` enteras, que es justo lo que se está midiendo.
-`--n 2 --micro 20` da la misma forma en ~1 min para comprobar que el arnés
-corre. El log se obtuvo redirigiendo la salida:
+Tarda ~7 min: half `sin_canal` of M1 lets end nine conversions of
+`corpus/video/tipico.mp4 → webm` whole, what's just being measured.
+`--n 2 --micro 20` gives the same way ~1 min to check that the harness runs. The log was obtained by redirecting the output:
 
 ```
 python bench/salidas-cancelacion-procesos/arnes_procesos.py --n 9 --micro 200 > bench/salidas-cancelacion-procesos/logs/arnes_procesos.log 2>&1
 ```
 
-Lanza procesos `filex` de verdad a través de `pruebas/hijo_de_trabajo.py`, que
-**es parte del arnés y del conjunto de pruebas a la vez** y por eso vive en
-`pruebas/`, no aquí.
+Launch processes `filex` really through `pruebas/hijo_de_trabajo.py`, that
+**is part of the harness and the set of tests at the same time** and that's why he lives in
+`pruebas/`, not here.
 
 ### `sonda_afinidad.json` + `logs/sonda_afinidad.log`
 
@@ -53,30 +47,25 @@ Lanza procesos `filex` de verdad a través de `pruebas/hijo_de_trabajo.py`, que
 python bench/salidas-cancelacion-procesos/sonda_afinidad.py
 ```
 
-Segundos. Windows only: en POSIX la celda C se declara `aplica: false`.
+Seconds. Windows only: in POSIX cell C is declared `aplica: false`.
 
 ### `sonda_posix.json` + `logs/sonda_posix.log`
 
-**Se ejecuta DENTRO de WSL2**, y desde PowerShell, no desde Git Bash —Git Bash
-traduce la ruta `/mnt/...` y el intento falla con un `No such file` que mezcla
-las dos rutas—:
+**INSIDE is executed WSL2**, and from PowerShell, not from Git Bash —Git Bash translates the route `/mnt/...` and the attempt fails with a `No such file` that mixes the two routes—:
 
 ```
 wsl -e python3 /mnt/d/Work/research/FileX/bench/salidas-cancelacion-procesos/sonda_posix.py
 ```
 
-Escribe el JSON **junto al script**, es decir en el `/mnt/d` de Windows. Mide
-sobre `/tmp/filex-n13`, que es **ext4**, no sobre `/mnt/d`: medir el candado
-sobre drvfs sería medir el puente y no POSIX.
+Write down the JSON **next to the script**, I mean in the `/mnt/d` from Windows. Measure over `/tmp/filex-n13`, which is **ext4**, not about `/mnt/d`: measure the lock on drvfs would be to measure the bridge and not POSIX.
 
-### `logs/sondeo_antes.log` y `logs/sondeo_despues.log`
+### `logs/sondeo_antes.log` and `logs/sondeo_despues.log`
 
-La misma orden, antes y después de tocar `filex/invocacion.py`:
+Same order, before and after touching `filex/invocacion.py`:
 
 ```
 python -c "from filex.motores import sondear_todos; from filex.sondeo import diagnostico; import collections,json; ms=sondear_todos(); c=collections.Counter(); [c.update([getattr(a.estado,'name',str(a.estado))]) for m in ms for a in m.aristas]; print(dict(c)); print(json.dumps(diagnostico()['caducados'],ensure_ascii=False))"
 ```
 
-`sondeo_antes.log` **no se puede reproducir sobre el árbol actual**: mide el
-estado previo al cambio, y volver a él es `git stash` o mirar el commit padre.
-Se conserva porque es la mitad que da sentido a la otra.
+`sondeo_antes.log` **can not reproduce on the current tree**: measures the state before the change, and return to it is `git stash` or look at the commit father.
+It's preserved because it's the half that makes sense to the other.

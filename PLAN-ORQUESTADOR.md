@@ -1,107 +1,109 @@
-# FileX — Plan del orquestador
+# FileX architecture and implementation plan
 
-**Documento de traspaso.** Escrito para que una sesión sin contexto previo pueda leerlo y ponerse a construir de inmediato. Fecha: 19 de agosto de 2026. **Revisión de las 03:30 del 21/08** — integrados `bench/verificador-fidelidad.md`, `bench/mcp-cabos-sueltos.md`, `bench/saturacion-herramientas.md` y `bench/ocr-ppp-nativos.md` en §4.2, §4.4, §4.5, §4.6, §5.1, §5.3, §6 y el hito 6 (`bench/consolidacion-21ago.md`).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/PLAN-ORQUESTADOR.md)
 
-> **Revisión de las 10:00 del 21/08** — integrados `bench/verificador-ghostscript.md`, `bench/aristas-nominales.md` y `bench/corpus-d4.md` en §4.1, §4.2, §4.5, §4.6, §5, §6, §7 (hitos 1 y 6), §8 y §9. Detalle en `bench/consolidacion-2-21ago.md`. **Tres cosas cambian el diseño y no solo la documentación:**
+This design document records the implementation decisions and evidence available on 19 August 2026. **Review of the 03:30 of the 21/08** — integrated `bench/verificador-fidelidad.md`, `bench/mcp-cabos-sueltos.md`, `bench/saturacion-herramientas.md` and `bench/ocr-ppp-nativos.md` in §4.2, §4.4, §4.5, §4.6, §5.1, §5.3, §6 and the milestone 6 (`bench/consolidacion-21ago.md`).
+
+> **Review of the 10:00 of the 21/08** — integrated `bench/verificador-ghostscript.md`, `bench/aristas-nominales.md` and `bench/corpus-d4.md` in §4.1, §4.2, §4.5, §4.6, §5, §6, §7 (milestones 1 and 6), §8 and §9. Details in `bench/consolidacion-2-21ago.md`. **Three things change the design and not just the documentation:**
 >
-> 1. **El contrato gana un quinto punto** —«¿escribió el motor fuera de lo declarado?»— y el confinamiento pasa a ser **un directorio de trabajo desechable**, no solo una ruta validada (§4.2, §4.6 R18).
-> 2. ~~**El techo de la regla de ppp pasa de relativo (×1,4) a ABSOLUTO (200)**~~ — **REFUTADO a las 14:00. Ver abajo.**
-> 3. **La normalización del detector de RapidOCR se fija a mano** (seis números): vale **72,2 puntos de CER** y con ella **un solo motor cubre el corpus entero y funciona en CPU** (§4.5, hito 6). **Matizado a las 14:00: solo es segura sobre `PP-OCRv6 small`.**
+> 1. **The contract wins a fifth point** —«did the engine write out of what was declared?"—and the confinement became **a disposable work directory**, not just a valid route (§4.2, §4.6 R18).
+> 2. ~~**The roof of the dpi rule passes from relative (×1,4) a ABSOLUTE (200)**~~ — **Refuted at 14:00. See below.**
+> 3. **The standardization of the RapidOCR detector is set by hand** (six numbers): worth **72,2 CER points** and with her **a single motor covers the entire corpus and works on CPU** (§4.5, milestone 6). **Killed at the 14:00: it's just safe about `PP-OCRv6 small`.**
 
-> **Última revisión: 21 de agosto de 2026, 14:00** — integrados `bench/ppp-y-normalizacion.md`, `bench/invocacion-aristas.md` y `bench/contrato-quinto-punto.md` en §4.1, §4.2, §4.5, §4.6, §5, §6, §7 (hitos 1, 3 y 6) y §9. Detalle en `bench/consolidacion-3-21ago.md`. **Cuatro cosas cambian el diseño, y la primera CORRIGE a la revisión anterior:**
+> **Last revision: 21 August 2026, 14:00** — integrated `bench/ppp-y-normalizacion.md`, `bench/invocacion-aristas.md` and `bench/contrato-quinto-punto.md` in §4.1, §4.2, §4.5, §4.6, §5, §6, §7 (milestones 1, 3 and 6) and §9. Details in `bench/consolidacion-3-21ago.md`. **Four things change the design, and the first CORRIGE to the previous review:**
 >
-> 1. **NO HAY UNA REGLA GLOBAL DE ppp: hay una por motor, y por tanto la elección BAJA AL ADAPTADOR DE CADA MOTOR** (§4.5). Los ppp **no son la unidad** —24 celdas lo demuestran— y **las dos versiones anteriores de esta regla, la relativa y la absoluta, están refutadas**. Hoy está escrita en el sitio equivocado del diseño.
-> 2. **R18 deja de ser higiene y pasa a ser REQUISITO DE COSTE** (§4.6): el punto 5 cuesta **+11,0 % del contrato** con directorio desechable y **×8,6 el contrato entero** sin él.
-> 3. **El punto 5 es el primero del contrato que NO es verificable a posteriori** (§4.2): sin censo, **49 de las 53 salidas del patrón oro bajan a `ok_parcial`**. **La verificación tiene que vivir dentro de la conversión.**
-> 4. **«Verificar en proceso siempre gana» tiene dos regímenes** (§4.2, §5): cierto para **cabeceras** (145×) y **falso para píxeles** — `magick` gana **×20,5** a 1,8 Mpx, con el cruce en ~0,1 Mpx.
+> 1. **There is no GLOBAL dpi RULE: there is one by motor, and therefore the choice BLOWS TO THE ENGINE DAC ADAPTER** (§4.5). The dpi **they're not the unit** —24 cells show it—and **the two previous versions of this rule, the relative and the absolute, are refute**. Today is written on the wrong design site.
+> 2. **R18 stops being hygiene and becomes COST REQUIREMENT** (§4.6): point 5 costs **+11,0 % of the contract** with disposable and **×8,6 the entire contract** without him.
+> 3. **Point 5 is the first contract that is NOT verifiable after** (§4.2): without census, **49 of the 53 gold standard outputs drop to `ok_parcial`**. **Verification has to live within the conversion.**
+> 4. **«Verifying in process always wins” has two regimes** (§4.2, §5): true to **headers** (145×) and **fake for pixels** — `magick` win **×20,5** to 1,8 Mpx, with the crossroads ~0,1 Mpx.
 >
-> **Y una consecuencia de producto que ahora se puede escribir:** **FileX puede ofrecer un 10,2 % más de aristas que ConvertX con exactamente los mismos motores y sin pedirle nada al usuario** (§4.1).
+> **And a product consequence that can now be written:** **FileX can offer a 10,2 % more than ConvertX with exactly the same engines and without asking the user for anything** (§4.1).
 
-> Si vienes de cero: lee las secciones 1, 2 y 3, y empieza por el hito 1 de la sección 7. El resto es referencia que consultarás sobre la marcha.
+> If you come from zero, read the sections 1, 2 and 3, and start with the milestone 1 section 7. The rest is a reference you will consult on the march.
 
 ---
 
-## 1. Qué es FileX y qué se decidió
+## 1. What is FileX and what it was decided
 
-**FileX** es un conversor universal de archivos, local-first, que se entrega como **servidor MCP + CLI + watcher de carpetas + API HTTP local**, sobre Windows con Docker/WSL2, aprovechando una **RTX 3060 de 12 GB**.
+**FileX** is a universal file converter, local-first, which is delivered as **MCP + CLI + folder watcher + local HTTP API**, about Windows with Docker/WSL2, taking advantage of a **RTX 3060 of 12 GB**.
 
-Cubre 12 categorías: ofimática↔PDF, markup, operaciones PDF, ebooks, imágenes normales y especiales, vídeo, audio, documento→texto para LLM, OCR, datos tabulares, y audio/vídeo→texto.
+Covers 12 categories: of↔PDF, markup, PDF operations, ebooks, normal and special images, video, audio, document→text for LLM, OCR, tabular data, and audio/video→text.
 
-Se auditaron 22 repositorios a nivel de código y se ejecutaron en la máquina real. La conclusión que gobierna todo este plan:
+They've been audited 22 code level repositories and were executed on the real machine. The conclusion that governs all this plan:
 
-> **Código de transmute, contenedor de gotenberg, patrones de SnapOtter, tabla de motores de ConvertX. Ningún repositorio sirve entero — por eso el núcleo se escribe de cero.**
+> **Transmute code, dropenberg container, SnapOtter patterns, ConvertX engine table. No repository serves integer — that's why the kernel is written from zero.**
 
-El núcleo propio es exactamente lo que **nadie del ecosistema tiene**: un grafo de conversión con búsqueda de camino, una capa MCP pensada para agentes, uso real de la GPU, y verificación obligatoria de la salida.
+The core itself is exactly what **no one in the ecosystem has**: a conversion graph with road search, a MCP layer designed for agents, real use of the GPU, and mandatory check-out.
 
-### Los diferenciadores
+### Differencers
 
-> ⚠️ **Esta lista fue reevaluada dos veces.** Tras la fase de ejecución, dos huecos se debilitaron, uno hubo que reformularlo, y **apareció uno más fuerte que no estaba aquí: la verificación obligatoria de la salida**. Tras la segunda tanda de mediciones (21/08/2026) **el multi-salto quedó refutado como titular** y el OCR **se reabrió**. La versión vigente, con la separación entre lo medido y lo pendiente, está en **`HUECOS.md`**. La tabla siguiente se conserva porque el **orden de construcción de la §7 no cambia** — el hito 3 ya era el contrato de verificación, y ahora hay más razones para que sea así.
+> ⚠️ **This list was re-evaluated twice.** After the execution phase, two gaps were weakened, one had to reformulate it, and **one came stronger than he was not here: mandatory check of the output**. After the second measurements (21/08/2026) **the multi-step was refuted as a holder** and the OCR **reopened**. The current version, with the separation between the measured and the pending, is in **`HUECOS.md`**. The following table is preserved because **order of construction of the §7 it doesn't change** — the milestone 3 was the verification contract, and now there are more reasons for it to be so.
 
-| # | Hueco | Evidencia medida | Coste |
+| # | Hueco | Measured evidence | Cost |
 |---|---|---|---|
-| 1 | ~~Grafo multi-salto~~ → **selección correcta con coste explícito** | 0 de 7 orquestadores hacen búsqueda de camino. ~~**2,93×** de cobertura~~ **REFUTADO al ejecutarlo:** con los motores instalados el multiplicador es **1,93×**, la ganancia honesta **+32,7 %** (610 pares plausibles) y solo el **31,9 %** de los caminos multi-salto da una salida aceptable frente al 54,5 % de un salto. `bench/fidelidad-caminos.md` | Bajo |
-| 2 | NVENC en vídeo | Ningún orquestador lo usa. **8,4×** en HEVC, 2,7–3,0× en H.264 | Muy bajo |
-| 3 | MCP para agentes | El techo del sector en conversión invocable son **84 ⭐** (`video-audio-mcp`), que devuelve prosa sin metadatos y con `isError:false` siempre. **~2 400×** de diferencia en tokens entre patrones | Medio |
-| 4 | OCR en GPU | Todos lo hacen en CPU. Resuelto: Docling + RapidOCR `backend="torch"`, **coste de infraestructura cero** | Bajo |
+| 1 | ~~Multi-salt graph~~ → **correct selection with explicit cost** | 0 of 7 orchestrators make search of the way. ~~**2,93×** coverage~~ **REFUTED when executed:** with the engines installed the multiplier is **1,93×**, honest gain **+32,7 %** (610 plausible pairs) and only the **31,9 %** of the multi-highway gives an acceptable output compared with the 54,5 % of a leap. `bench/fidelidad-caminos.md` | Low |
+| 2 | NVENC in video | No orchestrator uses it. **8,4×** in HEVC, 2,7–3,0× in H.264 | Very low |
+| 3 | MCP for agents | The roof of the sector in unrevocable conversion are **84 ⭐** (`video-audio-mcp`), that returns prose without metadata and with `isError:false` always. **~2 400×** difference in tokens between patterns | Media |
+| 4 | OCR on GPU | All do on CPU. Solved: Docling + RapidOCR `backend="torch"`, **infrastructure cost zero** | Low |
 
 ---
 
-## 2. Estado del entorno (verificado, no asumir)
+## 2. State of the environment (verified, not assuming)
 
-**Hardware:** RTX 3060 12 288 MiB, **compute capability 8.6**, driver 572.61 · 12 núcleos · Windows 10.
+**Hardware:** RTX 3060 12 288 MiB, **compute capability 8.6**, driver 572.61 · 12 cores · Windows 10.
 
-**Instalado nativamente:** `ffmpeg` N-121159 (con `--enable-gpl --enable-libx264 --enable-libx265 --enable-cuda-llvm`), `magick` (ImageMagick 7.1.2 Q16-HDRI), `gswin64c` (Ghostscript 10.07), Node 22.23.2, Go 1.22.5, CUDA toolkit 11.2, Docker 29.4.3, WSL2 (Ubuntu), Python 3.11.9.
+**Natively installed:** `ffmpeg` N-121159 (with `--enable-gpl --enable-libx264 --enable-libx265 --enable-cuda-llvm`), `magick` (ImageMagick 7.1.2 Q16-HDRI), `gswin64c` (Ghostscript 10.07), Node 22.23.2, Go 1.22.5, CUDA toolkit 11.2, Docker 29.4.3, WSL2 (Ubuntu), Python 3.11.9.
 
-**NO instalado:** vips, LibreOffice, Pandoc, Tesseract, qpdf, Calibre, Inkscape, DuckDB, uv, bun, cargo. **Y no hay gestor de paquetes** (ni winget, ni choco, ni scoop) — por eso lo que falte va en contenedor, no instalado a mano.
+**NO installed:** vips, LibreOffice, Pandoc, Tesseract, qpdf, Calibre, Inkscape, DuckDB, uv, bun, cargo. **And there's no pack manager** (neither winget, no scoop, nor scoop) — so what is missing goes in container, not hand-installed.
 
-**Precisión sobre Tesseract — MEDIDA (21/08/2026).** La línea de arriba es **imprecisa en la letra y correcta en el efecto**, y conviene saber las tres cosas por separado:
+**Tesseract Precision — MEASURED (21/08/2026).** The line above is **imprecise in the letter and correct in the effect**, and it is appropriate to know the three things separately:
 
-1. **Existe un `C:\Program Files\Tesseract-OCR\tesseract.exe`** (86 152 B, instalación ajena a este proyecto) **pero no está en el PATH** (`where.exe tesseract` no lo encuentra) y su `tessdata` solo tiene `eng` y `osd`. **No es invocable: a efectos de FileX, no está.**
-2. **Ghostscript 10.07 lleva Tesseract y Leptonica compilados dentro de `gsdll64.dll`** — 122 apariciones de `tesseract` y 9 de `leptonica` en el binario, con rutas de compilación `ghostpdl-10.07.0\tesseract\src\…`. Por eso `gswin64c` ofrece `-sDEVICE=ocr`, `hocr` y `pdfocr8/24/32` **sin invocar ningún binario externo**.
-3. **Pero no lleva los datos de idioma:** cero `.traineddata` bajo `C:\Program Files\gs`, y el dispositivo **falla sin `TESSDATA_PREFIX`** con `Tesseract couldn't load any languages!`. Que funcione hoy en esta máquina es un accidente: dos programas ajenos (Tesseract-OCR y PDFgear) dejaron `.traineddata` en el disco.
+1. **There's a `C:\Program Files\Tesseract-OCR\tesseract.exe`** (86 152 B, installation outside this project) **but he's not in the PATH** (`where.exe tesseract` he doesn't find it) and his `tessdata` he's got only one `eng` and `osd`. **It is not invocable: for FileX purposes, it is not.**
+2. **Ghostscript 10.07 wears Tesseract and Leptonica compiled inside `gsdll64.dll`** — 122 appearances `tesseract` and 9 of `leptonica` in the binary, with compilation routes `ghostpdl-10.07.0\tesseract\src\…`. That's why `gswin64c` offers `-sDEVICE=ocr`, `hocr` and `pdfocr8/24/32` **without invoking any external binary**.
+3. **But he doesn't have the language data:** zero `.traineddata` bass `C:\Program Files\gs`, and the device **failure `TESSDATA_PREFIX`** with `Tesseract couldn't load any languages!`. The operation of this machine today is an accident: two other programs (Tesseract-OCR and PDFgear) left `.traineddata` on the disk.
 
-> **FileX obtiene el motor de OCR gratis dentro de un binario que ya usa, pero debe distribuir `eng.traineddata`** (Apache-2.0; ~4 MB en `tessdata_fast`) **y `spa` si quiere castellano, y fijar `TESSDATA_PREFIX` desde el propio orquestador.** No es coste cero, pero es mucho menos que exigir Tesseract instalado, y encaja con la regla de no instalar motores a mano en Windows.
+> **FileX gets the free OCR engine within a binary that you already use, but it must distribute `eng.traineddata`** (Apache-2.0; ~4 MB `tessdata_fast`) **and `spa` if you want Spanish, and set `TESSDATA_PREFIX` from the orchestrator himself.** It is not cost zero, but it is much less than requiring Tesseract installed, and fits with the rule of not installing handheld engines on Windows.
 >
-> **Dos avisos:** el idioma se elige con `-sOCRLanguage=` (con `-d` falla), y **OCRmyPDF no puede aprovechar el embebido** — necesita el binario `tesseract` de verdad. Evidencia: `bench/fidelidad-caminos.md` §0.1.
+> **Two notices:** the language is chosen with `-sOCRLanguage=` (with `-d` flaw), and **OCRmyPDF can't take advantage of the embeby** — needs the binary `tesseract` I'm telling you, I'm telling the truth: `bench/fidelidad-caminos.md` §0.1.
 
-**Entornos virtuales del proyecto:**
+**Virtual Environments of the project:**
 
-| Ruta | Contenido |
+| Path | Contents |
 |---|---|
 | `.venv-ai/` | torch **2.6.0+cu124** (CUDA: True), docling 2.120.3, faster-whisper 1.2.1, rapidocr 3.9.2, easyocr 1.7.2, onnxruntime-gpu **1.22.0** |
-| `.venv-paddle/` | PaddleOCR con su propio runtime CUDA (3,73 GB, aislado a propósito) |
-| `.venv-mcp-md/` | markitdown-mcp (aislado: su `mcp~=1.8.0` es incompatible con el `mcp>=2.0.0` de docling) |
+| `.venv-paddle/` | PaddleOCR with its own runtime CUDA (3,73 GB, isolated on purpose) |
+| `.venv-mcp-md/` | markitdown-mcp (slated: `mcp~=1.8.0` is incompatible with `mcp>=2.0.0` of docling) |
 
-**Contenedores levantados:**
+**Containers lifted:**
 
-| Servicio | Puerto | Credenciales |
+| Service | Puerto | Credentials |
 |---|---|---|
-| SnapOtter | 1349 | `admin` / **`<CONTRASENA-REDACTADA>`** (cambiada: devolvía `403 MUST_CHANGE_PASSWORD` en toda la API) |
-| ConvertX | 3100 | sin login |
-| Gotenberg 8.36 | 3200 | sin auth |
+| SnapOtter | 1349 | `admin` / **`<CONTRASENA-REDACTADA>`** (changed: back `403 MUST_CHANGE_PASSWORD` all over the API) |
+| ConvertX | 3100 | without login |
+| Gotenberg 8.36 | 3200 | without auth |
 
-**Restricción importante:** la VM de Docker tiene **2 vCPU y 1,9 GiB de RAM**, por decisión deliberada del usuario en su `.wslconfig` (documentada con comentarios). **No la cambies.** Consecuencia: los tiempos medidos dentro de Docker solo valen para comparar contenedores entre sí, nunca contra los nativos.
+**Important Restriction:** Docker's VM has **2 vCPU and 1,9 GiB de RAM**, by deliberate decision of the user in his `.wslconfig` (documented with comments). **Don't change it.** Consequences: The times measured within Docker are only worth comparing containers to each other, never against natives.
 
-**GPU compartida:** hay una sesión de escritorio remoto activa (Chrome Remote Desktop + AnyDesk). El motor 3D nunca baja del 10 % y llega a picos del 50 %. **NVENC y NVDEC sí están libres.** VRAM realmente disponible: **~8,7 GB de los 12**.
+**GPU shared:** there is an active remote desktop session (Chrome Remote Desktop + AnyDesk). The 3D engine never lowers from the 10 % and it reaches peaks 50 %. **NVENC and NVDEC are free.** VRAM really available: **~8,7 GB of 12**.
 
 ---
 
-## 3. La regla de las cuatro fuentes, desarrollada
+## 3. The four-source rule, developed
 
-### 3.1 Código → **transmute** (`repos/orchestrators/transmute/`, MIT)
+### 3.1 Code → **transmute** (`repos/orchestrators/transmute/`, MIT)
 
-Es el **único orquestador con licencia permisiva y arquitectura sana**. De aquí sale el esqueleto del registro.
+Is the **unique orchestrator with permissive license and healthy architecture**. Here comes the log skeleton.
 
-#### Qué copiar literalmente
+#### What to copy literally
 
-| Fichero | Líneas | Qué aporta |
+| File | Lines | What does it bring |
 |---|---:|---|
-| `backend/registry/registry.py` | 303 | Auto-descubrimiento por reflexión sobre subclases, con `can_register()` |
-| `backend/converters/converter_interface.py` | 113 | El contrato base de todo conversor |
-| `backend/compressors/compressor_interface.py` | 107 | Comprimir no es convertir: mantener la separación |
-| `backend/core/media_types.py` | — | Normalización y alias de tipos MIME |
+| `backend/registry/registry.py` | 303 | Self-discovery by reflection on subclasses, with `can_register()` |
+| `backend/converters/converter_interface.py` | 113 | The base contract of all converters |
+| `backend/compressors/compressor_interface.py` | 107 | Compressing is not converting: keeping the separation |
+| `backend/core/media_types.py` | — | Standardization and aliases of MIME types |
 
-El patrón de descubrimiento, que es el corazón:
+The pattern of discovery, which is the heart:
 
 ```python
 for _name, obj in inspect.getmembers(converters, inspect.isclass):
@@ -111,9 +113,9 @@ for _name, obj in inspect.getmembers(converters, inspect.isclass):
         self.register_converter(obj)
 ```
 
-**Por qué `can_register()` no es opcional en esta máquina:** solo hay 4 de los ~12 motores del ecosistema instalados. Sin auto-exclusión, FileX no arranca; con ella, arranca con capacidades reducidas y lo dice.
+**Why `can_register()` is not optional on this machine:** there's only one 4 of the ~12 installed ecosystem engines. Without self-exclusion, FileX does not start; with it, it starts with reduced capabilities and says it.
 
-La interfaz a adoptar (`converter_interface.py:15-113`):
+The interface to adopt (`converter_interface.py:15-113`):
 
 ```python
 class ConverterInterface:
@@ -131,519 +133,519 @@ class ConverterInterface:
     def convert(self, overwrite=True, quality=None) -> list[str]: ...
 ```
 
-#### Qué adaptar
+#### What to adapt
 
-- **`_get_preferred_converter()`** (`registry.py:209`) resuelve la preferencia entre motores solapados con una lista explícita. **Sustituirlo por el coste de arista del grafo** (sección 4.1): el motor lo elige Dijkstra, no una tabla de preferencias a mano.
-- El registro devuelve *un conversor*; FileX necesita que devuelva *un camino*. Es el cambio estructural principal.
+- **`_get_preferred_converter()`** (`registry.py:209`) solves the preference between overlapping motors with an explicit list. **Replace it for the cost of arista of the graph** (section 4.1): the engine chooses it Dijkstra, not a table of preferences by hand.
+- The record returns *a converter*; FileX needs you to return *a road*. It's the main structural change.
 
-#### Qué portar después (adaptadores de nicho que nadie más tiene)
+#### What to wear later (snitchen niche that no one else has)
 
-En `backend/converters/`, y son la razón por la que transmute abre **categorías** aunque solo aporte +0,95 % de pares:
+In `backend/converters/`, and they're the reason transmute opens **category** but only the contribution +0,95 % pairs:
 
-| Fichero | Categoría exclusiva |
+| File | Exclusive Category |
 |---|---|
-| `fonttools_convert.py` | Fuentes tipográficas, matriz completa 4×4 (ttf/otf/woff/woff2) |
-| `pysubs2_convert.py` | Subtítulos, 6×6, con manejo de FPS de MicroDVD |
-| `pandas_convert.py` | Tabulares, 23→17 con `parquet`/`feather`/`orc`/`sqlite`/`dta`/`sav`/`xpt` |
-| `email_convert.py` | Correo: `eml`/`msg` → 10 salidas |
-| `ezdxf_convert.py`, `pkcs7_convert.py`, `tgs_convert.py`, `drawio_convert.py`, `archive_convert.py`, `cbz_convert.py` | Nichos varios |
+| `fonttools_convert.py` | Type fonts, full matrix 4×4 (ttf/otf/woff/woff2) |
+| `pysubs2_convert.py` | Subtitles, 6×6, with MicroDVD FPS management |
+| `pandas_convert.py` | Tabulars, 23→17 with `parquet`/`feather`/`orc`/`sqlite`/`dta`/`sav`/`xpt` |
+| `email_convert.py` | Mail: `eml`/`msg` → 10 outputs |
+| `ezdxf_convert.py`, `pkcs7_convert.py`, `tgs_convert.py`, `drawio_convert.py`, `archive_convert.py`, `cbz_convert.py` | Miscellaneous niches |
 
-#### Qué NO copiar
+#### What do you do
 
-Su frontend, su capa k8s y su modelo de colas orientado a web. FileX es local-first.
-
----
-
-### 3.2 Contenedor → **gotenberg** (MIT, ya levantado en `localhost:3200`)
-
-**No reimplementes ofimática→PDF.** Gotenberg lo resuelve mejor y te ahorra instalar LibreOffice en Windows sin gestor de paquetes.
-
-- **132 extensiones de LibreOffice** declaradas en `repos/orchestrators/gotenberg/pkg/modules/libreoffice/api/api.go`, frente a las 41 de ConvertX. 55 son exclusivas (StarOffice, Lotus, Visio, iWork, plantillas OpenDocument).
-- **Mantiene LibreOffice residente** en lugar de arrancarlo por petición — que es justo lo que recomiendan las mediciones de arranque en frío.
-- Verificado con el corpus: CSV con BOM → PDF y HTML → PDF, ambos correctos.
-
-**Avisos verificados:**
-
-- Declara **8 perfiles PDF/A pero solo 4 son producibles**; `pdfcpu`, `qpdf`, `pdftk` y `exiftool` llevan `// Convert is not available in this implementation`. No confíes en su catálogo: sondea.
-- Su lista de extensiones lleva un `// FIXME: don't care` de sus propios autores y una errata de años (`.fopd` junto a `.fodp`, `api.go:839,842`). Al importarla, **filtra**.
-- **Sin autenticación por defecto** sobre un endpoint que evalúa JavaScript arbitrario y hace de proxy SSRF. En localhost es asumible; no lo expongas.
-- Arranca lento en WSL2: el `--libreoffice-start-timeout` por defecto de 20 s se queda corto (tarda 21,5 s). Usa **90 s** y `--libreoffice-auto-start=true`. Ya está así en `docker/`.
-
-**Además, cópiale tres patrones de seguridad** (son los mejores del conjunto):
-
-1. **Renombrado a UUID**: el nombre de fichero del usuario **nunca llega a `argv`**. Esto mata de raíz la clase entera de bugs de inyección.
-2. **Muerte por grupo de procesos** con `Setpgid`: un motor colgado no deja huérfanos.
-3. **Pool con semáforo y cola acotada**, no troceado por lotes.
+Its frontend, its k8s layer and its web-oriented tail model. FileX is local-first.
 
 ---
 
-### 3.3 Patrones → **SnapOtter** (`repos/orchestrators/SnapOtter/`, AGPL + CLA — **no copiar código**)
+### 3.2 Container → **gotenberg** (MIT, already up in `localhost:3200`)
 
-SnapOtter ya construyó el híbrido núcleo + sidecar Python al que llega este plan por su cuenta. Es la validación independiente más fuerte del diseño. **Copia los patrones leyendo, nunca las líneas**: su AGPL contamina y su CLA cede derechos a una empresa competidora.
+**No ophthalmatic reimplementation→PDF.** Gotenberg solves it better and saves you to install LibreOffice on Windows without package manager.
 
-#### Patrones a adoptar
+- **132 extensions of LibreOffice** declared in `repos/orchestrators/gotenberg/pkg/modules/libreoffice/api/api.go`, compared with the 41 convertX. 55 are exclusive (StarOffice, Lotus, Visio, iWork, OpenDocument templates).
+- **Keeps LibreOffice resident** instead of booting it on request — that is just what the cold startup measurements recommend.
+- Verified with the corpus: CSV with BOM → PDF and HTML → PDF, both correct.
 
-| Patrón | Dónde leerlo |
+**Verified listings:**
+
+- Declares **8 PDF/A profiles but only 4 are producible**; `pdfcpu`, `qpdf`, `pdftk` and `exiftool` they're wearing a haul `// Convert is not available in this implementation`. Do not trust your catalog: Sondea.
+- Your extension list carries a `// FIXME: don't care` of their own authors and a mistake of years (`.fopd` next to `.fodp`, `api.go:839,842`). When I import it, **filter**.
+- **No default authentication** about an endpoint that evaluates arbitrary JavaScript and makes of SSRF proxy. In localhost it is a assumeable; do not expose it.
+- Slow start WSL2: the `--libreoffice-start-timeout` by default 20 s stays short (tarda 21,5 (s). Use **90 s** and `--libreoffice-auto-start=true`. It's already like that `docker/`.
+
+**Also, copy three security patterns** (are the best of the whole):
+
+1. **Renamed UUID**: the user's filename **never comes to `argv`**. This kills the whole class of injection bugs from root.
+2. **Death by process group** with `Setpgid`: a hanging motor doesn't leave orphans.
+3. **Pool with light and lined**, not stumbled by bats.
+
+---
+
+### 3.3 Patterns → **SnapOtter** (`repos/orchestrators/SnapOtter/`, AGPL + CLA — **do not copy code**)
+
+SnapOtter already built the core hybrid + sidecar Python to which this plan comes on its own. It is the strongest independent validation of the design. **Copy patterns reading, never lines**: its AGPL contaminates and its CLA grants rights to a competing company.
+
+#### Patterns to adopt
+
+| Pattern | Where to read it |
 |---|---|
-| **Sidecar Python persistente** con proceso vivo, no arranque por invocación | `packages/ai/src/bridge.ts:280` (`PythonDispatcher`) |
-| **Respaldo a proceso efímero** si el dispatcher muere | `bridge.ts:648` (`runPerRequest`), lógica en `896-919` |
-| **IPC por NDJSON en stdin/stdout, con los binarios FUERA de la tubería** — solo viajan rutas | `ocr-runtime-dispatcher.ts:87` (límite duro de 64 KB por petición) |
-| **Rotación sin cortar peticiones en vuelo**: `beginDrain()` cierra stdin solo con la cola vacía, y el candidato nuevo pasa un smoke test real antes de que el viejo drene | `ocr-runtime-dispatcher.ts` |
-| **Aislar el proceso de IA** porque torch/CUDA reservan enorme espacio virtual | comentario en `apps/api/src/lib/env.ts:70` |
-| **Corte de circuito**: 5 caídas en 60 s → desactivar permanentemente | `bridge.ts` |
-| **`-dSAFER` universal** en Ghostscript | — |
+| **Sidecar Python Persistent** with live process, not start by invocation | `packages/ai/src/bridge.ts:280` (`PythonDispatcher`) |
+| **Back to the ephemeral process** if the dispatcher dies | `bridge.ts:648` (`runPerRequest`), logic `896-919` |
+| **IPC by NDJSON in stdin/stdout, with the outgoing binaries of the pipe** — only travel routes | `ocr-runtime-dispatcher.ts:87` (hard limit 64 KB on request) |
+| **Rotation without cutting requests on flight**: `beginDrain()` closes stdin only with empty tail, and the new candidate passes a real smoke test before the old drene | `ocr-runtime-dispatcher.ts` |
+| **Isolate the IA process** because torch/CUDA reserve huge virtual space | comment `apps/api/src/lib/env.ts:70` |
+| **Circuit cut**: 5 falls in 60 s → permanently deactivate | `bridge.ts` |
+| **`-dSAFER` universal** in Ghostscript | — |
 
-#### Sus renuncias, que son tu ventaja
+#### Your resignations, which are your advantage
 
-- **OCR bloqueado en CPU por diseño**: `ocr-runtime-dispatcher.ts:1028-1040`, `validateReadinessResult()` **lanza excepción** si `result.device !== "cpu"`.
-- **No gestiona la VRAM en absoluto**: cero consultas proactivas de memoria de GPU en todo el repo. Las cinco coincidencias son *regex de detección de OOM*. `nvidia-smi` solo para leer el nombre de la tarjeta.
-- **Recarga los pesos en cada llamada**: `packages/ai/python/dispatcher.py:290` ejecuta `exec(code, module_globals)` sobre un espacio de nombres nuevo. Solo sobrevive la caché de imports.
-- Sus topes de memoria son de RAM del cgroup y **se desactivan en anfitriones con GPU** (`hq-memory-gate.ts:32`).
-- Su runtime de OCR **no reinicia** tras fallo, sin backoff ni contador. **No repliques esto por omisión.**
+- **OCR blocked on CPU by design**: `ocr-runtime-dispatcher.ts:1028-1040`, `validateReadinessResult()` **raises an exception** if `result.device !== "cpu"`.
+- **He doesn't manage the VRAM at all**: zero proactive GPU memory queries throughout the repo. The five matches are *OOM detection regimen*. `nvidia-smi` only to read the name of the card.
+- **Reload the weights in each call**: `packages/ai/python/dispatcher.py:290` run `exec(code, module_globals)` I just survive the import cache.
+- Its memory caps are of RAM of the cgroup and **deactivated in hosts with GPU** (`hq-memory-gate.ts:32`).
+- Your runtime from OCR **don't restart** after fault, no backoff or counter. **Don't replenish this by default.**
 
-→ **FileX necesita lo que SnapOtter no tiene: un registro LRU de modelos acotado por bytes de VRAM y con TTL de inactividad.** Con ~8,7 GB reales compartidos con el escritorio, no es un lujo.
+→ **FileX needs what SnapOtter doesn't have: a LRU record of models that are tied by VRAM bytes and with TTL inactivity.** With ~8,7 Real GB shared with the desk, is not a luxury.
 
 ---
 
-### 3.4 Tabla de motores → **ConvertX** (`repos/orchestrators/ConvertX/src/converters/`, AGPL — **solo datos, no código**)
+### 3.4 Engines table → **ConvertX** (`repos/orchestrators/ConvertX/src/converters/`, AGPL — **only data, no code**)
 
-Sus tablas de formatos son **conocimiento acumulado, no código**: qué binario cubre qué familia. Eso sí es reutilizable.
+Your formatting tables are **knowledge accumulated, no code**: which binary covers which family. That is reusable.
 
-**Los 20 motores del consenso del sector:**
+**The 20 sector consensus engines:**
 `inkscape`, `libjxl`, `resvg`, `vips`, `libheif`, `xelatex`, `calibre`, `dasel`, `libreoffice`, `pandoc`, `msgconvert`, `dvisvgm`, `imagemagick`, `graphicsmagick`, `assimp`, `ffmpeg`, `potrace`, `vtracer`, `vcf`, `markitdown`.
 
-**Cómo extraerlas:** parsear `export const properties = {...}` de cada `src/converters/*.ts`. **Sin límite de longitud en el identificador** — una primera extracción con `{1,12}` perdía 7 dialectos largos de pandoc (`markdown_strict`, `jats_articleauthoring`…). Cifras canónicas: **896 formatos de entrada, 503 de salida.**
+**How to extract them:** parsear `export const properties = {...}` each `src/converters/*.ts`. **No length limit on the identifier** — a first extraction with `{1,12}` lose 7 long dialects of Pandoc (`markdown_strict`, `jats_articleauthoring`…). Canonical figures: **896 input formats, 503 output.**
 
-| Motor | Entradas | Salidas | Exclusivas | Sin él se pierde |
+| Engine | Inputs | Outputs | Exclusive | Without him he loses himself |
 |---|---:|---:|---:|---|
-| ffmpeg | 473 | 202 | **422** | todo el audio y el vídeo |
-| imagemagick | 245 | 183 | 78 | imagen heredada |
-| graphicsmagick | 167 | 130 | 29 | metadatos y variantes TIFF |
-| vips | 45 | 23 | 17 | imagen científica |
-| libreoffice | 41 | 22 | 29 | ofimática heredada |
-| pandoc | 40 | 58 | 31 | markup académico |
-| calibre | 26 | 20 | 16 | ebooks y cómic |
+| ffmpeg | 473 | 202 | **422** | all the audio and video |
+| imagemagick | 245 | 183 | 78 | inherited image |
+| graphicsmagick | 167 | 130 | 29 | TIF metadata and variants |
+| vips | 45 | 23 | 17 | scientific image |
+| libreoffice | 41 | 22 | 29 | of which he inherits |
+| pandoc | 40 | 58 | 31 | academic markup |
+| calibre | 26 | 20 | 16 | ebooks and comics |
 
-**ffmpeg + ImageMagick cubren el 75 % de las entradas.** Por eso el hito 1 empieza por esos dos.
+**FFmpeg + ImageMagick cover the 75 % of the inputs.** That's why the milestone 1 starts with those two.
 
-**Corrige su tabla al importarla** — se equivoca en las dos direcciones:
+**Correct your table when importing it** — you're wrong in both directions:
 
-- **Promete lo que no cumple**: su `png→avif` con ImageMagick entrega un **PNG renombrado** con estado "Done" (bytes mágicos `89 50 4E 47`). Su `dasel` está roto (sintaxis v1 contra binario v2): **todas** sus conversiones de datos son inalcanzables pese a estar declaradas.
-- **Oculta lo que sí sabe**: no declara `xlsx`/`xls`/`ods`/`ppt`/`odp` porque `libreoffice.ts` solo registra la familia `text:` (líneas 6 y 51), pero forzado por API usa `calc_pdf_Export` y produce un PDF correcto.
+- **Promise what you don't fulfill**: his `png→avif` with ImageMagick delivers a **PNG renamed** with "Done" status (magic bells `89 50 4E 47`). Your `dasel` is broken (sintaxis v1 against binary v2): **all** their data conversions are unreachable despite being declared.
+- **Hide what you do know**: does not declare `xlsx`/`xls`/`ods`/`ppt`/`odp` because `libreoffice.ts` only records the family `text:` (lines 6 and 51), but forced by API uses `calc_pdf_Export` and produces a correct PDF.
 
-**Y no copies su despacho.** `main.ts:213-229`: el `break` rompe solo el bucle interno, así que gana el **último** conversor que coincide, no el primero. Para `png→jpg` gana ffmpeg sobre vips e ImageMagick. Es el bug que el grafo elimina por construcción.
+**And don't copy your dispatch.** `main.ts:213-229`: the `break` it breaks only the inner loop, so it wins the **last** the converter that matches, not the first one `png→jpg` wins FFmpeg over vips and ImageMagick. It is the bug that the graph eliminates by construction.
 
 ---
 
-## 4. Arquitectura del núcleo
+## 4. Architecture of the core
 
-### 4.1 Grafo de conversión — la pieza central
+### 4.1 Conversion Graph — the central part
 
-- **Nodos** = formatos. **Aristas** = `(motor, coste)`.
-- **Coste** = combinación de tiempo estimado, pérdida de fidelidad, y si preserva texto/alfa/pistas. **No solo conectividad.**
-- **Dijkstra** elige el camino.
+- **Nodes** = formats. **Edges** = `(motor, coste)`.
+- **Cost** = combination of estimated time, loss of fidelity, and if you preserve text/alpha/pists. **Not just connectivity.**
+- **Dijkstra** choose the path.
 
-Resuelve tres cosas de una vez: el multi-salto, la prioridad correcta entre motores solapados (el bug de ConvertX), y un mensaje explicable de "por qué no se puede" — valioso cuando quien pregunta es un agente.
+Solve three things at once: the multi-high, the correct priority between overlapped engines (the ConvertX bug), and an explanatory message of "why can't you" — valuable when the questioner is an agent.
 
-**Calibrar el coste con datos reales** de `bench/salidas-referencia/referencia.json`: 46 reglas de regresión y **17 pérdidas catalogadas**, que distinguen *pérdida inevitable* (el alfa al pasar a JPEG) de *fallo del motor*. Esa distinción **es** la función de coste.
+**Calibrate cost with real data** of `bench/salidas-referencia/referencia.json`: 46 rules of regression and **17 losses catalogued**, that distinguish *unavoidable loss* (the alpha when passing to JPEG *engine failure*. That distinction **is** cost function.
 
-> **Salvedad a respetar, ahora MEDIDA:** los 447 398 pares alcanzables son un límite superior, no una promesa de fidelidad. Un camino de 3 saltos que rasteriza y destruye el texto debe puntuar peor que "no se puede".
+> **Except to respect, now MEASURED:** the 447 398 achievable pairs are a higher limit, not a promise of fidelity. A path of 3 steps that rasterize and destroy the text should score worse than "you can't".
 >
-> **Las cifras que hay que llevar a la implementación** (`bench/fidelidad-caminos.md`, 69 caminos ejecutados): con los motores instalados aquí el multiplicador es **1,93×**, no 2,93×; de los 128 426 pares nuevos solo **610 (0,48 %)** son plausibles; **820 de los 1 599 pares «pedidos» tienen PDF como único intermedio**; y **solo el 31,9 % de los caminos multi-salto da una salida aceptable**, frente al 54,5 % de un salto. **El valor del grafo se cobra en el primer salto —elegir bien el motor—, no en la cadena.**
+> **The figures to be taken to implement** (`bench/fidelidad-caminos.md`, 69 runways): with the engines installed here the multiplier is **1,93×**, no 2,93×; of the 128 426 new pairs only **610 (0,48 %)** are plausible; **820 of the 1 599 pairs “ordered” have PDF as the only intermediate**; and **just the 31,9 % of the multi-high paths gives an acceptable output**, compared with the 54,5 % of a leap. **The value of the graph is charged in the first step — choosing the engine well — not in the chain.**
 >
-> **Regla derivada:** el multi-salto se ofrece, pero **con el coste explícito y el motivo del rechazo**; y las **aristas de reparación** (OCR sobre lo ya rasterizado) valen más que la mayoría de los caminos nuevos. *(El «99,0 % del texto recuperado» de aquel informe **no se reproduce**: reejecutado da **94,7 %** con espacios normalizados y **97,1 %** ignorándolos. **No se declara refutado, sino NO REPRODUCIDO**, porque `fidelidad-caminos.md` no publica sus ppp, su idioma de OCR ni su fórmula de similitud — `bench/verificador-ghostscript.md` §5.7. El orden de magnitud correcto es **94-97 %**, y la mayor parte de la pérdida son **espacios, no letras**.)*
+> **Derived rule:** the multi-step is offered, but **with the explicit cost and the reason for the rejection**; and the **repair edges** (OCR on the already rasterized) are worth more than most new paths. *(The «99,0 % of the recovered text» **non-reproduction**: reexecuted da **94,7 %** with standardized spaces **97,1 %** ignoring them. **It is not declared refuted, but NOT REPRODUCED**, because `fidelidad-caminos.md` does not publish its dpi, its OCR language or its similarity formula — `bench/verificador-ghostscript.md` §5.7. The correct order of magnitude is **94-97 %**, and most of the loss are **spaces, not letters**.)*
 
-> ### La tasa de aristas nominales, MEDIDA — y lo que le hace al grafo (`bench/aristas-nominales.md`, 21/08/2026)
+> ### The nominal edges rate, MEASURED — and what makes the graph (`bench/aristas-nominales.md`, 21/08/2026)
 >
-> **El 50,5 % de las aristas declaradas que se han podido verificar NO EXISTE**, IC 95 % [48,2–53,0] sobre **62 487 aristas (45,1 % de la población)**. Sobre la población entera: **cota inferior 22,8 %, central 48,6 %, superior 77,5 %**. **Y el 50,5 % es explícitamente una cota inferior**, por tres sesgos declarados.
+> **The 50,5 % of the declared edges that have been able to verify**, IC 95 % [48,2–53,0] on **62 487 edges (45,1 % of the population)**. About the entire population: **lower 22,8 %, central 48,6 %, superior 77,5 %**. **And the 50,5 % is explicitly a lower cot**, by three declared biases.
 >
-> **Pero la tasa NO es uniforme —factor 18— y esto es lo que hay que llevar a la implementación:**
+> **But the rate is NOT uniform — factor 18— and this is what needs to be brought to implementation:**
 >
-> | Estrato | Nominal | Lectura |
+> | Group | Nominal | Read |
 > |---|---:|---|
-> | `ffmpeg` cruzando familias | **76,9 %** | declarar `473 × 202` es declarar que un `.aptx` se convierte en `.gif` |
-> | `ffmpeg` misma familia | 28,8 % | |
-> | `imagemagick` misma familia | **4,2 %** | imagen contra imagen: **la tabla es casi verdad** |
-> | **aristas que tocan PDF** (el intermedio del multi-salto) | **3,0 %** [1,0–8,5] | **el estrato que el grafo usa de verdad es el más sólido** |
+> | `ffmpeg` crossing families | **76,9 %** | declare `473 × 202` is to declare that a `.aptx` becomes `.gif` |
+> | `ffmpeg` same family | 28,8 % | |
+> | `imagemagick` same family | **4,2 %** | image against image: **the table is almost true** |
+> | **edges playing PDF** (the intermission of the multi-step) | **3,0 %** [1,0–8,5] | **the stratum that the graphus actually uses is the most solid** |
 >
-> **Los dos hechos van juntos o la cifra engaña.** `fidelidad-caminos.md` §1.3 midió que 820 de los 1 599 pares «pedidos» tienen PDF como único intermedio; **si una arista hacia PDF fuera nominal se caería media tesis, y no lo son**. El «pásalo por PDF» **es el único trozo del grafo cuyas aristas se sostienen al ejecutarlas**.
+> **The two facts go together or the number is pitfall.** `fidelidad-caminos.md` §1.3 measured that 820 of the 1 599 pairs “ordered” have PDF as the only intermediate; **if a ridge to PDF was nominal, half the thesis would fall, and they're not**. The «Pasalo por PDF» **is the only piece of the graph whose edges are held when they are executed**.
 >
-> **Tres consecuencias directas para el grafo:**
+> **Three direct consequences for the graph:**
 >
-> 1. **Sondear el mapa de capacidades al arrancar, no leer tablas.** El censo de **1 104 semiaristas** cuesta **9 min 35 s en frío** y **decide el 45 % de la población de aristas**, porque las aristas son cuadráticas y las semiaristas lineales. **Con ese censo desaparece el término «+50 por arista nominal» que `fidelidad-caminos.md` §5.2 proponía**: para las semiaristas ya no hay que adivinar. Queda el **∞ para lo refutado** y una penalización solo para el residuo de composición.
-> 2. **El nodo no puede ser el formato y la arista no puede ser el par.** La arista mínima viable es **`(origen, destino, motor, parametrización, build)`** — ver trampa 14 de §6.
-> 3. **`imagen → pdf` necesita densidad explícita, siempre.** Once de las doce degradaciones del estrato PDF son la misma regla del patrón oro: `P7 · 1 px → 1 pt: página absurda (1920 × 1080 pt = 677 × 381 mm)`. **No es un caso raro: es el comportamiento por defecto de toda esa familia de aristas.**
+> 1. **Sound the map of abilities when booting, not reading tables.** The census **1 104 semi-edge** costs **9 min 35 s cold** and **decide the 45 % of the population of the**, because the edges are quadratic and the linear semiarists. **With that census, the term disappears «+50 by a nominal edge” `fidelidad-caminos.md` §5.2 proposed**: for the semi-edges no longer have to guess **∞ for the refuted** and a penalty only for the composition residue.
+> 2. **The node can't be the format and the edge can't be a pair.** The minimum viable edge is **`(origen, destino, motor, parametrización, build)`** — see pitfall 14 of §6.
+> 3. **`imagen → pdf` needs explicit density, always.** Eleven of the twelve degradations of the PDF stratum are the same rule of the gold standard: `P7 · 1 px → 1 pt: página absurda (1920 × 1080 pt = 677 × 381 mm)`. **It's not a rare case: it's the default behavior of that whole family of edges.**
 >
-> **Y los 20 formatos crudos sin cabecera** (`rgb`, `rgba`, `yuv`, `cmyk`, `gray`, `bayer`…) son el **16,2 % de lo que ImageMagick declara leer y no lee** — falla con `must specify image size` porque la geometría **no está en el fichero** y ConvertX invoca sin `-size`. **O FileX guarda la geometría fuera del fichero y la pasa, o esos 20 formatos se borran del catálogo declarado.** Declararlos y no poder cumplirlos es exactamente el **fallo silencioso** de `saturacion-herramientas.md` §8, y por eso la cobertura declarada es un requisito de seguridad (§4.4).
+> **And the 20 raw formats without header** (`rgb`, `rgba`, `yuv`, `cmyk`, `gray`, `bayer`…) it's the one **16,2 % of what ImageMagick declares to read and does not read** — flaws with `must specify image size` because the geometry **it's not in the file** and ConvertX invokes without `-size`. **O FileX saves geometry outside the file and passes it, or those 20 formats are deleted from declared catalog.** Declaring them and not being able to fulfill them is exactly the **silent failure** of `saturacion-herramientas.md` §8, and that is why the reported coverage is a security requirement (§4.4).
 
-> ### El 50,5 % tiene cota: **el 18,8 % es invocación, no capacidad** — MEDIDO (`bench/invocacion-aristas.md`, 21/08 14:00)
+> ### The 50,5 % it's got a cotta: **the 18,8 % is invocation, not capacity** — MEASURED (`bench/invocacion-aristas.md`, 21/08 14:00)
 >
-> Se reintentaron **las 34 + 37 semiaristas muertas y las 118 aristas nominales** de la muestra —**censo de los fallos**, no muestra nueva— con una política de invocación declarada **antes** de medir y **con el mismo juez**, para no medir el juez en vez de la invocación.
+> They reinvented **the 34 + 37 dead semi-edges and 118 nominal edges** of the sample —**census of judgements**, does not show new—with a declared invocation policy **before** of measurement and **with the same judge**, not to measure the judge instead of the invocation.
 >
-> **Con los mismos motores, el mismo build y el mismo corpus, la tasa nominal baja de 50,5 % a 41,0 %:** 5 930 aristas de 31 533 sí existen y lo que fallaba era la orden. IC 95 % [16,8 – 21,3].
+> **With the same engines, the same build and the same corpus, the low nominal rate 50,5 % to 41,0 %:** 5 930 edges of 31 533 yes, they exist and what failed was the order 95 % [16,8 – 21,3].
 >
-> | Categoría | Aristas | % del 50,5 % | Qué significa para el producto |
+> | Category | Edges | % of the 50,5 % | What it means for the product |
 > |---|---:|---:|---|
-> | **Con bandera** | **3 226** | **10,2 %** | **ganancia automática: no hay que pedirle nada al usuario** |
-> | Con parámetro del usuario | 2 704 | 8,6 % | exige un canal de metadatos |
-> | Irrecuperable | 25 603 | **81,2 %** | no hay pista compatible, o el codificador no está compilado |
+> | **With flag** | **3 226** | **10,2 %** | **automatic gain: you must not ask the user for anything** |
+> | With user parameter | 2 704 | 8,6 % | demands a metadata channel |
+> | Irrecoverable | 25 603 | **81,2 %** | no compatible track, or the encoder is not compiled |
 >
-> **Lo que hay que llevar a la implementación, en orden de rendimiento:**
+> **What needs to be carried to implementation, in order of performance:**
 >
-> 1. **`-frames:v 1 -update 1` cuando el destino es una imagen única y la entrada tiene varios fotogramas.** Recupera **13 de las 27** aristas del residuo. El `Error opening output files: Invalid argument` tenía **dos causas** que la instrumentación anterior no separaba.
-> 2. **`imagen → pdf` necesita densidad AJUSTADA A LA PÁGINA, no una densidad fija.** `-density 150` quita la marca P7 y **sigue produciendo un A3 y medio** (325,1 × 182,9 mm). **Calculando la densidad para que la imagen quepa en la página objetivo: 210,0 × 118,1 mm y 7 de 7 ÍNTEGRO. Las 6 de 6 degradaciones P7 desaparecen.**
-> 3. **Los 20 crudos exigen CUATRO datos, no uno:** geometría, **profundidad**, canales y entrelazado. **17 de 20 reviven**, pero *(trampa 23 de `CLAUDE.md`)* releer con `-depth 8` un crudo Q16-HDRI **entrega la geometría correcta y píxeles basura, y pasa los cuatro puntos del contrato**. **Las tres salidas posibles siguen siendo: pedirlos al usuario, guardarlos en un sidecar cuando el propio FileX escribió el fichero, o borrarlos del catálogo.**
-> 4. **El techo de 256 px de ICO:** `-resize 256x256> -define icon:auto-resize=…` recupera 7 aristas. **ConvertX ya tiene el caso especial en `ffmpeg.ts:702` y no en `imagemagick.ts`.**
+> 1. **`-frames:v 1 -update 1` when fate is a unique image and the input has several frames.** Recover **13 of the 27** the edges of the residue `Error opening output files: Invalid argument` had **two cases** that the previous instrumentation did not separate.
+> 2. **`imagen → pdf` needs density AJUSTED TO THE PAGE, not a fixed density.** `-density 150` removes the mark P7 and **continues to produce a A3 and a half** (325,1 × 182,9 mm). **Calculating density so that the image fits on the target page: 210,0 × 118,1 mm and 7 of 7 INTEGORY 6 of 6 degradations P7 they disappear.**
+> 3. **The 20 raw data require AACTER data, not one:** geometry, **depth**, channels and intertwined. **17 of 20 revive**, but *(pitfall 23 of `CLAUDE.md`)* releer with `-depth 8` a crude Q16-HDRI **delivers the correct geometry and rubbish pixels, and passes the four points of contract**. **The three possible outputs remain: to ask the user, to save them in a sidecar when the FileX himself wrote the file, or to delete them from the catalog.**
+> 4. **The roof of the 256 px of ICO:** `-resize 256x256> -define icon:auto-resize=…` recovers 7 edges. **ConvertX already has the special case in `ffmpeg.ts:702` and not in `imagemagick.ts`.**
 >
-> **Y tres reglas de sondeo que salen de errores del propio informe, cada una con su corrección:**
+> **And three probing rules that come out of errors from the report itself, each with its correction:**
 >
-> - **Todo sondeo de capacidades tiene que emparejar ESCRITOR y LECTOR del mismo motor.** `ffmpeg -i x m.rgb` usa el muxer `rawvideo`, que **ignora la extensión y vuelca el `pix_fmt` de la entrada**: el fichero llamado `m.rgb` no contiene RGB, y el mapa que salga estará medido contra ficheros que no son lo que dicen ser.
-> - **«Fuerza lo que sondees» necesita una excepción.** Con el muxer `image2`, forzar el códec «por defecto» declarado (`mjpeg`) **escribe un JPEG dentro de un `.ppm`** — peor que no forzar nada. **La formulación que sobrevive: fuerza el muxer, el mapeo de pistas y las restricciones del codificador; NO fuerces el códec cuando el muxer lo deduce bien de la extensión.**
-> - **Cuando el vocabulario de firmas no cubre el destino, hace falta un tercero.** Un control con `magick identify` y `ffprobe` **eliminó 4 de 32 «recuperaciones»** (ffmpeg escribiendo **Sun Raster** dentro de `.im24`; un `.mp4` «H.265» **sin una sola pista de vídeo**). **Mientras el vocabulario no crezca (C14), una arista fuera de él no se puede declarar viva, solo «sin refutar».**
+> - **All capacity probing has to match SCRITOR and READY of the same engine.** `ffmpeg -i x m.rgb` use the muxer `rawvideo`, that **ignores the extension and blows the `pix_fmt` of the entrance**: the file called `m.rgb` it does not contain RGB, and the map that comes out will be measured against files that are not what they say to be.
+> - **«Strength what you are” needs an exception.** With the muxer `image2`, force the codec "by default" declared (`mjpeg`) **writes a JPEG inside a `.ppm`** — worse than not forcing anything. **The formulation that survives: force the muxer, mapping of tracks and the coding restrictions; DO NOT force the codec when the muxer deduces it well from the extension.**
+> - **When the signature vocabulary does not cover the destination, a third party is required.** A control with `magick identify` and `ffprobe` **removed 4 of 32 «recovery»** (FFmpeg writing **Sun Raster** inside `.im24`; a `.mp4` «H.265» **without a single video track**). **While the vocabulary does not grow (C14), an outsider can not declare himself alive, only “without refusing».**
 >
-> **Lo que impide inflar la cifra, y pesa tanto como la cifra:** **69 de las 118 aristas nominales (58,5 %) son «el muxer no admite ninguna pista que la entrada tenga»** —declaraciones sin sentido, no órdenes mal escritas— y **19 de las 33 semiaristas de salida muertas de ffmpeg son codificadores no compilados**, que es **build**. Esto último **confirma la sexta dimensión de la arista**: `build` decide 19 casos y `parametrización` otros 8. **Un catálogo que no lleve las dos miente en cuanto cambias de máquina.**
+> **Which prevents the inflating of the figure, and weighs as much as the figure:** **69 of the 118 nominal edges (58,5 %) are “the muxer does not admit any track that the entrance has»** —meaningless statements, not miswritten orders—and **19 of the 33 dead FFmpeg output semiarists are non-compiled encoders**, which is **build**. Last **confirms the sixth dimension of the edge**: `build` decide 19 cases and `parametrización` others 8. **A catalog that doesn't carry the two lies as soon as you change the machine.**
 >
-> **Y la superficie documental sale reforzada, por un camino independiente:** censo completo de Ghostscript (**9 de 9 reales**) y de Gotenberg/Chromium (**25 de 25 reales**), con un total de **3,1 % nominal** [0,9 – 10,7] sobre 136 aristas. **Coincide con el 3,0 % del estrato PDF medido con otros motores y otro protocolo. Si FileX tiene que elegir dónde prometer, es aquí.**
+> **And the documentary surface is reinforced, by an independent path:** complete Ghostscript census (**9 of 9 actual**) and Gotenberg/Chromium (**25 of 25 actual**), total **3,1 % nominal** [0,9 – 10,7] on 136 edges. **Match with the 3,0 % the PDF stratum measured with other engines and other protocol. If FileX has to choose where to promise, it is here.**
 
-### 4.2 Contrato de verificación post-conversión — **no negociable**
+### 4.2 Post-conversion verification contract — **non-negotiable**
 
-Después de **cada** conversión, comprobar:
+After **each** conversion, check:
 
-1. **Firma real del fichero** (bytes mágicos), no la extensión. Y el fichero de 0 bytes, que es el fallo más grave y el más barato de detectar.
-2. **Flujos esperados frente a obtenidos**: número de pistas de vídeo, audio y subtítulos, **leyendo las cabeceras del contenedor en proceso**. `ffprobe` **solo como excepción documentada** — ver el aviso de abajo.
-3. **Propiedades declaradas frente a medidas**: coherencia interna de la salida — dimensiones plausibles, profundidad de bits, canal alfa, ppp, bitrate, duración > 0, páginas ≥ 1, UTF-8 válido.
-4. **Propiedades PEDIDAS frente a obtenidas** — **lo que no se pidió transformar debe conservarse**: geometría, relación de aspecto, ppp, profundidad, alfa, duración, frecuencia, canales, bitrate, páginas, filas.
-5. **Nada fuera de lo declarado** — **MEDIDO el 21/08 (`bench/aristas-nominales.md` §5.2), y es un punto nuevo.** Listar el directorio de trabajo **antes y después** de invocar al motor: si aparecen ficheros que no son la salida declarada, o **la salida real son varios ficheros**, el contrato lo dice.
+1. **Real file signature** (bytes magical), not extension. And file 0 bytes, which is the most serious and the cheapest failure to detect.
+2. **Expected flows against the obtained**: video streams, audio and subtitles, **reading the headers of the container in process**. `ffprobe` **only as a documented exception** — see the warning below.
+3. **Property declared compared with measures**: internal consistency of output — plausible dimensions, bit depth, alpha channel, dpi, bitrate, duration > 0, pages ≥ 1, UTF-8 valid.
+4. **PEDIDAS versus obtained properties** — **what was not sought to transform must be preserved**: geometry, aspect ratio, dpi, depth, alpha, duration, frequency, channels, bitrate, pages, rows.
+5. **Nothing out of the statement** — **MEASURED on 21/08 (`bench/aristas-nominales.md` §5.2), and it's a new point.** List the work directory **before and after** to invoke the engine: if files are not the declared output, or **the actual output are several files**, the contract says so.
 
-Los tres fallos más graves encontrados en los competidores —el `.avif` que era PNG, la pista de audio perdida, y las degradaciones de bits/ppp/bitrate— **los habría atrapado los tres**. **El cuarto punto atrapa uno que los tres primeros no ven, y el quinto uno que no ve ninguno de los cuatro.**
+The three most serious faults found in competitors — the `.avif` that was PNG, the lost audio track, and bit degradations/dpi/bitrate— **I would have caught the three of us**. **The fourth point catches one that the first three don't see, and the fifth one that sees none of the four.**
 
-#### El punto 1 no aplica al 23,6 % de los formatos — y ahí tampoco aplican el 2 ni el 3 — MEDIDO el 22/08 (`bench/firmas-contrato.md`)
+#### Point 1 does not apply to 23,6 % of the formats — and there they do not apply 2 nor the 3 — MEASURED on 22/08 (`bench/firmas-contrato.md`)
 
-**El vocabulario de firmas pasa de 24 nombres y 26 extensiones a 147 y 338**, más una **tercera tabla de 112 extensiones declaradas SIN marcador**. Con eso el punto 1 sube del **12,4 % al 54,2 %** de los destinos de la muestra de 498 aristas de E1, con **0 falsos positivos sobre las 53 del patrón oro**.
+**The vocabulary of signatures passes from 24 names and 26 extensions to 147 and 338**, one more **third table 112 declared extensions SIN marker**. With that the point 1 up from the **12,4 % to the 54,2 %** of the sample of the destinations 498 edges of E1, with **0 false positives on 53 of the gold standard**.
 
-> **Pero la conclusión que importa es la contraria a la que se buscaba: NO SE PUEDEN VERIFICAR 500 FIRMAS PORQUE NO EXISTEN 500 FIRMAS.** De **381 formatos con veredicto, 90 (23,6 %) no tienen marcador**: son datos crudos, contenedores sin cabecera o pseudoformatos. **Y donde no hay cabecera tampoco hay puntos 2 y 3, porque los tres se alimentan de lo mismo.** Para esa tercera categoría el contrato se queda con **el punto 4, el punto 5 y G6**.
+> **But the conclusion that matters is the opposite to which it was sought: 500 THEY DON'T EXISTEN 500 FIRMAS.** De **381 formats with veredicto, 90 (23,6 %) they don't have a marker**: are raw data, containers without header or pseudoforms. **And where there's no header there's no point 2 and 3, because the three feed on the same.** For that third category, the contract is retained **point 4, point 5 and G6**.
 
-**Por eso la cobertura tiene que ser honesta, y son cuatro estados, no un booleano:**
+**That's why the coverage has to be honest, and it's four states, not a boolean:**
 
-| Estado | Significa |
+| Status | It means |
 |---|---|
-| `evaluado` | Hay marcador, se leyó y coincide |
-| `familia` | La firma cae en la familia correcta pero no identifica el formato exacto |
-| `no_aplica` | **El formato no tiene marcador.** No es un aprobado: es que la pregunta no se puede hacer |
-| `sin_vocabulario` | El formato podría tener marcador, pero FileX no lo conoce |
+| `evaluado` | There's a marker, he reads and matches |
+| `familia` | The signature falls into the correct family but does not identify the exact format |
+| `no_aplica` | **The format does not have a marker.** It is not an approved one: the question cannot be asked |
+| `sin_vocabulario` | The format could have a marker, but FileX doesn't know it |
 
-> **Antes de esto, `1_firma` valía `True` en el 100 % de los ficheros mientras evaluaba el 12 %.** Un contrato que aprueba lo que no ha mirado es peor que uno que no mira.
+> **Before this, `1_firma` I was worth it `True` in the 100 % of files while evaluating the 12 %.** A contract that approves what you haven't looked at is worse than one that doesn't look.
 
-#### La sexta comprobación, y no es un punto del contrato: **G6** — MEDIDO (ídem §7.1)
+#### The sixth check, and it's not a contract point: **G6** — MEASURED (demand §7.1)
 
-> **G6 — la salida tiene la MISMA firma que la entrada, y no era eso lo que se pedía.** Se dispara cuando (a) la extensión de destino no está en la tabla, (b) la firma de la salida es un formato reconocido y (c) coincide con la de la entrada. **Cuesta 0: las dos firmas ya están calculadas.** Severidad **`aviso`**, no `fallo`.
+> **G6 — the output has the SAME signature that the entry, and it was not that what was requested.** It shoots when (a) the target extension is not in the table, (b) the output signature is a recognized format and (c) matches the input. **Costs 0: the two signatures are already calculated.** Severity **`aviso`**, no `fallo`.
 
-Es **quien atrapa el fallo emblemático del proyecto** —`magick x.png y.group4` devuelve `rc=0` y entrega un PNG—, **22 de 22, donde ni el vocabulario viejo ni el nuevo atrapan ninguno**. Sobre las 53 del patrón oro no se dispara nunca; sobre 345 salidas legítimas, solo en los 12 casos reales. **Está calibrada sobre 22 casos de un solo motor: por eso es `aviso` y no `fallo`.** Subirla exige medirla con más motores y comprobar que no marca conversiones legítimas entre formatos equivalentes (`png` → `apng`, `mkv` → `mka`).
+Is **who catches the emblematic flaw of the project** —`magick x.png y.group4` returns `rc=0` and deliver a PNG—, **22 of 22, where neither the old vocabulary nor the new one catches**. On the 53 of the gold standard never shoots; on 345 legitimate outputs, only in the 12 actual cases. **It's calibrated over 22 single-motor cases: that's why `aviso` and no `fallo`.** Uploading requires measuring it with more engines and checking that it does not mark legitimate conversions between equivalent formats (`png` → `apng`, `mkv` → `mka`).
 
-#### Por qué hay un cuarto punto — MEDIDO
+#### Why there is a fourth point — MEDIC
 
-`image-worker-mcp` entregó un **WebP válido**, con propiedades coherentes consigo mismas, que era la imagen **redimensionada sin que nadie lo pidiera**: 1920×1080 → 800×450 con barras negras, y un PNG de 64×64 **ampliado ×9,75**. **Ese caso pasa los tres puntos originales** y solo cae con el cuarto.
+`image-worker-mcp` delivered one **Valid WebP**, with consistent properties with themselves, which was the image **no one asked for it**: 1920×1080 → 800×450 with black bars, and a PNG 64×64 **expanded ×9,75**. **That case passes the original three points** and just drops with the room.
 
-> **«No te pedí que redimensionaras» es una condición distinta de «el fichero es coherente consigo mismo».**
+> **«I didn't ask you to re-dimensionate" is a different condition of "the file is consistent with itself"».**
 >
-> **Y la regla que va con él: ninguna transformación no solicitada se aplica por defecto.**
+> **And the rule that goes with it: no unsolicited transformation is applied by default.**
 
-El punto 4 es **187 de las 333 líneas** de lógica del contrato en el prototipo: más que los puntos 2 y 3 juntos. **El contrato no juzga ficheros: juzga ficheros contra pedidos** — el mismo PNG de 8 bits es una conversión impecable si se pidió `-depth 8` y una degradación silenciosa si no.
+Point 4 is **187 of the 333 lines** of contract logic in the prototype: more than the points 2 and 3 together. **The contract does not judge files: it judges files against orders** — the same PNG 8 bits is an impeccable conversion if requested `-depth 8` and a silent degradation if not.
 
-#### Por qué hay un quinto punto — MEDIDO (`bench/aristas-nominales.md` §5.2)
+#### Why there is a fifth point — MEASURE (`bench/aristas-nominales.md` §5.2)
 
-**Hay motores que escriben fuera del destino, y no es una rareza:**
+**There are engines that write out of fate, and it's not a rarity:**
 
-| Orden (la invocación exacta de ConvertX) | Escribe en el destino | Escribe **también** |
+| Order (the exact invocation of ConvertX) | Write in fate | Write down **also** |
 |---|---|---|
-| `ffmpeg -i trivial.mp4 DEST/t.mpd` | `t.mpd` (**1 234 B**) | **`init-stream0.m4s` (814 B) y `chunk-stream0-00001.m4s` (528 447 B) en el `cwd`** |
-| `magick trivial.png -auto-orient DEST/u.html` | `u.html` (506 B) **y `u.png` (329 B)** | **`u_map.shtml` (98 B) en el `cwd`** |
+| `ffmpeg -i trivial.mp4 DEST/t.mpd` | `t.mpd` (**1 234 B**) | **`init-stream0.m4s` (814 (b) and `chunk-stream0-00001.m4s` (528 447 B) in the `cwd`** |
+| `magick trivial.png -auto-orient DEST/u.html` | `u.html` (506 B) **and `u.png` (329 B)** | **`u_map.shtml` (98 B) in the `cwd`** |
 
-- **La arista `vídeo → mpd` entrega un manifiesto DASH válido de 1,2 KB que no lleva el contenido**: los 528 KB están en dos segmentos que se quedaron en otro directorio. **Pasa los cuatro puntos.** Categoría correcta: **DESTRUIDO**.
-- **Una conversión puede producir varios ficheros.** Devolver solo el declarado entrega un documento roto. Una sonda que juzga **un** fichero no puede verlo.
-- **Es también un escape de confinamiento:** un motor que escribe en el `cwd` escribe donde esté el orquestador. **Va con R18 de §4.6: directorio de trabajo propio y desechable por conversión.**
+- **The Arista `vídeo → mpd` delivery of a valid DASH manifest 1,2 KB that does not carry the content**: the 528 KB are in two segments that stayed in another directory. **Pass the four points.** Correct Category: **DESTROYED**.
+- **A conversion can produce several files.** Return only the declared delivery of a broken document. A probe that judges **a** file can't see.
+- **It's also a confinement escape:** a motor that writes in `cwd` writes where the orchestrator is. **Go with it R18 of §4.6: own and disposable work directory by conversion.**
 
-~~**Coste de implementarlo: listar un directorio antes y después. Trivial, y hoy no lo tiene nadie.**~~ **IMPLEMENTADO Y MEDIDO el 21/08 a las 14:00, y «trivial» tiene condición:**
+~~**Cost of implementing it: list a directory before and after. Trivial, and today no one has it.**~~ **IMPLEMENTATION AND MEASURED 21/08 at 14:00, and “trivial” has condition:**
 
-> ### El punto 5 cuesta **+11,0 % del contrato — pero solo con R18** · MEDIDO (`bench/contrato-quinto-punto.md` §2)
+> ### Point 5 costs **+11,0 % of the contract — but only with R18** · MEASURED (`bench/contrato-quinto-punto.md` §2)
 >
-> | Configuración | Mediana (n=15) | Frente al contrato de 4 puntos |
+> | Configuration | Midsize (n=15) | Compared with the contract 4 points |
 > |---|---:|---:|
-> | **Contrato SIN punto 5** | **0,4254 ms** | ×1 |
-> | **+ punto 5 con R18** (directorio desechable: solo se censa DESPUÉS) | **0,4722 ms** | **×1,11** |
-> | + punto 5 **sin R18**, directorio de 1 000 ficheros | **3,6614 ms** | **×8,6** |
+> | **Contracts SIN Point 5** | **0,4254 ms** | ×1 |
+> | **+ point 5 with R18** (disposable directory: only registered) | **0,4722 ms** | **×1,11** |
+> | + point 5 **without R18**, directory 1 000 files | **3,6614 ms** | **×8,6** |
 >
-> **El contrato pasa del 0,032 % al 0,036 % de convertir. Y ese número depende de R18: sin directorio de trabajo desechable, el punto 5 sale del camino caliente.** → **R18 deja de ser higiene y pasa a ser requisito de coste (§4.6).**
+> **The contract goes from the 0,032 % to the 0,036 % and that number depends on R18: without disposable work directory, point 5 get out of the hot road.** → **R18 stops being hygiene and becomes a cost requirement (§4.6).**
 >
-> **La lógica del punto 5 es gratis (0,031–0,037 ms); lo caro es el censo, y R18 lo divide por dos y lo acota a un directorio que solo contiene lo que acaba de escribirse.** Cuarta medida seguida de la misma constante del proyecto: *fabricar el acceso al dato es el coste.*
+> **The logic of the point 5 it's free (0,031–0,037 ms); the costly is the census, and R18 divides it by two and binds it to a directory that only contains what just was written.** Fourth measure followed by the same project constant: *manufacturing access to the data is the cost.*
 >
-> **Las dos decisiones que salieron de los datos y no de la especificación, y las dos hay que respetarlas al implementar:**
+> **The two decisions that came out of the data and not from the specification, and the two must be respected when implementing:**
 >
-> 1. **El disparador es la UBICACIÓN, no el tamaño.** Parecía obvio detectar el DASH por el reparto de bytes (el `.mpd` lleva el 0,2 %), pero **un manifiesto HLS legítimo lleva el 0,0 %**: si el reparto fuera el disparador, **toda salida en streaming sería un fallo**. El reparto solo decide la **severidad** de una fuga ya detectada por ubicación.
-> 2. **Declarar `multifichero: true` NO autoriza a escribir en el `cwd`.** La orden DASH con ese campo **sigue dando fallo**. Es la diferencia entre «esta salida son varios ficheros» y «este motor escribe donde le da la gana».
+> 1. **The trigger is the LOCATION, not the size.** It seemed obvious to detect the DASH by casting (the `.mpd` take the 0,2 %), but **a legitimate HLS manifest carries the 0,0 %**: if the cast was the trigger, **all streaming output would be a failure**. The cast only decides the **severity** of a leak already detected by location.
+> 2. **Declaring `multifichero: true` It does not authorize to write in `cwd`.** The DASH order with that field **continues to fail**. It is the difference between "this output is several files" and "this engine writes where it wants to».
 >
-> **Discriminación medida:** 0 avisos en las tres salidas legítimamente multifichero (HLS, `f%03d.png` con 20 ficheros, `gs -sOutputFile=p%d.png`) y **fallo mantenido en el DASH**. **Falsos positivos sobre el patrón oro: CERO** (39 órdenes reejecutadas en directorio desechable).
+> **Discrimination measure:** 0 notices at the three legitimately multi-fichero outputs (HLS, `f%03d.png` with 20 files, `gs -sOutputFile=p%d.png`) and **failure maintained at the DASH**. **Positive False on the gold standard: CERO** (39 orders removed in disposable directory).
 >
-> > ### Y el coste honesto es un cambio de naturaleza: **sin censo, 49 de las 53 salidas bajan de `ok` a `ok_parcial`**
+> > ### And honest cost is a change of nature: **without census, 49 of the 53 outputs come down from `ok` to `ok_parcial`**
 > >
-> > No es un falso positivo: es el verificador diciendo *«no puedo saber si el motor escribió en otro sitio, porque nadie miró cuando tocaba»*. **El punto 5 es el primero del contrato que NO es verificable a posteriori, y eso es un argumento de arquitectura: la verificación tiene que estar DENTRO de la conversión, no ser un paso que se pueda hacer luego.**
+> > It is not a false positive: it is the verifier saying *«I can't tell if the engine wrote somewhere else, because no one looked when it was playing»*. **Point 5 is the first of the contract that is NOT verifiable to posteriori, and that is an architectural argument: the verification has to be INSIDE of the conversion, not to be a step that can be done later.**
 >
-> **Y una comprobación cruzada desde otro carril:** **0 fugas en 118 aristas** ejecutadas con `cwd` desechable y listado antes/después (`bench/invocacion-aristas.md` §7.4). **No contradice el hallazgo: confirma que fuga y fallo son poblaciones disjuntas** — los dos casos de fuga tienen destinos (`mpd`, `html`) que no aparecen entre las aristas nominales, porque **no fallaban: entregaban un fichero incompleto**. Es justo por eso que el quinto punto hace falta.
+> **And a cross-check from another lane:** **0 leaks in 118 edges** executed with `cwd` disposable and listed before/after (`bench/invocacion-aristas.md` §7.4). **It does not contradict the finding: it confirms that leakage and failure are disjoined populations** — the two cases of escape have destinations (`mpd`, `html`) which do not appear among the nominal edges, because **they didn't fail: they delivered an incomplete file**. That's just why the fifth point is needed.
 >
-> **Limitación declarada:** `censar_dir` **no es recursivo**. Un motor que cree un directorio y escriba dentro se contabiliza como **una** entrada nueva. Ningún caso del corpus lo hace. **PENDIENTE.**
+> **Declared limitation:** `censar_dir` **it's not recursive**. An engine that creates a directory and writes inside is counted as **a** new entry. No case of the corpus does. **PENDING.**
 
-> ### Y el caso que **ningún** punto del contrato atrapa — MEDIDO (`bench/aristas-nominales.md` §8.2)
+> ### And the case that **none** point of contract catches — MEASURE (`bench/aristas-nominales.md` §8.2)
 >
-> **`resvg 0.46.0` rasteriza un SVG con dos bloques de texto y devuelve `rc=0`, un PNG con firma PNG válida, de la geometría exacta pedida — y sin una sola letra:** **0,00 % de tinta en la banda de texto**, frente al 14,02 % de Inkscape y el 15,07 % de `magick`. Lo único que lo delata está en `stderr` (`No match for '"DejaVu Sans", sans-serif' font-family`) y el contenedor **tiene 153 fuentes instaladas**.
+> **`resvg 0.46.0` rasterizes a SVG with two text blocks and returns `rc=0`, a PNG with valid PNG signature, of the exact geometry requested — and without a single letter:** **0,00 % ink in the text band**, compared with the 14,02 % of Inkscape and 15,07 % of `magick`. The only thing that can tell is in `stderr` (`No match for '"DejaVu Sans", sans-serif' font-family`) and the container **has 153 installed sources**.
 >
-> **Firma correcta · flujos correctos · propiedades declaradas coherentes · pedido = obtenido · nada escrito fuera. Los cinco puntos lo aprueban.**
+> **Sign correct · correct flows · declared properties coherent · order = obtained · nothing written outside. The five points approve it.**
 >
-> **Esto acota el contrato con precisión y hay que construir con esa frontera delante:** el contrato juzga **la declaración** de la salida; **el contenido que desaparece sin dejar rastro en ninguna propiedad declarada solo se ve comparando la salida con la entrada — es decir, en el grupo C**. La regla que lo atraparía —*si el origen SVG contiene `<text>`, la salida rasterizada debe tener tinta donde estaban*— cuesta del orden de los 26 ms del grupo C y está ~~**PENDIENTE**~~ **IMPLEMENTADA. Y la estimación de 26 ms se quedaba corta ×94.**
+> **This accurately binds the contract and must be built with that front border:** the contract judges **the statement** of the output; **the content that disappears without leaving trace on any declared property is only seen comparing the output to the entry — that is, in the C group**. The rule that would catch him —*if the SVG origin contains `<text>`, the rastered output must have ink where they were*— of the order of the 26 ms from group C and ~~**PENDING**~~ **And the estimate of 26 ms was short ×94.**
 >
-> **No invalida el diferenciador nº 1: lo delimita.** Los siete fallos del sector que el contrato atrapa son fallos **por declarar de más**; este es un fallo **por entregar de menos en silencio**, y es material para `HUECOS.md` §1.
+> **It does not invalidate the differential 1: delimits.** The seven sector failures that the contract catches are failures **for declaring more**; this is a mistake **for delivering less in silence**, and is material for `HUECOS.md` §1.
 
-> ### La regla I9, implementada — y su coste refuta una constante del proyecto · MEDIDO (`bench/contrato-quinto-punto.md` §4)
+> ### The rule I9, implemented — and its cost refutes a project constant · MEASURED (`bench/contrato-quinto-punto.md` §4)
 >
-> **Discrimina 6 de 6, y el margen es binario:** `resvg` **0,00 %** de tinta frente a **20,01 %** de Inkscape y **23,61 %** de `magick`. Los tres controles —SVG sin `<text>`, texto de 2 caracteres, `text-anchor="middle"`— no dan ni un falso positivo, y sobre las 53 salidas del patrón oro **no se evalúa ni una vez y no añade ni un aviso**.
+> **Discrimination 6 of 6, and the margin is binary:** `resvg` **0,00 %** ink compared with **20,01 %** of Inkscape and **23,61 %** of `magick`. The Three Controls —SVG Without `<text>`, text 2 characters, `text-anchor="middle"`— they don't give a false positive, and on the 53 gold standard outputs **not evaluated once and not added a warning**.
 >
-> | Rasterizado | I9 completa | origen (`xml.etree`) | tinta **en proceso** | tinta **con `magick`** |
+> | Rasterized | I9 complete | source (`xml.etree`) | ink **in process** | ink **with `magick`** |
 > |---|---:|---:|---:|---:|
 > | 400×200 (0,08 Mpx) | **32–59 ms** | 0,13–0,21 ms | 38–56 ms | 37–42 ms |
 > | 800×400 (0,32 Mpx) | **537 ms** | 0,14 ms | 452 ms | **66 ms** |
 > | **1920×960 (1,84 Mpx)** | **2 454 ms** | 0,21 ms | **2 834 ms** | **138 ms** |
 >
-> 1. **La estimación era «del orden de los 26 ms». El coste real se queda corto ×94 en un raster de 1,8 Mpx.** *Medir en vez de estimar cambia la conclusión de dónde vive la regla.*
-> 2. **El 99,6 % del coste es fabricar el acceso al dato** y el 0,4 % es la regla. Cuarta medida seguida: 53 % → 61 % → 70 % → **99,6 %**.
-> 3. > **REFUTADO PARCIALMENTE: «verificar leyendo en proceso, no con subprocesos» NO se transfiere a leer PÍXELES de un raster grande.** A 0,08 Mpx los dos caminos empatan; a 0,32 Mpx `magick` gana **×6,8**; a 1,84 Mpx gana **×20,5**. **El punto de cruce está en ~0,1 Mpx.**
+> 1. **The estimate was “the order of the 26 ms”. The real cost is short ×94 in a raster 1,8 Mpx.** *Mediting instead of estimating changes the conclusion of where the rule lives.*
+> 2. **The 99,6 % cost is to manufacture access to data** and the 0,4 % is the rule: 53 % → 61 % → 70 % → **99,6 %**.
+> 3. > **REFUTED PARCIALMENTE: “to verify by process, not by subprocesses” is NOT transferred to read PÍXELES from a large raster.** A 0,08 Mpx the two paths are tied; 0,32 Mpx `magick` win **×6,8**; to 1,84 Mpx wins **×20,5**. **The crossing point is at ~0,1 Mpx.**
 >    >
->    > Es el mismo fenómeno que `verificador-fidelidad.md` §7.2 anotó para el decodificador VP8L, ahora medido en otra regla y con otro formato. **La regla de diseño correcta no es «siempre en proceso»: es «en proceso para cabeceras y rasters pequeños; con la sonda externa a partir de ~0,1–0,3 Mpx».** *(La implementación entregada usa el camino en proceso **porque no añade dependencias**, y esa elección tiene un precio medido.)*
+>    > It's the same phenomenon as `verificador-fidelidad.md` §7.2 scored for the VP8L decoder, now measured in another rule and format. **The correct design rule is not always "in process": it is "in process for small headers and scrapers; with the external probe from ~0,1–0,3 Mpx».** *(The implementation delivered uses the road in process **because it doesn't add units**, and that choice has a measured price.)*
 >
-> **Y la frontera del contrato, que se planteó como posible excusa, queda CONFIRMADA COMO ARQUITECTURA:**
+> **And the frontier of the contract, which was raised as a possible excuse, is CONFIRMED AS A ARTHITECTURA:**
 >
-> > **El contrato atrapa la pérdida de contenido cuando el contenido está DECLARADO EN METADATOS** —filas, cabecera de un CSV, número de pistas, número de páginas— **porque la sonda ya los lee para los puntos 2, 3 y 4. Necesita fidelidad cuando el contenido solo existe como PÍXELES o como MUESTRAS**, porque entonces hay que decodificar.
+> > **The contract catches the loss of content when the content is DECLARED IN METADATES** —rows, header of a CSV, number of tracks, number of pages— **because the probe reads them for points 2, 3 and 4. You need fidelity when the content only exists as PYXELS or as MUSTRAS**, 'Cause then we have to decode.
 >
-> Dos medidas lo sostienen: **el precio es de tres órdenes de magnitud** (0,43 ms el contrato frente a 32–2 454 ms de I9: meterla en el camino caliente multiplicaría el contrato por 75–5 700), y **la prueba en el otro sentido** — el miembro de la familia cuyo contenido perdido *sí* está declarado, un CSV→JSON que pierde una columna, **lo atrapa el CONTRATO (regla D4), no la fidelidad**. La frontera cae exactamente donde el criterio dice.
+> Two measures hold it: **the price is of three orders of magnitude** (0,43 ms the contract against 32–2 454 ms I9: I'd multiply the contract by putting it in the hot road 75–5 700), and **the test in the other sense** — the family member whose content is lost *yes* is declared, a CSV→JSON loses a column, **the CONTRACT catches it (regulatory) D4), not fidelity**. The border falls exactly where the criterion says.
 >
-> **Lo que sí hay que corregir de la formulación: el contrato no puede juzgar INTENCIÓN que el pedido no exprese.** Aparece dos veces y por dos caminos: **I9 solo puede exigir texto porque el ORIGEN lo declara (`<text>`)**, y **P5 solo puede exigir texto tras un OCR porque ahora el PEDIDO lo declara (`ocr: true`)**. **El punto 4 del contrato vale lo que valga el pedido**, y por tanto **el orquestador tiene que propagar la intención, no solo los parámetros del motor**: un `pedido` que solo lleva `{destino: "pdf"}` para una reparación por OCR es un pedido incompleto.
+> **What needs to be corrected from the formulation: the contract cannot judge INTENTION that the order does not express.** It appears twice and by two ways: **I9 can only demand text because the ORIGEN declares it (`<text>`)**, and **P5 can only demand text after an OCR because now the PEDIDO declares it (`ocr: true`)**. **Point 4 the contract is worth what the order is worth**, and therefore **the orchestrator has to propagate the intention, not only the parameters of the engine**: a `pedido` that only takes `{destino: "pdf"}` for repair by OCR is an incomplete order.
 >
-> **Y `resvg` no era un caso aislado: la familia tiene AL MENOS CINCO MIEMBROS** —SVG sin fuentes, vídeo con envase correcto y todo negro, PDF de texto rasterizado, CSV→JSON que pierde una columna, y audio con un canal silenciado—. **El contrato atrapa uno; I9 atrapa otro; y uno sigue SIN CUBRIR:** el canal silenciado hacia un destino **con pérdida** (el mismo fallo hacia FLAC sí lo atrapa A4). **La cobertura depende del destino, no del fallo. PENDIENTE**, con una propuesta sin medir: energía por canal con `ffmpeg -af astats`.
+> **AND `resvg` was not an isolated case: the family has the least of them** —SVG without fonts, video with correct packaging and all black, PDF of rastered text, CSV→JSON losing a column, and audio with a silenced channel—. **The contract catches one; I9 catch another one, and one goes on:** the silenced channel towards a destination **with loss** (the same failure to FLAC does catch him A4). **Coverage depends on destination, not the fault**, with a proposal without measuring: energy by channel `ffmpeg -af astats`.
 >
-> **I9 no cubre PNG entrelazado ni destinos que no sean PNG:** un `svg → pdf` con el mismo fallo de fuentes **no se detecta hoy**. Devolver `evaluable: false` con el motivo es la respuesta correcta; inventar un número, no.
+> **I9 does not cover intertised PNG or destinations other than PNG:** a `svg → pdf` with the same source failure **not detected today**. Return `evaluable: false` with the reason is the correct answer; inventing a number, not.
 
-#### Cómo implementarlo — la decisión que decide si el diferenciador es barato o caro
+#### How to implement it — the decision that decides whether the differentiator is cheap or expensive
 
-**MEDIDO en `bench/coste-verificacion.md`:**
+**Measured on `bench/coste-verificacion.md`:**
 
-| Implementación | Coste por fichero | Ratio verificar ÷ convertir |
+| Implementation | Cost by file | Ratio verify ÷ |
 |---|---:|---|
-| **Cabeceras leídas en proceso** | **0,372 ms** | **0,14 %-0,36 %** por categoría; **0,032 %** sobre las 39 órdenes del patrón oro |
-| `ffprobe` / `magick identify` | 54,06 ms | 8,9 %-153 %; **9,6 %** sobre las 39 |
+| **Led heads in process** | **0,372 ms** | **0,14 %-0,36 %** by category; **0,032 %** on the 39 orders of the gold standard |
+| `ffprobe` / `magick identify` | 54,06 ms | 8,9 %-153 %; **9,6 %** on the 39 |
 
-**145× más caro.** Y **en 15 de las 39 órdenes (38 %) verificar con subprocesos cuesta más que convertir** — hasta el **397 %** en `flac→wav`. **El cuello es la creación de proceso, no el disco:** sondear 204,9 MB de salidas lee **334,6 KB (0,163 %)** y un PNG de 61 MB cuesta **133 bytes**. El paralelismo no rescata la estrategia cara (techo ×1,79 con 24 hilos sobre 12 núcleos).
+**145× more expensive.** AND **in 15 of the 39 orders (38 %) check with subprocesses costs more than converting** — to the **397 %** in `flac→wav`. **The neck is the creation of process, not the disk:** sondear 204,9 MB of outputs read **334,6 KB (0,163 %)** and a PNG 61 MB costs **133 bytes**. Parallelism does not rescue the face strategy (such ×1,79 with 24 threads on 12 cores).
 
-> **Verificar en serie, en proceso, dentro del hilo que hizo la conversión.** Sin dependencias externas: no hace falta que ffmpeg esté instalado para comprobar que un MP4 tiene dos pistas.
+> **Verify in series, in process, within the thread that made the conversion.** No external dependencies: no need for FFmpeg to be installed to check that a MP4 has two tracks.
 
-**Coste de escribirlo, para presupuestarlo bien:** el prototipo son **1.503 líneas** (333 del contrato, 671 de leer cabeceras), **0 falsos positivos sobre 53 salidas** y atrapa **los 5 fallos documentados**. Pero **la primera versión, escrita literalmente desde esta especificación, dio 9-10 falsos positivos (17-19 %)**; hicieron falta **~85 líneas de excepciones justificadas por datos** que no se deducen de ningún contrato. Ver la trampa 9 de §6.
+**Cost of writing, to budget it well:** the prototype is **1.503 lines** (333 of the contract, 671 read headers), **0 false positives on 53 outputs** and catch **the 5 documented failures**. But **the first version, written literally from this specification, gave 9-10 false positives (17-19 %)**; - No **~85 exception lines justified by data** that do not deduce from any contract. See the pitfall 9 of §6.
 
-**Corolario contraintuitivo:** *un recurso alternativo sin verificación es peor que no tenerlo*, porque convierte un fallo honesto en uno silencioso. Es literalmente lo que le pasa a ImageMagick dentro de ConvertX: emite un *warning* con código de salida 0 y devuelve el formato origen.
+**Counter-intuitive choral:** *an alternative resource without verification is worse than not having it*, because it makes an honest mistake in a silent one. It is literally what happens to ImageMagick within ConvertX: it emits an *warning* with output code 0 and returns the source format.
 
-**Y su reverso:** el verificador debe distinguir «comprobado y correcto» de «no he podido comprobarlo». Un veredicto de cobertura parcial, no un `ok` cómodo — si no, se repite el fallo de `markitdown-mcp` (cadena vacía con `isError: false`).
+**And his reverse:** the verifier must distinguish “comprovised and correct” from “I have not been able to check it”. A partial coverage verdict, not a `ok` comfortable — if not, repeat the failure `markitdown-mcp` (empty chain `isError: false`).
 
-#### El contrato son tres grupos, no dos — MEDIDO (`bench/verificador-fidelidad.md`, 21/08/2026)
+#### The contract is three groups, not two — MEASURE (`bench/verificador-fidelidad.md`, 21/08/2026)
 
-El prototipo llegó hasta la fidelidad y **la frontera de coste salió nítida**. Hay que respetarla en la implementación:
+The prototype came to fidelity and **the cost border came out sharp**. We must respect it in implementation:
 
-| Grupo | Cuándo corre | Qué incluye | Coste por fichero | Frente a convertir |
+| Group | When is it running | What's included | Cost by file | Facing to convert |
 |---|---|---|---:|---:|
-| **A — Contrato** | **siempre**, en serie, en el hilo que hizo la conversión | los puntos 1-4 de arriba + V9 (paleta del GIF, que cuesta 0,18 ms) | **0,37 ms** | **0,032 %** |
-| **B — Caracterización de la entrada** | **una vez por entrada**, cacheada por hash de contenido | `min(alfa)` en proceso | 0,05–66,0 ms | 0,089 % |
-| **C — Fidelidad** | **bajo demanda** o en la suite de regresión. **Nunca en un lote** | I3, I6, I7, I8, V6, V8, A4, A5, P2, P6 | 207 ms | **38,5 %** |
+| **A — Contract** | **always**, in series, in the thread that made the conversion | points 1-4 top + V9 (GIF palette, which costs 0,18 ms) | **0,37 ms** | **0,032 %** |
+| **B — Input characterization** | **once per entry**, cacheada por hash de contenido | `min(alfa)` in process | 0,05–66,0 ms | 0,089 % |
+| **C — Fidelity** | **under demand** or in the regression suite. **Never in a lot** | I3, I6, I7, I8, V6, V8, A4, A5, P2, P6 | 207 ms | **38,5 %** |
 
-- **`min(alfa)` ya no necesita `magick`.** En proceso cuesta **66,0 ms en el peor caso** —un PNG 1920×1080 RGBA16 enteramente opaco, que obliga a recorrerlo entero— frente a los **376,3 ms** de `magick` remedidos hoy; **0,23 ms** en el caso bueno; y **en 7 de 12 casos no lee un solo píxel** porque lo decide la cabecera. *(Los 734,6 ms que citaba `bench/coste-verificacion.md` §1.4 no son reproducibles hoy tal cual: la misma orden da 376 ms. Se conservan las dos cifras.)*
-- **Va en la caracterización de la entrada, jamás por salida:** por entrada cuesta 66,3 ms sobre el corpus; pagado por salida, 320,9 ms. **÷4,8.**
-- **Cuando el grupo B no está, el punto 4 devuelve `ok_parcial` con `4_alfa: false`. No aprueba por defecto.** Sin `min(alfa)`, **11 de las 53 salidas del patrón oro** pasan a `ok_parcial`; con él, cobertura completa y **0 falsos positivos en seis configuraciones**.
-- **La fidelidad cuesta ×1.106 el contrato** (28.858 ms frente a 26,1 ms sobre las 53 salidas). **El contrato responde «¿me entregaste lo que pedí?»; la fidelidad, «¿cuánto se parece a lo que había?». Meterlas en la misma función es el error que convertiría el diferenciador nº 1 en el mayor problema de rendimiento de FileX.**
-- **Formatos que devuelven «no evaluable» con su motivo** (y no un `1.0` cómodo): AVIF/HEIF, TIFF comprimido, GIF, PNG entrelazado, PNG con `tRNS` de color clave y WebP animado. Cubrir WebP costó **un decodificador VP8L completo, 437 líneas**.
-- **Coste de escribirlo, actualizado:** 3.035 líneas en total (1.542 añadidas), sin dependencias. De lo añadido, **74 líneas (4,8 %) son excepciones justificadas por datos**, la misma proporción que las 85 (6,7 %) del contrato original. **Entre el 5 y el 7 % de un verificador es la lista de casos en los que la especificación miente**, y no se deduce leyéndola.
+- **`min(alfa)` he doesn't need to `magick`.** In process it costs **66,0 ms in the worst case** —a PNG 1920×1080 RGBA16 who is completely opaque, who forces to go through it whole—compared with the **376,3 ms** of `magick` today; **0,23 ms** in the good case; and **in 7 of 12 cases don't read a single pixel** because the header decides. *(The 734,6 ms that I quoted `bench/coste-verificacion.md` §1.4 are not reproducible today as: the same order gives 376 ms. The two figures are preserved.)*
+- **It goes in the characterization of the entrance, never by output:** by entrance 66,3 ms about the corpus; paid for output, 320,9 ms. **÷4,8.**
+- **When group B is gone, point 4 returns `ok_parcial` with `4_alfa: false`. No default approval.** Without `min(alfa)`, **11 of the 53 gold standard outputs** they go on to `ok_parcial`; with him, full coverage and **0 false positives in six configurations**.
+- **The fidelity costs ×1.106 contract** (28.858 ms compared with 26,1 ms above 53 outputs). **The contract responds “did you give me what I asked for?”; fidelity, “how much does it look like there was?”. Meterlas in the same function is the error that would make the differentiation not 1 in FileX's biggest performance problem.**
+- **Formats that return "not evaluated" with their motive** (and not a `1.0` comfortable): AVIF/HEIF, TIFF compressed, GIF, PNG interlaced, PNG with `tRNS` colored and animated WebP. Covering WebP cost **a complete VP8L decoder, 437 lines**.
+- **Cost of writing, updated:** 3.035 total lines (1.542 added), without dependencies, **74 lines (4,8 %) are exceptions justified by data**, the same proportion as the 85 (6,7 %) of the original contract. **Between the 5 and the 7 % of a verifier is the list of cases in which the specification lies**, and it doesn't come down reading it.
 
-> **Actualización del 21/08 a las 09:40 — MEDIDO (`bench/verificador-ghostscript.md`).** El prototipo pasa a **3.859 líneas** (+824 netas, sin dependencias), con **0 falsos positivos en las seis configuraciones y 12/12 fallos atrapados**. Tres cosas que cambian el presupuesto de la implementación:
+> **Update of the 21/08 at 09:40 — MEASURED (`bench/verificador-ghostscript.md`).** The prototype goes to the **3.859 lines** (+824 net, without units), with **0 false positives in the six configurations and 12/12 bugs trapped**. Three things that change the implementation budget:
 >
-> - **`min(alfa)` cubre ya TIFF comprimido, GIF y PNG entrelazado Adam7**, con **36 de 36** coincidencias contra `magick`. **Las estimaciones se quedaron cortas ×2,9 y ×3,6** (438 líneas reales para TIFF+GIF+LZW frente a 120-180 estimadas; 144 para Adam7 frente a 40). **El 70 % de lo añadido (582 de 824 líneas) vuelve a ser «fabricar el acceso al dato»** — tercer informe seguido que mide lo mismo (53 %, 61 %, 70 %). **La lógica de la regla nunca es el coste.**
-> - **El atajo de «fila opaca» es la condición para que la cobertura merezca la pena, no una optimización.** Sin él, tres casos habrían quedado **más lentos que `magick`**. *Ampliar la cobertura de un verificador puede empeorarlo, y la única forma de saberlo es medir el peor caso.*
-> - **V2 (`-count_frames`) sube la suite de fidelidad +60,6 %** (28 858 → **46 332 ms** sobre las 53 salidas; **16 592 ms son solo V2**), porque decodifica el vídeo entero. **El grupo C pasa del 38,5 % al 61,9 % del coste de convertir.** → **V2 necesita su propio interruptor dentro del grupo C.** En una suite de regresión nocturna sí; en un «verifica esta conversión» sobre un vídeo de dos horas, no. La alternativa barata —creer `nb_frames`— es la que la regla prohíbe expresamente.
+> - **`min(alfa)` already covers compressed TIFF, GIF and interwoven PNG Adam7**, with **36 of 36** coincidences against `magick`. **The estimates were short ×2,9 and ×3,6** (438 real lines for TIFF+GIF+LZW compared with 120-180 estimated; 144 for Adam7 compared with 40). **The 70 % of the added (582 of 824 lines) is again "manufacturing access to the data»** — third report followed by the same (53 %, 61 %, 70 %). **The rule logic is never the cost.**
+> - **The shortcut of "shock line" is the condition for coverage to be worthwhile, not an optimization.** Without him, three cases would have been left **slower than `magick`**. *Expanding the coverage of a verifier can make it worse, and the only way to know is to measure the worst case.*
+> - **V2 (`-count_frames`) climb the suite of fidelity +60,6 %** (28 858 → **46 332 ms** on the 53 outputs; **16 592 ms are just V2**), because it decodes the entire video. **C group passes from 38,5 % to the 61,9 % of the cost of converting.** → **V2 needs your own switch within the C group.** In a night regression suite yes; in a "verify this conversion" on a two-hour video, no. The cheap alternative — to create `nb_frames`— is the rule expressly prohibiting.
 >
-> **Y un fallo preexistente corregido que afecta a un veredicto, no a la cosmética:** en PNG de paleta de 1/2/4 bits la coordenada del primer píxel transparente devolvía el índice del **byte**, no del **píxel**. Es la coordenada que **la regla I3** usa para leer un píxel de la salida: **I3 leía otro píxel.** No lo vio nadie porque la única entrada con alfa del corpus es de 8 bits, donde byte e índice coinciden.
+> **And a corrected pre-existing failure that affects a failure, not the cosmetics:** in PNG of palette 1/2/4 bits the coordinate of the first transparent pixel returned the index **byte**, of the **pixel**. It's the coord that's the one who's the one that's the **the rule I3** use to read a pixel of the output: **I3 read another pixel.** No one saw it because the only alpha-influence of the corpus is 8 bits, where byte and index match.
 
-> **Actualización del 21/08 a las 14:00 — MEDIDO (`bench/contrato-quinto-punto.md`).** El prototipo pasa a **4 185 líneas**, sin dependencias, con **0 falsos positivos en las cuatro configuraciones y 12/12 fallos atrapados**. Tres cosas para el presupuesto:
+> **Update of the 21/08 at 14:00 — MEASURED (`bench/contrato-quinto-punto.md`).** The prototype goes to the **4 185 lines**, without units, with **0 false positives in the four configurations and 12/12 bugs trapped**. Three things for the budget:
 >
-> - **V2 gana su interruptor (`--sin-v2`) y ahorra el 46,3 % de la suite de fidelidad** (70 693 → 37 947 ms) **sin cambiar ni un aviso**, subiendo los `ok_parcial` de 8 a 13 — *apagar una regla reduce cobertura, no aprueba*. **V2 encendida en la suite de regresión; apagada por defecto en un «verifica esta conversión» sobre un vídeo largo.** *(Las cifras absolutas de esta tanda **no** son comparables con las de V1 —46 332 ms allí, 70 693 aquí, sobre los mismos ficheros, con dos agentes más trabajando—; la conclusión relativa se refuerza en la misma dirección.)*
-> - **El contrato cambia de firma:** `verificar(...)` acepta **`censo=`**, `cobertura` pasa a **6 claves** con `5_escritura`, `verificar_fidelidad(...)` pasa de 13 a **15 reglas** (I9 y P9), y `pedido["params"]["ocr"]` **cambia el veredicto**. **Sin `censo`, toda verificación baja a `ok_parcial`.**
-> - **Y se corrigió un fallo del propio verificador que afectaba a una regla de severidad `fallo`:** `_gs_texto` leía por tubería y devolvía **vacío 6 de 430 veces** (0 de 430 leyendo por fichero temporal, **al mismo coste**), además de contar **107** caracteres en vez de 105 por la traducción de fin de línea. De esa sonda cuelgan **P2 (`fallo`), P5, P6 y P9**, y P2 compara `sha256`. **Es la observación que `verificador-ghostscript.md` §5.9 no consiguió reproducir en 20 intentos.** *La sonda no es la verdad, es otra medida con sus propios defectos — y esta vez el defecto era nuestro.*
+> - **V2 wins his switch (`--sin-v2`) and saves 46,3 % of the fidelity suite** (70 693 → 37 947 ms) **without changing a notice**, up the `ok_parcial` of 8 to 13 — *turning off a rule reduces coverage, does not approve*. **V2 on the regression suite; by default switched off in a "verify this conversion" on a long video.** *(The absolute figures of this batch **no** are comparable to those of V1 —46 332 ms there, 70 693 here, about the same files, with two more agents working—the relative conclusion is reinforced in the same direction.)*
+> - **The contract changes signature:** `verificar(...)` accepts **`censo=`**, `cobertura` becomes **6 keys** with `5_escritura`, `verificar_fidelidad(...)` changes from 13 to **15 rules** (I9 and P9), and `pedido["params"]["ocr"]` **change the verdict**. **Without `censo`, any verification down to `ok_parcial`.**
+> - **And a failure of the own verifier was corrected that affected a rule of severity `fallo`:** `_gs_texto` I read for pipe and returned **empty 6 of 430 times** (0 of 430 reading by temporary file, **at the same cost**), besides counting **107** characters instead of 105 by the end-of-line translation **P2 (`fallo`), P5, P6 and P9**, and P2 comparison `sha256`. **It's the observation that `verificador-ghostscript.md` §5.9 he didn't get to play 20 attempts.** *The probe is not the truth, it is another measure with its own defects — and this time the defect was ours.*
 
-> **Un hueco nuevo del contrato, y no se cierra con un quinto punto — MEDIDO (`bench/mcp-cabos-sueltos.md` §5.2 y §5.6).** Una entrada **envenenada en sitio** mientras el motor la lee produce una salida **internamente coherente** y **`returncode 0`**: los cuatro puntos la dan por buena. **La defensa es hacer el hash de la entrada en el staging (R8) y no volver a mirar el original.**
+> **A new opening of the contract, and it does not close with a fifth point — MEASURED (`bench/mcp-cabos-sueltos.md` §5.2 and §5.6).** One entrance **poisoned in place** while the engine reads it produces an output **in-house coherent** and **`returncode 0`**: the four points give it for good. **The defense is to make the hash of the entrance in the staging (R8) and never look at the original again.**
 
-### 4.3 Registro y sondeo de capacidades
+### 4.3 Recording and probing of capacities
 
-- Registro por reflexión con `can_register()` (de transmute).
-- **Sondear en ejecución, nunca deducir del binario.** `av1_nvenc` aparece en `ffmpeg -encoders` y falla con `No capable devices found`, porque Ampere tiene decodificador AV1 pero no codificador. Sondear una vez, cachear el resultado, y degradar solo a CPU.
+- Record for reflection with `can_register()` (of transmute).
+- **Sondear in execution, never deduct from binary.** `av1_nvenc` appears in `ffmpeg -encoders` and fails with `No capable devices found`, because Ampere has decoder AV1 but not coding. Smiling once, caching the result, and degrading only to CPU.
 
-### 4.4 Capa MCP
+### 4.4 MCP Capa
 
-> **Contradicción resuelta (21/08/2026).** Este apartado decía a la vez «catálogo generado desde el registro: **un motor nuevo aparece como herramienta**» y «**pocas herramientas**: `convert`, `inspect`, `list_targets`, `batch`». **Son incompatibles:** lo primero es exactamente el mecanismo que produce las **27 herramientas planas** de `video-audio-mcp`. **Resolución:** del registro se generan **los `enum` de los parámetros, no las herramientas.**
+> **Unresolved contract (21/08/2026).** This section also said «catalogue generated from the registry: **a new engine appears as a tool**» and «**few tools**: `convert`, `inspect`, `list_targets`, `batch`». **They're incompatible:** the first is exactly the mechanism that produces the **27 flat tools** of `video-audio-mcp`. **Resolution:** of the registry are generated **the `enum` of parameters, not the tools.**
 
-- **Del registro se generan los esquemas, no el número de herramientas.** Los `Literal`/`enum` de formatos de origen y destino, la lista de motores disponibles y la matriz de conversión salen del registro; **las cuatro herramientas se escriben a mano**. Un motor nuevo aparece como **un valor más en un `enum`**, no como una herramienta — lo que satisface el criterio de aceptación del hito 4 («añadir un motor no toca la capa MCP») sin inflar el catálogo. Ventaja de propina: con el `enum` en la firma, **el mensaje de error que enumera alternativas sobra** (`ffmpeg-mcp-lite` lo hace así).
-- **Devolver ruta + metadatos, nunca contenido**: `{ruta_salida, formato, bytes, duración_ms, motor_usado, camino_recorrido}`. «Contenido» incluye el binario **en cualquier codificación**, base64 dentro de un `TextContent` incluido — ver `analysis/00-mcp-patrones.md` regla 1.
-- **Cuatro herramientas**: `convert`, `inspect`, `list_targets`, `batch`. Anotadas con `readOnlyHint` / `destructiveHint` — **pero sabiendo lo que eso compra hoy, que es nada del lado del modelo:**
+- **The registration is generated by the schemes, not the number of tools.** The `Literal`/`enum` of source and destination formats, the list of available engines and the conversion matrix are released from the registration; **the four tools are written by hand**. A new engine appears as **a value more in a `enum`**, not as a tool — which satisfies the acceptance criterion of the milestone 4 («add an engine does not touch the MCP layer») without inflating the catalogue. Propin window: with the `enum` at the firm, **the error message that lists leftover alternatives** (`ffmpeg-mcp-lite` does it like that).
+- **Return route + metadata, never content**: `{ruta_salida, formato, bytes, duración_ms, motor_usado, camino_recorrido}`. «Contents» includes binary **in any encoding**, base64 inside a `TextContent` included — see `analysis/00-mcp-patrones.md` rule 1.
+- **Four tools**: `convert`, `inspect`, `list_targets`, `batch`. Annotated with `readOnlyHint` / `destructiveHint` — **but knowing what that buys today, it's nothing on the model side:**
 
-  > **MEDIDO (`bench/mcp-cabos-sueltos.md` §1.2), contra Claude Code 2.1.238:** de lo que declara el servidor, al modelo **solo le cruzan `description` e `inputSchema`**. **No cruzan** `annotations.readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`, ni `annotations.title`, ni el `title` de la herramienta, ni `_meta`, ni `outputSchema`, ni `icons`. Y **tampoco cambian el permiso**: una herramienta marcada `readOnlyHint=true` fue denegada igual con el modo de permisos por defecto.
+  > **MEASURED (`bench/mcp-cabos-sueltos.md` §1.2), against Claude Code 2.1.238:** of what the server declares, to the model **they just cross him `description` and `inputSchema`**. **They don't cross** `annotations.readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`, nor `annotations.title`, nor the `title` of the tool, `_meta`, nor `outputSchema`, nor `icons`. AND **neither do they change the permission**: a marked tool `readOnlyHint=true` was denied the default permission mode.
   >
-  > **La regla sigue valiendo** —es barata, es correcta según la especificación, y otros clientes pueden usarla— **pero no puede ser el sitio donde vive una advertencia de seguridad. Lo que el modelo lee es la `description`; lo que impide una operación prohibida es el núcleo (R10).**
+  > **The rule is still worth** —is cheap, is correct according to the specification, and other customers can use it— **but it can't be the place where a security warning lives `description`; which prevents a forbidden operation is the core (R10).**
 
-- **El presupuesto se fija en tokens de catálogo, no en número de herramientas — MEDIDO.** El coste por herramienta varía **×11** (79 tokens en `markitdown.convert_to_markdown`, **875** en `image-worker.resize_image`, que declara 25 parámetros descritos): depende de la **superficie de parámetros**, no del número. Las cuatro herramientas de FileX pueden costar 300 o 3.500 tokens según cómo se declaren. **Presupuesto: ≤1.200 tokens para las cuatro.** El techo del sector son 7.964 (`video-audio-mcp`, 27 herramientas), ~4 % de una ventana de 200 K gastados antes de hacer nada.
-- ~~**El catálogo se paga en CADA TURNO: ×2,0–2,6**~~ **— RE-ACOTADO el 22/08 (`bench/mcp-cabos-2.md` §4): ese multiplicador es del RÉGIMEN ANSIOSO, y el despliegue real de FileX no está en él.** Las 540 ejecuciones de `saturacion-herramientas.md` §3.6 corrieron con `--tools ""` y pocas herramientas. **En una sesión normal de Claude Code, donde el servidor de FileX convive con las ~15 herramientas internas, el catálogo llega DIFERIDO: solo los nombres.** Dos catálogos con los mismos 6 nombres y esquemas y ~3.300 tokens de diferencia en descripciones dieron **26.941 = 26.941 tokens** de entrada, y el modelo lo dice literalmente: *«solo veo los nombres de las herramientas deferred, no sus descripciones»*.
+- **The budget is set in catalog tokens, not in tool number — MEASURED.** The cost per tool varies **×11** (79 tokens en `markitdown.convert_to_markdown`, **875** in `image-worker.resize_image`, which states 25 parameters described): depends on the **surface of parameters**, not number. FileX’s four tools can cost 300 or 3.500 tokens as stated. **Budget: ≤1.200 tokens for four.** The roof of the sector are 7.964 (`video-audio-mcp`, 27 tools), ~4 % from a window 200 K spent before doing anything.
+- ~~**The catalogue is paid in TURN CADA: ×2,0–2,6**~~ **— RE-Outdoor 22/08 (`bench/mcp-cabos-2.md` §4): that multiplier is from the ANSIOSO SYSTEM, and the actual deployment of FileX is not in it.** The 540 executions `saturacion-herramientas.md` §3.6 ran with them `--tools ""` and few tools. **In a normal session of Claude Code, where the FileX server coexists with the ~15 internal tools, the catalogue comes DIFERIDO: only the names.** Two catalogues with the same 6 names and schemes and ~3.300 tokens difference in descriptions gave **26.941 = 26.941 tokens** and the model literally says it: *«I only see the names of the deferred tools, not their descriptions»*.
 
-  > **Tres matices para no sobre-corregir.** **(1) El coste no es cero:** los **nombres** se inyectan en cada turno y hay un `tools/list` por sesión; lo que sale del camino caliente es el **cuerpo**. **El ≤1.200 tokens sigue vivo, pero como higiene de NOMBRES, no como multiplicador por turno.** **(2) Es comportamiento de UNA versión** (2.1.238) **y depende del total de herramientas de la sesión**, no de las de FileX: con `--tools ""` y pocas vuelve el régimen ansioso, y con **40** el catálogo sale **truncado**. **El diseño no debe apostar todo a la diferición.** **(3) La otra cara no cambia:** un catálogo demasiado escueto produce **15–17 % de fallos silenciosos**. La diferición abarata el catálogo grande; **no** rehabilita recortar la cobertura de `convert`.
-- **NO gastes catálogo en `resources` ni en `prompts` — MEDIDO** (ídem §3). El cliente **sí** los enumera (`resources/list` y `prompts/list`, n=1 cada uno, justo después de `tools/list`), **pero el modelo no los ve**: preguntado, responde **«NINGUNO»**. Es el mismo patrón que las anotaciones. **El único canal que llega al modelo es la herramienta.** *(Esto actualiza la observación de `mcp-cabos-sueltos.md` §1.7 de «cero lecturas»: el cliente preguntaba; nadie le había pedido al modelo que los usara.)*
-- **Los roots se cachean por sesión y se invalidan con `notifications/roots/list_changed` — capacidad MEDIDA** (ídem §2). Claude Code 2.1.238 declara `roots.listChanged: true` en su `initialize`, es decir **se compromete a avisar**. Así FileX no llama a `roots/list` en cada operación. **Observar una emisión real sigue PENDIENTE** (en headless no hay forma de cambiar los roots a media sesión); si nunca llegara, la caché no se invalida hasta el fin de sesión, que es el comportamiento correcto por defecto.
-- **`inspect` es la excepción a R8 y a R18**, y con número: en proceso cuesta **0,21–0,59 ms** *(corregido el 22/08 por `bench/hito4-mcp.md` §6.4: ~~0,04–0,06 ms~~ medía «abrir + leer 64 KiB de cabecera», no un `inspect`, que además clasifica el formato y recorre las cajas de un ISOBMFF)* frente a los **1,7–166 ms** del staging que R8 le impondría, **de 2,0× a 284× la operación a cambio de cero seguridad**. No entrega la ruta a ningún motor externo y no escribe nada (ídem §5.3).
-- **Cada parámetro lleva su `description` en el esquema. Sin excepción — MEDIDO.** **0 de 193 parámetros** de los tres catálogos de referencia la lleva (§5.4): FastMCP deriva el esquema de las anotaciones de tipo y deja la semántica en la prosa del docstring. Es lo que produce casos como `add_b_roll`, con un `array of object` sin una sola clave declarada y una descripción que remite a «mensajes anteriores»: **entre esquema y descripción, la información para construir la llamada es cero.** Con `enum` generados desde el registro, FileX no se lo puede permitir.
-- **La cobertura declarada es un requisito de SEGURIDAD, no de comodidad — MEDIDO y contraintuitivo.** El fallo no es de exceso de herramientas, es de defecto: **cuando el catálogo no cubre lo que se pide, el modelo no se abstiene — llama a la más parecida y declara éxito con un dato falso.** Ocurrió en el **15–17 %** de las peticiones con el catálogo de 8 (`saturacion-herramientas.md` §3.5 y §7.2, regla 3). En consecuencia:
-  - **`list_targets` es el mecanismo de seguridad**, no una comodidad: es la única herramienta que puede decir, en tiempo de ejecución y sin inventar, qué conversiones existen. Debe ser la respuesta canónica a «¿puedo hacer X?».
-  - **`convert` falla explícitamente** ante una combinación no soportada, nombrando la alternativa. **El silencio es el modo de fallo peligroso, no el error.**
-  - **La descripción de `convert` declara sus límites**, no solo sus capacidades. Ninguno de los tres servidores de referencia describe lo que *no* hace.
-  - **Prueba de regresión recomendada:** un conjunto de peticiones **fuera** de la cobertura de FileX **cuyo criterio de acierto es la abstención**. Es la única que detecta este modo de fallo, y el arnés de `bench/salidas-saturacion/` la ejecuta tal cual.
-- **Lo que NO hay que presupuestar: una degradación de la elección por catálogo grande. No existe — MEDIDO.** Con 540 ejecuciones y dos modelos, 27 herramientas acertaron **100 %/98 %** (permisivo) frente al **85 %/77 %** de 8, con **0 %/2 %** de elecciones trampa frente al **15 %/17 %**. **El objetivo de cuatro herramientas se mantiene, pero su justificación es solo el coste.**
-- **Prueba automática contra la subsunción:** si el esquema de la herramienta A es un subconjunto estricto del de B con la misma semántica, A sobra. En `video-audio-mcp`, **13 de 27 herramientas son casos particulares de 2**.
-- **Caché idempotente por hash de contenido + parámetros.**
-- **Presupuesta la capa MCP como trabajo comparable a la CLI**, no como un envoltorio: en kordoc, `mcp.ts` (1 177 líneas) pesa casi lo mismo que `cli.ts` (1 205), y no por duplicar lógica sino por los esquemas descritos para el modelo, el saneado de rutas y la clasificación de errores.
+  > **Three nuances for not over-cut.** **(1) Cost is not zero:** the **names** injected in each turn and there is a `tools/list` by session; what comes out of the hot road is the **body**. **The ≤1.200 tokens is still alive, but as a NOMBRES hygiene, not as a multiplier per turn.** **(2) It's UNA version behavior** (2.1.238) **and depends on the total session tools**, not FileX: with `--tools ""` and few return the anxious regime, and with **40** the catalogue **truncated**. **The design should not bet everything on the differentiation.** **(3) The other face doesn't change:** a catalog too much spit produces **15–17 % of silent failures**. The difference abarates the large catalog; **no** rehabilitates cut the coverage `convert`.
+- **NO gassing catalog on `resources` nor in `prompts` — MEASURED** (same as above §3). The client **yes** the lists (`resources/list` and `prompts/list`, n=1 each, right after `tools/list`), **but the model doesn't see them**: asked, answer **«NONE»**. It's the same pattern as annotations. **The only channel that comes to the model is the tool.** *(This updates the observation of `mcp-cabos-sueltos.md` §1.7 of “cero reads”: the client asked; no one had asked the model to use them.)*
+- **The roots are screwed by session and are invalidated with `notifications/roots/list_changed` — capacity** (same as above §2). Claude Code 2.1.238 declares `roots.listChanged: true` in its `initialize`, that is **commits to inform**. So FileX doesn't call `roots/list` in each operation. **Observing a real emission is still PENDING** (in headless there is no way to change the roots at half a session); if it never arrived, the cache is not invalid until the end of the session, which is the correct default behavior.
+- **`inspect` is the exception to R8 and R18**, and with number: in process it costs **0,21–0,59 ms** *(FIXED on 22/08 by `bench/hito4-mcp.md` §6.4: ~~0,04–0,06 ms~~ med «Open + read 64 KiB header”, not a `inspect`, which also classifies the format and runs through the boxes of an ISOBMFF)* compared with the **1,7–166 ms** of staging R8 I'd put him in, **of 2,0× to 284× operation in exchange for zero security**. Do not deliver the route to any external motor and write anything (imdem §5.3).
+- **Each parameter carries its `description` in the scheme. No exception — MEASURED.** **0 of 193 parameters** of the three reference catalogues carries it (§5.4): FastMCP derives the outline of the type annotations and leaves semantics in the prose of docstring. It is what produces cases like `add_b_roll`, with a `array of object` without a single declared key and a description that refers to "previous items"»: **between schema and description, the information to build the call is zero.** With `enum` generated from the registry, FileX cannot afford.
+- **The stated coverage is a requirement of security, not comfort — MEASURED and counterintuitive.** The failure is not over-the-counter, it is defective: **when the catalogue does not cover what is requested, the model does not abstain — calls the most similar and declares success with a false data.** It happened at the **15–17 %** of requests with the catalogue of 8 (`saturacion-herramientas.md` §3.5 and §7.2, rule 3). Consequently:
+  - **`list_targets` is the security mechanism**, not a comfort: it is the only tool that you can say, in execution time and without inventing, what conversions exist. It must be the canonical answer to “Can I make X?».
+  - **`convert` explicitly fails** compared with an unsupported combination, naming the alternative. **Silence is the dangerous mode of failure, not the mistake.**
+  - **The description of the `convert` declares its limits**, not only their capabilities. None of the three reference servers describe what *no* does.
+  - **Recommended regression test:** a set of requests **outside** of FileX Coverage **whose criterion of correctness is abstention**. It's the only one that detects this fault mode, and the harness of `bench/salidas-saturacion/` the execution as.
+- **What is NOT to be budgeted: a degradation of choice by large catalog. There is no — MEASURE.** With 540 executions and two models, 27 tools have been successful **100 %/98 %** (permissive) versus **85 %/77 %** of 8, with **0 %/2 %** against the **15 %/17 %**. **The goal of four tools is maintained, but its justification is only the cost.**
+- **Automatic test against subsumption:** if the A tool scheme is a strict B subset with the same semantics, A over. In `video-audio-mcp`, **13 of 27 tools are particular cases of 2**.
+- **Idempotent cache by hash content + parameters.**
+- **Apposed the MCP layer as work comparable to CLI**, not like a wrapper: in kordoc, `mcp.ts` (1 177 lines) weighs almost the same as `cli.ts` (1 205), and not by double logic but by the schemes described for the model, the healing of routes and the classification of errors.
 
 ### 4.5 Sidecar de IA
 
 ```
-filex (CLI / MCP / watcher / API)      <- Python, proceso único y persistente
+filex (CLI / MCP / watcher / API)      <- one persistent Python process
   |
-  +-- registro + grafo de conversión   <- el núcleo propio
+  +-- registry and conversion graph    <- FileX core
   |
-  +-- motores externos                 <- subproceso sin shell: ffmpeg, magick, soffice...
+  +-- external engines                 <- shell-free subprocesses (ffmpeg, magick, soffice)
   |
-  +-- sidecar IA                       <- proceso Python aparte, modelos en VRAM
-        docling + RapidOCR(torch) / faster-whisper
+  +-- AI sidecar                       <- separate Python process with models in VRAM
+        docling + RapidOCR (torch) / faster-whisper
 ```
 
-- **Registro LRU de modelos acotado por bytes de VRAM + TTL de inactividad.** Es lo que SnapOtter no tiene y FileX no puede no tener.
-- **Presupuesto real: ~8,7 GB.** Picos de inferencia medidos: whisper `large-v3` 4 525 MiB, `distil-large-v3` 1 847, docling 910, RapidOCR-GPU +1 344, NVENC 4K 743. Perfil completo conviviendo: **7 702 MiB de pico, 4 586 libres**. **No caben dos `large-v3`.**
+- **LRU registration of models bytes of VRAM + TTL inactivity.** It's what SnapOtter doesn't have and FileX can't have.
+- **Actual budget: ~8,7 GB.** Methed inference picos: whisper `large-v3` 4 525 MiB, `distil-large-v3` 1 847, docling 910, RapidOCR-GPU +1 344, NVENC 4K 743. Complete profile living: **7 702 MiB of peak, 4 586 free**. **There's no two of them `large-v3`.**
 
-#### El presupuesto de VRAM se fija por motor **Y por resolución** — MEDIDO (`bench/ocr-ppp-nativos.md` §7.2)
+#### VRAM budget is set by motor **And by resolution** — MEASURED (`bench/ocr-ppp-nativos.md` §7.2)
 
-| Motor | pico con la imagen extraída / a ppp nativos | **pico a 300 ppp** | crecimiento por sobremuestrear |
+| Engine | beak with the image extracted / to dpi native | **peak 300 dpi** | growth by oversampling |
 |---|---:|---:|---:|
 | **RapidOCR** (ONNX) | 3 424 MiB | 3 424 MiB | **+0 MiB** |
 | **PaddleOCR** | 3 762 MiB | 7 442 MiB | +3 680 MiB |
 | **EasyOCR** | 5 026 MiB | **11 877 MiB** | **+6 851 MiB** |
-| **Docling + RapidOCR torch** | — | 2 820 MiB | (coste propio +1 985 MiB) |
+| **Docling + RapidOCR torch** | — | 2 820 MiB | (cost +1 985 MiB) |
 
-- **EasyOCR llega a 11 877 de los 12 288 MiB de la tarjeta —a 411 MiB de agotarla— con imágenes a solo 300 ppp**, y con un documento de **una sola página**. El «EasyOCR = +2 079 MiB» de la fase 2 (medido a 200 ppp) **subestima el peor caso casi 5×**.
-- **Un presupuesto expresado solo como «motor = N MiB» es falso.** La entrada del registro LRU tiene que llevar **(motor, resolución de entrada)**, o la resolución se come el presupuesto.
-- **RapidOCR es el único insensible a los ppp en VRAM** (+0 MiB entre la imagen extraída y 300 ppp): su ruta ONNX trocea la página. Es el motor de elección cuando el presupuesto está apretado.
-- *(Nota de comparabilidad del propio informe: la línea base del escritorio cambió durante la sesión —2 067 MiB en la tanda de la matriz, 835 MiB en la de docling—, así que la columna comparable entre motores es el **coste propio**, y el pico absoluto es lo que importa para el presupuesto de la tarjeta en ese momento.)*
+- **EasyOCR arrives 11 877 of the 12 288 MiB of the card —a 411 MiB to exhaust her—with images only 300 dpi**, and with a document **one page**. The EasyOCR = +2 079 MiB” of the phase 2 (measured to 200 dpi) **underestimates the worst case almost 5×**.
+- **A budget expressed only as "motor = N MiB" is false.** The entry of the LRU registry has to be carried **(engine, inlet resolution)**, or the resolution is eaten by the budget.
+- **RapidOCR is the only insensitive dpi in VRAM** (+0 MiB between the image extracted and 300 dpi): its ONNX route stumbles the page. It is the choice engine when the budget is tightened.
+- *(Comparibility note of the report itself: the desktop base line changed during the session —2 067 MiB in the matrix batch, 835 MiB on docling—so the comparable column between engines is the **cost**, and the absolute peak is what matters to the card budget at that time.)*
 
-#### La resolución de entrada del OCR se calcula, no se hereda — MEDIDO (`bench/ocr-ppp-nativos.md` §9)
+#### The OCR entry resolution is calculated, not inherited — MEASURED (`bench/ocr-ppp-nativos.md` §9)
 
 ```
-# --- REGLA VIGENTE desde el 21/08 a las 14:00 ---
-# La eleccion de ppp es DEL ADAPTADOR DEL MOTOR, no del orquestador.
+# --- VIGENT REGULATIONS FROM 21/08 at 14:00 ---
+# The dpi election is the MOTOR ADAPTADOR, not the orchestrator.
 #
-# Lo que calcula el ORQUESTADOR y le pasa al adaptador:
+# What the ORQUESTTOR calculates and passes to the adapter:
 ppp_nativos = ancho_imagen_px / (ancho_pagina_pt / 72)      # o None si no hay imagen
 #
-# Lo que decide el ADAPTADOR, con su k MEDIDO:
+# What the ADAPTADOR decides, with his k MEDIDO:
 ppp_ocr = min(max(ppp_nativos, 100), ppp_nativos * 1.25) * k_motor
 #
-#   k medido sobre escaneado_d4 (bench/ppp-y-normalizacion.md §2.7):
-#     PaddleOCR v6 medium ............ k = 1,25
+#   k measured over escaneado_d4 (bench/ppp-y-normalizacion.md §2.7):
+#     PaddleOCR v6 medium = 1,25
 #     RapidOCR v6 small + R6 ......... k = 1,00
-#     Docling+RapidOCR torch + R6 .... k = 1,00   (el 0,88 medido esta dentro del ruido)
-#     EasyOCR ........................ k = 1,00   (curva plana: 58,4-63,3 en 17 puntos)
-#     Tesseract ...................... k = 1,50   [P2, n=1, PENDIENTE de barrer]
+#     Docling+RapidOCR torch + R6 .... k = 1,00   (the 0,88 measured in the noise)
+#     EasyOCR = 1,00   (flat curve: 58,4-63,3 in 17 points)
+#     Tesseract = 1,50   [P2, n=1, PENDIENTE de barrer]
 #
-#   Suelo: subir hacia 100 ppp, NUNCA mas de x1,25 sobre el nativo.
-#   Techo de CALIDAD: no existe uno global. El de cada motor esta en su k.
-#   Techo de COSTE: el tope interno del motor, no 200 ppp:
-#       RapidOCR : Global.max_side_len = 2000 px de lado largo (config.yaml:10)
-#       PaddleOCR: no recorta (limit_side_len=64, limit_type=min)
-#     Rasterizar por encima del tope del motor es coste puro, efecto cero.
+#   Soil: upward 100 dpi, NEVER more than x1,25 about the native.
+#   Quality fabric: there is no one global. The one of each engine is in its k.
+#   COSTE roof: the inner top of the engine, no 200 dpi:
+#       RapidOCR : Global.max_side_len = 2000 px long side (config.yaml:10)
+#       PaddleOCR: Don't cut (limit_side_len=64, limit_type=min)
+#     Rasterization above the engine top is pure cost, zero effect.
 ```
 
-> ### **NO HAY UNA REGLA GLOBAL DE ppp: hay una POR MOTOR** — y esto refuta las dos versiones anteriores · MEDIDO (`bench/ppp-y-normalizacion.md` §2, 21/08 14:00)
+> ### **There's no GLOBAL dpi REGULAR: there's a ENGINE** — and this relies on the two previous versions · MEASURED (`bench/ppp-y-normalizacion.md` §2, 21/08 14:00)
 >
-> **Barrido de 17 puntos de ppp sobre `escaneado_d4` con siete configuraciones de motor, más `d3`, `d4c`, `d4f` y `patologico_escaneado`. Mediana de n=9, GPU, dispositivo fijado. Las tres unidades candidatas caen:**
+> **Barrido de 17 dpi points over `escaneado_d4` with seven engine configurations, plus `d3`, `d4c`, `d4f` and `patologico_escaneado`. Medium of n=9, GPU, set device:**
 >
-> | candidata | qué predeciría | qué se mide | veredicto |
+> | candidate | what would predict | what is measured | verdict |
 > |---|---|---|---|
-> | **ppp absolutos** (techo 200) | todos se rompen al pasar de 200 | `d3` se rompe a **160**; `d4c`, `d4f` y `patológico` **no se rompen a 400** | **REFUTADA** |
-> | **factor sobre el nativo** (×1,4) | todos se rompen al mismo factor | PaddleOCR se rompe en `d4` a ×1,4, en `d3` a ×1,6 y **nunca** en `d4c` ni `d4f` | **REFUTADA** |
-> | **anchura en píxeles** | todos se rompen a la misma anchura | `d3` se rompe a **1 035 px**; `d4c` **no** se rompe a **2 070 px** | **REFUTADA** |
+> | **absolute dpi** (ceiling 200) | they all break up as they pass 200 | `d3` it breaks **160**; `d4c`, `d4f` and `patológico` **they don't break up 400** | **REFUTED** |
+> | **factor on native** (×1,4) | all break the same factor | PaddleOCR breaks in `d4` to ×1,4, in `d3` to ×1,6 and **never** in `d4c` nor `d4f` | **REFUTED** |
+> | **width in pixels** | all break in the same width | `d3` it breaks **1 035 px**; `d4c` **no** it breaks **2 070 px** | **REFUTED** |
 >
-> **El experimento decisivo, 24 celdas:** el **mismo JPEG** de `escaneado_d4` reempaquetado en tres páginas de 100, 200 y 400 ppp nativos da, **a los mismos 200 ppp**, CER de **19,13 / 19,63 / 36,24 %** con PaddleOCR; **a los mismos píxeles, las tres filas coinciden A LA CENTÉSIMA** en las 24 celdas, doce parejas exactas. **17,1 puntos de diferencia al mismo ppp, con el mismo documento dentro.**
+> **The decisive experiment, 24 cells:** the **JPEG** of `escaneado_d4` repackaged in three pages 100, 200 and 400 native dpi da, **to the same 200 dpi**, CER **19,13 / 19,63 / 36,24 %** with PaddleOCR; **the same pixels, the three rows match the CENTÉSIMA** in the 24 cells, twelve exact couples. **17,1 points of difference to the same dpi, with the same document inside.**
 >
-> > **Los ppp no son una propiedad del documento que el OCR pueda usar: son una división entre los píxeles que hay y el tamaño que el PDF dice que tiene la página. Una regla escrita en ppp está escrita en la unidad equivocada.**
+> > **The ppps are not a document property that the OCR can use: they are a division between the pixels that are there and the size that the PDF says has the page. A rule written in dpi is written in the wrong drive.**
 >
-> **Siete configuraciones sobre el mismo documento, con óptimos entre ×0,50 y ×1,80:** ×0,88 Docling+RapidOCR+R6 · ×1,00 RapidOCR v6+R6 · ×1,25 PaddleOCR (13,09 % frente a 19,30 a nativos) · ×1,60 Docling sin corregir · ×1,80 EasyOCR. **Y no es solo dónde está el óptimo, es dónde está el precipicio:** sobre `escaneado_d3`, **a ×1,4 PaddleOCR sigue bien (3,80 %) y RapidOCR+R6 se cae (2,53 → 46,84 %)**. **Un orquestador que elija los ppp sin saber qué motor los va a consumir está tirando una moneda de 43 puntos.**
+> **Seven configurations on the same document, with optimal ×0,50 and ×1,80:** ×0,88 Docling+RapidOCR+R6 · ×1,00 RapidOCR v6+R6 · ×1,25 PaddleOCR (13,09 % compared with 19,30 a native) · ×1,60 Docling without correcting · ×1,80 EasyOCR. **And it's not just where the optimal is, it's where the precipice is:** on `escaneado_d3`, **to ×1,4 PaddleOCR is still fine (3,80 %) and RapidOCR+R6 she falls (2,53 → 46,84 %)**. **An orchestrator who chooses the dpi without knowing what engine they're going to consume is throwing a coin 43 points.**
 >
-> **El mecanismo, sondeado en ejecución:** cada motor lleva su reescalado cableado con constantes propias. **`Global.max_side_len: 2000` (`rapidocr/config.yaml:10`) hace que sobre `d4`, de 233 ppp en adelante, RapidOCR reciba el array LITERALMENTE IDÉNTICO** (1 504×1 984 px) — su tolerancia a los ppp altos **no es tolerancia, es que no los ve**; **PaddleOCR no recorta** y ve los 2 588 px. **La función que lleva de «ppp de rasterizado» a «píxeles que ve la red» es distinta en cada motor.**
+> **The mechanism, probed in execution:** each engine carries its wiring re-scaling with its own constants. **`Global.max_side_len: 2000` (`rapidocr/config.yaml:10`) it makes it about `d4`, of 233 dpi onwards, RapidOCR receives the Identifiable LITERALMENT** (1 504×1 984 px) — their tolerance to high dpi **it's not tolerance, it's just that you don't see them**; **PaddleOCR does not cut** and see them 2 588 px. **The function of “dpi rasterization” to “pixels that see the network” is different in each motor.**
 >
-> > **Y cómo se descubrió es la regla de la casa otra vez:** leyendo el código de PaddleX se deduce **lo contrario** (`_TEXT_DET_MAX_LIMIT_MODELS` lista los ocho detectores con `limit_type='max'`, 960 px) y **es falso para la ruta que usa `paddleocr` 3.7.0**. **Sondear capacidades en ejecución, no deducirlas.**
+> > **And how it was discovered is the rule of the house again:** reading the code of PaddleX deducts **the opposite** (`_TEXT_DET_MAX_LIMIT_MODELS` list the eight detectors with `limit_type='max'`, 960 px) and **is fake for the route you use `paddleocr` 3.7.0**. **Sounding capacities in execution, not deducting them.**
 >
-> #### La consecuencia de arquitectura, y es lo que hay que cambiar en el código
+> #### The consequence of architecture, and that is what needs to be changed in the code
 >
-> > **La elección de ppp pertenece al ADAPTADOR DE CADA MOTOR, no al orquestador.** No es una constante del dominio: es **un parámetro del motor, del mismo rango que `Det.mean` o `OcrOptions.scale`**. Si se queda aquí, **cada motor nuevo hereda en silencio los ppp que le convenían a otro** — que es literalmente lo que le pasa hoy a Tesseract, al que la regla vieja le asigna 100 ppp sobre `escaneado_d2` y **le cuesta 32,10 puntos** (`bench/invocacion-aristas.md` §9).
+> > **The choice of dpi belongs to the ENGINE CAD ADAPTER, not the orchestrator.** It is not a constant of the domain: it is **a parameter of the engine, of the same range `Det.mean` or `OcrOptions.scale`**. If he stays here, **every new engine inherited in silence the ppps that convinced another** — that is literally what happens to Tesseract today, to which the old rule assigns 100 dpi over `escaneado_d2` and **it's hard 32,10 points** (`bench/invocacion-aristas.md` §9).
 >
-> **Con `k = 1,00` por defecto la regla sigue siendo segura:** en las siete configuraciones **el nativo nunca es el peor punto del barrido**, y en cinco de siete está a menos de 1,7 puntos del óptimo. **Lo que el `k` compra es el resto.**
+> **With `k = 1,00` by default the rule remains safe:** in the seven configurations **native is never the worst point of sweeping**, and in five of seven it's less than 1,7 optimal points. **What the `k` purchase is the rest.**
 >
-> #### Lo que SÍ queda como regla global — y es de presupuesto, no de precisión
+> #### What IS remains as a global rule — and is budget, not precision
 >
-> **Barrer hasta 400 ppp llevó a PaddleOCR a 11 942 y a EasyOCR a 12 037 de 12 288 MiB, con UNA página y SIN DAR ERROR** (a 346 y 251 MiB de agotar la tarjeta). **Hay que poner algún límite: el límite existe por presupuesto de VRAM aunque no exista por calidad.** Y **«EasyOCR es el caro» es cierto a ppp nativos y falso en cuanto se sobremuestrea**: PaddleOCR llega al mismo sitio. **RapidOCR corregido cuesta un tercio (+3 448 MiB) y es el único con un techo de VRAM acotado por el propio motor. El coste de no aplicar la regla son 10 GB.**
+> **Sweep up 400 dpi took PaddleOCR to 11 942 and EasyOCR to 12 037 of 12 288 MiB, with a page and no DAR ERROR** (to 346 and 251 MiB to exhaust the card). **There is a limit to the limit: the limit exists by budget of VRAM even if it does not exist by quality.** AND **«EasyOCR is the expensive one» is true to native and false dpi as soon as it is oversampled**: PaddleOCR arrives at the same place. **Corrected RapidOCR costs a third (+3 448 MiB) and is the only one with a VRAM roof attached by the engine itself. The cost of not applying the rule is 10 GB.**
 >
-> #### Tres precisiones que van con esto
+> #### Three precisions that go with this
 >
-> - **El «acantilado» no es de la resolución: es del margen que le queda al motor.** Sobre `patologico_escaneado`, PaddleOCR y RapidOCR+R6 dan **0,00 % en los siete puntos de 100 a 400 ppp**: catorce celdas a cero. **El techo de ppp solo existe en los documentos que ya están cerca de fallar.**
-> - **Todo el efecto vive en la letra pequeña.** En `d4`, el bloque de 11 pt se queda entre 0,64 y 2,24 % en los diecisiete puntos; **el de 7 pt es el que se pierde**. **Un documento sin letra pequeña no tiene techo de ppp que medir.**
-> - **Medir el techo con un motor mal configurado da «no hay techo»:** RapidOCR sin corregir es plano en los 17 puntos con 8 cajas siempre, **porque su detector nunca encuentra el bloque pequeño y no hay nada que la resolución pueda estropear**.
+> - **The “acantilate” is not of the resolution: it is of the left margin to the engine.** On `patologico_escaneado`, PaddleOCR and RapidOCR+R6 give **0,00 % in the seven points 100 to 400 dpi**: 14 cells to zero. **The dpi roof only exists in documents that are already near to fail.**
+> - **The whole effect lives in the small letter.** In `d4`, the block 11 st lt stays between 0,64 and 2,24 % in the seventeen points; **of the 7 pt is the one who loses**. **A small-letter document has no dpi roof to measure.**
+> - **Measuring the ceiling with a misconfigured engine gives “no roof»:** RapidOCR without correcting is flat in the 17 points with 8 boxes always, **because your detector never finds the small block and there's nothing the resolution can spoil**.
 
-> ### *(Histórico, conservado: el techo pasó de RELATIVO a ABSOLUTO el 21/08 a las 10:00 — y a las 14:00 quedó refutado también)* · `bench/corpus-d4.md` §8
+> ### *(Historical, preserved: the ceiling passed from CONCERNING TO ABSOLUTO 21/08 at 10:00 — and the 14:00 was also disproved)* · `bench/corpus-d4.md` §8
 >
-> La revisión de las 03:30 escribió aquí `clamp(nativos, 100, nativos × 1,4)`. **Sobre `escaneado_d4` (200 ppp nativos) ese techo empeora al mejor motor:**
+> The revision of the 03:30 wrote here `clamp(nativos, 100, nativos × 1,4)`. **On `escaneado_d4` (200 native dpi) that roof worsens the best engine:**
 >
-> | motor | `d4` a 200 ppp (nativo) | `d4` a **280 ppp (= ×1,4)** | efecto |
+> | engine | `d4` to 200 dpi (native) | `d4` to **280 dpi (= ×1,4)** | effect |
 > |---|---:|---:|---|
-> | PaddleOCR PP-OCRv6 medium | **19,30 %** | **36,24 %** | **+16,9 puntos, PEOR** |
-> | RapidOCR PP-OCRv6 small corregido | **18,62 %** | 28,86 % | +10,2, peor |
-> | RapidOCR PP-OCRv5 mobile (defecto) | 41,78 % | 41,95 % | +0,2, indiferente |
+> | PaddleOCR PP-OCRv6 medium | **19,30 %** | **36,24 %** | **+16,9 points, PEOR** |
+> | RapidOCR PP-OCRv6 small corrected | **18,62 %** | 28,86 % | +10,2, worse |
+> | RapidOCR PP-OCRv5 mobile (defecto) | 41,78 % | 41,95 % | +0,2, indifferent |
 >
-> **La meseta de ×1,4 se midió sobre d3, un documento de 100 ppp nativos, y era en parte un artefacto de que todo el corpus viejo fuera de 100–200 ppp.** Lo que decide no es el factor sobre el nativo sino **el tamaño en píxeles que llega al detector**: `d3` a ×1,4 son 907 px de ancho, `d4` a ×1,4 son **1 812**. Son regímenes distintos.
+> **The plateau ×1,4 was measured on d3, a document 100 native dpi, and was partly an artifact that all the old corpus were out of 100–200 dpi.** What you decide is not the factor on the native but **the size in pixels that arrives at the detector**: `d3` to ×1,4 are 907 px wide, `d4` to ×1,4 are **1 812**. Different regimes.
 >
-> **`clamp(nativos, 100, 200)` no viola ninguna medida existente y `×1,4` sí:** d2/d3 (100 nativos) toleran hasta 140; `d4` (200) se degrada ya a 280; el patológico (200) siempre fue el mejor caso. **El suelo de 100 se mantiene: sigue siendo lo medido.**
+> **`clamp(nativos, 100, 200)` does not violate any existing measures and `×1,4` yes:** d2/d3 (100 natives) tolerate up to 140; `d4` (200) already degraded 280; the pathological (200) was always the best case. **The floor 100 remains: it remains the measure.**
 >
-> ~~**PENDIENTE explícito: no se ha barrido la curva de ppp sobre `d4`.**~~ **BARRIDA a las 14:00 — y el techo absoluto queda refutado por dos vías, las dos MEDIDAS:**
+> ~~**Explicit PENDING: the dpi curve has not been swept over `d4`.**~~ **BARRIDA TO THE 14:00 — and the absolute ceiling is refuted by two paths, the two MEASURED:**
 >
-> - **Su techo solo actúa BAJANDO** (con `nativos ≤ 200` no hace nada), **y bajar cuesta 12,08 puntos**: `d4` de 200 a 100 ppp sube RapidOCR+R6 de 18,62 % a 30,70 %. **En la práctica es una regla para degradar los originales buenos.**
-> - **La evidencia que lo motivó es un caso que la regla anterior nunca produce:** `clamp(200, 100, 200×1,4) = clamp(200, 100, 280) = **200**`. La cifra de 36,24 % a 280 ppp es correcta y está reproducida, **pero no es evidencia contra el techo relativo. El techo absoluto se escribió para arreglar un problema que la regla anterior no podía causar** — es un autoerror del proyecto, y queda escrito como tal.
+> - **His roof only acts BAJANDO** (with `nativos ≤ 200` he's not doing anything), **and get downhill 12,08 points**: `d4` of 200 to 100 dpi increases RapidOCR+R6 of 18,62 % to 30,70 %. **In practice it is a rule to degrade the original good.**
+> - **The evidence that motivated him is a case that the previous rule never produces:** `clamp(200, 100, 200×1,4) = clamp(200, 100, 280) = **200**`. Number of 36,24 % to 280 dpi is correct and is reproduced, **but it is not evidence against the relative ceiling. The absolute ceiling was written to fix a problem that the previous rule could not cause** — is a self-error of the project, and it is written as such.
 >
-> **El suelo sí sobrevive, con la subida máxima recortada de ×1,4 a ×1,25:** ×1,25 es seguro en **6 de las 8** parejas (documento, motor) medidas y ×1,4 solo en **4**. *(Un original de 80 ppp llevado a 100 es ×1,25: justo dentro. Uno de 72 es ×1,39: justo fuera.)*
+> **The floor survives, with the maximum cut-off rise ×1,4 to ×1,25:** ×1,25 it's safe in **6 of the 8** couples (document, motor) measures and ×1,4 alone **4**. *(An original 80 dpi taken to 100 is ×1,25: right inside 72 is ×1,39: just outside.)*
 
-- **El acantilado del ×1,4/×1,6 sigue siendo real, pero es de PaddleOCR, no de la resolución.** PaddleOCR se mantiene ≤5,1 % en `escaneado_d3` **de 75 a 140 ppp** y a **160 ppp cae a 75,9 %**, su suelo de fallo, sin recuperación hasta 300 ppp. **Confirmado desde un quinto motor** (`bench/verificador-ghostscript.md` §5.3, 60 celdas): con el OCR de Ghostscript, **en d3 sobremuestrear es monótonamente catastrófico** (105,1 % a 75 ppp → **834,2 %** a 300, con `spa`) — **no hay acantilado, hay una rampa** — mientras que **en d1 y d2 la curva es plana en 0,0 % de 100 a 300 ppp**.
-- **Suelo 100 ppp, y ese sí es de todos:** a 75 ppp **RapidOCR se rompe en d2** (0,0 % → 44,3 %), **EasyOCR se degrada en d1** (0,0 % → 12,7 %) y el OCR de Ghostscript pasa de 0,0 % a 3,8 % en d2. **Submuestrear hace daño antes de que sobremuestrear lo haga.** No es «cuanto menos, mejor»: es un óptimo con meseta.
-- **`OcrOptions.scale` de docling vale 3,0 por defecto → 216 ppp FIJOS** para cualquier documento, sea cual sea su resolución nativa. **Hay que fijarlo siempre, explícitamente:** `scale = ppp_objetivo / 72`. Sobre d3 la sonda confirma que llegan **1398×1836 px** al motor, ×2,16 del original. En este corpus resulta benigno para Docling+RapidOCR torch, **pero con PaddleOCR el equivalente sería catastrófico**, y es una constante que nadie eligió para estos documentos.
-  > **Matiz MEDIDO el 21/08 a las 14:00** (`ppp-y-normalizacion.md` §2.1b): **su defecto no era el problema que parecía.** Sobre los cinco escaneados con docling **sin** corregir, `scale=3,0` es **indiferente en cuatro** y **MEJOR en `d3`: 58,23 % frente al 75,95 % de rasterizar a ppp nativos, −17,72 puntos.** **Fijarlo sigue siendo obligatorio —un parámetro que nadie eligió no es una defensa—, pero «fijarlo A LOS ppp NATIVOS» era la parte equivocada de la recomendación.** Es el mismo fenómeno de arriba: para ese motor, `k > 1`.
-- **Si la página es una sola imagen a página completa, extraerla sin rasterizar** (`pypdfium2`: `page.get_objects(filter=FPDF_PAGEOBJ_IMAGE)` + `obj.get_bitmap(render=False)`; **no hace falta poppler ni `pdfimages`**). Da **el mismo CER en las 16 celdas** que rasterizar a ppp nativos, es más barato (221 ms frente a 465 ms en el patológico) y **no depende de que la cabecera diga la verdad**.
-- ~~**Selección de motor por caso, no global (R3):** caso normal → Docling + RapidOCR `backend="torch"`; **degradación severa → PaddleOCR**; VRAM apretada → RapidOCR ONNX; EasyOCR, nunca.~~ **REVISADA el 21/08: la regla de conmutación pierde su motivo — ver abajo.** Lo que sobrevive intacto es **EasyOCR, nunca** (43,0 % en d2 a todas las resoluciones, 61,41 % en d4, pico de 11 877 MiB).
+- **The cliff of the ×1,4/×1,6 it's still real, but it's PaddleOCR, not resolution.** PaddleOCR is still ≤5,1 % in `escaneado_d3` **of 75 to 140 dpi** and **160 dpi falls 75,9 %**, your fault floor, no recovery until 300 dpi. **Confirmed from a fifth motor** (`bench/verificador-ghostscript.md` §5.3, 60 cells): with the Ghostscript OCR, **in d3 overshow is monotonously catastrophic** (105,1 % to 75 dpi → **834,2 %** to 300, with `spa`) — **there's no cliff, there's a ramp** — while **in d1 and d2 the curve is flat in 0,0 % of 100 to 300 dpi**.
+- **Floor 100 dpi, and that is all:** to 75 dpi **RapidOCR breaks in d2** (0,0 % → 44,3 %), **EasyOCR is degraded in d1** (0,0 % → 12,7 %) and Ghostscript's OCR goes from 0,0 % to 3,8 % d2. **Subsampling hurts before it oversamples it.** It is not “the least, the better”: it is an optimal with a plateau.
+- **`OcrOptions.scale` ###### #### # #### 3,0 by default → 216 dpi FIJOS** for any document, whatever its native resolution. **We must always fix it, explicitly:** `scale = ppp_objetivo / 72`. About d3 the probe confirms that they arrive **1398×1836 px** to the motor, ×2,16 in this corpus is benign for Docling+RapidOCR torch, **but with PaddleOCR the equivalent would be catastrophic**, and it's a constant that no one chose for these documents.
+  > **Matiz MEASURED 21/08 at 14:00** (`ppp-y-normalizacion.md` §2.1b): **his defect was not the problem that seemed.** About the five scans with docling **without** correct, `scale=3,0` is **indifferent to four** and **I'm better off `d3`: 58,23 % compared with the 75,95 % to rasterize native dpi, −17,72 points.** **Fixing it remains mandatory — a parameter no one chose is not a defense — but "fixing it to NATIVE Ppps" was the wrong part of the recommendation.** It's the same phenomenon above: for that engine, `k > 1`.
+- **If the page is a single full-page image, remove it without rasterizing** (`pypdfium2`: `page.get_objects(filter=FPDF_PAGEOBJ_IMAGE)` + `obj.get_bitmap(render=False)`; **no need for poppler or `pdfimages`**). Gives **the same CER in the 16 cells** that rasterizes to native dpi, is cheaper (221 ms compared with 465 ms on the pathological) and **it's not up to the head of the header to tell the truth**.
+- ~~**Motor selection per case, not global (R3):** normal case → Docling + RapidOCR `backend="torch"`; **severe degradation → PaddleOCR**; Squeezed VRAM → RapidOCR ONNX; EasyOCR, never.~~ **REVISADA 21/08: the switching rule loses its motive — see below.** What survives intact is **EasyOCR, never** (43,0 % in d2 to all resolutions, 61,41 % in d4, peak 11 877 MiB).
 
-#### Fijar la normalización del detector de RapidOCR — **la corrección más barata del proyecto** · MEDIDO (`bench/corpus-d4.md` §7, §10)
+#### Fix the standardization of the RapidOCR detector — **the cheapest correction of the project** · MEASURED (`bench/corpus-d4.md` §7, §10)
 
-**RapidOCR 3.9.2 normaliza el PP-OCRv6 con `mean=std=0,5` cuando el `inference.yml` que Baidu distribuye JUNTO AL MODELO declara las estadísticas de ImageNet.** Eso —y no el tamaño del modelo, ni el idioma del reconocedor, ni el del detector— era la causa de que el mismo checkpoint diera **3,80 % en PaddleOCR y 75,95 % en RapidOCR** sobre `escaneado_d3`.
+**RapidOCR 3.9.2 normalizes PP-OCRv6 with `mean=std=0,5` when the `inference.yml` that Baidu distributes JUNTO AL MODELO declares statistics of ImageNet.** That—and not the size of the model, the language of the recognizer, or the detector—was the cause of the same checkpoint **3,80 % in PaddleOCR and 75,95 % in RapidOCR** on `escaneado_d3`.
 
 ```python
-# Aplica a RapidOCR ONNX y a Docling+RapidOCR con la familia PP-OCRv6
+# Applies to RapidOCR ONNX and Docling+RapidOCR with the PP-OCRv6 family
 params = {
     "Det.mean": [0.485, 0.456, 0.406],   # ImageNet: lo que declara el
     "Det.std":  [0.229, 0.224, 0.225],   # inference.yml del propio modelo
@@ -654,34 +656,34 @@ params = {
 }
 ```
 
-- **A/B causal, mismo checkpoint:** la **normalización sola** vale **64,6 puntos** de CER en d3 (75,95 → 11,39); el **post-proceso solo**, **0,0**; **los dos juntos reproducen la cifra de PaddleOCR exactamente (3,80 %)**. Con `medium`, **2,53 %** — el número exacto de PaddleOCR.
-- **Prueba directa, no argumento:** el detector con el defecto encuentra **1 renglón de 3** en d3 y **8 de 12** en d4; con la corrección, **3 de 3 y 12 de 12**. **No es que lea mal: es que no ve.**
-- **Docling hereda el defecto** —construye RapidOCR con los parámetros por defecto— y **es corregible desde fuera, sin parchear el paquete**.
-- **Seis números por 72,2 puntos de CER.**
-- **Regla general que se lleva, no un parche:** *cuando el motor y el modelo vienen de proyectos distintos, hay que comprobar que el preprocesado que aplica el motor es el que declara el fichero de configuración del modelo.* Mismo tipo de fallo que `onnxruntime-gpu` cayendo a CPU en silencio: **nada da error, solo empeora.**
-- ~~**PENDIENTE:** validar la corrección fuera de este corpus.~~ **VALIDADA el 21/08 a las 14:00, y con condición. Ver el bloque siguiente.**
+- **A/B causal, same checkpoint:** the **single normalization** applies **64,6 points** of CER in d3 (75,95 → 11,39); the **post-process only**, **0,0**; **the two together reproduce the figure of PaddleOCR exactly (3,80 %)**. With `medium`, **2,53 %** — the exact number of PaddleOCR.
+- **Direct test, no argument:** the detector with the defect finds **1 line of 3** in d3 and **8 of 12** in d4; with correction, **3 of 3 and 12 of 12**. **It's not like he reads bad: he doesn't see.**
+- **Docling inherits the defect** —builds RapidOCR with default parameters—and **is correctable from the outside, without patching the package**.
+- **Six numbers per 72,2 CER points.**
+- **General rule that is taken, not a patch:** *when the engine and model come from different projects, it is necessary to check that the preprocessing that the engine applies is the one that declares the model configuration file.* Same kind of failure that `onnxruntime-gpu` falling to CPU in silence: **nothing makes mistake, it only gets worse.**
+- ~~**PENDING:** validate the correction outside this corpus.~~ **ASSESSMENT 21/08 at 14:00, and on condition. See the next block.**
 
-> ### La corrección es segura **solo sobre `PP-OCRv6 small`** — y eso la convierte en una tabla, no en un ajuste · MEDIDO (`bench/ppp-y-normalizacion.md` §3)
+> ### Correction is safe **just about `PP-OCRv6 small`** — and that makes it a table, not an adjustment · (`bench/ppp-y-normalizacion.md` §3)
 >
-> **Validación fuera del corpus `d4`: 15 documentos, n=9, GPU, incluidas cuatro rasterizaciones del patrón oro.** Sobre `PP-OCRv6 small`: **6 mejoras, 9 empates, 0 empeoramientos**, hasta **−72,15 puntos** en `d3`.
+> **Validation outside the corpus `d4`: 15 documents, n=9, GPU, including four gold standard rasterizations.** On `PP-OCRv6 small`: **6 improvements, 9 empathy, 0 worsening**, up to **−72,15 points** in `d3`.
 >
-> **Pero se buscaron los casos peores y se encontraron:**
+> **But the worst cases were searched and found:**
 >
-> | Caso | Delta | Contexto |
+> | Case | Delta | Context |
 > |---|---:|---|
-> | **`PP-OCRv4 mobile` sobre `tipico_texto` del patrón oro** | **+42,50** (0,83 → **43,33 %**) | un documento **limpio**. **La corrección no rompe los casos difíciles: rompe uno fácil** |
-> | `PP-OCRv6 tiny` sobre `d3` / `d4c` | **+16,45** / **+13,60** | dirección contraria a `small` y `medium` |
-> | `PP-OCRv5 mobile` | 4 de 15 celdas peores | hasta +8,89 |
+> | **`PP-OCRv4 mobile` on `tipico_texto` of the gold standard** | **+42,50** (0,83 → **43,33 %**) | a document **clean**. **Correction does not break the difficult cases: it breaks one easy** |
+> | `PP-OCRv6 tiny` on `d3` / `d4c` | **+16,45** / **+13,60** | contrary direction `small` and `medium` |
+> | `PP-OCRv5 mobile` | 4 of 15 worse cells | up to +8,89 |
 >
-> **Cribado de 7 detectores × 4 variantes: 18 mejoras, 12 empates y 12 EMPEORAMIENTOS sobre 42 celdas.**
+> **Cribing 7 detectors × 4 variants: 18 improvements, 12 and draws 12 Emerging about 42 cells.**
 >
-> **Tres lecturas para la implementación:**
+> **Three readings for implementation:**
 >
-> 1. **El desajuste es UNIVERSAL; el daño NO.** Los **ocho** `inference.yml` que Baidu distribuye, de PP-OCRv3 a PP-OCRv6, declaran ImageNet, y `rapidocr/config.yaml` aplica `0,5` a los ocho —**un solo bloque, sin condicionar por `ocr_version`**—. Pero **solo `PP-OCRv6 small` se hunde por ello**. La hipótesis obvia es falsa para 7 de los 8: **la robustez a la normalización varía por checkpoint y no se puede predecir del fichero de configuración.**
-> 2. **«Corregir el desajuste» no es lo mismo que «mejorar el motor».** En `PP-OCRv4 mobile`, la configuración *correcta según el fabricante* da **peor** resultado en 4 de 6 documentos. **Devolverle al modelo lo que su `inference.yml` declara no garantiza nada: hay que medirlo checkpoint por checkpoint.**
-> 3. **Las dos mitades no son separables ni monótonas.** Sobre `v6 medium`, el post-proceso **solo** da `d4c` = 0,84 %, **mejor que la corrección completa (9,56) y que el defecto (14,09)**. **La receta de seis números es la correcta para `small` y no lo es para `medium`.**
+> 1. **Disadjustment is UNIVERSAL; damage NO.** The **eight** `inference.yml` that Baidu distributes, from PP-OCRv3 to PP-OCrv6, declare ImageNet, and `rapidocr/config.yaml` applicable `0,5` at eight —**one block, without conditioning `ocr_version`**—. But **only `PP-OCRv6 small` he's sinking about it**. The obvious hypothesis is false for 7 of the 8: **robustness to normalization varies by checkpoint and cannot be predicted from configuration file.**
+> 2. **«Correcting the unjustness is not the same as "improve the engine"».** In `PP-OCRv4 mobile`, configuration *correct according to the manufacturer* gives **worse** result in 4 of 6 documents. **Give back to the model what your `inference.yml` states it does not guarantee anything: you have to measure it checkpoint by checkpoint.**
+> 3. **The two halves are not separable or monotonous.** On `v6 medium`, the post-process **only** gives `d4c` = 0,84 %, **better than complete correction (9,56) and that the flaw (14,09)**. **The six-number recipe is the right one for `small` and it's not for `medium`.**
 >
-> **Cómo debe entrar en FileX — una tabla POR CHECKPOINT, con el motivo medido en cada línea:**
+> **How to enter FileX — a table BY CHECKPOINT, with the reason measured in each line:**
 >
 > ```python
 > NORMALIZACION_DETECTOR = {
@@ -695,19 +697,19 @@ params = {
 > }
 > ```
 >
-> **Docling: 7 de 7, cuatro mejoras grandes, cero regresiones y coste en tiempo NULO** (la mediana se mueve entre −3,2 % y +5,8 %, dentro del ruido). Se pasa por **`RapidOcrOptions.rapidocr_params`**, el punto de extensión público (`models/stages/ocr/rapid_ocr_model.py:445-448`), **sin parchear el paquete**: `d3` 75,95 → **5,06**, `d4f` 22,15 → **0,67**.
+> **Docling: 7 of 7, four big improvements, zero regressions and cost in time NULO** (the median moves between −3,2 % and +5,8 %, inside the noise). It passes through **`RapidOcrOptions.rapidocr_params`**, the public extension point (`models/stages/ocr/rapid_ocr_model.py:445-448`), **without patching the package**: `d3` 75,95 → **5,06**, `d4f` 22,15 → **0,67**.
 >
-> **Una comprobación que el código debe llevar:** leer del objeto ya construido (`lector.text_det.mean` / `.std`) y compararlo con lo pedido. **Sin eso, «he puesto ImageNet» es una intención, no un hecho** — el mismo patrón que `session.get_providers()` frente a `get_device()`.
+> **A check that the code should carry:** read of the already built object (`lector.text_det.mean` / `.std`) and compare it with the order. **Without that, “I have put ImageNet” is an intention, not a fact** — the same pattern as `session.get_providers()` compared with `get_device()`.
 >
-> **Y el mecanismo, con fichero y línea, listo para reportar aguas arriba:** `rapidocr/config.yaml:143-149` → se lee en `ch_ppocr_det/main.py:33-34,79` → se aplica en `ch_ppocr_det/utils.py:71` (`(img*scale - mean)/std`). Con `scale = 1/255` la entrada queda en `[-1,1]` uniforme cuando la red espera `[-2,1, +2,6]` con desviaciones por canal. **Sin aviso, sin comprobación y sin error.**
+> **And the mechanism, with file and line, ready to report upstream:** `rapidocr/config.yaml:143-149` → reads in `ch_ppocr_det/main.py:33-34,79` → applied in `ch_ppocr_det/utils.py:71` (`(img*scale - mean)/std`). With `scale = 1/255` the entrance is in `[-1,1]` when the network waits `[-2,1, +2,6]` with channel deviations. **No notice, no check and no error.**
 
-**Y un defecto de configuración que FileX arrastra hoy:** `bench/scripts/ocr_motor.py` fija **`LangRec.CH`** — la línea base lee castellano con un **reconocedor de chino**. Con detector fijo y PP-OCRv5, el reconocedor chino cuesta **19,0 puntos en d3 y 23,7 en d4** frente al latino. **MEDIDO.**
+**And a configuration defect that FileX drags today:** `bench/scripts/ocr_motor.py` fixed **`LangRec.CH`** — the base line reads Spanish with a **chinese Recognition**. With fixed detector and PP-OCRv5, the Chinese recognizer costs **19,0 points in d3 and 23,7 d4** compared with the Latino. **MEASURED.**
 
-> **El parche (B11) queda PROPUESTO, NO APLICADO, y su contenido CAMBIA — MEDIDO** (`ppp-y-normalizacion.md` §4): **no es «añadir R6 a `ocr_motor.py`»**, porque **sobre el `PP-OCRv5 mobile` que usa hoy la corrección NO es recomendable**. Es **cambiar el checkpoint a `PP-OCRv6 small` —el único con 0 regresiones— Y aplicar R6 ahí**. **Saldo medido del parche completo: 7 mejor, 2 igual, 2 PEOR** (`d3` −73,42 · `d4` −23,16 · `d4c` −14,43, frente a `d4a` **+5,87** y `d4f` +1,01). **Las dos regresiones son del cambio de checkpoint, no de R6, y hay que declararlas: no es una mejora gratis en todas las filas.** *(Y la cifra de `Rec.lang_type = latin` **no se ha reverificado** en el arnés nuevo; en PP-OCRv6 esa variable no existe.)*
+> **The patch (B11) is PROPOSED, NOT APPLIED, and its content CAMBIA — MEASURED** (`ppp-y-normalizacion.md` §4): **it is not “addish R6 to `ocr_motor.py`»**, because **on the `PP-OCRv5 mobile` that uses today correction is NOT recommended**. Is **change the checkpoint to `PP-OCRv6 small` —the only one with 0 regressions—and apply R6 there**. **Measured balance of the full patch: 7 best, 2 equal, 2 PEOR** (`d3` −73,42 · `d4` −23,16 · `d4c` −14,43, compared with `d4a` **+5,87** and `d4f` +1,01). **The two regressions are from the change of checkpoint, not from R6, and declare them: it is not a free improvement in all rows.** *(And the number of `Rec.lang_type = latin` **not reverified** in the new harness; in PP-OCRv6 that variable does not exist.)*
 
-#### La tabla de selección de motor, revisada — MEDIDO (`bench/corpus-d4.md` §10)
+#### Engine selection table, revised — ACTION (`bench/corpus-d4.md` §10)
 
-| documento | PaddleOCR v6 medium (GPU) | **RapidOCR v6 small + normalización (GPU)** | **la misma, en CPU** |
+| document | PaddleOCR v6 medium (GPU)) | **RapidOCR v6 small + normalization (GPU))** | **the same, on CPU** |
 |---|---:|---:|---:|
 | `patologico_escaneado` | 0,00 % · 296 ms | **0,00 % · 446 ms** | 0,00 % · 1 024 ms |
 | `escaneado_d1` | 0,00 % · 162 ms | **0,00 % · 125 ms** | 0,00 % · 532 ms |
@@ -715,155 +717,155 @@ params = {
 | `escaneado_d3` | **2,53 %** · 90 ms | 3,80 % · 82 ms | 3,80 % · 380 ms |
 | `escaneado_d4` | 19,30 % · 393 ms | **18,62 % · 340 ms** | **18,62 % · 1 178 ms** |
 
-> **Un solo motor cubre el corpus entero, gana a PaddleOCR en cuatro de las cinco filas, arranca en 3,7 s en vez de 18,4 y funciona en CPU.** La regla «degradación severa → cambiar a PaddleOCR» **pierde su motivo: la diferencia que la justificaba era el defecto de configuración, no el motor.** *La excepción es d3, donde PaddleOCR gana por **1,27 puntos — un carácter sobre 79**. No es base para una regla de conmutación.*
+> **One single engine covers the entire corpus, wins PaddleOCR in four out of five rows, starts in 3,7 instead of 18,4 and works on CPU.** The rule "severe degradation" → change to PaddleOCR» **loses its motive: the difference that justified it was the configuration defect, not the engine.** *The exception is d3, where PaddleOCR wins for **1,27 points — a character on 79**. It's not a basis for a switching rule.*
 >
-> **Y en CPU el coste es utilizable:** RapidOCR es solo **×2,3–3,8** más lento que en GPU (**0,32–1,18 s/página**), mientras PaddleOCR es **×9,8–13,8** (hasta 5,42 s) y EasyOCR ×6,5–12,0. **Para RapidOCR la GPU es una comodidad; para PaddleOCR es un requisito.** *(En CPU, `onnxruntime` bate a `torch` en las cinco filas de docling, entre 1,2 % y 20,0 %, con **CER idéntico**: la elección de backend es puramente de coste.)*
+> **And on CPU the cost is usable:** RapidOCR is just **×2,3–3,8** slower than on GPU (**0,32–1,18 s/page**), while PaddleOCR is **×9,8–13,8** (up to 5,42 (s) and EasyOCR ×6,5–12,0. **For RapidOCR the GPU is a comfort; for PaddleOCR it is a requirement.** *(On CPU, `onnxruntime` bat to `torch` in the five rows of docling, 1,2 % and 20,0 %, with **Identical CER**: the choice of backend is purely cost.)*
 >
-> **Cómo detectar «degradación severa»: sigue PENDIENTE**, pero ahora hay caso con gradiente (`d4`) contra el que calibrar y **dos señales candidatas medidas** — **cajas detectadas frente a área de texto**, y **el tiempo** (en Ghostscript, d3 cuesta ×4,5 lo que d2 a la misma resolución porque alucinar emite muchas más cajas).
+> **How to detect "severe degradation":**, but now there's a case with gradient (`d4`) against the one to calibrate **two candidate signals measures** — **boxes detected compared with text area**, and **time** (in Ghostscript, d3 costs ×4,5 which d2 to the same resolution because hallucination emits many more boxes).
 
-- **«CPU y GPU dan salida idéntica carácter a carácter» es FALSO — MEDIDO** (`corpus-d4.md` §9.3): **5 de 21 celdas difieren**, y **la CPU es mejor en dos y peor en tres**. *La salida coincide mientras el documento es fácil; en la zona de degradación donde el motor duda, el dispositivo cambia el resultado.* **Consecuencia directa: no se puede validar en CPU y desplegar en GPU dando por hecho el mismo resultado, y toda prueba de regresión de OCR tiene que fijar el dispositivo.**
+- **«CPU and GPU give identical character out of character" is FALSO — MEASURED** (`corpus-d4.md` §9.3): **5 of 21 cells differ**, and **the CPU is better in two and worse in three**. *The output matches while the document is easy; in the degradation area where the engine doubts, the device changes the result.* **Direct result: you can not validate on CPU and deploy on GPU by fact giving the same result, and any OCR regression test has to fix the device.**
 
-### 4.6 Confinamiento del sistema de ficheros — **las 18 reglas**
+### 4.6 File system reliance — **the 18 rules**
 
-> **Corrección MEDIDA (21/08/2026).** Este apartado decía que la lista blanca de raíces **«hay que inventarla»**, «no hay de dónde copiar esto». **Es falso, y estaba desmentido dos veces** (`analysis/00-mcp-componentes.md` §3.2, `RESULTADOS-MCP.md` §10). La referencia oficial `modelcontextprotocol/servers/src/filesystem` **resiste 28 de 29 vectores de ataque medidos**, con ~1.000 líneas de tests, y su porte a Python es ~1 día de trabajo.
+> **MEDIA Corrigendum (21/08/2026).** This section said the white root list **«we have to invent it»**, «there's no where to copy this». **It's fake, and I was denyed twice** (`analysis/00-mcp-componentes.md` §3.2, `RESULTADOS-MCP.md` §10). Official reference `modelcontextprotocol/servers/src/filesystem` **resist 28 of 29 metric Attack Vectors**, with ~1.000 test lines, and your Python porte is ~1 day of work.
 >
-> **La corrección es PARCIAL, y esta parte hay que conservarla:** lo que existe ya hecho es **la contención de rutas**. **El mensaje opaco, el confinamiento frente a procesos externos y el contenido hostil siguen siendo trabajo propio de FileX** — ninguna referencia los resuelve.
+> **Correction is PARCIAL, and this part has to be preserved:** what already exists is **the containment of routes**. **The opaque message, the confining against external processes and the hostile content remain FileX’s own work** — no reference solves them.
 
-Resumen accionable. **La evidencia completa de cada regla está en `bench/mcp-refs-confinamiento.md` §8 (R1-R15), `bench/confinamiento-multimedia.md` §6 (R16-R17) y `bench/aristas-nominales.md` §5.2 (R18).** Se aplican en el orden en que están escritas, salvo R17, que corre antes que todas, y **R18, que envuelve a todas: es el directorio dentro del cual ocurre la conversión**.
+Actionable summary. **The complete evidence of each rule is in `bench/mcp-refs-confinamiento.md` §8 (R1-R15), `bench/confinamiento-multimedia.md` §6 (R16-R17) and `bench/aristas-nominales.md` §5.2 (R18).** They apply in the order in which they are written, except R17, that runs before all, and **R18, that envelops all: is the directory within which the conversion occurs**.
 
-| # | Regla | Evidencia |
+| # | Rule | Evidence |
 |---|---|---|
-| **R17** | **Topes léxicos ANTES de `realpath`**: ≤4 096 caracteres, ≤64 componentes, ≤16 enlaces | Una ruta de ~6 000 componentes cuesta **5-16 s** en `realpath`; `realpath(strict=False)` sigue cadenas sin límite. Rechazar cuesta 0,16 µs |
-| **R1** | **Predicado léxico antes de tocar el disco. Sin excepciones** | Es lo único que separa a `filesystem` (no es oráculo fuera) de `kordoc` (enumera el disco entero). **El orden es toda la diferencia** |
-| R2 | Comparar por **segmentos**, nunca por prefijo de cadena | `permitido_secreto` denegado con raíz `permitido`, gracias al `+ path.sep` |
-| R3 | Aplicar `normcase`; rechazar raíces que normalicen a la raíz de una unidad | 5 falsos negativos medidos en Windows (minúsculas, `\\?\`, 8.3, `/d/…`, `/mnt/d/…`) |
-| **R4** | **Un mensaje opaco y constante** para denegado y no-existe: sin ruta, sin ruta resuelta, sin lista blanca. **Y equivalencia en la latencia** | Tres fugas distintas medidas. En multimedia el eco de la ruta es **unánime**: los tres MCP filtran la ruta y son oráculos. **Trabajo propio de FileX** |
-| R5 | La misma opacidad **por elemento** en las operaciones por lotes | 6 rutas → 6 mensajes con la lista blanca repetida → **419 tokens para no decir nada** |
-| R6 | Denegar por defecto; **sin raíz de lectura y de escritura configuradas, el motor no se registra** | `kordoc` sin `KORDOC_ROOT` no confina nada; dos de los tres MCP de multimedia **no tienen concepto de raíz** |
-| R7 | Resolver enlaces **en cada llamada** y validar la ruta resuelta. **En Linux, además, `O_NOFOLLOW` + `dir_fd` recorriendo la ruta segmento a segmento**; en Windows no hay equivalente y hay que quedarse con `realpath` por llamada | El vector TOCTOU del encargo quedó refutado precisamente por esto. **MEDIDO** (`mcp-cabos-sueltos.md` §5.5): en Windows **no existen** `O_NOFOLLOW`, `O_PATH`, `dir_fd` ni `/proc/self/fd`. Son un **complemento de la validación, nunca un sustituto del staging** |
-| **R8** | **Copiar la entrada a un staging privado tras validarla**; al motor externo solo la ruta del staging. **Inmediatamente después de validar**, no «en algún momento antes de llamar al motor». **Con una excepción explícita: `inspect` (ver abajo)** | La ventana que importa no es la intra-proceso (0 fugas en 155 200 intentos) sino la del **binario externo**. **Ahora MEDIDA: el 99,6 % de la conversión** (9 758 ms de 9 794 en una transcodificación x264), porque el motor abre la entrada a los **23-53 ms** y no la suelta hasta terminar. **Precio del staging: 0,10 %-19,6 %** de la operación, a cambio de reducir la ventana **×4 a ×976**. **Trabajo propio de FileX** |
-| R9 | Raíz de lectura ≠ raíz de escritura, **como lista inmutable del núcleo**, no como parámetro por herramienta; no sobrescribir en silencio | `ffmpeg-mcp-lite` confina `convert` y deja `merge`/`subtitles` con `output_path` libre, en la misma base de código |
-| **R10** | **La validación vive en el núcleo, no en la superficie** | La CLI de kordoc ignora `KORDOC_ROOT` y leyó fuera de la raíz con `exit=0`. **FileX tiene cuatro superficies** |
-| R11 | El tipo real se decide por **contenido**, no por extensión | En un conversor la extensión **elige el motor**. Y el ADS lo elude por el otro lado: `entrada.png:oculto` llegó al motor en los tres MCP |
-| R12 | Normalizar el nombre de salida; prohibir ADS, nombres reservados, puntos y espacios finales | **Un vector concedido de 29 fue un ADS.** Renombrar a nombre opaco en el staging cierra además la inyección de opciones |
-| R13 | Los *roots* del cliente se **intersecan** con la lista del servidor, no la reemplazan; **sin roots del cliente se degrada a la lista inmutable, no se falla** | `index.ts:181` sustituye. **IMPLEMENTADA, no solo implementable — MEDIDO** (`mcp-cabos-sueltos.md` §2): el patrón condicional son **ocho líneas** (`bench/salidas-mcp-cabos/cabo2_roots.py`) y está demostrado en **las cuatro configuraciones** (2 eras × cliente con y sin roots) **y contra el cliente real**. La clave es que **el resolver decide si pregunta**: devolver el marcador `ListRoots()` dispara el `-32021`; devolver un `ListRootsResult` construido a mano lo esquiva y **nunca aborta**. **Cachear los roots por sesión es trabajo del servidor**: el resolver corre una vez **por herramienta que los pida**, no una por sesión |
-| R14 | El error nombra la **capacidad** que falta, nunca el **comando** que la instala | kordoc responde con su propia CLI; docling con `pip install openai-whisper` |
-| R15 | Describir `path` como si el modelo no supiera nada | Las 14 herramientas de la referencia declaran `"path": {"type":"string"}` sin descripción |
-| **R16** | **El argumento de SALIDA es tan peligroso como el de entrada**: validar el destino contra la raíz de escritura **antes** de construir la línea de comando; escribir a un staging de salida y mover solo tras validar | Los tres MCP de multimedia escriben fuera de la raíz, incluida `C:\Windows\Temp`. **La escritura arbitraria no la comete FileX, la comete ffmpeg o sharp** |
-| **R18** | **Un directorio de trabajo propio y DESECHABLE por conversión, con el `cwd` del proceso hijo dentro de él. No basta con validar la ruta de salida.** Al terminar: listar el directorio, comparar con lo declarado (punto 5 del contrato, §4.2), recoger los ficheros que sí son parte de la salida, y borrarlo entero. **⚠ NO ES HIGIENE: ES REQUISITO DE COSTE — MEDIDO el 21/08 a las 14:00.** Con R18, el punto 5 cuesta **+11,0 %** del contrato (0,4254 → 0,4722 ms) y **entra en el camino caliente**; **sin R18, sobre un directorio real de 1 000 ficheros, cuesta 3,66 ms — ×8,6 el contrato entero— y lo saca de él** (`bench/contrato-quinto-punto.md` §2.2). **Esto sube su prioridad: R18 es lo que hace viable el quinto punto, no un acompañamiento suyo** | **MEDIDO** (`bench/aristas-nominales.md` §5.2). **Hay motores que escriben fuera del destino y en el `cwd` del proceso:** `ffmpeg -i x out.mpd` deja los segmentos DASH (`init-stream0.m4s`, `chunk-stream0-00001.m4s`, **528 KB**) en el directorio de trabajo y entrega un `.mpd` de **1,2 KB inútil**; `magick … out.html` produce **dos** ficheros en el destino y un tercero (`u_map.shtml`) en el `cwd`. Aparecieron como **33 ficheros no pedidos en la raíz del repositorio**. **R8 y R16 asumen que el motor escribe donde se le dice: estos dos no** |
+| **R17** | **Lexicon tops BEFORE `realpath`**: ≤4 096 characters, ≤64 components, ≤16 links | A route ~6 000 components **5-16 s** in `realpath`; `realpath(strict=False)` follow chains without limit 0,16 µs |
+| **R1** | **Preached lexicon before playing the disc. No exceptions** | It's the only thing that separates `filesystem` (is not an oracle outside) of `kordoc` (lists the entire disk). **The order is the whole difference** |
+| R2 | Compare by **segments**, never by chain prefix | `permitido_secreto` denyed with root `permitido`, thanks to the `+ path.sep` |
+| R3 | Apply `normcase`; reject roots that normalize at the root of a unit | 5 false negatives measured in Windows (minisculas, `\\?\`, 8.3, `/d/…`, `/mnt/d/…`) |
+| **R4** | **An opaque and constant message** for refusal and non-exist: no route, no route solved, no white list. **And equivalence in latency** | Three different leaks. In multimedia the route echo is **unanimously**: the three MCP filter the route and are oracles. **FileX's own work** |
+| R5 | The same opacity **by element** batch operations | 6 paths → 6 messages with repeated white list → **419 tokens to say nothing** |
+| R6 | Deny by default; **without the configured read and write root, the engine is not recorded** | `kordoc` without `KORDOC_ROOT` do not define anything; two of the three MCP multimedia **they have no concept of root** |
+| R7 | Resolve links **in every call** and validate the route resolved. **In Linux, plus, `O_NOFOLLOW` + `dir_fd` by going through the segment to segment route**; in Windows there is no equivalent and you have to stay with `realpath` by call | The TOCTOU vector of the order was refuted precisely by this. **MEASURED** (`mcp-cabos-sueltos.md` §5.5): on Windows **there are no** `O_NOFOLLOW`, `O_PATH`, `dir_fd` nor `/proc/self/fd`. They're a **complement validation, never a substitute for staging** |
+| **R8** | **Copy the entry to a private staging after validating it**; to the external motor only the staging route. **Immediately after validating**, not «at some point before calling the engine». **With an explicit exception: `inspect` (see below)** | The window that matters is not the intra-process (0 leaks in 155 200 attempts) but the one of **external**. **Now MEDIDA: the 99,6 % of conversion** (9 758 ms 9 794 in a x264) transcoding, because the engine opens the entrance to the **23-53 ms** and don't let her go until she finishes. **Price of staging: 0,10 %-19,6 %** in exchange for reducing the window **×4 to ×976**. **FileX's own work** |
+| R9 | Reading root tyrase writing root, **as the unchanging list of the core**, not as a tool parameter; do not overwrite in silence | `ffmpeg-mcp-lite` confine `convert` and leave `merge`/`subtitles` with `output_path` free, in the same code base |
+| **R10** | **Validation lives in the core, not on the surface** | The Kordoc CLI ignores `KORDOC_ROOT` and read out of the root with `exit=0`. **FileX has four surfaces** |
+| R11 | The real guy decides by **contents**, not by extension | In a converter the extension **choose the engine**. And the ADS eludes it on the other side: `entrada.png:oculto` he got to the engine on the three MCP |
+| R12 | Normalize the output name; ban ADS, reserved names, end points and spaces | **A given vector 29 was an ADS.** Renamed opaque in the staging also closes the injection of options |
+| R13 | The *roots* of the client **intersect** with the server list, they don't replace it; **without customer roots is degraded to the unchanging list, it is not fault** | `index.ts:181` replace. **IMPLEMENTED, not only implementable — MEASURED** (`mcp-cabos-sueltos.md` §2): the conditional pattern is **eight lines** (`bench/salidas-mcp-cabos/cabo2_roots.py`) and is proven in **the four configurations** (2 were × client with and without roots) **and against the real customer**. The key is that **the solution decides if you ask**: return the marker `ListRoots()` shoot the `-32021`; return a `ListRootsResult` hand-built it and **never abort**. **Cachear the roots by session is server work**: the solution runs once **by tool that asks**, not one per session |
+| R14 | The mistake name the **capability** that is missing, never the **command** that installs | kordoc responds with its own CLI; docling with `pip install openai-whisper` |
+| R15 | Describe `path` like the model didn't know anything | The 14 reference tools declare `"path": {"type":"string"}` without description |
+| **R16** | **The argument of SALIDA is as dangerous as the entry point**: validate the target against the writing root **before** to build the command line; write to a staging output and move only after validating | The three multimedia MCP write off the root, including `C:\Windows\Temp`. **Arbitrary writing does not come from FileX, comete FFmpeg or sharp** |
+| **R18** | **A self-employment and DESECHABLE work directory for conversion, with the `cwd` the child process within it. It is not enough to validate the route of output.** When finished: list the directory, compare with what is declared (point 5 of the contract, §4.2), collect files that are part of the output, and delete it whole. **⚠ A measured cost requirement, verified on 21/08 at 14:00.** With R18, point 5 costs **+11,0 %** of the contract (0,4254 → 0,4722 (ms) and **enters the hot road**; **without R18, about a real directory 1 000 files, costs 3,66 ms — ×8,6 the whole contract—and it gets him out of it** (`bench/contrato-quinto-punto.md` §2.2). **This raises your priority: R18 is what makes the fifth point viable, not a companion of his** | **MEASURED** (`bench/aristas-nominales.md` §5.2). **There are engines that write out of fate and in `cwd` of the process:** `ffmpeg -i x out.mpd` leaves the DASH segments (`init-stream0.m4s`, `chunk-stream0-00001.m4s`, **528 KB**) in the work directory and delivers a `.mpd` of **1,2 KB useless**; `magick … out.html` produces **two** files in the destination and a third party (`u_map.shtml`) in the `cwd`. They showed up like **33 files not ordered in the root of the repository**. **R8 and R16 assume the engine writes where it is said: these two do not** |
 
-> **La excepción de R8, y es la única que sale medida — `inspect` (`bench/mcp-cabos-sueltos.md` §5.4).**
+> **The exception of R8, and it's the only one that gets measured — `inspect` (`bench/mcp-cabos-sueltos.md` §5.4).**
 >
-> | Fichero | Bytes | `ffprobe` | Copia | **Copia / `inspect`** |
+> | File | Bytes | `ffprobe` | Copy | **Copy / `inspect`** |
 > |---|---:|---:|---:|---:|
 > | `trivial.png` | 316 | 36,1 ms | 1,0 ms | 0,03 |
 > | `tipico.mp4` | 16.246.490 | 44,6 ms | 10,0 ms | 0,22 |
 > | `patologico_16bit.tif` | 72.001.016 | 70,2 ms | 45,6 ms | 0,65 |
 > | **`fuente_4k.mp4`** | **127.932.819** | **57,8 ms** | **76,1 ms** | **1,32** |
 >
-> **R8 se aplica a toda operación que entregue la ruta a un motor externo que vaya a leer el contenido.** Para `inspect`, donde el motor solo lee cabeceras y la ventana es de decenas de ms, **el staging cuesta 1,32× la propia operación** sobre un fichero de 122 MB (punto de cruce ~90-100 MB en esta máquina, y depende del disco): `ffprobe` tarda 36-70 ms **casi con independencia del tamaño**, mientras que la copia crece linealmente.
+> **R8 applies to any operation that delivers the route to an external engine that will read the content.** For `inspect`, where the engine only reads headers and the window is tens of ms, **the staging costs 1,32× the operation itself** about a file 122 MB (cross point) ~90-100 MB on this machine, and depends on the disk): `ffprobe` it's late 36-70 ms **almost regardless of size**, while copying grows linearly.
 >
-> **La salida correcta no es «saltarse R8 en `inspect`», es sacar `inspect` del proceso externo:** leer los metadatos **en proceso**, que `bench/coste-verificacion.md` ya midió **145× más barato**. Así desaparecen a la vez el motor externo, la ventana y la necesidad de staging. **Converge con la corrección ya aplicada en §4.2 —quitar «(`ffprobe`)» del contrato— pero por seguridad en vez de por coste.**
+> **The right way out is not to "supply R8 in `inspect`», it's just getting out `inspect` of the external process:** read the metadata **in process**, that `bench/coste-verificacion.md` already **145× cheaper**. So the external motor, window and need for staging disappear at the same time. **Converge with the correction already applied §4.2 —remove «(`ffprobe`)» of the contract—but for security instead of for cost.**
 
-> **Y el mecanismo con el que estaba escrita R8 era el equivocado — MEDIDO** (`mcp-cabos-sueltos.md` §5.2). La justificación decía «sustituir la entrada por otra cosa mientras el motor lee». **Ese vector no funciona en ninguna de las dos plataformas**, y por razones **opuestas**: en Windows el bloqueo obligatorio **deniega** sustituir, borrar y mover; en POSIX las tres se permiten, pero **el descriptor abierto sigue apuntando al inodo original y el motor lee lo mismo**. **El único vector que funciona en las dos es escribir EN SITIO sobre el mismo inodo**: la ruta sigue siendo la validada, `realpath` sigue dando lo mismo, y los bytes son otros. **Ninguna validación de rutas lo detecta, porque no hay nada que detectar en la ruta.** Y ffmpeg convirtió el fichero envenenado con **`returncode 0`**.
+> **And the mechanism with which it was written R8 was the wrong one — MEASURE** (`mcp-cabos-sueltos.md` §5.2). The justification read: “to replace the entrance for something else while the engine reads». **That vector doesn't work on either of the two platforms**, and for reasons **opposite**: in Windows the mandatory block **deniega** replace, delete and move; in POSIX the three are allowed, but **the open descriptor keeps pointing to the original inodo and the engine reads the same**. **The only vector that works in both is to write EN SITE about the same inodo**: the route remains valid, `realpath` it keeps giving the same thing, and the bytes are other. **No validation of routes detects it, because there is nothing to detect on the route.** And FFmpeg turned the poisoned file into **`returncode 0`**.
 >
-> *(El vector clásico **sí** funciona en los **23-53 ms** entre que el proceso arranca y abre el fichero. Es corto, y R8 lo cierra igual — por eso el staging va inmediatamente después de validar.)*
+> *(The classic vector **yes** works on the **23-53 ms** between the process starts and opens the file. It is short, and R8 closes it the same — so the staging goes immediately after validating.)*
 
-**Lo que sigue siendo trabajo propio de FileX, y no lo cubre ninguna referencia:**
+**What remains FileX's own work, and does not cover any reference:**
 
-- **El mensaje opaco (R4)** y su equivalencia de latencia. Ninguno de los cinco servidores sondeados lo hace.
-- **El confinamiento frente a procesos externos (R8, R16).** Todas las referencias validan para *leer ellas*; FileX valida para que **otro proceso** lea y escriba, con una ventana de minutos.
-- **El contenido hostil.** **`policy.xml` propio de ImageMagick** — ninguno de los seis orquestadores lo distribuye y dos lo *debilitan* por `sed`. Es el vector clásico.
-- **Límites que no valgan cero.** El fallo dominante del sector no es «faltan límites» sino «los límites existen con default 0». Timeout por conversión, tope de memoria, tamaño de entrada y de salida, número de páginas o fotogramas.
-- **Nunca devolver `stderr` crudo al modelo.** Observado en vivo: docling-mcp respondió `pip install openai-whisper` al agente; `video-audio-mcp` reenvía 872-1.228 tokens de banner de compilación, **que además es un oráculo de existencia enterrado**.
+- **The message opaque (R4)** and its equivalence of latency. None of the five probed servers do so.
+- **Confinement against external processes (R8, R16).** All references validate for *read them*; FileX validates for **other process** lea and type, with a window of minutes.
+- **Hostile content.** **`policy.xml` own of ImageMagick** — none of the six orchestrators distribute it and two of them distribute it *weaken* by `sed`. It's the classic vector.
+- **Limits that don't cost zero.** The dominant failure of the sector is not "faltan limits" but "the limits exist with default 0». Timeout per conversion, memory cap, input and output size, page number or frame.
+- **Never return `stderr` raw to model.** Watched live: docling-mcp responded `pip install openai-whisper` to the agent; `video-audio-mcp` reenvia 872-1.228 compilation banner tokens, **which is also an oracle of buried existence**.
 
 ---
 
-## 5. Reglas no negociables, con su evidencia
+## 5. Non-negotiable rules, with their evidence
 
-| Regla | Por qué |
+| Rule | Why |
 |---|---|
-| Invocar motores como **proceso separado, sin shell**, con argumentos en array | Sin contaminación GPL y sin inyección. morphos usa `bash -c` + `fmt.Sprintf` y tiene RCE |
-| **Verificar la salida siempre** | El `.avif` que era PNG |
-| **Sondear capacidades, no deducirlas** | `av1_nvenc` listado y no funcional |
-| **`torch.cuda.is_available()` en cada arranque del sidecar** | `pip install surya-ocr` degradó torch a `+cpu` **sin un solo error** |
-| **`session.get_providers()`, no `get_device()`** | onnxruntime devuelve `'GPU'` mientras corre en CPU |
-| **`-map 0` explícito en ffmpeg** | Por defecto descarta la segunda pista de audio, en silencio. Los dos competidores caen en ello |
-| **Filtrar por `language_probability`** | Whisper alucinó `Thanks for watching!` sobre un tono puro (0,35 frente a 0,91–0,97 en voz real) |
-| **`distil-large-v3` ≤30 s, `large-v3` por encima** | distil empata (WER 0,00 %) en clips cortos, pero da 4,4–4,6 % de WER en 308 s por las costuras de las ventanas de 30 s |
-| **HEVC es donde la GPU se paga** | 8,4× frente a 2,7× en H.264 |
-| **Contabilizar el desvío de bitrate de NVENC** | Entrega un 8–11 % más de bits de los pedidos, frente al +1 % de x264 |
-| **No usar la tubería GPU completa** | `-hwaccel cuda -hwaccel_output_format cuda` da −13 % a +3 %, y **−34 % con escalado** |
-| **La resolución de OCR la elige el ADAPTADOR DEL MOTOR: `ppp_ocr = max(min(nativos×1,25, techo), 100) × k(motor)`** *(el orden de `min` y `max` se corrigió el 22/08: escrito al revés, el techo anulaba el suelo para `n ≤ 80` y ordenaba 75 ppp sobre un original de 60 — **16,78 puntos**, `bench/corpus-d5.md` §2)* | **NO HAY UNA REGLA GLOBAL DE ppp — MEDIDO el 21/08 a las 14:00** (`bench/ppp-y-normalizacion.md` §2). Las dos versiones anteriores están refutadas: ~~×1,4 relativo~~ y ~~200 absoluto~~. **Los ppp no son la unidad** (el mismo mapa de bits en tres páginas da 19,13 / 19,63 / 36,24 % **a los mismos ppp** y coincide **a la centésima** a los mismos píxeles, 24 celdas), **y tampoco lo son ni un factor fijo ni una anchura fija**. **Siete configuraciones sobre el mismo documento dan óptimos entre ×0,50 y ×1,80**, y a ×1,4 sobre `d3` el mismo fichero es **seguro para PaddleOCR (3,80 %) y catastrófico para RapidOCR+R6 (46,84 %)**. **Suelo 100, con subida máxima ×1,25** (×1,4 solo es seguro en 4 de 8 parejas). **⚠ Y el 22/08 cambia CÓMO se fija `k`, no dónde vive** (`bench/k-por-motor.md`, 396 celdas): **el `k` óptimo es del PAR (motor, documento)** —motor 23,2 % de la varianza, documento 0,1 %, **interacción 76,7 %**, que es justo el término que la fórmula supone nulo—, y **el argmin de `escaneado_d4` es el mejor `k` fijo solo en 3 de 9 configuraciones**. Se fija por **mínimo arrepentimiento sobre varios documentos** (0,34–2,81 puntos en 9 de 9) y **se publica el arrepentimiento, no el CER del documento donde se midió**. Corregidos: **Docling+RapidOCR+R6 ×1,00 → ×0,875** (redondear cuesta 7,72 puntos en `d4c`) y **Tesseract ×1,50 → ×0,875 `psm 3` / ×0,75 `psm 11`** (el ×1,50 era el PEOR de los once factores: arrepentimiento 176,31 frente a 2,51). **Y dos variables pesan MÁS que el `k`: el `--psm` (42,78 puntos) y el RASTERIZADOR (33 puntos) — ningún `k` es comparable entre informes sin declarar los dos.** **Techo de coste: el tope interno del motor** (RapidOCR recorta a 2 000 px; por encima de 233 ppp recibe el array idéntico). Detalle en §4.5 |
-| **Poner ALGÚN límite de ppp aunque no exista techo de calidad: es presupuesto de VRAM** | Barrer hasta 400 ppp con **una sola página** llevó a PaddleOCR a **11 942** y a EasyOCR a **12 037 de 12 288 MiB**, **sin dar error** (`ppp-y-normalizacion.md` §7). **El coste de no aplicar la regla son 10 GB** |
-| **Fijar la normalización del detector de RapidOCR: `mean/std` de ImageNet — pero SOLO en `PP-OCRv6 small`** | **72,2 puntos de CER por seis números** sobre ese checkpoint, con **0 regresiones en 15 documentos**. **Pero aplicarla a ciegas a la familia empeora 12 de 42 celdas, con +42,50 puntos en `PP-OCRv4 mobile` sobre un documento LIMPIO del patrón oro** (`ppp-y-normalizacion.md` §3.4). **El desajuste es universal —los ocho `inference.yml` declaran ImageNet y RapidOCR aplica 0,5 a los ocho— y el daño no.** Va como **tabla por checkpoint**, no como ajuste global. Docling hereda el defecto y se corrige desde fuera, sin coste. §4.5 |
-| **El idioma del OCR sale de una LISTA BLANCA, nunca de la entrada del usuario** | **`-sOCRLanguage=osd` revienta Ghostscript con `0xC0000005`** (violación de acceso) **sin devolver un código de error**. Misma familia que `av1_nvenc`, con el precio subido: aquí no hay error que capturar. **Y elegir mal el idioma cuesta 13,6 puntos de CER real y no cuesta un milisegundo** (`bench/verificador-ghostscript.md` §5.1, §5.5) |
-| **G6: si la salida tiene la MISMA firma que la entrada y no era eso lo que se pedía, es sospechosa** | **Atrapa 22 de 22** el fallo emblemático (`magick x.png y.group4` → rc=0 y un PNG), **donde el vocabulario de firmas atrapa 0**, viejo o nuevo. **Cuesta 0** (las dos firmas ya están calculadas) y da **0 falsos positivos** sobre las 53 del patrón oro. Severidad `aviso`: está calibrada sobre **un solo motor** (`bench/firmas-contrato.md` §7.1) |
-| **El punto 1 del contrato no aplica al 23,6 % de los formatos, y ahí tampoco aplican el 2 ni el 3** | De 381 formatos con veredicto, **90 no tienen marcador**. **No se pueden verificar 500 firmas porque no existen 500 firmas**: o se verifican las que existen y se declara `no_aplica` en las que no, o se declaran menos formatos. La cobertura va en **cuatro estados**, no en un booleano — antes `1_firma` valía `True` en el 100 % de los ficheros evaluando el **12,4 %** (ídem §2.1, §3) |
-| **Comprobar que el motor no escribió fuera de lo declarado** | `ffmpeg -i x out.mpd` deja **528 KB de segmentos DASH en el `cwd`** y entrega 1,2 KB inútiles; `magick … out.html` produce **dos** ficheros en el destino. Punto 5 del contrato (§4.2) y regla **R18** (§4.6) |
-| **No presuponer que CPU y GPU dan la misma salida** | **5 de 21 celdas difieren**, y la CPU es mejor en dos y peor en tres. Toda prueba de regresión de OCR **fija el dispositivo** (`bench/corpus-d4.md` §9.3) |
-| **Fijar `OcrOptions.scale` en docling. Siempre, explícitamente** | Su defecto es **3,0 → 216 ppp fijos** para cualquier documento. `scale = ppp_objetivo / 72` |
-| **El presupuesto de VRAM se fija por motor Y por resolución** | EasyOCR: **5 026 MiB** con la imagen extraída → **11 877 MiB a 300 ppp**, a 411 MiB de agotar la tarjeta. El «+2 079 MiB» de la fase 2 subestima casi **5×** |
-| **Verificar CABECERAS en proceso, no con `ffprobe` — pero PÍXELES con la sonda externa** | 0,372 ms frente a 54,06 ms: **145×** para cabeceras, y en 15 de 39 órdenes el subproceso cuesta más que convertir. **REFUTADO PARCIALMENTE el 21/08 a las 14:00 para el otro régimen:** `magick` mide la misma tinta en **138 ms** donde el lector en proceso tarda **2 834** sobre 1920×960 (**×20,5**), y **el punto de cruce está en ~0,1 Mpx** (`bench/contrato-quinto-punto.md` §4.3). **Son dos regímenes, no una regla única** |
-| **Fuerza lo que el motor no puede deducir; no fuerces lo que ya deduce bien** | Forzar el códec «por defecto» del muxer `image2` **escribe un JPEG dentro de un `.ppm`**: peor que no forzar nada. **Un valor declarado «por defecto» no es una capacidad sondeada.** Fuerza el muxer, el mapeo de pistas y las restricciones del codificador (`bench/invocacion-aristas.md` §7.2) |
-| **`-frames:v 1 -update 1` cuando el destino es una imagen única** | Recupera **13 de las 27** aristas del residuo: es la bandera con mejor relación coste/beneficio medida (ídem §5.2) |
-| **`imagen → pdf` con la densidad AJUSTADA A LA PÁGINA, no fija** | `-density 150` quita la marca P7 y sigue dando **un A3 y medio**; calculando la densidad para que quepa: **A4 exacto y 7 de 7 ÍNTEGRO**, con las **6 de 6 degradaciones P7 desaparecidas** (ídem §6) |
-| **Todo sondeo de capacidades empareja ESCRITOR y LECTOR del mismo motor** | `ffmpeg -i x m.rgb` usa el muxer `rawvideo`, **ignora la extensión y vuelca el `pix_fmt` de la entrada**: el fichero llamado `.rgb` no contiene RGB (ídem §7.1) |
-| **`stdin=DEVNULL` en todo subproceso** | Ver abajo |
-| **Toda operación larga devuelve un `job_id` al empezar** | Ver abajo |
-| **`mcp>=2.0.0` en el servidor de FileX** | Ver abajo |
+| Invoking engines like **process separated, without shell**, with arguments in array | No GPL contamination and no injection. morphos uses `bash -c` + `fmt.Sprintf` and has CER |
+| **Check the output always** | The `.avif` that was PNG |
+| **Sounding abilities, not deducing them** | `av1_nvenc` list and non-functional |
+| **`torch.cuda.is_available()` in every startup of the sidecar** | `pip install surya-ocr` degraded torch to `+cpu` **without a single mistake** |
+| **`session.get_providers()`, no `get_device()`** | onnxruntime return `'GPU'` while running on CPU |
+| **`-map 0` explicit in FFmpeg** | By default, you discard the second audio track, in silence |
+| **Filter by `language_probability`** | Whisper freaked out `Thanks for watching!` on a pure tone (0,35 compared with 0,91–0,97 in real voice) |
+| **`distil-large-v3` ≤30 s, `large-v3` above** | impata distille (WER) 0,00 %) in short clips, but it gives 4,4–4,6 % of WER in 308 s for the seams of the windows 30 s |
+| **HEVC is where the GPU is paid** | 8,4× compared with 2,7× in H.264 |
+| **Account the NVENC bitrate deviation** | Deliver a 8–11 % more bits of orders, compared with the +1 % of x264 |
+| **Do not use the full GPU pipe** | `-hwaccel cuda -hwaccel_output_format cuda` gives −13 % to +3 %, and **−34 % with climbing** |
+| **The OCR resolution is chosen by the ENGINE ADAPTER: `ppp_ocr = max(min(nativos×1,25, techo), 100) × k(motor)`** *(the order `min` and `max` corrected 22/08: the ceiling overturned the floor to `n ≤ 80` and ordered 75 dpi on an original 60 — **16,78 points**, `bench/corpus-d5.md` §2)* | **There is no GLOBAL dpi REGULATION — ACTION 21/08 at 14:00** (`bench/ppp-y-normalizacion.md` §2). The two previous versions are refuted: ~~×1,4 relative~~ and ~~200 absolute~~. **Ppps are not the unit** (the same bit map in three pages gives 19,13 / 19,63 / 36,24 % **to the same dpi** and it matches **to the hundredth** to the same pixels, 24 cells), **and neither are they a fixed factor nor a fixed width**. **Seven configurations on the same document give optimal between ×0,50 and ×1,80**, and ×1,4 on `d3` the same file is **safe for PaddleOCR (3,80 %) and catastrophic for RapidOCR+R6 (46,84 %)**. **Floor 100, with maximum climb ×1,25** (×1,4 it's just safe in 4 of 8 couples). **⚠ And the 22/08 change HOW it is fixed `k`, not where he lives** (`bench/k-por-motor.md`, 396 cells): **the `k` optimal is the PAR (motor, document)** —engine 23,2 % of variance, document 0,1 %, **interaction 76,7 %**, that is just the term that the formula assumes null, and **the argmin `escaneado_d4` he's the best `k` fixed only on 3 of 9 settings**. It is fixed by **minimum repentance on several documents** (0,34–2,81 points 9 of 9) and **repentance is published, not the CER of the document where the**. Corrected: **Docling+RapidOCR+R6 ×1,00 → ×0,875** (rounding costs 7,72 points `d4c`) and **Tesseract ×1,50 → ×0,875 `psm 3` / ×0,75 `psm 11`** (the ×1,50 was the EFTER of eleven factors: repentance 176,31 compared with 2,51). **And two variables weigh more than the `k`: the `--psm` (42,78 points) and the RASTERIZER (33 points) — no `k` is comparable between reports without declaring the two.** **Cost: the internal top of the engine** (RapidOCR cuts to 2 000 px; above 233 dpi receives the identical array. Detail in §4.5 |
+| **Putting ALGÚN dpi limit even if there is no quality roof: it is VRAM budget** | Sweep up 400 dpi with **one page** took PaddleOCR to **11 942** and EasyOCR to **12 037 of 12 288 MiB**, **without making mistake** (`ppp-y-normalizacion.md` §7). **The cost of not applying the rule is 10 GB** |
+| **Fix the standardization of the RapidOCR detector: `mean/std` of ImageNet — but ONLY in `PP-OCRv6 small`** | **72,2 CER points by six numbers** on that checkpoint, with **0 regressions in 15 documents**. **But blindly applying it to the family gets worse 12 of 42 cells, with +42,50 points `PP-OCRv4 mobile` on a LIMPIO document of the gold standard** (`ppp-y-normalizacion.md` §3.4). **The unjustness is universal — the eight `inference.yml` declare ImageNet and RapidOCR apply 0,5 at eight – and the damage is not.** It's like **table by checkpoint**, not as a global fit. Docling inherits the defect and corrects from the outside, at no cost. §4.5 |
+| **The language of the OCR departs from a LISTA BLANCA, never from the user's entry** | **`-sOCRLanguage=osd` revitalize Ghostscript with `0xC0000005`** (violation of access) **without returning an error code**. Same family `av1_nvenc`, with the price up: here is no mistake to capture. **And choosing the language badly costs 13,6 real CER points and does not cost a millisecond** (`bench/verificador-ghostscript.md` §5.1, §5.5) |
+| **G6: if the output has the SAME signature that the entry and that was not what was requested, it is suspicious** | **Atrapa 22 of 22** the emblematic flaw (`magick x.png y.group4` → rc=0 and a PNG), **where the signature vocabulary catches 0**, old or new. **Costs 0** (the two signatures are already calculated) and **0 false positives** on the 53 of the gold standard `aviso`: is calibrated over **one single motor** (`bench/firmas-contrato.md` §7.1) |
+| **Point 1 of the contract does not apply to the 23,6 % of the formats, and there they do not apply the 2 nor the 3** | De 381 formats with veredicto, **90 they don't have a marker**. **No verification 500 signatures because there are no 500 signatures**: or the verification of those that exist and are declared `no_aplica` in which no, or less formats are declared. Coverage goes in **four states**, not in a boolean — before `1_firma` I was worth it `True` in the 100 % of files evaluating the **12,4 %** (same as above §2.1, §3) |
+| **Check that the engine didn't write out what it was declared** | `ffmpeg -i x out.mpd` let go **528 DS segment KB in the `cwd`** and delivery 1,2 KB useless; `magick … out.html` produces **two** files in the destination 5 of the contract (§4.2) and rule **R18** (§4.6) |
+| **Do not presume that CPU and GPU give the same output** | **5 of 21 cells differ**, and the CPU is better in two and worse in three. All OCR regression test **fix the device** (`bench/corpus-d4.md` §9.3) |
+| **Fijar `OcrOptions.scale` always, explicitly** | Its defect is **3,0 → 216 fixed dpi** for any document. `scale = ppp_objetivo / 72` |
+| **VRAM budget is set by motor and by resolution** | EasyOCR: **5 026 MiB** with the image extracted → **11 877 MiB to 300 dpi**, to 411 MiB to exhaust the card «+2 079 MiB” of the phase 2 underestimate **5×** |
+| **Verify CABECERAS in process, not with `ffprobe` — but PYXELES with external probe** | 0,372 ms compared with 54,06 ms: **145×** for heads, and in 15 of 39 orders the subprocess cost more than converting. **REFUTADO PARCIALMENTE 21/08 at 14:00 for the other regime:** `magick` measures the same ink in **138 ms** where the reader is in process **2 834** on 1920×960 (**×20,5**), and **the crossing point is at ~0,1 Mpx** (`bench/contrato-quinto-punto.md` §4.3). **It's two regimes, not a single rule** |
+| **Strength what the engine cannot deduce; do not force what already deduces well** | To force the codec "by default" of the muxer `image2` **writes a JPEG inside a `.ppm`**: worse than not forcing anything. **A declared value "by default" is not a sound capacity.** Force the muxer, track mapping and coding restrictions (`bench/invocacion-aristas.md` §7.2) |
+| **`-frames:v 1 -update 1` when fate is a unique image** | Recover **13 of the 27** edges of the residue: it is the flag with better ratio of cost/benefit measured (edem §5.2) |
+| **`imagen → pdf` with density SHOWED TO THE PAGE, not fixed** | `-density 150` removes the mark P7 and keep giving **a A3 and a half**; calculating the density to fit: **A4 accurate and 7 of 7 Complete**, with the **6 of 6 degradations P7 disappeared** (same as above §6) |
+| **All sounding of the same engine's ESCRITOR and LECTOR pairing capabilities** | `ffmpeg -i x m.rgb` use the muxer `rawvideo`, **ignores the extension and blows the `pix_fmt` of the entrance**: the file called `.rgb` does not contain RGB (imdem §7.1) |
+| **`stdin=DEVNULL` in all subprocess** | See below |
+| **All long operation returns a `job_id` when you start** | See below |
+| **`mcp>=2.0.0` on FileX server** | See below |
 
-### 5.1 `stdin=DEVNULL` en todo subproceso — **MEDIDO**
+### 5.1 `stdin=DEVNULL` in all subprocess — **MEASURED**
 
-Todo subproceso corre con **`stdin=DEVNULL`**, con las **banderas no interactivas** (`-y`, `-nostdin`), con **timeout del lado del servidor** y **matando el árbol de procesos**, no solo el padre.
+All subprocess runs with **`stdin=DEVNULL`**, with the **non-interactive flags** (`-y`, `-nostdin`), with **timeout on the server side** and **killing the process tree**, not just the father.
 
-**El orden importa: `stdin=DEVNULL` primero, las banderas después.**
+**Order matters: `stdin=DEVNULL` first, the flags later.**
 
-**Evidencia:** `video-audio-mcp` **cuelga la sesión MCP entera** en la conversión más común que existe — ffmpeg hereda la tubería JSON-RPC como `stdin` y se queda esperando a que alguien conteste `Overwrite? [y/N]`. **1,4 s con `-y`. Infinito sin él.**
+**Evidence:** `video-audio-mcp` **the entire MCP session hangs** in the most common conversion that exists — FFmpeg inherits the JSON-RPC pipe as `stdin` and he's waiting for someone to answer `Overwrite? [y/N]`. **1,4 s with `-y`. Infinite without him.**
 
-Y el detalle que convierte esto en regla de construcción y no en disciplina: **el mismo fichero pasa `-y` en sus 7 invocaciones por `subprocess` y en ninguna de sus 32 por `ffmpeg-python`**. No es que sus autores ignorasen el problema: lo resolvieron en una vía y lo olvidaron en la otra.
+And the detail that makes this a rule of construction and not a discipline: **the same file passes `-y` in its 7 invocations for `subprocess` and in none of his 32 by `ffmpeg-python`**. It is not that his authors ignored the problem: they solved it in one way and forgot it in the other.
 
-> **Una disciplina que hay que recordar en cada punto de invocación no es una defensa.** Hay que cerrarla en la **construcción del proceso**, donde ninguna vía pueda saltársela.
+> **A discipline to be remembered at each point of invocation is not a defense.** We have to close it in the **process construction**, where no way can step.
 
-#### `-y` es NECESARIO y **NO SUFICIENTE** — resultado causal medido A/B (`bench/mcp-cabos-sueltos.md` §4.3)
+#### `-y` is NECESSARY and **NO SUFFECTIVE** — A/B as a result of the (`bench/mcp-cabos-sueltos.md` §4.3)
 
-Esto deja de ser una nota de orden y pasa a ser el motivo entero de la regla. Un servidor MCP mínimo con **dos herramientas idénticas salvo en una línea**, ejecutando la misma secuencia **con `-y` en todas partes** y sobre **rutas de salida nuevas**:
+This is no longer a command note and becomes the whole reason for the rule. A minimum MCP server with **two identical tools except in one line**, running the same sequence **with `-y` everywhere** and on **new output routes**:
 
-| Herramienta | Diferencia | Colgadas |
+| Tool | Difference | Hanging |
 |---|---|---:|
-| `conv_heredado` | `stdin` **no se toca** → hereda la tubería JSON-RPC | **2/5** |
+| `conv_heredado` | `stdin` **don't touch** → inherits the JSON-RPC pipe | **2/5** |
 | `conv_devnull` | **`stdin=subprocess.DEVNULL`** | **0/5** |
 
-**Y la variable que lo dispara es más estrecha de lo que parecía: no es «una tubería», es la tubería que el servidor MCP está leyendo a la vez.** Con tuberías mudas fuera de MCP, 0 de 15 secuencias colgaron; con la tubería JSON-RPC viva, 2 de 5. **El hijo y el bucle de lectura del servidor compiten por el mismo descriptor.**
+**And the variable that shoots it is narrower than it seemed: it is not “a pipe”, it is the pipe that the MCP server is reading at once.** With mute pipes outside MCP, 0 of 15 sequences hung; with the live JSON-RPC pipe, 2 of 5. **The child and the server reading loop compete for the same descriptor.**
 
-> **Una revisión que se conforme con «¿lleva `-y`?» da por bueno un código que cuelga la sesión el 40 % de las veces.** Y `-nostdin` tampoco basta por sí solo: empata con `-y` en los controles, pero **es otra bandera más que hay que acordarse de poner en cada punto de invocación**. Solo `stdin=DEVNULL` en el constructor del proceso no se puede olvidar, **porque no hay puntos de invocación: hay uno.**
+> **A review that conforms to “Does it go `-y`?» it's good for a code that hangs the session 40 % of the times.** AND `-nostdin` it's not enough for itself, either `-y` in the controls, but **is another flag more than to remember to put at each point of invocation**. Only `stdin=DEVNULL` in the process builder can not be forgotten, **because there are no points of invocation: there is one.**
 
-**Alcance del fallo, ampliado — MEDIDO:** de 1 herramienta reproducida end-to-end se pasa a **6 de las 26 que tocan ffmpeg**, con la clasificación de las 27 hecha **por AST** (reproducible, no recuento manual): **cero `overwrite_output()` y cero `stdin=` en todo el fichero**. El contraste es de tres órdenes de magnitud: **554-695 ms si la ruta de salida es nueva, infinito si ya existe.** Las 20 restantes quedan cubiertas por la clasificación, **no por ejecución**: eso sigue siendo **PENDIENTE**.
+**Scope of the failure, extended — MEASURED:** of 1 tool reproduced end-to-end is passed to **6 of the 26 that play FFmpeg**, with classification of the 27 made **by AST** (reproducible, not manual counting): **zero `overwrite_output()` and zero `stdin=` in the entire file**. The contrast is of three orders of magnitude: **554-695 ms if the route of output is new, infinite if already exists.** The 20 remaining covered by the classification, **not for implementation**: that's still **PENDING**.
 
-**Y matar el árbol no siempre alcanza al nieto — MEDIDO:** un `ffmpeg.exe` sobrevivió a un `taskkill /F /T` sobre el servidor. **FileX necesita inventario explícito de los procesos que lanza** (job object en Windows, grupo de procesos en POSIX), no confiar en la relación padre-hijo.
+**And killing the tree doesn't always reach the grandson —:** a `ffmpeg.exe` survived a `taskkill /F /T` on the server. **FileX needs explicit inventory of the processes it launches** (job object in Windows, process group in POSIX), not trust in the parent-child relationship.
 
-*(`ffmpeg-mcp-lite`, por su parte, dejó procesos `ffmpeg` huérfanos vivos **13 minutos** después de morir su servidor. De ahí lo de matar el árbol.)*
+*(`ffmpeg-mcp-lite`, for his part, he left processes `ffmpeg` orphans alive **13 minutes** after his server died, that's where he killed the tree.)*
 
-### 5.2 Toda operación larga devuelve un `job_id` al empezar — **MEDIDO**
+### 5.2 All long operation returns a `job_id` when you start — **MEASURED**
 
-**No bloquea. Nunca condicionado a un booleano, nunca bifurcando entre «rápido bloquea» y «lento devuelve asa»: una firma, un comportamiento.**
+**Never conditioned on a boolean, never bifurcating between "fast block" and "lenty returns asa": a signature, a behavior.**
 
-**Evidencia:** `ffmpeg_convert(… "webm")` sobre un clip de **5 segundos** superó los **900 s** del timeout del cliente. El modelo recibió `TimeoutError` **y la conversión había terminado bien**: en disco quedó un WebM VP9 válido de 559 046 B con la duración y la geometría exactas. **El trabajo estaba hecho y el modelo no podía saberlo**; un agente reintentaría y repetiría cómputo ya realizado.
+**Evidence:** `ffmpeg_convert(… "webm")` on a clip **5 seconds** he overtakes the **900 s** the model received `TimeoutError` **and conversion was completed well**: on disk, a WebM was left VP9 valid 559 046 B with the exact duration and geometry. **The job was done and the model couldn't know**; an agent would reinvent and repeat computing already performed.
 
-Es el modo de fallo que el patrón de asa resuelve — **pero solo si el asa se entrega al empezar, no al terminar**. Con un `convert()` bloqueante, FileX hereda este fallo tal cual. Y la bifurcación tampoco vale: **no se puede saber de antemano**, como demuestra que un clip de 5 s superase los 900 s.
+It's the fault mode that the handle pattern solves — **but only if the handle is delivered when it starts, not when it's finished**. With a `convert()` blocker, FileX inherits this fault as well. And fork is not worth: **you can't know in advance**, as it shows that a clip of 5 s superase the 900 s.
 
-### 5.3 Restricción de versión del SDK: **`mcp>=2.0.0`** — **MEDIDO**
+### 5.3 SDK version restriction: **`mcp>=2.0.0`** — **MEASURED**
 
-- ~~**Tasks (SEP-1686) fue ELIMINADO de la especificación**~~ — **el HECHO se sostiene y la CAUSA se queda corta; corregido el 04/09/2026** (`bench/tasks-protocolo.md`, C48). **Tasks no se puede usar hoy, y por dos razones más fuertes que «lo quitaron de la especificación». (a) El SDK no trae el mecanismo:** en `mcp 2.0.0` no existen `mcp/{client,server,shared}/experimental`, `grep -rn "enable_tasks\|TaskStore"` da **0 líneas** y `dir(Server)` no tiene un solo atributo con `task`. **(b) El cliente no declara la capacidad:** Claude Code **2.1.260** anuncia `roots` y `elicitation`, y **`tasks` no está** — un `Task` nativo sería código muerto. **Lo que sí sigue existiendo son los TIPOS de cable, y sólo de la era `2025-11-25`:** 18 tipos de tarea en `_v2025_11_25` y **0** en `_v2026_07_28`. `mcp.types` reexporta el módulo **agregado** de las dos eras, así que `hasattr(types, 'CreateTaskResult')` da `True` y **no significa nada**: es la unión, no la era vigente. **Así que el `job_id` hay que construirlo entero:** `job_status` / `job_result` / `job_cancel`, con el vocabulario de estado de SEP-1686 (`working`/`completed`/`failed`/`cancelled`; el quinto, `input_required`, no aplica mientras FileX no elicite), un intervalo de sondeo sugerido por el servidor (~1.000 ms para conversiones) y un TTL. **Y no es una reimplementación evitable:** el mecanismo **se puede** rehacer a mano —los cuatro `tasks/*` se registran con `add_request_handler` y **responden de punta a punta, `rc=0`**—, pero el SDK **no anuncia** la capacidad y el cliente **no la pide**; y la mitad cara —persistir en disco, matar el árbol de procesos, TTL— hay que escribirla igual, porque la CLI, el watcher y la API **no hablan MCP**. **Coste medido de las tres salidas:** retirar `job` ahorra **153 tokens de catálogo (9,27 %)**; soportar los dos cuesta **+22 (+1,33 %)**; mantenerlo cuesta 0 y es lo recomendado. **Revisar cuando un cliente declare `tasks`** — la comprobación es una ejecución de ~7 s y está escrita en `bench/salidas-tasks-protocolo/`.
-- **El estado del trabajo se persiste en disco**, no en memoria de la sesión. El fallo de origen es que **el trabajo sobrevivió a quien lo esperaba**: si el `job_id` solo vive en el proceso del servidor MCP, una caída o una reconexión reproducen exactamente el fallo que se quería arreglar. Un JSON por trabajo en el directorio de estado sirve además a la CLI, al watcher y a la API: **los cuatro frentes ven el mismo trabajo.**
-- **`job_cancel` mata el árbol de procesos**, no solo marca el estado.
-- **`mcp 2.0.0` negocia el protocolo `2026-07-28`** — hay **tres** eras en juego (2024-11-05, 2025-11-25, 2026-07-28), no dos. **La incompatibilidad es asimétrica:** un servidor 2.0.0 habla con clientes 1.8.1 y 1.29.0; **un servidor 1.8.x muere ante un cliente 2.0.0** (caída de proceso, no error de protocolo).
-- **Los tres precios de fijar `>=2.0.0`, para que consten:** `mimeType`→`mime_type`, `isError`→`is_error`, `inputSchema`→`input_schema` (migración mecánica pero total); `ctx.meta` ya no trae `progressToken` y **el patrón viejo falla en silencio**; y el cuerpo de una herramienta que pida roots **se ejecuta dos veces** por llamada, así que hay que escribirlas idempotentes hasta esa línea.
-- ~~**PENDIENTE:** medir `mcp 2.0.0` contra clientes reales.~~ **MEDIDO el 21/08/2026 (`bench/mcp-cabos-sueltos.md` §1). La restricción se mantiene, y el resultado quita urgencia a media sección:**
+- ~~**Tasks (SEP-1686) was ELIMINATE OF THE Specification**~~ — **HECHO is held and the CAUSA is cut; corrected 04/09/2026** (`bench/tasks-protocolo.md`, C48). **Tasks cannot be used today, and for two stronger reasons than "they removed it from the specification." (a) The SDK does not bring the mechanism:** in `mcp 2.0.0` there are no `mcp/{client,server,shared}/experimental`, `grep -rn "enable_tasks\|TaskStore"` gives **0 lines** and `dir(Server)` he doesn't have a single attribute `task`. **((b) The client does not declare the capacity:** Claude Code **2.1.260** announces `roots` and `elicitation`, and **`tasks` it's not** — a `Task` native would be code dead. **What does still exist are the cable TIPOS, and only the era `2025-11-25`:** 18 types of task in `_v2025_11_25` and **0** in `_v2026_07_28`. `mcp.types` reexport the module **aggregate** of the two eras, so `hasattr(types, 'CreateTaskResult')` gives `True` and **it means nothing**: is the union, not the current era. **So the `job_id` you have to build it whole:** `job_status` / `job_result` / `job_cancel`, with the SEP state vocabulary-1686 (`working`/`completed`/`failed`/`cancelled`; the fifth, `input_required`, does not apply while FileX does not choose), a probe interval suggested by the server (~1.000 ms for conversions) and a TTL. **And it's not a preventable re-implementation:** the mechanism **can be** hand-to-hand remake — the four `tasks/*` are recorded with `add_request_handler` and **respond from tip to tip, `rc=0`**—, but the SDK **no, no** capacity and customer **she doesn't ask**; and half face — to persist on disk, to kill the process tree, TTL — you have to write it the same way, because the CLI, the watcher and the API **they don't speak MCP**. **Cost measured from the three outputs:** withdrew `job` save **153 tokens catalogue (9,27 %)**; to stand the two costs **+22 (+1,33 %)**; keep it up 0 and it's recommended. **Check when a client declares `tasks`** — the check is an execution ~7 and is written in `bench/salidas-tasks-protocolo/`.
+- **The state of work persists on disk**, not in memory of the session. The source failure is that **the work survived the one who expected it**: if the `job_id` only lives in the process of the MCP server, a fall or a reconnection reproduces exactly the fault that was wanted to be fixed. A JSON for work in the state directory also serves the CLI, the watcher and the API: **the four fronts see the same work.**
+- **`job_cancel` kills the process tree**, not only marks the state.
+- **`mcp 2.0.0` negotiates the protocol `2026-07-28`** — there are **three** you were at stake (2024-11-05, 2025-11-25, 2026-07-28), no two. **Incompatibility is asymmetric:** a server 2.0.0 talk to customers 1.8.1 and 1.29.0; **a server 1.8.x dies before a client 2.0.0** (process failure, no protocol error).
+- **The three prices to set `>=2.0.0`, to hold:** `mimeType`→`mime_type`, `isError`→`is_error`, `inputSchema`→`input_schema` (mechanical but total migration); `ctx.meta` no, no `progressToken` and **the old pattern fails in silence**; and the body of a tool that asks for roots **run twice** by call, so you have to write them down to that line.
+- ~~**PENDING:** measure `mcp 2.0.0` against real customers.~~ **MEASURED on 21/08/2026 (`bench/mcp-cabos-sueltos.md` §1). The restriction is maintained, and the result is removed by half section:**
 
-#### Lo que negocia el cliente real, y por qué cambia las prioridades — MEDIDO
+#### What the real customer negotiates, and why he changes priorities — MEASURE
 
-Un servidor sobre `mcp 2.0.0` habló **sin fricción** con **Claude Code 2.1.238** (cero errores, cero avisos de deprecación). Pero lo que se negoció **no es la era moderna**:
+A server on `mcp 2.0.0` spoke **without friction** with **Claude Code 2.1.238** (zero mistakes, zero warnings of deprecation). But what was negotiated **it's not the modern era**:
 
 ```json
 {"protocolo_negociado": "2025-11-25",
@@ -871,298 +873,298 @@ Un servidor sobre `mcp 2.0.0` habló **sin fricción** con **Claude Code 2.1.238
  "client_params": {"client_info": {"name": "claude-code", "version": "2.1.238"}}}
 ```
 
-- **Claude Code negocia `2025-11-25`, no `2026-07-28`** — va **una era por detrás** del `LATEST_PROTOCOL_VERSION` del SDK de Python.
-- **Consecuencia 1: `session.list_roots()` funciona.** El `NoBackChannelError` de `bench/sdk-mcp-capacidades.md` §2.3 es real, pero **hoy no se dispara con este cliente**.
-- **Consecuencia 2: `Resolve(ListRoots)` usa la vía clásica**, no `InputRequiredResult`. **El cuerpo de la herramienta NO se ejecuta dos veces con este cliente.** La regla de idempotencia **sigue siendo necesaria** —el cliente se actualizará— **pero no es urgente**.
-- **El cliente declara `roots` con `listChanged: true` y `elicitation: {}`** (no `sampling`), **manda un root** —el directorio del proyecto— y **manda `progress_token` en cada llamada**, más una extensión propia `claudecode/toolUseId`. El canal de progreso está disponible sin pedirlo.
+- **Claude Code negotiates `2025-11-25`, no `2026-07-28`** — go **one was behind** of the `LATEST_PROTOCOL_VERSION` of Python SDK.
+- **Consequence 1: `session.list_roots()` works.** The `NoBackChannelError` of `bench/sdk-mcp-capacidades.md` §2.3 it's real, but **today you don't shoot with this client**.
+- **Consequence 2: `Resolve(ListRoots)` use the classic track**, no `InputRequiredResult`. **The body of the tool is NOT executed twice with this client.** The rule of idempotence **remains necessary** —the customer will be updated— **but it's not urgent**.
+- **The client declares `roots` with `listChanged: true` and `elicitation: {}`** (no `sampling`), **send a root** —the project directory—and **- No `progress_token` in every call**, more an extension of its own `claudecode/toolUseId`. The progress channel is available without asking for it.
 
-> **La recomendación queda reforzada, no debilitada: construir sobre `mcp>=2.0.0` es lo correcto precisamente porque negocia hacia abajo.** FileX se escribe una vez y funciona en las tres eras. **Lo que hay que quitar del plan es la urgencia**: el código de `Resolve(ListRoots)` hay que escribirlo, pero el camino que hoy se ejercita es el clásico.
+> **The recommendation is reinforced, not weakened: to build on `mcp>=2.0.0` it's the right thing to do right because it negotiates down.** FileX is written once and works in the three eras. **What needs to be removed from the plan is urgency**: the code `Resolve(ListRoots)` you have to write it, but the way that you exercise today is the classic.
 
-**Un detalle operativo de distribución, MEDIDO y con coste humano:** al añadir un servidor a la `.mcp.json` del proyecto, `claude mcp list` responde `⏸ Pending approval (run 'claude' to approve)`. **Cualquier cambio en la `.mcp.json` vuelve a dejar el servidor pendiente, y la aprobación es interactiva.** Un `filex init` que escriba la `.mcp.json` **no deja el servidor conectado**: hace falta un paso humano, y conviene decirlo en la documentación de instalación en vez de que lo descubra el usuario.
+**A operational detail of distribution, MEA and with human cost:** by adding a server to the `.mcp.json` of the project, `claude mcp list` returns `⏸ Pending approval (run 'claude' to approve)`. **Any change in the `.mcp.json` back to leave the server pending, and the approval is interactive.** A `filex init` that writes the `.mcp.json` **does not leave the connected server**: a human step is needed, and it is appropriate to say it in the installation documentation instead of the user discovering it.
 
-Detalle completo en `bench/sdk-mcp-capacidades.md` §3.6 y §5.2, y **la prueba contra el cliente real en `bench/mcp-cabos-sueltos.md` §1**.
-
----
-
-## 6. Trampas conocidas (ya se cayó en ellas; no repetir)
-
-1. **Medir con ruido no es medir.** Una tanda NVENC que coincidió con una descarga dio mediana de 14 513 ms frente a los 1 973 reales: **error de 7,4×**. Usa `bench/lib/harness.sh`, que toma medianas de n≥9, registra el estado de la GPU antes y después, y etiqueta cada medición como `limpia` o `SUCIA`.
-2. **Windows Defender infla el primer arranque** de un binario recién compilado (41 → 110 ms). Calienta antes de medir.
-3. **Surya 0.22.1 no sirve**: ya no es un modelo en proceso, lanza un contenedor `vllm/vllm-openai:v0.20.1` que reserva el 85 % de la VRAM (10,4 GB de los 9,7 libres) y se cuelga sin excepción. **Marker hereda el bloqueo.**
-4. **`onnxruntime-gpu` 1.29.0 exige CUDA 13** y cae a CPU en silencio mientras afirma lo contrario. Usa **1.22.0**.
-5. **docling 2.120.3 tiene un bug**: rellena `EngineConfig.paddle.use_cuda` y `.torch.use_cuda` pero **olvida `.onnxruntime.use_cuda`**, que es el backend por defecto. Otra razón para usar `backend="torch"`.
-6. **Los dos servidores MCP de referencia no caben en un venv** (`mcp~=1.8.0` frente a `mcp>=2.0.0`). Por eso hay tres entornos separados.
-7. **`magick compare -metric SSIM` devuelve 0 para imágenes idénticas** en esta build: se comporta como disimilitud. Usa PSNR y RMSE.
-8. **Clonar en Windows necesita `git -c core.longpaths=true`** para algunos repos (gotenberg falló por un fichero de prueba en sueco).
-9. **Un verificador escrito literalmente desde la especificación da un 17 % de falsos positivos.** La primera versión del prototipo dio **9-10 falsos positivos sobre 53 salidas correctas**: tolerancia de ±10 ms imposible para códecs de trama (una trama de MP3 dura 26,1 ms), AVIF con techo de 12 bits contado como degradación, `magick identify %x` devolviendo **píxeles por centímetro** para PNG, el bitrate tratado como contrato en vez de como petición, el desfase de una fila entre CSV y JSON… **Las ~85 líneas de excepciones no son un refinamiento posterior: son parte del contrato**, y ninguna se deduce de §4.2. *(Y una perla: `"aac".lstrip("a_")` devuelve `"c"` — `lstrip` opera sobre un conjunto de caracteres.)*
-10. **Rasterizar un PDF a ppp fijos es un error de medición, no un parámetro cómodo.** El arnés de la fase 2 de OCR rasterizaba todo a 200 ppp; `escaneado_d2/d3.pdf` llevan imágenes de **100 ppp nativos**. Ese ×2 de interpolación **produjo tres cifras de CER que parecían un límite de los motores y no lo eran** (PaddleOCR en d3: 75,9 % a 200 ppp, **2,5 % a 100**). Cualquier etapa que rasterice debe leer los ppp de la fuente. Ver `bench/gpu-fase2.md` (aviso de cabecera) y `bench/ocrmypdf.md` §3.4.
-    **Matiz MEDIDO el 21/08 (`bench/ocr-ppp-nativos.md` §4), y es importante para no sobrecorregir:** el artefacto **no afecta a los cuatro motores por igual**. En **d2 vale cero** para PaddleOCR y EasyOCR (el 43,0 % de EasyOCR es un fallo real), y en **d3 es de un solo motor**: los **+73,4 puntos son todos de PaddleOCR**, mientras que para RapidOCR (**−11,4**) y Docling+RapidOCR torch (**−17,7**) la cifra vieja de 200 ppp era **su mejor resultado**. **«A ppp nativos siempre es mejor» es falso como regla general**; lo que es cierto es que siempre es **más rápido** (×1,48 a ×3,13) y **más barato en VRAM** (hasta 6 851 MiB menos), y más preciso **con el motor que resuelve el caso**.
-11. **`realpath` es un vector de DoS.** Una ruta de ~6 000 componentes cuesta **5-16 s**, y `realpath(strict=False)` sigue cadenas de enlaces sin límite. Topes léxicos **antes** de resolver: regla R17 de §4.6.
-12. **Un subproceso hereda tu `stdin`.** ffmpeg sin `-y` sobre la tubería JSON-RPC cuelga la sesión MCP entera, para siempre. Regla §5.1.
-13. **Un testigo de ruido monohilo es ciego a la contención multinúcleo.** El testigo del proyecto —un bucle determinista de Python antes y después de cada tanda— **etiquetó `limpia` una tanda que salió ×6,8 sobre el mismo control del informe anterior** (V6 `framemd5`: **879 ms frente a 129 ms**). Con 12 núcleos, un bucle monohilo **cabe en un núcleo libre y no se entera**, mientras las sondas externas van varias veces más lentas. **Hacen falta dos testigos: el monohilo mide la DERIVA dentro de la tanda; uno de lanzamiento de proceso mide el NIVEL de carga de la máquina.** Ver `CLAUDE.md` §3 y `bench/verificador-ghostscript.md` §4. *(Calibración en reposo que sale gratis: `ffprobe -version` 26,5–26,8 ms; **`gswin64c --version` 121,7 ms** — Ghostscript tarda 122 ms en cargar sus 27,7 MB de DLL antes de mirar el fichero, y ese número es el que hace justa la comparación con los motores de GPU.)*
-14. **Un catálogo de aristas sin el `build` como dimensión miente en alguna máquina.** `svg→png` con `magick` es **real en Windows y nominal (rc=1) en el Debian del contenedor**; `epub→pdf` es **real con Calibre y nominal con LibreOffice**; `png→ico` es **real por ffmpeg y nominal por ImageMagick**. **La arista mínima viable es `(origen, destino, motor, parametrización, build)`** (`bench/aristas-nominales.md` §9.2). **Confirmado desde otro carril el 21/08: el `build` decide 19 de las 33 semiaristas de salida muertas de ffmpeg** —codificadores no compilados— **y la `parametrización` otras 8** (`bench/invocacion-aristas.md` §3.2).
-15. **El lock de GPU del proyecto no es de máquina.** `gpu_acquire`/`gpu_release` usan un fichero **dentro de `bench/`**: excluye a otros agentes de FileX y **no ve otra sesión en el mismo equipo**. Una prueba de VRAM en `D:\Work\research\ASR` ocupando **11 754 de 12 288 MiB** dejó una tanda **12 minutos sin procesar una sola imagen** (`bench/ppp-y-normalizacion.md` §1.3). **Si la GPU va lenta y el lock está libre, mira los PID.** Que pase a ser de máquina es **PENDIENTE**.
-16. **El testigo de ruido necesita su propio tope.** Con dos agentes en paralelo, `ffprobe -version` llegó a **×94,6** del reposo y a **agotar un timeout de 60 s**, tumbando una tanda entera. **Un testigo que puede tumbar la medición no es un testigo:** tope de 20 s, devolviendo el tope y marcando `SUCIA` (`bench/contrato-quinto-punto.md` §9). **Y las cifras absolutas de tandas distintas no son comparables:** la misma suite de fidelidad sobre los mismos ficheros dio 46 332 ms en una sesión y **70 693 ms** en otra.
-17. **Este ImageMagick es Q16-HDRI y escribe los crudos a 16 bits/canal.** Releer un `.rgb` con `-depth 8` **no falla**: consume la mitad del fichero, entrega **la geometría exacta pedida** y **píxeles basura**, y **pasa los cuatro puntos del contrato** (`bench/invocacion-aristas.md` §4.1). Deriva la profundidad de **bytes ÷ píxeles** y elige por **RMSE**. Y **compara contra la referencia IDEAL DEGRADADA, no contra el original en color**: `gray`, `graya` y `mono` dan RMSE 0,35–0,42 contra el original y **exactamente 0** contra su referencia correcta.
+Complete detail in `bench/sdk-mcp-capacidades.md` §3.6 and §5.2, and **the actual customer test `bench/mcp-cabos-sueltos.md` §1**.
 
 ---
 
-## 7. Plan de construcción
+## 6. Known pitfalls (he already fell on them; not repeating)
 
-### Hito 1 — Registro, grafo y CLI — **HECHO el 22/08/2026**
+1. **Measuring with noise is not measuring.** A NVENC batch that coincided with a median discharge 14 513 compared with the 1 973 actual: **error 7,4×**. Uses `bench/lib/harness.sh`, which takes medium n≥9, registers the GPU status before and after, and labels each measurement as `limpia` or `SUCIA`.
+2. **Windows Defender inflates the first startup** of a newly compiled binary (41 → 110 (ms). Heat before measuring.
+3. **Surya 0.22.1 it's no use**: it's no longer a model in process, it throws a container `vllm/vllm-openai:v0.20.1` that reserves the 85 % of the VRAM (10,4 GB of 9,7 and hang without exception. **Marker inherits the block.**
+4. **`onnxruntime-gpu` 1.29.0 demands CUDA 13** and falls to CPU in silence while affirming the opposite. Use **1.22.0**.
+5. **docling 2.120.3 it's got a bug**: filled in `EngineConfig.paddle.use_cuda` and `.torch.use_cuda` but **forget it `.onnxruntime.use_cuda`**, which is the default backend. Another reason to use `backend="torch"`.
+6. **The two reference MCP servers do not fit in a venv** (`mcp~=1.8.0` compared with `mcp>=2.0.0`). That's why there are three separate environments.
+7. **`magick compare -metric SSIM` returns 0 for identical images** in this build: it behaves as a dissimilarity. Use PSNR and RMSE.
+8. **Clonar in Windows needs `git -c core.longpaths=true`** for some repos (gotenberg failed by a test file in Swedish).
+9. **A verifier written literally from the specification gives a 17 % of false positives.** The first version of the prototype gave **9-10 false positives on 53 correct outputs**: tolerance ±10 ms impossible for plot codecs (a plot of MP3 hard 26,1 ms), AVIF with ceiling 12 bits counted as degradation, `magick identify %x` back **pixels per centimeter** for PNG, the bitrate treated as a contract instead of as a request, the defaction of a row between CSV and JSON… **The ~85 lines of exceptions are not a further refinement: they are part of the contract**, and none of them deduces §4.2. *(And a pearl: `"aac".lstrip("a_")` returns `"c"` — `lstrip` operates on a set of characters.)*
+10. **Rasterization a PDF to fixed dpi is a measurement error, not a comfortable parameter.** The harness of the phase 2 from OCR, I was rasterization everything 200 dpi; `escaneado_d2/d3.pdf` they carry images of **100 native dpi**. That's him ×2 interpolation **produced three figures of CER that seemed to be a limit of the engines and were not** (PaddleOCR in d3: 75,9 % to 200 dpi, **2,5 % to 100**). Any stage that rasters should read the ppps from the source. See `bench/gpu-fase2.md` (header warning) and `bench/ocrmypdf.md` §3.4.
+    **Matiz MEASURED 21/08 (`bench/ocr-ppp-nativos.md` §4), and it's important not to overrun:** the artifact **does not affect the four engines alike**. In **d2 worth zero** for PaddleOCR and EasyOCR (the 43,0 % EasyOCR is a real fault), and **d3 is single motor**: the **+73,4 points are all from PaddleOCR**, while for RapidOCR (**−11,4**) and Docling+RapidOCR torch (**−17,7**) the old figure 200 dpi was **your best result**. **«Native dpi is always better» is false as general rule**; what's true is that it's always **faster** (×1,48 to ×3,13) and **cheaper in VRAM** (up to 6 851 Less MiB), and more precise **with the engine that solves the case**.
+11. **`realpath` is a DoS vector.** A route ~6 000 components **5-16 s**, and `realpath(strict=False)` follow routes of boundless links. Lexicon tops **before** to resolve: rule R17 of §4.6.
+12. **A subprocess inherits your `stdin`.** FFmpeg without `-y` on the JSON-RPC pipe hangs the entire MCP session, forever §5.1.
+13. **A single-hylo noise witness is blind to multi-nucleus containment.** The Project Witness—a Python Determinist Loop Before and After Each Tanda— **tag `limpia` a batch that came out ×6,8 on the same control of the previous report** (V6 `framemd5`: **879 ms compared with 129 ms**). With 12 cores, a monohilo loop **fits into a free core and doesn't find out**, while external probe go several times slower. **Two witnesses are required: the monohile measures the DERIVA inside the batch; one process release measures the LEVEL of loading the machine.** See `CLAUDE.md` §3 and `bench/verificador-ghostscript.md` §4. *(Calibration at rest that goes free: `ffprobe -version` 26,5–26,8 ms; **`gswin64c --version` 121,7 ms** — Ghostscript's late 122 ms to load your 27,7 MB of DLL before looking at the file, and that number is the one that makes the comparison with GPU engines just.)*
+14. **A catalogue of edges without the `build` as a dimension lies in some machine.** `svg→png` with `magick` is **real in Windows and nominal (rc=1) in the Debian container**; `epub→pdf` is **with Calibre and nominal with LibreOffice**; `png→ico` is **real by FFmpeg and nominal by ImageMagick**. **The minimum viable edge is `(origen, destino, motor, parametrización, build)`** (`bench/aristas-nominales.md` §9.2). **Confirmed from another lane 21/08: the `build` decide 19 of the 33 dead departing semiarists of FFmpeg** —non-compiled encoders— **and the `parametrización` other 8** (`bench/invocacion-aristas.md` §3.2).
+15. **The GPU lock of the project is not machine.** `gpu_acquire`/`gpu_release` use a file **inside `bench/`**: excludes other agents from FileX and **he doesn't see another session on the same machine**. A test of VRAM in `D:\Work\research\ASR` occupying **11 754 of 12 288 MiB** left a batch **12 minutes without processing a single image** (`bench/ppp-y-normalizacion.md` §1.3). **If the GPU goes slow and the lock is free, look at the PIDs.** That it's a machine thing **PENDING**.
+16. **The noise witness needs his own tope.** With two agents in parallel, `ffprobe -version` he came to **×94,6** of the rest and **exhaust a timeout 60 s**, lying a whole lot. **A witness who can lay down the measurement is not a witness:** cap 20 s, returning the cap and marking `SUCIA` (`bench/contrato-quinto-punto.md` §9). **And the absolute numbers of different tandas are not comparable:** the same fidelity suite on the same files gave 46 332 ms in a session and **70 693 ms** in another.
+17. **This ImageMagick is Q16-HDRI and write the crudes to 16 bits/channel.** # Releer a `.rgb` with `-depth 8` **no fault**: consumes half of the file, deliveries **the exact geometry requested** and **pixels rubbish**, and **pass the four points of the contract** (`bench/invocacion-aristas.md` §4.1). Defuses the depth of **bytes ÷ pixels** and choose for **RMSE**. AND **compared against the IDEAL reference DEGRADADA, not against the original in color**: `gray`, `graya` and `mono` yield RMSE 0,35–0,42 against the original and **exactly 0** against its correct reference.
 
-> **Estado, criterio por criterio. Tres de cuatro se demuestran contra los motores reales; el cuarto NO se puede demostrar en esta máquina y se dice.**
+---
+
+## 7. Construction plan
+
+### Milestone 1 — Registration, graph and CLI — **COMPLETED on 22/08/2026**
+
+> **State, criterion by criterion. Three out of four are shown against the real engines; the fourth one can NOT be demonstrated on this machine and is said to be.**
 >
-> | Criterio | Estado |
+> | Criterion | Status |
 > |---|---|
-> | Convierte un fichero de **cada categoría** del corpus | ✅ `alpha.png→webp`, `patologico_2pistas.mkv→mp4`, `tipico.flac→mp3`, `tipico_texto.pdf→png`. Los cuatro con contrato, tres de ellos **6/6** |
-> | Un motor cuyo binario falta **se auto-excluye y se informa** | ✅ `filex motores` lista los presentes con su versión **sondeada en ejecución** y los ausentes por su capacidad |
-> | Cuando **no hay camino, explica por qué** | ✅ tres motivos distintos: nadie lee el origen, nadie escribe el destino, o el destino solo se escribe desde formatos inalcanzables — **nombrándolos** |
-> | Resuelve 2 saltos **y explica por qué rechaza un camino que rasteriza** | ✅ **CERRADO el 22/08 con el motor documental** (`bench/hito5-documental.md`). `filex plan a.docx b.pdf` elige `docx→pdf` por LibreOffice y **descarta `docx→png→pdf` diciendo por qué**: *«rasteriza en `docx→png` y `pdf` admite texto: el resultado tendría la geometría correcta y ni una letra seleccionable»*. Es el **mismo binario** en las dos ramas —`--convert-to pdf` da 456 caracteres, `--convert-to png` da 0—, así que no compara motores sino caminos. **Y hubo que arreglar el núcleo para poder decirlo:** `TOPE_CANDIDATOS = 8` guardaba los ocho más baratos y un camino que rasteriza cuesta +1000, así que en cuanto hubo ocho alternativas buenas —con solo LibreOffice ya había siete— **el rechazo dejó de explicarse sin que ninguna prueba lo notara**. Ahora tiene hueco reservado: se explica, no se elige |
+> | Converts a file **each category** of the corpus | ✅ `alpha.png→webp`, `patologico_2pistas.mkv→mp4`, `tipico.flac→mp3`, `tipico_texto.pdf→png`. The four with a contract, three of them **6/6** |
+> | A motor whose binary is missing **self-excludes and reports** | ✅ `filex motores` list the present with their version **performance** and those absent by their capacity |
+> | When **there is no way, explains why** | ✅ three different reasons: no one reads the origin, no one writes the destination, or the destination is only written from unreachable formats — **appointing them** |
+> | Resolves 2 steps **and explains why he rejects a path that rashes** | ✅ **CLOSED on 22/08 with the documentary motor** (`bench/hito5-documental.md`). `filex plan a.docx b.pdf` choose `docx→pdf` for LibreOffice and **discards `docx→png→pdf` saying why**: *«rasteriza en `docx→png` and `pdf` supports text: the result would have the correct geometry and not a selectable letter»*. Is the **binary** in the two branches —`--convert-to pdf` gives 456 characters, `--convert-to png` gives 0—, so it doesn't compare motors but paths. **And we had to fix the core so we could say it:** `TOPE_CANDIDATOS = 8` I kept the cheapest eight and a path that rasterizes costs +1000, so as soon as there were eight good alternatives — with only LibreOffice there were seven— **the rejection stopped explaining without any test noticeing**. Now it has reserved space: it is explained, not chosen |
 >
-> **Lo que sí se demuestra hoy contra un competidor:** `patologico_2pistas.mkv` tiene **dos pistas de audio** y la salida tiene **dos**. ConvertX y SnapOtter entregan **una** y declaran éxito. Es `-map 0` explícito, y es el motivo de que esté en las reglas.
+> **What is demonstrated today against a competitor:** `patologico_2pistas.mkv` has **two audio tracks** and the output has **two**. ConvertX and SnapOtter Deliver **a** and declare success `-map 0` explicit, and it's the reason that he's in the rules.
 >
-> **Y una autocorrección del propio hito, encontrada al probar:** la penalización por pérdida estaba **en la arista** («origen con pérdida y destino con pérdida») y hacía que el grafo prefiriera `mkv→flac→mp3` sobre `mkv→mp3` — un salto más, un intermedio enorme y **exactamente la misma codificación con pérdida al final**. Va por **camino**: se cuentan los saltos que ESCRIBEN con pérdida y se perdona el primero. Con prueba de regresión.
+> **And a self-correction of the milestone itself, found when testing:** the penalty for loss was **in the edge** («origin with loss and destination with loss”) and made the graph prefer `mkv→flac→mp3` on `mkv→mp3` — one more step, one huge intermediate and **exactly the same code with loss at the end**. It's going for **road**: are counting the steps that are SCRIBEN with loss and the first one is forgiven. With regression test.
 >
-> **Deuda declarada:** (1) ~~`bench/scripts/verificador.py` se **importa** desde `bench/` en vez de vivir en `filex/` — moverlo ahora rompería las citas `fichero:línea` de doce informes y del patrón oro~~ **CERRADA el 22/08, y el motivo que la sostenía era FALSO: `git grep` sobre todo el árbol da CERO citas `verificador.py:NNN`** (`bench/hito3-mudanza.md`). Nunca existieron; lo di por hecho sin comprobarlo. La única referencia con número que hay —un traceback en `firmas-contrato.md`— **ya estaba caducada antes de mover nada**, porque el fichero creció 405 líneas después de aquel informe: **la trazabilidad la rompió el crecimiento normal, no el traslado**. El verificador vive ahora en `filex/verificador.py`, byte a byte, con los números de línea conservados, y `bench/scripts/verificador.py` es un envoltorio que aliasea en `sys.modules` para que los 19 arneses de `bench/` sigan viendo **un solo objeto-módulo**; (2) las aristas `sin_sondear` son 132 de 156: el sondeo real de capacidades por arista está **pendiente**, y hasta entonces cuestan +2,0 para no adelantar nunca a una medida; (3) `Ghostscript.orden` escribe **un solo fichero** y un PDF de varias páginas necesita `%d`, que es una salida multifichero y **el patrón oro no tiene ni una** (C22).
+> **Debt declared:** (1) ~~`bench/scripts/verificador.py` it **it matters** from `bench/` instead of living in `filex/` — moving it now would break the dates `file:line` of twelve reports and of the gold standard~~ **CLOSED on 22/08, and the motive that held it was FALSO: `git grep` especially the tree gives CERO quotes `verificador.py:NNN`** (`bench/hito3-mudanza.md`). They never existed; I gave it by fact without checking it. The only reference with number there is—a traceback in `firmas-contrato.md`— **I was already expired before I moved anything**, because the file grew 405 lines after that report: **traceability broke normal growth, not transfer**. The verifier lives now in `filex/verificador.py`, byte a byte, with the retained line numbers, and `bench/scripts/verificador.py` it's a wrapper that allys in `sys.modules` for the 19 harnesses of `bench/` keep watching **one object-modulum**; (2) the edges `sin_sondear` are 132 of 156: the real sound of abilities by arista is **pending**, and until then they cost +2,0 never to advance to a measure; (3) `Ghostscript.orden` write **a single file** and a PDF of several pages needs `%d`, which is a multi-ficher output and **the gold standard has not even a** (C22).
 
-**Qué:** portar el registro de transmute, construir el grafo dirigido con coste por arista, y una CLI `filex entrada.x salida.y` con autodetección de camino. Motores: **ffmpeg e ImageMagick** (75 % de la cobertura de formatos).
+**What:** portar the transmute record, build the graph led by arista, and a CLI `filex entrada.x salida.y` with self-detection of road: **FFmpeg e ImageMagick** (75 % of the coverage of formats).
 
-**Aceptación:**
-- Convierte al menos un fichero de cada categoría del corpus.
-- **Resuelve `docx→webp` en 2 saltos** —el único de los tres ejemplos originales que es alcanzable en esta máquina— **y explica por qué rechaza un camino que rasteriza** cuando el destino admite texto. Lo segundo es lo que demuestra de verdad la tesis: alcanzar es fácil, elegir bien no.
-- Un motor cuyo binario falta se auto-excluye y la CLI lo informa, en lugar de fallar.
-- Cuando no hay camino, explica **por qué**.
+**Acceptance:**
+- Converts at least one file in each category of corpus.
+- **Resolves `docx→webp` in 2 steps** —the only of the three original examples that is achievable in this machine— **and explains why he rejects a path that rashes** the second is what really proves the thesis: to reach is easy, to choose good not.
+- A motor whose missing binary is self-excludes and the CLI informs it, instead of failing.
+- When there is no way, he explains **why**.
 
-> **Por qué se cambió este criterio — MEDIDO (`bench/fidelidad-caminos.md` §1.4).** Exigía «al menos una conversión de 2 saltos: `epub→png`, `docx→webp` o `tex→docx`». **Dos de los tres son inalcanzables aquí, y eso es información útil, no un fracaso:**
-> - **`epub→png` y `epub→docx` mueren en la arista `epub→pdf`**: Gotenberg declara `.epub` entre sus extensiones **pero LibreOffice no tiene filtro de importación de EPUB** — solo lo exporta. HTTP 500 con **tres** EPUB distintos, incluidos los de los corpus de transmute y docling.
-> - **`tex→docx` es inalcanzable sin Pandoc ni XeLaTeX**, y ninguno está instalado.
+> **Why this criterion was changed — MEASURE (`bench/fidelidad-caminos.md` §1.4).** It demanded “at least one conversion 2 steps: `epub→png`, `docx→webp` or `tex→docx`». **Two of the three are unreachable here, and that's useful information, not a failure:**
+> - **`epub→png` and `epub→docx` die in the edge `epub→pdf`**: Gotenberg declares `.epub` between their extensions **but LibreOffice does not have EPUB import filter** — only exports it 500 with **three** Different EPUBs, including those of transmute and docling corpus.
+> - **`tex→docx` is unattainable without Pandoc or XeLaTeX**, and none is installed.
 >
-> **De los tres criterios se cumplía uno.** Eran, además, los ejemplos estrella con que `HUECOS.md` §2 y `analysis/00-matriz-formatos.md` justificaban el grafo: la lección es que **una arista declarada por el catálogo de un motor no es una arista** (ver también `txt→png`, `pdf→txt` y `mp4→pdf`, refutadas por ejecución).
+> **Of the three criteria one met.** They were also the star examples with which `HUECOS.md` §2 and `analysis/00-matriz-formatos.md` they justified the graph: the lesson is that **a motif declared by a motor's catalog is not a motif** (see also `txt→png`, `pdf→txt` and `mp4→pdf`, refuted by execution).
 
-> ### Y ese criterio hay que revisarlo otra vez — MEDIDO el 21/08 (`bench/aristas-nominales.md` §8.1)
+> ### And that criterion must be revised again — 21/08 (`bench/aristas-nominales.md` §8.1)
 >
-> **`epub→pdf` NO es una arista muerta del grafo: es un fallo de selección de motor.**
+> **`epub→pdf` It is NOT a dead edge of the graph: it is a motor selection failure.**
 >
-> | Vía | Resultado |
+> | Via | Result |
 > |---|---|
-> | **LibreOffice** dentro de `filex-convertx` (`soffice --headless --convert-to pdf`) | **`rc=1`, sin salida** — el fallo se reproduce con **otro build y otro sistema operativo**, así que no era de Gotenberg |
-> | **Calibre** dentro de `filex-convertx` (`ebook-convert entrada.epub c_epub.pdf`) | **`rc=0`, PDF de 26 817 B, 565 caracteres, centinela `FILEXSENTINELA7743` y tabla `AX-1` intactos**, 7 045 ms |
+> | **LibreOffice** inside `filex-convertx` (`soffice --headless --convert-to pdf`) | **`rc=1`, no output** — the failure is reproduced with **another build and other operating system**, so it wasn't from Gotenberg |
+> | **Calibre** inside `filex-convertx` (`ebook-convert entrada.epub c_epub.pdf`) | **`rc=0`, PDF of 26 817 B, 565 characters, sentinel `FILEXSENTINELA7743` and table `AX-1` intact**, 7 045 ms |
 >
-> **LibreOffice exporta EPUB y no lo importa. Calibre sí, y ConvertX tiene adaptador de Calibre** (`calibre.ts`, 26 entradas / 20 salidas). **Luego `epub→png` y `epub→docx` en dos saltos SON alcanzables**, y lo que falla es la elección de motor — el bug conocido de `main.ts:213-229`, que es justamente lo que el grafo con coste por arista arregla por construcción.
+> **LibreOffice exportes EPUB and doesn't matter. Calibre yes, and ConvertX has Calibre adapter** (`calibre.ts`, 26 inputs / 20 outputs). **Then `epub→png` and `epub→docx` in two steps SON achievable**, and what fails is the choice of engine — the known bug of `main.ts:213-229`, which is precisely what the grafo with cost per arista arranges by construction.
 >
-> **Criterio de aceptación revisado del hito 1, en consecuencia:**
-> - **Resuelve `docx→webp` en 2 saltos** *(se mantiene)* **y explica por qué rechaza un camino que rasteriza** cuando el destino admite texto *(se mantiene: es lo que demuestra la tesis)*.
-> - **Nuevo, y es el que discrimina de verdad: resuelve `epub→pdf` eligiendo Calibre y NO LibreOffice, y dice por qué.** Es el caso donde la arista existe, un motor la declara y no la cumple, y otro sí. **Requiere el contenedor `filex-convertx` levantado**, y por tanto se cumple en cuanto exista el hito 5 o un adaptador de Calibre.
-> - `tex→docx` **sigue inalcanzable** en Windows sin Pandoc ni XeLaTeX; **dentro del contenedor sí** (Pandoc + xelatex están: `md→docx`, `docx→md`, `html→docx`, `docx→pdf` dieron **8/8 `rc=0`**).
+> **Revised acceptance of the milestone 1, as a result:**
+> - **Resolves `docx→webp` in 2 steps** *(remains)* **and explains why he rejects a path that rashes** when the destination admits text *(it remains: it is what thesis shows)*.
+> - **New, and it is the one who really discriminates: solves `epub→pdf` choosing Calibre and NO LibreOffice, and saying why.** It is the case where the edge exists, an engine declares it and does not comply with it, and another is. **Requires the container `filex-convertx` up**, and therefore it is fulfilled as soon as the milestone exists 5 or a Calibre adapter.
+> - `tex→docx` **it's still unchangeable** in Windows without Pandoc or XeLaTeX; **inside the container** (Pandoc + xelatex are: `md→docx`, `docx→md`, `html→docx`, `docx→pdf` they're **8/8 `rc=0`**).
 
-**Objetivo mejor, y ya no hace falta esperar al sidecar de OCR — MEDIDO (`bench/verificador-ghostscript.md` §5.6):** *resuelve `pdf escaneado → docx` conservando el texto*. **Alcanzable hoy, sin GPU, en 3 de los 4 documentos del corpus, con 0,0 % de CER y en 438–1 255 ms.**
+**Objective best, and you no longer need to wait for the OCR sidecar — MEASURED (`bench/verificador-ghostscript.md` §5.6):** *resolves `pdf escaneado → docx` keeping the text*. **Alcanzable today, without GPU, in 3 of the 4 documents of the corpus, with 0,0 % CER and 438–1 255 ms.**
 
-| Documento | 1 salto: `docxwrite` directo | 2 saltos: `pdfocr8` → `docxwrite` | CER |
+| Document | 1 step: `docxwrite` direct | 2 steps: `pdfocr8` → `docxwrite` | CER |
 |---|---:|---:|---:|
-| `patologico_escaneado` | **2 caracteres — DESTRUIDO** | **99 caracteres** | **0,0 %** |
+| `patologico_escaneado` | **2 characters — DESTRUCTED** | **99 characters** | **0,0 %** |
 | `escaneado_d1` | **2 — DESTRUIDO** | 102 | **0,0 %** |
 | `escaneado_d2` | **2 — DESTRUIDO** | 102 | **0,0 %** |
-| `escaneado_d3` | **2 — DESTRUIDO** | 173 | **119,0 % (ruido)** |
+| `escaneado_d3` | **2 — DESTRUIDO** | 173 | **119,0 % (noise)** |
 
-**Con tres precisiones que cambian cómo se usa la respuesta:**
+**With three precisions that change how the answer is used:**
 
-1. **La arista de un salto no existe.** `docxwrite` directo entrega **2 caracteres de basura**, por debajo del umbral P6 — que es exactamente el caso para el que se calibró. **Lo que existe es la de DOS saltos.** El criterio se cumple **si y solo si el grafo sabe INSERTAR el paso de OCR**, que es justo lo que `bench/fidelidad-caminos.md` §6 proponía demostrar.
-2. **`escaneado_d3` no se resuelve por esta vía.** La arista de reparación en CPU cubre el caso normal, no el degradado.
-3. ~~**Y hoy el verificador no sabe distinguir un caso del otro**~~ — **actualizado el 21/08 a las 14:00, y a medias:** **`ocr: true` en el `pedido` está IMPLEMENTADO**, así que P5 ya invierte la exigencia y P9 sube de `aviso` a `fallo`. **Pero `P9` quedó REFUTADA al validarla** —8,3 % de sensibilidad sobre 32 capas OCR reales— y **se deja en el código marcada como no fiable**. **El sustituto medido es el acuerdo entre dos pasadas de OCR con idiomas distintos: 16/16 sin error, con banda vacía de 0,19 puntos entre 0,700 y 0,887.** Su precio es **una segunda pasada de OCR** (240–1 100 ms), lo que lo pone en el **grupo C** y solo para la arista de reparación. **Con eso, la arista pasa a ser verificable — pero con un coste que el camino caliente no paga.** Ver §4.2 y `HUECOS.md` §5.
+1. **The edge of a step doesn't exist.** `docxwrite` direct delivery **2 characters of garbage**, below the threshold P6 — that is exactly the case for which it was warmed. **What exists is the one of TOS steps.** The criterion is met **if and only if the graph can insert the OCR step**, that's just what it is `bench/fidelidad-caminos.md` §6 proposed to demonstrate.
+2. **`escaneado_d3` is not resolved by this way.** The repair edge on CPU covers the normal case, not the degraded.
+3. ~~**And today the verifier can't distinguish one case from the other**~~ — **updated 21/08 at 14:00, and mid-:** **`ocr: true` in the `pedido` it's all over**, so P5 already invests the demand P9 rises from `aviso` to `fallo`. **But `P9` REFUTED was validated** —8,3 % of sensitivity over 32 actual OCR layers—and **is left in the code marked as unreliable**. **The measured substitute is the agreement between two OCR passes with different languages: 16/16 without mistake, empty band 0,19 points 0,700 and 0,887.** Your price is **a second pass of OCR** (240–1 100 ms), which puts it in the **C** and only for the repair edge. **With that, the edge becomes verifiable — but at a cost the hot road does not pay.** See §4.2 and `HUECOS.md` §5.
 
-**Coste de distribución que va con esto:** **Ghostscript trae el motor de OCR pero no los datos de idioma.** Para la vía **nativa** de Windows, FileX tendría que distribuir **2–4 MB por idioma** (`tessdata`/`tessdata_fast`, Apache-2.0) y fijar `TESSDATA_PREFIX` **en el entorno del proceso hijo**. *(El `spa.traineddata` de esta máquina existe por casualidad: lo instaló PDFgear.)* **Para la vía de CONTENEDOR eso ya no hace falta — MEDIDO** (`bench/invocacion-aristas.md` §9): **ocho líneas de Dockerfile, 28,1 s y +50 MB (+0,9 %)** añaden `qpdf 12.4.0` y `Tesseract 5.5.0` **con `spa` incluido**, y con ello **`qpdf` resuelve 7 de 7 operaciones** y se cierran los dos últimos casos `no_evaluable` de `referencia.json`. **El coste de integración real de los siete era dos motores, 50 MB y 28 segundos.**
+**Distribution Cost that goes with this:** **Ghostscript brings the OCR engine but not the language data.** For the road **native** Windows, FileX would have to distribute **2–4 MB per language** (`tessdata`/`tessdata_fast`, Apache-2.0) and fix `TESSDATA_PREFIX` **in the environment of the child process**. *(The `spa.traineddata` this machine exists by chance: it installed PDFgear.)* **For the CONTENTION path that no longer needs — MEASURED** (`bench/invocacion-aristas.md` §9): **8 lines of Dockerfile, 28,1 s and +50 MB (+0,9 %)** add `qpdf 12.4.0` and `Tesseract 5.5.0` **with `spa` included**, and with it **`qpdf` resolves 7 of 7 operations** and the last two cases are closed `no_evaluable` of `referencia.json`. **The actual integration cost of the seven was two engines, 50 MB and 28 seconds.**
 
-> **Y un contraste que hay que conocer antes de elegir el motor de OCR de esta arista — MEDIDO:** **el Tesseract 5.5.0 externo falla en `escaneado_d3` devolviendo un fichero de 0 BYTES, mientras el embebido en Ghostscript falla en el mismo documento ALUCINANDO al 165,8 %.** Mismo motor nominal, **dos modos de fallo opuestos según el envoltorio**; la diferencia tiene que estar en el preprocesado de cada uno. **Es material directo para la heurística de degradación severa: un motor que devuelve 0 bytes y otro que devuelve más texto que la referencia son la misma señal vista desde dos lados. PENDIENTE** de aislar la causa. *(Y `escaneado_d2` refuta la regla de ppp para Tesseract con n=1: **0,00 % a 150 ppp frente a 32,10 % a sus 100 nativos** — a este motor sobremuestrear le es obligatorio, no tolerable. Es la evidencia externa que sostiene el `k` por motor de §4.5.)*
+> **And a contrast that needs to be known before choosing the OCR engine of this edge — MEASURED:** **the Tesseract 5.5.0 external failure `escaneado_d3` returning a file 0 BYTES, while the Ghostscript's embeby fails in the same document ALUCINANDING 165,8 %.** Mismo motor nominal, **two opposite modes of failure according to the wrapping**; the difference has to be in the preprocessing of each. **It is direct material for severe degradation heuristics: a return engine 0 bytes and another that returns more text than the reference are the same signal seen from two sides** to isolate the cause. *(AND `escaneado_d2` refutes the dpi rule for Tesseract with n=1: **0,00 % to 150 dpi versus 32,10 % to its 100 natives** — to this engine overshow is mandatory, not tolerable. It is the external evidence that sustains the `k` by motor §4.5.)*
 
-### Hito 2 — NVENC con sondeo y degradación — **HECHO el 28/08/2026**
+### Milestone 2 — NVENC with probing and degradation — **COMPLETED on 28/08/2026**
 
-> **Entregado por el agente H2** (`bench/hito2-nvenc.md`), con `filex/gpu.py`, `filex/motores.py` y `pruebas/test_hito2.py`. **Los dos primeros criterios se cumplen punta a punta por `FileX.convertir`, n=9:** `hevc_nvenc` sale por defecto en destino HEVC, y `av1_nvenc` se sondea, falla y **degrada a `libsvtav1` sin intervención** — el AV1 sale con sus dos pistas y lleva escrito dentro `filex.degradado_de=av1_nvenc rc=-542398533`.
+> **Delivered by the agent H2** (`bench/hito2-nvenc.md`), with `filex/gpu.py`, `filex/motores.py` and `pruebas/test_hito2.py`. **The first two criteria are met point-by-point `FileX.convertir`, n=9:** `hevc_nvenc` defects in HEVC's destination, and `av1_nvenc` it's sounding, fault and **degraded to `libsvtav1` without intervention** — the AV1 he comes out with his two tracks and he's written inside `filex.degradado_de=av1_nvenc rc=-542398533`.
 >
-> **El tercer criterio se reformula, y se dice por qué.** *«El desvío de bitrate queda registrado en los metadatos»* **no es implementable en una pasada**: el desvío no existe cuando se construye el `argv`. El fichero lleva **lo pedido**, y lo obtenido se deriva de él mismo. Y **no es una constante**: **+9,82 % a 8 Mbps y +24,59 % a 1 Mbps**.
+> **The third criterion is reformulated, and it is said why.** *«The bitrate deviation is recorded in the metadata»* **is not implemented in a past**: the deviation does not exist when the `argv`. The file is in **I asked**, and the obtained is derived from himself **it's not a constant**: **+9,82 % to 8 Mbps and +24,59 % to 1 Mbps**.
 >
-> **Dos falsos negativos que habrían dejado el hito «hecho» y roto** (trampas 74 y 75): con `testsrc=size=64x64` los codificadores que **sí** funcionan devuelven `rc=-22` —es la **geometría**, mínimos 129×33 y 145×49—; y degradar el códec **no degrada sus banderas**: `libsvtav1` con `-maxrate` da 0 bytes.
+> **Two false negatives that would have left the hit "made" and broken** (pitfalls 74 and 75): with `testsrc=size=64x64` the encoders that **yes** they're back `rc=-22` —is the **geometry**, minimum 129×33 and 145×49—; and degrade the codec **do not degrade your flags**: `libsvtav1` with `-maxrate` gives 0 bytes.
 >
-> **Y la premisa de B6 queda REFUTADA** (trampa 76): `HUECOS.md` §4 declaraba el lote *«el único escenario donde el 8,39× decide algo»* y **el lote DILUYE** —×4,10 sobre 8 clips frente a **×7,68** sobre una conversión larga suelta—. La ganancia crece con la **duración**, no con el número de ficheros, y FileX solo añade 27,2 ms (+3,6 %) sobre el `ffmpeg` crudo.
+> **And the premise of B6 REFUTED** (pitfall 76): `HUECOS.md` §4 declared the lot *«the only stage where the 8,39× decides something»* and **the lot DILUYE** —×4,10 on 8 clips compared with **×7,68** about a long, loose conversion—. Gain grows with **duration**, not with file number, and FileX only adds 27,2 ms (+3,6 %) on the `ffmpeg` raw.
 >
-> **Deuda declarada:** el contrato da `ok` al desvío de bitrate porque `verificador.py` **solo compara bitrate contra pistas de AUDIO** — no hay regla de vídeo (N24). Y el lock de GPU alrededor del *codificado* necesita una línea en `nucleo.py` que era de otro reparto: el parche y su coste (1 403,6 µs, 0,19 %) están en §6.5 del informe (N25).
+> **Debt declared:** the contract gives `ok` to the de-bitrate because `verificador.py` **just compare bitrate against AUDIO tracks** — there's no video rule (N24). And the GPU lock around *encoded* needs a line on `nucleo.py` which was of another distribution: the patch and its cost (1 403,6 µs, 0,19 %) they're in §6.5 of the report (N25).
 
 
-**Aceptación:** `hevc_nvenc` se usa por defecto cuando el destino es HEVC; `av1_nvenc` se sondea, falla, y degrada a `libsvtav1` **sin intervención**. El desvío de bitrate queda registrado en los metadatos de salida.
+**Acceptance:** `hevc_nvenc` is used by default when the destination is HEVC; `av1_nvenc` it's probe, fault, and degrade to `libsvtav1` **without intervention**. The bitrate deviation is recorded in the output metadata.
 
-### Hito 3 — Contrato de verificación — **HECHO el 22/08/2026**
+### Milestone 3 — Verification contract — **COMPLETED on 22/08/2026**
 
-> **Marcador puesto el 23/08 por H7 (hito 7).** El hito estaba hecho y sin marcar: el único que lo llevaba era el 1. Evidencia: `filex/verificador.py` (5.241 líneas, biblioteca estándar, contrato de cinco puntos, 15 reglas de fidelidad, G6 y cuatro estados de cobertura), `filex/contrato.py` como frontera de política, `bench/hito3-mudanza.md` (agente K2) y las pruebas del núcleo en verde. **Con una deuda que ya estaba declarada y sigue abierta:** el patrón oro es un test flojo para el punto 5 porque no contiene ni una salida multifichero (punto 2 del recuadro de abajo).
+> **Marker puts the 23/08 by H7 (milestone 7).** The milestone was made and unmarked: the only one who carried it was the 1. Evidence: `filex/verificador.py` (5.241 lines, standard library, five-point contract, 15 fidelity rules, G6 and four coverage states), `filex/contrato.py` as a political frontier, `bench/hito3-mudanza.md` (agent K2) and the tests of the nucleus in green. **With a debt already declared and still open:** the gold standard is a loose test for the point 5 because it does not contain a multi-ficher output (point 2 of the box below).
 
-**Qué:** verificación post-conversión de firma, flujos y propiedades. **Antes que MCP**: sin esto, todo lo anterior puede mentir.
+**What:** post-conversion signature verification, flows and properties. **Before MCP**: without this, all the above can lie.
 
-**Aceptación:** reproducir los tres fallos de los competidores contra FileX y que **los tres se detecten**: entregar un PNG con extensión `.avif`, perder una pista de audio, y degradar 16 bits a 8. **Más dos que el prototipo ya atrapa y el criterio original no pedía:** un **redimensionado no solicitado** (punto 4 del contrato) y un **fichero de 0 bytes entregado como éxito**. Y **cero falsos positivos sobre las 53 salidas del patrón oro** — que es la parte cara (§4.2, trampa 9 de §6).
+**Acceptance:** reproduce the three competitors' faults against FileX and that **all three are detected**: deliver a PNG extension `.avif`, lose an audio track, and degrade 16 bits to 8. **Two more than the prototype already catches and the original criterion did not ask:** a **unsolicited re-examined** (point 4 and one **file for 0 bytes delivered as success**. AND **zero false positives on 53 gold standard outputs** — that's the face part (§4.2, pitfall 9 of §6).
 
-> **Tres añadidos al criterio, MEDIDOS el 21/08 a las 14:00 (`bench/contrato-quinto-punto.md`):**
+> **Three added to the criterion, MEASURED 21/08 at 14:00 (`bench/contrato-quinto-punto.md`):**
 >
-> 1. **El punto 5 tiene que correr DENTRO de la conversión, y el criterio debe exigirlo.** Es el primero que **no es verificable a posteriori**: sin censo, **49 de las 53 salidas bajan de `ok` a `ok_parcial`**. Un verificador que se ejecute «después» no puede aprobar este punto, y **hace bien en no aprobarlo**.
-> 2. **El patrón oro es un test FLOJO para el punto 5, porque no contiene ni una salida multifichero.** El «0 falsos positivos» se apoya en cuatro casos fabricados a propósito (HLS, dos secuencias `%d`, y el DASH que sí debe fallar). **Ampliar `referencia.json` con una salida HLS y una secuencia `%d` cerraría el hueco. PENDIENTE.**
-> 3. **Y el criterio debería incluir el caso de `resvg`, que ahora sí se atrapa:** I9 discrimina **6 de 6** con margen binario (0,00 % de tinta frente a 18–24 %). **Pero es grupo C, no contrato** —cuesta 32 ms en el mejor caso y **2 454 ms sobre 1,8 Mpx**—, así que **entra en la suite de regresión, nunca en el camino caliente**.
+> 1. **Point 5 it has to run INSIDE of conversion, and the criterion must demand it.** He's the first one **it's not verifiable to posteriori**: without census, **49 of the 53 outputs come down from `ok` to `ok_parcial`**. A verifier that is executed "after" cannot approve this point, and **it's good not to approve**.
+> 2. **The gold standard is a FLOJO test for the point 5, because it doesn't contain a multi-ficher output.** The «0 false positives” is supported in four cases manufactured on purpose (HLS, two sequences `%d`, and the DASH that should fail). **Enlarge `referencia.json` with a HLS output and a sequence `%d` I'd close the gap.**
+> 3. **And the criterion should include the case `resvg`, that now it does catch:** I9 discrimination **6 of 6** with binary margin (0,00 % ink compared with 18–24 %). **But it's group C, not contract** —costs 32 ms in the best case and **2 454 ms over 1,8 Mpx**—, so **enters the regression suite, never on the hot road**.
 
-### Hito 4 — Capa MCP — **HECHO el 22/08/2026, con un criterio incumplido y medido**
+### Milestone 4 — MCP Capa — **COMPLETED on 22/08/2026, with a criterion unfulfilled and measured**
 
-> **Marcador puesto el 23/08 por H7.** Evidencia: `filex/mcp.py` (cinco herramientas escritas a mano, `enum` generados del registro, `Servicio` sin una línea de protocolo, `Trabajos` persistido en disco), `pruebas/test_hito4.py` y `bench/hito4-mcp.md` (agente K3).
+> **Marker puts the 23/08 by H7.** Evidence: `filex/mcp.py` (five handwritten tools, `enum` generated from the registry, `Servicio` without a protocol line, `Trabajos` persisted on disk), `pruebas/test_hito4.py` and `bench/hito4-mcp.md` (agent K3).
 >
-> **El criterio del catálogo NO se cumple, y está medido en vez de disimulado:** el catálogo vigente son **1.503 tokens** frente a los ≤1.200 pedidos, y **las cuatro herramientas del plan tampoco caben: 1.350**. Lo que lo rompe son las dos reglas de cobertura —la `description` de cada parámetro cuesta **460 tokens (30,6 %)** y los `enum` del registro **235 (15,6 %)**—, y quitarlas baja a **728**, que es exactamente el catálogo estilo FastMCP con el que se midió un **15–17 % de fallos silenciosos**. **El criterio está mal calibrado, no el código.**
+> **The catalogue criterion is NOT met, and is measured instead of dissemination:** the current catalogue **1.503 tokens** compared with the ≤1.200 orders, and **the four tools of the plan also don't fit: 1.350**. What breaks it is the two rules of coverage — the `description` of each parameter costs **460 tokens (30,6 %)** and the `enum` registration **235 (15,6 %)**—, and remove them down to **728**, which is exactly the FastMCP style catalog with which one **15–17 % of silent failures**. **The criterion is poorly calibrated, not the code.**
 >
-> **Y hay un segundo criterio que este hito 7 acaba de medir y que tampoco se cumple:** *«una ruta fuera de la lista blanca se rechaza con el mismo mensaje **y la misma latencia** que una que no existe»*. El mensaje sí; **la latencia no: ×20,6 en el núcleo (9,4 µs frente a 193,3 µs) y ×1,37 por HTTP**, porque el predicado léxico de R1 corta antes del `realpath`. **R1 y R4 están en tensión** — `bench/hito7-superficies.md` §7.2.
+> **And there's a second criterion that this milestone 7 it just measured and it's not fulfilled:** *«a route outside the white list is rejected with the same message **and the same latency** that one does not exist»*. The message is; **latency: ×20,6 in the core (9,4 μs versus 193,3 μs) and ×1,37 by HTTP**, because the lexicon preaching R1 short before `realpath`. **R1 and R4 they're in tension** — `bench/hito7-superficies.md` §7.2.
 
-**Aceptación:** **añadir un motor no toca la capa MCP** —aparece como un valor más en los `enum` generados desde el registro, **no como una herramienta nueva** (§4.4)—; el catálogo de las cuatro herramientas **cabe en ≤1.200 tokens**, medido con `tiktoken`; las respuestas devuelven ruta y metadatos y **caben en ≤200 tokens salvo `inspect`**; una conversión larga devuelve **`job_id` al empezar** (§5.2); un error de motor llega al modelo como mensaje accionable que **enumera las alternativas válidas**, nunca como `stderr` crudo; y una ruta fuera de la lista blanca se rechaza **con el mismo mensaje y la misma latencia** que una que no existe.
+**Acceptance:** **add an engine does not touch the MCP layer** —appears as a value more in the `enum` generated from the registry, **not as a new tool** (§4.4)—; the catalogue of the four tools **fits ≤1.200 tokens**, measured with `tiktoken`; the answers return route and metadata and **fits in ≤200 tokens saved `inspect`**; a long conversion returns **`job_id` when you start** (§5.2); a motor error arrives to the model as a driveable message **lists valid alternatives**, never `stderr` raw; and a route outside the white list is rejected **with the same message and the same latency** that one does not exist.
 
-### Hito 5 — Gotenberg para ofimática — **HECHO el 22/08/2026, por otra vía que la del título**
+### Milestone 5 — Gotenberg for Ophthalm — **COMPLETED on 22/08/2026, by another way than the title**
 
-> **Marcador puesto el 23/08 por H7.** Evidencia: `filex/motor_contenedor.py` (LibreOffice, Calibre y Pandoc en contenedor, con el tope **dentro** del contenedor), `pruebas/test_hito5.py` (25 pruebas, las de integración se saltan solas sin Docker) y `bench/hito5-documental.md` (agente K1).
+> **Marker puts the 23/08 by H7.** Evidence: `filex/motor_contenedor.py` (LibreOffice, Calibre and Pandoc in container, with the top **inside** of the container), `pruebas/test_hito5.py` (25 tests, integrations step on their own without Docker) and `bench/hito5-documental.md` (agent K1).
 >
-> **Y el título del hito quedó desmentido por su propio informe:** la vía no es Gotenberg sino **`filex-c13`** —la imagen de ConvertX con `qpdf` y `tesseract` añadidos—, y **`filex-convertx` NO es una imagen sino un CONTENEDOR**. Eso es además lo que cierra el criterio amarillo del hito 1: **`epub→pdf` eligiendo Calibre y no LibreOffice, diciendo por qué**.
+> **And the title of the milestone was demented by his own report:** the path is not Gotenberg, but **`filex-c13`** —convertX image with `qpdf` and `tesseract` added—and **`filex-convertx` It's not an image but a CONTENDE**. That's also what closes the yellow criterion of the milestone 1: **`epub→pdf` electing Calibre and not LibreOffice, saying why**.
 
-**Aceptación:** `docx/xlsx/pptx/odt → pdf` vía contenedor, con las 132 extensiones importadas y filtradas. Degrada con un mensaje claro si el contenedor no está levantado.
+**Acceptance:** `docx/xlsx/pptx/odt → pdf` container, with the 132 imported and filtered extensions. Degraded with a clear message if the container is not lifted.
 
-### Hito 6 — Sidecar de IA — **HECHO el 28/08/2026, con el criterio REESCRITO y verificado**
+### Milestone 6 — Sidecar de IA — **COMPLETED on 28/08/2026, with the criteria REESCRITO and verified**
 
-> **Entregado por el agente S6** (`bench/hito6-sidecar.md`, `filex/sidecar.py`, 52 pruebas). Stdlib, **cero dependencias nuevas**: TTL, LRU por VRAM, admisión por la recta `min(ordenada + pendiente × Mpx, tope)` **antes de cada página**, reciclado matando y relanzando, **un trabajador por (motor, dispositivo)**.
+> **Delivered by the agent S6** (`bench/hito6-sidecar.md`, `filex/sidecar.py`, 52 stdlib tests, **zero new units**: TTL, LRU by VRAM, admission by the straight `min(ordenada + pendiente × Mpx, tope)` **before each page**, recycling killing and relaunching, **a worker by (motor, device)**.
 >
-> **El criterio viejo no era inverificable solo por el número: su premisa MATABA EL PROCESO.** Con `faster-whisper` cargado antes que RapidOCR, **10 de 10** mueren con `rc=0xC0000409` **sin excepción que capturar** — dos `cudnn64_9.dll` distintas en `.venv-ai`, y decide la primera. Invirtiendo el orden, 0 de 10 (trampa 82). **«Dos modelos residentes» tenía que decir en cuántos PROCESOS**, y la respuesta segura —uno por motor— cuesta +98 MiB.
+> **The old criterion was not unverifiable only by the number: its premise MATABA THE PROCESS.** With `faster-whisper` loaded before RapidOCR, **10 of 10** die with `rc=0xC0000409` **without exception to capture** — two `cudnn64_9.dll` in different `.venv-ai`, and decide the first one, investing the order, 0 of 10 (pitfall 82). **«Two resident models” had to say how many PROCESSES**, and the safe answer — one by motor — costs +98 MiB.
 >
-> **Y una variable que ninguna versión del criterio nombraba: la DURACIÓN del audio mueve la VRAM** (+1 054 MiB de 11 s a 308 s). Es la trampa 68 en el modelo de audio.
+> **And a variable that no version of the criterion named: the DURATION of the audio moves the VRAM** (+1 054 MiB of 11 s a 308 s). It is the pitfall 68 in the audio model.
 >
-> **Perfiles medidos contra el techo de 8 909 MiB:** `distil` + RapidOCR + NVENC hasta **8,882 Mpx** → **7 187, CUMPLE**; con `large-v3` y audio de 11 s → 8 917, **incumple por 8 MiB**; con audio de 308 s → 9 531. Precisión: **distancia de edición 0 en los tres documentos**, métrica `acentos`, con el propio sidecar. **`d3` y `escaneado_d4` quedan FUERA del criterio y no se prometen.**
+> **Measured profiles against ceiling 8 909 MiB:** `distil` + RapidOCR + NVENC to **8,882 Mpx** → **7 187, COMPLIANT**; with `large-v3` and audio 11 s → 8 917, **unfulfilled by 8 MiB**; with audio 308 s → 9 531. Precision: **distance of edition 0 in the three documents**, metric `acentos`, with the steel. **`d3` and `escaneado_d4` are left out of the criterion and not promised.**
 >
-> **Contra lo esperado: el orden del lote es del MOTOR.** Descendente gana 5 350 MiB en EasyOCR y **pierde 77 en RapidOCR** (5 de 5 con el mismo signo); se fija por **mínimo arrepentimiento**, como el `k`.
+> **Against what is expected: the lot order is from the ENGINE.** Descending wins 5 350 MiB in EasyOCR and **loses 77 in RapidOCR** (5 of 5 with the same sign); it is fixed by **minimum repentance**, as the `k`.
 
 
-**Qué:** proceso Python persistente con registro LRU por VRAM y TTL. faster-whisper (`distil` ≤30 s, `large-v3` por encima) y Docling con RapidOCR en `backend="torch"`.
+**What:** Python process persistent with LRU registration by VRAM and TTL. faster-whisper (`distil` ≤30 s, `large-v3` above) and Docling with RapidOCR in `backend="torch"`.
 
-**Aceptación:** los modelos se descargan por inactividad y el pico de VRAM no supera los ~8,7 GB con dos modelos residentes más NVENC. El OCR del PDF escaneado del corpus se recupera con distancia de edición 0.
+**Acceptance:** models are downloaded by inactivity and the peak of VRAM does not exceed the ~8,7 GB with two more NVENC resident models. The PDF OCR scanned from the corpus recovers with editing distance 0.
 
-> **Aviso de VRAM medido:** **PaddleOCR picó a 12 025 de 12 288 MiB** con imágenes a 600 ppp — a 263 MiB de agotar la tarjeta. **Y EasyOCR llega a 11 877 MiB con imágenes a solo 300 ppp, la mitad de resolución, sobre un documento de una página** (`bench/ocr-ppp-nativos.md` §7.2). **Sobremuestrear consume la VRAM que el presupuesto del sidecar no tiene**, además de empeorar la precisión (regla de ppp en §5, presupuesto por motor **y por resolución** en §4.5, trampa 10 en §6).
+> **Measured VRAM Notice:** **PaddleOCR picted 12 025 of 12 288 MiB** with images to 600 dpi — a 263 MiB to exhaust the card. **And EasyOCR arrives 11 877 MiB with images on its own 300 dpi, half resolution, on a one-page document** (`bench/ocr-ppp-nativos.md` §7.2). **Overshowing consumes the VRAM that the steel company budget does not have**, in addition to worsening the accuracy (dpi rule in §5, motor budget **and by resolution** in §4.5, pitfall 10 in §6).
 >
-> **Y el criterio de aceptación de este hito hay que leerlo con la tabla canónica delante:** «el OCR del PDF escaneado del corpus se recupera con distancia de edición 0» **ya se cumple hoy** en `patologico_escaneado`, `d1` y `d2` con Docling+RapidOCR torch (0,0 % de CER en las ocho resoluciones). **Lo que no se cumple es d3**, y solo PaddleOCR lo resuelve (2,5 %, **2 caracteres sobre 79**). El corpus, dicho por su propio informe, **ya no mide dificultad: mide selección de motor** — ver `HUECOS.md` §5.
+> **And the acceptance criterion of this milestone must be read with the canon table in front:** «the PDF OCR scanned from the corpus recovers with editing distance 0» **it's already done today** in `patologico_escaneado`, `d1` and `d2` with Docling+RapidOCR torch (0,0 % of the CER in the eight resolutions). **What is not fulfilled is d3**, and only PaddleOCR solves it (2,5 %, **2 characters 79**). The corpus, said by its own report, **no longer measures difficulty: measures engine selection** — see `HUECOS.md` §5.
 
-> ### Lo que este hito cambia tras el 21/08 — MEDIDO, y son tres cosas
+> ### What this milestone changes after 21/08 — I'm saying, and it's three things
 >
-> 1. **La GPU deja de ser un requisito para el OCR.** Con la normalización del detector corregida (§4.5), **RapidOCR ONNX con PP-OCRv6 small cubre el corpus entero**: `0,00 / 0,00 / 0,00 / 3,80 / 18,62 %` sobre patológico, d1, d2, d3 y `escaneado_d4`. **Gana a PaddleOCR en cuatro de las cinco filas, arranca en 3,7 s en vez de 18,4 y en CPU cuesta 0,32–1,18 s por página.** *(Y eso, no la hipótesis de los ppp, es lo que cambia el hito: la hipótesis «CPU a nativos ≈ GPU a 200 ppp» solo se cumple en d3 (×1,05) y casi en d2 (×1,37); **falla en d1 (×2,26)**.)*
-> 2. **Hay una segunda vía sin tarjeta, y es la más barata de todas para el caso normal:** el **Tesseract embebido en Ghostscript** da **0,0 % de CER en patológico, d1 y d2 a ppp nativos con `spa`**, con **VRAM 0** y **carga en frío de 122 ms frente a 3,4–17,3 s** de los motores de GPU. **Fracasa en d3 alucinando (165,8 %)** — un modo de fallo distinto del de los motores GPU, que devuelven poco texto. **Para una CLI que convierte un fichero y termina, la carga en frío ES el coste**, y ahí la diferencia es de **28× a 142×** a favor de la CPU.
-> 3. **El criterio de aceptación necesita un caso nuevo**, porque el viejo ya se cumple: **`escaneado_d4` existe** (200 ppp nativos, castellano acentuado, cuatro tamaños de letra) y ningún motor baja del **18,62 %**. **Ese es el margen de mejora que el hito 6 tiene que mover**, y es la primera vez que el proyecto tiene una cifra que no sea 0,0 % ni un interruptor.
+> 1. **The GPU ceases to be a requirement for the OCR.** With the standardization of the corrected detector (§4.5), **RapidOCR ONNX with PP-OCRv6 small covers the entire corpus**: `0,00 / 0,00 / 0,00 / 3,80 / 18,62 %` on pathological, d1, d2, d3 and `escaneado_d4`. **Win PaddleOCR in four of the five rows, start at 3,7 instead of 18,4 and on CPU it costs 0,32–1,18 s per page.** *(And that, not the dpi hypothesis, is what changes the milestone: the hypothesis “CPU to natives ≈ GPU to 200 dpi» is only fulfilled in d3 (×1,05) and almost d2 (×1,37); **flaw in d1 (×2,26)**.)*
+> 2. **There's a second track without a card, and it's the cheapest of all for the normal case:** the **Tesseract Embezzled in Ghostscript** gives **0,0 % of CER in pathological, d1 and d2 to native dpi `spa`**, with **VRAM 0** and **cold load 122 ms compared with 3,4–17,3 s** GPU engines. **Failure to hallucinate d3 (165,8 %)** — a different fault mode from the GPU engines, which return little text. **For a CLI that converts a file and ends, the load in cold ES the cost**, and there the difference is **28× to 142×** in favor of the CPU.
+> 3. **Acceptance criteria need a new case**, 'Cause the old man is already up to it: **`escaneado_d4` exists** (200 native dpi, accented Spanish, four font sizes) and no low engine **18,62 %**. **That's the margin of improvement that the milestone 6 has to move**, and it's the first time the project has a figure that's not 0,0 % not a switch.
 >
-> ### Y lo que cambia a las 14:00, que afecta al presupuesto de este hito
+> ### And what changes to the 14:00, affecting the budget of this milestone
 >
-> 1. **El presupuesto de VRAM tiene que llevar el `k` del motor dentro, no solo la resolución.** Con **una sola página**, barrer hasta 400 ppp llevó a **PaddleOCR a 11 942** y a **EasyOCR a 12 037 de 12 288 MiB, sin dar error** — a 346 y 251 MiB de agotar la tarjeta. **RapidOCR corregido se queda en 4 439 MiB y su curva es plana por encima de 233 ppp por construcción** (recorta a 2 000 px). **Es el único de los tres con un techo de VRAM acotado por el propio motor, y esa es su segunda ventaja real.**
-> 2. **La ruta recomendada gana una condición:** RapidOCR ONNX con PP-OCRv6 small **y la normalización corregida** sigue siendo la elección — **con 0 regresiones sobre 15 documentos, incluidas cuatro rasterizaciones del patrón oro** —, **pero la corrección NO se puede aplicar al resto de la familia**: empeora 12 de 42 celdas del cribado. **Va como tabla por checkpoint** (§4.5).
-> 3. **El registro LRU tiene que llevar `k` por motor además de la resolución**, porque la resolución que cada motor pide para el mismo documento **ya no es la misma**.
+> 1. **VRAM's budget has to carry the `k` the engine inside, not only the resolution.** With **one page**, sweep up to 400 dpi took **PaddleOCR to 11 942** and **EasyOCR to 12 037 of 12 288 MiB, without making mistake** — to 346 and 251 MiB to exhaust the card. **RapidOCR corrected stays in 4 439 MiB and its curve is flat above 233 dpi per construction** (cut to 2 000 px). **It's the only one of the three with a VRAM roof attached by the engine itself, and that's their second real advantage.**
+> 2. **The recommended route wins a condition:** RapidOCR ONNX with PP-OCRv6 small **and corrected normalization** remains the election — **with 0 regressions over 15 documents, including four gold standard rasterizations** —, **but the correction cannot be applied to the rest of the family**: gets worse 12 of 42 cells of the screening. **It goes as a board by checkpoint** (§4.5).
+> 3. **LRU registry has to carry `k` by motor in addition to the resolution**, because the resolution that each engine asks for the same document **it's not the same anymore**.
 
-> **Presupuesto de VRAM sobre la familia d4, a ppp nativos (200-240) — MEDIDO:** Docling+RapidOCR torch **+1 484 MiB** · RapidOCR ONNX **+2 565** · PaddleOCR **+2 708** · EasyOCR **+4 430**, con pico absoluto de 7 337 MiB. **Nada se acerca al peor caso de 11 877 MiB, y la razón es exactamente la que R1 predice: aquí no se sobremuestrea nada. Aplicar la regla de ppp es lo que hace predecible el presupuesto.** *(Aviso de comparabilidad del propio informe: 7 imágenes de 200-240 ppp frente a las 40 de 75-300 ppp de `ocr-ppp-nativos.md`; solo la columna «coste propio» es comparable entre motores.)*
+> **VRAM budget on the d4, to native dpi family (200-240) — MEASURED:** Docling+RapidOCR torch **+1 484 MiB** · RapidOCR ONNX **+2 565** · PaddleOCR **+2 708** · EasyOCR **+4 430**, with absolute peak 7 337 MiB. **Nothing comes near the worst case of 11 877 MiB, and the reason is exactly the one R1 predicts: here is nothing oversampled. Applying the dpi rule is what makes the budget predictable.** *(Notice of comparability of the report itself: 7 images of 200-240 dpi versus 40 of 75-300 dpi `ocr-ppp-nativos.md`; only the column “self-cost” is comparable between motors.)*
 
-### Hito 7 — Watcher y API HTTP local — **HECHO el 23/08/2026**
+### Milestone 7 — Local HTTP Watcher and API — **COMPLETED on 23/08/2026**
 
-A esas alturas son superficies delgadas sobre el mismo núcleo.
+At those heights are thin surfaces on the same core.
 
-> **Entregado (agente H7, `bench/hito7-superficies.md`):** `filex/watcher.py`, `filex/api.py` (`http.server`, biblioteca estándar, **cero dependencias nuevas**), `pruebas/test_hito7.py` con 41 pruebas. Suite: de **88** a **128**, las 88 anteriores intactas.
+> **Delivered (agent) H7, `bench/hito7-superficies.md`):** `filex/watcher.py`, `filex/api.py` (`http.server`, standard library, **zero new units**), `pruebas/test_hito7.py` with 41 tests. Suite: from **88** to **128**, the 88 previous intact.
 >
-> **Y la frase «superficies delgadas» resultó ser el criterio, no un comentario: con cuatro superficies R10 deja de ser una afirmación y pasa a ser una PRUEBA.** Los mismos seis vectores por las cuatro —fuera de la lista blanca, dentro pero inexistente, nombre de salida reservado, flujo alternativo, conversión legítima y `stderr` del motor— dan **24 de 24 celdas idénticas**, y una prueba estructural lee los cuatro ficheros y comprueba que ninguno nombra `realpath`, `nombre_seguro`, `subprocess` ni `ejecutar`. **La API HTTP no reimplementa nada: importa el `Servicio` de la capa MCP**, que el hito 4 había separado del protocolo «para poder probarlo» y resulta que servía para esto.
+> **And the phrase "slim surfaces" turned out to be the criterion, not a comment: with four surfaces R10 ceases to be an affirmation and becomes a PRUEBA.** The same six vectors for the four — outside the white list, inside but non-existent, reserved name of output, alternative flow, legitimate conversion and `stderr` of the engine—they **24 of 24 identical cells**, and a structural test reads the four files and checks that no one names `realpath`, `nombre_seguro`, `subprocess` nor `ejecutar`. **The HTTP API does not reimulate anything: it matters `Servicio` of the MCP layer**, that the milestone 4 had separated from the protocol "to be able to prove it" and it turns out that it served for this.
 >
-> **⚠ Y el hito encontró un agujero del contrato que solo se ve con concurrencia — MEDIDO.** Tres peticiones simultáneas con tres entradas distintas y **la misma ruta de salida** devolvían **las tres `ok`**, con contrato aprobado, declarando **13 516 / 14 402 / 647 580 B** — y en el disco quedaba **un solo fichero**. **El contrato no puede verlo:** juzga la salida dentro del directorio desechable de R18, que es privado de cada conversión, y el atropello ocurre en el `move` al destino. **El punto 5 mira el desechable; al destino no lo miraba nadie.** Cerrado con un conjunto de destinos en curso en `filex/nucleo.py` (**3,2 µs**, el 0,0013 % de una conversión), **y el arreglo va en el núcleo y no en la API: es R10 funcionando** — la CLA, MCP y el watcher tenían el mismo agujero. **Alcance declarado: es un cerrojo de PROCESO; dos procesos `filex` siguen pisándose y eso queda PENDIENTE.**
+> **⚠ And the milestone found a contract hole that only looks with concurrence — MEASURED.** Three simultaneous requests with three different entries and **the same route of output** back **all three `ok`**, with approved contract, declaring **13 516 / 14 402 / 647 580 B** — and on the record it was left **a single file**. **The contract can't see it:** judges the output within the disposable directory R18, which is private of each conversion, and the atropello occurs in the `move` to destination. **Point 5 look at the disposable; fate was not looked at by anyone.** Closed with a set of current destinations `filex/nucleo.py` (**3,2 µs**, the 0,0013 % of a conversion), **and the arrangement goes in the core and not in the API: it is R10 working** — the CLA, MCP and the watcher had the same hole. **Declared scope: is a PROCESS lock; two processes `filex` they're still stepping on and that's a big deal.**
 >
-> **Lo medido del watcher:** *«si puedo abrirlo, está completo»* es **falso** —`open(p,'rb')` funciona aunque otro proceso lo tenga abierto escribiendo— y *«con la estabilidad de `stat` basta»* también: con un escritor que se para más que el intervalo de sondeo, el watcher convirtió el **55 %** de un PNG. La defensa son **dos** cosas: estabilidad de `(tamaño, mtime_ns)` **más** `os.replace(p, p)` (WinError 32 mientras haya un escritor). Un fichero que aparece dos veces se resuelve con `(ruta, tamaño, mtime_ns)`: el renombrado es un fichero nuevo **y debe serlo**, y la reescritura y el `touch` los para R9 (`el destino ya existe`). Hacer hash en vez de `stat` costaría **×21** sobre 42 KB y **×23 311** sobre 72 MB.
+> **The measured of the watcher:** *«if I can open it, it's complete»* is **false** —`open(p,'rb')` works even if another process has it open by writing—and *«with stability `stat` sufficient»* also: with a writer who stands more than the probe interval, the watcher turned the **55 %** the defense is **two** things: stability of `(tamaño, mtime_ns)` **more** `os.replace(p, p)` (WinError 32 while there is a writer). A file that appears twice is solved with `(ruta, tamaño, mtime_ns)`: the renamed is a new file **and it must be**, and rewriting and `touch` stop them R9 (`el destino ya existe`). Do hash instead `stat` I'd like to cost **×21** on 42 KB and **×23 311** on 72 MB.
 >
-> **Lo medido de la API:** 8 conversiones simultáneas → 8 asas en **69,6 ms**, 8 ficheros, **0 sobrantes** (R18 aguanta la concurrencia sin tocar nada); 4 en paralelo **×3,24** más rápidas que 4 en secuencia; el asa cuesta **121 B** para un fichero de 13 516 (**×111**). Escucha en **`127.0.0.1`** —desde la LAN, `ConnectionRefused`; en `0.0.0.0`, `200`— y salir de loopback exige `--permitir-red` porque **esta API no autentica a nadie**. Cuatro defensas de protocolo (`Host` de loopback contra DNS rebinding, `Origin` prohibido, `application/json` obligatorio, tope de cuerpo) y **cero cabeceras CORS**. **Ninguna de las cuatro mira el disco: no son R10, son HTTP.**
+> **Measuring the API:** 8 simultaneous conversions → 8 ass in **69,6 ms**, 8 files, **0 leftovers** (R18 hold the concurrence without touching anything); 4 parallel **×3,24** faster than 4 in sequence; the handle costs **121 B** for a file 13 516 (**×111**). Listen in **`127.0.0.1`** —from the LAN, `ConnectionRefused`; in `0.0.0.0`, `200`— and getting out of loopback demands `--permitir-red` because **this API doesn't authenticate anyone**. Four protocol defences (`Host` of loopback against DNS rebinding, `Origin` prohibited, `application/json` body cap, body cap) and **zero CORS headers**. **None of the four look at the album: they're not R10, are HTTP.**
 >
-> **Autocorrección del propio hito:** en sus dos primeras versiones el cerrojo anti-*rebinding* y `--permitir-red` **se anulaban entre sí** — con `--host 0.0.0.0`, `Host: malo.example` respondía `200`. **Dos defensas que se anulan entre sí no son dos defensas**, y solo se vio al medirlas juntas.
+> **Auto-Correcting the milestone itself:** in its first two versions the anti-lock-*rebinding* and `--permitir-red` **they were canceled each other** — with `--host 0.0.0.0`, `Host: malo.example` answered `200`. **Two defenses that are canceled between themselves are not two defenses**, and it was only seen when they were measured together.
 
-> **Los hitos 1 y 2 ya superan en cobertura y velocidad a todo lo analizado**, salvo en OCR y ofimática.
+> **The milestones 1 and 2 already exceeded in coverage and speed at all analyses**, except in OCR and Ophthalm.
 
 ---
 
-## 8. Cómo verificar
+## 8. How to verify
 
-**Corpus:** `corpus/` — 20 ficheros en 5 categorías, con los casos patológicos que separan implementaciones:
+**Corpus:** `corpus/` — 20 files in 5 categories, with pathological cases separating implementations:
 
-| Fichero | Qué prueba |
+| File | What test |
 |---|---|
-| `video/patologico_2pistas.mkv` | 2 pistas de audio con contenido distinto (md5 del PCM diferente) |
-| `imagen/patologico_16bit.tif` | 4000×3000 a 16 bits, 72 MB. Profundidad de color y memoria |
-| `datos/patologico_bom.csv` | BOM UTF-8, comas en campo, comillas escapadas, salto embebido |
-| `pdf/patologico_escaneado.pdf` | Sin capa de texto, inclinado 1,7°, con ruido. OCR puro |
-| `pdf/escaneado_d1/d2/d3.pdf` | Degradación progresiva (150→100 ppp, 3-5°, JPEG q60→q25). **d2 y d3 son de 100 ppp nativos: rasterizarlos a más los destruye** (trampa 10) |
-| **`pdf/escaneado_d4.pdf`** (canónico) **+ `d4a`, `d4b`, `d4c`, `d4e`, `d4f`** | **Añadidos el 21/08 — `bench/corpus-d4.md`, con `corpus/pdf/MANIFIESTO-d4.md`.** **200 ppp nativos** (240 en `d4f`), **castellano con tildes**, **cuatro tamaños de letra en la misma página** (24 / 13 / 11 / **7 pt**) y **610 caracteres de referencia**. Es el único documento del corpus que **mide margen de mejora** en vez de selección de motor |
-| `pdf/tipico_texto.pdf` | Con capa de texto: contraste para decidir OCR frente a extracción |
+| `video/patologico_2pistas.mkv` | 2 audio tracks with different content (md5 of different PCM) |
+| `imagen/patologico_16bit.tif` | 4000×3000 to 16 bits, 72 MB. Deep color and memory |
+| `datos/patologico_bom.csv` | BOM UTF-8, field comas, eslayerd quotes, jumping |
+| `pdf/patologico_escaneado.pdf` | No text layer, tilted 1,7°, with noise. Pure oCR |
+| `pdf/escaneado_d1/d2/d3.pdf` | Progressive degradation (150→100 dpi, 3-5°, JPEG q60→q25). **d2 and d3 are 100 native dpi: rasterization them more destroys them** (pitfall 10) |
+| **`pdf/escaneado_d4.pdf`** (canonical) **+ `d4a`, `d4b`, `d4c`, `d4e`, `d4f`** | **Addeds el 21/08 — `bench/corpus-d4.md`, with `corpus/pdf/MANIFIESTO-d4.md`.** **200 native dpi** (240 in `d4f`), **spanish with tildes**, **four font sizes on the same page** (24 / 13 / 11 / **7 pt**) and **610 reference characters**. It's the only document of the corpus that **measure margin of improvement** instead of motor selection |
+| `pdf/tipico_texto.pdf` | With text layer: contrast to decide OCR against extraction |
 
-**La familia `d4`, y para qué sirve cada variante — MEDIDO:**
+**The family `d4`, and what each variant serves — MEASURE:**
 
-| Fichero | ppp | PaddleOCR | Docling+Rapid | RapidOCR | EasyOCR | Para qué |
+| File | dpi | PaddleOCR | Docling+Rapid | RapidOCR | EasyOCR | What for |
 |---|---:|---:|---:|---:|---:|---|
-| `escaneado_d4c` | 200 | 0,67 | 22,99 | 15,60 | 15,10 | el escalón anterior; caso intermedio |
-| **`escaneado_d4`** | **200** | **19,30** | **36,91** | **41,78** | **61,41** | **el canónico.** Tres motores en la banda 15–60 % y 17,6 puntos entre el 1.º y el 2.º |
-| `escaneado_d4e` | 200 | 70,97 | 88,59 | 92,45 | 73,32 | **cota superior**: los cuatro fallan. Sirve para comprobar que una heurística de «degradación severa» dispara |
-| `escaneado_d4f` | 240 | 0,67 | 22,15 | 6,04 | 17,95 | mismos parámetros de degradación con **40 % más de resolución**: solo compra ventaja a los motores pequeños |
+| `escaneado_d4c` | 200 | 0,67 | 22,99 | 15,60 | 15,10 | the previous step; intermediate case |
+| **`escaneado_d4`** | **200** | **19,30** | **36,91** | **41,78** | **61,41** | **the canonical.** Three engines in the band 15–60 % and 17,6 points between 1.and the 2.º |
+| `escaneado_d4e` | 200 | 70,97 | 88,59 | 92,45 | 73,32 | **upper**: the four fail. It serves to check that a heuristic of “several degradation” shoots |
+| `escaneado_d4f` | 240 | 0,67 | 22,15 | 6,04 | 17,95 | same degradation parameters with **40 % more resolution**: only buys advantage to small engines |
 
-**Dos cosas del diseño de `d4` que hay que saber antes de generar otro corpus:**
+**Two things design `d4` that we must know before generating another corpus:**
 
-- **La referencia de 610 caracteres cuantiza el CER a 0,16 puntos por carácter, frente a los 1,27 de los 79 caracteres de d1-d3.** **Con 79 caracteres no puede haber gradiente aunque el documento lo tenga** — parte del «interruptor» de d3 era un artefacto de la escala.
-- **El generador fija `magick -seed 20260821`** (sin ella `+noise Gaussian` es aleatorio y el corpus no es reproducible), y aun así **el `sha256` del PDF cambia entre ejecuciones**: ImageMagick estampa un `/CreationDate` y **no honra `SOURCE_DATE_EPOCH`**. El JPEG intermedio **sí** es reproducible bit a bit. Documentado en `MANIFIESTO-d4.md` §3.
+- **The reference 610 characters quantifies the CER to 0,16 points by character, compared with the 1,27 of the 79 d1-d3 characters.** **With 79 characters may not have gradient even if the document has** — part of the d3 'interruptor' was a scale artifact.
+- **The fixed generator `magick -seed 20260821`** (without her `+noise Gaussian` is random and the corpus is not reproducible, and yet it is **the `sha256` of the PDF changes between executions**: ImageMagick prints a `/CreationDate` and **no honor `SOURCE_DATE_EPOCH`**. The Intermediate JPEG **yes** is reproduced bit to bit `MANIFIESTO-d4.md` §3.
 
-**Y una trampa nueva del corpus, medida:** **quitar ruido EMPEORA el resultado.** Con ruido gaussiano 0,35 en vez de 0,65, PaddleOCR pasa de 19,30 % a **36,24 %**, y el fichero pesa la mitad: **el ruido actúa como tramado y obliga al JPEG a q=24 a conservar detalle que si no colapsa en bloques planos.**
+**And a new pitfall of the corpus, measure:** **remove noise Emerging the result.** With gaussian noise 0,35 instead of 0,65, PaddleOCR passes from 19,30 % to **36,24 %**, and the file weighs half: **the noise acts as a shatter and forces the JPEG to q=24 to keep in detail that if it does not collapse in flat blocks.**
 
-**Patrón oro:** `bench/salidas-referencia/referencia.json` — 53 salidas caracterizadas, **46 reglas de regresión**, 39 órdenes exactas reproducibles, 17 pérdidas catalogadas. Úsalo como suite de regresión.
+**Gold standard:** `bench/salidas-referencia/referencia.json` — 53 characterized outputs, **46 rules of regression**, 39 exact reproducible orders, 17 catalogued losses. Use it as a regression suite.
 
-**Seis trampas de diseño de pruebas, ya identificadas:**
+**Six test design pitfalls, already identified:**
 
-1. **El "alfa trivial"**: `tipico.png` declara canal alfa pero es enteramente opaco. La regla solo debe exigir conservación si `min(alfa) < 1,0`.
-2. **Menor tamaño ≠ mejor conversión**: el GIF con paleta genérica pesa un 35 % *menos* que el bueno.
-3. **Opus fuerza 48 kHz** y convierte 8,000 s en 8,0065 s: toda tolerancia por debajo de ±10 ms da falsos fallos.
-4. **`txtwrite` emite 1–3 caracteres de basura** en PDF sin texto: el umbral de "conserva texto" debe ser ≥10, no >0.
-5. **Y ese umbral no protege contra una alucinación de OCR — MEDIDO** (`bench/verificador-ghostscript.md` §5.8). **75 caracteres de ruido puro lo superan siete veces** y el verificador declara `OK`. Son **dos fallos distintos** y el proyecto solo tenía medido el primero. ~~La señal que los separa —longitud media de token ≥3,0 y menos del 50 % de tokens de una letra— está calibrada sobre 5 puntos.~~ **VALIDADA Y REFUTADA el 21/08 a las 14:00** (`bench/contrato-quinto-punto.md` §6): **8,3 % de sensibilidad sobre 32 capas OCR reales y 36 % de falsos positivos sobre 14 capas legítimas.** **Los 5 puntos de calibración eran el único sitio donde funcionaba.** Falla porque supone que alucinar produce **ruido corto**, y a resoluciones altas Ghostscript alucina **palabras largas y plausibles** —longitud media 4,4 a 5,6, por encima de la del texto legítimo del corpus— y a veces **7 130 caracteres de invención**. **Sustituto medido, 16/16 sin error: el acuerdo entre dos pasadas de OCR con idiomas distintos** (bueno ≥0,887, ruido ≤0,700, umbral 0,80). Cuesta **una segunda pasada de OCR**: es grupo C.
-6. **Una regla puede ser correcta y su SONDA estar rota, y eso no lo ve nadie.** `_gs_texto` devolvía vacío **6 de 430 veces por tubería y 0 de 430 por fichero temporal, al mismo coste** — y contaba 107 caracteres en vez de 105 por la traducción de fin de línea. De esa sonda cuelgan **P2 (severidad `fallo`, compara `sha256`), P5, P6 y P9**. **Es la tercera vez que este proyecto mide que la sonda no es la verdad; la novedad es que el defecto era del propio verificador.**
+1. **The "trivial alpha""**: `tipico.png` declares alpha channel but is entirely opaque. The rule should only require conservation if `min(alfa) < 1,0`.
+2. **Less size oriented better conversion**: GIF with generic palette weighs a 35 % *less* that's good.
+3. **Opus force 48 kHz** and convert 8,000 s in 8,0065 s: all tolerance below ±10 ms gives false faults.
+4. **`txtwrite` emit 1–3 characters of garbage** in PDF without text: the "conserve text" threshold must be ≥10, no >0.
+5. **And that threshold does not protect against an OCR hallucination — MEASURED** (`bench/verificador-ghostscript.md` §5.8). **75 pure noise characters over it seven times** and the verifier declares `OK`. Are **two separate judgements** and the project was only measured the first. ~~The signal that separates them — average length of token ≥3,0 and less than 50 % of tokens of a letter—is calibrated on 5 points.~~ **ASSESSMENT AND REFUTATE 21/08 at 14:00** (`bench/contrato-quinto-punto.md` §6): **8,3 % of sensitivity over 32 actual and actual OCR layers 36 % of false positives on 14 legitimate layers.** **The 5 calibration points were the only place where it worked.** Fails because it assumes that hallucination produces **short noise**, and high resolutions Ghostscript hallucin **long and plausible words** —average length 4,4 to 5,6, above the lawful text of the corpus—and sometimes **7 130 characters of invention**. **Memorandum substitute, 16/16 without mistake: the agreement between two OCR passes with different languages** (good ≥0,887, noise ≤0,700, threshold 0,80). Costs **a second pass of OCR**: it's group C.
+6. **A rule can be correct and your SONDA will be broken, and that's not seen by anyone.** `_gs_texto` I returned empty **6 of 430 times by pipe and 0 of 430 by temporary file, at the same cost** — and count 107 characters instead of 105 by the end-of-line translation **P2 (severity `fallo`, comparison `sha256`), P5, P6 and P9**. **It is the third time this project measures that the probe is not the truth; the novelty is that the defect was the verifier itself.**
 
-**Arnés de medición:** `bench/lib/harness.sh` — `gpu_acquire` / `gpu_release` (lock exclusivo), `measure` (mediana con etiqueta limpia/SUCIA), `peak_vram`. **Y desde el 21/08, DOS testigos de ruido**: el monohilo mide la **deriva** dentro de la tanda, el de lanzamiento de proceso mide el **nivel** de carga de la máquina. **El primero solo es ciego a la contención multinúcleo** — trampa 13 de §6, `CLAUDE.md` §3.
+**Measurement harness:** `bench/lib/harness.sh` — `gpu_acquire` / `gpu_release` (exclusive lock), `measure` (median with clean label/SUCIA), `peak_vram`. **And from the 21/08, TWO ONE RINGINGING WITNESS**: the monohilo measures the **drift** inside the batch, the process launch measures the **level** of the machine. **The first is only blind to multi-nucleus containment** — pitfall 13 of §6, `CLAUDE.md` §3.
 
 ---
 
-## 9. Documentos de referencia
+## 9. Reference documents
 
-| Ruta | Cuándo consultarlo |
+| Path | When to check it out |
 |---|---|
-| `ANALISIS-COMPLETO.md` | El análisis entero: 22 repos, 21 tablas comparativas |
-| `informe-filex.html` | Versión navegable del informe |
-| `analysis/transmute.md` | Antes de portar el registro |
-| `analysis/00-sidecar-protocolo.md` | Antes de construir el sidecar (425 líneas de detalle) |
-| `analysis/00-hueco-multisalto.md` | Antes de implementar el grafo |
-| **`RESULTADOS-MCP.md`** | **Antes de la capa MCP (hito 4).** Resultados medidos de los 6 repos de `mcp-refs/`: el caso binario, el coste real de los catálogos, y el origen de las reglas de confinamiento de §4.6 |
-| **`bench/coste-verificacion.md`** | **Antes del hito 3.** El coste medido del contrato, el cuarto punto, y las ~85 líneas de excepciones que evitan el 17 % de falsos positivos |
-| **`bench/fidelidad-caminos.md`** | **Antes de implementar el grafo.** 69 caminos ejecutados, la fidelidad real del multi-salto y la función de coste propuesta |
-| **`bench/ocr-ppp-nativos.md`** | **La tabla canónica de CER** (sustituye a `gpu-fase2.md` §5), `OcrOptions.scale`, y la VRAM por motor **y por resolución**. ⚠️ **Su regla de ppp (§9, R1) está SUPERADA por `bench/ppp-y-normalizacion.md`**: el techo ×1,4 que propone quedó refutado, igual que el absoluto que lo sustituyó |
-| **`bench/ocrmypdf.md`** | El artefacto de ppp, el descarte de OCRmyPDF y la matriz ppp × deskew. *(Su §3.4 dice que docling con `backend="torch"` cae a PP-OCRv4: es inexacto, corre PP-OCRv6 small — `ocr-ppp-nativos.md` §6.)* |
-| **`bench/verificador-fidelidad.md`** | **Antes del hito 3, junto con `coste-verificacion.md`.** `min(alfa)` en proceso, las 11 reglas de fidelidad, y la separación en tres grupos con su coste |
-| **`bench/saturacion-herramientas.md`** | **Antes del hito 4.** 540 ejecuciones: el catálogo grande no degrada la elección, el catálogo se paga ×2,0–2,6 por petición, y **la falta de cobertura sí produce fallos silenciosos** |
-| **`bench/mcp-cabos-sueltos.md`** | **Antes del hito 4 y de tocar el confinamiento.** Qué ve de verdad el cliente real, el patrón condicional de roots, el A/B del deadlock y la ventana TOCTOU medida |
-| **`bench/sdk-mcp-capacidades.md`** | **Antes de fijar la dependencia `mcp`.** Roots, la desaparición de Tasks y la forma del `job_id` |
-| **`bench/aristas-nominales.md`** | **Antes de poblar el grafo (hito 1) y de tocar el confinamiento.** El **50,5 %** de aristas nominales con su método y su IC, la tasa por estrato (factor 18) y el **3,0 % del estrato PDF**; el caso de `resvg` que **ningún punto del contrato atrapa**; los motores que escriben **fuera del destino**; y los 5 de 7 `no_evaluable` cerrados dentro del contenedor |
-| **`bench/corpus-d4.md`** | **Antes de tocar el OCR, junto con `ocr-ppp-nativos.md`.** El corpus `d4`; la **causa real de la asimetría de PaddleOCR** (la normalización del detector de RapidOCR: 72,2 puntos por seis números); el **techo absoluto de ppp**; y las dos refutaciones CPU/GPU |
-| **`bench/verificador-ghostscript.md`** | **Antes del hito 3 y del hito 1.** `min(alfa)` de TIFF/GIF/Adam7, V2 y su coste (+60,6 %), el **OCR sin GPU** de Ghostscript, la **arista de reparación de dos saltos**, `P9` contra la alucinación *(refutada después)*, y el **segundo testigo de ruido** |
-| **`bench/ppp-y-normalizacion.md`** | **Antes de tocar el OCR — sustituye a `ocr-ppp-nativos.md` §9 y a `corpus-d4.md` §8 en todo lo que sea la regla de ppp.** El barrido de 17 puntos, **la refutación de las tres unidades candidatas**, el **`k` por motor** y dónde vive, el tope interno de cada detector sondeado en ejecución, la **validación de la normalización por checkpoint** (con sus 12 empeoramientos) y el **parche B11 propuesto, no aplicado** |
-| **`bench/invocacion-aristas.md`** | **Antes de poblar el grafo (hito 1) y antes de prometer cobertura.** El **18,8 % del 50,5 % que es invocación**, con sus tres categorías; los crudos y sus **cuatro** datos externos; `imagen → pdf` con densidad ajustada a página; el **censo completo de Ghostscript y Gotenberg al 3,1 %**; y el **coste de integración de `qpdf` y `tesseract`: 8 líneas, 28,1 s, +50 MB** |
-| **`bench/contrato-quinto-punto.md`** | **Antes del hito 3, y es el más directo de los tres.** El **quinto punto implementado y medido** (+11,0 % con R18, ×8,6 sin él), la **regla I9** con su coste real, **la familia de cinco miembros y el que sigue descubierto**, **`P9` refutada con su sustituto**, el **interruptor de V2** y **el fallo de la propia sonda `_gs_texto`** |
-| `bench/mcp-refs-confinamiento.md` §8 · `bench/confinamiento-multimedia.md` §6 · `bench/aristas-nominales.md` §5.2 | La evidencia de cada una de las **18** reglas de §4.6 |
-| `analysis/00-mcp-componentes.md` | Al elegir qué pieza portar: 90 componentes → veredicto, con `fichero:línea` |
-| `analysis/00-mcp-patrones.md` | Antes de la capa MCP — **al día al 21/08/2026 (03:30): reglas 1, 2, 4 y 5 corregidas y dos reglas nuevas (6 y 7)** |
-| `analysis/00-seguridad.md` | Antes de exponer nada (911 líneas) |
-| `analysis/00-matriz-formatos.md` y `-ampliada.md` | Al poblar el grafo |
-| `bench/referencia-nativa.md` | Al definir el contrato de verificación |
-| `bench/gpu-fase1.md` y `gpu-fase2.md` | Al configurar GPU y sidecar |
-| `bench/mcp-ergonomia.md` | 16 reglas MCP con su número medido |
-| `bench/competidores.md` | Qué falla en la competencia y por qué |
+| `ANALISIS-COMPLETO.md` | The whole analysis: 22 reposses, 21 comparative tables |
+| `informe-filex.html` | Report navigable version |
+| `analysis/transmute.md` | Before you carry the registration |
+| `analysis/00-sidecar-protocolo.md` | Before building the sidecar (425 detail lines) |
+| `analysis/00-hueco-multisalto.md` | Before implementing the graph |
+| **`RESULTADOS-MCP.md`** | **Before the MCP layer (hythm 4).** Measured results of the 6 reposses `mcp-refs/`: the binary case, the actual cost of the catalogs, and the origin of the rules of confinement §4.6 |
+| **`bench/coste-verificacion.md`** | **Before the milestone 3.** The cost measured of the contract, the fourth point, and the ~85 lines of exceptions that avoid the 17 % of false positives |
+| **`bench/fidelidad-caminos.md`** | **Before implementing the graph.** 69 roads executed, the real fidelity of the multi-salt and the proposed cost function |
+| **`bench/ocr-ppp-nativos.md`** | **The Canonical Table of CER** (replaces `gpu-fase2.md` §5), `OcrOptions.scale`, and the VRAM by motor **and by resolution**. ⚠️ **Your dpi rule (§9, R1) she's SUPERED BY `bench/ppp-y-normalizacion.md`**: the ceiling ×1,4 which he proposes was refuted, just like the absolute that replaced him |
+| **`bench/ocrmypdf.md`** | Dpi artifact, OCRmyPDF discard and dpi matrix × deskew. *(Your §3.4 says docling with `backend="torch"` falls to PP-OCRv4: is inaccurate, runs PP-OCrv6 small — `ocr-ppp-nativos.md` §6.)* |
+| **`bench/verificador-fidelidad.md`** | **Before the milestone 3, along with `coste-verificacion.md`.** `min(alfa)` in process, 11 fidelity rules, and separation in three groups at their cost |
+| **`bench/saturacion-herramientas.md`** | **Before the milestone 4.** 540 executions: the large catalogue does not degrade the choice, the catalogue is paid ×2,0–2,6 on request, and **lack of coverage does produce silent failures** |
+| **`bench/mcp-cabos-sueltos.md`** | **Before the milestone 4 and touch the confining.** What the real customer really sees, the conditional pattern of roots, the A/B of the deadlock and the TOCTOU window measured |
+| **`bench/sdk-mcp-capacidades.md`** | **Before the unit is established `mcp`.** Roots, the disappearance of Tasks and the form of `job_id` |
+| **`bench/aristas-nominales.md`** | **Before the graph is populated (son 1) and touch the confining.** The **50,5 %** of nominal edges with its method and its IC, the rate per stratum (factor 18) and the **3,0 % of the PDF stratum**; the case `resvg` that **no point in the contract catches**; the engines that write **out of destination**; and the 5 of 7 `no_evaluable` closed inside the container |
+| **`bench/corpus-d4.md`** | **Before playing the OCR, along with `ocr-ppp-nativos.md`.** The corpus `d4`; the **actual cause of the asymmetry of PaddleOCR** (the standardization of the RapidOCR detector: 72,2 points by six numbers); the **absolute dpi roof**; and the two CPU/GPU refurbishments |
+| **`bench/verificador-ghostscript.md`** | **Before the milestone 3 and the milestone 1.** `min(alfa)` of TIFF/GIF/Adam7, V2 and its cost (+60,6 %), the **OCR without GPU** Ghostscript, the **two-leap repair edge**, `P9` against hallucination *(refuted after)*, and the **second noise witness** |
+| **`bench/ppp-y-normalizacion.md`** | **Before playing the OCR — replaces `ocr-ppp-nativos.md` §9 and `corpus-d4.md` §8 in everything that is the dpi rule.** The sweep of 17 points, **the rebuttal of the three candidate units**, the **`k` per engine** and where he lives, the internal top of each detector probed in execution, the **validation of normalization by checkpoint** (with its 12 worsenings) and the **patch B11 proposed, unimplemented** |
+| **`bench/invocacion-aristas.md`** | **Before the graph is populated (son 1) and before promiseing coverage.** The **18,8 % of the 50,5 % that is invocation**, with its three categories; the crude and its **four** external data; `imagen → pdf` with density adjusted to page; **complete census of Ghostscript and Gotenberg 3,1 %**; and the **cost of integration `qpdf` and `tesseract`: 8 lines, 28,1 s, +50 MB** |
+| **`bench/contrato-quinto-punto.md`** | **Before the milestone 3, and it's the most direct of all three.** The **fifth implemented and measured** (+11,0 % with R18, ×8,6 without him), the **rule I9** with its real cost, **the family of five members and the one who continues to discover**, **`P9` refuted with its substitute**, the **switch V2** and **the failure of the probe itself `_gs_texto`** |
+| `bench/mcp-refs-confinamiento.md` §8 · `bench/confinamiento-multimedia.md` §6 · `bench/aristas-nominales.md` §5.2 | The evidence of each of the **18** rules §4.6 |
+| `analysis/00-mcp-componentes.md` | When choosing which piece by: 90 components → verdict, with `file:line` |
+| `analysis/00-mcp-patrones.md` | Before the MCP layer — **daily 21/08/2026 (03:30): rules 1, 2, 4 and 5 corrected and two new rules (6 and 7)** |
+| `analysis/00-seguridad.md` | Before I expose anything (911 lines) |
+| `analysis/00-matriz-formatos.md` and `-ampliada.md` | To populate the graph |
+| `bench/referencia-nativa.md` | By defining the verification contract |
+| `bench/gpu-fase1.md` and `gpu-fase2.md` | When setting up GPU and sidecar |
+| `bench/mcp-ergonomia.md` | 16 MCP rules with your number measured |
+| `bench/competidores.md` | What's wrong with the competition and why |
 
 ---
 
-## 10. Qué NO hacer
+## 10. What do you do
 
-- **No forkear SnapOtter.** AGPL + CLA irrevocable + 100 commits/mes. Un fork en solitario es insostenible, y contribuir aguas arriba alimenta el activo comercial de una empresa.
-- **No copiar una línea de ConvertX ni de VERT.** AGPL. Sus tablas de formatos sí, porque son datos.
-- **No usar morphos como referencia de nada.** Abandonado desde 2024-11 y con inyección de comandos en `docx.go:126-130`.
-- **No instalar motores nativos a mano en Windows.** No hay gestor de paquetes; lo que falte va en contenedor.
-- **No tocar el `.wslconfig`.** Los 2 vCPU y 1,9 GiB son decisión deliberada del usuario, con sus motivos escritos en comentarios.
-- **No competir con SnapOtter en su terreno.** Es UI-first y avanza a 100 commits/mes. FileX es **agent-first**: MCP, CLI y watcher. No comparten usuario.
+- **No SnapOtter.** AGPL + irrevocable CLA + 100 commits/month. A solo fork is unsustainable, and contribute upstream feeds the commercial assets of a company.
+- **Do not copy a ConvertX or VERT line.** AGPL. Your formatting tables are yes, because they are data.
+- **Do not use morphos as a reference of nothing.** Abandoned from 2024-11 and with command injection in `docx.go:126-130`.
+- **Do not install native handheld engines on Windows.** There is no packet manager; what is missing goes in container.
+- **Don't touch the `.wslconfig`.** The 2 vCPU and 1,9 GiB is deliberate decision of the user, with its reasons written in comments.
+- **Not competing with SnapOtter on your ground.** It's UI-first and it's moving on 100 commits/month. FileX is **agent-first**: MCP, CLI and watcher. Do not share user.

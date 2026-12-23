@@ -1,46 +1,31 @@
-### 6.1 ¿27 herramientas degradan la elección?
+### 6.1 27 tools degrade the choice?
 
-> **MEDIDO: no.** En 540 ejecuciones, dos modelos y cuatro estratos de dificultad, el catálogo de
-> **27** herramientas obtuvo **100 % / 98 %** de acierto permisivo (Haiku / Sonnet) y **0 % / 2 %**
-> de elecciones trampa. El de **8**, **85 % / 77 %** y **15 % / 17 %**. **El catálogo grande eligió
-> mejor, no peor.**
+> **MEASURED: no.** In 540 executions, two models and four difficulty strata, the catalogue of
+> **27** tools got **100 % / 98 %** of permissive success (Haiku / Sonnet) and **0 % / 2 %** the one with the election pitfall **8**, **85 % / 77 %** and **15 % / 17 %**. **The big catalog chose better, not worse.**
 >
-> **MEDIDO: la redundancia tampoco.** El contraste limpio A (27) vs C (14) —el mismo catálogo con y
-> sin las 13 herramientas subsumidas— no muestra ninguna diferencia una vez se quita la única tarea
-> cuya clave de corrección era un juicio discutible: **100 % vs 100 %** en Haiku y en Sonnet.
+> **MEASURED: redundancy, too.** The clean contrast A (27) vs. C (14) —the same catalogue with and without the 13 subsumed tools—does not show any difference once the only task whose correction key was a disputed judgment is removed: **100 % vs 100 %** in Haiku and Sonnet.
 >
-> **MEDIDO: la ambigüedad estructural no predijo el comportamiento.** El par que
-> `bench/mcp-refs-multimedia.md` §5.2 declaró «el peor» del catálogo acertó **30 de 30**.
+> **MEASURED: Structural ambiguity did not predict behavior.** The pair that
+> `bench/mcp-refs-multimedia.md` §5.2 declared «the worst» of the catalogue **30 of 30**.
 
-**Y la parte incómoda del resultado:** el 48,1 % de herramientas confundibles, el 37 % de
-indistinguibles salvo por el nombre de sus argumentos y los 13 pares con descripciones casi
-idénticas de §5 **son reales y están medidos** — pero **el modelo los desambigua igual**. La
-ambigüedad léxica de un catálogo es un indicador de **mala higiene de interfaz**, no un predictor
-de errores de elección. Este informe es la evidencia de que no hay que confundir las dos cosas.
+**And the uncomfortable part of the result:** the 48,1 % of confusing tools, the 37 % of indistinguishable except by the name of their arguments and the 13 pairs with almost identical descriptions of §5 **are real and measured** — but **the model desambiguas equals**. The lexic ambiguity of a catalog is an indicator of **bad interface hygiene**, not a predictor of choice errors. This report is evidence that you should not confuse both things.
 
-### 6.2 ¿Se sostiene el objetivo de cuatro herramientas de FileX?
+### 6.2 The object of four FileX tools is supported?
 
-> **Sí, pero por una sola razón: el coste. La conductual no aparece.**
+> **Yes, but for one reason: the cost.**
 
-Era exactamente la pregunta del encargo, y la respuesta es la que no se esperaba:
+It was exactly the question of the commission, and the answer is the one that was not expected:
 
-| Argumento para exponer pocas herramientas | Estado |
+| Argument to expose few tools | Status |
 |---|---|
-| **Coste en tokens** | **MEDIDO y confirmado, y peor de lo que se creía**: el catálogo se paga **en cada turno**, con un multiplicador de **×2,0–2,6**. Un catálogo de 7.886 tokens cuesta ≈ 23.600 tokens de entrada por petición sencilla. |
-| **Calidad de la elección** | **MEDIDO: no aporta nada.** 27 herramientas no degradaron la elección frente a 8 ni frente a 14. **El segundo argumento independiente que se buscaba no existe.** |
-| **Riesgo nuevo, en dirección contraria** | **MEDIDO**: un catálogo demasiado escueto para su dominio produce **fallos silenciosos**: el modelo llama a la herramienta más parecida y **declara éxito con un dato falso**. 15–17 % de las peticiones en el catálogo de 8. |
+| **Cost in tokens** | **MEASURED AND CONNECTED, AND WORTH OF WHAT WAS BEEN THOUGHT**: the catalogue is paid **in each shift**, with a multiplier **×2,0–2,6**. A catalogue of 7.886 tokens costs ≈ 23.600 tokens of entry on simple request. |
+| **Quality of choice** | **MEASURED: It does not contribute anything.** 27 tools didn't degrade the choice compared with 8 and not compared with 14. **The second independent argument that was sought does not exist.** |
+| **New risk, in the opposite direction** | **MEASURED**: a catalog too much skeleton for your domain produces **silent failures**: the model calls the most similar tool and **declares success with a false data**. 15–17 % of requests in the catalogue of 8. |
 
-La decisión de FileX —cuatro herramientas— **no cambia**. Lo que cambia es su **justificación** y,
-sobre todo, **lo que hay que hacer además**: si las cuatro herramientas de FileX no cubren lo que el
-usuario pide, el modelo **no dirá que no puede**; inventará que sí. Eso convierte la **cobertura
-declarada** de `convert` en un requisito de seguridad, no de comodidad.
+FileX's Decision — Four Tools— **it doesn't change**. What changes is your **justification** and, above all,, **what to do besides**: if the four FileX tools do not cover what the user asks, the model **he won't say he can't**; he'll make up for himself **reported coverage** of `convert` in a security requirement, not comfort.
 
-### 6.3 Lo que este experimento **no** demuestra
+### 6.3 What this experiment **no** proves
 
-- **No** demuestra que el tamaño del catálogo sea irrelevante **en general**. Demuestra que **entre
-  8 y 27 herramientas, en un dominio, con dos modelos de la familia Claude, no se detectó
-  degradación.** Nada dice de 60, ni de 200, ni de varios servidores MCP a la vez. **PENDIENTE.**
-- **No** descarta caídas pequeñas: con n = 120 por celda, una caída de 100 % a 97 % pasaría
-  desapercibida. **PENDIENTE.**
-- **No** dice nada de modelos de otras familias ni de modelos pequeños locales, que es un escenario
-  que FileX contempla. **PENDIENTE.**
+- **No** shows that the size of the catalogue is irrelevant **in general**. Prove that **between 8 and 27 tools, in a domain, with two models of the Claude family, were not detected degradation.** Nothing says of 60, nor of 200, or several MCP servers at once. **PENDING.**
+- **No** discards small falls: with n = 120 by cell, a fall 100 % to 97 % I'd be unnoticed. **PENDING.**
+- **No** says no models of other families or small models local, which is a scenario that FileX contemplates. **PENDING.**

@@ -1,13 +1,12 @@
-# MANIFIESTO — bench/salidas-suelo-ppp/img/
+# MANIFIESTO — bench/salidas-floor-dpi/img/
 
-Los **60 rásteres PNG** de este directorio (7,0 MB) **no se versionan**: son regenerables.
-La tanda vigente B21/B22 los reproduce desde `d4_texto.BLOQUES` (610 caracteres de origen,
-596 tras normalización acentuada); no parsea `REFERENCIA-d5.txt`.
+The **60 PNG Rasters** of this directory (7,0 MB) **don't change**: regenerable.
+The current batch B21/B22 reproduces from `d4_texto.BLOQUES` (610 characters of origin, 596 after accentuated normalization; not parsed `REFERENCIA-d5.txt`.
 
-**Orden que los reproduce:** desde Git Bash de Windows,
+**Order reproducing them:** from Git Bash of Windows,
 `/d/Work/research/FileX/.venv-ai/Scripts/python.exe bench/salidas-suelo-ppp/b21b22.py rapid-v6-r6 --ppp 100,105,110,115,120,125,130,135,140,145,150 --reps 9`.
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `ppp060__escaneado_d5.png` | 74537 | `9593c44d339a07d966eda13b08b91925d6958d24bad5de7881b667d001a8f142` |
 | `ppp060__escaneado_d5a.png` | 67904 | `dc38e96ed59b3cee94ba38271bb66df4efa2012dbf8ddec3f9a7425fb9647142` |

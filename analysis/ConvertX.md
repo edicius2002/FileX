@@ -1,21 +1,23 @@
 # ConvertX — `C4illin/ConvertX`
 
-18.5k ⭐ · AGPL-3.0 · TypeScript/Bun+Elysia · 8 commits en 30 días · analizado sobre clon del 2026-08-19
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/ConvertX.md)
 
-**Veredicto: copiar el mapa de motores, descartar la arquitectura de despacho.**
+18.5k ¢ · AGPL-3.0 · TypeScript/Bun+Elysia · 8 commits en 30 days · analyzed on clone 2026-08-19
 
-## 1. Qué resuelve y qué no
-Servidor web self-hosted que convierte subiendo ficheros por navegador. Anuncia "1000+ formatos", cifra que sale de sumar las tablas `from`/`to` de 20 adaptadores. No hace OCR, no transcribe, no usa GPU, no tiene CLI ni MCP.
+**Veredicto: copy the engine map, rule out the dispatch architecture.**
 
-## 2. Arquitectura
-`src/converters/main.ts` (350 líneas) es un `Record` con 20 entradas, cada una `{properties, converter}`, importadas de forma estática. Cada adaptador declara su matriz de formatos y expone `convert(filePath, fileType, convertTo, targetPath, options)`.
+## 1. What does it solve and what does it not
+Self-hosted web server that converts by uploading files by browser. Announce "1000+ formats", figure that comes out of adding the tables `from`/`to` of 20 adapters. It does not make OCR, does not transcrib, does not use GPU, does not have CLI or MCP.
 
-El propio autor dejó escrito en `main.ts:28`:
+## 2. Architecture
+`src/converters/main.ts` (350 lines) is a `Record` with 20 inputs, each `{properties, converter}`, imported statically. Each adapter declares its format matrix and exposes `convert(filePath, fileType, convertTo, targetPath, options)`.
+
+The author himself left written in `main.ts:28`:
 > *"This should probably be reconstructed so that the functions are not imported instead the functions hook into this to make the converters more modular"*
 
-**Despacho de un solo salto.** No existe encadenamiento: si ningún motor hace `A→B` directo, devuelve `"File type not supported"`. Búsquedas de `chain|graph|bfs|intermediate` en todo `src/`: cero resultados reales. Un `.docx → .png` solo funciona si un único motor cubre ambos extremos.
+**One-leap break.** No chaining: if no motor does `A→B` direct, return `"File type not supported"`. Searches of `chain|graph|bfs|intermediate` in everything `src/`: zero real results `.docx → .png` only works if a single engine covers both ends.
 
-### ⚠️ Defecto de selección confirmado (`main.ts:213-229`)
+### ⚠️ Confirmed selection defect (`main.ts:213-229`)
 ```js
 for (converterName in properties) {          // 213 — bucle EXTERNO
   for (const key in converterObj.properties.from) {
@@ -26,34 +28,34 @@ for (converterName in properties) {          // 213 — bucle EXTERNO
   }
 }                                             // el externo nunca se corta
 ```
-El `break` no sale del bucle externo, así que **gana el último conversor que coincide, no el primero**. Consecuencias verificadas:
+The `break` it doesn't come out of the external loop, so **wins the last converter that matches, not the first**. Verified consequences:
 
-- El orden del `Record` es prioridad *declarada* (inkscape #1 … markitDown #20) pero actúa como **prioridad inversa**. El comentario "Prioritize Inkscape for EMF files" del código es inoperante.
-- Para `png→jpg` coinciden vips(#4), imagemagick(#13), graphicsmagick(#14) y **ffmpeg(#16), que es el que gana** — el peor de los cuatro para imagen fija.
-- `converterName` es la variable del `for...in`, así que al terminar vale **la última clave del Record**, no la del motor elegido. El log `"...using ${converterName}"` reporta casi siempre `markitDown`. El registro de ejecución es poco fiable.
+- The order of `Record` priority *declared* (inkscape #1 … markitDown #20) but it acts like **reverse priority**. The code's "Prioritize Inkscape for EMF files" comment is inoperable.
+- For `png→jpg` match vips(#4), imagemagick(#13), graphicsmagick(#14) and **ffmpeg(#16), that's the one who wins** — the worst of the four for fixed image.
+- `converterName` is the variable of `for...in`, so when it's over, it's worth **the last key of the Record**, not the one with the chosen engine `"...using ${converterName}"` report almost always `markitDown`. The execution record is unreliable.
 
-**Lección para FileX:** el registro debe ser un **grafo dirigido con coste por arista** y búsqueda de camino mínimo (habilita multi-salto *y* prioridad correcta), no una lista con lookup lineal.
+**Lesson for FileX:** the record must be a **graph directed at cost per edge** and search for minimum road (make multi-high *and* priority right), not a list with linear lookup.
 
-## 3. Frontera de proceso
-`execFile` de `node:child_process` en todos los adaptadores — **sin shell**, argumentos como array. Inmune a inyección de shell y **sin contaminación GPL**: ffmpeg, LibreOffice, Calibre e ImageMagick se invocan como procesos externos. Es el patrón correcto y FileX debe conservarlo.
+## 3. Border of process
+`execFile` of `node:child_process` in all adapters — **without shell**, arguments like array. Immune to shell injection and **without GPL contamination**: FFmpeg, LibreOffice, Calibre and ImageMagick are invoked as external processes. It is the correct pattern and FileX should keep it.
 
 ## 4. GPU
-**Ninguna.** `grep` de `nvenc`/`cuda`: 0 coincidencias. Con ffmpeg ya integrado, añadir `h264_nvenc` sería trivial y nadie lo ha hecho. Este es el hueco competitivo.
+**None.** `grep` of `nvenc`/`cuda`: 0 matches. With FFmpeg already integrated, add `h264_nvenc` this is the competitive gap.
 
-## 5. Extensibilidad
-Añadir un motor = crear `src/converters/x.ts` + 2 líneas de import + 1 entrada en el `Record` de `main.ts`. Barato, pero **requiere recompilar**: no hay carga dinámica ni plugins de terceros.
+## 5. Extensive
+Add a motor = create `src/converters/x.ts` + 2 import lines + 1 entrance at the `Record` of `main.ts`. Barato, but **requires recompilation**: there is no dynamic load or third party plugins.
 
-## 6. Seguridad
-A favor: `execFile` sin shell; `MAX_CONVERT_PROCESS` limita concurrencia. En contra: el troceado (`chunks()`, `main.ts:142-163`) es por lotes, no un pool real — un fichero lento bloquea todo su lote; sin timeout por conversión ni límites de memoria/disco por trabajo.
+## 6. Security
+In favor: `execFile` without shell; `MAX_CONVERT_PROCESS` limits concurrence. Against: the troceado (`chunks()`, `main.ts:142-163`) is by lot, not a real pool — a slow file blocks all of its lot; without timeout by conversion or memory/disco limits by work.
 
-## 7. Licencia
-**AGPL-3.0.** Usar su código obliga a publicar FileX como AGPL, incluso ofreciéndolo solo por red. Su *lista de motores* (qué binario cubre qué formato) no es código y sí es reutilizable.
+## 7. License
+**AGPL-3.0.** Using your code requires you to publish FileX as AGPL, even offering it only on a network *engine list* (which binary covers which format) is not code and yes is reusable.
 
-## 8. Salud
-8 commits/30d — vivo pero lento. Un mantenedor principal: bus factor 1.
+## 8. Health
+8 commits/30d — alive but slow. A main maintainer: bus factor 1.
 
-## 9. Qué extraer para FileX
-1. **La tabla de motores**: inkscape, libjxl, resvg, vips, libheif, xelatex, calibre, dasel, libreoffice, pandoc, msgconvert, dvisvgm, imagemagick, graphicsmagick, assimp, ffmpeg, potrace, vtracer, vcf, markitdown. Es el consenso del sector sobre qué binario usar para cada familia.
-2. **Las matrices `from`/`to`** de cada adaptador: años de conocimiento acumulado sobre extensiones reales.
-3. **El patrón `execFile` sin shell** como frontera de proceso.
-4. **Qué NO copiar**: el despacho lineal de un salto, y su bug de prioridad.
+## 9. What to extract for FileX
+1. **The engine board**: inkscape, libjxl, resvg, vips, libheif, xelatex, calibre, dasel, LibreOffice, Pandoc, msgconvert, dvisvgm, ImageMagick, graphicsmagick, assimp, FFmpeg, potrace, vtracer, vcf, markitdown. It is the consensus of the sector on what binary to use for each family.
+2. **The matrices `from`/`to`** of each adapter: years of accumulated knowledge on real extensions.
+3. **The pattern `execFile` without shell** as a process border.
+4. **What do you do**: the linear dispatch of a step, and its priority bug.

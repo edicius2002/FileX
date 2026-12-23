@@ -1,63 +1,50 @@
-# Pulido de `filex/cli.py` — worker5, carril `filex-cli`, ronda 1
+# Command-line interface refinements
 
-Agente **worker5**, 03/09/2026. Rama `edicius2002/filex-cli`, base `main` en `873942c`.
-Único fichero tocado: `filex/cli.py`. Cero cambios en `nucleo.py`, `verificador.py`, `api.py`
-ni ningún otro módulo — confirmado con `git status --short` antes de empezar y `git diff --stat`
-al terminar.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/pulido-cli.md)
 
-> **Resumen: dos tracebacks de Python reales y una forma de uso documentada que llevaba MUERTA
-> desde el primer commit, los tres dentro de mi único fichero — ARREGLADOS. Una inconsistencia de
-> código de salida entre `destinos` y `convertir`/`plan` — DOCUMENTADA, no corregida a ciegas
-> porque cambiar un `rc` rompe a quien ya lo lea.** Los tres arreglos están probados contra el
-> CLI real, no deducidos. La suite corre limpia (`460/460`, y el único fallo de una segunda
-> corrida se aisló como ruido de máquina ajeno a este cambio — ver §3) y `ci/integridad.py` da
-> 8/9, con el único rojo esperado por no poder tocar `ESTADO-Y-REPARTO.md` (ver Método).
+Agent **worker5**, 03/09/2026. Branch `edicius2002/filex-cli`, base `main` in `873942c`.
+Unique file tocado: `filex/cli.py`. Zero changes in `nucleo.py`, `verificador.py`, `api.py` no other module — confirmed with `git status --short` before you start and `git diff --stat` when it's over.
+
+> **Summary: two actual Python tracebacks and a documented form of use that was carried by DEATH from the first commit, the three within my single file — ARRIVALS. An inconsistency of output code between `destinos` and `convertir`/`plan` — DOCUMENTED, not blindly corrected because changing a `rc` it breaks the one who already reads it.** The three arrangements are tested against the actual CLI, not deducted. The suite runs clean (`460/460`, and the only failure of a second
+> cum isolated as machine noise other than this change — see §3) and `ci/integridad.py` gives 8/9, with the only red expected to be unable to touch `ESTADO-Y-REPARTO.md` (see Method).
 
 ---
 
-## 0. Resumen ejecutable
+## 0. Executable summary
 
-| # | Hallazgo | Severidad | Acción |
+| # | Finding | Severity | Action |
 |---|---|---|---|
-| 1 | `filex a.png b.webp` (forma corta sin `convertir`) **nunca funcionó, desde el commit del hito 1**: `argparse` revienta con `SystemExit(2)` antes de que el código que la implementa llegue a ejecutarse | bug de producto | **ARREGLADO** |
-| 2 | `--params` con JSON válido pero no-objeto (`42`, `"texto"`, `[1,2]`, `true`) hacía **traceback de Python sin capturar**, `rc=1` | bug de producto | **ARREGLADO** |
-| 3 | `--params` inválido con `--json` puesto: el error sale como **texto plano por `stderr`** y `stdout` queda **vacío** — no hay JSON que parsear | fricción de adopción | documentado, sin cambio (ver §2) |
-| 4 | Mismo formato de origen y destino: imprimía `camino intentado: ` con nada detrás | cosmético | **ARREGLADO** |
-| 5 | Un formato de destino que ningún motor sabe escribir da `rc=2` en `destinos` y `rc=1` en `convertir`/`plan` — la misma equivocación, dos códigos | inconsistencia de diseño | **DOCUMENTADO, no corregido** (medir impacto antes) |
-| 6 | Solo `convertir` tiene `--json`; `motores`/`destinos`/`plan` no | omisión de producto | documentado como hallazgo |
-| 7 | `import os` sin usar en `cli.py` | limpieza | **ARREGLADO** |
+| 1 | `filex a.png b.webp` (short form without `convertir`) **it never worked, ever since the hit commit 1**: `argparse` with a coat `SystemExit(2)` before the code that implements it comes to run | product bug | **ARREGLADO** |
+| 2 | `--params` with valid JSON but not-object (`42`, `"texto"`, `[1,2]`, `true`) I was **Python traceback without capturing**, `rc=1` | product bug | **ARREGLADO** |
+| 3 | `--params` invalid with `--json` post: the error comes out as **text by plan `stderr`** and `stdout` remains **empty** — there's no JSON to stop | adoption friction | documented, unchanged (see §2) |
+| 4 | Same source and destination format: `camino intentado: ` with nothing behind | cosmetics | **ARREGLADO** |
+| 5 | A destination format that no engine can write gives `rc=2` in `destinos` and `rc=1` in `convertir`/`plan` — the same mistake, two codes | design inconsistency | **DOCUMENTED, uncorrected** (measure impact before) |
+| 6 | Only `convertir` has `--json`; `motores`/`destinos`/`plan` no | product omission | documented as finding |
+| 7 | `import os` without using `cli.py` | cleaning | **ARREGLADO** |
 
-Todo lo de la tabla está **MEDIDO**: ejecutado contra el CLI real en esta máquina, con la salida
-copiada más abajo, no deducido de leer `argparse`.
+All the board is **MEASURED**: executed against the actual CLI in this machine, with the output copied below, not deducted from reading `argparse`.
 
 ---
 
-## 1 · Códigos de salida
+## 1 · Output codes
 
-**Tabla completa**, ya volcada también al `docstring` de `main()` en el propio código:
+**Table complete**, already dumped also to the `docstring` of `main()` in the code itself:
 
-| Código | Significado | Quién lo devuelve |
+| Code | Meaning | Who's returning it |
 |---|---|---|
-| **0** | Éxito. Incluye: ayuda mostrada (sin subcomando y sin 2 argumentos posicionales), `--version`, `-h`, `motores`, `destinos` con destinos encontrados, `plan` con camino encontrado, y `convertir` cuando `Conversion.ok` es verdadero | `main()`, `_inventario`, `_destinos`, `_plan`, `_convertir` |
-| **1** | Fallo de **negocio**: la petición se entendió pero no se pudo cumplir — conversión rechazada, `plan` sin camino, `destinos` de un formato conocido sin destinos alcanzables | `_destinos`, `_plan`, `_convertir` |
-| **2** | Error de **uso/entrada**: lo que `argparse` genera por su cuenta (argumento que falta, subcomando inválido, `--foo` no reconocido) más lo que valida el propio código — `--params` no es JSON válido, `--params` es JSON válido pero no un objeto (nuevo, ver §3), `destinos` con un formato fuera del vocabulario, y `FileX()` no pudo arrancar (`--raiz` inválido) | `argparse` (automático), `main()`, `_destinos`, `_convertir` |
+| **0** | Success. Includes: aid shown (without subcommissioning and without subcommissioning 2 positional arguments), `--version`, `-h`, `motores`, `destinos` with destinations found, `plan` with a path found, and `convertir` when `Conversion.ok` it's true | `main()`, `_inventario`, `_destinos`, `_plan`, `_convertir` |
+| **1** | Failure **business**: the request was understood but could not be fulfilled — rejected conversion, `plan` without a road, `destinos` of a known format without achievable destinations | `_destinos`, `_plan`, `_convertir` |
+| **2** | Error **use/entry**: what `argparse` generates on its own (a hold that is missing, subcommand invalid, `--foo` not recognized) more what validates the code itself — `--params` it's not valid JSON, `--params` is valid JSON but not an object (new, see §3), `destinos` with a format outside the vocabulary, and `FileX()` he couldn't pull it off (`--raiz` invalid) | `argparse` (automatic), `main()`, `_destinos`, `_convertir` |
 
-**Un matiz que no estaba escrito en ningún sitio y ahora sí** (en el `docstring`): `rc == 0` en
-`convertir` **no** significa «conversión perfecta», significa `Conversion.ok`. Los veredictos
-`ok`, `ok_parcial` y `aviso` comparten el mismo `rc=0` — la propiedad `Conversion.veredicto`
-(`filex/nucleo.py:550-560`) solo distingue entre ellos cuando `ok` ya es verdadero, y esa
-distinción **no llega al código de salida**, solo al texto (`[ok_parcial]`) o a la clave
-`"veredicto"` del JSON. Un script de CI que solo mire `$?` no se entera de si hubo pérdida
-declarada; tiene que leer `veredicto` (o, en `--json`, la clave homónima).
+**A nuance that wasn't written anywhere and now it is** (in the `docstring`): `rc == 0` in
+`convertir` **no** means "perfect conversion", means `Conversion.ok`. The verdicts
+`ok`, `ok_parcial` and `aviso` share the same `rc=0` — property `Conversion.veredicto` (`filex/nucleo.py:550-560`) only distinguishes between them when `ok` it is true, and that distinction **does not reach the output code**, only to the text (`[ok_parcial]`) or the key
+`"veredicto"` JSON. A CI script that only looks `$?` he doesn't know if there was a reported loss; he has to read `veredicto` (or, in `--json`, the homonymous key).
 
-### El hallazgo real: dos condiciones idénticas, dos códigos distintos
+### The actual finding: two identical conditions, two different codes
 
-`_destinos` valida el formato de origen contra el vocabulario global
-(`formatos.conocido(ext)`, `filex/cli.py:48`) **antes** de tocar el grafo, y si no lo conoce,
-`return 2`. `_plan` y `_convertir` **no hacen esa validación en ningún punto**: piden un camino
-al grafo directamente, y si no hay motor que escriba ese destino, es indistinguible de
-cualquier otro destino inalcanzable — `return 1`. Verificado contra el CLI real, con un formato
-que no existe en ningún vocabulario:
+`_destinos` validates the source format against global vocabulary (`formatos.conocido(ext)`, `filex/cli.py:48`) **before** to play the graph, and if you don't know it,
+`return 2`. `_plan` and `_convertir` **they don't make that validation at any point**: they ask for a path to the graph directly, and if there is no motor to write that destination, it is indistinguishable from any other unreachable destination — `return 1`. Verified against the actual CLI, with a format that does not exist in any vocabulary:
 
 ```
 $ filex destinos xyzinventado
@@ -73,23 +60,16 @@ NO HAY CAMINO — ningún motor disponible escribe 'xyzinventado'
 rc=1
 ```
 
-Es la **misma equivocación del usuario** —pedir un formato que FileX no conoce— con dos
-códigos de salida distintos según el subcomando. **No lo corrijo**: la instrucción del encargo
-es explícita —cambiar un `rc` sin medir el impacto rompe a cualquier script que ya dependa del
-comportamiento actual de cualquiera de los dos lados—, y no hay forma de medir «qué scripts
-existen fuera de este repositorio». Queda declarado como hallazgo, en el informe y en el
-`docstring` de `main()`, para que la próxima ronda que sí pueda coordinar un cambio de contrato
-lo decida con el dato encima.
+Is the **same mistake of the user** —order a format that FileX does not know—with two different output codes according to the subcommissioning. **I don't correct it**: the instruction of the order is explicit — changing a `rc` without measuring the impact breaks any script that already depends on the current behavior of either side—and there is no way to measure "what scripts exist outside this repository." It is declared as a finding, in the report and in the
+`docstring` of `main()`, so that the next round that can coordinate a contract change will decide with the data on it.
 
 ---
 
-## 2 · `--json`: auditoría de consumibilidad
+## 2 · `--json`: consumerity audit
 
-### ¿Es JSON válido en TODOS los casos?
+### It's JSON valid in ALL cases?
 
-**Casi.** Con una conversión que llega a `fx.convertir(...)` —exista o no el fichero de
-entrada, tenga o no camino, tenga éxito o fracase el motor— el `stdout` es JSON puro y el aviso
-de `--raiz` (si aplica) sale por `stderr`, nunca mezclado. Comprobado con los flujos separados:
+**Almost.** With a conversion that comes to `fx.convertir(...)` —whether or not the input file is in place, whether or not it is on the way, whether it is successful or the engine is infeasible—the `stdout` is pure JSON and the warning `--raiz` (if applicable) goes by `stderr`, never mixed. Checked with separate flows:
 
 ```
 $ filex convertir no-existe.png salida.webp --json 1>stdout.txt 2>stderr.txt
@@ -105,9 +85,7 @@ $ python -c "import json; json.load(open('stdout.txt'))" && echo JSON_VALIDO
 JSON_VALIDO
 ```
 
-**El agujero real está ANTES de llegar ahí.** La validación de `--params` ocurre en `_convertir`
-antes de mirar `args.json`, así que un `--params` inválido con `--json` puesto **no produce
-JSON en absoluto**: `stdout` queda vacío y el error sale como texto plano por `stderr`, con
+**The real hole is BEFORE you get there.** Validation of `--params` occurs in `_convertir` before looking `args.json`, so a `--params` invalid with `--json` post **does not produce JSON at all**: `stdout` it is empty and the error comes out as plain text by `stderr`, with
 `rc=2`:
 
 ```
@@ -118,45 +96,33 @@ $ cat stderr.txt
 --params no es JSON válido: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
 ```
 
-Un consumidor que asuma «con `--json` siempre hay JSON en `stdout`» se rompe aquí con un
-`json.loads('')` → `JSONDecodeError`. **No lo cambio** en esta ronda —envolver el error de
-`--params` en el mismo objeto JSON es una decisión de esquema (¿qué claves lleva un error que
-nunca llegó a intentar convertir?) que no está pedida explícitamente y que interactúa con el
-punto siguiente—, pero queda declarado: **hoy, `--json` solo garantiza JSON cuando el fichero de
-`--params` en sí parseó.** Es exactamente la misma familia de fallo que motivó el segundo
-arreglo del §3 (el crash con JSON válido no-objeto): la validación de entrada del CLI y el
-compromiso de formato de salida del CLI son dos caminos de código independientes que no se
-hablan.
+A consumer who assumes "con `--json` there's always JSON in there `stdout`» breaks up here with a
+`json.loads('')` → `JSONDecodeError`. **I don't change** in this round — wrap up the error
+`--params` in the same object JSON is a schema decision (what keys does a mistake that never attempted to convert?) that is not explicitly asked and interacting with the next point—but it is declared: **today, `--json` only warrants JSON when the file
+`--params` in itself stopped.** It's exactly the same bug family that motivated the second settlement of the §3 (the crash with JSON valid non-object: the CLI input validation and the CLI output format commitment are two independent code paths that are not spoken.
 
-### ¿El esquema es estable entre `ok` y `ok_parcial`/`fallo`?
+### The scheme is stable between `ok` and `ok_parcial`/`fallo`?
 
-**Sí, en las claves de primer nivel.** Comparé el JSON de una conversión que falla antes de
-intentar nada (`entrada` inexistente) contra una que llega a ejecutar un motor y sale
+**Yes, in the top-level keys.** I compared the JSON to a failed conversion before I tried anything (`entrada` non-existent) against one who comes to run a motor and leaves
 `ok_parcial`:
 
-| Clave | `fallo` (ruta no accesible) | `ok_parcial` (png→webp real) |
+| Key | `fallo` (not accessible route) | `ok_parcial` (png→real webp) |
 |---|---|---|
-| `entrada`, `salida`, `ok`, `veredicto`, `motivo`, `aviso` | presentes | presentes |
+| `entrada`, `salida`, `ok`, `veredicto`, `motivo`, `aviso` | present | present |
 | `camino` | `[]` | `["png", "webp"]` |
-| `saltos` | `[]` | lista con 1+ objetos `{arista, motor, rc, ms, veredicto, cobertura, hallazgos, sobrantes}` |
-| `descartados` | `[]` | lista de `{camino, motivo}` |
+| `saltos` | `[]` | list with 1+ objects `{arista, motor, rc, ms, veredicto, cobertura, hallazgos, sobrantes}` |
+| `descartados` | `[]` | list `{camino, motivo}` |
 
-Las siete claves de primer nivel están **siempre**, con valor vacío (`""`, `[]`) cuando no
-aplican — nunca ausentes, nunca `null` en su lugar. Un consumidor que haga
-`d.get("saltos", [])` de más es cinturón y tirantes, no una necesidad: la clave ya está.
+The seven top-level keys are **always**, with empty value (`""`, `[]`) when they do not apply — never absent, never `null` a consumer who does
+`d.get("saltos", [])` more is belt and straps, not a need: the key is already.
 
-**Y sigue la regla del proyecto de no devolver `stderr` crudo — verificado, no supuesto.** El
-diccionario de cada salto en el JSON incluye `s.motivo` (el canal ya pensado para consumo
-externo, según el propio `filex/invocacion.py:121`: *«una respuesta para un modelo usa
-`motivo`, no `err`»*) y **excluye** `s.err` (el `stderr` crudo del motor, que sí aparece en el
-modo texto con `-v/--verboso`, nunca en `--json`). Comprobado leyendo el diccionario que
-construye `_convertir` (`filex/cli.py:107-112`): la clave `err` no está en la lista.
+**And follow the rule of the project not to return `stderr` raw — verified, not supposed.** The dictionary of each step in the JSON includes `s.motivo` (the channel already thought for external consumption, according to the `filex/invocacion.py:121`: *«a response for a model uses
+`motivo`, no `err`»*) and **excludes** `s.err` (the `stderr` crude engine, which does appear in the text mode with `-v/--verboso`, never `--json`). Checked reading the dictionary that builds `_convertir` (`filex/cli.py:107-112`): the key `err` he's not on the list.
 
-### ¿Los tres subcomandos tienen `--json`?
+### The three subcommands have `--json`?
 
-**No — solo `convertir`.** `motores`, `destinos` y `plan` no aceptan `--json` en absoluto:
-pasarlo produce un error de `argparse` (`unrecognized arguments: --json`, `rc=2`), no una salida
-alternativa:
+**No — just `convertir`.** `motores`, `destinos` and `plan` they don't accept `--json` at all:
+passing it causes a mistake `argparse` (`unrecognized arguments: --json`, `rc=2`), not an alternative output:
 
 ```
 $ filex motores --json
@@ -170,21 +136,16 @@ filex: error: unrecognized arguments: --json
 rc=2
 ```
 
-**Es una omisión real, no una decisión documentada.** `destinos` y `plan` en particular son
-justo el tipo de consulta que un pipeline querría automatizar («¿a qué formatos llego desde
-X?», «¿qué camino se usaría?») y hoy solo dan texto para humanos. No lo implemento en esta
-ronda —añadir un esquema JSON nuevo para tres subcomandos es una decisión de diseño de API, no
-un pulido, y el encargo pide auditar, no ampliar superficie— pero queda como recomendación
-explícita para la siguiente.
+**It's a real omission, not a documented decision.** `destinos` and `plan` in particular, the type of query that a pipeline would want to automate («what formats do I come from X?», «what way would it be used?») and today only give text for humans. I do not implement it in this round — adding a new JSON scheme for three subcomandos is an API design decision, not a polished one, and the order asks to audit, not to expand surface—but it remains as a recommendation
+explicit for the following.
 
 ---
 
-## 3 · Casos límite, probados contra el CLI real
+## 3 · Cases limit, tested against the actual CLI
 
-Cada bloque es una transcripción real (`stdout`+`stderr` combinados salvo que se diga lo
-contrario), no una descripción de lo que "debería" pasar.
+Each block is a real transcript (`stdout`+`stderr` combined except otherwise stated), not a description of what "must" pass.
 
-### Fichero de entrada que no existe
+### Input file that does not exist
 
 ```
 $ filex convertir no-existe-de-verdad.png salida.webp
@@ -193,13 +154,10 @@ NO CONVERTIDO — ruta no accesible
 rc=1
 ```
 
-Mensaje claro, `rc=1` (fallo de negocio). El mismo mensaje («ruta no accesible») lo produce un
-fichero que SÍ existe pero está fuera de una raíz confinada con `--raiz` — es **a propósito**
-(R4 en `CLAUDE.md`): distinguir «no existe» de «prohibido» convierte al conversor en un oráculo
-de qué hay en el disco ajeno. No es un hallazgo nuevo, es una regla del proyecto ya conocida que
-confirmé que sigue aplicada en la CLI.
+Message of course, `rc=1` (business Mistake). The same message (“unaccessible”) produces it a file that exists but is outside a confined root with `--raiz` — is **intentionally** (R4 in `CLAUDE.md`): distinguishing “no exists” from “prohibited” converts the converter into an oracle of what is in the other disk. It is not a new finding, it is a rule of the already known project that
+I confirmed that it is still applied in the CLI.
 
-### Formato de destino que ningún motor sabe escribir
+### Fate format that no engine can write
 
 ```
 $ filex convertir corpus/imagen/tipico.png salida.formatoinventado999
@@ -208,9 +166,9 @@ NO CONVERTIDO — ningún motor disponible escribe 'formatoinventado999'
 rc=1
 ```
 
-Mensaje claro. Ver §1 para la inconsistencia de código con `destinos` sobre la misma situación.
+Message of course. See §1 for code inconsistency with `destinos` on the same situation.
 
-### `--params` con JSON inválido
+### `--params` with invalid JSON
 
 ```
 $ filex convertir a.png b.webp --params '{esto no es json'
@@ -219,8 +177,8 @@ aviso: sin --raiz no hay lista blanca (denegar por defecto está desactivado)
 rc=2
 ```
 
-Ya estaba bien manejado — mensaje claro, `rc=2`. **Lo que NO estaba cubierto** es JSON
-*sintácticamente válido* pero de un tipo que no es un objeto. Antes del arreglo de esta ronda:
+It was well managed — clear message, `rc=2`. **What was NOT covered** it's JSON
+*without any valid* but a guy who's not an object before the arrangement of this round:
 
 ```
 $ filex convertir corpus/imagen/tipico.png salida.webp --params '42'
@@ -238,22 +196,14 @@ TypeError: cannot convert dictionary update sequence element #0 to a sequence
 rc=1
 ```
 
-Reproducido con cuatro valores JSON válidos y no-objeto: `42` (`TypeError: 'int' object is not
-iterable`), `"texto"` (`ValueError: dictionary update sequence element #0 has length 1; 2 is
-required`), `[1,2,3]` (`TypeError: cannot convert dictionary update sequence element #0 to a
-sequence`) y `true` (`TypeError: 'bool' object is not iterable`) — los cuatro con traceback
-completo, `rc=1` indistinguible de cualquier error real del programa. `null` es la única
-excepción que **no** revienta: `dict(None or {})` cae en el lado del `or` y da `{}`, así que
-`--params null` equivale hoy (y seguirá equivaliendo) a no pasar `--params`.
+Reproduced with four valid JSON values and non-object: `42` (`TypeError: 'int' object is not iterable`), `"texto"` (`ValueError: dictionary update sequence element #0 has length 1; 2 is required`), `[1,2,3]` (`TypeError: cannot convert dictionary update sequence element #0 to a sequence`) and `true` (`TypeError: 'bool' object is not iterable`) — the four with full traceback, `rc=1` indistinguishable from any real program error. `null` it's the only one
+exception **no** revitalize: `dict(None or {})` falls on the side of the `or` and da `{}`, so
+`--params null` today (and will continue to be equivalent) to not passing `--params`.
 
-**Causa:** `json.loads()` acepta cualquier valor JSON top-level, no solo objetos; `_convertir`
-solo capturaba `JSONDecodeError` (fallo de sintaxis) y dejaba pasar el resto sin comprobar el
-tipo hasta que `filex/nucleo.py:650` intenta `dict(pedido or {})` sobre algo que no es ni un
-mapeo ni `None`.
+**Cause:** `json.loads()` accepts any JSON top-level value, not just objects; `_convertir` I was just catching `JSONDecodeError` (syntax failure) and let the rest pass without checking the type until `filex/nucleo.py:650` try `dict(pedido or {})` about something that is not a mapping or `None`.
 
-**Arreglado** en `filex/cli.py`, con un chequeo de `isinstance(pedido, dict)` justo después del
-`try/except` existente, mismo `rc=2` que el caso de JSON inválido (es la misma familia de
-error: «lo que me diste en `--params` no sirve»):
+**Fixed** in `filex/cli.py`, with a checkup `isinstance(pedido, dict)` right after
+`try/except` existing, same `rc=2` that the case of JSON invalid (is the same family of error: "What you gave me in `--params` it's no use»):
 
 ```
 $ filex convertir corpus/imagen/tipico.png salida.webp --params '42'
@@ -266,20 +216,15 @@ $ filex convertir corpus/imagen/tipico.png salida.webp --params '[1,2,3]'
 rc=2
 ```
 
-Probado también que `null` sigue funcionando igual que antes (no hay regresión) y que el caso
-`ok` normal (`{"ancho":800}`) no se ve afectado.
+Also tested `null` still works as before (there is no regression) and the case
+`ok` normal (`{"ancho":800}`) not affected.
 
-### Sin `--raiz`
+### Without `--raiz`
 
-Confirmado en modo texto y en `--json`, con los flujos separados para comprobarlo de verdad
-(no de oídas): el aviso **siempre** sale por `stderr`, nunca se cuela en el JSON de `stdout`
-(ver el bloque de §2). Un detalle adicional que verifiqué y que no es un fallo: el aviso **solo**
-aparece para el subcomando `convertir` (`filex/cli.py`, condición `args.orden == "convertir"`);
-`motores`, `destinos` y `plan` no lo muestran aunque tampoco reciban `--raiz`. Es correcto por
-diseño — esos tres subcomandos no leen ni escriben ningún fichero del usuario, así que no hay
-confinamiento que avisar que falta.
+Confirmed in text mode and in `--json`, with separate flows to check it out (not heard): the warning **always** exits via `stderr`, never plumes in the JSON `stdout` (see the block §2). An additional detail I checked and it is not a failure: the notice **only** appears for the subcommand `convertir` (`filex/cli.py`, condition `args.orden == "convertir"`);
+`motores`, `destinos` and `plan` they don't show it even if they don't get it `--raiz`. It is correct by design — those three subcomandos do not read or write any user files, so there is no confining that notices missing.
 
-### `filex convertir` sin argumentos, y con solo uno
+### `filex convertir` without arguments, and with only one
 
 ```
 $ filex convertir
@@ -293,14 +238,11 @@ filex convertir: error: the following arguments are required: salida
 rc=2
 ```
 
-Los dos son mensajes de `argparse`, en inglés (como aclara el propio encargo, no es código del
-proyecto), claros, con `rc=2`. Sin tracebacks.
+Both are messages of `argparse`, in English (as the commission itself clears, it is not the project code), of course, with `rc=2`. No tracebacks.
 
-### Hallazgo adicional no pedido explícitamente, pero descubierto probando de verdad: la forma corta estaba muerta
+### Additional Finding did not explicitly order, but discovered really testing: the short form was dead
 
-El comentario en el propio código (`# «filex a.png b.webp» sin subcomando: la forma corta del
-hito 1`) documenta una funcionalidad que **nunca se ejecutó, desde el commit `6e66406` (Hito
-1)**. Antes del arreglo:
+The comment in the code itself (`# «filex a.png b.webp» sin subcomando: la forma corta del hito 1`) documents a functionality that **never executed, since the commit `6e66406` (Milestone 1)**. Prior to settlement:
 
 ```
 $ filex corpus/imagen/tipico.png salida.webp
@@ -309,28 +251,16 @@ filex: error: argument orden: invalid choice: 'corpus/imagen/tipico.png' (choose
 rc=2
 ```
 
-**Causa raíz**, confirmada leyendo el código y reproduciendo en una consola de Python: el
-`add_subparsers(dest="orden")` de `argparse`, aunque no es `required=True`, sigue **validando**
-cualquier valor que aparezca en esa posición contra la lista de subcomandos en cuanto
-`p.parse_args(argv)` lo ve — y `corpus/imagen/tipico.png` no es `convertir`, `motores`,
-`destinos` ni `plan`, así que `parse_args` levanta `SystemExit(2)` **dentro de la propia
-llamada**, en la línea `args = p.parse_args(argv)` de `main()`. El bloque de código que debía
-reescribir el `argv` con `convertir` delante (`if args.orden is None: ...`) vive **después** de
-esa línea y nunca se alcanza cuando hay 2 argumentos sueltos — literalmente no importa qué diga
-ese bloque, porque el intérprete nunca llega a ejecutarlo. Confirmado con `git show
-6e66406:filex/cli.py`: el código muerto es idéntico al del primer commit, once meses de historia
-sin que nadie lo ejercitara (no hay ninguna prueba en `pruebas/` que invoque `cli.main()` con
-solo 2 argumentos posicionales).
+**Root cause**, confirmed by reading the code and playing on a Python console:
+`add_subparsers(dest="orden")` of `argparse`, although it's not `required=True`, go on **validating** any value that appears in that position against the list of subcommissions as soon as
+`p.parse_args(argv)` he sees it — and `corpus/imagen/tipico.png` is not `convertir`, `motores`,
+`destinos` nor `plan`, so `parse_args` up `SystemExit(2)` **within the call itself**, on the line `args = p.parse_args(argv)` of `main()`. The code block that should rewrite `argv` with `convertir` front (`if args.orden is None: ...`) lives **after** of that line and never reach when there is 2 loose arguments. The interpreter never executes that block. Confirmed with `git show
+6e66406:filex/cli.py`: el código muerto es idéntico al del primer commit, once meses de historia sin que nadie lo ejercitara (no hay ninguna prueba en `pruebas/` que invoque `cli.main()` with only 2 positional arguments).
 
-No es un traceback — es peor en un sentido y mejor en otro: **peor** porque el mensaje de error
-("invalid choice") no da ninguna pista de que el problema es que falta la palabra `convertir`,
-y **mejor** porque al menos tiene `rc=2` limpio en vez de una traza. Cuenta igualmente como
-"hallazgo real de producto" según el criterio del propio encargo: un comportamiento documentado
-en el propio código que nunca ha funcionado.
+It's not a traceback — it's worse in one sense and better in another: **worse** because the error message ("invalid choice") does not give any track that the problem is that the word is missing `convertir`, and **best** 'Cause at least he's got `rc=2` clean instead of a trace. It also counts as "real product hail" according to the criterion of the commission itself: a behavior documented in the code itself that has never worked.
 
-**Arreglado**: la detección de la forma corta se movió a **antes** de `parse_args`, reescribiendo
-`argv` (anteponiendo `"convertir"`) cuando hay exactamente 2 argumentos que no empiezan por `-`
-y el primero no es uno de los cuatro subcomandos conocidos. Verificado:
+**Fixed**: short-form detection moved to **before** of `parse_args`, rewrite
+`argv` (by `"convertir"`) when there is exactly 2 arguments that do not start with `-` and the first is not one of the four known subcommissions. Verified:
 
 ```
 $ filex corpus/imagen/tipico.png salida.webp
@@ -341,19 +271,11 @@ C:\...\salida.webp   [ok_parcial]
 rc=0
 ```
 
-**Límite conocido y documentado del arreglo, no escondido:** la heurística que decide "son 2
-argumentos sueltos" filtra por `not a.startswith("-")` — la misma heurística que ya usaba el
-código muerto original, sin cambios de criterio, solo de **cuándo** se aplica. Eso significa que
-combinar la forma corta con `--raiz` (`filex --raiz X a.png b.webp`) **sigue sin funcionar**: el
-valor `X` de `--raiz` no empieza por `-`, así que cuenta como un tercer argumento "suelto" y la
-heurística no detecta el patrón de 2. Es exactamente el comportamiento que el código original
-—de haber sido alcanzable— habría tenido; no es una regresión nueva, es la misma limitación de
-diseño, ahora visible en vez de enterrada bajo un bug que hacía irrelevante la pregunta. Si se
-quiere que la forma corta conviva con `--raiz`, hace falta un filtro que conozca qué opciones
-del nivel superior consumen un valor, y eso es una decisión de diseño nueva, no un pulido — la
-dejo como recomendación, no la implemento.
+**Known and documented limitation of the arrangement, not hidden:** the heuristics that decide "son 2 loose arguments" filters by `not a.startswith("-")` — the same heuristic that already used the original dead code, without change of criterion, only of **when** that means combining the short form with the `--raiz` (`filex --raiz X a.png b.webp`) **it's not working**: value `X` of `--raiz` it doesn't start with `-`, so it counts as a third "solute" argument and the
+heuristics does not detect the pattern 2. It is exactly the behavior that the original code — if it had been achievable — would have had; it is not a new regression, it is the same design limitation, now visible instead of buried under a bug that made the question irrelevant. If you want the short form to coexist with `--raiz`, need a filter that knows which options of the higher level consume a value, and that is a new design decision, not a polish — the
+I leave it as a recommendation, not implement it.
 
-### Verificación de no regresión de los tres arreglos
+### Non-regression verification of the three arrangements
 
 ```
 $ filex --version                              # rc=0, sin cambios
@@ -364,69 +286,45 @@ $ filex convertir tipico.png out.webp --json   # ok=true, veredicto=ok_parcial, 
 $ filex convertir tipico.png out.webp --params null   # sigue funcionando como antes
 ```
 
-Y la suite completa, corrida **dos veces** (la segunda tras quitar `import os`, §4):
+And the full suite, cumshot **twice** (the second one after removing `import os`, §4):
 
 ```
 D:\...\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q
-# corrida 1: 460 passed, 3 skipped, 130 subtests passed en 244.97 s
-# corrida 2: 459 passed, 1 failed, 3 skipped, 130 subtests passed en 235.31 s
-#   FAILED test_cancelacion_procesos.py::DuenoMuerto::test_un_working_sin_dueno_vivo_...
-#   → reejecutado ese módulo SOLO, aislado: 15 passed en 26.87 s
+# cumshot 1: 460 passed, 3 skipped, 130 subtests passed in 244.97 s
+# cumshot 2: 459 passed, 1 failed, 3 skipped, 130 subtests passed in 235.31 s
+#   FAILED test_cancelacion_procesos.py::Ducky::test_un_working_sin_dueno_vivo_...
+#   → reexecuted that SOLO module, isolated: 15 passed en 26.87 s
 
 D:\...\.venv-mcp-filex\Scripts\python.exe ci/integridad.py
-# 8/9 OK, 1 FALLA esperada (informes-registrados) — ver Método
+# 8/9 OK, 1 Expected FALLA (registration-reports) — see Method
 ```
 
-**El fallo de la corrida 2 es la trampa 101(b) de `CLAUDE.md`, reproducida en vivo, no una
-regresión mía.** `test_cancelacion_procesos` está citado por nombre en esa trampa como sensible
-a la carga de la máquina (×3,4 más lento bajo contención, con `ronda 12` de `filex-gpu` y
-`filex-cpu` corriendo en paralelo según el propio encargo). `git diff --stat` confirma que el
-único fichero tocado en toda la ronda es `filex/cli.py` —nada de `filex/trabajo.py` ni de la
-cancelación de procesos—, y el módulo aislado da **15/15** en limpio. Antes de culpar al cambio,
-comprobar si tocó código (regla de la propia trampa): no lo tocó.
+**The failure of the Rifle 2 this is pitfall 101((b) `CLAUDE.md`, reproduced live, not a regression of mine.** `test_cancelacion_procesos` is quoted by name in that pitfall as sensitive to the load of the machine (×3,4 slower low containment, with `ronda 12` of `filex-gpu` and
+`filex-cpu` running parallel according to the own commission). `git diff --stat` confirms that the only file touched in the entire round is `filex/cli.py` —nothing `filex/trabajo.py` nor process cancellation—and the isolated module gives **15/15** before blaming the change, check if you played code (regulatory of the pitfall itself): you did not touch it.
 
-**Declaración de entorno de la corrida** (trampas 94/101/103 de `CLAUDE.md`): intérprete
-`Python 3.11.9 win32` (`.venv-mcp-filex`), con Docker arriba (`doc_libreoffice`, `doc_pandoc` y
-`doc_calibre` salieron `✓` en `filex motores`, así que el contenedor `filex-c13` estaba vivo
-durante toda la ronda). Los 3 `skipped` son honestos y no dependen de mi cambio: falta un
-segundo volumen físico (`test_cerrojo.py`), falta el ráster de `bench/salidas-hito6/`
-(`test_hito6.py`) y falta `FILEX_PRUEBAS_SIDECAR=1` con la tarjeta (`test_hito6.py`) — ninguno
-de los tres toca `filex/cli.py`.
+**Declaration of environment of the cumshot** (pitfalls 94/101/103 of `CLAUDE.md`): interpreter
+`Python 3.11.9 win32` (`.venv-mcp-filex`), with Docker up (`doc_libreoffice`, `doc_pandoc` and
+`doc_calibre` they're out `✓` in `filex motores`, so the container `filex-c13` was alive all round 3 `skipped` they are honest and do not depend on my change: a second physical volume is missing (`test_cerrojo.py`), missing the raster `bench/salidas-hito6/` (`test_hito6.py`) and lack `FILEX_PRUEBAS_SIDECAR=1` with the card (`test_hito6.py`) — none of the three touches `filex/cli.py`.
 
 ---
 
-## 4 · Pasada de simplicidad (no prioritaria)
+## 4 · Passed of simplicity (not priority)
 
-Con el margen que quedó tras los tres puntos anteriores, revisión ligera de `filex/cli.py`
-completo:
+With the margin that was left behind the three previous points, light review of `filex/cli.py` complete:
 
-- **`import os` sin usar** — quedaba del primer commit; todo el manejo de rutas vive en
-  `nucleo.py`. Eliminado.
-- Nombres, estructura de las cuatro funciones `_inventario`/`_destinos`/`_plan`/`_convertir` y
-  `construir_parser()`: claros, sin abstracciones muertas, sin comentarios que expliquen el QUÉ
-  en vez del PORQUÉ (los comentarios existentes citan reglas del proyecto — R14, N9, N20 vía
-  `_consola_utf8`— que es exactamente el tipo de comentario que vale la pena). No encontré nada
-  más que tocar sin salirme del alcance del fichero.
+- **`import os` without using** — the first commit was left; all the route management lives in
+  `nucleo.py`. Eliminated.
+- Names, structure of the four functions `_inventario`/`_destinos`/`_plan`/`_convertir` and
+  `construir_parser()`: clear, without dead abstractions, without comments explaining the WHAT instead of the PORQUÉ (existing comments quote project rules — R14, N9, N20 via
+  `_consola_utf8`— which is exactly the type of comment worth it). I found nothing but touching without getting out of the file's scope.
 
 ---
 
-## Método
+## Method
 
-- Todo se probó contra el intérprete de `python -m filex.cli` real en esta máquina —nunca
-  descrito de memoria ni deducido de leer `argparse`—, con los ficheros del `corpus/` del propio
-  repositorio (`corpus/imagen/tipico.png`) para las conversiones reales.
-- Los ficheros temporales de las pruebas se escribieron en el directorio de trabajo temporal de
-  la sesión o dentro del propio *worktree* y se borraron al terminar cada bloque; `git status
-  --short` queda limpio salvo `filex/cli.py` (verificado antes de cerrar).
-- Los tres arreglos son deliberadamente mínimos y locales a `filex/cli.py`: ninguno cambia un
-  código de salida que ya funcionara, ninguno cambia una clave del esquema `--json` que ya
-  existiera con datos válidos — los tres convierten un **crash o un código muerto** en un
-  comportamiento definido. La única inconsistencia de código de salida que sí existe
-  (`destinos` vs. `convertir`/`plan`, §1) se deja **sin tocar**, documentada, porque ahí sí hay
-  contrato previo que un tercero pudo haber usado.
-- `ci/integridad.py` da **8/9 OK y 1 FALLA esperada**: `informes-registrados` señala que
-  `bench/pulido-cli.md` (este fichero) todavía no aparece citado en `ESTADO-Y-REPARTO.md`. Es la
-  consecuencia directa de que el encargo prohíbe tocar ese fichero —lo gestiona quien integre los
-  carriles en paralelo—, no un fallo de este trabajo: las otras 8 comprobaciones (citas,
-  inventario, trampas, un-emoji-por-fila, manifiestos, secretos, binarios, en-curso) siguen en
-  verde exactamente igual que antes de escribir este informe.
+- Everything was tested against the interpreter `python -m filex.cli` real on this machine — never described memory or deduced reading `argparse`—, with the files of the `corpus/` of the repository (`corpus/imagen/tipico.png`) for real conversions.
+- The temporary files of the tests were written in the temporary work directory of the session or within the own *worktree* and they were wiped out after each block was finished; `git status --short` he's clean `filex/cli.py` (verified before closing).
+- The three arrangements are deliberately minimal and local to `filex/cli.py`: no one changes an output code that will work, no one changes a schema key `--json` that already existed with valid data — all three convert one **crash or a dead code** the only inconsistency of output code that does exist (`destinos` vs. `convertir`/`plan`, §1) she's left **without touching**, documented, because there is
+  contract prior to the use of a third party.
+- `ci/integridad.py` gives **8/9 OK and 1 FALLA Awaited**: `informes-registrados` points out that
+  `bench/pulido-cli.md` (this file) is not yet quoted in `ESTADO-Y-REPARTO.md`. It is the direct consequence that the order prohibits touching that file — it manages the one who integrates the lanes in parallel — not a failure of this work: the other 8 checks (cookies, inventory, pitfalls, un-emoji-per-fila, manifests, secrets, binary, en-course) remain in green exactly as before writing this report.

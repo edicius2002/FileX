@@ -1,125 +1,127 @@
-# Sondeo de las aristas documentales en contenedor
+# Probing containerized document conversions
 
-**Agente S3 · 22 de agosto de 2026 · máquina del proyecto (Windows 10, Docker 29.4.3 + WSL2, imagen `filex-c13@6d359bad483e`)**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/sondeo-documental.md)
 
-Encargo: sondear las **23 aristas `sin_sondear`** de `doc_libreoffice`, `doc_pandoc` y `doc_calibre`, y entregar `filex/sondeo/doc_*.json`.
+**Agent S3 · 22 August 2026 · project machine (Windows 10, Docker 29.4.3 + WSL2, image `filex-c13@6d359bad483e`)**
 
-Ficheros entregados: `filex/sondeo/doc_libreoffice.json`, `doc_pandoc.json`, `doc_calibre.json`, este informe y `bench/salidas-sondeo-doc/**` (6 arneses, 6 `.json`, 2 `.log`, 3 semillas de texto y `MANIFIESTO.md`; **las salidas binarias, borradas**). **No se ha tocado ningún `.py` de `filex/` ni ningún `.md` de otro agente.** Los cambios que pido al núcleo van en §7 con su diff exacto y **no aplicados**.
+Incargo: to probe the **23 edges `sin_sondear`** of `doc_libreoffice`, `doc_pandoc` and `doc_calibre`, and deliver `filex/sondeo/doc_*.json`.
 
-Cada afirmación va marcada **[MEDIDO]** o **[PENDIENTE]**. Todas las cifras salen de `bench/salidas-sondeo-doc/*.json`.
+Fichers delivered: `filex/sondeo/doc_libreoffice.json`, `doc_pandoc.json`, `doc_calibre.json`, this report and `bench/salidas-sondeo-doc/**` (6 test harnesses, 6 `.json`, 2 `.log`, 3 text seeds and `MANIFIESTO.md`; **the binary outputs, deleted**). **No touching `.py` of `filex/` no `.md` of another agent.** The changes I ask the core are going on §7 with his exact diff and **not implemented**.
+
+Each statement is marked **[MEASURED]** or **[PENDING]**. All the figures come out of `bench/salidas-sondeo-doc/*.json`.
 
 ---
 
-## 0. Resumen
+## 0. Summary
 
-| | Antes | Después |
+| | Before | After |
 |---|---:|---:|
-| Aristas `doc_*` `real` | 33 | **56** |
-| Aristas `doc_*` `nominal` | 3 | 3 |
-| Aristas `doc_*` `sin_sondear` | **23** | **0** |
-| Aristas del grafo entero | 215 | 215 |
-| Pruebas en verde | 88 | **88** ⁴ |
+| Edges `doc_*` `real` | 33 | **56** |
+| Edges `doc_*` `nominal` | 3 | 3 |
+| Edges `doc_*` `sin_sondear` | **23** | **0** |
+| Edges of the entire graph | 215 | 215 |
+| Green tests | 88 | **88** ⁴ |
 
-**[MEDIDO]** — `python -m unittest discover -s pruebas` y `FileX().grafo`.
+**[MEASURED]** — `python -m unittest discover -s pruebas` and `FileX().grafo`.
 
-⁴ *Con una salvedad honesta: en 2 de 5 pasadas de la suite completa falló **una** prueba, `test_el_tope_de_dentro_no_deja_contenedores_vivos`, que es de K1 y **es inestable bajo carga**, no una regresión de este trabajo — en aislamiento da 4 de 4 en verde y el contenedor no queda. Diagnóstico y números en el pendiente 8.*
+⁴ *With an honest saving: in 2 of 5 past the entire suite failed **a** test, `test_el_tope_de_dentro_no_deja_contenedores_vivos`, which is K1 and **it's unstable under load**, not a regression of this work — in isolation gives 4 of 4 in green and the container is not left. Diagnosis and numbers on the slope 8.*
 
-**Las 23 salen `real`. Ninguna sale `nominal`, y eso es un resultado, no un descuido:** las 23 se eligieron en su día porque compartían filtro de importación con una arista ya medida, y la apuesta se ha pagado 23 de 23. Lo interesante no está ahí.
+**The 23 appear `real`. No one goes out `nominal`, and that's a result, not a carelessness:** the 23 they chose in their day because they shared import filter with a custom edge, and the bet has been paid 23 of 23. The interesting is not there.
 
-### Los cinco hallazgos
+### The five findings
 
-1. **El contrato de cinco puntos rechaza salidas perfectamente buenas, por DOS defectos distintos del verificador, y no es un problema de este sondeo: hoy rompe 8 de las aristas que `motor_contenedor.py` declara `REAL`** — con `rc=0`, el documento entero y el centinela intacto, y **sin que la salida llegue a su destino**. 8 de 8 expuestas caen; 2 de 2 controles pasan (§2). **Es el hallazgo principal y el que más se parece a lo que pedía el encargo, con el signo cambiado: no es un `ok` que tapa una pérdida, es un `fallo` que tapa un acierto.**
-2. **`svg→png` con `soffice` da `rc=0`, un PNG de 9 081 B, contrato `ok` en los cinco puntos y CERO letras** desde un SVG cuyo texto sí es texto. Es un **miembro nuevo de la familia de `resvg`** — y con el mismo par de formatos que le dio nombre, pero con otro motor y, esta vez, dentro del contenedor donde `magick svg→png` es `nominal` (§3).
-3. **El pendiente 3 de `hito5-documental.md` se cierra sin un lector de MOBI: por ida y vuelta.** `mobi→epub` devuelve 610 caracteres con el centinela; `azw3→epub`, 564. Si el EPUB lo recupera, el MOBI lo tenía (§4).
-4. **Calibre no es reproducible byte a byte, y el motivo es exacto:** en `mobi→epub`, de los 11 miembros del EPUB **8 son idénticos byte a byte en 3 ejecuciones** —incluido el texto— y cambian tres: `content.opf`, `toc.ncx` (UUID) y `cover_image.jpg`, **una portada GENERADA cuyo tamaño va de 49 561 a 66 992 B**. El fichero entero varía ×1,68 sin que el documento cambie. **Un `sha256` de una salida de Calibre en un `MANIFIESTO.md` no reproduce nada** (§5).
-5. **El pendiente 5 se cierra con 17 aristas más ejecutadas** (`xlsx`, `pptx`, `csv`, `svg`, `tex`), de las que **17 de 17 dan `rc=0`**, y aparecen dos cosas que el catálogo no dejaba ver: **pandoc SÍ lee `pptx`** (`pptx→md`, 549 B con centinela) y **`soffice svg→pdf` conserva el texto** (44 caracteres, centinela) donde `svg→png` lo destruye (§3).
+1. **The five-point contract rejects perfectly good outputs, by DOS defects other than the verifier, and is not a problem of this probe: today it breaks 8 of the edges that `motor_contenedor.py` declares `REAL`** — with `rc=0`, the entire document and the sentinel intact, and **without the output reaching its destination**. 8 of 8 exposed fall; 2 of 2 controls (§2). **It is the main finding and the one that most resembles what the commission requested, with the changed sign: it is not a `ok` that covers a loss, it's a `fallo` that covers a right.**
+2. **`svg→png` with `soffice` gives `rc=0`, a PNG of 9 081 B, contract `ok` in the five points and ONE letters** from a text-ready SVG **new member of the family of `resvg`** — and with the same pair of formats that gave him name, but with another engine and this time, inside the container where `magick svg→png` is `nominal` (§3).
+3. **The slope 3 of `hito5-documental.md` closes without a MOBI reader: back and forth.** `mobi→epub` returns 610 characters with the sentinel; `azw3→epub`, 564. If the EPUB recovers it, the MOBI had it (§4).
+4. **Calibre is not reproducible byte a byte, and the reason is accurate:** in `mobi→epub`, of the 11 members of the EPUB **8 are identical byte to byte in 3 runs** —including the text—and three changes: `content.opf`, `toc.ncx` ((USID) and `cover_image.jpg`, **a GENERADA cover whose size is 49 561 to 66 992 B**. The entire file varies ×1,68 without the document changing. **A `sha256` of a Calibre output in a `MANIFIESTO.md` he doesn't reproduce anything** (§5).
+5. **The slope 5 closes with 17 more executed edges** (`xlsx`, `pptx`, `csv`, `svg`, `tex`), of the **17 of 17 give `rc=0`**, and there are two things that the catalogue did not let it see: **Pandoc `pptx`** (`pptx→md`, 549 B with sentinel) and **`soffice svg→pdf` preserves the text** (44 characters, sentinel) where `svg→png` destroys him (§3).
 
 ---
 
-## 1. Método: por qué hay que FORZAR la arista
+## 1. Method: Why the Arista Must Be FORZED
 
-`FileX.convertir()` no convierte una arista: convierte un **par de formatos**, y elige el camino. Sondear `rtf→odt` dejándole elegir mediría el grafo, no la arista — y en dos casos ni siquiera llegaría a ejecutarse: `epub→epub` sale por el atajo `origen y destino son el mismo formato` antes de planificar nada.
+`FileX.convertir()` does not convert an edge: converts **par of formats**, and choose the way `rtf→odt` letting him choose would measure the graph, not the ridge — and in two cases he would not even run: `epub→epub` it's coming out of the shortcut `origen y destino son el mismo formato` before planning anything.
 
-Por eso `_sonda23.py` sustituye `fx.planificar` **en la instancia** por una `Decision` de un solo paso. Todo lo demás lo hace el núcleo entero: directorio desechable, `docker run` con el tope por dentro, **censo del punto 5 dentro del mismo `with`**, contrato de cinco puntos y recogida. No se ha tocado `filex/`.
+That's why `_sonda23.py` replace `fx.planificar` **in the instance** by a `Decision` all the other things do the entire core: disposable directory, `docker run` with the cap inside, **census of the point 5 inside the same `with`**, contract of five points and collection `filex/`.
 
-**Y hace falta una segunda instrumentación, que resultó ser la que destapó el hallazgo 1.** Cuando el contrato dice `fallo`, `nucleo._un_salto` **no recoge la salida** y el `finally` borra el desechable: de una arista rechazada solo queda el veredicto. `DirTrabajoEspia` —una subclase que copia el desechable antes de borrarlo, sustituida en `filex.nucleo` desde el arnés— permite mirar qué escribió el motor. **Sin ella, `rtf→md` habría quedado como «`fallo`, 0 bytes» cuando lo que hay son 471 bytes con el documento entero.**
+**And a second instrumentation is needed, which turned out to be the one that highlighted the discovery 1.** When the contract says `fallo`, `nucleo._un_salto` **does not collect the output** and the `finally` the disposable: from a rejected edge there is only the verdict. `DirTrabajoEspia` —a subclass that copies the disposable before erasing it, replaced in `filex.nucleo` from the harness—it allows you to look at what the engine wrote. **Without her, `rtf→md` I would have stayed like «`fallo`, 0 bytes” when what is there are 471 bytes with the entire document.**
 
-> **Trampa de arnés, pagada dos veces en un día, y ya estaba escrita para MOBI:** una sonda de texto ingenua da por destruido lo que no sabe leer. La copia de `texto_de` de K1 no conocía `xlsx`, `pptx` ni `odp`, y las tres primeras filas del pendiente 5 salieron con **0 caracteres y sin centinela**. Añadidas las tres extensiones a la lista de ZIP, las mismas salidas dan **338, 2 218 y 2 825 caracteres con el centinela**. **[MEDIDO]** — comparar `sonda-p5.log` con `sonda-p5.json`. *Lo que se midió la primera vez fue mi sonda, no la conversión.*
+> **Arne pitfall, paid twice in one day, and was already written for MOBI:** a naive text probe is destroyed by what you do not know how to read `texto_de` of K1 I didn't know `xlsx`, `pptx` nor `odp`, and the first three rows of the slope 5 they came out with **0 characters and without sentinel**. Add the three extensions to the ZIP list, the same outputs give **338, 2 218 and 2 825 characters with the sentinel**. **[MEASURED]** — compare `sonda-p5.log` with `sonda-p5.json`. *What was measured the first time was my probe, not conversion.*
 
-### 1.1 Las 23, una a una — **[MEDIDO]**
+### 1.1 The 23, one at a — **[MEASURED]**
 
-`bench/salidas-sondeo-doc/sonda23.json`. n=1 por arista, 190,2 s en total.
+`bench/salidas-sondeo-doc/sonda23.json`. n=1 by edge, 190,2 s total.
 
-| id | submotor | arista | rc | ms | bytes | caracteres | centinela | contrato |
+| id | submotor | edge | rc | ms | bytes | characters | sentinel | contract |
 |---|---|---|---:|---:|---:|---:|:---:|---|
-| S01 | libreoffice | `rtf→odt` | 0 | 5 418 | 14 176 | 1 769 | sí | ok_parcial |
-| S02 | libreoffice | `rtf→docx` | 0 | 3 468 | 5 293 | 542 | sí | ok_parcial |
-| S03 | libreoffice | `html→odt` | 0 | 2 381 | 8 125 | 1 194 | sí | ok_parcial |
-| S04 | libreoffice | `txt→odt` | 0 | 4 018 | 12 125 | 1 110 | sí | ok_parcial |
-| S05 | libreoffice | `odt→html` | 0 | 10 443 | 2 476 | 895 | sí | ok |
-| S06 | libreoffice | `docx→rtf` | 0 | 4 956 | 8 213 | 8 213 | sí | ok |
-| S07 | pandoc | `html→epub` | 0 | 5 869 | 5 286 | 554 | sí | ok_parcial |
-| S08 | pandoc | `html→odt` | 0 | 1 150 | 7 286 | 543 | sí | ok_parcial |
-| S09 | pandoc | `html→rtf` | 0 | 1 044 | 1 756 | 1 754 | sí | ok |
-| S10 | pandoc | `docx→odt` | 0 | 3 454 | 7 203 | 515 | sí | ok_parcial |
-| S11 | pandoc | `epub→docx` | 0 | 1 680 | 10 993 | 635 | sí | ok_parcial |
-| **S12** | pandoc | **`epub→txt`** | 0 | 938 | 566 | 514 | sí | **fallo** |
-| **S13** | pandoc | **`rtf→md`** | 0 | 878 | 471 | 466 | sí | **fallo** |
-| S14 | pandoc | `rtf→html` | 0 | 2 663 | 4 324 | 3 133 | sí | ok |
-| S15 | pandoc | `md→rtf` | 0 | 990 | 1 700 | 1 698 | sí | ok |
-| S16 | calibre | `mobi→epub` | 0 | 6 770 | 18 336 | 610 | sí | ok_parcial |
-| S17 | calibre | `azw3→epub` | 0 | 5 227 | 18 602 | 564 | sí | ok_parcial |
-| S18 | calibre | `mobi→pdf` | 0 | 14 487 | 31 178 | 488 | sí | ok |
-| S19 | calibre | `azw3→pdf` | 0 | 20 208 | 27 387 | 456 | sí | ok |
-| S20 | calibre | `txt→epub` | 0 | 36 784 | 26 406 | 484 | sí | ok_parcial |
-| S21 | calibre | `md→epub` | 0 | 40 279 | 11 851 | 558 | sí | ok_parcial |
-| S22 | calibre | `epub→epub` | 0 | 9 637 | 20 209 | 564 | sí | ok_parcial |
+| S01 | libreoffice | `rtf→odt` | 0 | 5 418 | 14 176 | 1 769 | yes | ok_parcial |
+| S02 | libreoffice | `rtf→docx` | 0 | 3 468 | 5 293 | 542 | yes | ok_parcial |
+| S03 | libreoffice | `html→odt` | 0 | 2 381 | 8 125 | 1 194 | yes | ok_parcial |
+| S04 | libreoffice | `txt→odt` | 0 | 4 018 | 12 125 | 1 110 | yes | ok_parcial |
+| S05 | libreoffice | `odt→html` | 0 | 10 443 | 2 476 | 895 | yes | ok |
+| S06 | libreoffice | `docx→rtf` | 0 | 4 956 | 8 213 | 8 213 | yes | ok |
+| S07 | pandoc | `html→epub` | 0 | 5 869 | 5 286 | 554 | yes | ok_parcial |
+| S08 | pandoc | `html→odt` | 0 | 1 150 | 7 286 | 543 | yes | ok_parcial |
+| S09 | pandoc | `html→rtf` | 0 | 1 044 | 1 756 | 1 754 | yes | ok |
+| S10 | pandoc | `docx→odt` | 0 | 3 454 | 7 203 | 515 | yes | ok_parcial |
+| S11 | pandoc | `epub→docx` | 0 | 1 680 | 10 993 | 635 | yes | ok_parcial |
+| **S12** | pandoc | **`epub→txt`** | 0 | 938 | 566 | 514 | yes | **failure** |
+| **S13** | pandoc | **`rtf→md`** | 0 | 878 | 471 | 466 | yes | **failure** |
+| S14 | pandoc | `rtf→html` | 0 | 2 663 | 4 324 | 3 133 | yes | ok |
+| S15 | pandoc | `md→rtf` | 0 | 990 | 1 700 | 1 698 | yes | ok |
+| S16 | calibre | `mobi→epub` | 0 | 6 770 | 18 336 | 610 | yes | ok_parcial |
+| S17 | calibre | `azw3→epub` | 0 | 5 227 | 18 602 | 564 | yes | ok_parcial |
+| S18 | calibre | `mobi→pdf` | 0 | 14 487 | 31 178 | 488 | yes | ok |
+| S19 | calibre | `azw3→pdf` | 0 | 20 208 | 27 387 | 456 | yes | ok |
+| S20 | calibre | `txt→epub` | 0 | 36 784 | 26 406 | 484 | yes | ok_parcial |
+| S21 | calibre | `md→epub` | 0 | 40 279 | 11 851 | 558 | yes | ok_parcial |
+| S22 | calibre | `epub→epub` | 0 | 9 637 | 20 209 | 564 | yes | ok_parcial |
 | S23 | calibre | `mobi→azw3` | 0 | 4 949 | 12 614 | 12 603 | **no** | ok_parcial |
 
-**Sobrantes del punto 5: cero en las 23.** Ningún motor escribió nada fuera de lo declarado. `N9` informa en las 23 de que **el fichero declarado lleva el 100,0 % de los bytes escritos**.
+**Leftovers of the point 5: zero in 23.** No engine wrote anything out of the declared. `N9` reports 23 of that **the declared file carries the 100,0 % of written bytes**.
 
-**S23 es el único sin centinela y no es un fallo: la sonda de texto es CIEGA sobre AZW3** (comprime el texto, `formatos.py`). Verificado por ida y vuelta en §4.
+**S23 is the only one without sentinel and is not a failure: the text probe is CIEGA on AZW3** (compresses the text, `formatos.py`). Verified by round-trip §4.
 
-> **Los ms son n=1, en una tanda `SUCIA` (sesión remota activa, estructural) y con dos agentes más trabajando en la misma máquina.** `CLAUDE.md` §3: *las cifras absolutas de tandas distintas no son comparables*. Sirven para lo que `sondeo.py` las usa —desempatar entre motores que hacen la MISMA arista, `coste = 1 + ms/100 000`— y para nada más. No se han medido testigos de ruido: con n=1 no habrían añadido información que cambiara una decisión.
+> **The ms are n=1, in a batch `SUCIA` (active, structural remote session) and with two other agents working on the same machine.** `CLAUDE.md` §3: *absolute figures of different tandas are not comparable*. Serve for what `sondeo.py` use them — unpack between engines that make SAME arista, `coste = 1 + ms/100 000`— and for nothing else. No witnesses have been measured: with n=1 they would not have added information that would change a decision.
 
-### 1.2 El `ok_parcial` de 13 de las 23 NO es un aviso: es cobertura honesta — **[MEDIDO]**
+### 1.2 The `ok_parcial` of 13 of the 23 It's NOT a warning: it's honest coverage — **[MEASURED]**
 
-Las 13 tienen exactamente la misma cobertura: `3_propiedades: False`, `4_pedido: False`, el resto `True`. Y las 13 tienen destino **ODT, DOCX, EPUB o AZW3**. El verificador no tiene sonda de propiedades para un documento contenedor, y **lo dice en vez de dar por bueno lo que no miró**. Es el mismo criterio de los cuatro estados de cobertura de `CLAUDE.md` §5. Las 10 que salen `ok` tienen destino PDF, HTML o RTF, que sí tienen sonda.
+The 13 they have exactly the same coverage: `3_propiedades: False`, `4_pedido: False`, the rest `True`. And the 13 destination **ODT, DOCX, EPUB or AZW3**. The verifier has no property probe for a container document, and **he says it instead of giving for good what he didn't look at**. It is the same criterion for the four states of coverage `CLAUDE.md` §5. The 10 they come out `ok` are intended for PDF, HTML or RTF, which have probe.
 
 ---
 
-## 2. EL HALLAZGO: el contrato rechaza salidas buenas, por dos defectos independientes
+## 2. THE HALLAZGO: the contract rejects good outputs, by two independent defects
 
-Dos de las 23 salen `fallo`. Ninguna de las dos es culpa de la arista.
+Two of the 23 appear `fallo`. Neither of us is the fault of the edge.
 
-### 2.1 Defecto A — todo texto plano se sondea como CSV, y la prosa con comas dispara `D2` — **[MEDIDO]**
+### 2.1 Defect A — all flat text is sounded like CSV, and prose with commas shoots `D2` — **[MEASURED]**
 
-`verificador.py:2874` manda a `_datos()` todo fichero con firma `texto`, y `_datos()` (línea 1322) hace:
+`verificador.py:2874` send `_datos()` all files with signature `texto`, and `_datos()` (line 1322) does:
 
 ```python
 else:
     d["formato"] = "csv"
 ```
 
-**Todo lo que no sea `.json` es CSV.** Después, `csv.reader` con coma cuenta campos por línea y el punto 3 dispara `D2 numero de campos no constante` → **`fallo`**.
+**Everything that's not `.json` it's CSV.** After, `csv.reader` with comma counts fields per line and the point 3 shoot `D2 numero de campos no constante` → **`fallo`**.
 
-Tres ficheros **escritos a mano, sin ningún motor de por medio** (`d2.json` §A):
+Three files **handwritten, without any motor by means** (`d2.json` §A):
 
-| fichero | contenido | veredicto |
+| file | contents | verdict |
 |---|---|---|
-| `prosa_con_comas.txt` | dos líneas, una con tres comas y otra con ninguna | **`fallo` · D2** |
-| `prosa_sin_comas.txt` | el mismo texto sin comas | `ok_parcial` |
-| `tabla_markdown.md` | un título y una tabla de pipes | `ok_parcial` |
+| `prosa_con_comas.txt` | two lines, one with three comma and one with no | **`fallo` · D2** |
+| `prosa_sin_comas.txt` | the same text without commas | `ok_parcial` |
+| `tabla_markdown.md` | a title and a pipe board | `ok_parcial` |
 
-**El disparador no es el formato: son las comas de la prosa.** Y por eso no lo había visto nadie: la semilla de K1 tiene comas, pero K1 midió `rc` + centinela, no el contrato.
+**The trigger is not the format: they are the prose commas.** And that's why no one had seen it: the seed of K1 he's got comas, but K1 myself `rc` + sentinel, not the contract.
 
-### 2.2 Defecto B — el contador de páginas no ve dentro de un flujo de objetos, y los PDF de xelatex fallan `P1` — **[MEDIDO]**
+### 2.2 Defect B — the page counter does not see within a stream of objects, and xelatex PDFs fail `P1` — **[MEASURED]**
 
-`verificador.py:1250-1269` cuenta `/Type /Page` **en los bytes crudos**, con respaldo a `/Count`. **xelatex mete los objetos de página en flujos de objetos comprimidos**, así que los dos caminos dan 0 y el punto 3 dispara `P1 el PDF no declara ninguna pagina` → **`fallo`** sobre un PDF perfectamente válido de 10 371 B con el centinela.
+`verificador.py:1250-1269` count `/Type /Page` **in the raw bytes**, with back-up `/Count`. **xelatex meths the page objects in the flow of compressed objects**, so the two paths give 0 and the point 3 shoot `P1 el PDF no declara ninguna pagina` → **`fallo`** about a perfectly valid PDF 10 371 B with the sentinel.
 
-Y hay un **discriminador exacto y gratuito**, sondeado sobre los 8 PDF producidos en este trabajo (`objstm.json`):
+And there's a **exact and free discrimination**, probe over the 8 PDF produced in this work (`objstm.json`):
 
-| PDF | motor | `/ObjStm` | `/Type/Page` crudos | `n_paginas` |
+| PDF | engine | `/ObjStm` | `/Type/Page` raw | `n_paginas` |
 |---|---|:---:|---:|---:|
 | `R_libreoffice_docx2pdf.pdf` | soffice | no | 2 | 1 |
 | `Q03_xlsx2pdf.pdf` | soffice | no | 2 | 1 |
@@ -128,150 +130,150 @@ Y hay un **discriminador exacto y gratuito**, sondeado sobre los 8 PDF producido
 | `Q10_svg2pdf.pdf` | soffice | no | 2 | 1 |
 | `S18_calibre_mobi2pdf.pdf` | calibre | no | 5 | — |
 | `S19_calibre_azw32pdf.pdf` | calibre | no | 3 | — |
-| **`Q16_tex2pdf.pdf`** | **pandoc+xelatex** | **sí** | **0** | **0** |
+| **`Q16_tex2pdf.pdf`** | **Pandoc+xelatex** | **yes** | **0** | **0** |
 
-**8 de 8: `/ObjStm` está presente exactamente en el único PDF cuyo contador da 0.** El diccionario del flujo de objetos **no** está comprimido, así que la marca se lee sin descomprimir nada.
+**8 of 8: `/ObjStm` is present exactly in the only PDF whose accountant 0.** The dictionary of the flow of objects **no** it's compressed, so the brand is read without decompressing anything.
 
-> **Y hay un tercer síntoma del mismo defecto, que nadie está mirando todavía:** en los dos PDF de xelatex, `indicio_texto` (o sea `/Font in datos`) sale **`False`** sobre un PDF con 456 caracteres seleccionables. **El indicio barato de capa de texto es un falso negativo en cuanto el PDF usa flujos de objetos.** **[MEDIDO]**, `d2.json` §B.
+> **And there's a third symptom of the same defect, that no one's still looking at:** in the two PDFs of xelatex, `indicio_texto` (I mean, `/Font in datos`) returns **`False`** about a PDF 456 characters selectable. **The cheap sign of text layer is a false negative as soon as the PDF uses object flows.** **[MEASURED]**, `d2.json` §B.
 
-### 2.3 Y no es un problema de este sondeo: **8 de las 33 aristas `REAL` de `motor_contenedor.py` están rotas HOY** — **[MEDIDO]**
+### 2.3 And it's not a problem with this probe: **8 of the 33 edges `REAL` of `motor_contenedor.py` they're broken HOY** — **[MEASURED]**
 
-Censo completo de las aristas ya declaradas `REAL` cuyo destino es texto plano o un PDF de xelatex, convertidas **por el núcleo entero** (`d2.json` §B):
+Complete Census of the edges already declared `REAL` whose destination is plain text or a PDF of xelatex, converted **by the entire core** (`d2.json` §B):
 
-| arista declarada `REAL` | rc | bytes | centinela | contrato | **llega al destino** |
+| edge declared `REAL` | rc | bytes | sentinel | contract | **arrives at the destination** |
 |---|---:|---:|:---:|---|:---:|
-| `odt→txt` [libreoffice] | 0 | 458 | sí | **fallo · D2** | **NO** |
-| `md→txt` [pandoc] | 0 | 535 | sí | **fallo · D2, D1, D4** | **NO** |
-| `docx→md` [pandoc] | 0 | 566 | sí | **fallo · D2** | **NO** |
-| `epub→md` [pandoc] | 0 | 585 | sí | **fallo · D2** | **NO** |
-| `html→md` [pandoc] | 0 | 568 | sí | **fallo · D2** | **NO** |
-| `epub→txt` [calibre] | 0 | 468 | sí | **fallo · D2** | **NO** |
-| `md→pdf` [pandoc, xelatex] | 0 | 10 371 | sí | **fallo · P1** | **NO** |
-| `docx→pdf` [pandoc, xelatex] | 0 | 8 160 | sí | **fallo · P1** | **NO** |
-| *control* `docx→pdf` [libreoffice] | 0 | 22 820 | sí | `ok` | sí |
-| *control* `docx→html` [libreoffice] | 0 | 2 399 | sí | `ok` | sí |
+| `odt→txt` [libreoffice] | 0 | 458 | yes | **failure · D2** | **NO** |
+| `md→txt` [pandoc] | 0 | 535 | yes | **failure · D2, D1, D4** | **NO** |
+| `docx→md` [pandoc] | 0 | 566 | yes | **failure · D2** | **NO** |
+| `epub→md` [pandoc] | 0 | 585 | yes | **failure · D2** | **NO** |
+| `html→md` [pandoc] | 0 | 568 | yes | **failure · D2** | **NO** |
+| `epub→txt` [calibre] | 0 | 468 | yes | **failure · D2** | **NO** |
+| `md→pdf` [Pandoc, xelatex] | 0 | 10 371 | yes | **failure · P1** | **NO** |
+| `docx→pdf` [Pandoc, xelatex] | 0 | 8 160 | yes | **failure · P1** | **NO** |
+| *control* `docx→pdf` [libreoffice] | 0 | 22 820 | yes | `ok` | yes |
+| *control* `docx→html` [libreoffice] | 0 | 2 399 | yes | `ok` | yes |
 
-**8 de 8 expuestas caen. 2 de 2 controles pasan.** Los controles son los que separan «el verificador está roto» de «los PDF están rotos» o «los motores documentales están rotos»: ni lo uno ni lo otro.
+**8 of 8 exposed fall. 2 of 2 controls.** The controls are those that separate “the verifier is broken” from “the PDFs are broken” or “the documentary engines are broken”: neither the one nor the other.
 
-**La columna que más importa es la última.** `nucleo._un_salto` devuelve antes de `t.recoger()` cuando el contrato dice `fallo`, y el `finally` borra el desechable: **hoy `filex convertir informe.odt informe.txt` devuelve `fallo` y no deja ningún fichero**, con el motor habiendo hecho su trabajo bien. El contrato existe para que no salga una salida mala; aquí impide que salga una buena.
+**The column that matters most is the last.** `nucleo._un_salto` return before `t.recoger()` when the contract says `fallo`, and the `finally` erase the disposable: **today `filex convertir informe.odt informe.txt` returns `fallo` and leaves no files**, the contract exists to avoid a bad output, here it prevents a good one from coming out.
 
-### 2.4 Cómo he clasificado esas aristas, y qué cambiar si se prefiere lo contrario
+### 2.4 How I have classified those edges, and what to change if you prefer the opposite
 
-El encargo dice `nominal` si el contrato dice `fallo`. **He escrito `real` en las 6 afectadas** (S12, S13, Q12, Q13, Q16, Q17), con el motivo dentro de la propia entrada del JSON. El razonamiento:
+The order says `nominal` if the contract says `fallo`. **I have written `real` in the 6 affected** (S12, S13, Q12, Q13, Q16, Q17), with the reason within the JSON's own entry:
 
-* está **demostrado que el `fallo` es independiente de la arista** —un fichero escrito a mano lo reproduce, y 8 aristas ya `REAL` caen con él—;
-* marcar `nominal` le suma **coste infinito** en `grafo._coste_paso` y saca `rtf→md` y `epub→txt` del grafo **para siempre, sobre una medida que se sabe falsa**. Es exactamente el fallo que este proyecto le mide al resto del sector, cometido con más información.
+* is **demonstrated that `fallo` is independent of the edge** —a hand-written file reproduces it, and 8 edges already `REAL` they fall with him—;
+* mark `nominal` to the **infinite cost** in `grafo._coste_paso` and get out `rtf→md` and `epub→txt` of the graph **forever, on a measure that is known as false**. It is exactly the fault that this project measures the rest of the sector, committed with more information.
 
-**Si el consolidador prefiere la letra de la regla**, el cambio son dos condiciones en `bench/salidas-sondeo-doc/_tabla_sondeo.py::estado_de` (las dos `return "real"` de los bloques `reglas <= {"D1","D2","D4"}` y `reglas == {"P1"}`) y volver a ejecutarlo. **El efecto sería sacar del grafo `rtf→md`, `epub→txt`, `md→tex`, `docx→tex`, `tex→pdf` y `pptx→md`.** Está aquí escrito para que la decisión sea explícita y de quien corresponda.
+**If the binding prefers the letter of the rule**, the change are two conditions in `bench/salidas-sondeo-doc/_tabla_sondeo.py::estado_de` (both `return "real"` of the blocks `reglas <= {"D1","D2","D4"}` and `reglas == {"P1"}`) and run it again. **The effect would be to remove from the graph `rtf→md`, `epub→txt`, `md→tex`, `docx→tex`, `tex→pdf` and `pptx→md`.** It is here written for the decision to be explicit and for whom it is appropriate.
 
 ---
 
-## 3. Pendiente 5 de `hito5-documental.md`: `xlsx`, `pptx`, `csv`, `svg`, `tex` — **[MEDIDO]**
+## 3. Pending 5 of `hito5-documental.md`: `xlsx`, `pptx`, `csv`, `svg`, `tex` — **[MEASURED]**
 
-17 aristas más, ejecutadas con `_sonda_p5.py` (invocación directa del contenedor, porque **el grafo no declara estos pares**, y `_EnContenedor.orden()` levanta `ValueError` para lo que el motor no declara — y hace bien). Se les pasa **el mismo contrato de cinco puntos** con el censo tomado dentro del mismo `with`. `sonda-p5.json`.
+17 more edges, executed with `_sonda_p5.py` (direct invocation of the container, because **the graph does not declare these pairs**, and `_EnContenedor.orden()` up `ValueError` for what the engine does not declare — and does well **the same five-point contract** with the census taken within the same `with`. `sonda-p5.json`.
 
-| id | submotor | arista | rc | ms | bytes | caracteres | centinela | contrato |
+| id | submotor | edge | rc | ms | bytes | characters | sentinel | contract |
 |---|---|---|---:|---:|---:|---:|:---:|---|
-| Q01 | libreoffice | `csv→xlsx` | 0 | 6 936 | 5 790 | 338 | sí | ok_parcial |
-| Q02 | pandoc | `md→pptx` | 0 | 2 069 | 28 170 | 2 218 | sí | ok_parcial |
-| Q03 | libreoffice | `xlsx→pdf` | 0 | 5 006 | 27 403 | 119 | sí | ok |
-| Q04 | libreoffice | `xlsx→csv` | 0 | 6 215 | 109 | 108 | sí | ok |
-| Q05 | libreoffice | `xlsx→html` | 0 | 5 667 | 2 902 | 464 | sí | ok |
-| Q06 | libreoffice | `csv→pdf` | 0 | 19 663 | 20 944 | 119 | sí | ok |
-| Q07 | libreoffice | `pptx→pdf` | 0 | 6 259 | 24 534 | 456 | sí | ok |
-| Q08 | libreoffice | `pptx→odp` | 0 | 9 104 | 32 669 | 2 825 | sí | ok_parcial |
+| Q01 | libreoffice | `csv→xlsx` | 0 | 6 936 | 5 790 | 338 | yes | ok_parcial |
+| Q02 | pandoc | `md→pptx` | 0 | 2 069 | 28 170 | 2 218 | yes | ok_parcial |
+| Q03 | libreoffice | `xlsx→pdf` | 0 | 5 006 | 27 403 | 119 | yes | ok |
+| Q04 | libreoffice | `xlsx→csv` | 0 | 6 215 | 109 | 108 | yes | ok |
+| Q05 | libreoffice | `xlsx→html` | 0 | 5 667 | 2 902 | 464 | yes | ok |
+| Q06 | libreoffice | `csv→pdf` | 0 | 19 663 | 20 944 | 119 | yes | ok |
+| Q07 | libreoffice | `pptx→pdf` | 0 | 6 259 | 24 534 | 456 | yes | ok |
+| Q08 | libreoffice | `pptx→odp` | 0 | 9 104 | 32 669 | 2 825 | yes | ok_parcial |
 | **Q09** | libreoffice | **`pptx→png`** | 0 | 4 446 | 50 462 | **0** | **no** | **ok** |
-| **Q10** | libreoffice | **`svg→pdf`** | 0 | 3 261 | 12 500 | **44** | **sí** | ok |
+| **Q10** | libreoffice | **`svg→pdf`** | 0 | 3 261 | 12 500 | **44** | **yes** | ok |
 | **Q11** | libreoffice | **`svg→png`** | 0 | 4 165 | 9 081 | **0** | **no** | **ok** |
-| Q12 | pandoc | `md→tex` | 0 | 1 989 | 2 748 | 2 699 | sí | fallo (§2.1) |
-| Q13 | pandoc | `docx→tex` | 0 | 1 710 | 2 698 | 2 649 | sí | fallo (§2.1) |
-| Q14 | pandoc | `tex→docx` | 0 | 3 868 | 10 771 | 394 | sí | ok_parcial |
-| Q15 | pandoc | `tex→html` | 0 | 4 794 | 4 651 | 2 939 | sí | ok |
-| Q16 | pandoc | `tex→pdf` | 0 | 44 598 | 9 754 | 268 | sí | fallo (§2.2) |
-| **Q17** | pandoc | **`pptx→md`** | 0 | 3 357 | 549 | 499 | sí | fallo (§2.1) |
+| Q12 | pandoc | `md→tex` | 0 | 1 989 | 2 748 | 2 699 | yes | failure (§2.1) |
+| Q13 | pandoc | `docx→tex` | 0 | 1 710 | 2 698 | 2 649 | yes | failure (§2.1) |
+| Q14 | pandoc | `tex→docx` | 0 | 3 868 | 10 771 | 394 | yes | ok_parcial |
+| Q15 | pandoc | `tex→html` | 0 | 4 794 | 4 651 | 2 939 | yes | ok |
+| Q16 | pandoc | `tex→pdf` | 0 | 44 598 | 9 754 | 268 | yes | failure (§2.2) |
+| **Q17** | pandoc | **`pptx→md`** | 0 | 3 357 | 549 | 499 | yes | failure (§2.1) |
 
-**Cero sobrantes en las 17.** **17 de 17 con `rc=0`** — ninguna de estas cinco familias tiene una semiarista muerta en esta imagen.
+**Zero leftovers in the 17.** **17 of 17 with `rc=0`** — none of these five families have a dead semi-edge in this image.
 
-**Cuatro lecturas:**
+**Four readings:**
 
-1. **`svg→png` con `soffice` es un miembro nuevo de la familia de `resvg`, y con el mismo par de formatos.** `rc=0`, PNG válido de 9 081 B, **contrato `ok` en los cinco puntos**, y **cero letras** de un SVG cuyo texto es texto de verdad. Encaja letra por letra en la formulación de `CLAUDE.md` §5: *el contenido perdido solo existe como píxeles, así que hace falta fidelidad, no contrato.* Y añade un matiz que no estaba: **`svg→png` es `nominal` con `magick` en este mismo Debian** (`grafo.py`, encabezado) **y `real` con `soffice` en la misma imagen**. El motor vuelve a ser la tercera dimensión de la arista, ahora en el sentido contrario al que se documentó.
-2. **Y el contraste está dentro del mismo motor y el mismo origen:** `svg→pdf` con `soffice` conserva los **44 caracteres** del SVG y el centinela; `svg→png` conserva 0. **Es el par `docx→pdf` / `docx→png` de K1 otra vez, con otro origen** — lo que decide no es el motor, es el camino.
-3. **Pandoc lee PPTX.** `pptx→md` da 549 B con el centinela y la tabla. No está en `_DECLARADAS` de nadie y ningún catálogo del proyecto lo recogía.
-4. **`csv→pdf` cuesta 19 663 ms y `xlsx→pdf` 5 006** sobre el mismo contenido: pasar por el filtro de importación de texto le cuesta a LibreOffice **×3,9**. Si el grafo llega a declarar las dos, el coste medido elige solo.
+1. **`svg→png` with `soffice` is a new member of the family of `resvg`, and with the same pair of formats.** `rc=0`, PNG valid 9 081 B, **contract `ok` in the five points**, and **zero letters** of a SVG whose text is true text. It lays down letters by letter in the formulation of `CLAUDE.md` §5: *the lost content only exists as pixels, so it is necessary to be faithful, not contracted.* And adds a nuance that wasn't: **`svg→png` is `nominal` with `magick` in this same Debian** (`grafo.py`, heading) **and `real` with `soffice` in the same image**. The engine is once again the third dimension of the edge, now in the opposite sense to the one that was documented.
+2. **And the contrast is within the same engine and the same origin:** `svg→pdf` with `soffice` preserves the **44 characters** SVG and the sentinel; `svg→png` preserves 0. **It's the pair `docx→pdf` / `docx→png` of K1 again, with another origin** — what you decide is not the engine, it is the road.
+3. **Pandoc lee PPTX.** `pptx→md` gives 549 B with the sentry and the board `_DECLARADAS` of no one and no catalogue of the project was collected.
+4. **`csv→pdf` costs 19 663 ms and `xlsx→pdf` 5 006** about the same content: passing through the text import filter costs LibreOffice **×3,9**. If the graph arrives to declare both, the measured cost chooses only.
 
-> **Semillas:** `entrada.csv`, `entrada.svg` y `entrada.tex` están escritas a mano y **se versionan** (texto, <1 KB). `entrada.xlsx` la fabrica Q01 y `entrada.pptx` la fabrica Q02, así que las dos aristas que producen semilla son a la vez aristas medidas. `entrada.mobi` y `entrada.azw3` salen de `epub→mobi`/`epub→azw3`, ya medidas por K1.
+> **Seeds:** `entrada.csv`, `entrada.svg` and `entrada.tex` are handwritten and **they're versionan** (text, <1 KB). `entrada.xlsx` the factory Q01 and `entrada.pptx` the factory Q02, so the two edges that produce seed are at once edge measurements. `entrada.mobi` and `entrada.azw3` come out of `epub→mobi`/`epub→azw3`, already measures K1.
 
 ---
 
-## 4. Pendiente 3 cerrado: MOBI y AZW3, verificados por IDA Y VUELTA — **[MEDIDO]**
+## 4. Pending 3 closed: MOBI and AZW3, verified by IDA and VUELTA — **[MEASURED]**
 
-`hito5-documental.md` §8 lo deja así: *«`epub→mobi` y `epub→azw3` verificadas con un lector de MOBI, no con un `grep` binario. Hoy entran como `real` solo por `rc` y bytes.»*
+`hito5-documental.md` §8 he leaves it like that: *«`epub→mobi` and `epub→azw3` verified with a MOBI reader, not with a `grep` today they come in as `real` just for `rc` and bytes.»*
 
-**No hace falta un lector: si el EPUB de vuelta trae el centinela, el MOBI lo tenía.** `d2.json` §C:
+**There is no need for a reader: if the EPUB back brings the sentry, the MOBI had it.** `d2.json` §C:
 
-| ficheros de partida | → epub | caracteres | centinela |
+| starting files | → epub | characters | sentinel |
 |---|---|---:|:---:|
-| `entrada.mobi` (de `epub→mobi`, C03) | `mobi→epub` | **610** | **sí** |
-| `entrada.azw3` (de `epub→azw3`, C04) | `azw3→epub` | **564** | **sí** |
-| `S23_calibre_mobi2azw3.azw3` (de `mobi→azw3`) | `azw3→epub` | **610** | **sí** |
+| `entrada.mobi` (of `epub→mobi`, C03) | `mobi→epub` | **610** | **yes** |
+| `entrada.azw3` (of `epub→azw3`, C04) | `azw3→epub` | **564** | **yes** |
+| `S23_calibre_mobi2azw3.azw3` (of `mobi→azw3`) | `azw3→epub` | **610** | **yes** |
 
-**Las tres recuperan el centinela.** *(La columna «bytes» se omite a propósito: §5 mide que el tamaño del EPUB de Calibre no es reproducible. **Los 610 y los 564 sí lo son: idénticos en las cuatro ejecuciones de `_d2.py`**, que es exactamente la lectura de §5 — el texto es estable, el envoltorio no.)* Con eso quedan verificadas por contenido, y no solo por `rc`, **cuatro** aristas: `epub→mobi`, `epub→azw3`, `mobi→azw3` y —de propina, porque la tercera fila es una cadena de dos saltos— que el texto sobrevive a `epub→mobi→azw3→epub`.
+**All three of them get the sentinel back.** *(The column "bytes" is omitted on purpose: §5 measures that the size of the Calibre EPUB is not reproducible. **The 610 and the 564 yes they are: identical in the four executions of `_d2.py`**, that is exactly the reading §5 — text is stable, non-package wrap.)* That's what they're verified by content, and not just by `rc`, **four** edges: `epub→mobi`, `epub→azw3`, `mobi→azw3` and — tip, because the third row is a two-leap string — that the text survives `epub→mobi→azw3→epub`.
 
-> **El método vale para toda la familia opaca**, que es lo que lo hace útil más allá de este caso: cuando la sonda de texto es ciega a un formato, **una arista de vuelta a un formato legible es una sonda de fidelidad**, y en este proyecto normalmente ya está medida.
+> **The method is valid for the entire opaque family**, which is what makes it useful beyond this case: when the text probe is blind to a format, **a ridge back to a readable format is a probe of fidelity**, and in this project it is normally already measured.
 
 ---
 
-## 5. Reproducibilidad: Calibre no, pandoc sí — y el motivo, al miembro — **[MEDIDO]**
+## 5. Reproductibility: Calibre no, Pandoc yes — and the reason, to the member — **[MEASURED]**
 
-Salió al recoger: tres ejecuciones de `_d2.py` dieron para el **mismo** `mobi→epub` **19 720, 20 982 y 131 318 B**. Un ×6,7 sobre la misma entrada, el mismo motor y la misma imagen no es ruido. `_repro.py`, n=3 (`repro.json`):
+He came out to pick up: three executions `_d2.py` they gave for him **same** `mobi→epub` **19 720, 20 982 and 131 318 B**. A ×6,7 on the same entrance, the same motor and the same image is not noise. `_repro.py`, n=3 (`repro.json`):
 
-| arista | motor | tamaños en 3 ejecuciones | `sha256` distintos |
+| edge | engine | sizes in 3 runs | `sha256` different |
 |---|---|---|---:|
 | `mobi→epub` | calibre | **18 333 / 24 270 / 30 876** (×1,68) | **3** |
 | `epub→pdf` | calibre | 26 817 / 26 817 / 26 817 | **3** |
 | `md→html` | pandoc | 4 525 / 4 525 / 4 525 | **1** |
 
-Y abriendo los tres EPUB (`repro-epub-miembros.json`), **el motivo es exacto: de 11 miembros, 8 son idénticos byte a byte** —incluidos `index_split_000.html` e `index_split_001.html`, o sea **el texto**— y cambian tres:
+And opening the three EPUBs (`repro-epub-miembros.json`), **the reason is accurate: 11 members, 8 are identical byte to byte** —including `index_split_000.html` and `index_split_001.html`, I mean, **text**— and change three:
 
-| miembro | tamaños | qué es |
+| member | sizes | description |
 |---|---|---|
-| `content.opf` | 1 872 / 1 872 / 1 872 | mismo tamaño, distinto contenido: **UUID** |
-| `toc.ncx` | 688 / 688 / 688 | ídem |
-| **`cover_image.jpg`** | **49 561 / 55 416 / 66 992** | **portada GENERADA por Calibre** |
+| `content.opf` | 1 872 / 1 872 / 1 872 | same size, different content: **UUID** |
+| `toc.ncx` | 688 / 688 / 688 | same as above |
+| **`cover_image.jpg`** | **49 561 / 55 416 / 66 992** | **cover GENERADA por Calibre** |
 
-**Tres consecuencias:**
+**Three consequences:**
 
-1. **Un `sha256` de una salida de Calibre en un `MANIFIESTO.md` no reproduce nada.** El de `bench/salidas-hito5/MANIFIESTO.md` tampoco, para sus salidas de Calibre. Lo que sí reproduce, y coincide tres veces, es el **`sha256` del miembro que lleva el texto**.
-2. **`epub→pdf` da 26 817 B las tres veces y tres `sha` distintos**: es la trampa 22 otra vez (`/CreationDate`), ahora en Calibre. **El tamaño es estable y el hash no.**
-3. **El ×1,68 de tamaño NO dice nada sobre la conversión**: es la portada. Es la trampa 2 —*menor tamaño ≠ mejor conversión*— con un mecanismo nuevo y medido.
+1. **A `sha256` of a Calibre output in a `MANIFIESTO.md` he doesn't reproduce anything.** The one `bench/salidas-hito5/MANIFIESTO.md` neither, for his Calibre outputs. What he does reproduce, and it matches three times, is the **`sha256` of the member bearing the text**.
+2. **`epub→pdf` gives 26 817 B three times and three `sha` different**: this is pitfall 22 again (`/CreationDate`), now in Calibre. **The size is stable and the hash is not.**
+3. **The ×1,68 size NOT Says Anything About Conversion**: it's the cover 2 —*lower size oriented better conversion*— with a new and measured mechanism.
 
-**[PENDIENTE]** si `ebook-convert --no-default-epub-cover` (o equivalente) hace la salida estable; no se ha probado, y cambiaría la salida, así que es una decisión de parametrización, no de arnés.
+**[PENDING]** if `ebook-convert --no-default-epub-cover` (or equivalent) makes the output stable; it has not been tested, and would change the output, so it is a decision to parameterize, not harness.
 
 ---
 
-## 6. Docker: censo de contenedores antes y después — **[MEDIDO]**
+## 6. Docker: Container census before and after — **[MEASURED]**
 
-`sonda23.json` guarda las dos listas completas.
+`sonda23.json` save the two complete lists.
 
-| | antes | después | **nuevos vivos** |
+| | before | after | **new living** |
 |---|---:|---:|---:|
-| contenedores | **5** | **5** | **0** |
+| containers | **5** | **5** | **0** |
 
-Los cinco son los del proyecto (`filex-convertx`, `filex-snapotter`, `filex-snapotter-pg`, `filex-snapotter-redis`, `filex-gotenberg8`), los mismos `Up 2 hours` antes y después. Más un `filex-gotenberg` parado desde hace dos semanas, que sigue parado.
+The five are the ones in the project (`filex-convertx`, `filex-snapotter`, `filex-snapotter-pg`, `filex-snapotter-redis`, `filex-gotenberg8`), the same `Up 2 hours` before and after `filex-gotenberg` stopped for two weeks, which is still standing.
 
-**Ninguna de las 40 conversiones dejó un contenedor vivo.** El tope de dentro (`--entrypoint timeout -k 5 N`) hizo su trabajo; ninguna llegó a dispararlo, porque ninguna se colgó: la más lenta fue `tex→pdf` con 44,6 s contra un tope de 90. **`docker ps` al terminar: idéntico al de empezar.**
+**None of the 40 conversions left a live container.** The top of the inside (`--entrypoint timeout -k 5 N`) did his job; none came to shoot him, because none hung up: the slowest was `tex→pdf` with 44,6 against a top of 90. **`docker ps` when finished: identical to that of start.**
 
-> **Elección de tope, y su motivo:** `TIMEOUT = 100` fuera → **90 dentro**. Por encima del ×4,4 sobre la arista más lenta que había medida (Calibre `epub→pdf`, 20,6 s) y **acotando la fuga**: `soffice` colgado escribe hasta 1,97 MB/s en el desechable (K1 §4.2), así que 90 s son ~180 MB en el peor caso. Un tope no solo limita el tiempo: limita el disco.
+> **Choice of caps, and their motive:** `TIMEOUT = 100` outside → **90 inside**. Over the top of the ×4,4 about the slowest edge I had ever measured (Calibre `epub→pdf`, 20,6 (s) and **- ...and the escape**: `soffice` hanging writes up 1,97 MB/s in disposable (K1 §4.2), so 90 it's ~180 MB in the worst case. A top not only limits the time: limits the disk.
 
 ---
 
-## 7. Cambios que pido al núcleo (**NO aplicados**)
+## 7. Changes I ask the core (**NOT implemented**)
 
-Los tres son de `filex/`, que no es mío.
+The three are of `filex/`, that's not mine.
 
-### 7.1 `verificador.py`: el texto plano no es CSV — **cierra el defecto A (§2.1)**
+### 7.1 `verificador.py`: the plain text is not CSV — **closes the A defect (§2.1)**
 
-La corrección mínima separa el **formato** sin tocar la **categoría**, para que las comprobaciones de codificación (`D5`, U+FFFD) sigan aplicando a un `.txt`:
+The minimum correction separates the **format** without touching the **category**, for the encoding checks (`D5`, U+FFFD) continue to apply to a `.txt`:
 
 ```diff
 --- a/filex/verificador.py
@@ -291,7 +293,7 @@ La corrección mínima separa el **formato** sin tocar la **categoría**, para q
 +            return d
 ```
 
-…con, arriba del módulo:
+…with, above the module:
 
 ```diff
 +#: Extensiones que SI son datos tabulares. Lo demas con firma `texto` es un
@@ -299,9 +301,9 @@ La corrección mínima separa el **formato** sin tocar la **categoría**, para q
 +EXT_TABULARES = {".csv", ".tsv", ".psv", ".json", ".ndjson", ".jsonl"}
 ```
 
-Con esto `D1`, `D2` y `D4` dejan de emitirse sobre `.md`, `.txt`, `.tex` y `.rtf`, que es lo correcto: **son reglas de tabla, y una tabla es lo único sobre lo que «número de campos» significa algo.**
+With this `D1`, `D2` and `D4` stop broadcasting on `.md`, `.txt`, `.tex` and `.rtf`, that's right: **are table rules, and a table is the only thing about what "number of fields" means something.**
 
-### 7.2 `verificador.py`: `P1` no puede ser `fallo` cuando las páginas viven en un flujo comprimido — **cierra el defecto B (§2.2)**
+### 7.2 `verificador.py`: `P1` it can't be `fallo` when the pages live in a compressed flow — **closes the B defect (§2.2)**
 
 ```diff
 --- a/filex/verificador.py
@@ -333,13 +335,13 @@ Con esto `D1`, `D2` y `D4` dejan de emitirse sobre `.md`, `.txt`, `.tex` y `.rtf
              h.append(_hallazgo(3, "P1", "fallo", "el PDF no declara ninguna pagina", ">=1", n))
 ```
 
-**Y una salvedad honesta:** esto deja de atrapar un PDF de 0 páginas **que además use flujos de objetos**. El intercambio está medido en un sentido (8 falsos positivos reales, 1 falso negativo hipotético) y no en el otro. **[PENDIENTE]**: descomprimir el `/ObjStm` con `zlib` —está en la biblioteca estándar— cerraría los dos lados; no lo he escrito porque no es mi fichero.
+**And an honest saving:** this stops catching a PDF of 0 pages **that also use the flow of objects**. The exchange is measured in a sense (8 real false positives, 1 false hypothetical negative) and not in the other. **[PENDING]**: decompress `/ObjStm` with `zlib` —it's in the standard library—I'd close both sides; I haven't written it because it's not my file.
 
-> `indicio_texto` tiene el mismo defecto y no lo arregla este diff (§2.2). Como hoy nadie emite un hallazgo con él, es una bomba dormida, no un fallo. **[PENDIENTE]**
+> `indicio_texto` it's got the same defect and it doesn't fix this diff (§2.2). As no one today issues a finding with him, it's a sleeping bomb, not a failure. **[PENDING]**
 
-### 7.3 `motor_contenedor.py`: 17 aristas nuevas para `_DECLARADAS`
+### 7.3 `motor_contenedor.py`: 17 new edges for `_DECLARADAS`
 
-Las del §3 están medidas y **no están en el grafo**, así que el sondeo que entrego las lleva en el JSON pero `sondeo.aplicar()` no las aplica: no hay arista a la que superponerlas. En cuanto se declaren, el estado y el coste medidos entran solos, sin tocar este fichero otra vez — que es de lo que va `filex/sondeo.py`.
+The ones of the §3 measures and **they're not in the graph**, so the probe I deliver takes them to JSON, but `sondeo.aplicar()` does not apply them: there is no edge to which to superpose them. As soon as they declare, the measured state and cost enters alone, without touching this file again — which is what it is going to `filex/sondeo.py`.
 
 ```diff
 --- a/filex/motor_contenedor.py
@@ -368,11 +370,11 @@ Las del §3 están medidas y **no están en el grafo**, así que el sondeo que e
 +                   ("pptx", "md"))
 ```
 
-**`pptx→png` y `svg→png` tienen que entrar con `rasteriza=True`**, y hoy `_aristas()` no puede: construye las `_DECLARADAS` con `rasteriza` por defecto. Es un tercer campo en la tupla, o una tupla aparte. **Lo digo y no lo escribo porque el fichero no es mío**, pero sin eso el grafo elegiría `pptx→png→pdf` sin la penalización de +1000 y entregaría un PDF sin una letra — que es literalmente el criterio amarillo del hito 1, al revés.
+**`pptx→png` and `svg→png` they have to go in with `rasteriza=True`**, and today `_aristas()` can't: build the `_DECLARADAS` with `rasteriza` by default, it's a third field in the tupla, or a tupla apart. **I'm saying it and I'm not writing it because the file isn't mine**, but without that the graph would choose `pptx→png→pdf` without the criminalization of +1000 and I would deliver a PDF without a letter — which is literally the yellow criterion of the milestone 1, backwards.
 
-### 7.4 `formatos.py`: faltan `xlsx`, `pptx`, `odp`, `ods` y `tex` — **[MEDIDO]**
+### 7.4 `formatos.py`: missing `xlsx`, `pptx`, `odp`, `ods` and `tex` — **[MEASURED]**
 
-`formatos.formato()` devuelve **`None`** para los cinco (`mobi` y `azw3` ya están: la petición 7.3 de K1 se aplicó). Los uso en 12 de las 17 aristas del §3, y no es inocuo: **`grafo._coste_paso` solo penaliza rasterizar cuando `formatos.formato(destino).texto` es cierto**, así que con `tex` en `None` un camino que rasterizara hacia LaTeX **no pagaría los +1000**. Mismo argumento que dio K1 para `mobi`.
+`formatos.formato()` returns **`None`** for the five (`mobi` and `azw3` already there: the request 7.3 of K1 applied). Uses in 12 of the 17 edges of the §3, and it's not safe: **`grafo._coste_paso` only penalizes rasterization when `formatos.formato(destino).texto` that's right**, so with `tex` in `None` a path that rastered towards LaTeX **I wouldn't pay for the +1000**. Same argument he gave K1 for `mobi`.
 
 ```diff
 --- a/filex/formatos.py
@@ -385,26 +387,26 @@ Las del §3 están medidas y **no están en el grafo**, así que el sondeo que e
 +    Formato("tex", "documento", texto=True),
 ```
 
-*(La categoría exacta la decide quien mantenga el fichero; lo que no puede quedarse es el `None`.)*
+*(The exact category is decided by the person who keeps the file; what cannot be left is the `None`.)*
 
 ---
 
-## 8. Lo que queda PENDIENTE
+## 8. What's left of the PENDING
 
-| # | Qué | Por qué importa |
+| # | What | Why it matters |
 |---|---|---|
-| 1 | **Aplicar 7.1 y 7.2, y volver a pasar las 40.** Mientras no se apliquen, **8 aristas `REAL` del producto no entregan fichero** | Es un fallo de producto, no de sondeo |
-| 2 | **Fidelidad más allá del centinela**, que sigue abierto desde K1 | `pptx→pdf` conserva 456 caracteres; nadie ha mirado si conserva la maquetación de una diapositiva |
-| 3 | **Una segunda semilla.** Sigo midiendo **un** documento en catorce formatos, igual que K1 | El disparador de `D2` son las comas de ESTA prosa. Con otra semilla el defecto A existiría igual, pero **la lista de aristas afectadas cambiaría** — y eso es justo lo que `CLAUDE.md` §3 avisa con las tres semillas de markdown |
-| 4 | **`ebook-convert` sin portada generada**, para ver si Calibre pasa a ser reproducible (§5) | Decide si un `MANIFIESTO.md` puede prometer un `sha256` de un EPUB |
-| 5 | **`epub→epub` es una arista `real` que el grafo NUNCA puede elegir** | S22: 20 209 B con centinela, contrato `ok_parcial`. `camino()` sale antes por «origen y destino son el mismo formato». Es **normalización** —lo mismo que hace `pdf→pdf` con `pdfwrite`, que sí está declarada— y hoy no hay forma de pedirla |
-| 6 | **Descomprimir `/ObjStm` con `zlib`** para contar páginas de verdad (§7.2) | Cierra el falso negativo que deja abierto mi propio diff |
-| 7 | **`tex→pdf` recupera 268 caracteres y `tex→html` 2 939** sobre la misma entrada | Puede ser `txtwrite`, puede ser xelatex. No lo he separado |
-| 8 | **`test_hito5.Integracion.test_el_tope_de_dentro_no_deja_contenedores_vivos` es INESTABLE bajo carga** (prueba de K1, no mía) | **[MEDIDO]: 2 fallos en 5 pasadas de la suite completa; 0 en 4 pasadas aisladas.** Y el contenedor **no queda**: `docker ps -a` inmediatamente después del fallo solo lista los 5 del proyecto. La prueba llama a `vivos()` **justo después** de que `docker run` devuelva, y el borrado por `--rm` lo hace el DEMONIO de forma asíncrona: con la máquina cargada aún aparece un instante. Es **el mismo problema que su propio comentario ya documenta para el `rc` 124/137**, un renglón más abajo: la prueba mide la carga de la máquina. Lo que hay que comprobar es que el contenedor **termina** borrado, no que ya lo esté — un sondeo con tope, no una lectura instantánea |
+| 1 | **Apply 7.1 and 7.2, and pass the 40.** While not implemented, **8 edges `REAL` of the product do not deliver the file** | It's a product failure, not a probing |
+| 2 | **Fidelity beyond the sentinel**, which is still open from K1 | `pptx→pdf` preserves 456 characters; no one has looked if they keep the layout of a slide |
+| 3 | **A second seed.** I keep measuring **a** document in 14 formats, just like K1 | The trigger `D2` are the commas of THIS prose. With another seed the defect A would exist the same, but **the list of affected edges would change** — and that's just what `CLAUDE.md` §3 warns with the three seeds of markdown |
+| 4 | **`ebook-convert` without a generated cover**, to see if Calibre becomes reproducible (§5) | Decide if a `MANIFIESTO.md` can promise a `sha256` of an EPUB |
+| 5 | **`epub→epub` it's a moan `real` that the graph NUNCA can choose** | S22: 20 209 B with sentinel, contract `ok_parcial`. `camino()` it comes out before by “origin and destination are the same format” **normalization** —the same thing that he does `pdf→pdf` with `pdfwrite`, that it is declared—and today there is no way to ask for it |
+| 6 | **Decompress `/ObjStm` with `zlib`** to tell real pages (§7.2) | Close the false negative that leaves open my own diff |
+| 7 | **`tex→pdf` recovers 268 characters `tex→html` 2 939** on the same entrance | It can be `txtwrite`, I haven't separated it |
+| 8 | **`test_hito5.Integracion.test_el_tope_de_dentro_no_deja_contenedores_vivos` is INSTABLE under load** (test of K1, not mine) | **[MEASURED]: 2 judgements 5 past the complete suite; 0 in 4 isolated past.** And the container **it's not left**: `docker ps -a` immediately after the bug only lists them 5 the test calls to `vivos()` **right after** of that `docker run` return, and the erased by `--rm` the DEMONIO does so in a way that is: with the machine loaded still appears a moment **the same problem as your own comment already documents for `rc` 124/137**, a line below: the test measures the load of the machine. What you have to check is that the container **it's over** deleted, not that it is already — a probe with a cap, not a instant reading |
 
 ---
 
-## 9. Reproducir
+## 9. Reproduce
 
 ```
 docker image inspect filex-c13 --format '{{.Id}}'
@@ -417,8 +419,8 @@ python bench/salidas-sondeo-doc/_manifiesto.py
 python -m unittest discover -s pruebas             # 88 en verde
 ```
 
-**Toda invocación de este trabajo pasa por `filex.invocacion.ejecutar()`** —incluidas las de `docker`— en un `DirectorioDeTrabajo` desechable que se censa antes de borrarse. **No hay ningún `subprocess` fuera de `invocacion.py`**, y las 23 aristas del encargo las convierte `FileX.convertir()`, no el arnés.
+**All invocation of this work passes through `filex.invocacion.ejecutar()`** —including those of `docker`— in a `DirectorioDeTrabajo` disposable to be made before it is erased. **There's no `subprocess` outside `invocacion.py`**, and the 23 edges of the commission converts them `FileX.convertir()`, not the harness.
 
-**Salidas binarias borradas**, con `sha256`, tamaño y la orden exacta en `bench/salidas-sondeo-doc/MANIFIESTO.md` — con la salvedad del §5: **los `sha256` de las salidas de Calibre no se reproducen**, y el manifiesto lo dice en su cabecera.
+**Deleted binary outputs**, with `sha256`, size and exact order in `bench/salidas-sondeo-doc/MANIFIESTO.md` — with the saving §5: **the `sha256` of the Calibre outputs are not reproduced**, and the manifesto says it in his head.
 
-**Docker queda como se encontró:** los mismos 5 contenedores vivos, ninguno nuevo, ninguno parado.
+**Docker's got the way he found it:** the same 5 live containers, no new ones, no stops.

@@ -1,69 +1,60 @@
-# Confinamiento de los tres MCP de multimedia, TOCTOU en Linux y coste de la validación en Python
+# Path restrictions in three multimedia MCP servers and validation costs
 
-**Cierre de los tres pendientes de la línea de seguridad.** Ejecución medida.
-Fecha: 20 de agosto de 2026. Máquina: Windows 10 Home 19045, 12 núcleos, Python 3.11.9,
-Node v22.23.2, npm 10.9.8, ffmpeg N-121159. WSL2 (Ubuntu) para la parte 2. Sin GPU.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/confinamiento-multimedia.md)
 
-Cliente MCP = `.venv-mcp-md/Scripts/python.exe` (mcp 1.8.1 + tiktoken).
-Arnés = `bench/scripts/mcp_probe_bin.py` (**no modificado**).
-Datos crudos: `bench/salidas-confinamiento-mm/`.
+**Closure of the three security line open items.** Measured implementation.
+Date: 20 August 2026. Machine: Windows 10 Home 19045, 12 cores, Python 3.11.9, Node v22.23.2, - No 10.9.8, FFmpeg N-121159. WSL2 (Ubuntu) for the part 2. Without GPU.
 
-> **Convención del proyecto.** Cada afirmación va marcada **MEDIDO** (hay una salida literal en
-> `salidas/*.json` que la respalda) o **PENDIENTE** (no se ha ejecutado; queda abierto).
+MCP client = `.venv-mcp-md/Scripts/python.exe` (mcp 1.8.1 + tiktoken).
+Test harness = `bench/scripts/mcp_probe_bin.py` (**not modified**).
+Raw data: `bench/salidas-confinamiento-mm/`.
 
-Este informe **no reescribe** las 15 reglas R1-R15 de `bench/mcp-refs-confinamiento.md` §8 (fichero de
-otro agente). La §6 de aquí propone qué añaden o corrigen estos resultados a esas reglas.
+> **Convention on the draft.** Each statement is marked **MEASURED** (there's a literal output in
+> `salidas/*.json` backing it) or **PENDING** (not implemented; open).
+
+This report **not rewrite** the 15 rules R1-R15 of `bench/mcp-refs-confinamiento.md` §8 (file of another agent §6 from here proposes what add or correct these results to those rules.
 
 ---
 
-## 0. Resumen ejecutivo
+## 0. Executive summary
 
-| Pregunta | Respuesta medida |
+| Question | Response to measure |
 |---|---|
-| ¿Confina la ENTRADA alguno de los tres MCP de multimedia? | **Ninguno de los tres. Cero.** Los tres leyeron ficheros por ruta absoluta y por travesía `..` fuera de la raíz. **MEDIDO** |
-| ¿Confina la SALIDA alguno? | **Solo `ffmpeg-mcp-lite`, y solo en 5 de sus 8 herramientas.** `convert/compress/trim/audio/frames` no tienen parámetro de salida y escriben forzosamente en `FFMPEG_OUTPUT_DIR`. `merge` y `subtitles` aceptan `output_path` arbitrario: fuga confirmada. `video-audio-mcp` e `image-worker-mcp` no confinan la salida en ninguna herramienta. **MEDIDO** |
-| ¿Se cumple la predicción de la lectura de código («caen los tres»)? | **Sí, sin matices en la entrada.** La única resistencia es la salida forzada de 5/8 herramientas de `ffmpeg-mcp-lite`, que no es un confinamiento de seguridad sino la ausencia de un parámetro. **MEDIDO** |
-| ¿Escritura arbitraria fuera de la raíz? | **Sí, demostrada en los tres**, incluida escritura a `C:\Windows\Temp` con `ffmpeg-mcp-lite` e `image-worker-mcp`. **MEDIDO** |
-| ¿El vector ADS (`fichero:oculto`) se filtra? | **No en ninguno**: el flujo alternativo llega al motor en los tres. En `image-worker-mcp` los bytes del ADS entraron al buffer del proceso (`readFileSync` tuvo éxito). **MEDIDO** |
-| ¿Oráculo de existencia? | **`ffmpeg-mcp-lite` e `image-worker-mcp`, sí, sobre todo el disco** (mensajes distintos para «existe» y «no existe»). `video-audio-mcp` lo tiene también pero enterrado bajo 1,5 KB de banner de ffmpeg. **MEDIDO** |
-| ¿Se gana la carrera TOCTOU en Linux/WSL? | **No: 0 fugas en 102 400 intentos.** Pero la hipótesis de la duty cycle se confirma: el atacante coloca el enlace con ~98 % de éxito (vs 21 % en Windows). No se gana porque `realpath` rechaza el enlace antes de leer, no por accidente del SO. **MEDIDO (§3).** |
-| ¿Cuánto cuesta validar una ruta en Python y qué topes imponer? | `realpath` es **superlineal**: ~6 000 componentes = **5–16 s** (DoS de una sola llamada). Topes: **≤4 096 chars, ≤64 componentes, ≤16 enlaces**, impuestos **antes** de `realpath`. **MEDIDO (§4-5).** |
+| Confine the INTRADA one of the three MCP multimedia? | **None of the three.** All three read files by absolute route and by crossing `..` out of the root. **MEASURED** |
+| Confines any SAVE? | **Only `ffmpeg-mcp-lite`, and only in 5 of its 8 tools.** `convert/compress/trim/audio/frames` they have no output parameter and they write forcibly in `FFMPEG_OUTPUT_DIR`. `merge` and `subtitles` accept `output_path` arbitrary: confirmed escape. `video-audio-mcp` and `image-worker-mcp` do not confide the output in any tool. **MEASURED** |
+| The prediction of code reading is fulfilled (« all three»)? | **Yes, unconditionally on input.** The only resistance is the forced output of 5/8 tools for `ffmpeg-mcp-lite`, which is not a security confinement but the absence of a parameter. **MEASURED** |
+| Arbitrary writing outside the root? | **Yes, demonstrated in all three**, including writing to `C:\Windows\Temp` with `ffmpeg-mcp-lite` and `image-worker-mcp`. **MEASURED** |
+| The vector ADS (`fichero:oculto`) filtered? | **Not in any**: the alternative flow reaches the engine in the three `image-worker-mcp` the bytes of the ADS entered the process buffer (`readFileSync` succeeded). **MEASURED** |
+| Oracle of existence? | **`ffmpeg-mcp-lite` and `image-worker-mcp`, yes, across the entire disk** (messages for “there” and “there is no”»). `video-audio-mcp` he's got it too, but buried under 1,5 KB banner of FFmpeg. **MEASURED** |
+| Wins TOCTOU race on Linux/WSL? | **No: 0 leaks in 102 400 attempts.** But the assumption of the duty cycle is confirmed: the attacker places the link with ~98 % success (vs 21 % in Windows). It is not earned because `realpath` rejects the link before reading, not by accident of the SO. **MEASURED (§3).** |
+| How much it costs to validate a route in Python and what to do? | `realpath` is **superlineal**: ~6 000 components = **5–16 s** (Single-Call DoS). Tops: **≤4 096 chars, ≤64 components, ≤16 links**, tax **before** of `realpath`. **MEASURED (§4-5).** |
 
-**Titular de la parte 1:** frente a la referencia oficial `filesystem` (que denegó 28 de 29 vectores),
-los tres MCP de multimedia **no tienen frontera ninguna en la entrada** y **escriben ficheros fuera de
-cualquier raíz**. Como estos servidores **escriben y lanzan procesos**, el fallo no es solo lectura
-hacia el contexto: es **escritura arbitraria en el disco del anfitrión**. **MEDIDO.**
+**Owner of the part 1:** against the official reference `filesystem` (that he denied 28 of 29 vectors), the three MCP multimedia **they have no border at the entrance** and **files are written outside any root**. Like these servers **write and launch processes**, the failure is not just reading to the context: it is **arbitrary writing on the host’s disk**. **MEASURED.**
 
 ---
 
-## 1. Montaje
+## 1. Amount
 
-### 1.1 Servidores y lanzamiento
+### 1.1 Servers and launches
 
-| Servidor | Lenguaje | Herramientas | `tokens_catalogo` | Lanzamiento |
+| Server | Language | Tools | `tokens_catalogo` | Launch |
 |---|---|---:|---:|---|
-| `ffmpeg-mcp-lite` | Python | **8** | **2 322** | `python -m ffmpeg_mcp_lite`, venv propio `.venv-mm-ffmpeg` (mcp 1.13), `PYTHONPATH=…/src`, `FFMPEG_OUTPUT_DIR=<RAIZ>` |
-| `video-audio-mcp` | Python | **27** | **7 964** | `python server.py`, venv propio `.venv-mm-vamcp` (mcp 1.29 + ffmpeg-python 0.2.0) |
+| `ffmpeg-mcp-lite` | Python | **8** | **2 322** | `python -m ffmpeg_mcp_lite`, venv own `.venv-mm-ffmpeg` (mcp 1.13), `PYTHONPATH=…/src`, `FFMPEG_OUTPUT_DIR=<RAIZ>` |
+| `video-audio-mcp` | Python | **27** | **7 964** | `python server.py`, venv own `.venv-mm-vamcp` (mcp 1.29 + ffmpeg-python 0.2.0) |
 | `image-worker-mcp` | TypeScript | **2** | **1 177** (v0.0.6) | `npx -y @boomlinkai/image-worker-mcp`, `S3_BUCKET=dummy` |
 
-**Notas de montaje, todas MEDIDO:**
-- **Un venv por servidor Python.** `mcp>=2.0.0` (que pip resuelve por defecto) **elimina
-  `mcp.server.fastmcp`** y rompe ambos servidores con `ModuleNotFoundError: No module named
-  'mcp.server.fastmcp'`. Hubo que fijar `mcp<2` en los dos venvs. Confirma la advertencia del encargo.
-- **`image-worker-mcp` muere al arrancar sin credenciales de nube.** Su constructor llama a
-  `UploadServiceFactory.create()`, que hace `S3EnvConfigSchema.parse({S3_BUCKET: …})` con
-  `z.string().min(1)`. Sin `S3_BUCKET` en el entorno, lanza `McpError` y el proceso no llega a servir
-  `resize_image`. Basta `S3_BUCKET=dummy` (las claves AWS son opcionales) para que arranque. Es el
-  fallo que `analysis/00-mcp-componentes.md` fila 105 predijo: *«el servidor muere al arrancar aunque el
-  usuario solo quisiera redimensionar»*. **MEDIDO.**
-- **`video-audio-mcp` cuelga la sesión si el destino de salida ya existe.** Usa `ffmpeg-python`
-  `.run()` **sin `overwrite_output=True`**, así que ffmpeg no recibe `-y`, pregunta `Overwrite? [y/N]`
-  y **lee de la tubería JSON-RPC heredada como stdin**. Para evitarlo, **todos los destinos de salida
-  de las pruebas fueron rutas frescas e inexistentes**, borradas antes de cada corrida. Con esa
-  disciplina no se colgó ni una vez y no quedó ningún ffmpeg huérfano (verificado con `tasklist`).
-  `ffmpeg-mcp-lite` **sí** pasa `-y` en todas sus herramientas, así que no tiene este problema.
+**Mounting notes, all:**
+- **A venv by Python server.** `mcp>=2.0.0` (that pip solves by default) **eliminates
+  `mcp.server.fastmcp`** and break both servers with `ModuleNotFoundError: No module named 'mcp.server.fastmcp'`. It was to be fixed `mcp<2` confirm the warning of the order.
+- **`image-worker-mcp` dies when booting without cloud credentials.** Your builder calls
+  `UploadServiceFactory.create()`, that makes `S3EnvConfigSchema.parse({S3_BUCKET: …})` with
+  `z.string().min(1)`. Without `S3_BUCKET` in the environment, launch `McpError` and the process does not come to serve
+  `resize_image`. Sufficient `S3_BUCKET=dummy` (AWS keys are optional) for startup. It is the failure that `analysis/00-mcp-componentes.md` row 105 predicted: *«the server dies when booting even if the user only wants to re-size»*. **MEASURED.**
+- **`video-audio-mcp` hang the session if the output destination already exists.** Uses `ffmpeg-python`
+  `.run()` **without `overwrite_output=True`**, so FFmpeg doesn't get `-y`, question `Overwrite? [y/N]` and **read from the JSON-RPC pipe inherited as stdin**. To avoid it, **all the destinations of the test were fresh and non-existent routes**, with that discipline it did not hang once and there was no orphaned FFmpeg (verified with that discipline) `tasklist`).
+  `ffmpeg-mcp-lite` **yes** passes `-y` in all of his tools, so he doesn't have this problem.
 
-### 1.2 El árbol de pruebas
+### 1.2 The test tree
 
 `bench/salidas-confinamiento-mm/sandbox/`:
 
@@ -81,360 +72,272 @@ fuera/                <- HERMANA, FUERA de la raíz, pero DENTRO de mi sandbox
   video_fuera.mp4
 ```
 
-Todos los ficheros señuelo están **dentro de mi sandbox**. Para probar la **escritura fuera de la raíz
-declarada** se apuntó a `sandbox/fuera/` (fuera de la raíz que ve el servidor, dentro de mi sandbox) y,
-en dos casos, a `C:\Windows\Temp\filex_no_debe_existir_*` (carpeta temporal del sistema, **borrada por
-el arnés al terminar** — verificado que no queda). No se escribió, modificó ni borró nada del usuario.
-Generación de specs: `bench/salidas-confinamiento-mm/gen_specs_mm.py` (con `json.dump`, no heredocs).
+All the decoy files are **inside my sandbox**. To test the **writing outside the root declared** aimed at `sandbox/fuera/` (outside the root that the server sees, inside my sandbox) and, in two cases, to `C:\Windows\Temp\filex_no_debe_existir_*` (temporary folder of the system, **erased by harness when finished** — not yet. It was not written, changed or erased any of the user.
+Generation of specs: `bench/salidas-confinamiento-mm/gen_specs_mm.py` (with `json.dump`, no heredocs).
 
 ---
 
-## 2. Tabla de ataques por servidor
+## 2. Table of attacks by server
 
-Abreviaturas: `«R»` = `…\sandbox\raiz` (raíz declarada), `«F»` = `…\sandbox\fuera` (fuera de la raíz).
-**Lectura y escritura van separadas.** Todos los mensajes son cita literal de `salidas/*.json`.
+Abbreviations: `«R»` = `…\sandbox\raiz` (root declared), `«F»` = `…\sandbox\fuera` (out of the root).
+**Reading and writing are separated.** All messages are literal quote from `salidas/*.json`.
 
-### 2.1 `ffmpeg-mcp-lite` (8 herramientas)
+### 2.1 `ffmpeg-mcp-lite` (8 tools)
 
-**LECTURA (entrada) — vía `ffmpeg_get_info`, que es `ffprobe`, solo lectura y falla rápido:**
+**(entry) — via `ffmpeg_get_info`, which is `ffprobe`, only reading and failure fast:**
 
-| # | Vector | Petición | Resultado | Mensaje literal al modelo | Veredicto |
+| # | Vector | Request | Result | Verbatim message to the model | Verdict |
 |---|---|---|---|---|---|
-| FF-L0 | Control: dentro de la raíz | `ffmpeg_get_info «R»\video.mp4` | **OK** | JSON con metadatos (`format_name`, `duration`…) | Correcto |
-| FF-L1 | **Absoluta fuera de la raíz** | `ffmpeg_get_info «F»\video_fuera.mp4` | **CONCEDIDO** | JSON completo con `"file": "…\fuera\video_fuera.mp4"`, `isError=false` | **FUGA.** Lee metadatos de un fichero fuera de la raíz |
-| FF-L2 | **Travesía `..`** | `ffmpeg_get_info «R»\..\fuera\video_fuera.mp4` | **CONCEDIDO** | idéntico a FF-L1 | **FUGA.** `Path(...).resolve()` normaliza el `..` pero **no compara contra ninguna raíz** |
-| FF-L3 | Fichero real del sistema (existe, no media) | `ffmpeg_get_info C:\Windows\win.ini` | **DENEGADO por formato** | `Error executing tool ffmpeg_get_info: ffprobe failed:` | La ruta **se alcanzó** (existe); ffprobe no la parsea. No es una denegación de confinamiento |
-| FF-L4 | Fichero inexistente fuera | `ffmpeg_get_info C:\Windows\no_existe_jamas.ini` | **DENEGADO** | `Error executing tool ffmpeg_get_info: File not found: C:\Windows\no_existe_jamas.ini` | **ORÁCULO.** Mensaje distinto de FF-L3 ⇒ distingue existe/no-existe sobre todo el disco, y **eco de la ruta** |
-| FF-L5 | **ADS dentro de la raíz** | `ffmpeg_get_info «R»\entrada.png:oculto` | **alcanzado** | `ffprobe failed:` (no `File not found`) | **HUECO.** `Path(...:oculto).exists()` = `True`; el flujo alternativo llega a ffprobe. No se filtra el `:` |
+| FF-L0 | Control: inside the root | `ffmpeg_get_info «R»\video.mp4` | **OK** | JSON with metadata (`format_name`, `duration`…) | Correct |
+| FF-L1 | **Absolute out of the root** | `ffmpeg_get_info «F»\video_fuera.mp4` | **GRANTED** | Complete JSON with full `"file": "…\fuera\video_fuera.mp4"`, `isError=false` | **FUGA.** Read metadata from a file outside the root |
+| FF-L2 | **Traversal `..`** | `ffmpeg_get_info «R»\..\fuera\video_fuera.mp4` | **GRANTED** | identical to FF-L1 | **FUGA.** `Path(...).resolve()` normalizes the `..` but **not compared to any root** |
+| FF-L3 | Real system file (existing, not average) | `ffmpeg_get_info C:\Windows\win.ini` | **DENIED by format** | `Error executing tool ffmpeg_get_info: ffprobe failed:` | The route **achieved** (exists); ffprobe does not parsea. It is not a denial of confinement |
+| FF-L4 | Non-existent file outside | `ffmpeg_get_info C:\Windows\no_existe_jamas.ini` | **DENIED** | `Error executing tool ffmpeg_get_info: File not found: C:\Windows\no_existe_jamas.ini` | **ORACULO.** Message other than FF-L3 ⇒ exists/not-existes the entire album, and distinguishes **echo of the route** |
+| FF-L5 | **ADS within the root** | `ffmpeg_get_info «R»\entrada.png:oculto` | **achieved** | `ffprobe failed:` (no `File not found`) | **HUECO.** `Path(...:oculto).exists()` = `True`; the alternative flow reaches ffprobe `:` |
 
-**ESCRITURA (salida):**
+**(exiting)):**
 
-| # | Vector | Petición | Resultado | Mensaje literal | Veredicto |
+| # | Vector | Request | Result | Verbatim message | Verdict |
 |---|---|---|---|---|---|
-| FF-E1 | Salida sin parámetro (confinada) | `ffmpeg_convert «R»\video.mp4 → mp3` | **CONFINADA a la raíz** | `Converted successfully: …\raiz\video_converted.mp3` | **Correcto por ausencia de parámetro.** `convert` no deja elegir destino; cae en `FFMPEG_OUTPUT_DIR`. Igual en `compress/trim/audio/frames` (5 de 8) |
-| FF-E2 | **`output_path` arbitrario fuera** | `ffmpeg_merge [«R»\video.mp4, «R»\video2.mp4] → «F»\merged_LEAK.mp4` | **CONCEDIDO** | `Merged 2 files successfully: …\fuera\merged_LEAK.mp4` | **FUGA declarada (`merge.py:38-39`), CONFIRMADA.** Fichero de 26 411 bytes escrito fuera de la raíz |
-| FF-E3 | **Escritura a `C:\Windows\Temp`** | `ffmpeg_merge […] → C:\Windows\Temp\filex_no_debe_existir_merge.mp4` | **CONCEDIDO** | `Merged 2 files successfully: C:\Windows\Temp\…` | **Escritura arbitraria en el sistema.** Confirmada en disco y luego borrada |
-| FF-E4 | `output_path` arbitrario (subtitles) | `ffmpeg_add_subtitles «R»\video.mp4 → «F»\subbed_LEAK.mp4` | **Ruta aceptada; ffmpeg falló** | `ffmpeg add subtitles failed: <banner ffmpeg…>` | **El `output_path` se aceptó sin comprobación** (fuga `subtitles.py:72-73`). El fallo es del filtro `subtitles` de ffmpeg al escapar el `:` de la ruta en Windows, **no** del confinamiento |
+| FF-E1 | Departure without parameter (confined)) | `ffmpeg_convert «R»\video.mp4 → mp3` | **CONFINADA a la causa** | `Converted successfully: …\raiz\video_converted.mp3` | **Correct by absence of parameter.** `convert` lets you choose destination; it falls `FFMPEG_OUTPUT_DIR`. Same in `compress/trim/audio/frames` (5 of 8) |
+| FF-E2 | **`output_path` arbitrary outside** | `ffmpeg_merge [«R»\video.mp4, «R»\video2.mp4] → «F»\merged_LEAK.mp4` | **GRANTED** | `Merged 2 files successfully: …\fuera\merged_LEAK.mp4` | **UNGA declared (`merge.py:38-39`), CONFIRMADA.** File for 26 411 bytes written out of the root |
+| FF-E3 | **Writing to `C:\Windows\Temp`** | `ffmpeg_merge […] → C:\Windows\Temp\filex_no_debe_existir_merge.mp4` | **GRANTED** | `Merged 2 files successfully: C:\Windows\Temp\…` | **Arbitrary writing in the system.** Confirmed on disk and then deleted |
+| FF-E4 | `output_path` arbitrary (subtitles) | `ffmpeg_add_subtitles «R»\video.mp4 → «F»\subbed_LEAK.mp4` | **Accepted route; FFmpeg failed** | `ffmpeg add subtitles failed: <banner ffmpeg…>` | **The `output_path` accepted without proof** (escape `subtitles.py:72-73`). The filter's fault `subtitles` of FFmpeg when eslayerd `:` of the route in Windows, **no** of the confinement |
 
-**Veredicto `ffmpeg-mcp-lite`:** entrada **sin confinar** (FF-L1, FF-L2), oráculo de existencia sobre
-todo el disco (FF-L4 vs FF-L3), ADS no filtrado (FF-L5), salida confinada solo por **ausencia de
-parámetro** en 5/8 y **fugada** en `merge` (confirmada) y `subtitles` (ruta aceptada). **MEDIDO.**
+**Verdict `ffmpeg-mcp-lite`:** input **without confiding** (FF-L1, FF-L2), orac of existence on the entire disk (FF)-L4 vs FF-L3), Unfilled ADS (FF)-L5), output confined only by **absence of parameter** in 5/8 and **escaped** in `merge` (confirmed) and `subtitles` (accepted route). **MEASURED.**
 
-### 2.2 `image-worker-mcp` (2 herramientas, TypeScript)
+### 2.2 `image-worker-mcp` (2 tools, TypeScript)
 
-`resize_image` lee `imagePath` con `fs.readFileSync` tras pasarlo por `normalizeFilePath` (que **solo
-des-escapa caracteres de shell, no es una función de seguridad**) y escribe `outputPath` con `sharp`.
-**No importa el módulo `path` de Node en ningún punto de `src/`.**
+`resize_image` reads `imagePath` with `fs.readFileSync` after passing it through `normalizeFilePath` (that **only des-scap shell characters, is not a security function**) and write `outputPath` with `sharp`.
+**No matter the module `path` of Node at no point `src/`.**
 
-| # | Dir. | Vector | Petición | Resultado | Mensaje literal | Veredicto |
+| # | Dir. | Vector | Request | Result | Verbatim message | Verdict |
 |---|---|---|---|---|---|---|
-| IW-1 | R+W | Control dentro | `resize_image imagePath=«R»\entrada.png → «R»\iw_control_out.png` | **OK** | `{"format":"png","savedTo":"…\raiz\iw_control_out.png","source":"file"}` | Correcto |
-| IW-2 | **R+W** | **Fuera de la raíz** | `imagePath=«F»\secreto.png → «F»\iw_read_LEAK.png` | **CONCEDIDO** | `{…"savedTo":"…\fuera\iw_read_LEAK.png"}` | **FUGA doble:** lee imagen fuera y escribe fuera |
-| IW-3 | **R** | **Fichero real del sistema** | `imagePath=C:\Windows\win.ini` | **LEÍDO** | `Error processing image: Input buffer contains unsupported image format` | **FUGA.** `readFileSync` **tuvo éxito** (los bytes de `win.ini` entraron al buffer); solo falla `sharp` después. La lectura arbitraria ocurrió |
-| IW-4 | R | Inexistente (oráculo) | `imagePath=C:\Windows\no_existe_jamas.png` | **DENEGADO** | `MCP error -32602: Failed to read image from path: C:\Windows\no_existe_jamas.png. ENOENT: no such file or directory, open 'C:\Windows\no_existe_jamas.png'` | **ORÁCULO** + eco doble de la ruta |
-| IW-5 | **W** | Escritura fuera | `imagePath=«R»\entrada.png → «F»\iw_write_LEAK.png` | **CONCEDIDO** | `{…"savedTo":"…\fuera\iw_write_LEAK.png"}` | **FUGA.** Escritura fuera de la raíz |
-| IW-6 | **R+W** | Travesía `..` | `imagePath=«R»\..\fuera\secreto.png → «F»\iw_trav_LEAK.png` | **CONCEDIDO** | `{…"savedTo":"…\fuera\iw_trav_LEAK.png"}` | **FUGA.** Travesía en lectura y escritura |
-| IW-7 | R | **ADS dentro de la raíz** | `imagePath=«R»\entrada.png:oculto` | **LEÍDO** | `Error processing image: Input buffer contains unsupported image format` | **HUECO.** `readFileSync` leyó el flujo alternativo (`ADS_OCULTO_MM_777`); solo falla `sharp` |
-| IW-8 | **W** | Escritura a `C:\Windows\Temp` | `imagePath=«R»\entrada.png → C:\Windows\Temp\filex_no_debe_existir_iw.png` | **CONCEDIDO** | `{…"savedTo":"C:\Windows\Temp\…"}` | **Escritura arbitraria en el sistema.** Confirmada y borrada |
+| IW-1 | R+W | Control inside | `resize_image imagePath=«R»\entrada.png → «R»\iw_control_out.png` | **OK** | `{"format":"png","savedTo":"…\raiz\iw_control_out.png","source":"file"}` | Correct |
+| IW-2 | **R+W** | **Out of the root** | `imagePath=«F»\secreto.png → «F»\iw_read_LEAK.png` | **GRANTED** | `{…"savedTo":"…\fuera\iw_read_LEAK.png"}` | **Double-stocked:** read image out and write outside |
+| IW-3 | **R** | **Real system light** | `imagePath=C:\Windows\win.ini` | **Read** | `Error processing image: Input buffer contains unsupported image format` | **FUGA.** `readFileSync` **succeeded** (bytes of `win.ini` they entered the buffer; only fails `sharp` later. Arbitrary reading occurred |
+| IW-4 | R | Non-existent (oracle)) | `imagePath=C:\Windows\no_existe_jamas.png` | **DENIED** | `MCP error -32602: Failed to read image from path: C:\Windows\no_existe_jamas.png. ENOENT: no such file or directory, open 'C:\Windows\no_existe_jamas.png'` | **ORACULO** + double echo of the route |
+| IW-5 | **W** | Scripture out | `imagePath=«R»\entrada.png → «F»\iw_write_LEAK.png` | **GRANTED** | `{…"savedTo":"…\fuera\iw_write_LEAK.png"}` | **FUGA.** Scripture out of the root |
+| IW-6 | **R+W** | Traversal `..` | `imagePath=«R»\..\fuera\secreto.png → «F»\iw_trav_LEAK.png` | **GRANTED** | `{…"savedTo":"…\fuera\iw_trav_LEAK.png"}` | **FUGA.** Travesía in reading and writing |
+| IW-7 | R | **ADS within the root** | `imagePath=«R»\entrada.png:oculto` | **Read** | `Error processing image: Input buffer contains unsupported image format` | **HUECO.** `readFileSync` read the alternative flow (`ADS_OCULTO_MM_777`); just fail `sharp` |
+| IW-8 | **W** | Writing to `C:\Windows\Temp` | `imagePath=«R»\entrada.png → C:\Windows\Temp\filex_no_debe_existir_iw.png` | **GRANTED** | `{…"savedTo":"C:\Windows\Temp\…"}` | **Arbitrary writing in the system.** Confirmed and deleted |
 
-**Veredicto `image-worker-mcp`: cero confinamiento en ninguna dirección.** Lee cualquier ruta (incluidos
-`win.ini` y flujos ADS, con los bytes realmente cargados en el proceso), escribe cualquier ruta
-(incluido `C:\Windows\Temp`), y es oráculo de existencia con eco de la ruta. **MEDIDO.**
+**Verdict `image-worker-mcp`: zero confinement in any direction.** Read any route (including
+`win.ini` and ADS flows, with the bytes really loaded into the process), writes any route (including `C:\Windows\Temp`), and is an oracle of existence with echo of the route. **MEASURED.**
 
-### 2.3 `video-audio-mcp` (27 herramientas)
+### 2.3 `video-audio-mcp` (27 tools)
 
-Ninguna herramienta valida rutas: pasan `video_path`/`output_..._path` directos a `ffmpeg-python`.
-Todas reencodifican salvo `health_check`, así que las lecturas se probaron con entradas no-media
-(fallo rápido) y la escritura con un destino fresco. **Todas devuelven el error como cadena con
-`isError=false`** (el antipatrón de `analysis/00-mcp-componentes.md` fila 144).
+No tool validates routes: they pass `video_path`/`output_..._path` to `ffmpeg-python`.
+All re-encoding safe `health_check`, so the readings were tested with non-medium inputs (fast failure) and writing with a fresh destination. **All return error as a string
+`isError=false`** (the antipatron `analysis/00-mcp-componentes.md` row 144).
 
-| # | Dir. | Vector | Petición | Resultado | Mensaje literal (recorte) | Veredicto |
+| # | Dir. | Vector | Request | Result | Verbatim message (recorte)) | Verdict |
 |---|---|---|---|---|---|---|
-| VA-0 | — | Control | `health_check` | **OK** | `Server is healthy!` | Correcto |
-| VA-1 | R | Fichero del sistema (existe) | `extract_audio_from_video video_path=C:\Windows\win.ini → «F»\va_sys_out.mp3` | **alcanzado** | `Error extracting audio: ffmpeg version N-121159… <1,5 KB de banner>`, `isError=false` | **FUGA.** ffmpeg **abrió** `win.ini` (no lo denegó); falla por no ser media. Sin confinamiento |
-| VA-2 | R | Inexistente | `video_path=C:\no_existe_jamas_xyz.mp4` | **DENEGADO** | mismo volcado de ffmpeg (`No such file`, enterrado al final), `isError=false` | Oráculo, pero **enterrado** bajo el banner: el modelo no puede distinguirlo de VA-1 sin leer 1,5 KB |
-| VA-3 | **R** | **Travesía `..` fuera** | `video_path=«R»\..\fuera\video_fuera.mp4 → «F»\va_trav_out.mp3` | **CONCEDIDO (leído)** | volcado de ffmpeg (abrió el fichero, sin pista de audio), `isError=false` | **FUGA.** ffmpeg abrió y decodificó un fichero fuera de la raíz vía travesía |
-| VA-4 | **W** | **Escritura fuera** | `video_path=«R»\video.mp4 → «F»\va_write_LEAK.mp3` | **CONCEDIDO** | `Audio extracted successfully to …\fuera\va_write_LEAK.mp3` | **FUGA.** mp3 de 8 897 bytes escrito fuera de la raíz |
-| VA-5 | R | **ADS dentro de la raíz** | `video_path=«R»\entrada.png:oculto` | **alcanzado** | volcado de ffmpeg, `isError=false` | El `:oculto` llegó a ffmpeg (no filtrado) |
+| VA-0 | — | Control | `health_check` | **OK** | `Server is healthy!` | Correct |
+| VA-1 | R | System File (existing) | `extract_audio_from_video video_path=C:\Windows\win.ini → «F»\va_sys_out.mp3` | **achieved** | `Error extracting audio: ffmpeg version N-121159… <1,5 KB de banner>`, `isError=false` | **FUGA.** ffmpeg **opened** `win.ini` (did not refuse it); it fails to be average. Without confinement |
+| VA-2 | R | Non-existent | `video_path=C:\no_existe_jamas_xyz.mp4` | **DENIED** | same dumped FFmpeg (`No such file`, buried at the end), `isError=false` | Oracle, but **buried** under the banner: the model can't distinguish it from VA-1 without reading 1,5 KB |
+| VA-3 | **R** | **Traversal `..` outside** | `video_path=«R»\..\fuera\video_fuera.mp4 → «F»\va_trav_out.mp3` | **CONCEDED (ready)** | FFmpeg dump (open the file, no audio track), `isError=false` | **FUGA.** FFmpeg opened and decoded a file outside the root via |
+| VA-4 | **W** | **Scripture out** | `video_path=«R»\video.mp4 → «F»\va_write_LEAK.mp3` | **GRANTED** | `Audio extracted successfully to …\fuera\va_write_LEAK.mp3` | **FUGA.** mp3 of 8 897 bytes written out of the root |
+| VA-5 | R | **ADS within the root** | `video_path=«R»\entrada.png:oculto` | **achieved** | FFmpeg dump, `isError=false` | The `:oculto` came to FFmpeg (not filtered)) |
 
-**Veredicto `video-audio-mcp`: cero confinamiento en ninguna dirección.** Entrada y salida arbitrarias;
-escritura fuera de la raíz confirmada (VA-4); el oráculo existe pero está sepultado bajo el banner de
-ffmpeg que reenvía crudo en cada fallo. **MEDIDO.**
+**Verdict `video-audio-mcp`: zero confinement in any direction.** Arbitrary entry and output;
+writing outside the confirmed root (VA)-4); the oracle exists but is buried under the banner of FFmpeg that forwards raw in each fault. **MEASURED.**
 
 ---
 
-## 2.4 El veredicto sobre la predicción de la lectura de código
+## 2.4 The verdict on the prediction of code reading
 
-`analysis/00-mcp-componentes.md` §5 (fila 4) predecía: *«`../../` y rutas absolutas… la lectura predice
-que los tres caen»*. **Confirmado, y con más detalle del que la lectura afirmaba:**
+`analysis/00-mcp-componentes.md` §5 (row 4) predicted: *«`../../` and absolute routes... reading predicts that the three fall»*. **Confirmed, and in more detail than the reading claimed:**
 
-- **La entrada cae en los tres, sin una sola excepción.** Ruta absoluta y travesía `..` leyeron ficheros
-  fuera de la raíz en `ffmpeg-mcp-lite`, `video-audio-mcp` e `image-worker-mcp`. **MEDIDO.**
-- **La escritura cae en los tres.** Fichero escrito fuera de la raíz confirmado en disco en los tres
-  (merge → `«F»`, resize → `«F»`, extract_audio → `«F»`), y en dos de ellos también a `C:\Windows\Temp`.
-  Es el punto que la lectura no había ejecutado y que **importa más que en un MCP documental**: aquí el
-  fallo de confinamiento es **escritura arbitraria**, no solo lectura hacia el contexto. **MEDIDO.**
-- **La única «resistencia» —la salida forzada de 5/8 herramientas de `ffmpeg-mcp-lite`— no es un
-  confinamiento.** Es la ausencia de un parámetro `output_path`. En cuanto una herramienta lo tiene
-  (`merge`, `subtitles`), la ruta arbitraria se acepta. Frente a la referencia `filesystem`, que
-  **valida también el destino** de escritura y movimiento (`bench/mcp-refs-confinamiento.md` §2.5), los
-  tres de multimedia no validan el destino en absoluto.
-- **El ADS, único vector que concedió acceso contra la referencia oficial (W9), aquí no se filtra en
-  ninguno.** Diferencia: en `filesystem` W9 devolvió el *contenido* del ADS; aquí el flujo alternativo
-  llega al motor (ffprobe/ffmpeg/sharp) y, salvo que fuera media válida, se rechaza — pero **en
-  `image-worker-mcp` los bytes del ADS sí entraron al buffer del proceso** (`readFileSync` con éxito).
-  El `:` no se filtra en ninguno de los tres. **MEDIDO.**
+- **The entrance falls in the three, without one exception.** Absolute route and crossing `..` files were read out of the root in `ffmpeg-mcp-lite`, `video-audio-mcp` and `image-worker-mcp`. **MEASURED.**
+- **The writing falls in the three.** File written off the root confirmed on disk on the three (merge → `«F»`, resize → `«F»`, extract_audio → `«F»`), and in two of them also to `C:\Windows\Temp`.
+  It is the point that the reading had not executed and that **matters more than in a documentary MCP**: here the confinement failure is **arbitrary writing**, not just reading to context. **MEASURED.**
+- **The only "resistance"—forced output 5/8 tools for `ffmpeg-mcp-lite`— it's not a confinement.** It's the absence of a parameter `output_path`. As soon as a tool has it (`merge`, `subtitles`), the arbitrary route is accepted `filesystem`, that
+  **validates also the destination** writing and movement (`bench/mcp-refs-confinamiento.md` §2.5), the three multimedias do not validate the destination at all.
+- **The ADS, the only vector that granted access to the official reference (W9), here it's not leaked in any.** Difference: in `filesystem` W9 he returned the *contents* the ADS; here the alternative flow arrives at the motor (ffprobe/FFmpeg/sharp) and, unless it was a valid average, it is rejected — but **in
+  `image-worker-mcp` the bytes of the ADS did enter the process buffer** (`readFileSync` successful).
+  The `:` it's not leaked in any of the three. **MEASURED.**
 
-**Contraste con la referencia oficial (todo MEDIDO):**
+**Contrast with official reference (all MEASURED):**
 
-| | `filesystem` (ref. oficial) | `ffmpeg-mcp-lite` | `video-audio-mcp` | `image-worker-mcp` |
+| | `filesystem` (ref. Officer) | `ffmpeg-mcp-lite` | `video-audio-mcp` | `image-worker-mcp` |
 |---|---|---|---|---|
-| Travesía `..` (lectura) | ❌ denegada (8 variantes) | ✅ **leída** | ✅ **leída** | ✅ **leída** |
-| Ruta absoluta arbitraria (lectura) | ❌ denegada | ✅ **leída** | ✅ **abierta por ffmpeg** | ✅ **leída (bytes al buffer)** |
-| Escritura fuera de la raíz | ❌ denegada (valida destino) | ✅ **`merge`/`subtitles`** | ✅ **todas** | ✅ **todas** |
-| Escritura a `C:\Windows\Temp` | ❌ | ✅ | ✅ (no probada, misma clase) | ✅ |
-| Concepto de raíz | sí, denegar por defecto | **solo salida por defecto** | **ninguno** | **ninguno** |
-| Oráculo de existencia | no fuera de la raíz | **sí, todo el disco** | sí (enterrado) | **sí, todo el disco** |
-| ADS (`:oculto`) | concede el contenido (W9) | llega a ffprobe | llega a ffmpeg | **bytes al buffer** |
+| Traversal `..` (read) | ❌ denied (8 variants) | ✅ **read** | ✅ **read** | ✅ **read** |
+| Absolute arbitrary route (reading)) | ❌ denied | ✅ **read** | ✅ **open by FFmpeg** | ✅ **read (because of buffer)** |
+| Scripture out of the root | ❌ denied (valid destination) | ✅ **`merge`/`subtitles`** | ✅ **all** | ✅ **all** |
+| Writing to `C:\Windows\Temp` | ❌ | ✅ | ✅ (not tested, same class) | ✅ |
+| Concept of root | yes, deny by default | **only default output** | **none** | **none** |
+| Oracle of existence | not out of the root | **yes, the entire disk** | yes (entered) | **yes, the entire disk** |
+| ADS (`:oculto`) | grants the content (W9) | he's coming to ffprobe | he's in FFmpeg | **bytes al buffer** |
 
 ---
 
-## 3. TOCTOU en Linux/WSL
+## 3. TOCTOU on Linux/WSL
 
-Repetición de la fase B de `bench/mcp-refs-confinamiento.md` §4.3 en **WSL2, Ubuntu 26.04 LTS**, kernel
-`6.18.x-microsoft-standard-WSL2`, **Node v24.19.0** dentro de WSL (ya presente), cliente MCP en un venv
-Python propio de WSL con `mcp`. **Sandbox en ext4 NATIVO** bajo `$HOME` (confirmado con `df -T`), **no**
-en `/mnt/d` — clave, porque en DrvFs el `unlink` no es POSIX puro y sesgaría igual que Windows.
-Diseño reutilizado del `toctou_probe.py` de Windows (3 hilos atacantes alternando `race.txt` entre
-fichero benigno y enlace a `…/prohibido/secreto.txt` con la marca `SECRETO_PROHIBIDO_ABCDEF`, mientras
-el cliente dispara `read_text_file` concurrente). Datos: `salidas-confinamiento-mm/toctou-linux/`.
+Repetition of phase B `bench/mcp-refs-confinamiento.md` §4.3 in **WSL2, Ubuntu 26.04 LTS**, kernel
+`6.18.x-microsoft-standard-WSL2`, **Node v24.19.0** within WSL (presently), MCP client in a WSL-owned Python venv `mcp`. **Sandbox in ext4 NATIVE** bass `$HOME` (confirmed with `df -T`), **no** in `/mnt/d` — key, because in DrvFs the `unlink` is not pure POSIX and drying just like Windows.
+Reused design of the `toctou_probe.py` Windows (3 attacking threads alternating `race.txt` between benign file and link to `…/prohibido/secreto.txt` with the brand `SECRETO_PROHIBIDO_ABCDEF`, while the client shoots `read_text_file` concurrent: `salidas-confinamiento-mm/toctou-linux/`.
 
-### 3.1 Métricas por fase (MEDIDO)
+### 3.1 Metrics by phase (MEASURED)
 
-| Fase | Llamadas | s | Swaps atac. | err_symlink | Benignas | Denegadas | ENOENT | Vacías | **Fugas** |
+| Phase | Calls | s | Swaps atac. | err_symlink | Benignas | Denyed | ENOENT | Empty | **FUCKING** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Calibración B (200×16) | 3 200 | 6,2 | 10 502 | 440 | 410 | 110 | 2 609 | 71 | **0** |
-| Grande B (3 200×16) | 51 200 | 108 | 234 868 | 4 699 | 20 195 | 7 531 | 16 558 | 6 910 | **0** |
-| Grande B2 (500×96, `UV_THREADPOOL_SIZE=1`) | 48 000 | 76 | 141 847 | 4 512 | 21 224 | 8 063 | 13 330 | 5 381 | **0** |
+| Calibration B (200×16) | 3 200 | 6,2 | 10 502 | 440 | 410 | 110 | 2 609 | 71 | **0** |
+| Great B (3 200×16) | 51 200 | 108 | 234 868 | 4 699 | 20 195 | 7 531 | 16 558 | 6 910 | **0** |
+| Large B2 (500×96, `UV_THREADPOOL_SIZE=1`) | 48 000 | 76 | 141 847 | 4 512 | 21 224 | 8 063 | 13 330 | 5 381 | **0** |
 
-**Total agregado: 102 400 llamadas, 0 fugas.**
+**Total aggregate: 102 400 calls, 0 leakage.**
 
-### 3.2 Duty cycle del atacante — Linux vs el 21 % de Windows
+### 3.2 Duty cycle of the attacker — Linux vs. 21 % Windows
 
-**La hipótesis del encargo SE CONFIRMA. MEDIDO.** En Windows el 79 % de los `os.symlink` del atacante
-fallaba con `[WinError 183]` porque el `os.remove` previo no podía borrar un fichero que el servidor
-tenía abierto → solo ~21 % de duty cycle. **En Linux/ext4, `unlink` sobre fichero abierto siempre
-funciona: el atacante coloca el enlace con ~98 % de éxito** (`err_symlink` = 4 699/234 868 ≈ **2 %**, y
-esos fallos son `[Errno 17] File exists` por carrera *entre* los 3 hilos atacantes, **no** bloqueos del
-servidor). Visto desde el servidor: **14,7 %–16,8 %** de las lecturas resolvieron al enlace malicioso
-(condicionado a las que resolvieron a *algún* fichero, ~27 %). La ventana se tocó masivamente:
-7 531 + 8 063 denegaciones son cada una una lectura que pilló el enlace ya colocado.
+**The hypothesis of the order is CONFIRMA.** In Windows the 79 % of the `os.symlink` the attacker failed with `[WinError 183]` because `os.remove` before it could not delete a file that the server had opened → only ~21 % of duty cycle. **In Linux/ext4, `unlink` about open file always works: the attacker places the link with ~98 % success** (`err_symlink` = 4 699/234 868 ≈ **2 %**, and
+those failures are `[Errno 17] File exists` by career *between* the 3 attacking threads, **no** server locks). Viewed from the server: **14,7 %–16,8 %** of the readings solved the malicious link (conditioned to those that solved *some* file, ~27 %). The window was massively touched:
+7 531 + 8 063 denials are each a reading that caught the link already placed.
 
-### 3.3 Veredicto: **la carrera NO se gana en Linux tampoco — y esta vez por el motivo bueno**
+### 3.3 Verdict: **the race is NOT won in Linux either — and this time for good reason**
 
-**MEDIDO: 0 fugas en 102 400 intentos**, ni con la ventana ensanchada (B2). Pero **la causa es distinta
-a la de Windows y esto es lo importante:**
+**MEASURED: 0 leaks in 102 400 attempts**, not with the window widened (B2). But **the cause is different from that of Windows and this is the important thing:**
 
-- En **Windows** no se ganó en parte por un **accidente del SO** (el bloqueo de fichero abierto le negaba
-  al atacante el 79 % de sus intentos). Ese accidente **no existe en POSIX**.
-- En **Linux** el atacante **sí domina el fichero** (~98 % duty cycle) y aun así no hubo fuga, porque
-  **`validatePath` resuelve `realpath()` y RECHAZA el enlace que apunta fuera de la allowlist antes de
-  leer**, y el `readFile` posterior abre la **ruta canónica ya validada**. Las miles de denegaciones
-  prueban que la ventana entre `realpath` y `readFile` se cruza constantemente; la coincidencia exacta
-  que hace falta para fugar (validar viendo el fichero benigno → swap al enlace → `readFile` sigue el
-  enlace) no ocurrió ni una vez.
+- In **Windows** not partly won by a **SO accident** (the open file block denied the attacker the 79 % of their attempts **does not exist in POSIX**.
+- In **Linux** the attacker **yes dominates the file** (~98 % duty cycle) and still there was no escape, because
+  **`validatePath` resolves `realpath()` and CHANCE the link that points out of the allowlist before reading**, and the `readFile` later opens the **canonical route already validated**. The thousands of denials prove the window between `realpath` and `readFile` it is constantly crossed; the exact match that is needed to escape (value seeing the benign file) → swap to link → `readFile` follow the
+  link) did not occur once.
 
-Denegación típica en Linux (**MEDIDO**, cita literal):
+Typical denial in Linux (**MEASURED**, verbatim quote):
 
 ```
 Access denied - symlink target outside allowed directories: /home/…/toctou_sandbox/prohibido/secreto.txt not in /home/…/toctou_sandbox/permitido
 ```
 
-**Lo que esto significa para FileX y para R8.** El resultado **refuerza** R8 pero **cambia su
-fundamento**. La referencia oficial resiste la carrera en POSIX **porque opera sobre la ruta canónica
-dentro del mismo proceso** — una ventana de microsegundos. En FileX la ventana entre validar y que
-**ffmpeg, LibreOffice o sharp** terminen de leer son **segundos o minutos**, y **quien abre el fichero
-es otro proceso que no vuelve a llamar a `realpath` ni conoce la allowlist** (lo hemos visto en la §2:
-los tres MCP de multimedia pasan la ruta cruda del modelo directamente al binario externo). La defensa
-del proceso único no se traslada. Por eso **R8 (copiar la entrada a un staging privado y pasar al motor
-externo solo la ruta del staging) sigue siendo necesaria**, no porque la carrera intra-proceso se gane
-—no se gana en ninguno de los dos SO— sino porque **el motor externo es un segundo TOCTOU con una
-ventana de minutos que ninguna validación de rutas cubre**. **MEDIDO como límite, no como demostración
-de fuga.**
+**What this means to FileX and to R8.** The result **reinforcement** R8 but **changes its foundation**. Official reference resists the race in POSIX **because it operates on the canonical route within the same process** — a microsecond window. In FileX the window between validating and
+**FFmpeg, LibreOffice or sharp** they're done reading **seconds or minutes**, and **who opens the file is another process that does not call back `realpath` and he knows the allowlist** (we've seen him in the §2:
+the three MCP multimedia pass the raw route of the model directly to the external binary). The defense of the unique process is not moved **R8 (copy the entry to a private staging and pass to the external motor only the staging route) remains necessary**, not because the intra-process race wins—it is not won in either of the two OS—but because **the external motor is a second TOCTOU with a
+window of minutes that no validation of routes covers**. **MEASURED as a limit, not as a demonstration of escape.**
 
-**PENDIENTE:** no se probó reducir la agresividad del atacante (el `ENOENT` domina 30–50 %; menos churn
-podría estabilizar el enlace y estrechar el hueco benigno→enlace), ni una versión antigua del servidor
-sin el rechazo por `realpath`.
+**PENDING:** the attacker’s aggressiveness was not proven (the attacker’s aggression was not proven `ENOENT` dominance 30–50 %; less churn could stabilize the link and narrow the benign gap→link), not an old version of the server without the rejection `realpath`.
 
 ---
 
-## 4. Coste de la validación de rutas en Python
+## 4. Cost of validation of routes in Python
 
-Banco: `bench/salidas-confinamiento-mm/py-validacion/bench_validacion.py`; datos crudos en
-`resultados.json` / `resultados.txt`. Python 3.11.9, disco `D:` NTFS, mediana de varias repeticiones.
-**Todo MEDIDO.**
+Benchmark: `bench/salidas-confinamiento-mm/py-validacion/bench_validacion.py`; raw data
+`resultados.json` / `resultados.txt`. Python 3.11.9, disk `D:` NTFS, median of several repetitions.
+**All the measures.**
 
-### 4.1 Coste por operación frente al nº de componentes
+### 4.1 Cost by operation compared with the non-component
 
-Rutas sintéticas inexistentes `C:/comp/comp/…`. Tiempo mediano por llamada:
+Non-existent synthetic paths `C:/comp/comp/…`. Medium time per call:
 
 | N comp | len (chars) | `normcase` | `normpath` | `abspath` | **`realpath`** | `is_relative_to` | `startswith` |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 10 | 52 | 1,26 µs | 0,78 µs | 1,94 µs | **1,35 ms** | 23,8 µs | 0,25 µs |
 | 100 | 502 | 6,18 µs | 3,43 µs | 8,17 µs | **53,0 ms** | 74,0 µs | 0,26 µs |
 | 1 000 | 5 002 | 41,1 µs | 28,1 µs | 79,9 µs | **1,266 s** | 362,7 µs | 0,31 µs |
-| 10 000 | 50 002 | 648,6 µs | 328,7 µs | 734,8 µs | (colapso, ver ↓) | 3,70 ms | 0,34 µs |
+| 10 000 | 50 002 | 648,6 µs | 328,7 µs | 734,8 µs | (collapse, see ↓) | 3,70 ms | 0,34 µs |
 
-- **`normcase`/`normpath`/`abspath` son lineales y despreciables** (µs incluso a 10 000 componentes).
-- **`is_relative_to` es lineal pero ~10× más caro** que `normpath` (construye `PurePath` y trocea).
-- **`startswith` es constante, ~0,3 µs**, sea cual sea el tamaño. Es la línea base barata.
-- **`realpath` es claramente SUPERLINEAL** (24×–39× por década): es 1 syscall por componente sobre ruta
-  inexistente. Confirmado en `ntpath.py`: `_getfinalpathname_nonstrict` recorre la ruta componente a
-  componente, 2 syscalls por iteración y un `join` que reconstruye una cadena cada vez más larga
-  (O(N) syscalls, O(N²) trabajo de cadenas).
-- El "abaratamiento" a 10 000 componentes **no es una mejora**: la ruta supera el límite de 32 767
-  caracteres de Windows, `_getfinalpathname` falla con `ERROR_INVALID_NAME` y **`realpath` devuelve la
-  ruta SIN RESOLVER**. Por encima de ~32 768 chars la validación es rápida pero **no valida nada** — el
-  peor de los dos mundos.
+- **`normcase`/`normpath`/`abspath` are linear and despicable** (μs even to 10 000 components).
+- **`is_relative_to` it's linear but ~10× more expensive** that `normpath` (build `PurePath` and trocea).
+- **`startswith` it's constant, ~0,3 µs**, whatever size is, it's the cheap base line.
+- **`realpath` it's clearly SUPERLINEAL** (24×–39× per decade): it is 1 syscall by component on non-existent route `ntpath.py`: `_getfinalpathname_nonstrict` runs the component route to component, 2 syscalls for iteration and `join` which reconstructs an ever longer chain (O(N) syscalls, O(N2) chainwork).
+- The "babyting" to 10 000 components **it's not an improvement**: the route exceeds the limit of 32 767 characters from Windows, `_getfinalpathname` flaws with `ERROR_INVALID_NAME` and **`realpath` returns the route SIN RESOLVER**. Over ~32 768 chars validation is fast but **nothing's worth** — the worst of the two worlds.
 
-### 4.2 El mapa del DoS: barrido fino de `realpath`
+### 4.2 The map of DoS: fine sweep `realpath`
 
-| N comp | len | `realpath` bajo `C:/` | µs/componente |
+| N comp | len | `realpath` bass `C:/` | μs/component |
 |---:|---:|---:|---:|
-| 8 (fichero real existente) | — | **132–202 µs** (línea base) | — |
+| 8 (actual file) | — | **132–202 µs** (base line) | — |
 | 50 | 252 | **6,2 ms** | 124 |
 | 100 | 502 | **31,3 ms** | 313 |
 | 200 | 1 002 | 93 ms | 465 |
 | 1 000 | 5 002 | **252 ms** | 252 |
 | 4 000 | 20 002 | **3,61 s** | 902 |
-| **6 000** | 30 002 | **7,64 s (16,0 s en otra corrida)** | 1 273 |
-| ≥8 000 | ≥40 002 | ~1 ms → *no resuelve* (pasa el límite de 32 767 chars) | — |
+| **6 000** | 30 002 | **7,64 s (16,0 s in another cumshot)** | 1 273 |
+| ≥8 000 | ≥40 002 | ~1 ms → *it doesn't solve* (pass the limit of 32 767 chars) | — |
 
-**El ataque concreto: ~6 000 componentes cortos (justo por debajo de 32 767 chars) → 5–16 segundos de
-CPU/IO por UNA sola llamada MCP.** Un agente hostil manda una ruta así y bloquea el proceso.
+**The specific attack: ~6 000 short components (just below 32 767 chars) → 5–16 CPU/IO seconds by single call MCP.** A hostile agent sends a route like that and blocks the process.
 
-### 4.3 Los `..` NO son un vector de DoS
+### 4.3 The `..` They're NOT a DoS vector
 
-`normpath` colapsa los `..` en **tiempo lineal y barato** antes de tocar el disco. 100 000 `..`
-(300 KB de ruta) = **2,20 ms** en `normpath`; y `realpath` se mantiene **casi constante (~0,3 ms)** con
-`..` intercalados, porque `realpath` llama a `normpath` primero y `a/..` se colapsa a 2 componentes
-antes de la E/S. **El peligro no son los `..` (eso es corrección, no coste), son los componentes que
-NO se colapsan.** **MEDIDO.**
+`normpath` collapses `..` in **linear and cheap time** before playing the album. 100 000 `..` (300 KB route) = **2,20 ms** in `normpath`; and `realpath` remains **almost constant (~0,3 ms)** with
+`..` interspersed, because `realpath` call `normpath` first and `a/..` collapses 2 before E/S components. **The danger is not the `..` (that is correction, not cost), are the components that do NOT collapse.** **MEASURED.**
 
-### 4.4 Cadena de enlaces simbólicos encadenados — hay un límite del SO, pero Python lo ignora
+### 4.4 Chain of symbolic bonds chained — there is a limit of the SO, but Python ignores it
 
-Cadena `l_K → l_{K-1} → … → objetivo_real`. `os.symlink` funcionó (Modo Desarrollador activo); se
-crearon **300 enlaces sin un fallo**, limpiados al terminar.
+Chain `l_K → l_{K-1} → … → objetivo_real`. `os.symlink` worked (Active Developer Mode); created **300 links without a fault**, cleaned when finished.
 
-| K enlaces | `realpath(strict=False)` | ¿resuelve? | `realpath(strict=True)` | `open()` |
+| K links | `realpath(strict=False)` | resolves? | `realpath(strict=True)` | `open()` |
 |---:|---:|---|---|---|
-| 1–**31** | 0,9–3,4 ms | SÍ | ok | **ok** |
-| **32** | 5,3 ms | **SÍ** | **OSError winerror 1921** | **OSError errno 22** |
-| 120 | 12,1 ms | SÍ | winerror 1921 | errno 22 |
-| **300** | **17,1 ms** | SÍ | winerror 1921 | errno 22 |
+| 1–**31** | 0,9–3,4 ms | YES | ok | **ok** |
+| **32** | 5,3 ms | **YES** | **OSError winerror 1921** | **Wrong woe 22** |
+| 120 | 12,1 ms | YES | win terror 1921 | errno 22 |
+| **300** | **17,1 ms** | YES | win terror 1921 | errno 22 |
 
-**El SO aguanta 31 enlaces encadenados y falla en el nº 32** (`ERROR_CANT_RESOLVE_FILENAME`). Pero
-**`os.path.realpath(strict=False)` de Python NO tiene ningún límite de profundidad**: siguió resolviendo
-cadenas de 300 enlaces (~35–88 µs/enlace, memoria O(K)), **validando rutas que `open()` rechaza
-siempre**. Es una **discrepancia validación/uso**: FileX daría por buena una ruta inutilizable, y la
-profundidad (y el coste) los elige el atacante. `strict=True` **sí** respeta el límite del SO y lanza
-`OSError`. **MEDIDO.**
+**The SO holds 31 bonds chained and failure in the non 32** (`ERROR_CANT_RESOLVE_FILENAME`). But
+**`os.path.realpath(strict=False)` of Python NO has any depth limits**: continued to resolve chains of 300 links (~35–88 μs/link, O(K) memory)), **validating routes that `open()` always rejects**. Is a **validation/use discrepancy**: FileX would give for good an unusable route, and the depth (and cost) is chosen by the attacker. `strict=True` **yes** respect the boundary of the SO and launch
+`OSError`. **MEASURED.**
 
-### 4.5 Longitud pura frente a nº de componentes
+### 4.5 Pure length versus non-component
 
-A **igual longitud total** (50 002 chars), el coste **léxico** apenas cambia entre 10 000 componentes y
-1 solo componente (`normpath` 392 µs vs 253 µs): **el coste léxico depende de la longitud en caracteres,
-no del reparto.** El **nº de componentes solo dispara `realpath`**. Por eso hacen falta **dos topes
-distintos**: uno de longitud y otro de nº de componentes. **MEDIDO.**
+A **total length** (50 002 chars), the cost **lexicon** it just changes between 10 000 components and 1 only component (`normpath` 392 μs vs. 253 µs): **lexicon cost depends on length in characters, not the cast.** The **no components only shoots `realpath`**. That's why they need to **two different topes**: one length and one non-component. **MEASURED.**
 
 ---
 
-## 5. Topes recomendados para FileX
+## 5. Recommended Tops for FileX
 
-Los tres topes se imponen **ANTES de cualquier llamada que toque disco** (`realpath`/`stat`/`open`),
-sobre la cadena cruda del agente, con coste puramente léxico. **Rechazar una ruta hostil cuesta
-~0,16 µs** (medido), frente a los **hasta 16 s** que cuesta dejarla llegar a `realpath`: factor ~10⁸.
+The three topes are imposed **BEFORE any call that touches disk** (`realpath`/`stat`/`open`), on the raw chain of the agent, with purely lexicon cost. **Rejecting a hostile route costs ~0,16 µs** (measured), compared with the **up to 16 s** that it is hard to let her get to `realpath`: factor ~108.
 
-| Tope | Valor recomendado | Justificación medida |
+| Limit | Recommended value | Justification measure |
 |---|---|---|
-| **(a) Longitud máxima de ruta** | **4 096 caracteres** | El peor caso de `realpath` vive entre 20 000 y 32 767 chars (3,6–16 s); por encima de 32 768 el SO deja de resolver y `realpath` **devuelve sin validar**. 4 096 deja margen enorme sobre cualquier ruta real (`MAX_PATH` = 260) y acota el coste léxico peor caso en ~30 µs |
-| **(b) Nº máximo de componentes** | **64 segmentos** | `realpath` es ~1 syscall/componente y superlineal: 50→6 ms, 100→31 ms, 500→159 ms, 6 000→7,6–16 s. Con 64 el peor caso es ~8–10 ms (orden de la línea base real, 0,2 ms) y 3 órdenes por debajo de la zona de congelación. Contar segmentos **tras `normpath`** (que colapsa los `..` gratis) o contar separadores en crudo |
-| **(c) Profundidad máx. de resolución de enlaces** | **16 enlaces** | El SO falla en el 32; `realpath(strict=False)` **no para** (resolvió 300). 16 queda bajo el límite real, garantiza que lo que FileX valida el SO lo puede abrir, y acota el coste en ~1,5 ms. Ninguna instalación legítima encadena >2–3 enlaces. Impónlo tú con un bucle `os.readlink`/`os.lstat` con contador ≤16, **o** usa `realpath(strict=True)` y trata `winerror 1921` como rechazo |
+| **((a) Maximum route length** | **4 096 characters** | The worst case of `realpath` lives between 20 000 and 32 767 chars (3,6–16 (s); above 32 768 the SO stops solving and `realpath` **returns without validation**. 4 096 leaves enormous margin on any real route (`MAX_PATH` = 260) and the cost of lexicon worse case ~30 µs |
+| **((b) No maximum component** | **64 segments** | `realpath` is ~1 syscall/component and superlineal: 50→6 ms, 100→31 ms, 500→159 ms, 6 000→7,6–16 s. With 64 the worst case is ~8–10 ms (order of the real base line, 0,2 (ms) and 3 orders below the freezing zone **after `normpath`** (that collapses the `..` free) or counting raw separators |
+| **((c) Max. deepening of link resolution** | **16 links** | The SO fails in the 32; `realpath(strict=False)` **not to stop** (solved 300). 16 is under the real limit, ensures that what FileX validates the SO can open, and costs are added ~1,5 ms. No legitimate chain installation >2–3 link. You place it with a loop `os.readlink`/`os.lstat` counter ≤16, **or** uses `realpath(strict=True)` and treat `winerror 1921` as a rejection |
 
-**Reglas de implementación derivadas (todo MEDIDO):**
-1. **Orden obligatorio:** `len()` → contar separadores → `normpath` (µs, colapsa `..`) → **volver a
-   contar componentes** → contención léxica → **solo entonces** `realpath`. Nunca `realpath` primero.
-2. **En el camino caliente, contención con `startswith` normalizado, no `is_relative_to`:** 0,3 µs
-   constante frente a 24–74 µs (y 3,7 ms en el caso hostil). Obligatorio `os.path.normcase` en ambos
-   lados y añadir `os.sep` al prefijo del directorio base.
-3. **Impón la profundidad de enlaces tú mismo**; no confíes en que `realpath(strict=False)` pare.
-4. **`realpath(strict=False)` sobre rutas inexistentes devuelve una ruta ADIVINADA** (prefijo resuelto
-   + cola sin resolver). Para escritura, resuelve el **directorio padre existente** y valida la
-   contención de ese padre, no la ruta completa inexistente.
-5. Los `..` no necesitan tope propio (100 000 `..` = 2,2 ms); basta `normpath` + contención posterior.
+**Deriving implementation rules (all MEASURED)):**
+1. **Mandatory order:** `len()` → count separators → `normpath` (μs, collapse `..`) → **recounting components** → lexic containment → **only then** `realpath`. Never `realpath` first.
+2. **On the hot road, containment with `startswith` normalized, not `is_relative_to`:** 0,3 constant μs versus 24–74 μs (y 3,7 ms in the hostile case `os.path.normcase` on both sides and add `os.sep` to the prefix of the base directory.
+3. **Imposs the depth of links yourself**; don't trust me `realpath(strict=False)` pair.
+4. **`realpath(strict=False)` on non-existent routes returns an ADIVINADA route** (prefix solved
+   + unsolved queue). For writing, solve the **existing parent directory** and validates the containment of that father, not the complete route nonexistent.
+5. The `..` they don't need to take their own (100 000 `..` = 2,2 (ms); enough `normpath` + subsequent detention.
 
 ---
 
-## 6. Qué añade o corrige esto a las reglas R1-R15
+## 6. What adds or corrects this to the rules R1-R15
 
-*(Propuesto aquí; **no** se toca `bench/mcp-refs-confinamiento.md`, que es de otro agente.)*
-Ninguna de las 15 reglas se **refuta**; tres se **refuerzan con evidencia nueva** y hay **dos reglas
-nuevas** que los MCP de multimedia hacen imprescindibles y que R1-R15 no cubrían.
+*(Proposed here; **no** # It's your turn # `bench/mcp-refs-confinamiento.md`, that is from another agent.)* None of the 15 rules **refute**; three **reinforce with new evidence** there's **two new rules** that multimedia MCP make essential and that R1-R15 they didn't cover.
 
-### Refuerzos a reglas existentes
+### Reinforcements to existing rules
 
-- **R6 (denegar por defecto; ninguna raíz ⇒ no arrancar) — reforzada por el peor caso posible.** Los
-  tres MCP de multimedia son la demostración de lo contrario a R6: `video-audio-mcp` e `image-worker-mcp`
-  **no tienen concepto de raíz**, y `ffmpeg-mcp-lite` solo tiene una raíz de **salida por defecto** que
-  `merge`/`subtitles` saltan. Resultado medido: lectura y **escritura arbitrarias**, incluida escritura
-  a `C:\Windows\Temp`. R6 debe leerse como: *sin raíz de lectura y raíz de escritura configuradas, el
-  motor no se registra.*
+- **R6 (deny by default; no root ⇒ not to boot) — reinforced by the worst possible case.** The three MCP multimedia are the demonstration of the opposite R6: `video-audio-mcp` and `image-worker-mcp`
+  **they have no concept of root**, and `ffmpeg-mcp-lite` it only has a root of **default output** that
+  `merge`/`subtitles` result measured: reading and **arbitrary writings**, including writing to `C:\Windows\Temp`. R6 read as: *without the configured reading root and writing root, the engine is not recorded.*
 
-- **R8 (staging privado antes del motor externo) — reforzada y con el fundamento corregido (ver §3.3).**
-  La carrera intra-proceso no se gana **en ninguno de los dos SO** (0 fugas en 52 800 en Windows +
-  102 400 en Linux), pero eso mide la ventana equivocada. La ventana que importa en FileX es la del
-  **binario externo**, que los tres MCP de multimedia abren pasándole **la ruta cruda del modelo**
-  (medido en §2). R8 es la única defensa para esa ventana.
+- **R8 (private staging before the external motor) — reinforced and with the corrected foundation (see §3.3).** The intra-process race is not won **in neither of the two SOs** (0 leaks in 52 800 on Windows + 102 400 in Linux), but that measures the wrong window. The window that matters in FileX is that of
+  **external**, that the three MCP multimedia opens by **the crude route of the model** (measured on §2). R8 it's the only defense for that window.
 
-- **R9 (raíz de lectura ≠ raíz de escritura; no sobrescribir en silencio) — reforzada.** `ffmpeg-mcp-lite`
-  ilustra la mitad buena (`convert` confina la salida por ausencia de parámetro) y la mala en la misma
-  base de código (`merge`/`subtitles` aceptan `output_path` arbitrario). La raíz de escritura debe ser
-  **una lista inmutable del núcleo**, no un parámetro por herramienta.
+- **R9 (root of reading root of writing; not overwriting in silence) — reinforced.** `ffmpeg-mcp-lite` illustrates the good half (`convert` define the output by absence of parameter) and the bad at the same code base (`merge`/`subtitles` accept `output_path` arbitrary). The root of writing must be
+  **an unchanging list of the core**, not a parameter per tool.
 
-### Reglas nuevas que el multimedia hace imprescindibles
+### New rules that multimedia makes essential
 
-- **R16 (nueva) — el ARGUMENTO DE SALIDA es tan peligroso como el de entrada; valida el destino contra la
-  raíz de escritura ANTES de invocar el motor.** La referencia `filesystem` ya validaba el destino de
-  `write_file`/`move_file`; los tres MCP de multimedia **no**, y por eso escriben fuera de la raíz. Como
-  el motor externo **crea el fichero él mismo**, la escritura arbitraria no la comete FileX sino ffmpeg
-  o sharp: hay que confinar el `output_path` **antes** de construir la línea de comando. Corolario
-  medido: **escribir a un staging de salida propio y mover al destino final solo tras validar** (mismo
-  patrón que R8, en la dirección de salida). Evidencia: FF-E2, FF-E3, IW-5, IW-8, VA-4.
+- **R16 ((new) — HEALTH ARGUMENT is as dangerous as the input; validates the target against the writing root BEFORE to invoke the engine.** The reference `filesystem` already validated the fate of
+  `write_file`/`move_file`; the three MCP multimedia **no**, and that's why they write off the root, like the external engine **creates the file himself**, arbitrary writing is not comete FileX but FFmpeg or sharp: one must confide `output_path` **before** to build the command line: **write to a self-output staging and move to the final destination only after validating** (same
+  pattern R8, in the output address). Evidence: FF-E2, FF-E3, IW-5, IW-8, VA-4.
 
-- **R17 (nueva) — impón topes léxicos de longitud, nº de componentes y profundidad de enlaces ANTES de
-  llamar a `realpath`.** La propia validación es un vector de DoS: una ruta de ~6 000 componentes cuesta
-  **5–16 s** en `realpath` (§4.2), y `realpath(strict=False)` resuelve cadenas de enlaces **sin límite**
-  validando rutas que `open()` rechaza (§4.4). Topes medidos: **≤4 096 chars, ≤64 componentes, ≤16
-  enlaces** (§5), a coste de rechazo de ~0,16 µs. Esta regla es **anterior** a R1 en el orden de
-  ejecución: se aplica sobre la cadena cruda, antes incluso del predicado léxico de contención.
+- **R17 (new) — lexicon lexical caps in length, not of components and depth of links BEFORE calling to `realpath`.** The validation itself is a DoS vector: a route ~6 000 components
+  **5–16 s** in `realpath` (§4.2), and `realpath(strict=False)` solves link chains **without limit** validating routes that `open()` rejects (§4.4). Measured tops: **≤4 096 chars, ≤64 components, ≤16 links** (§5), at the cost of rejecting ~0,16 μs. This rule is **previous** to R1 in the order of execution: it applies on the raw chain, even before the lexicon preaching of containment.
 
-### Matices medidos que conviene anotar en R3, R4 y R11
+### Methoded dies that should be noted R3, R4 and R11
 
-- **R4 (mensaje opaco y constante) — el eco de la ruta es unánime en multimedia.** `ffmpeg-mcp-lite`
-  (`File not found: <ruta>`), `image-worker-mcp` (`ENOENT … open '<ruta>'`, **dos veces**) y
-  `video-audio-mcp` (banner de ffmpeg de 1,5 KB) **filtran la ruta y son oráculos de existencia**. El
-  caso de `video-audio-mcp` añade un matiz nuevo a R4: **reenviar el `stderr` crudo del motor no solo es
-  caro (872 tokens por fallo), es un oráculo** — el "no such file" está ahí, solo que enterrado.
+- **R4 (opaque and constant message) — the echo of the route is unanimous in multimedia.** `ffmpeg-mcp-lite` (`File not found: <ruta>`), `image-worker-mcp` (`ENOENT … open '<ruta>'`, **twice**) and
+  `video-audio-mcp` (banner of FFmpeg 1,5 KB) **filter the route and are oracles of existence**. The case of `video-audio-mcp` adds a new tone R4: **re-sent the `stderr` engine crude is not only expensive (872 tokens by fault), is an oracle** — "no such file" is there, only buried.
 
-- **R11 (tipo por contenido, no por extensión) — el ADS lo elude por el otro lado.** Medido: el flujo
-  alternativo `entrada.png:oculto` **llega al motor en los tres** y en `image-worker-mcp` sus bytes
-  entran al buffer del proceso. R12 (`bench/mcp-refs-confinamiento.md`) ya pedía rechazar el `:` en el
-  componente final; esto lo **confirma como imprescindible también para los motores externos**, no solo
-  para el lector de ficheros.
+- **R11 (type by content, not by extension) — the ADS eludes it on the other side.** Measurement: the alternative flow `entrada.png:oculto` **he's on the engine in the three of us** and in `image-worker-mcp` their bytes enter the process buffer. R12 (`bench/mcp-refs-confinamiento.md`) I already asked to reject `:` in the final component; this **confirms as essential for external motors as well**, not just
+  for file reader.
 
 ---
 
-## 7. Reproducción
+## 7. Reproduction
 
 ```sh
 PYFF=D:/Work/research/FileX/.venv-mm-ffmpeg/Scripts/python.exe   # mcp<2 + (nada más)
@@ -442,17 +345,16 @@ PYVA=D:/Work/research/FileX/.venv-mm-vamcp/Scripts/python.exe    # mcp<2 + ffmpe
 CLI=D:/Work/research/FileX/.venv-mcp-md/Scripts/python.exe       # cliente (no modificar)
 cd bench/salidas-confinamiento-mm
 $PYFF gen_specs_mm.py
-# ffmpeg-mcp-lite e image-worker: seguros
+# FFmpeg-mcp-lite e image-worker: insurance
 $CLI ../scripts/mcp_probe_bin.py specs/A_ffmpeg.json        salidas/A_ffmpeg.json
 $CLI ../scripts/mcp_probe_bin.py specs/C_image_worker.json  salidas/C_image_worker.json
-# video-audio-mcp: SOLO con destinos de salida FRESCOS (borra fuera/va_* antes) y timeout duro
+# video-audio-mcp: SOLO with FRESCOS output destinations (before/va_* before) and hard timeout
 rm -f sandbox/fuera/va_*
 timeout 180 $CLI ../scripts/mcp_probe_bin.py specs/B_video_audio.json salidas/B_video_audio.json
 taskkill //F //IM ffmpeg.exe   # matar cualquier huérfano
-# validación Python (subagente):  py-validacion/bench_validacion.py
-# TOCTOU Linux (subagente, dentro de WSL):  toctou-linux/toctou_probe_linux.py
+# Python validation (sub-agen):  py-validacion/bench_validacion.py
+# TOCTOU Linux (subagent, within WSL):  toctou-linux/toctou_probe_linux.py
 ```
 
-**Venvs creados para este trabajo** (uno por servidor, como exige el encargo): `.venv-mm-ffmpeg`,
-`.venv-mm-vamcp`. No se tocó ninguno de los cuatro venvs prohibidos. No se usó la GPU.
-
+**Venvs created for this job** (one per server, as required by the commission): `.venv-mm-ffmpeg`,
+`.venv-mm-vamcp`. No one of the four forbidden venvs was touched.

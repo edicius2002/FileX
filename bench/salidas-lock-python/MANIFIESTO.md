@@ -1,6 +1,6 @@
-# Salidas C38+C39
+# Outputs C38+C39
 
-Generado con:
+Generated with:
 
 ```sh
 cd /d/Work/research/FileX/.ccb/workspaces/worker1
@@ -8,7 +8,7 @@ cd /d/Work/research/FileX/.ccb/workspaces/worker1
 bash bench/salidas-lock-python/cruzar_mutex.sh
 ```
 
-| fichero | sha256 | bytes |
+| file | sha256 | bytes |
 |---|---|---:|
 | `medir_lock.py` | `fec95db10f778a8a6b910902b32f3aa76ea60e90d7a7c6677742d9d1b9ddb1de` | 3882 |
 | `medir_lock.json` | `78d64f39657ab0ac2a690bda8732accf1876a9966980810e947e232672807845` | 865 |

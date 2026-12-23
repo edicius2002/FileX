@@ -1,19 +1,17 @@
-# MANIFIESTO — bench/salidas-deskew-y-fidelidad/
+# MANIFIESTO — bench/salidas-deskew-y-fidelity/
 
-Barrido B8(b): `-deskew 40% +repage` sobre la familia `escaneado_d4*` (200/280 ppp),
-con Tesseract (`psm 3`, `spa`) y RapidOCR v6 small + R6.
+Barrido B8(b): `-deskew 40% +repage` about the family `escaneado_d4*` (200/280 dpi), with Tesseract (`psm 3`, `spa`) and RapidOCR v6 small + R6.
 
-## img/ — NO se versiona (26 MB, regenerable)
+## img/ — NO versiona (26 MB, regenerable)
 
-Los **20 rásteres PNG** (5 documentos × 2 ppp × base/deskew) se reproducen desde el
-corpus versionado en LFS (`corpus/pdf/escaneado_d4*.pdf`), sin generar nada nuevo.
+The **20 PNG Rasters** (5 documents × 2 dpi × base/deskew) are reproduced from the corpus versioned in LFS (`corpus/pdf/escaneado_d4*.pdf`), without generating anything new.
 
-**Orden que los reproduce:**
+**Order reproducing them:**
 ```
 python bench/salidas-deskew-y-fidelidad/raster_b8.py
 ```
 
-| fichero | geometria | bytes | sha256 |
+| file | geometry | bytes | sha256 |
 |---|---|---:|---|
 | `escaneado_d4__ppp200__base.png` | 1294x1716 | 1172530 | `a69574472eff965f51e60f2b4f4295ab54bfbd000dba8d97cf91d397a12c6229` |
 | `escaneado_d4__ppp200__deskew.png` | 1413x1804 | 1212182 | `ab5cde6813da73cb00bd07027ad95de1b795be710c001e04e40521c58cf8f386` |
@@ -36,21 +34,15 @@ python bench/salidas-deskew-y-fidelidad/raster_b8.py
 | `escaneado_d4e__ppp280__base.png` | 1812x2402 | 1426060 | `ec8613762911f6d5e170ccbe864869df687027dbde373d8c2927044db539768f` |
 | `escaneado_d4e__ppp280__deskew.png` | 1977x2524 | 2088692 | `b08b68072418edea0f2db2018be7ce13b2af4fdf38277dba1a113ca3d42fee7c` |
 
-(Tabla idéntica a `rasteres.json`, que sí se versiona y es la fuente de verdad.)
+(Table identical to `rasteres.json`, that it does version and is the source of truth.)
 
-## texto/, json/, scripts — SÍ se versionan (texto barato)
+## text/, json/, scripts — YES version (expensive text)
 
-- `raster_b8.py` — genera `img/` y `rasteres.json`.
-- `b8_tesseract.py` → `python bench/salidas-deskew-y-fidelidad/b8_tesseract.py --reps 3`
-  — produce `json/b8_tesseract.json` y `texto/tesseract__*.txt` (20 celdas, n=3, 97,7 s).
-- `b8_rapidocr.py` → `.venv-ai/Scripts/python.exe bench/salidas-deskew-y-fidelidad/b8_rapidocr.py --reps 3`
-  (necesita `rapidocr`+`torch` CUDA, no están en `.venv-mcp-filex`) — produce
-  `json/b8_rapidocr.json` y `texto/rapidocr__*.txt` (20 celdas, n=3, 165,7 s, etiqueta de
-  ruido `limpia`). Toma el lock de GPU (`gpu.Lock("B8-rapidocr")`) para toda la tanda.
-- `c18_repro_i1.py` → `python bench/salidas-deskew-y-fidelidad/c18_repro_i1.py --reps 3`
-  — reproduce el camino I1 de `bench/fidelidad-caminos.md` con sus parámetros literales
-  (ppp=150 solo en el primer paso, idioma `eng`, fórmula de similitud exacta). Produce
-  `json/c18_repro_i1.json`. No toca la GPU. Usa un directorio de trabajo desechable
-  (`_tmp_c18/`, borrado tras cada ejecución) para los tres pasos intermedios.
+- `raster_b8.py` — generates `img/` and `rasteres.json`.
+- `b8_tesseract.py` → `python bench/salidas-deskew-y-fidelidad/b8_tesseract.py --reps 3` — produces `json/b8_tesseract.json` and `texto/tesseract__*.txt` (20 cells, n=3, 97,7 s).
+- `b8_rapidocr.py` → `.venv-ai/Scripts/python.exe bench/salidas-deskew-y-fidelidad/b8_rapidocr.py --reps 3` (needs to need `rapidocr`+`torch` CUDA, they're not in `.venv-mcp-filex`) — produces
+  `json/b8_rapidocr.json` and `texto/rapidocr__*.txt` (20 cells, n=3, 165,7 s, noise tag `limpia`). Take the GPU lock (`gpu.Lock("B8-rapidocr")`) for the whole batch.
+- `c18_repro_i1.py` → `python bench/salidas-deskew-y-fidelidad/c18_repro_i1.py --reps 3` — reproduce the path I1 of `bench/fidelidad-caminos.md` with its literal parameters (dpi=150 only in the first step, language `eng`, exact similarity formula). Produces
+  `json/c18_repro_i1.json`. Do not touch the GPU. Use a disposable work directory (`_tmp_c18/`, deleted after each execution) for the three intermediate steps.
 
-Informe: `bench/deskew-y-fidelidad.md`.
+Report: `bench/deskew-y-fidelidad.md`.

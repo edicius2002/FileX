@@ -1,39 +1,22 @@
-1. **La temperatura no está fijada y no se puede fijar.** El CLI de Claude Code no la expone. Las
-   repeticiones miden la variabilidad real del sujeto tal como FileX se lo va a encontrar, no la de
-   un parámetro controlado. **Es la limitación más seria del instrumento.** Con una clave de API se
-   arreglaría en una tarde: el diseño de §2 se ejecuta igual contra la API, fijando `temperature` y
-   declarándola. **PENDIENTE.**
+1. **The temperature is not fixed and cannot be fixed.** Claude Code's CLI does not expose it. Repeats measure the actual variability of the subject as FileX will find it, not that of a controlled parameter. **It is the most serious limitation of the instrument.** With an API key it would be fixed in one afternoon: designing §2 runs equally against the API, setting `temperature` and
+   declaring it. **PENDING.**
 
-2. **Dos modelos, y de la misma familia.** Haiku 4.5 y Sonnet 4.5. El resultado se replica en los
-   dos, lo que descarta que sea un artefacto de un modelo, pero **no dice nada de modelos de otras
-   familias ni de modelos pequeños locales**, que es un escenario que FileX contempla. **PENDIENTE.**
+2. **Two models, and the same family.** Haiku 4.5 and Sonnet 4.5. The result is replicated in both, which rule out that it is an artifact of a model, but **does not say any models of other families or small models**, that is a stage that FileX contemplates. **PENDING.**
 
-3. **Un solo dominio, doce peticiones.** Multimedia. Las conclusiones son sobre catálogos de
-   conversión de vídeo y audio. **PENDIENTE** replicarlo en el dominio documental
-   (`docling-mcp`, 19 herramientas).
+3. **One domain, twelve requests.** Multimedia. The conclusions are about video and audio conversion catalogues. **PENDING** replicate it in the documentary domain (`docling-mcp`, 19 tools).
 
-4. **El criterio de «mejor herramienta» es un juicio.** `E4b` lo demuestra: mi clave declaraba
-   `set_video_bitrate` y el modelo eligió algo al menos igual de bueno. Por eso el informe da
-   **siempre las dos métricas** y hace el análisis de sensibilidad de §3.4. **La métrica permisiva
-   —«eligió una herramienta que resuelve la tarea»— es la robusta, y es la que sostiene el
-   veredicto.**
+4. **The “Best tool” criterion is a trial.** `E4b` shows: my key declared
+   `set_video_bitrate` and the model chose something at least as good. That’s why the report gives
+   **always the two metrics** and does the sensitivity analysis §3.4. **The permissive metric — "a tool that solves the task" — is the robust one, and it is the one that sustains the verdict.**
 
-5. **Los catálogos no son perfectamente pareables.** `video-audio-mcp` no extrae fotogramas;
-   `ffmpeg-mcp-lite` no fija el bitrate de la pista de audio de un vídeo. Se declaró **antes de
-   medir** (§2.4) que en esos casos la abstención es el acierto, lo que convierte el desajuste en
-   una medida útil en lugar de un defecto. Aun así, **las tareas `E2d`, `E4a` y `E4c` no son
-   comparaciones de elección entre catálogos equivalentes**, y así están marcadas.
+5. **The catalogues are not perfectly matchable.** `video-audio-mcp` does not extract frames;
+   `ffmpeg-mcp-lite` do not fix the bitrate of the audio track of a video **before measuring** (§2.4) that in such cases abstention is the right, which makes the disadjustment a useful measure rather than a defect, **tasks `E2d`, `E4a` and `E4c` are not comparisons of choice between equivalent catalogs**, and so they are marked.
 
-6. **El servidor es un stub.** Sirve los catálogos exactos y registra las llamadas, pero no ejecuta
-   ffmpeg. Eso es correcto para medir la **elección** —que es lo que se pedía— y era además la única
-   forma de hacerlo sin el deadlock de `video-audio-mcp`. **No sirve** para medir recuperación de
-   errores ni corrección real de los ficheros. **PENDIENTE.**
+6. **The server is a stub.** Serve the exact catalogs and record the calls, but do not run FFmpeg. That is correct to measure the **election** —that is what was asked—and it was also the only way to do it without the deadlock `video-audio-mcp`. **It's no use** to measure error recovery or actual correction of files. **PENDING.**
 
-7. **Potencia estadística.** n = 120 por celda en Haiku, 60 en Sonnet. Detecta caídas de ~7 puntos
-   desde el 100 %; **no** detecta caídas de 2–3 puntos. Las afirmaciones de «no hay diferencia» son
-   **«no se detectó diferencia con esta potencia»**, no «no hay».
+7. **Statistical potential.** n = 120 by cell in Haiku, 60 in Sonnet. Detects drops ~7 points from 100 %; **no** detects drops of 2–3 points. The affirmations of “no difference” are
+   **«no difference was detected with this power»**, no « there is no».
 
-8. **Un fallo del arnés, documentado.** La ejecución de Haiku murió en la iteración 274 de 360 con
-   `FileNotFoundError: [WinError 2]` al crear el proceso hijo, con 5 hilos concurrentes. Se relanzó
-   con 3 hilos y terminó sin incidencias; `correr.py` es reanudable y no repitió ninguna celda.
-   Las 360 filas están completas y ninguna tiene `rc != 0`.
+8. **A harness failure, documented.** Haiku's execution died in iteration 274 of 360 with
+   `FileNotFoundError: [WinError 2]` by creating the child process, with 5 concurrent threads. Relaunched 3 yarns and ended without incidences; `correr.py` is re-returnable and did not repeat any cells.
+   The 360 rows are complete and none has `rc != 0`.

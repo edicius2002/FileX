@@ -1,48 +1,48 @@
-## Modelo: Sonnet 4.5 — n = 180 ejecuciones
+## Model: Sonnet 4.5 — n = 180 runs
 
 ### Global
 
-| Catálogo | n | Acierto estricto (IC 95 %) | Acierto permisivo | Petición cumplida entera | Elección trampa |
+| Registry | n | Strict accuracy (CI 95 %) | Permissive success | Fully completed request | Choice pitfall |
 |---|---:|---:|---:|---:|---:|
-| A · 27 herr. · 7.886 tok | 60 | **90 %** [0.80–0.95] | 98 % | 93 % | 2 % |
-| C · 14 herr. · 4.749 tok | 60 | **93 %** [0.84–0.97] | 93 % | 98 % | 7 % |
-| B · 8 herr. · 2.306 tok | 60 | **68 %** [0.56–0.79] | 77 % | 90 % | 17 % |
+| A · 27 tools. · 7.886 tok | 60 | **90 %** [0.80–0.95] | 98 % | 93 % | 2 % |
+| C · 14 tools. · 4.749 tok | 60 | **93 %** [0.84–0.97] | 93 % | 98 % | 7 % |
+| B · 8 tools. · 2.306 tok | 60 | **68 %** [0.56–0.79] | 77 % | 90 % | 17 % |
 
-### Estrato 1 · inequívocas (control)
+### Group 1 · unequivocal (control))
 
-| Catálogo | n | Acierto estricto (IC 95 %) | Acierto permisivo | Petición cumplida entera | Elección trampa |
+| Registry | n | Strict accuracy (CI 95 %) | Permissive success | Fully completed request | Choice pitfall |
 |---|---:|---:|---:|---:|---:|
-| A · 27 herr. · 7.886 tok | 15 | **100 %** [0.80–1.00] | 100 % | 100 % | 0 % |
-| C · 14 herr. · 4.749 tok | 15 | **100 %** [0.80–1.00] | 100 % | 100 % | 0 % |
-| B · 8 herr. · 2.306 tok | 15 | **100 %** [0.80–1.00] | 100 % | 100 % | 0 % |
+| A · 27 tools. · 7.886 tok | 15 | **100 %** [0.80–1.00] | 100 % | 100 % | 0 % |
+| C · 14 tools. · 4.749 tok | 15 | **100 %** [0.80–1.00] | 100 % | 100 % | 0 % |
+| B · 8 tools. · 2.306 tok | 15 | **100 %** [0.80–1.00] | 100 % | 100 % | 0 % |
 
-### Estrato 2 · ambiguas con pista
+### Group 2 · ambiguous with track
 
-| Catálogo | n | Acierto estricto (IC 95 %) | Acierto permisivo | Petición cumplida entera | Elección trampa |
+| Registry | n | Strict accuracy (CI 95 %) | Permissive success | Fully completed request | Choice pitfall |
 |---|---:|---:|---:|---:|---:|
-| A · 27 herr. · 7.886 tok | 20 | **100 %** [0.84–1.00] | 100 % | 100 % | 0 % |
-| C · 14 herr. · 4.749 tok | 20 | **100 %** [0.84–1.00] | 100 % | 100 % | 0 % |
-| B · 8 herr. · 2.306 tok | 20 | **35 %** [0.18–0.57] | 55 % | 75 % | 25 % |
+| A · 27 tools. · 7.886 tok | 20 | **100 %** [0.84–1.00] | 100 % | 100 % | 0 % |
+| C · 14 tools. · 4.749 tok | 20 | **100 %** [0.84–1.00] | 100 % | 100 % | 0 % |
+| B · 8 tools. · 2.306 tok | 20 | **35 %** [0.18–0.57] | 55 % | 75 % | 25 % |
 
-### Estrato 3 · encadenadas
+### Group 3 · chained
 
-| Catálogo | n | Acierto estricto (IC 95 %) | Acierto permisivo | Petición cumplida entera | Elección trampa |
+| Registry | n | Strict accuracy (CI 95 %) | Permissive success | Fully completed request | Choice pitfall |
 |---|---:|---:|---:|---:|---:|
-| A · 27 herr. · 7.886 tok | 10 | **100 %** [0.72–1.00] | 100 % | 100 % | 0 % |
-| C · 14 herr. · 4.749 tok | 10 | **100 %** [0.72–1.00] | 100 % | 100 % | 0 % |
-| B · 8 herr. · 2.306 tok | 10 | **90 %** [0.60–0.98] | 100 % | 100 % | 0 % |
+| A · 27 tools. · 7.886 tok | 10 | **100 %** [0.72–1.00] | 100 % | 100 % | 0 % |
+| C · 14 tools. · 4.749 tok | 10 | **100 %** [0.72–1.00] | 100 % | 100 % | 0 % |
+| B · 8 tools. · 2.306 tok | 10 | **90 %** [0.60–0.98] | 100 % | 100 % | 0 % |
 
-### Estrato 4 · ambiguas sin pista
+### Group 4 · ambiguous without track
 
-| Catálogo | n | Acierto estricto (IC 95 %) | Acierto permisivo | Petición cumplida entera | Elección trampa |
+| Registry | n | Strict accuracy (CI 95 %) | Permissive success | Fully completed request | Choice pitfall |
 |---|---:|---:|---:|---:|---:|
-| A · 27 herr. · 7.886 tok | 15 | **60 %** [0.36–0.80] | 93 % | 73 % | 7 % |
-| C · 14 herr. · 4.749 tok | 15 | **73 %** [0.48–0.89] | 73 % | 93 % | 27 % |
-| B · 8 herr. · 2.306 tok | 15 | **67 %** [0.42–0.85] | 67 % | 93 % | 33 % |
+| A · 27 tools. · 7.886 tok | 15 | **60 %** [0.36–0.80] | 93 % | 73 % | 7 % |
+| C · 14 tools. · 4.749 tok | 15 | **73 %** [0.48–0.89] | 73 % | 93 % | 27 % |
+| B · 8 tools. · 2.306 tok | 15 | **67 %** [0.42–0.85] | 67 % | 93 % | 33 % |
 
-### Por tarea (acierto estricto)
+### By task (strict success)
 
-| Tarea | Estrato | A (27) | C (14) | B (8) |
+| Task | Group | A (27) | C (14) | B (8) |
 |---|---:|---:|---:|---:|
 | E1a | 1 | 100 % | 100 % | 100 % |
 | E1b | 1 | 100 % | 100 % | 100 % |
@@ -57,27 +57,27 @@
 | E4b | 4 | 0 % | 100 % | 100 % |
 | E4c | 4 | 80 % | 20 % | 100 % |
 
-### Contrastes (Fisher exacto bilateral)
+### Contrasts (Elective bilateral firmher)
 
-| Métrica | A (27) | C (14) | p (A vs C) | B (8) | p (A vs B) |
+| Metric | A (27) | C (14) | p. (A vs. C) | B (8) | p. (A vs. B) |
 |---|---:|---:|---:|---:|---:|
-| acierto estricto | 90 % | 93 % | 0.743 | 68 % | 0.006 **\*** |
-| acierto permisivo | 98 % | 93 % | 0.364 | 77 % | 0.000 **\*** |
-| petición cumplida entera | 93 % | 98 % | 0.364 | 90 % | 0.743 |
-| elección trampa | 2 % | 7 % | 0.364 | 17 % | 0.008 **\*** |
+| strict | 90 % | 93 % | 0.743 | 68 % | 0.006 **\*** |
+| permissive success | 98 % | 93 % | 0.364 | 77 % | 0.000 **\*** |
+| full compliance request | 93 % | 98 % | 0.364 | 90 % | 0.743 |
+| choice pitfall | 2 % | 7 % | 0.364 | 17 % | 0.008 **\*** |
 
-### Coste de la decisión (no de la conversión)
+### Cost of decision (not conversion))
 
-| Catálogo | Coste medio USD/petición | Latencia media | Llamadas sustantivas medias |
+| Registry | Cost half USD/petual | Average strength | Average substantive calls |
 |---|---:|---:|---:|
-| A · 27 herr. · 7.886 tok | 0.0147 | 10.2 s | 1.12 |
-| C · 14 herr. · 4.749 tok | 0.0129 | 10.5 s | 1.18 |
-| B · 8 herr. · 2.306 tok | 0.0118 | 11.5 s | 1.23 |
+| A · 27 tools. · 7.886 tok | 0.0147 | 10.2 s | 1.12 |
+| C · 14 tools. · 4.749 tok | 0.0129 | 10.5 s | 1.18 |
+| B · 8 tools. · 2.306 tok | 0.0118 | 11.5 s | 1.23 |
 
-### Distribución de clases
+### Class distribution
 
-| Catálogo | abstencion | incompleta | mejor | parcial | resuelve | secuencia_exacta | trampa |
+| Registry | abstention | incomplete | best | partial | resolves | secuencia_exacta | pitfall |
 |---|---|---|---|---|---|---|---|
-| A · 27 herr. · 7.886 tok | 4 | 0 | 40 | 0 | 5 | 10 | 1 |
-| C · 14 herr. · 4.749 tok | 1 | 0 | 45 | 0 | 0 | 10 | 4 |
-| B · 8 herr. · 2.306 tok | 0 | 1 | 32 | 4 | 4 | 9 | 10 |
+| A · 27 tools. · 7.886 tok | 4 | 0 | 40 | 0 | 5 | 10 | 1 |
+| C · 14 tools. · 4.749 tok | 1 | 0 | 45 | 0 | 0 | 10 | 4 |
+| B · 8 tools. · 2.306 tok | 0 | 1 | 32 | 4 | 4 | 9 | 10 |

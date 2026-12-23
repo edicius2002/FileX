@@ -1,27 +1,27 @@
-# MANIFIESTO — `bench/salidas-corpus-d5/` (agente G3, 22 de agosto de 2026)
+# MANIFIESTO — `bench/salidas-corpus-d5/` (agent G3, 22 August 2026)
 
-Informe: **`bench/corpus-d5.md`**. Tablas completas: **`tablas.md`**.
-Corpus producido: **`corpus/pdf/MANIFIESTO-d5.md`**.
+Report: **`bench/corpus-d5.md`**. Complete tables: **`tablas.md`**.
+Corpus produced: **`corpus/pdf/MANIFIESTO-d5.md`**.
 
-**GPU: no usada, lock no tomado.** Todo es CPU (`magick`, `gswin64c`, `tesseract`).
+**GPU: not used, lock not taken.** It's all CPU (`magick`, `gswin64c`, `tesseract`).
 
 ---
 
-## 1. Lo que se ha borrado y por qué
+## 1. What's been erased and why
 
-**157,3 MB de intermedios borrados al terminar**, según `CLAUDE.md` §6:
+**157,3 MB of deleted intermediates at end**, according to `CLAUDE.md` §6:
 
-| directorio | qué contenía | MB |
+| directory | containing | MB |
 |---|---|---:|
-| `tmp/` | las dos páginas maestras a 600 ppp, el reverso para la transparencia, los PNG intermedios de cada receta (base, viñeta, lámpara, iluminación, pre, curvado, encuadernación), los JPEG y los PDF de cribado | 104,4 |
-| `img/` | todas las rasterizaciones a PNG de las nueve tandas (ImageMagick y Ghostscript, de 60 a 300 ppp) | 52,9 |
+| `tmp/` | the two master pages to 600 dpi, reverse for transparency, intermediate PNGs of each recipe (base, vignette, lamp, lighting, pre, curved, binding), JPEG and screened PDFs | 104,4 |
+| `img/` | all the PNG rasterizations of the nine tandas (ImageMagick and Ghostscript, 60 to 300 dpi) | 52,9 |
 
-**Todo se regenera** con las órdenes de §3. Lo que se conserva es texto: los `.py`, los
-`.json`, las 220 salidas literales de OCR y los registros.
+**Everything regenerates** with orders of §3. What is preserved is text: the `.py`, the
+`.json`, the 220 verbatim outputs of OCR and records.
 
-## 2. Los ficheros que se conservan
+## 2. The files that are preserved
 
-| fichero | `sha256` | bytes |
+| file | `sha256` | bytes |
 |---|---|---:|
 | `d4_texto.py` | `fa4b8d5d74980b29f0e640911c42ea07e59ca3910f364bd599407cb79c3cf011` | 2 837 |
 | `ocr_eval_d4.py` | `350354b261aef60b018b196204648c4c27effc0683f93a4fbcb5f2d551a30d82` | 6 418 |
@@ -33,13 +33,13 @@ Corpus producido: **`corpus/pdf/MANIFIESTO-d5.md`**.
 | `manifiesto_d5.py` | `8919d50ebb7185bb296cb7ee0464bd2f77f2258214b4d099589a2c22ca0f8881` | 3 817 |
 | `tablas_d5.py` | `5a8c49c431eb71137a0b863a7ace5d202448ab9352a6158ccd67d61055320d93` | 14 762 |
 
-**`d4_texto.py` y `ocr_eval_d4.py` son copias BYTE A BYTE** de
-`bench/salidas-corpus-d4/`. Los dos `sha256` coinciden con los de los originales:
-comprobado. **Los originales no se han modificado.**
+**`d4_texto.py` and `ocr_eval_d4.py` are copies BYTE A BYTE** of
+`bench/salidas-corpus-d4/`. Both `sha256` match the originals:
+verified. **The originals have not been modified.**
 
-## 3. Las órdenes exactas que reproducen todo
+## 3. The exact orders that reproduce everything
 
-Desde `D:\Work\research\FileX\bench\salidas-corpus-d5`, con
+From `D:\Work\research\FileX\bench\salidas-corpus-d5`, with
 `..\..\.venv-ai\Scripts\python.exe`:
 
 ```
@@ -75,41 +75,37 @@ python manifiesto_d5.py
 python tablas_d5.py
 ```
 
-`tess_lote_d5.py` acepta `doc` o `doc:ppp` (`nativo` es el valor por defecto).
-**El rasterizado se borra con `img/`, así que hay que rehacer el paso 1 antes de
-cualquier tanda de OCR.**
+`tess_lote_d5.py` accepts `doc` or `doc:ppp` (`nativo` is the default value).
+**Rasterized is erased with `img/`, so we have to remake the step 1 before any OCR batch.**
 
-## 4. Los `.json` (13 ficheros, 266 celdas de OCR)
+## 4. The `.json` (13 files, 266 cells of OCR)
 
-| fichero | celdas | qué mide |
+| file | cells | what it measures |
 |---|---:|---|
-| `candidatas_d5.json` | 13 | parámetros, píxeles, `sha256` de `.jpg` y `.pdf` de cada variante generada |
-| `manifiesto_d5.json` | 12 | ppp nativos leídos del PDF, `sha256`, bytes |
-| `tess_cribado.json` | 28 | primer cribado de las 12 candidatas + `d4` y `d4c` de referencia |
-| `tess_ablacion.json` | 14 | las cinco patologías de escáner, una apagada cada vez (§3.1) |
-| `tess_barrido_ilum.json` | 14 | los 7 puntos del barrido de iluminación — el interruptor (§3.2) |
-| `tess_barrido_polvo.json` | 12 | los 6 puntos del barrido de polvo — la escalera buena (§3.3) |
-| `tess_escalera.json` | 16 | la escalera intermedia descartada, con sus tres controles de reproducción |
-| `tess_v1_canonica.json` | **90** | la validación: 15 docs × 3 `--psm` × 2 idiomas (§6.1, §6.2) |
-| `tess_v2_gs.json` | 26 | los 12 del corpus + `d4` rasterizados con Ghostscript |
-| `tess_v3_ppp.json` | **64** | el barrido de ppp sobre B15 — la medida del suelo (§2.2) |
-| `tess_control_onda.json` | 2 | el control de curvatura `onda = 0` |
-| `sonda_densidad.json` | 16 | el A/B del `pHYs`: mismo PNG con y sin densidad declarada (§4) |
-| `sonda_degradacion.json` | 9 | sombra, curvatura y transparencia medidas en el píxel (§5) |
+| `candidatas_d5.json` | 13 | parameters, pixels, `sha256` of `.jpg` and `.pdf` of each generated variant |
+| `manifiesto_d5.json` | 12 | native dpi reads from PDF, `sha256`, bytes |
+| `tess_cribado.json` | 28 | first screening of the 12 candidates + `d4` and `d4c` reference |
+| `tess_ablacion.json` | 14 | the five pathologies of scanner, one shut down every time (§3.1) |
+| `tess_barrido_ilum.json` | 14 | the 7 lighting sweep points — the switch (§3.2) |
+| `tess_barrido_polvo.json` | 12 | the 6 dust sweep points — the good staircase (§3.3) |
+| `tess_escalera.json` | 16 | the discarded middle staircase, with its three reproduction controls |
+| `tess_v1_canonica.json` | **90** | validation: 15 docs × 3 `--psm` × 2 languages (§6.1, §6.2) |
+| `tess_v2_gs.json` | 26 | the 12 of the corpus + `d4` rasterized with Ghostscript |
+| `tess_v3_ppp.json` | **64** | dpi sweep over B15 — the measurement of the floor (§2.2) |
+| `tess_control_onda.json` | 2 | the curvature control `onda = 0` |
+| `sonda_densidad.json` | 16 | A/B of `pHYs`: PNG itself with and without declared density (§4) |
+| `sonda_degradacion.json` | 9 | shadow, curvature and transparency measurements on the pixel (§5) |
 
-`texto/` guarda las **220** salidas literales de Tesseract, con el nombre
+`texto/` keep them **220** verbatim outputs of Tesseract, with the name
 `<doc>__<raster>__ppp<N>__psm<M>__<lang>.txt`.
 
-## 5. Advertencias para quien reutilice esto
+## 5. Warnings for those who reuse this
 
-1. **Use `ocr_eval_d4.py` con `rid="d4"`.** `bench/scripts/ocr_eval.py` es ciego a las
-   tildes y sobre estos 610 caracteres (35 acentuados) mide de menos.
-2. **Declare con qué rasterizó Y si el raster llevaba la densidad escrita.** No es lo
-   mismo: sobre `escaneado_d4` con `psm 3` son **33,22 puntos** de diferencia con los
-   **mismos píxeles** (`bench/corpus-d5.md` §4).
-3. **Declare el `--psm`.** Sobre `patologico_d5` mueve 24,16 puntos y sobre
+1. **Use `ocr_eval_d4.py` with `rid="d4"`.** `bench/scripts/ocr_eval.py` he's blind to the tilds and about these 610 characters (35 accentuated) measures less.
+2. **Declare what rastered and if the raster bore the written density.** It's not the same thing: about `escaneado_d4` with `psm 3` are **33,22 points** difference with the
+   **pixels themselves** (`bench/corpus-d5.md` §4).
+3. **Declare the `--psm`.** On `patologico_d5` move 24,16 points and over
    `realista_d5e` 38,76.
-4. **El PNG maestro y el PDF NO son reproducibles bit a bit; el JPEG intermedio SÍ.**
-   Verificado con cinco ficheros regenerados en tandas distintas.
-5. **`bench/salidas-referencia/referencia.json` no se ha abierto**, y
-   `bench/scripts/mcp_probe_bin.py` ni `bench/salidas-mcp/mcp_probe.py` tampoco.
+4. **The PNG Master and PDF are NOT reproduced bit by bit; the JPEG intermediate YES.** Verified with five files regenerated in different tandas.
+5. **`bench/salidas-referencia/referencia.json` it's not open**, and
+   `bench/scripts/mcp_probe_bin.py` nor `bench/salidas-mcp/mcp_probe.py` neither either.

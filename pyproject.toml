@@ -5,16 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "filex"
 version = "0.2.0"
-description = "Conversor universal de ficheros con verificación obligatoria de la salida"
+description = "Local file conversion with automatic verification at every step"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 
-# SIN DEPENDENCIAS, y es una decisión, no una casualidad: el contrato de
-# verificación lee cabeceras en proceso con la biblioteca estándar, y eso es lo
-# que lo hace 145× más barato que lanzar `ffprobe`. Añadir una dependencia aquí
-# obliga a justificar por qué no se puede hacer en proceso.
+# The core checks headers in process using the Python standard library.
+# The original benchmark measured a 145-fold cost advantage over invoking
+# ffprobe. Explain the need for any new runtime dependency in the pull request.
 dependencies = []
 
 [project.scripts]

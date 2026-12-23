@@ -1,43 +1,45 @@
-# Tanda B — tasa real de audio y C25
+# Batch B · Measured audio bitrate and C25
 
-**Entorno MEDIDO:** Git Bash de Windows, `D:\\utils\\ffmpeg\\bin\\ffmpeg.EXE`, build N-121159-g0bd5a7d371-20250921. CPU solamente; GPU no usada. Procesos finitos (`-t 8` o `-t 2`) y tope del arnés 20 s. Directorio temporal listado antes/después. Tanda **SUCIA**: no hubo medianas n>=9 ni testigos, así que los ms sólo son trazabilidad.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/aristas-y-tasa-audio.md)
 
-## N28 — `-b:a` pedido no es una cota superior
+**Environment:** Git Bash of Windows, `D:\\utils\\ffmpeg\\bin\\ffmpeg.EXE`, build N-121159-g0bd5a7d371-20250921. CPU only; unused GPU. Finite processes (`-t 8` or `-t 2`) and top of the harness 20 s. Temporary directory listed before/after. Tanda **DIRTY**: there were no medians>=9 neither witnesses, so the ms are only traceability.
 
-**MEDIDO.** Barrido de 45 celdas: AAC, libopus y libmp3lame; tasas 8/32/96/128/192 kb/s; WAV mono, FLAC y MKV de dos pistas. Buenas (`rc=0`, bytes>0): 40/45; los cinco fallos son MP3 con dos pistas.
+## N28 — `-b:a` order is not a top quote
 
-| Códec | Celdas | Desvío por pista mínimo…máximo | Signo |
+**MEASURED.** Barrido de 45 cells: AAC, libopus and libmp3lame; rates 8/32/96/128/192 kb/s; WAV mono, FLAC and MKV of two tracks (`rc=0`, bytes>0): 40/45; the five faults are MP3 with two tracks.
+
+| Codecid | Cells | Detour on the floor... max | Signore |
 |---|---:|---:|---|
-| AAC | 15 | −54,79 % … **+112,62 %** | mixto |
-| libopus | 15 | −21,31 % … **+50,48 %** | mixto |
-| libmp3lame | 10 | +0,57 % … **+302,29 %** | positivo |
+| AAC | 15 | −54,79 % … **+112,62 %** | mixed |
+| libopus | 15 | −21,31 % … **+50,48 %** | mixed |
+| libmp3lame | 10 | +0,57 % … **+302,29 %** | positive |
 
-AAC pedido 8 kb/s en dos pistas entrega 15,6 y 17,0 kb/s; Opus pedido 32 entrega hasta 48,2; MP3 pedido 8 se fija en 32,2. **REFUTADO:** `contenedor − n_audio × bitrate_audio_bps` puede sobreestimar vídeo.
+AAC order 8 kb/s on two tracks delivery 15,6 and 17,0 kb/s; Opus order 32 delivery up to 48,2; MP3 order 8 fixed 32,2. **REFUTED:** `contenedor − n_audio × bitrate_audio_bps` can overestimate video.
 
-**Conclusión MEDIDA:** la resta N28 no aguanta como demostración general y `BITRATE_VIDEO_TOL=0,60` no lo absorbe. Opus a 96 kb/s supera hasta +25,74 % por pista: sobre vídeo 200 kb/s añade 12,36 puntos; sumado al máximo legítimo de vídeo conocido (+56,30 %) rebasa 60 %. **PENDIENTE:** publicar/medir bitrate obtenido por pista, o conservar `informativo` con audio. No cambié V10 sin decidir esa política.
+**Conclusion MEASURED:** the rest N28 do not hold as a general demonstration `BITRATE_VIDEO_TOL=0,60` he doesn't absorb it 96 kb/s exceeds +25,74 % by track: on video 200 kb/s adds 12,36 points; added to the legitimate maximum of known video (+56,30 %) rebasa 60 %. **PENDING:** publish/measure bitrate obtained by track, or retain `informativo` I didn't change V10 without deciding on that policy.
 
 ## C25
 
-| Salida | Resultado | rc | Bytes | Estado |
+| Output | Result | rc | Bytes | Status |
 |---|---|---:|---:|---|
-| `gxf` | escribe | 0 | 206 416 | **CERRADO** |
-| `mlp` | experimental; `-strict -2` escribe | 0 | 62 410 | **CERRADO** |
-| `thd` | experimental; `-strict -2` escribe | 0 | 62 410 | **CERRADO** |
-| `amv` | dos intentos, incluido perfil 160×120/15 fps/mono 22 050 | −22 EINVAL | 0 | **PENDIENTE** |
+| `gxf` | write | 0 | 206 416 | **CLOSED** |
+| `mlp` | pilot; `-strict -2` write | 0 | 62 410 | **CLOSED** |
+| `thd` | pilot; `-strict -2` write | 0 | 62 410 | **CLOSED** |
+| `amv` | two attempts, including profile 160×120/15 fps/mono 22 050 | −22 EINVAL | 0 | **PENDING** |
 
-MLP/THD refutan «ningún motor lo escribe»: el rc `-733130664 (Experimental feature)` pedía `-strict -2`. AMV llega a `block_size 1470` y EINVAL tras el perfil; dos intentos agotados.
+MLP/THD refutes “no engine writes it”: the rc `-733130664 (Experimental feature)` I asked `-strict -2`. AMV arrives `block_size 1470` and EINVAL behind the profile; two exhausted attempts.
 
-**Crudos MEDIDO.** RGB de tercero: 64×48, 8 bits, 3 B/píxel (9 216 B). `-depth 8` da rc=0 y RMSE normalizado 0,00110054; `-depth 16` da `unexpected end-of-file`, rc=1, 0 B. Se deriva profundidad de bytes/píxel y se elige por RMSE, no rc.
+**Crude.** RGB of third: 64×48, 8 bits, 3 B/pixel (9 216 B). `-depth 8` da rc=0 and standardized MRI 0,00110054; `-depth 16` gives `unexpected end-of-file`, rc=1, 0 B. Deriving bytes/pixel depth and chosen by MRI, no rc.
 
-**Bayer MEDIDO/PENDIENTE.** `bayer` y `bayera` escriben/leen rc=0 (3 072 B crudo; 1 049 B PNG), pero no hay referencia CFA independiente: no se declara fidelidad.
+**Bayer MEDIDO/PENDENT.** `bayer` and `bayera` write/leen rc=0 (3 072 B raw; 1 049 B PNG), but there is no independent CFA reference: no fidelity.
 
-**`received no packets` MEDIDO.** El `resid_p2b.json` vigente tiene **15**, no 11: 14 rc −22 y 1 rc −40. Ya llevan reglas P2 M/R/C/F-out (una M/C/F-out); no son una causa única. Semillas P2 podadas: reejecución **PENDIENTE**, no se declaran muertas de nuevo.
+**`received no packets` MEASURED.** The `resid_p2b.json` current **15**, no 11: 14 rc −22 and 1 rc −40. They're rules P2 M/R/C/F-out (an M/C/F/out); they are not a single cause. Seeds P2 rotten: refurbishment **PENDING**, they do not declare themselves dead again.
 
-## Salidas
+## Outputs
 
-| Fichero | Tamaño | SHA-256 | Orden |
+| File | Size | SHA-256 | Command |
 |---|---:|---|---|
-| `bench/salidas-aristas-tasa/medir.py` | 7 494 B | `ffcbc750b39ff5ae05189db0375b59cdcacc225830fbc6d5ce188046ebdf9ba5` | `python bench/salidas-aristas-tasa/medir.py` desde Git Bash |
-| `bench/salidas-aristas-tasa/resultado.json` | 62 355 B | `cd3bf4acb01598901d7544ab5c7310b762a0e447176f6bfc1c8b41654d2c65f6` | salida de la orden anterior |
+| `bench/salidas-aristas-tasa/medir.py` | 7 494 B | `ffcbc750b39ff5ae05189db0375b59cdcacc225830fbc6d5ce188046ebdf9ba5` | `python bench/salidas-aristas-tasa/medir.py` from Git Bash |
+| `bench/salidas-aristas-tasa/resultado.json` | 62 355 B | `cd3bf4acb01598901d7544ab5c7310b762a0e447176f6bfc1c8b41654d2c65f6` | output of the previous command |
 
-No se versionaron binarios. Cada celda registra orden, rc, bytes, stderr y segundo intento si falla.
+No binary version. Each cell registers order, rc, bytes, stderr and second attempt if it fails.

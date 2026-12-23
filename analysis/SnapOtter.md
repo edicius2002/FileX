@@ -1,65 +1,67 @@
 # SnapOtter — `snapotter-hq/SnapOtter`
 
-2.2k ⭐ · **AGPL-3.0 + open-core comercial** · TypeScript monorepo + sidecar Python · ~198k líneas TS en 563 ficheros · 100+ commits/30d · creado 2026-03-29
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/SnapOtter.md)
 
-**Veredicto: es el competidor real y la mejor referencia arquitectónica, pero NO es viable como base. Copiar el patrón, no el repositorio.**
+2.2k ⭐ · **AGPL-3.0 + open-core commercial** · TypeScript monorepo + sidecar Python · ~198k TS lines 563 files · 100+ commits/30d · created 2026-03-29
 
-## 1. Qué resuelve
-"200+ herramientas en 5 modalidades" (imagen, vídeo, audio, PDF, documentos): convierte, comprime, OCR, transcribe, quita metadatos, y ejecuta IA local. UI web + REST API + pipelines, todo en Docker. Se posiciona explícitamente contra CloudConvert, Smallpdf, TinyPNG y Otter.ai.
+**Verdict: is the actual competitor and the best architectural reference, but it is NOT viable as a basis. Copy the pattern, not the repository.**
 
-Cubre **11 de tus 12 categorías**. Lo que no tiene: **CLI, watcher y MCP**. Los 5 resultados de "mcp" en el repo son falsos positivos (`docs.ts`, `.dockerignore`, configs de Stryker). **No existe servidor MCP.**
+## 1. What does it solve
+"200+ tools in 5 modes" (image, video, audio, PDF, documents): converts, compresses, OCR, transcribes, removes metadata, and executes local IA. IU web + REST API + pipelines, all in Docker. It is explicitly positioned against CloudConvert, Smallpdf, TinyPNG and Otter.ai.
 
-## 2. Arquitectura — la parte valiosa
+Covers **11 of yours 12 category**. What he doesn't have: **CLI, watcher and MCP**. The 5 results of "mcp" in the repo are false positives (`docs.ts`, `.dockerignore`, stryker configs). **No MCP server.**
+
+## 2. Architecture — the valuable part
 Monorepo: `apps/{api,web,docs,landing,demo}` + `packages/{ai,doc-engine,image-engine,media-engine,enterprise,shared}`.
 
-**Ya implementa el híbrido núcleo-TS + sidecar-Python que se planteaba para FileX**:
-- `packages/ai/src/bridge.ts` (~900 líneas) define la clase **`PythonDispatcher`** (`bridge.ts:280`), que mantiene vivo un proceso `dispatcher.py`. El `spawn(pythonBin, [scriptPath, ...args])` con fallback a `python3` vive en `runPerRequest` (`bridge.ts:648`) y es la **ruta de respaldo**, no la principal: el código lo dice literalmente en `bridge.ts:896-919` — *"Try persistent dispatcher first"* y, si el dispatcher muere, *"Fall back to per-request spawning"*.
-- `packages/ai/python/` contiene los scripts reales (`dispatcher.py`, `transcribe.py`, `colorize.py`, `doc_*.py`…).
-- `packages/ai/src/ocr-runtime-dispatcher.ts` (~1000 líneas) mantiene otro proceso persistente (`OcrRuntimeManager`) para el runtime de OCR.
+**It already implements the core-TS + sidecar-Python hybrid that was proposed for FileX**:
+- `packages/ai/src/bridge.ts` (~900 lines) define class **`PythonDispatcher`** (`bridge.ts:280`), that keeps alive a process `dispatcher.py`. The `spawn(pythonBin, [scriptPath, ...args])` with fallback to `python3` lives in `runPerRequest` (`bridge.ts:648`) and it's the **backup route**, not the main one: the code literally says it `bridge.ts:896-919` — *"Try persistent dispatcher first"* and, if the dispatcher dies, *"Fall back to per-request spawning"*.
+- `packages/ai/python/` contains the actual scripts (`dispatcher.py`, `transcribe.py`, `colorize.py`, `doc_*.py`…).
+- `packages/ai/src/ocr-runtime-dispatcher.ts` (~1000 lines) maintains another persistent process (`OcrRuntimeManager`) for the runtime of OCR.
 
-> **Corrección.** Una versión anterior de este análisis afirmaba que `bridge.ts` arrancaba un proceso por invocación frente a un dispatcher de OCR persistente. **Es falso**: ambas rutas son persistentes. La asimetría real es otra —venv mutable compartido frente a runtime inmutable y firmado— y es lo que justifica la existencia de `venv-lock.ts`.
+> **Correction.** A previous version of this analysis claimed that `bridge.ts` started a process by invocation compared with a persistent OCR dispatcher. **It's fake**: both routes are persistent. Real asymmetry is another — Mutable Venv versus unchanging and signed runtime — and that’s what justifies the existence of `venv-lock.ts`.
 
-Un comentario en `apps/api/src/lib/env.ts:70` explica por qué el sidecar está aislado: *"torch/CUDA reserve huge virtual space"*. Es exactamente el problema que obliga a separar el proceso de IA del núcleo.
+A comment on `apps/api/src/lib/env.ts:70` explains why the sidecar is isolated: *"torch/CUDA reserve huge virtual space"*. It is exactly the problem that forces the AI process to be separated from the core.
 
-**Esto es la validación independiente más fuerte de la arquitectura propuesta para FileX**: un equipo con 100 commits/mes llegó a la misma conclusión.
+**This is the strongest independent validation of the architecture proposed for FileX**: a machine with 100 commits/months came to the same conclusion.
 
-### Pero no gestionan la VRAM en absoluto
-No hay una sola consulta proactiva de memoria de GPU en todo el repositorio. Las cinco coincidencias de "memory" relacionadas con CUDA son **regex de detección de errores** (`/out of memory|cudaerrormemoryallocation|bad_alloc/i` en `bridge.ts:99` y `background-removal.ts:33`) más un fichero de test: SnapOtter *reacciona* a un OOM, nunca *pregunta* cuánta memoria queda. `nvidia-smi` se usa solo para obtener el nombre de la tarjeta (`packages/ai/python/gpu.py:18`).
+### But they don't manage the VRAM at all
+There is no single proactive GPU memory query in the entire repository. The five "memory" matches related to CUDA are **bug detection regimenex** (`/out of memory|cudaerrormemoryallocation|bad_alloc/i` in `bridge.ts:99` and `background-removal.ts:33`) plus a test file: SnapOtter *reaction* to an OOM, never *question* how much memory remains. `nvidia-smi` is used only to get the name of the card (`packages/ai/python/gpu.py:18`).
 
-Peor aún para el caso de FileX: `dispatcher.py:290` ejecuta cada petición con `exec(code, module_globals)` sobre un espacio de nombres **nuevo**, así que solo sobrevive la caché de imports de Python — **los pesos de los modelos se recargan en cada llamada**. El runtime de OCR sí los cachea, pero sin política de desalojo.
+Worse still for FileX case: `dispatcher.py:290` executes each request with `exec(code, module_globals)` about a space of names **new**, so I just survive Python's import cache — **the weights of the models are recharged in each call**. The runtime of OCR does the cachea, but no eviction policy.
 
-Sus gates de memoria son de RAM del cgroup y **se desactivan en anfitriones con GPU** (`hq-memory-gate.ts:32`).
+Its memory gates are of RAM of the cgroup and **deactivated in hosts with GPU** (`hq-memory-gate.ts:32`).
 
-**Consecuencia directa para FileX:** ninguna de esas dos políticas sobrevive a una 3060 de 12 GB compartida con el escritorio, donde el presupuesto real ronda los 9 GB. FileX necesita lo que SnapOtter no tiene: un **registro LRU de modelos acotado por bytes de VRAM y con TTL de inactividad**.
+**Direct consequence for FileX:** none of these two policies survives one 3060 of 12 GB shared with the desk, where the real budget rounds 9 GB. FileX needs what SnapOtter doesn't have: a **LRU registration of models bytes of VRAM and with inactivity TTL**.
 
-## 3. GPU — dónde acelera y dónde renuncia
-CUDA vía compose específico. Acelera: **eliminación de fondo, upscaling y transcripción**.
+## 3. GPU — where it accelerates and where it resigns
+CUDA via specific compose. Accelerate: **background removal, upscaling and transcription**.
 
-**El OCR está bloqueado en CPU por diseño**, no por omisión. En `ocr-runtime-dispatcher.ts:1028-1040`, `validateReadinessResult()` **lanza excepción** si el runtime reporta otra cosa:
+**The OCR is blocked on CPU by design**, not by omission `ocr-runtime-dispatcher.ts:1028-1040`, `validateReadinessResult()` **raises an exception** if the runtime reports anything else:
 ```js
 result.device !== "cpu" ||          // ← rechaza cualquier resultado en GPU
   ...
 throw new Error("Accurate OCR runtime returned a malformed readiness result");
 ```
-El README lo confirma: *"OCR deliberately uses the same portable CPU runtime on CPU-only and NVIDIA hosts"*. Priorizan reproducibilidad sobre velocidad.
+README confirms it: *"OCR deliberately uses the same portable CPU runtime on CPU-only and NVIDIA hosts"*. Prioritizes reproducibility to speed.
 
-Transcripción (`packages/ai/python/transcribe.py`): faster-whisper/CTranslate2, `cuda+float16` si hay GPU, `cpu+int8` si no — pero el modelo empaquetado es **`faster-whisper-small`**, no `large-v3`. Techo de calidad autoimpuesto por tamaño de imagen Docker.
+Transcription (`packages/ai/python/transcribe.py`): faster-whisper/CTranslate2, `cuda+float16` if there is GPU, `cpu+int8` if not — but the packaged model is **`faster-whisper-small`**, no `large-v3`. Self-imposed quality fabric by Docker Image Size.
 
-**Hueco para FileX (doble):** OCR en GPU (Surya/PaddleOCR sobre la 3060) y transcripción con `large-v3` en fp16 — los 12 GB dan de sobra para ambos. Es la ventaja más defendible que se ha encontrado.
+**Oil for FileX (double)):** GPU OCR (Southya/PaddleOCR on the 3060) and transcription with `large-v3` in fp16 — the 12 GB gives plenty for both of us. It is the most defending advantage that has been found.
 
-## 4. Licencia — el motivo real del descarte
-Open-core con **doble licencia**:
-- Todo AGPL-3.0 **excepto** `packages/enterprise/` (licencia comercial propietaria).
-- **CLA obligatorio**: el contribuidor concede a SnapOtter derecho irrevocable a redistribuir su código *"under any license, including the commercial license we sell"*.
+## 4. License — the actual reason for downloading
+Open-core with **double license**:
+- All AGPL-3.0 **except** `packages/enterprise/` (owner &apos; s business license).
+- **Compulsory**: the contributor grants SnapOtter irrevocable right to redistribute his code *"under any license, including the commercial license we sell"*.
 
-Consecuencias prácticas: partir de su código obliga a AGPL, incluso ofreciendo FileX solo por red. Contribuir aguas arriba significa alimentar gratis el activo comercial de una empresa. Y mantener un fork divergente frente a 100 commits/mes es insostenible en solitario.
+Practical consequences: starting from its code forces AGPL, even offering FileX only by network. Contributing upstream means feeding free the commercial assets of a company. And keeping a divergent fork compared with a company 100 commits/month is unsustainable in solitary.
 
-## 5. Salud
-El repo más activo del conjunto (100+ commits/30d), CI, OpenSSF Best Practices, Trivy, Stryker (mutation testing), release automatizada, Discord, sponsors. Es un producto de empresa, no un proyecto de fin de semana. **Va a seguir creciendo — competir de frente en su terreno (UI web self-hosted) es perder.**
+## 5. Health
+The most active repo of the whole (100+ commits/30d), CI, OpenSSF Best Practices, Trivy, Stryker (mutation testing), automated release, Discord, sponsors. It is a company product, not a weekend project. **It will continue to grow — competing front in your field (UI web self-hosted) is losing.**
 
-## 6. Qué extraer para FileX
-1. **El patrón de sidecar persistente** (`bridge.ts` + `ocr-runtime-dispatcher.ts`): un proceso Python vivo con los modelos cargados, no un arranque por invocación. Resuelve el arranque en frío, que es *la* métrica crítica para un MCP.
-2. **La separación por modalidad** en paquetes (`doc-engine`/`image-engine`/`media-engine`).
-3. **El aislamiento del proceso IA** por el consumo de memoria virtual de torch/CUDA.
-4. **Sus dos renuncias como oportunidad**: OCR en CPU y whisper-small.
-5. **Su hueco de producto**: es UI-first. FileX debe ser **agent-first** (MCP + CLI + watcher). No compiten por el mismo usuario.
+## 6. What to extract for FileX
+1. **The Persistent Steel Pattern** (`bridge.ts` + `ocr-runtime-dispatcher.ts`): a live Python process with the loaded models, not an invocation start. Solve the cold start, which is *the* critical metric for a MCP.
+2. **Separation by modality** in packages (`doc-engine`/`image-engine`/`media-engine`).
+3. **The isolation of the IA process** for virtual memory of torch/CUDA.
+4. **Your two resignations as an opportunity**: OCR on CPU and whisper-small.
+5. **Your product gap**: is UI-first. FileX must be **agent-first** (MCP + CLI + watcher). Do not compete for the same user.

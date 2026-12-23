@@ -1,23 +1,25 @@
-# Referencias MCP menores — `mcp-refs/`
+# References MCP minor — `mcp-refs/`
+
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/kordoc-y-mcps-menores.md)
 
 ## kordoc — `chrisryugj/kordoc`
-1.7k estrellas · MIT · TypeScript · 65.5k líneas
+1.7k stars · MIT · TypeScript · 65.5k lines
 
-**La referencia estructural más cercana a FileX.** CLI (`src/cli.ts`, 1205 líneas) y servidor MCP (`src/mcp.ts`, 1177 líneas) en la misma base de código, ambos importando el mismo núcleo desde `./index.js`. Convierte documentos coreanos (HWP, HWPX, PDF, Office) a Markdown.
+**The closest structural reference to FileX.** CLI (`src/cli.ts`, 1205 lines) and MCP server (`src/mcp.ts`, 1177 lines) in the same code base, both importing the same core from `./index.js`. Convert Korean documents (HWP, HWPX, PDF, Office) to Markdown.
 
-Su desglose permite estimar el coste de la capa MCP para FileX: 87 esquemas zod, saneado de rutas (`realpathSync`, `isAbsolute`) y clasificación de errores (`sanitizeError`, `classifyError`). Ver `00-mcp-patrones.md`.
+Its breakdown allows estimating the cost of the MCP layer for FileX: 87 zod schemes, healed of routes (`realpathSync`, `isAbsolute`) and error classification (`sanitizeError`, `classifyError`). See `00-mcp-patrones.md`.
 
-## Los MCP de conversión existentes: el hueco cuantificado
-| Repo | Estrellas | Líneas | Qué hace |
+## Existing conversion MCP: Quantified Hollow
+| Repo | Stars | Lines | What it does |
 |---|---|---|---|
-| `KorigamiK/markitdown_mcp_server` | 86 | 162 | ⚠️ **No expone herramientas**: solo 2 prompts. `tools/list` → `-32601 Method not found` (verificado ejecutándolo). Un agente no puede invocarlo como conversor |
-| `misbahsy/video-audio-mcp` | 84 | 2494 | FFmpeg vía MCP. Sin GPU. |
-| `kevinwatt/ffmpeg-mcp-lite` | 26 | 1204 | Convertir, comprimir, recortar, subtítulos. Sin GPU. |
-| `BoomLinkAi/image-worker-mcp` | 18 | 3400 | Redimensionar y optimizar con sharp. |
+| `KorigamiK/markitdown_mcp_server` | 86 | 162 | ⚠️ **It does not expose tools**: only 2 prompts. `tools/list` → `-32601 Method not found` (verified by executing it). An agent cannot invoke it as a converter |
+| `misbahsy/video-audio-mcp` | 84 | 2494 | FFmpeg via MCP. No GPU. |
+| `kevinwatt/ffmpeg-mcp-lite` | 26 | 1204 | Convert, compress, crop, subtitles. No GPU. |
+| `BoomLinkAi/image-worker-mcp` | 18 | 3400 | Redimension and optimizing with sharp. |
 
-**Ninguno usa GPU. Ninguno pasa de 3400 líneas.** El techo del sector en conversión *invocable* son **84 estrellas** (`video-audio-mcp`): los 86 de `markitdown_mcp_server` coronan un servidor de prompts, no de herramientas.
+**None of them use GPU 3400 lines.** The roof of the sector in conversion *invocable* are **84 stars** (`video-audio-mcp`): the 86 of `markitdown_mcp_server` crown a prompt server, not tooling.
 
-Compárese con los 174.7k de MarkItDown o los 89.9k de Stirling-PDF: la demanda de conversión es enorme y la oferta vía MCP es testimonial. Es la asimetría central de esta investigación.
+Share with the 174.MarkItDown's 7k or the 89.9k from Stirling-PDF: The demand for conversion is huge and the supply via MCP is testimonial. It is the central asymmetry of this research.
 
 ## `modelcontextprotocol/servers`
-89.7k estrellas · MIT · 56 ficheros con referencias MCP. Implementaciones oficiales de referencia: usar como guía de estilo del protocolo, no de conversión (no hay ningún servidor de conversión de ficheros entre ellas).
+89.7k stars · MIT · 56 files with MCP references. Official application of reference: use as protocol style guide, not conversion (there is no file conversion server between them).

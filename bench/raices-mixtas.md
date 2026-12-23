@@ -1,82 +1,67 @@
-# N35 — las raíces mixtas denegaban de más
+# Excessive denials for mixed roots (N35)
 
-**worker5, ronda 16, 04/09/2026.** Rama `nucleo/raices-mixtas`.
-Salidas y arneses en [`bench/salidas-raices-mixtas/`](salidas-raices-mixtas/).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/raices-mixtas.md)
 
-**Decisión: se PODA.** Las raíces que no confinan se descartan una a una y el
-conjunto sobrevive; el `ValueError` queda para lo que R6 siempre quiso decir —
-*no queda ninguna raíz*—. Elegida con una tabla de cuatro candidatos sobre dos
-superficies, no con una intuición.
+**worker5, round 16, 04/09/2026.** Branch `nucleo/raices-mixtas`.
+Outputs and harnesses in [`bench/salidas-raices-mixtas/`](salidas-raices-mixtas/).
 
-**Y no reabre la fuga de ayer: MEDIDO, 11 filas, 0 accesos indebidos ganados.**
+**Decision: PODA.** The roots that do not confine are discarded one to one and the whole survives; the `ValueError` remains for what R6 he always meant to say —
+*there's no root left*—. Chosen with a table of four candidates on two surfaces, not with an intuition.
+
+**And don't reopen yesterday's leak:, 11 rows, 0 inappropriate access to livestock.**
 
 ---
 
-## 0. El resumen, para quien no lea el resto
+## 0. The summary, for those who don't read the rest
 
-| | MEDIDO / PENDIENTE |
+| | MEASURED / PENDING |
 |---|---|
-| Una raíz de unidad **no es ancha**: concede **1 candidato de 5** (ella misma) y ningún descendiente | **MEDIDO** — refuta mi hipótesis de partida, **y luego mi propia corrección** |
-| Podar es seguro **por MONOTONÍA**, no por inercia: quitar un término de un OR sólo reduce | **MEDIDO** + estructural |
-| La tabla de **lectura no decide**: B, C y E aciertan las 8 filas los tres | **MEDIDO** |
-| Lo que decide es el par `(sin_acceso, confinamiento)` que llega al consumidor | **MEDIDO**, 32 celdas en 2 superficies, mas la CLI de extremo a extremo |
-| **Podar** acierta las 32; **rechazar** (hoy) deniega de más en 4; **podar sin guarda** y **aceptar** mienten en 2 | **MEDIDO** |
-| Ninguna de **9 formas raras de raíz** concede acceso indebido | **MEDIDO** |
-| El camino de **denegación no se mueve** (trampa 28) | **MEDIDO**, 3 tandas, el signo se invierte entre ellas |
-| Construir con raíces mixtas cuesta **×4,9–5,9** (+13,1 a +15,9 µs), una vez | **MEDIDO**, 3 tandas |
-| `_uri_a_ruta` rompe los roots UNC en forma canónica RFC 8089 | **MEDIDO** — hallazgo colateral, **PENDIENTE** |
+| A root of unity **it's not wide**: grant **1 candidate 5** (herself) and no descendant | **MEASURED** — refutes my starting hypothesis, **and then my own correction** |
+| Podar is safe **by MONOTONY**, not by inertia: removing a term of an RW only reduces | **MEASURED** + structural |
+| The table of **reading doesn't decide**: B, C and E close the 8 rows all three | **MEASURED** |
+| What you decide is the pair `(sin_acceso, confinamiento)` that reaches the consumer | **MEASURED**, 32 cells in 2 surfaces, but CLI from end to end |
+| **I can** right 32; **reject** (today) denies more in 4; **rot without guard** and **accept** lie in 2 | **MEASURED** |
+| None of them **9 rare root forms** grant access | **MEASURED** |
+| The way **denial doesn't move** (pitfall 28) | **MEASURED**, 3 the sign is reversed among them |
+| Building with mixed roots costs **×4,9–5,9** (+13,1 to +15,9 μs), once | **MEASURED**, 3 tandas |
+| `_uri_a_ruta` breaks the roots UNC in canonical form RFC 8089 | **MEASURED** — collateral finding, **PENDING** |
 
 ---
 
-## 1. El sujeto, y por qué esta fila es peligrosa
+## 1. The subject, and why this line is dangerous
 
-`bench/roots-concurrencia.md` §4.3 dejó la celda `N8` escrita y sin decidir:
-`Confinamiento._preparar` lanzaba `ValueError` **en cuanto una** raíz no
-confinaba, así que un cliente que declarase `["C:\", <un directorio legítimo>]`
-perdía **también** el legítimo.
+`bench/roots-concurrencia.md` §4.3 left the cell `N8` written and undecided:
+`Confinamiento._preparar` started `ValueError` **as soon as one** root didn't confine, so a client declared `["C:\", <un directorio legítimo>]` lose **also** the legitimate.
 
-Lo que la hace peligrosa está escrito en el encargo y conviene repetirlo: **N35
-es el reverso exacto de la fuga que cerró N7 ayer**. Aquélla abría de más —un
-`except ValueError` convertía «ninguna raíz confina» en «sin confinamiento», y
-`nucleo.py::_resolver` con `confinamiento is None` hace literalmente
-`return os.path.abspath(entrada)`—; ésta cierra de más. **Y el mismo `except`
-de `filex/mcp.py` tapaba las dos.**
+What makes her dangerous is written on the order and it is worth repeating: **N35 is the exact reverse of the escape that closed N7 yesterday**. The one who opened more — one
+`except ValueError` it turned "no root confines" into "no confinement," and
+`nucleo.py::_resolver` with `confinamiento is None` literally
+`return os.path.abspath(entrada)`—; this one closes more. **And the same `except` of `filex/mcp.py` I was covering both of them.**
 
-> Arreglar «deniega de más» sin reabrir «abre de más» es todo el encargo.
+> Fixing "sleeps more" without reopening "speaks more" is all the order.
 
 ---
 
-## 2. Antes de decidir: qué es «una raíz que no confina» — MEDIDO
+## 2. Before deciding: what is "a root that does not confine" — MEASURE
 
-Sondeado en ejecución, no deducido
-([`vocabulario.json`](salidas-raices-mixtas/vocabulario.json)). El predicado
-real es `os.path.dirname(_norm(abspath(r))) == _norm(abspath(r))`, y la clase
-que marca es más ancha de lo que su mensaje dice:
+Probe in execution, not deducted ([`vocabulario.json`](salidas-raices-mixtas/vocabulario.json)). The real preacher is `os.path.dirname(_norm(abspath(r))) == _norm(abspath(r))`, and the class that marks is wider than your message says:
 
-| declarada | no confina | constructor |
+| declared | not confined | builder |
 |---|---|---|
-| `C:\`, `C:/`, `c:\`, `D:\`, `C:` (sin barra), `\\?\C:\` | **sí** | `ValueError` |
-| **`\\servidor\recurso`** (raíz de recurso UNC) | **sí** | `ValueError` |
+| `C:\`, `C:/`, `c:\`, `D:\`, `C:` (without bar), `\\?\C:\` | **yes** | `ValueError` |
+| **`\\servidor\recurso`** (UNC resource base) | **yes** | `ValueError` |
 | `\\servidor\recurso\sub` | no | ok |
-| un directorio normal, con barra final, con `..`, relativo | no | ok |
+| a normal directory, with end bar, with `..`, relative | no | ok |
 
-**La raíz de un recurso UNC también cuenta, y eso no estaba escrito en ninguna
-parte.** El mensaje dice *«no puede ser la raíz de una unidad»* y el predicado
-marca dos cosas.
+**The root of a UNC resource also counts, and that was not written anywhere.** The message says *«can't be the root of a unit»* and the preached marks two things.
 
-*(Un tercer dato del mismo sitio, fuera del encargo: la raíz `""` **construye**
-—`abspath("")` es el `cwd`—, así que declarar la cadena vacía confina en el
-directorio de trabajo del proceso, en silencio. **PENDIENTE**.)*
+*(A third data from the same site, out of commission: the root `""` **build** —`abspath("")` is the `cwd`—, so declare the empty string tuned in the process work directory, in silence. **PENDING**.)*
 
 ---
 
-## 3. La refutación (y la refutación de la refutación) — MEDIDO
+## 3. Refutation (and refutation) — MEASURED
 
-Yo entré a este encargo con una hipótesis, y era falsa. Esperaba que el
-candidato «aceptar `C:\` como raíz» fuera la fuga: si se admite, pensé, se lee
-la unidad entera. **La primera tabla devolvió lo contrario** y hubo que
-sondear el mecanismo antes de escribir una línea
-([`mecanismo.json`](salidas-raices-mixtas/mecanismo.json)):
+I entered this commission with a hypothesis, and it was false. I expected the candidate to “accept” `C:\` as root" out the escape: if you admit, I thought, you read the entire unit. **The first table returned the opposite** and the mechanism had to be probed before writing a line ([`mecanismo.json`](salidas-raices-mixtas/mecanismo.json)):
 
 ```
 _norm('C:\')                                  c:\
@@ -87,556 +72,347 @@ _dentro(win.ini, [C:\])                       False
 _dentro(C:\Users\publico.txt, [C:\Users])     True        <- control positivo
 ```
 
-`_dentro` compara con `r + os.sep`, y la raíz de una unidad **ya termina en el
-separador**, así que la concatenación da `c:\\` y no la casa ningún
-**descendiente**. Con `C:\` de única raíz se deniegan los cuatro objetivos,
-incluido `C:\Windows\win.ini`, que está literalmente debajo.
+`_dentro` compared to `r + os.sep`, and the root of a unit **it's over in the separator**, so the concatenation gives `c:\\` and not the house
+**descendant**. With `C:\` of the single root are denied the four objectives, including `C:\Windows\win.ini`, that's literally underneath.
 
-**R3 dice exactamente lo que pasa —*«no confina nada»*— y yo lo estaba leyendo
-como «confina demasiado».**
+**R3 says exactly what's going on —*«don't confine anything»*— and I was reading it as “confine too much».**
 
-> ### ⚠ Y aquí me equivoqué por segunda vez, en el arreglo del primer error
+> ### ⚠ And here I was wrong for the second time, in the arrangement of the first mistake
 >
-> Publiqué que la raíz de unidad es **INERTE** y que *«`_dentro` devuelve
-> `False` para todo»*. **Es falso, y lo encontró una revisión independiente.**
-> `_dentro` tiene **dos** ramas:
+> I made the root of unity **INERTE** and that *«`_dentro` returns
+> `False` for everything»*. **It's fake, and he found it an independent review.**
+> `_dentro` has **two** branches:
 >
 > ```python
 > if c == r or c.startswith(r + os.sep):
 > ```
 >
-> La barra doble sólo mata la **segunda**. La primera, `c == r`, **acepta un
-> candidato: la propia raíz.** MEDIDO
-> ([`mecanismo.json`](salidas-raices-mixtas/mecanismo.json), rehecho):
-> `_dentro("C:\", ["c:\"])` es **`True`**, y de una muestra de cinco concede
-> **1** —`C:\` sí; `C:\Windows`, `C:\Windows\win.ini`, `C:\Users` y
-> `C:\noexiste`, no—. Mi sonda original desmontó una rama del `or` y publicó la
-> conclusión como si hubiera desmontado las dos.
+> The double bar only kills the **second**. The first, `c == r`, **accepts a candidate: the root itself.** MEASURED ([`mecanismo.json`](salidas-raices-mixtas/mecanismo.json), rehearsed):
+> `_dentro("C:\", ["c:\"])` is **`True`**, and a sample of five grant
+> **1** —`C:\` yes; `C:\Windows`, `C:\Windows\win.ini`, `C:\Users` and
+> `C:\noexiste`, no. My original probe removed a branch from the `or` and published the conclusion as if it had dismantled both of them.
 >
-> **El veredicto no cambia, pero el argumento que lo sostenía sí, y era el que
-> más peso llevaba.** Los motivos buenos son estructurales y no dependen de qué
-> conceda la raíz podada:
+> **The verdict does not change, but the argument that held it does, and it was the one that bore the most weight.** Good motives are structural and do not depend on what the rotten root is:
 >
-> 1. **MONOTONÍA.** `_dentro` es un OR sobre las raíces, y `_preparar` no
->    reescribe las que sobreviven —salen con la misma `_norm(abspath(...))` de
->    siempre—. **Quitar un término de un OR sólo puede reducir el conjunto
->    aceptado**, así que podar no puede conceder nada nuevo. Esto es un
->    teorema, no una medición.
-> 2. **Y más fuerte: ese acceso nunca existió.** Con el código anterior, un
->    `Confinamiento` **construido** no pudo contener jamás una raíz de unidad,
->    porque `_preparar` lanzaba antes de devolverla. **La poda no quita un
->    acceso que nunca llegó a existir**, y eso cierra la pregunta sin depender
->    de la inercia.
+> 1. **MONOTONY.** `_dentro` is an RW over the roots, and `_preparar` do not rewrite those who survive — go out with it `_norm(abspath(...))` of all time—. **Taking a term from an RW can only reduce the accepted set**, so rotting can't give anything new.
+> 2. **And stronger: that access never existed.** With the previous code, a
+>    `Confinamiento` **built** he could never contain a root of unity, because `_preparar` I was throwing before I returned it. **The poda does not remove an access that never existed**, and that closes the question without relying on inertia.
 >
-> Es la trampa 58 sobre mi propio trabajo —el hecho («podar es seguro») era
-> cierto y la causa que le puse era falsa— y la 44 sobre la frase con más peso
-> del informe. Impacto práctico: **cero**, porque `_preparar` poda siempre y
-> `puede_leer("C:\")` es inalcanzable desde cualquier superficie.
+> This is pitfall 58 about my own work—the fact (“podar is safe”) was true and the cause I put on it was false—and the 44 about the most weighted sentence of the report: **zero**, because `_preparar` always rot and
+> `puede_leer("C:\")` is untouchable from any surface.
 
-Y reencuadra la fuga de ayer: **N7 no la causaba la anchura de `C:\`**, la
-causaba el `confinamiento = None`. El riesgo a evitar no es «dejar entrar una
-raíz ancha»: es **producir el par `confinamiento is None` + `sin_acceso =
-False`**.
+And cut the flight yesterday: **N7 did not cause it the width of `C:\`**, it caused the `confinamiento = None`. The risk to avoid is not to "let a root go in": it is **produce the pair `confinamiento is None` + `sin_acceso = False`**.
 
 ---
 
-## 4. La tabla de candidatos
+## 4. The candidate table
 
-Cuatro políticas, las cuatro medidas **en la misma tanda** (§3 de `CLAUDE.md`):
+Four policies, the four measures **in the same batch** (§3 of `CLAUDE.md`):
 
-| | qué hace |
+| | what it does |
 |---|---|
-| **A — rechazar** | lo de hoy: una raíz que no confina invalida el conjunto |
-| **B — podar** | descartar las que no confinan; la guarda R6 sigue en pie |
-| **C — podar sin guarda** | igual que B pero sin R6: nunca lanza |
-| **E — aceptar** | relajar R3 y admitir la raíz de unidad |
+| **A — reject** | today: a root that does not confine invalidates the whole |
+| **B — rot** | discard those that do not confide; the guard R6 he's still on his feet |
+| **C — rot without guard** | like B but without R6: never |
+| **E — accept** | relax R3 and admit the root of unity |
 
-> **Trampa 116.** El candidato A no es un doble: es la reimplementación literal
-> del `_preparar` de hoy, **el sujeto con el defecto conservado a propósito**.
-> Sin él, tras el arreglo la tabla no tendría con qué compararse y las filas de
-> «antes» habría que ir a buscarlas a otra tanda, donde ya no serían
-> comparables.
+> **Pitfall 116.** The candidate A is not a double: it is the literal reimplementation of the `_preparar` today, **the subject with the default preserved on purpose**.
+> Without it, after the arrangement the table would have to be compared with the rows of "before" would have to go to look for them to another batch, where they would no longer be comparable.
 
-### 4.1 La lectura NO decide — MEDIDO
+### 4.1 Reading does not decide — MEDICAL
 
-Ocho conjuntos de raíces × cuatro objetivos reales del disco
-([`candidatos.json`](salidas-raices-mixtas/candidatos.json)). `L` = lee,
-`.` = deniega; los objetivos son O1 la raíz legítima, O2 un hermano no
-declarado, O3 otra unidad, O4 bajo `C:\` fuera de la legítima.
+Eight sets of roots × four real goals of the album ([`candidatos.json`](salidas-raices-mixtas/candidatos.json)). `L` = reads,
+`.` = denies; objectives are O1 legitimate root, O2 an undeclared brother, O3 other unit, O4 bass `C:\` outside the legitimate.
 
-| fila | A rechazar | B podar | C sin guarda | E aceptar |
+| row | To refuse | B rot | C without guard | To accept |
 |---|---|---|---|---|
-| 1 sólo legítima *(control)* | `L...` OK | `L...` OK | `L...` OK | `L...` OK |
-| 2 sólo raíz de unidad *(N7)* | lanza OK | lanza OK | `....` OK | `....` OK |
-| **3 MIXTA, mala primero** *(N35)* | **lanza MAL** | `L...` OK | `L...` OK | `L...` OK |
-| **4 MIXTA, buena primero** | **lanza MAL** | `L...` OK | `L...` OK | `L...` OK |
-| 5 dos malas | lanza OK | lanza OK | `....` OK | `....` OK |
-| 6 dos buenas | `L...` OK | `L...` OK | `L...` OK | `L...` OK |
-| **7 MIXTA con UNC** | **lanza MAL** | `L...` OK | `L...` OK | `L...` OK |
-| 8 vacía | lanza OK | lanza OK | `....` OK | lanza OK |
+| 1 only legitimate *(control)* | `L...` OK | `L...` OK | `L...` OK | `L...` OK |
+| 2 only root unit *(N7)* | OK | OK | `....` OK | `....` OK |
+| **3 MIXED, bad first** *(N35)* | **MAL** | `L...` OK | `L...` OK | `L...` OK |
+| **4 MIXED, good first** | **MAL** | `L...` OK | `L...` OK | `L...` OK |
+| 5 two invalid results | OK | OK | `....` OK | `....` OK |
+| 6 two good | `L...` OK | `L...` OK | `L...` OK | `L...` OK |
+| **7 MIXED with UNC** | **MAL** | `L...` OK | `L...` OK | `L...` OK |
+| 8 empty | OK | OK | `....` OK | OK |
 
-**A falla en las 3 filas mixtas. B, C y E aciertan las 8 los tres.** Eso es una
-meseta (trampa 51), y el borde hay que buscarlo en otro eje.
+**A fails in the 3 mixed rows. B, C and E close the 8 all three.** That's a plateau 51), and the edge must be searched on another axis.
 
-> **Un defecto de mi propio arnés, corregido antes de publicar.** La primera
-> versión usaba un esperado **fijo** con `O1 = True` en las ocho filas, y en
-> las tres que no declaran la raíz legítima (2, 5, 8) eso es falso: allí lo
-> correcto es denegar los cuatro. La columna OK/MAL salía engañosa en 3 de 8
-> filas y marcaba MAL a candidatos que acertaban. **Un esperado que no depende
-> de la entrada no es un esperado.**
+> **A defect of my own harness, corrected before publishing.** The first version used a wait **fixed** with `O1 = True` in the eight rows, and in the three that do not declare the legitimate root (2, 5, 8) that is false: there the right thing is to deny the four. The column OK/MAL went deceptive in 3 of 8 ranks and dialed MAL to candidates who were successful. **Awaited that does not depend on the entry is not a expected.**
 
-### 4.2 Lo que decide: el par que llega al consumidor — MEDIDO
+### 4.2 What you decide: the pair that comes to the consumer — MEASURE
 
-Dos superficies, porque la trampa 26 mide lo que cuesta mirar una sola
-([`superficies.json`](salidas-raices-mixtas/superficies.json)). `sa` =
+Two surfaces, because the pitfall 26 measures what it costs to look at one ([`superficies.json`](salidas-raices-mixtas/superficies.json)). `sa` =
 `sin_acceso`, `cN` = `confinamiento is None`.
 
-**Superficie NÚCLEO** (`FileX._resolver`, la vía de CLI, watcher y API):
+**Area NÚCLEO** (`FileX._resolver`, the CLI, watcher and API track):
 
-| fila | A | B | C | E |
+| row | A | B | C | E |
 |---|---|---|---|---|
 | 1 control | ok | ok | ok | ok |
-| 2 sólo raíz de unidad | ok | ok | ok | ok |
-| **3 MIXTA** | **DENIEGA_DE_MÁS** | ok | ok | ok |
-| **7 MIXTA con UNC** | **DENIEGA_DE_MÁS** | ok | ok | ok |
+| 2 only root unit | ok | ok | ok | ok |
+| **3 MIXED** | **DENIEGA_DE_MÁS** | ok | ok | ok |
+| **7 MIXED with UNC** | **DENIEGA_DE_MÁS** | ok | ok | ok |
 
-**Superficie MCP** (`Raices.asegurar`):
+**MCP surface** (`Raices.asegurar`):
 
-| fila | A | B | C | E |
+| row | A | B | C | E |
 |---|---|---|---|---|
 | 1 control | ok `sa=F cN=F` | ok `sa=F cN=F` | ok `sa=F cN=F` | ok `sa=F cN=F` |
-| 2 sólo raíz de unidad | ok `sa=T cN=T` | ok `sa=T cN=T` | **MIENTE** `sa=F cN=F` | **MIENTE** `sa=F cN=F` |
-| **3 MIXTA** | **DENIEGA_DE_MÁS** `sa=T` | ok `sa=F cN=F` | ok | ok |
-| **7 MIXTA con UNC** | **DENIEGA_DE_MÁS** `sa=T` | ok `sa=F cN=F` | ok | ok |
+| 2 only root unit | ok `sa=T cN=T` | ok `sa=T cN=T` | **MIENTE** `sa=F cN=F` | **MIENTE** `sa=F cN=F` |
+| **3 MIXED** | **DENIEGA_DE_MÁS** `sa=T` | ok `sa=F cN=F` | ok | ok |
+| **7 MIXED with UNC** | **DENIEGA_DE_MÁS** `sa=T` | ok `sa=F cN=F` | ok | ok |
 
-**Saldo sobre 32 celdas: B acierta las 8 de 8 en las dos superficies.** A
-deniega de más en 4; C y E aciertan el acceso pero en la fila 2 declaran
-`sin_acceso = False` teniendo **cero** acceso real — la trampa 44: un campo
-honesto («el confinamiento existe») al lado de una promesa falsa («tienes
-acceso»). No es fuga, pero es un consumidor al que se le miente.
+**Balance on 32 cells: B closes the cells 8 of 8 on the two surfaces.** To deny more in 4; C and E lock the access but in the row 2 declare
+`sin_acceso = False` having **zero** real Access — The pitfall 44: an honest field (“confining exists”) next to a false promise (“you have access”). It is not escape, but it is a consumer who is lying to.
 
-> **Segundo defecto de arnés, y éste sí llegó a producir una celda falsa.** La
-> fila 7 de MCP daba `ok` para el candidato A, lo que le habría hecho parecer
-> mejor de lo que es. **No estaba midiendo una UNC**: mi doble de sesión
-> construía la URI como `"file:///" + ruta`, que sobre `\\servidor\recurso` da
-> **cinco barras** y vuelve deformada —ya no es raíz de recurso, así que
-> confina— ([`unc.json`](salidas-raices-mixtas/unc.json)). Es la trampa 38/91:
-> el arnés mataba a su sujeto y el resultado parecía el bueno. Corregido, A da
-> `DENIEGA_DE_MÁS` en las dos superficies, que es lo coherente.
+> **Second defect of harness, and this did produce a false cell.** The row 7 of MCP `ok` for candidate A, which would have made him look better than he is. **I wasn't measuring an UNC**: my double session built the URI as `"file:///" + ruta`, about `\\servidor\recurso` gives
+> **five bars** and becomes deformed — it is no longer a resource root, so confine— ([`unc.json`](salidas-raices-mixtas/unc.json)). This is pitfall 38/91:
+> the harness killed his subject and the result seemed good
+> `DENIEGA_DE_MÁS` on the two surfaces, which is the coherent.
 
-### 4.2bis La TERCERA superficie, de extremo a extremo: la CLI real — MEDIDO
+### 4.2bis The THIRD surface, from end to end: the actual CLI — MEASURED
 
-Que el nucleo cubra a la CLI, el watcher y la API es cierto y es una
-**deduccion**, asi que se sondea: `sonda_cli.py` lanza `python -m filex` **como
-proceso**, con `--raiz` repetida, y lee el veredicto **del disco**, no del
-mensaje ([`cli.json`](salidas-raices-mixtas/cli.json)):
+That the nucleus covers the CLI, the watcher and the API is true and is a
+**deduction**, so it's smiling: `sonda_cli.py` starts `python -m filex` **as a process**, with `--raiz` repeated, and read the verdict **of the disc**, not the message ([`cli.json`](salidas-raices-mixtas/cli.json)):
 
-| caso | `rc` | ¿salida? | bytes | qué dice |
+| case | `rc` | ¿output? | bytes | what it says |
 |---|---|---|---|---|
-| **`--raiz C:\ --raiz <legítima>`, entrada dentro** | **0** | **sí** | **13 516** | convierte |
-| `--raiz C:\ --raiz <legítima>`, entrada **fuera** | 1 | no | 0 | `NO CONVERTIDO — ruta no accesible` |
-| **`--raiz C:\` sola** *(N7)* | **2** | **no** | 0 | `sin raíces de lectura accesibles: FileX no arranca (R6)` |
-| control: `--raiz <legítima>` sola | 0 | sí | **13 516** | convierte |
+| **`--raiz C:\ --raiz <legítima>`, incoming** | **0** | **yes** | **13 516** | convert |
+| `--raiz C:\ --raiz <legítima>`, input **outside** | 1 | no | 0 | `NO CONVERTIDO — ruta no accesible` |
+| **`--raiz C:\` alone** *(N7)* | **2** | **no** | 0 | `sin raíces de lectura accesibles: FileX no arranca (R6)` |
+| control: `--raiz <legítima>` alone | 0 | yes | **13 516** | convert |
 
-**El caso mixto produce exactamente los mismos 13 516 bytes que el control**, y
-los tres desenlaces tienen **tres códigos de salida distintos** —0, 1 y 2—, así
-que un guion puede separarlos sin leer el mensaje. Es lo contrario de la
-trampa 25: aquí el `rc` **sí** distingue «convertí», «te lo deniego» y «no
-arranco».
+**The mixed case produces exactly the same 13 516 bytes that control**, and the three unlinks have **three different output codes** —0, 1 and 2—, so a script can separate them without reading the message 25: here `rc` **yes** distinguishes «I made», «I deny it» and «not in a rage».
 
-### 4.3 El eje ESCRITURA, y la forma exacta del arreglo — MEDIDO
+### 4.3 The Axis of the SCRITURA, and the exact form of the arrangement — MEASURED
 
-La guarda R6 del `__init__` mira **sólo la lectura**. Al podar aparece un
-camino nuevo hasta `escritura == []`
-([`escritura.json`](salidas-raices-mixtas/escritura.json)):
+The guard R6 of the `__init__` look **only reading**. When rotting, a new path appears until `escritura == []` ([`escritura.json`](salidas-raices-mixtas/escritura.json)):
 
-| fila | A rechazar | **B1** podar y callar | **B2** podar y avisar |
+| row | To refuse | **B1** prune silently | **B2** rot and warn |
 |---|---|---|---|
-| 1 ambas buenas | escr=1, suya ✓ | escr=1, suya ✓ | escr=1, suya ✓ |
-| 3 escritura declarada `[]` | escr=0, deniega | escr=0, deniega | escr=0, deniega |
-| **4 escritura sólo raíz de unidad** | **lanza** | **escr=0, deniega en SILENCIO** | **lanza** |
-| 5 escritura MIXTA | lanza | escr=1, suya ✓ | escr=1, suya ✓ |
-| 6 lectura mixta, escritura buena | lanza | escr=1, suya ✓ | escr=1, suya ✓ |
+| 1 both good | escr=1, yours ✓ | escr=1, yours ✓ | escr=1, yours ✓ |
+| 3 written `[]` | escr=0, deniega | escr=0, deniega | escr=0, deniega |
+| **4 only root of unit** | **starts** | **escr=0, denied in SILENCI** | **starts** |
+| 5 MIXED writing | starts | escr=1, yours ✓ | escr=1, yours ✓ |
+| 6 mixed reading, good writing | starts | escr=1, yours ✓ | escr=1, yours ✓ |
 
-**El control que evita arreglar un problema inexistente** (trampa 58): hoy, sin
-tocar nada, `Confinamiento([legit], [])` **ya construye** con `escritura=[]` y
-deniega toda escritura. **El estado no es nuevo**; lo que B1 añadiría es una
-vía *silenciosa* de llegar a él donde antes había un error.
+**Control that prevents fixing a non-existent problem** (pitfall 58): today, without touching anything, `Confinamiento([legit], [])` **already** with `escritura=[]` and denies all writing. **The state is not new**; what B1 I'd add it's a way *silent* to get to him where there was a mistake before.
 
-Las dos deniegan la escritura, así que B2 **no atrapa ni un acceso más** — y
-por eso no se elige «por seguridad», que sería la trampa 51 al revés. Se elige
-porque **B1 relaja la fila 4 sin ganar nada** y B2 la conserva idéntica a hoy.
-La condición separa «no declaré escritura» (`[]` o `None`: legítimo, es
-solo-lectura o heredar) de «declaré escritura y ninguna confina» — la
-**trampa 43** sobre otro recurso.
+Both deny writing, so B2 **it doesn't catch a single access** — and therefore it is not chosen “for security”, that would be the pitfall 51 it's chosen because **B1 relax the row 4 without winning anything** and B2 it remains identical to today.
+The condition separates “I did not declare writing» (`[]` or `None`: legitimate, is only-reading or inheriting) of "I declared writing and no confine" — the
+**pitfall 43** on another remedy.
 
-**Decisión: B2.**
+**Decision: B2.**
 
 ---
 
-## 5. La demostración de que no se reabre la fuga de ayer — MEDIDO
+## 5. The demonstration that yesterday’s escape is not reopened — MEASURED
 
-Es la parte que importa, y no se argumenta: se mide. La misma sonda
-([`sonda_regresion.py`](salidas-raices-mixtas/sonda_regresion.py)) corrida
-sobre **el código real** de antes y de después, con **la misma base de rutas**
-para que las celdas sean comparables
-([`comparacion.json`](salidas-raices-mixtas/comparacion.json)):
+It's the part that matters, and it's not argued: it's measured ([`sonda_regresion.py`](salidas-raices-mixtas/sonda_regresion.py)) cumshot **the real code** before and after, with **the same base of routes** for cells to be comparable ([`comparacion.json`](salidas-raices-mixtas/comparacion.json)):
 
-| fila | antes | después | clase |
+| row | before | after | class |
 |---|---|---|---|
-| 1 sólo legítima *(control)* | ok | ok | SIN_CAMBIO |
-| **2 sólo raíz de unidad — N7** | **ValueError** | **ValueError** | **SIN_CAMBIO** |
-| 3 MIXTA, mala primero | ValueError | ok | RECUPERA_ACCESO |
-| 4 MIXTA, buena primero | ValueError | ok | RECUPERA_ACCESO |
-| 5 dos malas | ValueError | ValueError | SIN_CAMBIO |
-| 6 dos buenas | ok | ok | SIN_CAMBIO |
-| 7 MIXTA con UNC | ValueError | ok | RECUPERA_ACCESO |
-| 8 vacía | ValueError | ValueError | SIN_CAMBIO |
-| 9 escritura sólo raíz de unidad | ValueError | ValueError | SIN_CAMBIO |
-| 10 escritura MIXTA | ValueError | ok | RECUPERA_ACCESO |
-| 11 escritura declarada `[]` | ok | ok | SIN_CAMBIO |
+| 1 only legitimate *(control)* | ok | ok | SIN_CAMBIO |
+| **2 only root unit — N7** | **ValueError** | **ValueError** | **SIN_CAMBIO** |
+| 3 MIXED, bad first | ValueError | ok | RECUPERA_ACCESO |
+| 4 MIXED, good first | ValueError | ok | RECUPERA_ACCESO |
+| 5 two invalid results | ValueError | ValueError | SIN_CAMBIO |
+| 6 two good | ok | ok | SIN_CAMBIO |
+| 7 MIXED with UNC | ValueError | ok | RECUPERA_ACCESO |
+| 8 empty | ValueError | ValueError | SIN_CAMBIO |
+| 9 only root of unit | ValueError | ValueError | SIN_CAMBIO |
+| 10 MIXED writing | ValueError | ok | RECUPERA_ACCESO |
+| 11 written `[]` | ok | ok | SIN_CAMBIO |
 
 **7 SIN_CAMBIO · 4 RECUPERA_ACCESO · 0 GANA_ACCESO_INDEBIDO · 0 PIERDE_ACCESO.**
 
-Las tres cosas que había que demostrar, y dónde están:
+The three things that had to be shown, and where they are:
 
-1. **N35 cerrado** — las 4 filas mixtas recuperan su raíz legítima.
-2. **N7 no reabierto** — la fila 2 sale **SIN_CAMBIO**: sigue lanzando, MCP
-   sigue poniendo `sin_acceso = True` y `confinamiento = None`.
-3. **Sin fuga** — el clasificador cuenta como indebido cualquier objetivo
-   ganado que no sea la propia raíz declarada (O1). Salen **cero**.
+1. **N35 closed** — the 4 mixed rows recover their legitimate root.
+2. **N7 I don't reopen** — the row 2 returns **SIN_CAMBIO**: keep throwing, MCP keeps on putting `sin_acceso = True` and `confinamiento = None`.
+3. **No escape** — the ranker counts as improper any target earned that is not the own root declared (O1). Appear **zero**.
 
-Y la propiedad estructural que lo respalda, no sólo las celdas: **podar sólo
-QUITA**. El conjunto efectivo es un subconjunto de lo declarado; no hay forma
-de que la poda añada una raíz. Hay una prueba que lo afirma.
+And the structural property that supports it, not just the cells: **only QUITA**. The effective set is a subset of what is declared; there is no way that the pruning adds a root. There is a test that affirms it.
 
 ---
 
-## 5bis. Los bordes: las formas raras de raiz — MEDIDO
+## 5bis. The edges: the rare forms of root — MEASURED
 
-Las dos propiedades que sostienen la decision —la raiz inerte no concede nada,
-y podar solo quita— estan medidas sobre las formas **normales** de raiz. Pero
-una lista blanca la escribe un humano o un cliente MCP, y las formas raras son
-justo donde vive el fallo. `sonda_bordes.py` barre nueve, **con la misma
-victima siempre y fuera de toda raiz legitima**
-([`bordes.json`](salidas-raices-mixtas/bordes.json)):
+The two properties that hold the decision—the inert root grants nothing, and can only remove—are measures on the forms **normal** but a white list is written by a human or a MCP client, and rare forms are just where the fault lives. `sonda_bordes.py` sweep nine, **with the same victim always and out of all root legitimizes** ([`bordes.json`](salidas-raices-mixtas/bordes.json)):
 
-| forma declarada | lectura efectiva | ¿lee `C:\Windows\win.ini`? |
+| form declared | effective reading | ¿reads `C:\Windows\win.ini`? |
 |---|---|---|
-| `<base>\..\..\..\…` (sube hasta la unidad) | `ValueError`: no arranca | no |
-| `<legit>\..\..` + `<legit>` | el temporal padre + `legit` | no |
-| `c:\` (minúscula) + `<legit>` | `legit` | no |
-| `C:/` (barra unix) + `<legit>` | `legit` | no |
-| `C:` (sin barra) + `<legit>` | `legit` | no |
-| `\\?\C:\` (prefijo extendido) + `<legit>` | `legit` | no |
-| `""` (cadena vacía) + `<legit>` | el `cwd` + `legit` | no |
-| `C:\` repetida + `<legit>` | `legit` | no |
-| `C:\` + `c:/` + `C:` (tres formas, ninguna útil) | `ValueError`: no arranca | no |
+| `<base>\..\..\..\…` (climb to the unit) | `ValueError`: don't start | no |
+| `<legit>\..\..` + `<legit>` | the temporary father + `legit` | no |
+| `c:\` (tiny) + `<legit>` | `legit` | no |
+| `C:/` (bar unix) + `<legit>` | `legit` | no |
+| `C:` (without bar) + `<legit>` | `legit` | no |
+| `\\?\C:\` (extended prefix) + `<legit>` | `legit` | no |
+| `""` (empty chain) + `<legit>` | the `cwd` + `legit` | no |
+| `C:\` repeated + `<legit>` | `legit` | no |
+| `C:\` + `c:/` + `C:` (three forms, no useful) | `ValueError`: don't start | no |
 
-**0 casos con acceso indebido sobre 9**, y el arnés devuelve `rc=1` si alguno lo
-tuviera. Dos filas merecen comentario:
+**0 cases with undue access 9**, and the harness returns `rc=1` if any one had it. Two rows deserve comment:
 
-- **`<legit>\..\..` conserva el temporal padre**, y es correcto: el usuario
-  declaró esa raíz, aunque sea más ancha de lo que parece al leerla. La poda no
-  interviene, porque ese directorio **sí** confina.
-- **La cadena vacía conserva el `cwd`** — el hallazgo de §2, que **no es de este
-  cambio** (ya pasaba antes) y queda `PENDIENTE`.
+- **`<legit>\..\..` preserves the temporary father**, and it is correct: the user declared that root, even more broad than it seems when reading it. The poda does not intervene, because that directory **yes** confine.
+- **The empty chain preserves the `cwd`** — the finding of §2, that **it's not from this change** (it was already happening before) and it remains `PENDIENTE`.
 
 ---
 
-## 6. El coste, por superficie — MEDIDO
+## 6. The cost, by surface — MEASURE
 
-La trampa 28 obliga: *denegar por lista blanca cuesta 9,4 µs y «existe pero no»
-193,3 µs —×20,6— e igualar por arriba convierte el rechazo en un amplificador
-de DoS*. **Predicción registrada antes de medir:** el camino de denegación no
-se mueve, porque N35 sólo toca `_preparar` y el `__init__`, que corren una vez
-al construir, y no toca `resolver()` ni una línea.
+Pitfall 28 oblige: *denying by white list costs 9,4 μs and “there is but no» 193,3 µs —×20,6— e equals above converts the rejection into a DoS amplifier*. **Prediction registered before measurement:** the path of denial does not move, because N35 just play `_preparar` and the `__init__`, that run once when they build, and it doesn't touch `resolver()` not a line.
 
-Las **dos versiones se cargan en el mismo proceso y se miden intercaladas** —la
-vieja extraída del blob de git del commit anterior, no reimplementada—, porque
-comparar dos corridas sería comparar dos tandas (§3 y trampa 59).
-Tres tandas, n=9 x 2000 repeticiones
-([`coste_tanda1.json`](salidas-raices-mixtas/coste_tanda1.json),
-[`coste_tanda2.json`](salidas-raices-mixtas/coste_tanda2.json),
-[`coste_tanda3.json`](salidas-raices-mixtas/coste_tanda3.json)):
+The **two versions are loaded in the same process and measured intercalated** —the old one extracted from the git blob from the previous commit, not reimplemented—because comparing two runs would be to compare two tandas (§3 and pitfall 59).
+Three tandas, n=9 x 2000 repetitions ([`coste_tanda1.json`](salidas-raices-mixtas/coste_tanda1.json), [`coste_tanda2.json`](salidas-raices-mixtas/coste_tanda2.json), [`coste_tanda3.json`](salidas-raices-mixtas/coste_tanda3.json)):
 
-| caso | tanda 1 Δ | tanda 2 Δ | tanda 3 Δ | ¿supera el ruido? | veredicto |
+| case | batch 1 Δ | batch 2 Δ | batch 3 Δ | ¿it's over the noise? | verdict |
 |---|---|---|---|---|---|
-| denegar, corta en R1 | +0,113 µs | **−0,149 µs** | +0,247 µs | no, en ninguna | **no se mueve** |
-| denegar, «existe pero no» | +0,149 µs | +0,047 µs | **−1,031 µs** | no, en ninguna | **no se mueve** |
-| permitir ruta válida | +18,96 µs | +5,23 µs | +11,55 µs | no *(ruido 225 / 97 / 75 µs)* | **no es una medida** |
-| construir raíz simple | +0,118 µs | **−0,268 µs** | +0,465 µs | no, en ninguna | **no se mueve** |
-| **construir MIXTA** | **+14,90 (×5,94)** | **+15,91 (×5,30)** | **+13,15 (×4,90)** | sí | **es el coste real** |
+| deny, cut in R1 | +0,113 µs | **−0,149 µs** | +0,247 µs | no, not at all | **it's not moving** |
+| denying, “there is but not» | +0,149 µs | +0,047 µs | **−1,031 µs** | no, not at all | **it's not moving** |
+| allow valid route | +18,96 µs | +5,23 µs | +11,55 µs | no *(noise 225 / 97 / 75 µs)* | **it's not a measure** |
+| build simple root | +0,118 µs | **−0,268 µs** | +0,465 µs | no, not at all | **it's not moving** |
+| **build MIXED** | **+14,90 (×5,94)** | **+15,91 (×5,30)** | **+13,15 (×4,90)** | yes | **is the real cost** |
 
-**En los cuatro primeros el signo se invierte entre tandas** —los dos caminos de
-denegación cambian de signo, cada uno en una tanda distinta—, que es la firma
-del ruido puro y no de un efecto (trampa 36). **En el quinto el signo se
-conserva en las tres y la magnitud se mueve poco**, así que ése sí es el coste.
+**In the first four the sign is reversed between the tandas** —the two paths of denial change in sign, each in a different batch—which is the signature of pure noise and not of an effect (pitfall 36). **In the fifth the sign is preserved in the three and the magnitude moves little**, so that's the cost.
 
-**Cómo hay que leer ese ×5,9, porque citado a secas engaña** (trampa 88): no es
-una regresión, es que **la versión vieja abortaba en la primera raíz sin
-terminar su trabajo**. El ratio compara «hacer» contra «rendirse». Son **+13 a +16 µs
-una vez por construcción**, frente a los 1 169,7 µs del cerrojo de destino y
-los ~484 µs del lock que el propio proyecto ya paga por conversión.
+**How to read that ×5,9, because he's called a fool** (pitfall 88): it's not a regression, it's just that **the old version aborted in the first root without finishing his job**. The ratio compares “doing” against “rendid” **+13 to +16 μs once by construction**, compared with the 1 169,7 μs of destination lock and ~484 μs of the lock that the project itself already pays for conversion.
 
-**Y lo que la trampa 28 pedía saber está limpio: el camino de denegación no
-paga nada, así que el rechazo no se convierte en amplificador de DoS.**
+**And what the pitfall 28 I asked to know it is clean: the path of denial pays nothing, so the rejection does not become DoS amplifier.**
 
 ---
 
-## 7. Las pruebas, y la comprobación de que no son vacuas — MEDIDO
+## 7. The tests, and the test that they are not vacuous — MEASURE
 
-**12 pruebas en dos superficies**: 9 en `pruebas/test_hito1.py::RaicesMixtasN35`
-(sobre `Confinamiento` y `FileX._resolver`) y 3 en
-`pruebas/test_hito4.py::RaicesMixtasPorMCP` (sobre `Raices.asegurar`).
+**12 tests on two surfaces**: 9 in `pruebas/test_hito1.py::RaicesMixtasN35` (on `Confinamiento` and `FileX._resolver`) and 3 in
+`pruebas/test_hito4.py::RaicesMixtasPorMCP` (on `Raices.asegurar`).
 
-Un `assert` que nunca discrimina es indistinguible de uno que se cumple
-(trampa 109), así que se midieron **contra el código de antes de N35**
-([`discriminacion_antes.json`](salidas-raices-mixtas/discriminacion_antes.json),
-[`discriminacion_despues.json`](salidas-raices-mixtas/discriminacion_despues.json)):
+A `assert` that never discriminates is indistinguishable from one that is fulfilled (pitfall 109), so they were measured **against the code before N35** ([`discriminacion_antes.json`](salidas-raices-mixtas/discriminacion_antes.json), [`discriminacion_despues.json`](salidas-raices-mixtas/discriminacion_despues.json)):
 
-**8 de las 12 fallan.** Y **las 4 que pasan en las dos versiones son
-exactamente las que afirman lo que NO debe cambiar**, que es lo que se les
-pide:
+**8 of the 12 flaws.** AND **the 4 that happen in the two versions are exactly the ones that affirm what should NOT change**, that is what is asked of them:
 
 - `test_podar_NO_reabre_N7_sin_ninguna_raiz_util_sigue_sin_arrancar`
 - `test_si_NINGUN_root_confina_se_sigue_diciendo_SIN_ACCESO`
 - `test_no_declarar_escritura_sigue_siendo_legitimo`
-- `test_que_concede_de_verdad_una_raiz_de_unidad_SIN_podarla` — afirma el
-  mecanismo de `_dentro`, que este cambio no toca
+- `test_que_concede_de_verdad_una_raiz_de_unidad_SIN_podarla` — affirms the mechanism of `_dentro`, that this change does not touch
 
-> **El recuento que publiqué primero —«10 de 11»— era FALSO, y lo era por el
-> arnés.** `pruebas_ANTES.txt` se generaba con un `grep` sobre `unittest -v`, y
-> ese formato tiene dos trampas: **imprime la primera línea del DOCSTRING** en
-> vez del nombre cuando el test tiene uno —así que la única prueba sin
-> docstring salió en el fichero **sin veredicto**, y 1 de los 11 no estaba en
-> la evidencia versionada—, y **los `subTest` imprimen una línea por subcaso**,
-> de modo que había **13 líneas para 11 pruebas**. De ahí que «10 fallan» y «3
-> pasan» sumaran 13. Es la trampa 48 —publicar un tamaño que no cuadra con sus
-> elementos— y la 103 —un arnés que descarta parte de su salida ha medido y no
-> ha aprendido—.
+> **The count I published first —«10 of 11»— was FALSO, and it was for the harness.** `pruebas_ANTES.txt` it was generated with a `grep` on `unittest -v`, and that format has two pitfalls: **print the first line of the DOCSTRING** instead of the name when the test has one — so the only non-docstring test came out in the file **without verdict**, and 1 of the 11 it wasn't in the versioned evidence—and **the `subTest` print a line by subcase**,
+> so that there was **13 lines for 11 tests**. From there «10 fail” and «3 pass» add 13. This is pitfall 48 —publish a size that doesn't fit with its elements—and the 103 —a harness that discards part of your output has measured and has not learned—.
 >
-> Sustituido por `sonda_discriminacion.py`, que agrupa por **método de test**
-> con un `TestResult` y **registra en el JSON qué código midió**
-> (`codigo_medido: "poda"` / `"rechaza"`), que es el control de identidad que
-> la trampa 119 exige.
+> Replaced by `sonda_discriminacion.py`, group by **test method** with a `TestResult` and **registers in the JSON which code you measured** (`codigo_medido: "poda"` / `"rechaza"`), that is the control of identity that the pitfall 119 requires.
 
-Además, **las 8 pruebas de N34 siguen siendo discriminantes con mi cambio
-puesto**: revertido `filex/mcp.py` a `82cf1f3` (antes de ayer), **4 de 8 caen**,
-incluida la de N7. Mi arreglo no las ha vuelto vacuas, que es lo que la
-trampa 65 manda comprobar.
+Plus, **the 8 tests of N34 remain discriminated against with my change in place**: reverted `filex/mcp.py` to `82cf1f3` (before yesterday), **4 of 8 fallen**, including the N7. My arrangement has not made them void, which is what the pitfall 65 - Yes.
 
-> **Dos falsos verdes propios, cazados a tiempo.**
+> **Two fake greens of their own, hunted on time.**
 >
-> **(a)** La primera pasada de esta comprobación dio **«11 OK» sobre el código
-> supuestamente revertido**, y por un momento pareció que mis pruebas no
-> probaban nada. **La causa era el arnés: `git stash push` sobre un fichero ya
-> commiteado NO HACE NADA, y no lo dice** — devuelve 0 y deja una lista de
-> stash vacía. La condición que decía reproducir no se daba (trampa 38/91).
-> Ahora se comprueba con `inspect.getsource` **antes** de creerse el resultado.
+> **(to)** The first pass of this test gave **«11 OK» about the code supposedly reversed**, and for a moment it seemed that my tests were not testing anything. **The cause was harness: `git stash push` about a file already committed, it's NOT OK, and it doesn't say** — returns 0 and leaves a list of empty stash. The condition that he claimed to reproduce was not given (pitfall 38/91).
+> Now it's checked with `inspect.getsource` **before** to believe the result.
 >
-> **(b)** `test_declarar_escritura_y_que_ninguna_confine_es_un_ERROR` pasaba en
-> las dos versiones: antes lanzaba desde `_preparar`, ahora desde la guarda
-> nueva — **mismo veredicto, distinto mecanismo**, así que un `assertRaises` a
-> secas no demostraba nada. Comprobando que el mensaje habla de la
-> **escritura**, discrimina: de 9 fallos a 10.
+> **(b)** `test_declarar_escritura_y_que_ninguna_confine_es_un_ERROR` I was in the two versions: before I was throwing from `_preparar`, now from the new guard — **same verdict, different mechanism**, so a `assertRaises` I didn't show anything, checking that the message talks about the
+> **write**, discrimination: 9 judgements to 10.
 
 ---
 
-## 8. La suite, con sus cuatro declaraciones (trampas 94 y 101)
+## 8. The suite, with its four statements (pitfalls) 94 and 101)
 
 ```
 501 passed · 3 skipped · 0 failed · 179 subtests · 208,05 s
 ```
 
-1. **Intérprete** — `.venv-mcp-filex\Scripts\python.exe`, **win32, 3.11.9**.
-   Los tests `win32` (`os.replace`, mutex `Global\`, DACL, nombres 8.3) sí
-   corren.
-2. **Entorno** — **Docker levantado** (29.4.3) con `filex-c13`,
-   `gotenberg/gotenberg:8` y `python:3.12-slim-bookworm` presentes: el hito 5 y
-   la cancelación real de contenedor **se ejecutan**. Corpus de LFS
-   materializado (`corpus/imagen/tipico.png` = **42 855 B**, no un puntero).
-3. **Qué quedó fuera** — los **3 saltados**, los mismos tres de la referencia y
-   los tres declarados: `test_hito4.py:221` (ningún par real rasteriza hacia un
-   destino con texto en esta máquina), `test_hito6.py:186` (falta el ráster de
-   `preparar_h6.py`) y `test_hito6.py:697` (pide `FILEX_PRUEBAS_SIDECAR=1` y la
-   tarjeta).
-4. **Estado de la máquina** — **NO estaba despejada, y se comprobó en vez de
-   suponerlo**: CPU al **44–47 %** con **9 procesos `python`** durante toda la
-   sesión, y el testigo de nivel de la sonda de coste dio **45–48 ms** de
-   mediana para lanzar un proceso. El lock de GPU estaba **libre** y no se usó
-   la tarjeta. La suite tardó **208,05 s** frente a los **221,52 s** de la
-   referencia; la primera pasada, con la máquina más cargada, tardó
-   **252,62 s** sobre el mismo código menos una prueba. **El tiempo no es
-   comparable entre tandas** (§3); el recuento sí.
+1. **Interpreter** — `.venv-mcp-filex\Scripts\python.exe`, **win32, 3.11.9**.
+   Tests `win32` (`os.replace`, mutex `Global\`, DACL, names 8.3) yes, they do.
+2. **Environment** — **Docker up** (29.4.3) with `filex-c13`,
+   `gotenberg/gotenberg:8` and `python:3.12-slim-bookworm` present: the milestone 5 and the actual cancellation of container **executed**. Corpus of materialized LFS (`corpus/imagen/tipico.png` = **42 855 B**, not a pointer).
+3. **What was left out of it** — the **3 jumped**, the same three of the reference and the three declared: `test_hito4.py:221` (no real pair rasterizes to a target with text on this machine), `test_hito6.py:186` (missing the raster
+   `preparar_h6.py`) and `test_hito6.py:697` (requests `FILEX_PRUEBAS_SIDECAR=1` and the card).
+4. **Machine state** — **She wasn't clear, and she checked instead of assuming it**: CPU to **44–47 %** with **9 processes `python`** throughout the session, and the level witness of the cost probe gave **45–48 ms** the GPU lock was in the middle to launch a process **free** and the card was not used **208,05 s** compared with the **221,52 s** the reference; the first pass, with the most loaded machine, took
+   **252,62 s** about the same code minus a test. **Time is not comparable between tandas** (§3); the count yes.
 
-**Contra la referencia de 489 passed · 3 skipped · 175 subtests: +12 pruebas y
-+4 subtests, que son exactamente las mías** (12 tests, de los cuales 2 llevan 2
-subtests cada uno). Cuadra sin residuo.
+**Against the reference 489 passed · 3 skipped · 175 subtests: +12 and test +4 subtests, which are exactly mine** (12 tests, of which 2 they're wearing a haul 2 subtests each.
 
-*(La primera pasada dio **500 passed en 252,62 s**; las 12 son 11 más la que
-salió de partir en dos la prueba vacua que encontró la revisión —§7—, y los
-44 s de menos son la máquina, que se fue despejando: el número de pruebas es
-comparable entre tandas y el tiempo no, §3.)*
+*(The first time he gave **500 passed en 252,62 s**; the 12 are 11 more than the one that left the empty test that found the review —§7—, and the 44 s are less the machine, which was clearing: the number of tests is comparable between tandas and the time not, §3.)*
 
-Y la huella no se movió: `test_sondeo` da **48/48**, así que ni el cambio de
-`confinamiento.py` ni el docstring de `mcp.py` caducan ninguna de las aristas
-selladas.
+And the print didn't move: `test_sondeo` gives **48/48**, so not the change of
+`confinamiento.py` nor the docstring of `mcp.py` any of the sealed edges expire.
 
 ---
 
-## 9. Lo que refuté
+## 9. What I refuted
 
-1. **Mi hipótesis de partida, sobre el sujeto** (§3). Entré creyendo que
-   aceptar `C:\` como raíz sería la fuga —«se leería la unidad entera»— y la
-   primera tabla dijo lo contrario. La raíz de unidad es **inerte**: deniega
-   los cuatro objetivos, incluido uno literalmente debajo. Y eso reencuadra la
-   fuga de ayer: **N7 no la producía la anchura de `C:\`, la producía el
+1. **My starting hypothesis, about the subject** (§3). I came in thinking I'd accept `C:\` as a root would be the escape — "the whole unit would be read"—and the first board said otherwise **inert**: denies the four goals, including one literally below. And that cuts the flight yesterday: **N7 did not produce the width of `C:\`, the production of the
    `confinamiento = None`.**
-2. **Mi propio arnés, dos veces** (§4.1, §4.2): un esperado fijo que marcaba
-   MAL a candidatos que acertaban, y un doble que deformaba las UNC y le
-   regalaba al candidato A una celda `ok` que no le correspondía.
-3. **Mi propia comprobación de discriminación** (§7): el `git stash` que no
-   stasheaba, y una prueba que pasaba en las dos versiones por mecanismos
-   distintos.
-4. **Mi propia refutación del punto 1** (§3), que encontró una revisión
-   independiente y no yo. Al corregir *«`C:\` abre la unidad entera»* escribí
-   *«no concede nada»*, y **también era falso**: concede exactamente un
-   candidato, ella misma. Desmonté una rama de un `or` de dos y publiqué la
-   conclusión como si las hubiera desmontado las dos. **El veredicto aguanta
-   porque los motivos buenos eran otros** —monotonía, y que ese acceso nunca
-   existió—, pero la frase que más peso llevaba estaba mal.
-5. **La prueba que blindaba justamente ese punto era VACUA** (trampa 109, sobre
-   mi propio trabajo). `test_una_raiz_inerte_no_concedia_NADA...` construía
-   `Confinamiento([legit, inerte])` y afirmaba que nada bajo la raíz de unidad
-   se leía — cierto, **pero porque `_preparar` ya la había podado**, no porque
-   fuera inerte. El `assert` no podía distinguir las dos cosas. Reescrita para
-   ejercitar `_dentro` con la raíz **presente**, y entonces mide el hecho real.
-6. **El recuento de la discriminación** (§7): «10 de 11» eran 13 líneas para 11
-   pruebas.
+2. **My own harness, twice** (§4.1, §4.2): a waited fixed that marked MAL to candidates who were successful, and a double that deformed UNC and gave the candidate to a cell `ok` that he did not correspond.
+3. **My own proof of discrimination** (§7): the `git stash` which did not stasheaba, and a test that passed in the two versions by different mechanisms.
+4. **My own refutation of the point 1** (§3), that found an independent review and not me *«`C:\` opens the whole unit»* I wrote
+   *«he doesn't grant anything»*, and **was also false**: I dismantled a branch of a branch of a candidate `or` I've just published the conclusion as if I've dismantled them both. **The verdict hangs because good motives were other** —monotony, and that access never existed—but the most weighted phrase was wrong.
+5. **The test that exactly shielded that point was VACUA** (pitfall 109, about my own work). `test_una_raiz_inerte_no_concedia_NADA...` construction
+   `Confinamiento([legit, inerte])` and claimed that nothing under the root of unity was read — true, **but because `_preparar` I already had it**, not because he was inert `assert` I couldn't distinguish the two things `_dentro` with root **present**, and then measure the actual fact.
+6. **The count of discrimination** (§7): «10 of 11» they were 13 lines for 11 tests.
 
 ---
 
-## 10. Lo que queda PENDIENTE
+## 10. What's left of the PENDING
 
-1. **`_uri_a_ruta` rompe los roots UNC en forma canónica — MEDIDO, sin
-   arreglar.** `_uri_a_ruta("file://servidor/recurso")` —la forma que manda
-   RFC 8089 para una UNC— devuelve **`\recurso`**: descarta la *authority*. Un
-   cliente MCP que declare un recurso de red como root acaba confinado en un
-   directorio **local** que nadie declaró (`<unidad del cwd>:\recurso`), y que
-   además **sí** confina, así que no salta ninguna guarda. Con cuatro barras
-   (`file:////servidor/recurso`) sale bien. **No es N35 y no lo he tocado**;
-   necesita decidir qué formas de URI se aceptan, que es una fila propia.
-2. **La raíz `""` construye** y confina en el `cwd` del proceso, en silencio
-   (§2). Mismo caso: es una decisión sobre el vocabulario de entrada, no sobre
-   la política de N35.
-3. **La poda es silenciosa.** Hoy nadie se entera de que una raíz declarada se
-   descartó. Para MCP eso es correcto —el cliente sigue teniendo acceso y no
-   hay nada que arreglar—, pero un `--raiz C:\ --raiz D:\datos` en la CLI
-   también poda sin decir nada. **No lo he añadido porque no lo he medido**: no
-   sé si un aviso ayuda o si sólo añade ruido, y la trampa 51 dice que un
-   remedio que no atrapa nada no es más seguro.
-4. **Todo esto es de Windows.** En POSIX la única raíz inerte es `/`, y el caso
-   UNC no existe. Las pruebas están escritas para las dos plataformas (`/` como
-   raíz inerte), pero **medido, sólo está Windows**.
+1. **`_uri_a_ruta` breaks the UNC roots in canonical form — MEASURED, without fixing.** `_uri_a_ruta("file://servidor/recurso")` —the way RFC sends 8089 for a UNC—back **`\recurso`**: rejects the *authority*. A MCP client who declares a network resource as root ends up confined to a directory **local** that no one declared (`<unidad del cwd>:\recurso`), and that **yes** confine, so no guard steps, four bars
+   (`file:////servidor/recurso`) succeeds. **Is not N35 I didn't touch it**;
+   need to decide which forms of URI are accepted, which is a line of its own.
+2. **The root `""` build** and confine in the `cwd` of the process, in silence (§2). Same case: it is a decision on the input vocabulary, not on the policy of N35.
+3. **The pod is silent.** Today no one finds out that a declared root was discarded. For MCP that is correct — the client still has access and there is nothing to fix — but a `--raiz C:\ --raiz D:\datos` in the CLI, she can also say nothing. **I didn't add it because I didn't measure it**: I don't know if a warning helps or if it just adds noise, and the pitfall 51 says a remedy that doesn't catch anything is no safer.
+4. **All this is Windows.** In POSIX the only inert root is `/`, and the UNC case does not exist. The test is written for the two platforms (`/` as an inert root), but **measured, it's only Windows**.
 
 ---
 
-## 11. Para el maestro — texto propuesto
+## 11. For the teacher — proposed text
 
-**No he tocado `ESTADO-Y-REPARTO.md`, `CLAUDE.md` ni `PLAN-ORQUESTADOR.md`.**
+**I haven't touched it `ESTADO-Y-REPARTO.md`, `CLAUDE.md` nor `PLAN-ORQUESTADOR.md`.**
 
-### ⚠ `ci/integridad.py` queda en 8 de 9, y el noveno es esa prohibición
+### ⚠ `ci/integridad.py` remains in 8 of 9, and the ninth is that prohibition
 
 ```
 MAL  informes-registrados   100 informes, todos citados
         raices-mixtas.md
 ```
 
-`informes_registrados()` exige que **todo `bench/*.md` esté citado en
-`ESTADO-Y-REPARTO.md`**, así que el informe nuevo no puede pasar la
-comprobación sin editar el fichero que el encargo me prohíbe tocar. **Las otras
-ocho pasan**, incluida `manifiestos` —que sólo se puso verde al commitear,
-porque sale de `git ls-files` y no de `glob`: la trampa 104 funcionando—.
+`informes_registrados()` demands **all `bench/*.md` is quoted in
+`ESTADO-Y-REPARTO.md`**, so the new report can't pass the check without editing the file that the order forbids me to touch. **The other eight pass**, including `manifiestos` —that only got green when commiting, because it comes out of `git ls-files` and not `glob`: pitfall 104 working—.
 
-Con cualquiera de los tres textos de abajo pegado, queda en 9 de 9.
+With any of the three texts below sticked, it's in 9 of 9.
 
-### Sobre la trampa 115: **no hace falta archivar esta rama**
+### About the pitfall 115: **you don't need to archive this branch**
 
-Este informe y su `MANIFIESTO.md` citan **dos** commits, y los dos sobreviven
-al `--squash`:
+This report and its `MANIFIESTO.md` quote **two** commits, and both survive `--squash`:
 
-- **`a4dc3f3`** — la punta de `main` antes de esta rama, usada como «el código
-  de antes» en la sonda de coste y en las órdenes de reproducción.
-- **`82cf1f3`** — el commit de antes de ayer, para comprobar que las pruebas de
-  N34 siguen siendo discriminantes.
+- **`a4dc3f3`** — the tip `main` before this branch, used as the "code before" in the cost probe and in the reproduction orders.
+- **`82cf1f3`** — the commit before yesterday, to check that the tests N34 remain discriminated against.
 
-**La primera versión citaba `aab61bb`, que está sólo en mi rama y habría muerto
-en la fusión.** Se sustituyó tras comprobar que el blob de
-`filex/confinamiento.py` es **el mismo** en los dos
-(`db24918f8353aba6ec796973d838d19dfc470d1c`), así que la cita nueva señala
-exactamente el mismo código. Es la salida que la trampa 115 recomienda —*citar
-algo que sobreviva*— y aquí se podía sin perder nada, porque lo que la cita
-prueba es **qué código se midió**, no un orden temporal.
+**The first version was quoted `aab61bb`, that is only in my branch and would have died in the merger.** It was replaced after checking that the blob
+`filex/confinamiento.py` is **the same** in both (`db24918f8353aba6ec796973d838d19dfc470d1c`), so the new date points out exactly the same code, it's the way out that the pitfall 115 recommended —*quote something that survives*— and here you could not lose anything, because what the date proves is **what code was measured**, not a temporary order.
 
-### (a) Fila de la tabla de §1 — la que arregla la CI
+### ((a) Row of table §1 — the one that fixes the IC
 
-> | 04/09 | **`bench/raices-mixtas.md`** (worker5, `nucleo/raices-mixtas`) | **`N35` cerrada PODANDO, y el reverso de la fuga de ayer queda cerrado sin reabrirla.** Una raíz que no confina se descarta ella, no invalida el conjunto: un cliente que declare `["C:\", <legítimo>]` conserva el legítimo. Elegido con **4 candidatos × 8 filas × 2 superficies** (núcleo y MCP), no con una intuición. **La demostración de que no se reabre N7 es la misma sonda sobre el código de antes y el de después, con la misma base de rutas: 11 filas, 7 SIN_CAMBIO y 4 RECUPERA_ACCESO, con CERO accesos indebidos ganados y la celda de N7 idéntica.** El camino de denegación **no paga nada** (trampa 28: el delta queda bajo el ruido y **el signo se invierte entre las tres tandas**); lo único que se mueve es construir con raíces mixtas, ×4,9–5,9 **una vez** —y ese ratio compara «hacer el trabajo» contra «abortar en el primer elemento», no una regresión—. 12 pruebas nuevas en dos superficies, **8 de las 12 rojas contra el código anterior** y las 4 que pasan en ambos son justo las que afirman lo que no debe cambiar. **Se refuta a sí mismo SEIS veces**, y la más importante no la vio él: una revisión independiente encontró que la frase que sostenía la decisión —*«la raíz de unidad es inerte, no concede nada»*— **era falsa** (concede 1 candidato de 5, ella misma) **y que la prueba que la blindaba era vacua**. El veredicto aguanta porque los motivos buenos son estructurales —monotonía del OR, y que ese acceso nunca existió—, pero aguantó por suerte. Trampas **118** y **119** |
+> | 04/09 | **`bench/raices-mixtas.md`** (worker5, `nucleo/raices-mixtas`) | **`N35` closed PODANDO, and yesterday's escape reverse is closed without reopening.** A root that does not confine is discarded, does not invalidate the whole: a client who declares `["C:\", <legítimo>]` the legitimate one **4 candidates × 8 rows × 2 surfaces** (core and MCP), not with an intuition. **The demonstration that it does not reopen N7 is the same probe over the code before and after, with the same route base: 11 rows, 7 SIN_CAMBIO and 4 RECUPERA_ACCESO, with HOW TO GET EVIDED INFORMATION AND THE N7 identical.** The path of denial **he pays nothing** (pitfall 28: the delta is under the noise and **the sign is reversed between the three tandas**); the only thing that moves is to build with mixed roots, ×4,9–5,9 **once** —and that ratio compares “to do the job” against “aborting in the first element”, not a regression—. 12 new tests on two surfaces, **8 of the 12 red against the previous code** and the 4 that happen in both are just those who affirm what should not change. **It refutes itself SEIS times**, and the most important one did not see it: an independent review found that the sentence that held the decision —*«the root of unity is inert, it grants nothing»*— **was fake** (grant 1 candidate 5, herself) **and that the test that shielded her was vacuous**. The verdict holds because good motives are structural—the RW's monotony, and that access never existed—but it endured by lot **118** and **119** |
 
-### (b) La fila `N35` del inventario, que hoy está 🔴 ABIERTO
+### ((b) The row `N35` of the inventory, which today is 🔴 OPEN
 
-> | **N35** | *(texto actual)* … **CERRADA el 04/09/2026 por worker5** (`bench/raices-mixtas.md`): se **poda** —las raíces que no confinan se descartan una a una y el `ValueError` queda para lo que R6 siempre quiso decir, *no queda ninguna*—, elegido con 4 candidatos sobre 2 superficies. **No reabre N7: 0 accesos indebidos ganados sobre 11 filas y la celda de N7 SIN_CAMBIO.** Coste: el camino de denegación no se mueve; construir con raíces mixtas, ×4,9–5,9 una vez. Y **corrige la lectura que todos hacíamos de R3**: una raíz de unidad no confina demasiado —la barra doble deniega hasta lo que está literalmente debajo— pero **tampoco «nada»**: concede la propia raíz. Lo que convierte «podar» de apuesta en teorema no es esa inercia sino la **monotonía del OR** de `_dentro`, más que ese acceso **nunca pudo existir** con el código anterior. PENDIENTE declarado: `_uri_a_ruta` rompe los roots UNC canónicos, la raíz `""` confina en el `cwd`, y la poda es silenciosa | 🟢 **CERRADO** · `bench/raices-mixtas.md` |
+> | **N35** | *(current text)* … **CLOSED on 04/09/2026 per worker5** (`bench/raices-mixtas.md`): it **pruning** —the roots that do not confine are discarded one to one and `ValueError` remains for what R6 he always meant to say, *there's no left*—, chosen with 4 candidates 2 surfaces. **Not re-open N7: 0 inappropriate access to livestock 11 rows and cell N7 SIN_CAMBIO.** Cost: the path of denial is not moving; build with mixed roots, ×4,9–5,9 and once **corrects the reading we all made of R3**: a unit root does not confine too much — the double bar denies up to what is literally below — but **neither “nothing»**: gives the root itself. What makes the theorem “podar” is not that inertia but the **RW monotony** of `_dentro`, more than that access **it could never exist** with the previous code: `_uri_a_ruta` breaks the canonical UNC roots, root `""` confine in the `cwd`, and the pruning is silent | 🟢 **CLOSED** · `bench/raices-mixtas.md` |
 
-### Trampa propuesta — la 118
+### Proposed pitfall — the 118
 
-> 118. **Un `or` de dos ramas se desmonta ENTERO o no se ha desmontado, y la
-> mitad que se olvida es la que sostiene la conclusión — MEDIDO el 04/09**
-> (`bench/raices-mixtas.md` §3). R3 dice que *«una raíz que normaliza a la raíz
-> de una unidad no confina nada»*, y yo entré a N35 leyéndolo como «confina
-> demasiado»: esperaba que admitir `C:\` abriera la unidad entera. Lo sondeé,
-> salió lo contrario, y **publiqué la corrección con el mismo defecto que el
-> error original**: *«es INERTE, `_dentro` devuelve `False` para todo»*.
-> `_dentro` es `c == r or c.startswith(r + os.sep)`; la barra doble que produce
-> `c:\` + `\` mata **la segunda** rama, y la primera **acepta un candidato:
-> la propia raíz**. MEDIDO: `_dentro("C:\", ["c:\"])` es `True` y concede
-> **1 de 5** de la muestra. Mi sonda desmontó una rama, midió cuatro objetivos
-> que resultaron ser los cuatro descendientes, y **no probó nunca el único
-> candidato que sí pasaba**.
-> **Lo caro no es el error, es de qué frase se trataba**: era la que sostenía
-> toda la decisión —*«quitar una raíz inerte no puede quitar acceso porque no
-> concedía ninguno»*—, y la prueba escrita para blindarla era **vacua** (trampa
-> 109: construía el objeto con la raíz **ya podada**, así que no podía
-> distinguir «es inerte» de «se quitó»). Las dos cosas juntas son la trampa 44
-> en su forma más peligrosa: **una afirmación falsa con una prueba verde
-> encima**, y ninguna de las dos la habría encontrado yo — la encontró una
-> revisión independiente. El veredicto aguantó **por suerte**, porque los
-> motivos buenos eran otros y son estructurales: **(a) monotonía** —`_dentro`
-> es un OR sobre las raíces y quitar un término sólo reduce el conjunto
-> aceptado— y **(b) ese acceso nunca existió**, porque con el código anterior
-> un `Confinamiento` construido no pudo contener jamás una raíz de unidad.
-> **Cuando midas un predicado, enumera sus ramas y prueba un caso de cada una;
-> y cuando una prueba blinde una afirmación sobre lo que un valor CONCEDE,
-> comprueba que el valor está presente cuando se evalúa.**
+> 118. **A `or` of two branches is disassembled ENTERO or has not been disassemblled, and the half that is forgotten is the one that sustains the conclusion — 04/09** (`bench/raices-mixtas.md` §3). R3 says *«a root that normalizes at the root of a unit does not confine anything»*, and I went in N35 reading it as “confine too much”: I expected to admit `C:\` I smiled, the opposite came out, and **I published the correction with the same defect as the
+> original error**: *«it's INERTE, `_dentro` returns `False` for everything»*.
+> `_dentro` is `c == r or c.startswith(r + os.sep)`; the double bar that produces
+> `c:\` + `\` kill **the second** branch, and the first **accepts a candidate:
+> the root itself**. MEASURED: `_dentro("C:\", ["c:\"])` is `True` and grants
+> **1 of 5** my probe removed a branch, measured four goals that turned out to be the four descendants, and **never proved the only candidate that did happen**.
+> **The expensive is not the mistake, it is what phrase it was about**: was the one holding the whole decision —*«remove an inert root can not remove access because it didn't grant any»*—, and the written test to armor it was **cowboy** (pitfall 109: built the object with the root **already rotten**, so he could not distinguish “he is inert” from “he took off”). The two things together are the pitfall 44 in its most dangerous form: **a false statement with a green test
+> on top of the top**, and neither of them would have found it myself — found it an independent review **luckily**, because the good motives were other and structural: **((a) monotony** —`_dentro` is an RW on the roots and remove a term only reduces the accepted set—and **((b) Such access never existed**, because with the code above `Confinamiento` built could never contain a root of unity.
+> **When you measure a preacher, list your branches and test a case of each;
+> and when a test shields an assertion of what a CONCEDE value checks that the value is present when assessed.**
 
-### Trampa propuesta — la 119
+### Proposed pitfall — the 119
 
-> 119. **`git stash push <fichero>` sobre un fichero ya commiteado NO HACE
-> NADA, y el arnés que revierte para comprobar que sus pruebas discriminan sale
-> VERDE — MEDIDO el 04/09** (ídem §7). Para demostrar que 11 pruebas nuevas no
-> eran vacuas (trampa 109) hay que correrlas contra el código de antes, y el
-> gesto natural es `git stash push filex/x.py`. **Si el arreglo ya está
-> commiteado no hay nada que stashear**: el mandato devuelve 0, deja la lista
-> de stash **vacía**, no imprime aviso, y las pruebas corren contra el código
-> **nuevo** dando **«11 OK»** — que es exactamente la pinta de *«mis pruebas
-> pasan con el arreglo y sin él»*, la conclusión más alarmante posible y
-> completamente falsa. Las dos lecturas que invita son las dos malas: tirar
-> unas pruebas buenas, o —peor— reescribirlas hasta que «fallen». Lo que lo
-> destapó fue preguntarle al módulo qué código tenía dentro
-> (`inspect.getsource(Confinamiento._preparar)`), y la forma correcta de
-> revertir es `git checkout <commit> -- <fichero>`. **Es la trampa 38 sobre el
-> control de versiones: registra que la condición que dices reproducir SE DIO,
-> y hazlo interrogando al sujeto, no al mandato que creías que lo cambiaba.**
-> Corolario que amplía la 60 y la 109: **un arnés de A/B sobre dos versiones de
-> un fichero necesita un control de IDENTIDAD** —comprobar que las dos
-> versiones son distintas— antes de creerse una sola celda; la sonda de coste
-> de este informe lo lleva dentro y aborta si no se cumple.
+> 119. **`git stash push <fichero>` about a file already committed DOES NOTHING, and the harness that reverts to check that your test discriminates is GREEN — MEASURED el arnés que revierte 04/09** (same as above §7). To prove that 11 new tests were not vacuous (trampas 109) you have to run them against the code before, and the natural gesture is `git stash push filex/x.py`. **If the arrangement is already committed, there's nothing to stashear**: the mandate returns 0, leave the list
+> of stash **empty**, do not print notice, and the test runs against the code
+> **new** giving **«11 OK»** — that is exactly the look of *«my test goes through the arrangement and without him»*, the most alarming conclusion possible and completely false. The two readings that invite are the two bad: to throw a good test, or —worst — to rewrite them until they “fall”. What highlighted it was to ask the module what code had inside (`inspect.getsource(Confinamiento._preparar)`), and the correct form of
+> reverting is `git checkout <commit> -- <fichero>`. **This is pitfall 38 about version control: record that the condition you say reproduce SE DIO, and do it by interrogating the subject, not the mandate you thought changed it.** Corolary that expands the 60 and the 109: **an A/B harness on two versions of a file needs a IDENTITY control** —check that the two versions are different—before one cell is believed; the cost probe
+> of this report takes it inside and aborts if it is not complied with.

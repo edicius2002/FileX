@@ -1,354 +1,212 @@
-# El hito 6: un criterio que se puede verificar, y el sidecar que lo verifica
+# Milestone 6 · Sidecar acceptance criteria
 
-**Agente S6 · 2026-08-28 · hito 6 (sidecar de IA) y N23**
-Salidas y arneses: `bench/salidas-hito6/` · Código: `filex/sidecar.py`,
-`pruebas/test_hito6.py` · Informe: este fichero.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/hito6-sidecar.md)
 
----
-
-## 0. Lo que hay que llevarse
-
-*(las cifras y las tablas, en las secciones que se citan)*
-
-1. **MEDIDO — «dos modelos residentes» no es realizable en un proceso, y no por
-   memoria: por las DLL.** Cargar `faster-whisper` y después RapidOCR en el
-   mismo proceso mata el proceso en **10 de 10** corridas, con
-   `Could not load symbol cudnnGetLibConfig. Error code 127` y
-   `rc=0xC0000409`. **Invirtiendo el orden de importación, 0 de 10.** El
-   mecanismo, sondeado y no deducido: en `.venv-ai` hay **dos `cudnn64_9.dll`
-   distintas** —la de `ctranslate2` (266 288 B) y la de `torch\lib` (438 840 B,
-   la única que trae los ocho sub-módulos)—, **las dos acaban cargadas a la vez**
-   y lo que decide es **cuál se cargó primero**, porque Windows resuelve la
-   petición sin ruta por nombre base (§2.2, donde también se cuenta que mi
-   primera hipótesis era falsa y que la sonda estuvo rota dos intentos).
-2. **MEDIDO — y esto CIERRA el pendiente que `ocr-produccion-sidecar.md` §9
-   declaró como «lo que de verdad falta para cerrar el hito 6»: la suma no es
-   exacta, pero se equivoca del lado bueno.** Con el factorial completo en **una
-   sola tanda** (6 fases alternadas, n=9 cada una), audio + OCR + NVENC medidos
-   por separado suman **3 784 MiB** y medidos a la vez, en dos procesos, dan
-   **3 739**: **−45 MiB, el 1,2 %**, con el signo replicado en una segunda tanda
-   (−9). **Sumar cifras medidas por separado es CONSERVADOR**, que es lo que
-   hace falta de un presupuesto. **Pero el margen es del PERFIL, no del
-   sistema:** con `large-v3` la misma suma sobreestima el **7,2 %** (§3.1, §6 V7).
-3. **MEDIDO — la arquitectura robusta cuesta +106 MiB (×1,029).** Los dos
-   modelos en un proceso (con el orden bueno) gastan **3 633 MiB**; en dos
-   procesos, **3 739**. Menos del 3 % a cambio de quitar de en medio un fallo
-   determinista que no lanza excepción (§3.2).
-4. **El criterio nuevo está en §4, y su diferencia con la reescritura propuesta
-   por G5 no es el número: es que nombra la TOPOLOGÍA DE PROCESOS.** La
-   propuesta de §6.3 de aquel informe presuponía que los dos modelos podían
-   convivir, que es justo lo que aquí resulta falso en un proceso. Se conservan
-   sus tres condiciones y se le añaden dos.
-5. **MEDIDO — el perfil de referencia CUMPLE, y ahora se sabe de punta a punta y
-   no sumando informes:** *(escritorio + `distil-large-v3` + RapidOCR
-   PP-OCRv6 small + NVENC 4K, documentos de hasta 8,882 Mpx)*. Coste propio
-   medido **3 739 MiB**; con la base de escritorio documentada en su peor caso
-   (3 448) da **7 187 MiB = 7,02 GB ≤ 8,7** (§3.4). Y el tope de RapidOCR se
-   **reproduce con 7 MiB de diferencia** sobre los 1 526 publicados, otro día y
-   con otro arnés, sobre los mismos `sha256` de píxeles (§3.3).
-6. **Entregado `filex/sidecar.py`** (stdlib, cero dependencias nuevas): registro
-   con **TTL** y **LRU por VRAM**, admisión por la recta `min(ordenada +
-   pendiente × Mpx, tope)` evaluada **antes de cada página**, reciclado por
-   muerte y relanzamiento del trabajador, lote en **orden descendente** y un
-   proceso trabajador por `(motor, dispositivo)`. **52 pruebas nuevas**, 51 de
-   ellas sin tocar la tarjeta (§5).
-7. **MEDIDO — un `stderr` en `PIPE` que nadie lee cuelga al trabajador, y con
-   control positivo:** sin drenar, el arranque **no termina** (12,01 s hasta el
-   tope); drenando, **0,06 s**. Es un modo de fallo que solo aparece con
-   procesos de vida larga, y por eso ningún informe anterior lo había visto
-   (§8.2).
-8. **REFUTADO a medias un número heredado, y en el lado malo:** la recta de
-   RapidOCR de §5.1 **subestima 339 MiB** en el tramo de en medio (pide 1 117 a
-   4,352 Mpx donde su propio informe midió 1 456). El margen de 500 MiB lo tapa
-   por 161. No invalida nada publicado; sí obliga a no bajar el margen (§8.3).
-9. **N23 hecho:** `bench/scripts/ocr_motor.py` ya lleva **los dos testigos de
-   ruido con tope propio** y la resolución del reloj declarada (§7).
-10. **MEDIDO y contra lo que yo esperaba — el ORDEN del lote es una variable del
-    MOTOR, igual que el `k`.** Sobre EasyOCR el descendente gana 5 350 MiB
-    (medido por G5); sobre RapidOCR, que tiene tope propio, **pierde 77**, con el
-    signo conservado en **5 de 5** repeticiones y por encima del ruido. No
-    refuta la trampa 67: la matiza, y ahora el orden se fija por **mínimo
-    arrepentimiento con el arrepentimiento publicado** (§6, V2).
-11. **MEDIDO — la DURACIÓN del audio mueve la VRAM, y eso obliga a un sexto
-    componente en el perfil.** `large-v3` pide **3 479 MiB** con 11 s de audio y
-    **4 533** con 308: **+1 054, ×1,30**, con un recorrido de **2 MiB** entre
-    repeticiones. Es la trampa 68 en el modelo de audio: **un presupuesto sin la
-    duración dentro tiene el mismo defecto que uno de OCR sin los megapíxeles**,
-    y ninguna versión del criterio —ni la vieja ni la reescritura propuesta— lo
-    nombraba (§4.2 cláusula C, §6 V7).
-12. **Un fallo del proceso de medición, declarado:** edité `filex/sidecar.py`
-    con una tanda corriendo y **partí la tanda en dos poblaciones**. Una corrida
-    murió con `AttributeError` —eso fue la suerte— y cuatro anteriores midieron
-    otra versión del código. La tanda entera se tiró y se repitió (§8.1).
-
-**PENDIENTE, y se dice al principio:** todo lo de VRAM sale de **un** documento
-base reescalado, **una** tarjeta y **una** versión de cada motor; el modelo de
-audio se ha medido con `distil-large-v3` y `large-v3` pero **no** con Docling,
-que el hito nombra explícitamente; y la cláusula de precisión se verifica sobre
-los tres documentos que ya la cumplían — `d3` y `escaneado_d4` **siguen sin
-cerrarse y no se prometen**.
+**Agent S6 · 2026-08-28 · milestone 6 (IA steel) and N23** Outputs and harnesses: `bench/salidas-hito6/` · Code: `filex/sidecar.py`,
+`pruebas/test_hito6.py` · Report: this file.
 
 ---
 
-## 1. Cómo se midió
+## 0. What to take
 
-### 1.1 El lock de GPU, tomado **desde Python**
+*(figures and tables, in the sections quoted)*
 
-`CLAUDE.md` §1 deja escrito que **0 de 15 arneses `.py` toman el lock** y que eso
-sigue PENDIENTE. Las tandas de este informe lo toman, con `filex/gpu.py` —que
-implementa el protocolo de `bench/lib/harness.sh`, `O_CREAT|O_EXCL` sobre
-`%TEMP%/filex-gpu.lock`— y por tanto **excluyen también a los 51 ficheros de
-`bench/` que usan el arnés de shell**. No se usa `filex/cerrojo.py`: su exclusión
-contra el shell es asimétrica y desde el lado del `.py` parece funcionar
-(trampa 77).
+1. **MEASURED — "two resident models" is not realizable in a process, and not by memory: by DLL.** Cargo `faster-whisper` and then RapidOCR in the same process kills the process **10 of 10** cumshot, with
+   `Could not load symbol cudnnGetLibConfig. Error code 127` and
+   `rc=0xC0000409`. **Investing the import order, 0 of 10.** The mechanism, probe and non-deducted: in `.venv-ai` there are **two `cudnn64_9.dll` different** —of the `ctranslate2` (266 288 B) and that of `torch\lib` (438 840 B, the only one bringing the eight sub-modules)—, **both of them are loaded at once** and what you decide is **which one loaded first**, because Windows solves the request without route by base name (§2.2, where he also tells me that
+   first hypothesis was false and the probe was broken two attempts).
+2. **MEASURED — and this CLOSE the slope that `ocr-produccion-sidecar.md` §9 declared as “what is really missing to close the milestone 6»: the sum is not accurate, but you are wrong on the good side.** With the full factorial in **one single tan** (6 alternate phases, n=9 each), audio + OCR + NVENC measured separately add up **3 784 MiB** and measured at the same time, in two processes, they give
+   **3 739**: **−45 MiB, the 1,2 %**, with the replicated sign in a second batch (−9). **Adding measured figures separately is CONSERVER**, that is what needs a budget. **But the margin is from the PERFIL, not the system:** with `large-v3` the same sum overestimates the **7,2 %** (§3.1, §6 V7).
+3. **MEASURED — robust architecture costs +106 MiB (×1,029).** The two models in a process (with good order) spend **3 633 MiB**; in two processes, **3 739**. Less than 3 % in exchange for removing from the middle a determinist failure that does not release exception (§3.2).
+4. **The new criterion is in §4, and its difference with the rewriting proposed by G5 is not the number: it is that it names the TOPHOLOGY of PROCESSES.** The proposal §6.3 from that report presupposed that the two models could live together, which is just what is false here in a process. They retain their three conditions and add two.
+5. **MEASURED — the COMPLIANT reference profile, and now it is known from end to end and not adding reports:** *(desk + `distil-large-v3` + RapidOCR PP-OCRv6 small + NVENC 4K, documents up to 8,882 Mpx)*. Self-made cyst **3 739 MiB**; with the documented desktop base in its worst case (3 448) gives **7 187 MiB = 7,02 GB ≤ 8,7** (§3.4). And the RapidOCR cap is
+   **reproduces with 7 MiB difference** on the 1 526 published, another day and with another harness, about the same `sha256` pixels (§3.3).
+6. **Delivered `filex/sidecar.py`** (stdlib, zero new units): registration with **TTL** and **LRU by VRAM**, admission by the straight `min(ordenada + pendiente × Mpx, tope)` assessed **before each page**, recycled for death and relaunch of the worker, batch in **descending order** and a process of work `(motor, dispositivo)`. **52 new test**, 51 without touching the card (§5).
+7. **MEASURED — `stderr` in `PIPE` that no one reads hangs the worker, and with positive control:** without draining, the start **it doesn't end** (12,01 to the top; draining, **0,06 s**. It's a faulty way that only comes with long life processes, and that's why no previous report had seen it (§8.2).
+8. **Half-inherited number, and on the bad side:** the RapidOCR straight §5.1 **underestimation 339 MiB** in the middle section (pide 1 117 to 4,352 Mpx where his own report measured 1 456). The margin of 500 MiB's got it covered by 161. It does not invalidate anything published; it does not require that the margin be lowered (§8.3).
+9. **N23 done:** `bench/scripts/ocr_motor.py` it's already in **the two voices of noise with a tope of their own** and the resolution of the clock declared (§7).
+10. **MEASURED and against what I expected — the lot's COMMAND is a variable of the ENGINE, just like the `k`.** About EasyOCR the descendant wins 5 350 MiB (measured by G5); about RapidOCR, which has its own tope, **loses 77**, with the sign preserved **5 of 5** repetitions and above noise. Do not refute the pitfall 67: the nuance, and now the order is fixed by **minimum repentance with published repentance** (§6, V2).
+11. **MEASURED — Audio DURATION moves the VRAM, and that forces a sixth component in the profile.** `large-v3` requests **3 479 MiB** with 11 audio and
+    **4 533** with 308: **+1 054, ×1,30**, with a tour of **2 MiB** between repetitions 68 in the audio model: **a budget without the duration inside has the same defect as one of OCR without the megapixels**, and no version of the criterion—not the old nor the proposed rewriting—named it (§4.2 clause C, §6 V7).
+12. **A measurement process failure, declared:** edited `filex/sidecar.py` with a batch running and **I left the batch in two populations**. A cumshot died with `AttributeError` —that was the luck—and four previous ones measured another version of the code. The entire batch was pulled and repeated (§8.1).
 
-Se toma **una vez por tanda**, no una por corrida: tomarlo y soltarlo 60 veces
-deja 59 ventanas por las que se cuela otro. Y la **guardia** (`GPU_GUARD`,
-aborto por debajo de 6 000 MiB libres) se evalúa **antes de cada corrida**,
-porque el lock solo excluye a quien lo toma. Lanzador:
+**PENDING, AND THEY SAY AT THE beginning:** all VRAM stuff comes out of **a** base document re-scalated, **a** card and **a** version of each engine; the audio model has been measured with `distil-large-v3` and `large-v3` but **no** with Docling, the milestone explicitly appoints; and the precision clause is verified on the three documents that already fulfilled it — `d3` and `escaneado_d4` **they're still out of the way
+close and do not promise**.
+
+---
+
+## 1. How it was measured
+
+### 1.1 GPU lock, taken **from Python**
+
+`CLAUDE.md` §1 leaves it written **0 of 15 test harnesses `.py` take the lock** and that's still ENDENT `filex/gpu.py` —to implement the protocol `bench/lib/harness.sh`, `O_CREAT|O_EXCL` on
+`%TEMP%/filex-gpu.lock`— and therefore **excludes also the 51 files for
+`bench/` that use the shell harness**. Unused `filex/cerrojo.py`: its exclusion against the shell is asymmetrical and from the side of the `.py` seems to work (pitfall) 77).
+
+It's taken **once for a batch**, not one for cum: take it and let go 60 times it leaves 59 windows that another one's going to eat, and the **guard** (`GPU_GUARD`, abortion below 6 000 Free MiB) is assessed **before each cumshot**, because the lock only excludes the one who takes it:
 `bench/salidas-hito6/run_h6.py`.
 
-### 1.2 Los dos testigos, con tope propio
+### 1.2 The two witnesses, with their own respect
 
-Cada corrida mide **deriva** (bucle monohilo, antes y después) y **nivel**
-(lanzamiento de `ffprobe -version`), con **tope de 20 s en el propio testigo**
-—devolviendo el tope y marcando `SUCIA`—. El veredicto va dentro del `.json` de
-cada corrida con los cuatro números, no solo la etiqueta: con la sesión de
-escritorio remoto activa **todo sale SUCIA** de forma estructural y la etiqueta
-sola no informa. `bench/salidas-hito6/testigos.py`, y la misma lógica en
+Every cumshot measures **drift** (monohile loop, before and after) and **level** (launch `ffprobe -version`), with **cap 20 s in the witness himself** —returning the cap and marking `SUCIA`—. The verdict goes inside `.json` each run with the four numbers, not just the tag: with the active remote desktop session **everything comes out** structural form and label
+alone doesn't report. `bench/salidas-hito6/testigos.py`, and the same logic in
 `bench/scripts/ocr_motor.py` (§7).
 
-### 1.3 El instrumento, antes de medir con él
+### 1.3 The instrument, before measuring with it
 
-- **El reloj:** `time.perf_counter`, resolución **1e-07 s** leída con
-  `get_clock_info` y guardada en cada `.json` (trampa 62).
-- **La VRAM:** `nvidia-smi --query-gpu=memory.used`, **total, nunca por PID**
-  (trampa 31), muestreada por un hilo a **250 ms** durante toda la corrida — el
-  pico ocurre **durante** la inferencia y una lectura al terminar no lo ve. El
-  ruido de este instrumento está medido por G5 en **±43 MiB**, y ninguna
-  diferencia por debajo de eso se interpreta aquí.
-- **La base:** todas las cifras de VRAM son `delta` sobre la base del **propio
-  proceso**. La base de escritorio de estas tandas fue de **1 626–1 656 MiB**,
-  no los 3 292–3 448 documentados; por eso el coste propio es comparable entre
-  fases y **el margen absoluto se calcula aparte**, con la base documentada en
-  su peor caso.
+- **The watch:** `time.perf_counter`, resolution **1e-07 s** read with
+  `get_clock_info` and saved in each `.json` (pitfall 62).
+- **The VRAM:** `nvidia-smi --query-gpu=memory.used`, **total, never by PID** (pitfall 31), sampling by a thread to **250 ms** during the whole cumshot — the beak occurs **during** the inference and a reading at the end does not see it. The noise of this instrument is measured by G5 in **±43 MiB**, and no difference below that is interpreted here.
+- **The base:** all VRAM figures are `delta` on the basis of **own process**. The desk base of these tandas was of **1 626–1 656 MiB**, not the 3 292–3 448 documented; therefore the cost itself is comparable between phases and **absolute margin is calculated separately**, with the base documented in its worst case.
 
-### 1.4 Las dos variables que el corpus esconde, fijadas y declaradas
+### 1.4 The two variables that the corpus hides, fixed and declared
 
-- **Dispositivo** (trampa 11): `cuda` en todas las celdas de este informe, y va
-  en el nombre de cada corrida y en cada resultado del sidecar.
-- **Vía de entrada** (trampa 30): **`ruta`** en todas, y también en cada
-  resultado. Un sidecar que decodificara una vez y repartiera el array tendría
-  que entregar BGR de tres canales y **no puede dar por hecho que equivale a
-  pasar la ruta**; esa vía no se ha medido aquí y queda en §9.
+- **Device** (pitfall 11): `cuda` in all the cells of this report, and goes in the name of each run and in each result of the sidecar.
+- **Entrance route** (pitfall 30): **`ruta`** in all, and also in each result. A sidecar that decodes once and distributes the array would have to deliver BGR of three channels and **can't give as a fact that it's equivalent to passing the route**; that way has not been measured here and remains in §9.
 
-### 1.5 Los píxeles, comprobados contra los de quien midió antes
+### 1.5 The pixels, checked against those he measured before
 
-`bench/salidas-hito6/preparar_h6.py` rasteriza con **Ghostscript** (ImageMagick
-delega en él, trampa 8) la misma rejilla que usó G5 y **compara los `sha256` con
-los que aquel informe publicó**: **5 de 5 coinciden**. La parte de VRAM de este
-informe corre sobre exactamente los mismos píxeles que la suya, y eso no se
-supone: se comprueba. No se declara `pHYs` porque los motores de este informe
-son inmunes a él (trampa 29) y la omisión es deliberada.
+`bench/salidas-hito6/preparar_h6.py` rasteriza with **Ghostscript** (ImageMagick delegates in it, pitfall 8) same grid that he used G5 and **compares `sha256` with those who published the report**: **5 of 5 they match**. The VRAM part of this report runs on exactly the same pixels as yours, and that's not supposed to: it's checked `pHYs` because the engines of this report
+are immune to him (trampas 29) and omission is deliberate.
 
-### 1.6 La métrica de CER, declarada
+### 1.6 The CER metric, declared
 
-`bench/scripts/ocr_eval.py`, **importado y no reimplementado**, con la métrica
-canónica **`acentos`**. Cada celda lleva la clave `metrica` (trampa 55). La
-referencia de los tres documentos de la cláusula de precisión tiene **79
-caracteres**, así que cuantiza a **1,27 puntos por carácter** (trampa 9) — da
-igual para un criterio de *distancia de edición 0*, que es un entero, pero
-importaría para cualquier gradiente.
+`bench/scripts/ocr_eval.py`, **imported and not reimbursed**, with the canonical metric **`acentos`**. Each cell carries the key `metrica` (pitfall 55). The reference to the three documents of the precision clause has **79 characters**, so he quantifies **1,27 points by character** (pitfall 9) — equals a criterion *distance of edition 0*, that is an integer, but it would matter for any gradient.
 
 ---
 
-## 2. «Dos modelos residentes» muere en 10 de 10, y el orden de importación decide
+## 2. «Two resident models” dies in 10 of 10, and the import order decides
 
-### 2.1 El fallo — MEDIDO, determinista
+### 2.1 The failure — MEASURED, Determinist
 
-La primera tanda (A) medía cinco fases, y una de ellas era la del criterio:
-**los dos modelos en el mismo proceso**, `faster-whisper` primero y RapidOCR
-después, que es el orden natural (el sidecar carga el audio y luego le piden un
-OCR).
+The first one was five phases (A), one of which was the criterion:
+**the two models in the same process**, `faster-whisper` first and then RapidOCR, which is the natural order (the sidecar loads the audio and then asks for an OCR).
 
-| fase | corridas | `rc` | qué pasó |
+| phase | cumshot | `rc` | what happened |
 |---|---:|---|---|
-| `base` | 10 | 0 | control: proceso vacío |
-| `solo_audio` | 10 | 0 | `distil-large-v3`, carga + transcripción |
-| `solo_ocr` | 10 | 0 | RapidOCR PP-OCRv6 small + R6, folio de 8,88 Mpx |
-| `solo_nvenc` | 10 | 0 | `hevc_nvenc`, 20 s de 4K |
-| **`coresidente`** | **10** | **`0xC0000409`** | **muere antes de cargar el OCR** |
+| `base` | 10 | 0 | control: vacuum process |
+| `solo_audio` | 10 | 0 | `distil-large-v3`, load + transcript |
+| `solo_ocr` | 10 | 0 | RapidOCR PP-OCRv6 small + R6, folio of 8,88 Mpx |
+| `solo_nvenc` | 10 | 0 | `hevc_nvenc`, 20 s of 4K |
+| **`coresidente`** | **10** | **`0xC0000409`** | **dies before loading the OCR** |
 
-**10 de 10**, con el mismo código de salida y el mismo mensaje:
+**10 of 10**, with the same output code and the same message:
 
 ```
 Could not load symbol cudnnGetLibConfig. Error code 127
 ```
 
-`0xC0000409` es `STATUS_STACK_BUFFER_OVERRUN`, que en la práctica es el
-`__fastfail` con el que el CRT aborta sin excepción; y `127` es
-`ERROR_PROC_NOT_FOUND`. **No hay excepción de Python que capturar**: el proceso
-desaparece. Es la trampa 25 en su forma más peligrosa —un proceso que **no
-llegó a arrancar** frente a uno que midió cero—, y lo único que las separa es
-haber registrado el `rc` de cada celda, que es lo que el arnés hace.
+`0xC0000409` is `STATUS_STACK_BUFFER_OVERRUN`, that in practice is
+`__fastfail` with which the CRT deals without exception; and `127` is
+`ERROR_PROC_NOT_FOUND`. **There's no exception to Python to capture**: the process disappears 25 in its most dangerous form — a process than **he didn't get to tear it off** compared with one that measured zero—and all that separates them is to have recorded the `rc` of each cell, which is what the harness does.
 
-### 2.2 El mecanismo, sondeado en ejecución
+### 2.2 The mechanism, probed in execution
 
-La explicación cómoda —*«se estorban por VRAM»*— es falsa: el proceso muere
-**antes** de reservar nada, y la fase `solo_ocr` sola consume 1 529 MiB sobre
-una tarjeta con más de 8 000 libres. Sondeando el venv en vez de deducirlo:
+The comfortable explanation —*«they were sneezing for VRAM»*— it's false: the process dies
+**before** to reserve anything, and the phase `solo_ocr` alone consumes 1 529 MiB on a card with more than 8 000 smiling the venv instead of deducting it:
 
-| fichero | bytes | `sha256` (12) |
+| file | bytes | `sha256` (12) |
 |---|---:|---|
 | `ctranslate2\cudnn64_9.dll` | 266 288 | `9edbcdff73b0` |
 | `torch\lib\cudnn64_9.dll` | 438 840 | `c07cc47f2fa4` |
 
-**Hay dos `cudnn64_9.dll` distintas en el mismo entorno virtual**, y ninguna de
-las dos es un fichero cualquiera: cuDNN 9 está **partida**, `cudnn64_9.dll` es
-un despachador que carga `cudnn_graph64_9.dll`, `cudnn_ops64_9.dll`,
-`cudnn_engines_*.dll`… **`torch\lib` trae los ocho módulos; `ctranslate2` trae
-solo el despachador.** *(Y ninguna de las dos exporta `cudnnGetLibConfig` por sí
-misma: el símbolo vive en los sub-módulos, que es justo lo que a `ctranslate2`
-le falta.)*
+**There are two `cudnn64_9.dll` different in the same virtual environment**, and neither of them is any file: cuDNN 9 is **line**, `cudnn64_9.dll` it's a loading dispatcher `cudnn_graph64_9.dll`, `cudnn_ops64_9.dll`,
+`cudnn_engines_*.dll`… **`torch\lib` brings the eight modules; `ctranslate2` bring only the dispatcher.** *(And neither of them exported `cudnnGetLibConfig` by itself: the symbol lives in the sub-modules, which is just what to `ctranslate2` I'm missing.)*
 
-**Y aquí mi primera hipótesis resultó falsa, medida contra mi propia sonda.**
-Yo escribí que *«la segunda no llega a cargarse»*. Sondeando los módulos vivos
-del proceso (`EnumProcessModules`) en los dos órdenes:
+**And here my first hypothesis turned out false, measured against my own probe.** I wrote that *«the second one doesn't get loaded»*. Sounding the living modules of the process (`EnumProcessModules`) in the two orders:
 
-| momento | módulos totales | `cudnn*.dll` cargadas |
+| moment | total modules | `cudnn*.dll` loaded |
 |---|---:|---|
-| proceso vacío | 32 | ninguna |
-| **orden bueno**, tras construir RapidOCR | 139 | las **8 de `torch\lib`** |
-| **orden bueno**, tras construir además Whisper | 230 | las 8 **+ la de `ctranslate2`** |
-| **orden malo**, tras construir Whisper | 203 | la de `ctranslate2` **+ las 8 de `torch\lib`** |
+| vacuum process | 32 | none |
+| **good order**, after building RapidOCR | 139 | the **8 of `torch\lib`** |
+| **good order**, after building Whisper | 230 | the 8 **+ of the `ctranslate2`** |
+| **bad order**, after building Whisper | 203 | of the `ctranslate2` **+ the 8 of `torch\lib`** |
 
-**Las dos conviven en memoria en los dos órdenes.** Lo que cambia no es qué se
-carga, sino **cuál se cargó primero**: Windows resuelve una petición de
-`cudnn64_9.dll` **sin ruta** devolviendo la que ya está cargada con ese nombre
-base. En el orden malo, la primera es la de `ctranslate2`, y el cliente que
-llega después —`onnxruntime`— recibe un despachador sin sub-módulos y su
-`GetProcAddress` de `cudnnGetLibConfig` devuelve `ERROR_PROC_NOT_FOUND`.
+**Both of them live in memory in the two orders.** What changes is not what is loaded, but what is the **which one loaded first**: Windows resolves a request
+`cudnn64_9.dll` **without route** returning the one that is already loaded with that base name. In the bad order, the first is the one `ctranslate2`, and the client that arrives after —`onnxruntime`— receives a unsub-modulous dispatcher and his
+`GetProcAddress` of `cudnnGetLibConfig` returns `ERROR_PROC_NOT_FOUND`.
 
-> **Y esto no es «una incompatibilidad conocida» que se pueda leer en la
-> documentación de nadie: es una propiedad de ESTE venv.** Otro entorno con una
-> sola cuDNN no la tendría. Por eso el criterio del hito no puede decir *«dos
-> modelos residentes»* sin decir **en cuántos procesos**.
+> **And this is not "a known incompatibility" that can be read in the documentation of anyone: it is a property of THIS venv.** Another environment with a single cuDNN would not have it. That’s why the milestone criterion cannot say *«two resident models»* without saying **in how many processes**.
 
-**Y la sonda estuvo rota dos intentos, con el fallo perfecto:** sin declarar los
-`argtypes`, `EnumProcessModules` recibía punteros truncados a 32 bits, fallaba,
-y la sonda devolvía **una lista vacía en los dos órdenes** — que se lee como
-*«no hay ninguna cuDNN cargada»* y es una conclusión. **Lo destapó el control
-positivo**: contar también los módulos **totales**, que salían 0. Es la trampa 66
-otra vez —*«si una sonda devuelve el mismo valor para dos configuraciones que
-sabes que son distintas, la sonda está rota»*—, y la comprobación costó una
-línea.
+**And the probe was broken two attempts, with the perfect failure:** without declaring
+`argtypes`, `EnumProcessModules` received truncated pointers 32 bits, failed, and the probe returned **an empty list on both orders** — read as
+*«there's no cuDNN loaded»* and it's a conclusion. **He uncovered positive control**: count the modules as well **totals**, who came out 0. This is pitfall 66 again —*«if a probe returns the same value for two configurations you know are different, the probe is broken»*—, and the check cost a line.
 
-### 2.3 Las dos salidas, y por qué el criterio elige la segunda
+### 2.3 The two outputs, and why the criterion chooses the second
 
-| vía | ¿arranca? | coste propio | fragilidad |
+| via | start? | cost | fragility |
 |---|---|---:|---|
-| `coresidente` — audio y luego OCR, 1 proceso | **no**, 0 de 10 | — | — |
-| `coresidente_inv` — OCR y luego audio, 1 proceso | **sí**, 10 de 10 | menor | **depende del orden de un `import`** |
-| `dos_procesos` — el OCR en un trabajador | **sí**, 10 de 10 | +98 MiB | ninguna de este tipo |
+| `coresidente` — audio and then OCR, 1 process | **no**, 0 of 10 | — | — |
+| `coresidente_inv` — OCR and then audio, 1 process | **yes**, 10 of 10 | minor | **depends on the order of a `import`** |
+| `dos_procesos` — the OCR in a worker | **yes**, 10 of 10 | +98 MiB | none of this kind |
 
-La vía del medio funciona y es **más barata** (§3.2), y aun así el criterio
-elige la tercera: *una disciplina que hay que recordar en cada punto de
-invocación no es una defensa*, y «acuérdate de importar RapidOCR antes que
-faster-whisper» es exactamente eso. Un `import` movido de sitio por cualquier
-refactor —o una biblioteca nueva que traiga una tercera cuDNN— tumba el sidecar
-entero **sin una sola excepción que capturar**.
+The middle track works and it is **cheaper** (§3.2), and yet the criterion chooses the third: *a discipline that must be remembered at each point of invocation is not a defense*, and “Remember to import RapidOCR before faster-whisper” is exactly that `import` moved by any refactor — or a new library that brings a third cuDNN — tore the entire sidecar **without one exception to capture**.
 
 ---
 
-## 3. ¿Es aditiva la suma del presupuesto? — el pendiente que cerraba el hito
+## 3. Is the budget additive? — the slope that closed the milestone
 
-`ocr-produccion-sidecar.md` §9 lo dejó escrito con todas las letras:
+`ocr-produccion-sidecar.md` §9 he left it written with all the letters:
 
-> *«Ni una sola medida con dos modelos residentes a la vez. El presupuesto de
-> §6.1 SUMA cifras de informes distintos, y la suma es una hipótesis: los
-> asignadores podrían compartir o estorbarse. **PENDIENTE, y es lo que de verdad
-> falta para cerrar el hito 6**.»*
+> *«Not one measure with two models at a time §6.1 SUMA different reporting figures, and the sum is a hypothesis: the assignors could share or sneeze. **PENDING, and that's what's really missing to close the milestone 6**.»*
 
-### 3.1 El factorial, entero y en UNA sola tanda — MEDIDO
+### 3.1 The factorial, integer and in A single batch — MEASURED
 
-Las seis fases alternadas, 10 corridas cada una, **un proceso por corrida**, la
-primera de cada fase descartada (trampa 7). Medir las partes en una tanda y el
-todo en otra sería exactamente lo que la trampa 59 prohíbe.
+The six alternate phases, 10 cumshots each, **a process by cumshot**, the first of each discarded phase (trapping 7). Measuring the parts in one batch and everything in another would be exactly what the pitfall 59 prohibition.
 
-| fase | n | base med. | **propio med.** | min | max | recorrido |
+| phase | n | base med. | **own med.** | min | max | route |
 |---|---:|---:|---:|---:|---:|---:|
 | `base` (control) | 9 | 1 582 | **0** | 0 | 41 | 41 |
 | `solo_nvenc` | 9 | 1 583 | **500** | 418 | 502 | 84 |
 | `solo_ocr` @8,882 Mpx | 9 | 1 582 | **1 533** | 1 528 | 1 570 | 42 |
 | `solo_audio` `distil-large-v3` | 9 | 1 583 | **1 751** | 1 718 | 1 761 | 43 |
-| **suma de las tres partes** | | | **3 784** | | | |
-| `coresidente_inv` (1 proceso) | 9 | 1 582 | **3 633** | 3 610 | 3 679 | 69 |
-| `dos_procesos` (el del sidecar) | 9 | 1 596 | **3 739** | 3 706 | 3 862 | 156 |
+| **of the three parties** | | | **3 784** | | | |
+| `coresidente_inv` (1 process) | 9 | 1 582 | **3 633** | 3 610 | 3 679 | 69 |
+| `dos_procesos` (the sidecar) | 9 | 1 596 | **3 739** | 3 706 | 3 862 | 156 |
 
-**La respuesta:**
+**The answer:**
 
-| topología | medido | suma | diferencia | ratio | ¿supera el ruido (±43)? |
+| topology | measured | amount | difference | ratio | it's over the noise (±43)? |
 |---|---:|---:|---:|---:|---|
-| dos procesos | 3 739 | 3 784 | **−45** | ×0,988 | **por 2 MiB** |
-| un proceso | 3 633 | 3 784 | **−151** | ×0,960 | sí |
+| two processes | 3 739 | 3 784 | **−45** | ×0,988 | **by 2 MiB** |
+| a process | 3 633 | 3 784 | **−151** | ×0,960 | yes |
 
-Y la réplica que exige la trampa 36 —*«si solo puedes medir por diferencia,
-repite la tanda y mira si el signo se conserva»*—, en otra tanda independiente:
-**−9** y **−107**, mismo signo las dos.
+And the replica that demands the pitfall 36 —*«if you can only measure by difference, repeat the batch and see if the sign is preserved»*—, in another independent batch:
+**−9** and **−107**, same sign the two.
 
-> **MEDIDO — la suma NO es exacta, pero se equivoca del lado bueno.** En la
-> arquitectura de dos procesos, sumar las partes **sobreestima entre el 0,2 % y
-> el 1,2 %**; en un proceso, entre el 2,9 % y el 4,0 %. **Un presupuesto que
-> suma cifras medidas por separado es, por tanto, CONSERVADOR**, que es lo que
-> hace falta de un presupuesto. Lo que era una hipótesis ya es un número.
+> **MEASURED — the sum is NOT accurate, but it is wrong on the right side.** In the architecture of two processes, add the parts **overestimation between 0,2 % and the 1,2 %**; in a process, between 2,9 % and the 4,0 %. **A budget that sums up measured figures separately is therefore CONSERVER**, what was a hypothesis is already a number.
 
-**Y el número no es una constante: es del PERFIL** (§6, V7). Con `large-v3` en
-vez de `distil`, la misma suma sobreestima el **7,2 %**. El **signo** se conserva
-en los tres perfiles medidos —la suma siempre va por encima—, así que sigue
-valiendo como **cota superior**; lo que no vale es publicar «el 1 %» como si
-fuera una propiedad del sistema. Es el aviso de la trampa 78 en otro eje:
-**varía el componente antes de creerte la constante.**
+**And the number is not a constant: it is from the PERFIL** (§6, V7). With `large-v3` instead of `distil`, the same sum overestimates the **7,2 %**. The **sign** it is preserved in the three measured profiles — the sum always goes above — so it continues to be worth as **upper**; what is not worth publishing « 1 %» as if it was a system property, it's the pitfall warning 78 in another axis:
+**the component varies before you believe the constant.**
 
-### 3.2 El precio de la arquitectura robusta
+### 3.2 The price of robust architecture
 
-| | tanda F | tanda E |
+| | batch F | batch E |
 |---|---:|---:|
-| un proceso (`coresidente_inv`) | 3 633 | 3 642 |
-| dos procesos | 3 739 | 3 740 |
-| **precio** | **+106 (×1,029)** | **+98 (×1,027)** |
+| a process (`coresidente_inv`) | 3 633 | 3 642 |
+| two processes | 3 739 | 3 740 |
+| **price** | **+106 (×1,029)** | **+98 (×1,027)** |
 
-**Menos del 3 %**, y a cambio se quita de en medio un fallo determinista que no
-lanza excepción (§2). El coste en tiempo también se mide: la fase de dos
-procesos tarda **13,95 s** de mediana contra **11,54** — y de esa diferencia, la
-mayor parte es el arranque del trabajador, que en un sidecar de vida larga se
-paga **una vez**, no por página.
+**Less than 3 %**, and in return it is removed from the middle a determinist failure that does not release exception (§2). The cost in time is also measured: the two-process phase takes **13,95 s** median versus **11,54** — and of that difference, most of it is the start of the worker, that in a long-lived steelcar is paid **once**, not per page.
 
-### 3.3 Contra las cifras publicadas, componente a componente
+### 3.3 Against published figures, component to component
 
-| componente | publicado (§6.1 de G5) | **medido aquí** | diferencia |
+| component | published (§6.1 of G5) | **measured here** | difference |
 |---|---:|---:|---:|
 | `distil-large-v3` | 1 847 | **1 751** | −96 |
 | RapidOCR PP-OCRv6 small @8,882 Mpx | 1 526 | **1 533** | **+7** |
 | NVENC 4K | 743 | **500** | −243 |
-| **suma** | **4 116** | **3 784** | −332 |
-| los tres a la vez, dos procesos | — | **3 739** | |
+| **amount** | **4 116** | **3 784** | −332 |
+| the three at a time, two processes | — | **3 739** | |
 
-**El tope de RapidOCR se reproduce con 7 MiB de diferencia sobre 1 526**, en otra
-tanda, otro día y con otro arnés: es la confirmación más fuerte de este informe,
-y vale porque los píxeles son **los mismos `sha256`** (§1.5).
+**The RapidOCR cap is reproduced with 7 MiB difference on 1 526**, in another batch, another day and with another harness: it is the strongest confirmation of this report, and it is worth because the pixels are **the same `sha256`** (§1.5).
 
-**Salvedad obligatoria en la fila de NVENC (trampa 79):** mi medida sale de
-`ffmpeg -t 20 -i fuente_4k.mp4 -map 0 -c:v hevc_nvenc -b:v 8M -c:a copy -f null NUL`,
-y el 743 publicado sale de otro arnés con otra orden. **No son la misma medida
-y no se restan como si lo fueran**; se ponen al lado con las dos órdenes a la
-vista, y el presupuesto usa la mía porque es la que corresponde al perfil que se
-declara.
+**Mandatory balance in the NVENC line (pitfall 79):** my measure comes out of
+`ffmpeg -t 20 -i fuente_4k.mp4 -map 0 -c:v hevc_nvenc -b:v 8M -c:a copy -f null NUL`, and the 743 published comes out of another harness with another order. **They are not the same measure and do not fall as if they were**; they stand next to the two orders in sight, and the budget uses mine because it corresponds to the profile that is declared.
 
-### 3.4 El presupuesto absoluto
+### 3.4 The absolute budget
 
-Las cifras de arriba son `delta` sobre la base del propio proceso, y la base de
-escritorio de estas tandas fue baja (1 582-1 596 MiB). El presupuesto se calcula
-con la base **documentada en su peor caso**, que es lo que exige un presupuesto:
+The figures above are `delta` based on the process itself, and the desktop base of these tandas was low (1 582-1 596 MiB). The budget is calculated on the basis **documented in its worst case**, that is what a budget requires:
 
 ```
   3 448  escritorio (peor caso documentado, CLAUDE.md §2)
@@ -358,232 +216,152 @@ con la base **documentada en su peor caso**, que es lo que exige un presupuesto:
   7 187  MiB = 7,02 GB   ≤  8 909 MiB (los «~8,7 GB» del criterio)   CUMPLE
 ```
 
-Y con la suma conservadora de las cifras publicadas habría dado **7 564**, que
-también cumple: **el veredicto no cambia, pero ahora está medido y no supuesto.**
+And with the conservative sum of the published figures would have given **7 564**, that also fulfills: **the verdict doesn't change, but now it's measured and not supposed.**
 
 ---
 
-## 4. El criterio nuevo del hito 6
+## 4. The new criterion of the milestone 6
 
-### 4.1 Qué le pasa a la reescritura que se me dio
+### 4.1 What happens to the rewriting that I was given
 
-`ocr-produccion-sidecar.md` §6.3 propone tres condiciones, y **las tres son
-buenas**: el techo por motor con su recta, el perfil declarado entero con el
-mayor documento admitido, y el reciclado obligatorio con su coste. Lo que le
-falta es lo que §2 destapa:
+`ocr-produccion-sidecar.md` §6.3 proposes three conditions, and **all three are good**: the motor roof with its straight, the declared entire profile with the largest document admitted, and the recycled obligatory with its cost. What is missing is what is missing §2 out of the way:
 
-- **su condición 2 presupone que los dos modelos pueden convivir**, y en un
-  proceso **no pueden** con el orden natural de carga;
-- **y su suma seguía siendo una hipótesis**, declarada como tal en su propio §9.
+- **condition 2 presupposes that the two models can live together**, and in a process **they can't** with natural cargo order;
+- **and its sum remained a hypothesis**, declared as such in his own §9.
 
-O sea: la reescritura no se refuta, **se completa**. Se le añaden dos
-condiciones —una de topología y una de verificación— y se le pone dentro el
-número que la hacía verificable.
+I mean, the rewriting is not refuted, **complete**. Two conditions — one of topology and one of verification — are added to it and the number that made it verifiable is placed inside it.
 
-### 4.2 El criterio, redactado
+### 4.2 The criterion, drafted
 
-> ## Aceptación del hito 6 — sidecar de IA
+> ## Acceptance of the milestone 6 — IA steel
 >
-> El sidecar es un proceso Python persistente con un registro de modelos
-> residentes con **TTL** y **LRU por VRAM**.
+> The sidecar is a persistent Python process with a record of resident models **TTL** and **LRU by VRAM**.
 >
-> **A · Topología de procesos.** Cada motor de OCR vive en su **propio proceso
-> trabajador**; ningún proceso carga a la vez un modelo de audio y un motor de
-> OCR. *(MEDIDO: en el mismo proceso y con el orden natural de carga, muere en
-> 10 de 10 con `rc=0xC0000409` y sin excepción capturable — §2. El precio de la
-> separación es **+106 MiB, ×1,029** — §3.2.)*
+> **A · Process Topology.** Every OCR engine lives in its **self-working process**; no process loads at once an audio model and an OCR engine. *(MEASURED: in the same process and with the natural order of load, dies in 10 of 10 with `rc=0xC0000409` and without exception captureable — §2. The price of separation is **+106 MiB, ×1,029** — §3.2.)*
 >
-> **B · Admisión, con el tamaño de la entrada dentro.** Antes de **cada página**
-> se evalúa `coste = min(ordenada + pendiente × Mpx, tope)` del motor, más
-> **500 MiB de margen**, contra la **VRAM libre total**. Si no cabe: **reciclar**
-> (matar y relanzar el trabajador); si tras reciclar sigue sin caber:
-> **rechazar**, con el motivo y las cifras dentro. Tamaños máximos admitidos con
-> los 6 000 MiB libres que exige el `GPU_GUARD`:
+> **B · Admission, with the size of the entrance inside.** Before **each page** evaluation `coste = min(ordenada + pendiente × Mpx, tope)` the engine, more
+> **500 MiB margin**, against the **Total free VRAM**. If it doesn't fit: **recycle** (kill and re-launch the worker); if after re-recycling it remains unfit:
+> **reject**, with the motive and the figures in. Maximum sizes admitted with the 6 000 Free MiB that demands `GPU_GUARD`:
 >
-> | motor | Mpx admisibles | ¿entra un A4 a 300 ppp (8,70 Mpx)? |
+> | engine | Mpx admissible | enters a A4 to 300 dpi (8,70 Mpx)? |
 > |---|---|---|
-> | RapidOCR ONNX PP-OCRv6 small | **sin límite** (tope propio 1 526 MiB) | **sí** |
+> | RapidOCR ONNX PP-OCRv6 small | **without limit** (tope of its own 1 526 MiB) | **yes** |
 > | PaddleOCR | 7,37 | **no** |
 > | EasyOCR | 4,50 | **no** |
 >
-> **Un motor sin recta de VRAM medida no entra en el sidecar**, y uno sin tope
-> propio entra **con** su política de reciclado o no entra.
+> **A straight-less VRAM motor measured does not enter the sidecar**, and one without a hint of his own enters **with** its recycling policy or does not enter.
 >
-> **C · Presupuesto del perfil, declarado entero y medido a la vez.** El perfil
-> se declara con sus **seis** componentes —escritorio, modelo de audio, motor de
-> OCR, NVENC, **el mayor documento admitido** y **la mayor duración de audio
-> admitida**— y su total se **mide con todos los componentes vivos**, no sumando
-> informes.
+> **C · Profile budget, declared whole and measured at the same time.** The profile is declared with its **six** components —written, audio model, OCR engine, NVENC, **the largest document admitted** and **the maximum duration of audio admitted**— and their total **measures with all living components**, not adding reports.
 >
-> *(El sexto componente sale de una medida de este informe y no estaba en
-> ninguna versión anterior del criterio: **la duración del audio mueve la VRAM**.
-> `large-v3` pide **3 479 MiB** con 11 s de audio y **4 533** con 308 —
-> **+1 054, ×1,30**, con un recorrido de 2 MiB entre repeticiones—. Un
-> presupuesto de audio sin la duración dentro tiene el mismo defecto que uno de
-> OCR sin los megapíxeles: es la trampa 68 en el otro modelo.)*
+> *(The sixth component is out of a measure of this report and was not in any previous version of the criterion: **the duration of the audio moves the VRAM**.
+> `large-v3` requests **3 479 MiB** with 11 audio and **4 533** with 308 —
+> **+1 054, ×1,30**, with a tour of 2 MiB between repetitions—. An audio budget without the duration inside has the same defect as one of OCR without the megapixels: it is the pitfall 68 in the other model.)*
 >
-> | perfil | total | veredicto |
+> | profile | total | verdict |
 > |---|---:|---|
-> | escritorio + `distil-large-v3` + RapidOCR/v6 small + NVENC 4K, ≤ 8,882 Mpx, audio de 11 s | **7 187 MiB (7,02 GB)** | **cumple** |
-> | lo mismo con `large-v3` y audio de 11 s | 8 917 MiB (8,71 GB) | **no cumple, por 8 MiB** |
-> | lo mismo con `large-v3` y audio de 308 s | 9 531 MiB (9,31 GB) | **no cumple** |
+> | desk + `distil-large-v3` + RapidOCR/v6 small + NVENC 4K, ≤ 8,882 Mpx, audio 11 s | **7 187 MiB (7,02 GB)** | **meets the requirement** |
+> | the same with `large-v3` and audio 11 s | 8 917 MiB (8,71 GB) | **he doesn't fulfill, for 8 MiB** |
+> | the same with `large-v3` and audio 308 s | 9 531 MiB (9,31 GB) | **he's not** |
 >
-> **D · Descarga por inactividad, demostrada en la tarjeta.** El TTL no vacía un
-> diccionario: **devuelve la VRAM**, y se comprueba leyendo la tarjeta antes y
-> después. *(MEDIDO: retenidos 1 493 MiB, devueltos 1 552 — §6, V1.)*
+> **D · Inactivity download, demonstrated on the card.** The TTL does not empty a dictionary: **returns the VRAM**, and checks by reading the card before and after. *(MEASURED: retained 1 493 MiB, returned 1 552 — §6, V1.)*
 >
-> **E · Reciclado con su coste publicado.** Matar y relanzar, porque esperar no
-> devuelve un solo MiB. *(MEDIDO de punta a punta, con el protocolo del
-> trabajador dentro: **5,84 s** para RapidOCR — §6, V4.)*
+> **E · Recycled with its published cost.** Kill and relaunch, because waiting does not return a single MiB. *(Point-to-point approach, with the worker's protocol inside: **5,84 s** for RapidOCR — §6, V4.)*
 >
-> **F · Precisión, con su métrica declarada.** Distancia de edición **0** en
-> `patologico_escaneado`, `escaneado_d1` y `escaneado_d2`, **a sus ppp nativos**
-> (200 / 150 / 100), con la configuración de producción, dispositivo fijado y
-> vía de entrada `ruta`. Métrica **`acentos`** (`bench/scripts/ocr_eval.py`).
-> **`escaneado_d3` y `escaneado_d4` quedan FUERA del criterio**: ningún motor
-> baja del 18,60 % en `d4`, y ese margen sigue abierto — el hito no lo cierra y
-> no lo promete.
+> **F · Precision, with its declared metric.** Editing distance **0** in
+> `patologico_escaneado`, `escaneado_d1` and `escaneado_d2`, **to their native ppps** (200 / 150 / 100), with production configuration, fixed device and input pathway `ruta`. Metric **`acentos`** (`bench/scripts/ocr_eval.py`).
+> **`escaneado_d3` and `escaneado_d4` are out of the way**: no low engine 18,60 % in `d4`, and that margin remains open — the milestone does not close it and does not promise.
 
-### 4.3 Las cuatro cosas que este criterio hace y el anterior no
+### 4.3 The four things that this criterion does and the previous one
 
-1. **Nombra el tamaño máximo de entrada** (trampa 68). *«El pico no supera
-   ~8,7 GB»* lo cumple o no la misma implementación según qué PDF le entre; con
-   `mpx_max` dentro, es una afirmación que se puede comprobar.
-2. **Nombra la topología de procesos.** *«Dos modelos residentes»* no dice en
-   cuántos procesos, y aquí esa es la diferencia entre funcionar y morir.
-3. **Separa medir de sumar.** La cláusula C exige que el total se mida con todo
-   vivo. Sumar sigue valiendo como cota —y es conservadora, §3.1— pero ya no
-   como verificación.
-4. **Dice qué NO cubre.** `d3` y `d4` fuera, por escrito, en el propio criterio.
-   Un criterio que promete lo que nadie ha conseguido no se puede cerrar nunca.
+1. **Name the maximum input size** (pitfall 68). *«The beak doesn't exceed ~8,7 GB»* it fulfills or does not the same implementation according to which PDF enters; with
+   `mpx_max` inside, it's an affirmation that can be checked.
+2. **Names the topology of processes.** *«Two resident models»* it doesn't say in how many processes, and here's the difference between working and dying.
+3. **Separate to measure of sumar.** Clause C requires that the total be measured with all living. Sumar continues to be used as a cot — and is conservative, §3.1— but no longer as verification.
+4. **Says he doesn't cover.** `d3` and `d4` in writing, in the same criterion.
+   A criterion that promises what no one has achieved can never be closed.
 
 ---
 
-## 5. El sidecar — `filex/sidecar.py`
+## 5. The sidecar — `filex/sidecar.py`
 
-**Stdlib pura, cero dependencias nuevas.** `filex` no tiene dependencias por
-decisión escrita en `pyproject.toml`, así que aquí no se importa ni `torch` ni
-`rapidocr`: **los motores viven en procesos trabajadores**, uno por
-`(motor, dispositivo)`, cada uno bajo el intérprete de su propio venv. Es la
-misma arquitectura que la vía `dos_procesos` de §2.3, y la mide §3.
+**Pure Stdlib, zero new dependencies.** `filex` does not have any units by written decision `pyproject.toml`, so here you don't care `torch` nor
+`rapidocr`: **engines live in working processes**, one by one
+`(motor, dispositivo)`, each under the interpreter of his own venv. It is the same architecture as the pathway `dos_procesos` of §2.3, and measure it §3.
 
-### 5.1 Las piezas
+### 5.1 The pieces
 
-| pieza | qué hace | de dónde sale el número |
+| piece | what it does | where the number comes from |
 |---|---|---|
 | `Motor` | `coste_previsto(mpx) = min(ordenada + pendiente × Mpx, tope)` | `ocr-produccion-sidecar.md` §5.1 |
-| `Motor.mpx_admisibles` | **el tamaño máximo de entrada** con N MiB libres | ídem |
-| `Perfil` | el presupuesto de una configuración **entera**, con `mpx_max` dentro | §4, cláusula C |
-| `decidir` | `admitir` / `reciclar` / `rechazar`, con los números en el veredicto | §5.1 de aquel informe |
-| `orden_descendente` | el lote, el mayor primero | refutación de §3.4 de aquel informe |
-| `megapixeles` | geometría de PNG/JPEG **leyendo la cabecera, en proceso** | regla de diseño |
-| `Trabajador` | el proceso con el modelo dentro; recicla **matando y relanzando** | §4.1 de aquel informe |
-| `Registro` | residentes con **TTL** y **LRU por VRAM** | criterio del hito |
+| `Motor.mpx_admisibles` | **maximum input size** with N MiB free | same as above |
+| `Perfil` | the budget of a configuration **whole**, with `mpx_max` inside | §4, clause C |
+| `decidir` | `admitir` / `reciclar` / `rechazar`, with the numbers on the verdict | §5.1 of that report |
+| `orden_descendente` | the lot, the elder first | refutation §3.4 of that report |
+| `megapixeles` | PNG/JPEG geometry **reading the header, in process** | design rule |
+| `Trabajador` | process with the model inside; recycle **killing and praying** | §4.1 of that report |
+| `Registro` | residents **TTL** and **LRU by VRAM** | milestone approach |
 
-### 5.2 Seis decisiones que no son obvias, y por qué
+### 5.2 Six decisions that are not obvious, and why
 
-1. **La admisión se evalúa antes de cada página, no cada N páginas.** Un
-   contador de páginas no predice nada: 20 páginas de 1,25 Mpx mueven 39-42 MiB
-   y **una** de 4,35 mueve 3 209. Una página rechazada **ni siquiera provoca la
-   carga del modelo** (prueba
+1. **Admission is evaluated before each page, not every N pages.** A page counter doesn't predict anything: 20 pages 1,25 Mpx move 39-42 MiB and **a** of 4,35 move 3 209. A page rejected **doesn't even cause the burden of the model** (test
    `test_rechaza_la_pagina_que_no_cabe_y_no_arranca_nada`).
-2. **`reciclar` y `rechazar` se distinguen por lo que el proceso RETIENE.**
-   `Registro.admitir` calcula lo retenido como `coste_previsto(mpx_max_visto)`
-   del trabajador vivo, que es lo único que reciclar puede recuperar. Si ni con
-   eso cabe, se rechaza con motivo: *«reciclar dos veces seguidas no ayuda»*.
-3. **`vram_libre()` puede devolver `None`, y `None` no es cero.** Sin lectura de
-   la tarjeta se **admite**: confundir «no hay GPU» con «la GPU está llena»
-   convierte una máquina sin tarjeta en una máquina bloqueada. En `cpu` tampoco
-   se presupuesta, y el dispositivo va **en la clave del registro**, porque CPU
-   y GPU no dan la misma salida (trampa 11).
-4. **Un motor sin recta medida no entra.** `admitir` lanza `KeyError` con el
-   motivo escrito. *«Una constante global hace que cada motor nuevo herede en
-   silencio los ppp que le convenían a otro»* — aquí sería la VRAM.
-5. **`stdin` como canal es una excepción DECLARADA a `stdin=DEVNULL`.** La regla
-   protege contra un motor de terceros que espera entrada; el trabajador **es
-   este mismo fichero**. Todo lo demás se cumple: sin shell, argv en array,
-   `stderr` capturado y **nunca devuelto crudo**, y tope en cada petición.
-6. **Cada trabajador vive en un directorio desechable propio** (R18), censado al
-   arrancar y al cerrar, y borrado entero. Medido: **0 sobrantes** en las 10
-   corridas de `dos_procesos` y en las de la verificación.
+2. **`reciclar` and `rechazar` are distinguished by what the RETIENE process.**
+   `Registro.admitir` calculates the retention `coste_previsto(mpx_max_visto)` the living worker, who is the only thing to recycle can recover. If it doesn’t fit, it is rejected on the ground: *«recirculating twice in a row does not help»*.
+3. **`vram_libre()` can return `None`, and `None` it's not zero.** Without reading the card **supports**: confused “there is no GPU” with “the GPU is full” converts a machine without a card into a blocked machine `cpu` it is not budgeted either, and the device goes **in the registration key**, because CPU and GPU do not give the same output (pitfall 11).
+4. **A motor without a straight measurement does not enter.** `admitir` starts `KeyError` for the written reason. *«A global constant makes every new engine inherit in silence the ppps that convinced another»* — here would be the VRAM.
+5. **`stdin` as a channel is an exception DECLARADA a `stdin=DEVNULL`.** The rule protects against a third-party engine waiting for entry; the worker **is this same file**. Everything else is fulfilled: no shell, argv in array,
+   `stderr` captured and captured **never returned raw**, and tope on each request.
+6. **Every worker lives in a disposable directory of his own** (R18), censed when ripping and closing, and erased whole: **0 leftovers** in the 10 cumshots `dos_procesos` and verification.
 
-### 5.3 Lo que las pruebas comprueban sin tocar la tarjeta
+### 5.3 What the tests check without touching the card
 
-`pruebas/test_hito6.py`, **52 pruebas**, de las que **51 no usan GPU** y **5
-tampoco cargan ningún modelo pero sí lanzan procesos de verdad** (con un motor
-de mentira). Que una regla de recurso solo se pueda ejercitar con la tarjeta
-delante es no tener prueba: **nadie va a llenar 12 GiB de VRAM de verdad para
-comprobar que el rechazo funciona**, así que la VRAM y el reloj son inyectables.
+`pruebas/test_hito6.py`, **52 tests**, of the **51 they don't use GPUs** and **5 they don't carry any models either, but they do launch real processes** (with a lie engine). That a resource rule can only be exercised with the card in front is not to have test: **no one will fill 12 VRAM's GB really to check that the rejection works**, so the VRAM and the clock are injectable.
 
-Tres que merecen mención:
+Three that deserve mention:
 
-- `test_arranca_pese_a_4000_lineas_de_stderr` — el modo de fallo de §8.2, con su
-  control positivo medido aparte.
-- `test_una_linea_ajena_al_protocolo_no_mata_al_trabajador` — PaddleOCR imprime
-  por su cuenta en `stdout`; una línea suya cerraría el trabajador con «murió
-  sin responder», que es un **diagnóstico falso**.
-- `test_la_recta_de_rapidocr_subestima_en_el_tramo_de_en_medio` — §8.3. Una
-  prueba que documenta un residuo heredado, para que no lo descubra producción.
+- `test_arranca_pese_a_4000_lineas_de_stderr` — the mode of failure §8.2, with its positive control measured apart.
+- `test_una_linea_ajena_al_protocolo_no_mata_al_trabajador` — PaddleOCR prints on your own `stdout`; a line of his would close the worker with “did without answering”, which is a **false diagnosis**.
+- `test_la_recta_de_rapidocr_subestima_en_el_tramo_de_en_medio` — §8.3. A test that documents an inherited residue, so that it does not discover production.
 
-Y las de forma van **sobre el AST** (trampa 42), con la comprobación de que la
-fuente compila antes de comparar nada (trampa 60): sin shell, sin dependencias
-nuevas al nivel de módulo, ninguna espera de subproceso sin tope, y el `stderr`
-del motor devuelto como **tipo** de excepción y no como texto.
+And the way they go **on the AST** (pitfall 42), with the proof that the source compiles before comparing anything (pitfall 60): without shell, without new dependencies to the module level, no waiting for subprocess without cap, and the `stderr` engine returned as **type** and not as a text.
 
 ---
 
-## 6. La verificación, cláusula por cláusula
+## 6. Verification, clause by clause
 
-`bench/salidas-hito6/verificar_criterio.py`, con el lock tomado y el sidecar de
-verdad. Salida cruda en `json/verificacion.json`; ruido de la tanda: `limpia`.
+`bench/salidas-hito6/verificar_criterio.py`, with the lock taken and the real sidecar `json/verificacion.json`; noise of the batch: `limpia`.
 
-### V1 · Cláusula D — el TTL devuelve la VRAM — **MEDIDO**
+### V1 · Clause D — TTL returns the VRAM — **MEASURED**
 
-| momento | VRAM usada (MiB) |
+| moment | Used VRAM (MiB) |
 |---|---:|
-| antes de cargar nada | 1 709 |
-| con el trabajador vivo, tras un folio de 8,882 Mpx | 3 202 |
-| 4 s después (TTL de 3 s) y con el proceso ya muerto | **1 650** |
+| before loading anything | 1 709 |
+| with the living worker, after a folio of 8,882 Mpx | 3 202 |
+| 4 s later (TTL of 3 (s) and with the process already dead | **1 650** |
 
-**Retenido 1 493 MiB; devuelto 1 552.** *(Devuelve 59 más de lo que retuvo
-porque la base de la tarjeta se movió entre las dos lecturas: está dentro del
-±43 del instrumento más la deriva del escritorio. Lo que importa es que **no
-queda nada**.)* Y el contraste que da sentido a la cláusula: **esperar sin matar
-el proceso no devuelve un solo MiB** — eso lo midió G5 con cinco lecturas
-idénticas separadas por 80 s.
+**Retained 1 493 MiB; returned 1 552.** *(Returns 59 more than it retained because the base of the card moved between the two readings: it is inside the ±43 the instrument plus the derivation of the desk **there's nothing left**.)* And the contrast that makes sense to the clause: **waiting without killing the process does not return a single MiB** — that's what he measured G5 with five readings
+identical separated by 80 s.
 
-### V2 · La cláusula que NO salió como se esperaba — el orden del lote
+### V2 · The clause that was NOT as expected — the lot order
 
-Con n=1, el orden **ascendente** salió más barato que el descendente, que es lo
-contrario de lo que G5 refutó con EasyOCR. Con n=1 eso no es una medida, así que
-se repitió con **5 repeticiones y las dos órdenes alternadas dentro de cada
-una**, proceso nuevo por celda (`orden_lote.py`):
+With=1, the order **ascent** it went cheaper than the descendant, which is the opposite of what G5 she ran into EasyOCR=1 that's not a measure, so he repeated himself with **5 repetitions and the two alternate orders within each**, new process by cell (`orden_lote.py`):
 
-| orden | n | mediana | min | max | recorrido |
+| command | n | median | min | max | route |
 |---|---:|---:|---:|---:|---:|
-| descendente | 5 | **1 532** | 1 528 | 1 578 | 50 |
-| ascendente | 5 | **1 455** | 1 448 | 1 498 | 50 |
+| descendant | 5 | **1 532** | 1 528 | 1 578 | 50 |
+| ascent | 5 | **1 455** | 1 448 | 1 498 | 50 |
 
-**Diferencia −77 MiB, signo conservado en 5 de 5 repeticiones, y supera el ruido
-de ±43.** Es decir:
+**Difference −77 MiB, sign preserved in 5 of 5 repetitions, and overcoming the noise ±43.** That is:
 
-> **MEDIDO — el ORDEN del lote es una variable del MOTOR, igual que el `k`.**
-> Sobre EasyOCR, que no tiene tope, el descendente gana **5 350 MiB**; sobre
-> RapidOCR, que recorta a 2 000 px y sí lo tiene, el descendente **pierde 77**.
-> Los dos números están medidos y **no se contradicen**: describen motores
-> distintos. Se fija **un** orden por **mínimo arrepentimiento** —descendente— y
-> **se publica el arrepentimiento**, que es de 77 MiB (el 5 % del coste de
-> RapidOCR) contra una ganancia de 5 350 en el motor donde importa.
+> **MEASURED — the batch's COMMAND is a variable of the ENGINE, just like the `k`.** About EasyOCR, which has no cap, the offspring wins **5 350 MiB**; about RapidOCR, which cuts to 2 000 px and yes he has, the descendant **loses 77**.
+> The two numbers are measured and **they are not contradicted**: describe different engines **a** order **minimum repentance** —descending—and
+> **repentance is published**, which is 77 MiB (the 5 % of the cost of RapidOCR) against a profit 5 350 in the engine where it matters.
 
-Esto matiza la trampa 67 sin refutarla: su enunciado —*«el orden bueno es
-descendente»*— sigue siendo la elección correcta, pero **no es gratis en todos
-los motores**, y quien lea la trampa tiene que saberlo antes de aplicarla a un
-motor con tope.
+This kills the pitfall 67 without refuting: its statement —*«the good order is descending»*— remains the right choice, but **it's not free on all engines**, and whoever reads the pitfall has to know before applying it to a top-notch engine.
 
-### V3 · Cláusula B — el rechazo ocurre ANTES de cargar el modelo — **MEDIDO**
+### V3 · Clause B — the rejection occurs BEFORE loading the model — **MEASURED**
 
-Con la VRAM inyectada a 900 MiB —no hace falta llenar 12 GiB de verdad, y **no
-se puede** sin robarle la tarjeta a otro— y pidiendo EasyOCR sobre 8,882 Mpx:
+With the VRAM injected to 900 MiB — you don't need to fill up 12 Real GiB, and **cannot** without stealing the card from another—and asking EasyOCR about 8,882 Mpx:
 
 ```
 veredicto  : rechazar
@@ -592,354 +370,245 @@ residentes : 0
 VRAM movida: 0 MiB
 ```
 
-**Cero residentes y cero MiB movidos**: la decisión se toma con la aritmética,
-no descubriendo el atasco. Y el motivo lleva **los cuatro números dentro**, que
-es lo que separa un veredicto auditable de un `False`.
+**Zero residents and zero MiB moved**: the decision is made with arithmetic, not discovering the jam. And the motive is **the four numbers inside**, which is what separates a hearing verdict from a `False`.
 
-### V4 · Cláusula E — el reciclado, con PID y VRAM a los dos lados — **MEDIDO**
+### V4 · Regulation E — recycling, with PID and VRAM on both sides — **MEASURED**
 
 | | |
 |---|---|
-| VRAM con el modelo dentro | 3 164 MiB |
-| VRAM tras reciclar | **1 820 MiB** |
-| coste | **5,842 s** |
-| PID antes → después | 29 156 → **33 240** (distinto) |
-| `mpx_max_visto` tras reciclar | **0,0** (el historial se olvida, que es el punto) |
+| VRAM with the model inside | 3 164 MiB |
+| VRAM after recycle | **1 820 MiB** |
+| cost | **5,842 s** |
+| PID before → after | 29 156 → **33 240** (different) |
+| `mpx_max_visto` after recycle | **0,0** (the record is forgotten, which is the point) |
 
-**Se comprueba el mecanismo, no solo el efecto** (trampa 40): el PID cambia. Un
-«reciclado» que reutilizara el proceso devolvería VRAM por casualidad o por
-nada, y la prueba de comportamiento pasaría igual.
+**The mechanism is checked, not only the effect** (pitfall 40): the PID changes. A “recycled” that reuses the process would return VRAM by chance or by nothing, and the behavior test would happen the same.
 
-**Salvedad de comparabilidad:** los **4,08 s** que publica G5 para RapidOCR son
-`import` + construcción del motor medidos dentro del proceso; mis **5,84 s** son
-*cerrar el proceso + lanzarlo + protocolo de arranque + esperar el «listo»*, es
-decir el reciclado **completo tal y como lo hace el sidecar**. Son dos órdenes
-distintas y **no se restan** (trampa 79). La conclusión operativa no cambia:
-reciclar es caro y por eso la política no puede ser «cada N páginas».
+**Comparability:** the **4,08 s** public G5 for RapidOCR are
+`import` + engine construction measured within the process; my **5,84 s** are
+*close the process + launch it + start protocol + wait the «ready»*, I mean recycling **as the sidecar does**. It's two different orders and **no rest** (pitfall 79). The operational conclusion does not change:
+recycling is expensive and therefore politics cannot be “every N pages».
 
-### V5 · Cláusula C — el presupuesto declarado
+### V5 · Regulation C — the budget declared
 
-El `Perfil` del módulo reproduce la aritmética de §6.1 de G5 al MiB (7 564 con
-sus cifras publicadas), y §3.4 lo mide de punta a punta: **7 187 MiB**. Las dos
-cumplen; la segunda es una medida.
+The `Perfil` the module reproduces the arithmetic §6.1 of G5 to MiB (7 564 with their published figures), and §3.4 measured from point to end: **7 187 MiB**. The two of them are in compliance; the second is a measure.
 
-### V7 · Cláusula C — los tres perfiles, medidos de punta a punta — **MEDIDO**
+### V7 · Clause C — the three profiles, measured from point to end — **MEASURED**
 
-`large-v3` con audio de 11 s (tanda G, n=9) y con el de **308 s** (tanda H,
-n=3 — menos repeticiones porque cada corrida transcribe cinco minutos de audio y
-cuesta 134 s; el recorrido entre ellas fue de **100 MiB**, y de **2 MiB** en la
-fase de audio solo).
+`large-v3` with audio 11 s (batch G, n=9) and with the **308 s** (batch H, n=3 — less repetitions because each run transcribes five minutes of audio and costs 134 the route between them was **100 MiB**, and of **2 MiB** in the audio phase only).
 
-| perfil (todo `cuda`, vía `ruta`, ≤ 8,882 Mpx) | coste propio medido | + escritorio 3 448 | veredicto (techo 8 909 MiB) |
+| profile (all `cuda`, via `ruta`, ≤ 8,882 Mpx) | cost of the | + desk 3 448 | verdict (shot) 8 909 MiB) |
 |---|---:|---:|---|
-| **A** · `distil-large-v3`, audio 11 s | **3 739** | **7 187** (7,02 GB) | **cumple** |
-| **B** · `large-v3`, audio 11 s | **5 469** | **8 917** (8,71 GB) | **NO cumple — por 8 MiB** |
-| **C** · `large-v3`, audio 308 s | **6 083** | **9 531** (9,31 GB) | **NO cumple** |
+| **A** · `distil-large-v3`, audio 11 s | **3 739** | **7 187** (7,02 GB) | **meets the requirement** |
+| **B** · `large-v3`, audio 11 s | **5 469** | **8 917** (8,71 GB) | **It does not fulfill — 8 MiB** |
+| **C** · `large-v3`, audio 308 s | **6 083** | **9 531** (9,31 GB) | **It's not true** |
 
-> **La fila B es la mejor demostración de por qué el criterio necesitaba el
-> tamaño de la entrada dentro.** El mismo perfil, el mismo código, los mismos
-> modelos: **incumple por 8 MiB con un audio de 11 segundos y por 622 con uno de
-> cinco minutos.** Sin declarar la duración, «`large-v3` + OCR + NVENC no cumple»
-> es una afirmación que unos días saldría y otros no.
+> **Row B is the best demonstration why the criterion needed the size of the entrance inside.** The same profile, the same code, the same models: **unfulfilled by 8 MiB with an audio 11 seconds and for 622 with a five-minute.** Without declaring the duration, «`large-v3` + OCR + NVENC does not fulfill» is an affirmation that a few days would go out and others would not.
 
-Y la aditividad, para este perfil (tanda H, las cuatro fases en la misma tanda):
+And addivity, for this profile (batch H, the four phases in the same batch):
 
 | | MiB |
 |---|---:|
 | `solo_nvenc` | 459 |
 | `solo_ocr` @8,882 Mpx | 1 520 |
 | `solo_audio` `large-v3` 308 s | 4 575 |
-| **suma** | **6 554** |
-| **`dos_procesos`, los tres a la vez** | **6 083** |
-| diferencia | **−471 (−7,2 %)** |
+| **amount** | **6 554** |
+| **`dos_procesos`, the three at once** | **6 083** |
+| difference | **−471 (−7,2 %)** |
 
-**MEDIDO — y matiza §3.1: la sobreestimación de la suma NO es una constante, es
-del perfil.** Con `distil` es del **1,2 %** y con `large-v3` del **7,2 %**. El
-signo se conserva en los tres perfiles medidos —la suma **siempre** sobreestima—
-así que sigue valiendo como cota superior; lo que no vale es publicar «el 1 %»
-como si fuera una propiedad del sistema.
+**MEASURED — and maize §3.1: overestimation of the sum is NOT a constant, it is from the profile.** With `distil` it's from the **1,2 %** and with `large-v3` of the **7,2 %**. The sign is preserved in the three measured profiles — the sum **always** overestimate—so it continues to be used as a top-down; what is not worth publishing “the 1 %» like it's a system property.
 
-### V6 · Cláusula F — la precisión, contra ESTA implementación — **MEDIDO**
+### V6 · Clause F — Precision, Against THIS Implementation — **MEASURED**
 
-`precision_h6.py`, con el sidecar real, dispositivo **`cuda`**, vía **`ruta`**,
-motor **RapidOCR ONNX PP-OCRv6 small + R6**, métrica **`acentos`**
-(`bench/scripts/ocr_eval.py`, importado):
+`precision_h6.py`, with the real sidecar, device **`cuda`**, via **`ruta`**, engine **RapidOCR ONNX PP-OCRv6 small + R6**, metric **`acentos`** (`bench/scripts/ocr_eval.py`, imported):
 
-| documento | ppp nativos | Mpx | chars | **distancia de edición** | CER (`acentos`) | frases exactas | ms |
+| document | native dpi | Mpx | chars | **distance of edition** | CER (`acentos`) | exact sentences | ms |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `patologico_escaneado` | 200 | 2,319 | 81 | **0** | 0,0 % | 3 / 3 | 883,1 |
 | `escaneado_d1` | 150 | 1,261 | 81 | **0** | 0,0 % | 3 / 3 | 310,8 |
 | `escaneado_d2` | 100 | 0,550 | 81 | **0** | 0,0 % | 3 / 3 | 595,0 |
 
-**3 de 3 con distancia 0.** No es una cifra heredada: sale de pedirle las tres
-páginas al sidecar que se entrega. La referencia tiene 79 caracteres y **no
-lleva ni un diacrítico**, así que la métrica acentuada y la ciega dan lo mismo
-aquí (0,0 y 0,0) — se declara para que nadie lea este 0 como evidencia sobre
-castellano acentuado, que es lo que mide `escaneado_d4` y **sigue sin cerrarse**.
+**3 of 3 with distance 0.** It is not an inherited figure: it comes from asking the three pages to the sidecar that is delivered 79 characters **he's not wearing a diacritic**, so the accented and blind metrics give the same here (0,0 and 0,0) — declares that no one reads this 0 as evidence of accented Spanish, which is what measures `escaneado_d4` and **it's still not closed**.
 
 ---
 
-## 7. N23 — los dos testigos en `bench/scripts/ocr_motor.py`
+## 7. N23 — the two witnesses in `bench/scripts/ocr_motor.py`
 
-**El pendiente lo declaró su propio autor** (`ocr-produccion-sidecar.md` §10):
-*«`ocr_motor.py` no los lleva y se declara»*. Sin ellos sus milisegundos valen
-como cifra relativa dentro de una tanda y nada más — y ni siquiera eso, porque
-una tanda que coincidió con una descarga dio un error de **7,4×** y nadie lo
-vio.
+**The slope was declared by the author himself** (`ocr-produccion-sidecar.md` §10):
+*«`ocr_motor.py` he doesn't take them and declares»*. Without them their milliseconds are worth as relative figure within a batch and nothing else—and not even that, because a batch that coincided with a download made a mistake of **7,4×** and no one saw it.
 
-Puesto:
+Post:
 
-- **`testigo_deriva()`** — bucle monohilo, antes y después. Ve la deriva
-  **dentro** de la tanda.
-- **`testigo_nivel()`** — `ffprobe -version`. Ve el **nivel** de carga de la
-  máquina, que es a lo que el monohilo es ciego: con 12 núcleos cabe en un
-  núcleo libre y etiquetó `limpia` una tanda que salió ×6,8.
-- **Tope de 20 s en el propio testigo**, devolviendo el tope y marcando `SUCIA`:
-  en el caso P3, `ffprobe -version` agotó un timeout de 60 s y **tumbó la
-  medición que venía a vigilar**.
-- **`veredicto_ruido()`** devuelve `limpia`/`SUCIA` **con los cuatro números
-  dentro**, y va en `fin["ruido"]` y en la raíz del resumen `.json`. La etiqueta
-  sola no vale: con la sesión remota activa todo sale `SUCIA` por construcción.
-- Y de paso, **la resolución del reloj** (`get_clock_info("perf_counter")`,
-  1e-07 s) queda escrita en `meta` (trampa 62).
+- **`testigo_deriva()`** — loop monohilo, before and after. See the drift
+  **inside** of the batch.
+- **`testigo_nivel()`** — `ffprobe -version`. Go **level** the machine loading, which is to what the monohile is blind: with 12 cores fit in a free core and labeled `limpia` a batch that came out ×6,8.
+- **Top of the 20 s in the witness himself**, returning the cap and marking `SUCIA`:
+  in the case P3, `ffprobe -version` she's exhausted a timeout 60 s and **invalidated la metricos que came to guard**.
+- **`veredicto_ruido()`** returns `limpia`/`SUCIA` **with the four numbers inside**, and it goes in `fin["ruido"]` and at the root of the summary `.json`. The label alone is not worth: with the active remote session everything comes out `SUCIA` by construction.
+- And step by step, **the resolution of the watch** (`get_clock_info("perf_counter")`, 1e-07 (s) is written in `meta` (pitfall 62).
 
-Las funciones van **auto-contenidas** en el fichero, no importadas: `bench/`
-`scripts/` es código compartido y no puede depender del directorio de salidas de
-un agente. La misma lógica vive en `bench/salidas-hito6/testigos.py` y **la
-duplicación se declara en los dos sitios**.
+Functions go **auto-contenidas** in the file, not imported: `bench/`
+`scripts/` is a code shared and cannot depend on the directory of outputs of an agent. The same logic lives in `bench/salidas-hito6/testigos.py` and **duplication is declared on both sites**.
 
-**Lo que N23 NO arregla, y hay que decirlo:** los testigos miden el ruido de las
-tandas **futuras**. Las cifras ya publicadas por informes que usaron este arnés
-**no ganan un veredicto retroactivo**; siguen siendo relativas dentro de su
-tanda.
+**What N23 It doesn't fix, and we have to say it:** witnesses measure the noise of the tandas **future**. The figures already published by reports that used this harness
+**they don't win a retroactive verdict**; they're still relative inside their batch.
 
 ---
 
-## 8. Lo que falló, y lo que refuté
+## 8. What failed, and what I refuted
 
-### 8.1 Rompí una tanda editando el código que estaba midiendo
+### 8.1 I broke a batch editing the code that I was measuring
 
-Con la tanda del factorial corriendo, edité `filex/sidecar.py` para añadir el
-drenado del `stderr` (§8.2). Consecuencia:
+With the factorial batch running, I edited `filex/sidecar.py` to add the drain `stderr` (§8.2). Consequence:
 
-- la corrida 04 de `dos_procesos` murió con
-  `AttributeError: 'Trabajador' object has no attribute '_drenar_stderr'`
-  —el módulo se releyó a medias— y quedó con `rc=1`;
-- **y las cuatro corridas anteriores de esa fase habían medido OTRA versión del
-  código**, sin que nada lo dijera.
+- cumshot 04 of `dos_procesos` died with
+  `AttributeError: 'Trabajador' object has no attribute '_drenar_stderr'` —the module was half-released—and left with `rc=1`;
+- **and the four previous runners of that phase had measured OTRA version of the code**, without anything saying.
 
-Lo visible fue la suerte. Lo que había que tirar era la tanda entera, y se tiró:
-las cifras que se publican en §3 son de una tanda repetida **después** de dejar
-el código quieto. La versión rota se conserva en
-`bench/salidas-hito6/json/E_*.json` con esta nota, porque borrarla sería peor.
+The visible was the luck. What had to be thrown was the whole batch, and it got thrown:
+the figures published in §3 they're from a repeat batch **after** the broken version is kept in
+`bench/salidas-hito6/json/E_*.json` with this note, because erasing it would be worse.
 
-### 8.2 El `stderr` en `PIPE` que nadie lee cuelga al trabajador — con control positivo
+### 8.2 The `stderr` in `PIPE` that no one reads hangs the worker — with positive control
 
-Un `subprocess.run(..., capture_output=True)` no sufre esto: lee al final. Un
-**proceso de vida larga** con `stderr=PIPE` y nadie leyendo se para en cuanto la
-tubería se llena, y la tubería de Windows son **64 KiB**. RapidOCR emite una
-línea de `INFO` por fichero de pesos; PaddleOCR imprime más.
+A `subprocess.run(..., capture_output=True)` he doesn't suffer this: he reads at the end
+**long life process** with `stderr=PIPE` and nobody reading stands as soon as the pipe is filled, and the Windows pipe is **64 KiB**. RapidOCR issues a line of `INFO` by weight file; PaddleOCR prints more.
 
-Medido con un trabajador de mentira que escribe 4 000 líneas en `stderr` antes
-de decir «listo», con el tope de arranque bajado a 12 s a propósito:
+Measured with a lie worker who writes 4 000 lines `stderr` before saying “ready”, with the startup down to 12 on purpose:
 
-| variante | tiempo hasta el resultado | resultado |
+| variant | time to result | result |
 |---|---:|---|
-| **con** el hilo que drena | **0,06 s** | arranca |
-| **sin** el hilo que drena | **12,01 s** | agota el tope y muere |
+| **with** the thread that drains | **0,06 s** | start |
+| **without** the thread that drains | **12,01 s** | he's exhausted and he dies |
 
-El control positivo es lo que hace que la prueba signifique algo: sin él,
-`test_arranca_pese_a_4000_lineas_de_stderr` sería una prueba que pasa siempre
-(trampa 38). El anillo de 50 líneas que se conserva es **para el humano que
-depura** y sale por un método aparte (`Trabajador.diagnostico()`): *nunca
-devolver `stderr` crudo* sigue valiendo por el camino normal.
+Positive control is what makes the test mean something: without it,
+`test_arranca_pese_a_4000_lineas_de_stderr` would be a test that happens always (pitfall) 38). The ring of 50 lines that are preserved **for the human being who debues** and it comes out by a separate method (`Trabajador.diagnostico()`): *never return `stderr` raw* still worth it on the normal road.
 
-### 8.3 La recta de RapidOCR subestima 339 MiB en el tramo de en medio
+### 8.3 The RapidOCR Straight underestimates 339 MiB on the mid-stage
 
-`ocr-produccion-sidecar.md` §5.1 publica para RapidOCR
-`ordenada 643, 109 MiB/Mpx, tope 1 526`, con **r²=0,7581**, y explica el r² malo
-diciendo que *«no es ruido: es la saturación»*. Eso es cierto en el extremo y
-**engañoso en el medio**:
+`ocr-produccion-sidecar.md` §5.1 public for RapidOCR
+`ordenada 643, 109 MiB/Mpx, tope 1 526`, with **r2=0,7581**, and explains the bad r2 saying *«it's not noise: it's saturation»*. That's true at the end and
+**deceptive in the middle**:
 
-| Mpx | modelo `min(643 + 109·Mpx, 1526)` | medida de §3.3 de aquel informe | residuo |
+| Mpx | model `min(643 + 109·Mpx, 1526)` | measure §3.3 of that report | residue |
 |---:|---:|---:|---:|
-| 0,550 | 703 | 556 | +147 (sobreestima) |
+| 0,550 | 703 | 556 | +147 (overestimate) |
 | 1,248 | 779 | 688 | +91 |
 | 2,221 | 885 | 944 | **−59** |
 | 4,352 | **1 117** | **1 456** | **−339** |
 | 8,882 | 1 526 | 1 456 | +70 |
 
-**Un modelo que subestima no es una cota superior**, y un presupuesto construido
-sobre él se queda corto justo donde no hay aviso. Aquí no rompe nada porque el
-**margen de 500 MiB lo tapa por 161**, pero eso convierte el margen en una pieza
-que sostiene el modelo y no en un lujo: **bajarlo a 300 MiB dejaría la celda de
-4,352 Mpx en descubierto**. Queda escrito, y con una prueba que lo fija.
+**A model that underestimates is not a top-tight**, and a budget built on it is short right where there is no notice. Here it does not break anything because
+**margin 500 MiB's got it covered by 161**, but that makes the margin a piece that supports the model and not a luxury: **get him down 300 MiB would leave the cell 4,352 Mpx in uncovered**. It is written, and with a test that fixes it.
 
-*(No invalida ninguna cifra publicada: G5 declaró la recta como cota floja y no
-la usó para presupuestar nada. Lo que se corrige es la lectura de su r².)*
+*(Does not invalidate any published number: G5 declared the straight as a loose blanket and did not use it to budget anything. What is corrected is the reading of its r2.)*
 
-### 8.4 Lo que NO conseguí refutar
+### 8.4 What I couldn't refute
 
-- **El orden descendente de un lote.** Se comprueba en §6 y sale como se
-  esperaba: sobre el motor de producción, que tiene tope propio, **no hay
-  diferencia** entre ascendente y descendente. Es un resultado nulo **con su
-  mecanismo dicho** —el recorte a 2 000 px hace que los folios grandes sean el
-  mismo array— y por tanto no dice nada contra la medida de EasyOCR, que sí la
-  tenía. Un resultado nulo sin mecanismo se cae en cuanto cambie el motor
-  (trampa 56).
-- **La cláusula de precisión.** Distancia de edición 0 en los tres documentos
-  que ya la cumplían (§6). No he movido `d3` ni `escaneado_d4`, y no lo prometo.
+- **The descending order of a lot.** Checked in §6 and it comes out as expected: about the production engine, which has its own top, **there's no difference** between ascendant and descendant. It is a zero result **with its mechanism** —the cut to 2 000 px makes the large folios the same array—and therefore says nothing against the EasyOCR measure, which did. A null, unmodified result falls as soon as the engine changes
+  (pitfall 56).
+- **The Precision clause.** Editing distance 0 in the three documents that already fulfilled it (§6). I haven't moved `d3` nor `escaneado_d4`, and I don't promise.
 
 ---
 
-## 9. Lo que este informe NO cubre
+## 9. What this report does not cover
 
-- **Docling no se ha medido, y el hito lo nombra.** El enunciado pide *«Docling
-  con RapidOCR en `backend="torch"`»* y aquí solo hay **RapidOCR ONNX suelto**.
-  El backend `torch` tiene otro asignador y **no se puede suponer que hereda el
-  tope de 1 526 MiB**. Es el mismo pendiente que dejó G5, y sigue abierto.
-- **La mitad de audio del hito está a medias.** El criterio nombra
-  *«faster-whisper (`distil` ≤30 s, `large-v3` por encima)»*; aquí se han medido
-  los dos modelos y **el umbral de 30 s no se ha implementado en el sidecar**:
-  `filex/sidecar.py` gestiona motores de OCR, y el registro de modelos de audio
-  usaría las mismas piezas pero **no está escrito ni medido**.
-- **Un solo documento base para la VRAM.** Toda la parte de tamaños sale de
-  `escaneado_d4` reescalado. Si el coste dependiera del **contenido** (número de
-  cajas detectadas) y no solo del tamaño del array, aquí no se vería.
-- **La vía de entrada `ndarray` no se ha medido.** El sidecar entrega **ruta**
-  siempre, que es la vía con la que están medidas todas las rectas. Repartir un
-  array a varios motores vale hasta **12,58 puntos de CER** (trampa 30) y es un
-  cambio de adaptador, no de sidecar.
-- **Un solo actor.** Todo con un usuario y una tarjeta. Dos sidecars de dos
-  usuarios sobre la misma GPU no se han probado; el `GPU_GUARD` los vería por
-  VRAM libre total, pero eso es una expectativa, no una medida.
-- **Nada de esto se ha medido en CPU.** El dispositivo está fijado a `cuda`
-  (trampa 11) y el camino de CPU del sidecar solo tiene pruebas de lógica.
-- **El sidecar no está enchufado a `filex/nucleo.py`.** Es una pieza con su API
-  y sus pruebas; **quién lo llama y cuándo** es trabajo del hito que lo integre,
-  y este informe no lo toca (ese fichero es de otro agente esta ronda).
+- **Docling hasn't been measured, and the milestone calls him.** The statement calls for *«Docling with RapidOCR in `backend="torch"`»* and here's only **RapidOCR ONNX loose**.
+  The backend `torch` has another assignor and **you can't suppose he inherits the cap 1 526 MiB**. It's the same slope that you left G5, and remains open.
+- **Half the audio of the milestone is halfway.** The criterion appoints
+  *«faster-whisper (`distil` ≤30 s, `large-v3` above)»*; here the two models have been measured and **the threshold 30 s has not been implemented in the sidecar**:
+  `filex/sidecar.py` manages OCR engines, and the record of audio models would use the same parts but **is not written or measured**.
+- **A single base document for the VRAM.** All the size part comes out of
+  `escaneado_d4` if the cost depends on the **contents** (number of detected boxes) and not just the size of the array, here would not be seen.
+- **The entrance path `ndarray` not measured.** The sidecar delivers **path** always, that is the way with which all the straights are measured. Sharing an array to several engines is worth up to **12,58 CER points** (pitfall 30) and it's a change of adapter, not sidecar.
+- **One actor.** All with a user and a card. Two-user sidecars on the same GPU have not been tested; the `GPU_GUARD` I would see them for total free VRAM, but that's an expectation, not a measure.
+- **None of this has been measured on CPU.** The device is set to `cuda` (pitfall 11) and the CPU road of the sidecar has only test of logic.
+- **The sidecar is not plugged into `filex/nucleo.py`.** It's a piece with your API and its testing; **who calls him and when** is the work of the milestone that integrates it, and this report does not touch it (that file is from another agent this round).
 
 ---
 
-## 10. Reglas del encargo
+## 10. Rules of the order
 
-| regla | estado |
+| rule | status |
 |---|---|
-| Escribir solo en `filex/sidecar.py`, `bench/scripts/ocr_motor.py`, `pruebas/test_hito6.py`, `bench/hito6-sidecar.md`, `bench/salidas-hito6/` | **Cumplida.** `git status` al terminar no muestra ningún otro fichero tocado |
-| No tocar `filex/verificador.py`, `nucleo.py`, `contrato.py`, `gpu.py`, `cerrojo.py`, `huella.py`, `sondeo*`, `ocr_eval.py`, `harness.sh`, `referencia.json`, informes ajenos | **Cumplida.** `gpu.py` y `ocr_eval.py` **importados y usados**, no editados; `referencia.json` ni abierto |
-| Corpus LFS | `corpus/imagen/tipico.png` venía en **130 B**; `git lfs checkout` (266 MB, del almacén local, sin red) antes de nada |
-| Lock de GPU con `filex/gpu.py` | **Cumplida en las cinco tandas.** Es además el primer arnés `.py` del proyecto que lo toma (§1.1) |
-| Medianas de n≥9 con los dos testigos y tope de 20 s | **Cumplida.** n=10 corridas por fase, la primera descartada (trampa 7); los dos testigos en las 100+ corridas |
-| Marcar MEDIDO/PENDIENTE | **Cumplida** |
-| Trampa 68: el criterio nombra el tamaño de la entrada | **Cumplida.** `mpx_max` es un campo obligatorio de `Perfil`, y la cláusula B publica los tres tamaños admisibles |
-| Trampa 62: preguntar al instrumento su resolución | **Cumplida.** Reloj (1e-07 s) y ruido de la sonda de VRAM (±43 MiB) declarados antes de usarlos |
-| Dispositivo fijado (trampa 11) | **Cumplida.** `cuda` en todo, y en cada resultado del sidecar |
-| Vía de entrada declarada (trampa 30) | **Cumplida.** `ruta`, en cada resultado |
-| Timeouts explícitos | **Cumplida.** Arranque, petición, NVENC (`-t` DENTRO de la orden), sonda y testigos |
-| Dos intentos por problema | **Cumplida.** La coresidencia: intento 1 (mismo proceso) muere, intento 2 (orden invertido y dos procesos) funciona y se mide. Nada de bucles de reintento |
-| Directorio desechable y censo (R21) | **Cumplida.** Un desechable por trabajador, censado al arrancar y al cerrar: **0 sobrantes**; `git status` limpio salvo lo mío |
-| No versionar binarios regenerables, pero **guardar el texto** | **Cumplida.** Los PNG del rasterizado se borran con `sha256` y orden exacta en el `MANIFIESTO.md`; **las salidas de OCR en texto se quedan** (fila N17) |
-| Nada instalado en los venv | **Cumplida.** `.venv-ai` solo se usó para ejecutar |
-| Suite verde | **Cumplida.** De **348 passed, 6 skipped** a **398 passed, 8 skipped**. Las 348 anteriores, intactas |
-| GPU libre al terminar | **Cumplida.** Lock libre, **10 380 MiB libres**, y un censo de procesos: **cero** procesos de Python míos vivos |
+| Write only in `filex/sidecar.py`, `bench/scripts/ocr_motor.py`, `pruebas/test_hito6.py`, `bench/hito6-sidecar.md`, `bench/salidas-hito6/` | **Met.** `git status` at the end of the file does not display any other file |
+| Don't touch `filex/verificador.py`, `nucleo.py`, `contrato.py`, `gpu.py`, `cerrojo.py`, `huella.py`, `sondeo*`, `ocr_eval.py`, `harness.sh`, `referencia.json`, reports other than | **Met.** `gpu.py` and `ocr_eval.py` **imported and used**, not edited; `referencia.json` nor open |
+| Corpus LFS | `corpus/imagen/tipico.png` I was coming in **130 B**; `git lfs checkout` (266 MB, local warehouse, no network) before anything |
+| GPU Lock with `filex/gpu.py` | **Implemented in the five tandas.** It's also the first harness `.py` of the project that takes it (§1.1) |
+| Mediums of n≥9 with the two witnesses and 20 s | **Met.** n=10 run by phase, the first discarded (pitfall 7); the two witnesses in the 100+ cumshot |
+| Marking MEASURE/PENDENT | **Met** |
+| Pitfall 68: the criterion name the size of the entrance | **Met.** `mpx_max` is a compulsory field `Perfil`, and clause B publishes the three admissible sizes |
+| Pitfall 62: ask the instrument its resolution | **Met.** Watch (1st)-07 (s) and noise of the VRAM probe (±43 MiB) declared before using them |
+| Device fixed (pitfall) 11) | **Met.** `cuda` in everything, and in each result of the sidecar |
+| Declared entrance path (pitfall) 30) | **Met.** `ruta`, in each result |
+| Explicit timeouts | **Met.** Start, petition, NVENC (`-t` NON-DENTRO, probe and witnesses |
+| Two attempts at trouble | **Met.** The choresidence: I try 1 (process itself) dies, try 2 (order invested and two processes) works and is measured. No resting loops |
+| Disposable directory and census (R21) | **Met.** A disposable per worker, charged at booting and closing: **0 leftovers**; `git status` clean, except mine |
+| Do not version regenerable binaries, but **save the text** | **Met.** The PNGs of the rasterization are erased with `sha256` and exact order in the `MANIFIESTO.md`; **the outputs of OCR in text are left** (row N17) |
+| Nothing installed in the venv | **Met.** `.venv-ai` only used to execute |
+| Green Suite | **Met.** De **348 passed, 6 skipped** to **398 passed, 8 skipped**. The 348 previous, intact |
+| GPU free at end | **Met.** Free lock, **10 380 Free MiB**, and a process census: **zero** processes of Python my living |
 
 ---
 
-## 11. Trampas propuestas para `CLAUDE.md` — **NO APLICADAS**
+## 11. Proposed pitfalls for `CLAUDE.md` — **NOT APPLIED**
 
-Rango **82-85, cerrado**. **No se han escrito en `CLAUDE.md`.**
+Rank **82-85, closed**. **They have not been written in `CLAUDE.md`.**
 
-> **82. Dos bibliotecas de GPU en el mismo entorno pueden traer la MISMA DLL con
-> distinto contenido, y entonces quien la carga PRIMERO decide si la otra
-> funciona — MEDIDO** (`bench/hito6-sidecar.md` §2). En `.venv-ai` hay **dos
-> `cudnn64_9.dll`**: la de `ctranslate2` (266 288 B) y la de `torch\lib`
-> (438 840 B, que además trae los siete módulos en que cuDNN 9 está partida).
-> Importando `faster-whisper` **antes** que RapidOCR, el proceso muere en **10 de
-> 10** con `Could not load symbol cudnnGetLibConfig. Error code 127` y
-> `rc=0xC0000409` —`__fastfail`, **sin excepción que capturar**—; invirtiendo el
-> orden, **0 de 10**. **Consecuencia de diseño: un criterio de aceptación que
-> dice «dos modelos residentes» tiene que decir EN CUÁNTOS PROCESOS**, y la
-> respuesta segura es uno por motor, que aquí cuesta **+98 MiB (×1,027)**. Y el
-> corolario general: **cuando dos venvs de IA se junten, inventaría las DLL
-> repetidas antes de suponer que conviven** — `ctranslate2`, `torch`,
-> `onnxruntime` y `paddle` traen las suyas.
+> **82. Two GPU libraries in the same environment can bring the SAME DLL with different content, and then who the FIRST load decides if the other works — MEASURED** (`bench/hito6-sidecar.md` §2). In `.venv-ai` there are **two
+> `cudnn64_9.dll`**: of the `ctranslate2` (266 288 B) and that of `torch\lib` (438 840 B, which also brings the seven modules in which cuDNN 9 is heading).
+> Importing `faster-whisper` **before** that RapidOCR, the process dies in **10 of 10** with `Could not load symbol cudnnGetLibConfig. Error code 127` and
+> `rc=0xC0000409` —`__fastfail`, **without exception to capture**—; by investing in order, **0 of 10**. **Consequences of design: an acceptance criterion that says "two resident models" has to say in what process**, and the safe answer is one by motor, which here costs **+98 MiB (×1,027)**. And the general choir: **when two AI venvs are joined, I'd invent the repeated DLLs before I figured they'd live** — `ctranslate2`, `torch`,
+> `onnxruntime` and `paddle` bring yours.
 
-> **83. Un `stderr` en `PIPE` que nadie lee es un tope de 64 KiB, y el proceso se
-> cuelga escribiendo un LOG — MEDIDO, con control positivo** (ídem §8.2). Con un
-> trabajador que emite 4 000 líneas en `stderr` antes de decir «listo»: **sin**
-> el hilo que drena, el arranque **no termina** (12,01 s hasta el tope); **con**
-> él, **0,06 s**. `subprocess.run(capture_output=True)` no lo sufre porque lee al
-> final, así que **el modo de fallo aparece justo al pasar de invocar un motor a
-> mantener un proceso vivo**, que es lo que hace un sidecar. Y la mitad
-> defensiva: el `stderr` drenado se guarda en un anillo **para el humano que
-> depura** y sale por un método aparte — *nunca devolver `stderr` crudo* sigue
-> valiendo por el camino normal.
+> **83. A `stderr` in `PIPE` that no one reads is a cap 64 KiB, and the process hangs by writing a LOG — MEASURED, with positive control** (same as above §8.2). With a worker who issues 4 000 lines `stderr` before saying “ready»: **without** the thread that drains, the startup **it doesn't end** (12,01 to the top); **with** he's the one who's the one, **0,06 s**. `subprocess.run(capture_output=True)` he doesn't suffer because he reads to
+> final, so **the fault mode appears just as you move from invoking a motor to keeping a process alive**, that is what makes a sidecar, and half defensive: the `stderr` drenadoes is kept in a ring **for the human being who debues** and it comes out by a separate method — *never return `stderr` raw* still worth it on the normal road.
 
-> **84. No edites el código que está bajo medición: la tanda se parte en dos
-> poblaciones y no lo dice nadie — MEDIDO por accidente** (ídem §8.1). Con una
-> tanda de 60 corridas en marcha, un cambio en `filex/sidecar.py` hizo que una
-> corrida muriera con `AttributeError` **y que las cuatro anteriores de esa fase
-> hubieran medido otra versión del código**. La que murió fue la suerte: la que
-> hace daño es la que sigue devolviendo un número. **Lo que hay que tirar no es
-> la corrida rota, es la tanda**, y el arreglo es una regla de proceso, no de
-> código: mientras haya una tanda corriendo, el código que mide y el código que
-> se mide **no se tocan**.
+> **84. Don't edit the code that is under measurement: the batch is part of two populations and nobody says it — ACID by accident** (same as above §8.1). With a batch 60 cumshots in progress, a change in `filex/sidecar.py` made a run to die with `AttributeError` **and that the previous four of that phase would have measured another version of the code**. The one who died was the lucky one:
+> hurts is the one that keeps returning a number. **What to throw is not the broken cumshot, it's the batch**, and the arrangement is a process rule, not code: as long as there is a batch running, the code that measures and the code that is measured **don't touch**.
 
-> **85. Un modelo publicado como «cota superior» puede SUBESTIMAR en el tramo de
-> en medio, y su r² malo lo estaba anunciando — MEDIDO** (ídem §8.3). La recta de
-> RapidOCR `min(643 + 109·Mpx, 1526)` (r²=0,7581) pide **1 117 MiB a 4,352 Mpx**
-> donde su propio informe midió **1 456**: **−339**, y en dos de los cinco puntos
-> el residuo es negativo. El r² se había leído como *«no es ruido, es la
-> saturación»*, que es cierto **en el extremo** y falso en el medio. No rompe
-> nada porque el margen de 500 MiB lo tapa por 161 — **y eso convierte el margen
-> en la pieza que sostiene el modelo**, así que bajarlo deja una celda en
-> descubierto. **Cuando heredes un modelo con r² malo, tabula el residuo punto
-> por punto antes de presupuestar con él: la explicación del r² no es el
-> residuo.**
+> **85. A model published as a "top quote" can SUBESTIMAR in the middle section, and its bad r2 was announcing it — MEASURED** (same as above §8.3). The RapidOCR Straight `min(643 + 109·Mpx, 1526)` (r2=0,7581) requests **1 117 MiB to 4,352 Mpx** where his own report measured **1 456**: **−339**, and in two of the five points the residue is negative *«it's not noise, it's the
+> saturation»*, that's true **on the end** and false in the middle, it doesn't break anything because the margin of 500 MiB's got it covered by 161 — **and that turns the margin into the piece that supports the model**, so, lowering it leaves a cell in the open. **When you inherit a model with bad r2, tabulate the point-by-point residue before budgeting with it: the r2 explanation is not the residue.**
 
 ---
 
-## 12. Ficheros
+## 12. Files
 
-### Código entregado
+### Code handed over
 
-| ruta | qué es |
+| path | description |
 |---|---|
-| `filex/sidecar.py` | **nuevo.** El sidecar: `Motor`, `Perfil`, `decidir`, `orden_descendente`, `megapixeles`, `Trabajador`, `Registro`, y el modo `--trabajador` que corre bajo el intérprete de cada venv |
-| `pruebas/test_hito6.py` | **nuevo.** 52 pruebas: rectas, decisión, orden, geometría, presupuesto, registro (TTL/LRU/reciclado), protocolo del trabajador y forma sobre el AST |
-| `bench/scripts/ocr_motor.py` | **modificado (N23).** Los dos testigos de ruido con tope propio, el veredicto en el resumen y la resolución del reloj declarada |
+| `filex/sidecar.py` | **new.** The sidecar: `Motor`, `Perfil`, `decidir`, `orden_descendente`, `megapixeles`, `Trabajador`, `Registro`, and mode `--trabajador` which runs under the interpreter of each venv |
+| `pruebas/test_hito6.py` | **new.** 52 tests: straight, decision, order, geometry, budget, record (TTL/LRU/recycled), worker's protocol and form on the AST |
+| `bench/scripts/ocr_motor.py` | **modified (N23).** The two voice-witnesses with their own tip, the verdict in the summary and the resolution of the clock declared |
 
-### Arneses y salidas
+### Arnes and outputs
 
-| ruta | qué es |
+| path | description |
 |---|---|
-| `bench/salidas-hito6/preparar_h6.py` | rasteriza con Ghostscript y **compara los `sha256` con los de G5** |
-| `bench/salidas-hito6/coresidencia.py` | el arnés del factorial: fases `base`, `solo_audio`, `solo_ocr`, `solo_nvenc`, `coresidente`, `coresidente_inv`, `dos_procesos` |
-| `bench/salidas-hito6/run_h6.py` | el lanzador, **con el lock de GPU tomado desde Python** |
-| `bench/salidas-hito6/testigos.py` | los dos testigos de ruido con tope |
-| `bench/salidas-hito6/sonda_cudnn.py` | el inventario de cuDNN y los módulos vivos del proceso (§2.2) |
-| `bench/salidas-hito6/verificar_criterio.py` | V1-V5: TTL, orden, rechazo, reciclado, presupuesto |
-| `bench/salidas-hito6/orden_lote.py` | V2 repetido n=5 con las dos órdenes alternadas |
-| `bench/salidas-hito6/precision_h6.py` | V6: la cláusula de precisión con `ocr_eval.py` importado |
-| `bench/salidas-hito6/plan_gen.py`, `plan_*.json` | los planes de tanda |
-| `bench/salidas-hito6/analisis_h6.py`, `ver.py` | las tablas de §3 |
-| `bench/salidas-hito6/{json,logs,texto}/` | resultados crudos, trazas y **las salidas de OCR y de transcripción en texto** |
-| `bench/salidas-hito6/MANIFIESTO.md` | cómo se reproduce todo, con `sha256` de los PNG borrados |
+| `bench/salidas-hito6/preparar_h6.py` | rasterizes with Ghostscript and **compares `sha256` with the G5** |
+| `bench/salidas-hito6/coresidencia.py` | the arne of the factorial: phases `base`, `solo_audio`, `solo_ocr`, `solo_nvenc`, `coresidente`, `coresidente_inv`, `dos_procesos` |
+| `bench/salidas-hito6/run_h6.py` | the pitcher, **with the GPU lock taken from Python** |
+| `bench/salidas-hito6/testigos.py` | the two witnesses of noise with a stop |
+| `bench/salidas-hito6/sonda_cudnn.py` | the inventory of cuDNN and the live modules of the process (§2.2) |
+| `bench/salidas-hito6/verificar_criterio.py` | V1-V5: TTL, order, rejection, recycling, budget |
+| `bench/salidas-hito6/orden_lote.py` | V2 repeated=5 with the two alternate orders |
+| `bench/salidas-hito6/precision_h6.py` | V6: the precision clause with `ocr_eval.py` imported |
+| `bench/salidas-hito6/plan_gen.py`, `plan_*.json` | the plans of the batch |
+| `bench/salidas-hito6/analisis_h6.py`, `ver.py` | tables of §3 |
+| `bench/salidas-hito6/{json,logs,texto}/` | raw results, traces and **OCR and text transcript outputs** |
+| `bench/salidas-hito6/MANIFIESTO.md` | how it reproduces everything, with `sha256` of the PNG erased |
 
-### Estado al terminar
+### State at the end of the
 
-- **Suite:** **398 passed, 8 skipped**, desde **348 passed, 6 skipped**. Los dos
-  `skip` nuevos son los dos que tienen que serlo: `ConLaTarjeta` (detrás de
-  `FILEX_PRUEBAS_SIDECAR=1`, porque el lock de GPU es de máquina y meterla en la
-  suite sería robarle la tarjeta a quien esté midiendo — con la variable puesta,
-  **50 passed**) y `test_png_del_rasterizado` (el ráster se borra al terminar,
-  §6 del `CLAUDE.md`; la geometría queda cubierta por dos pruebas con PNG y JPEG
-  **sintéticos**, que no dependen de ningún binario).
+- **Suite:** **398 passed, 8 skipped**, from **348 passed, 6 skipped**. Both
+  `skip` new are the two that have to be: `ConLaTarjeta` (behind
+  `FILEX_PRUEBAS_SIDECAR=1`, because the GPU lock is machine and put it in the suite would be to steal the card to whoever is measuring — with the variable set,
+  **50 passed**) and `test_png_del_rasterizado` (the ray is erased when it's finished, §6 of the `CLAUDE.md`; geometry is covered by two tests with PNG and JPEG
+  **synthetic**, that do not depend on any binary).
 - **Huella:** `sondeo.diagnostico()` → `caducados: {}`, `sin_huella: []`,
-  `build_distinto: []`. **Comprobado, no supuesto**: `filex/sidecar.py` es un
-  módulo nuevo que ningún motor alcanza desde `verificar()` ni desde su MRO, y
-  `bench/scripts/ocr_motor.py` no es código del paquete.
-- **GPU:** lock libre, cero procesos de OCR o de audio propios vivos, y la VRAM
-  de vuelta en su base.
+  `build_distinto: []`. **Checked, not supposed**: `filex/sidecar.py` is a new module that no engine reaches from `verificar()` and from his MRO,
+  `bench/scripts/ocr_motor.py` it's not package code.
+- **GPU:** lock free, zero OCR or live audio processes, and VRAM back on its base.
 
 ---

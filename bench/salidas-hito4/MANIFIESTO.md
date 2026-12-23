@@ -1,40 +1,29 @@
-# `bench/salidas-hito4/` — evidencia del hito 4 (capa MCP)
+# `bench/salidas-hito4/` — evidence of the milestone 4 (MCP layer)
 
-**Agente K3 · 22 de agosto de 2026 · 628 KB, todo texto.** No hay ninguna salida
-binaria versionada: las conversiones de las pruebas se escriben en directorios
-desechables y se borran. Los `.jsonl` son **logs**, que sí se versionan
-(`CLAUDE.md` §6): son la trazabilidad de cada afirmación del informe.
+**Agent K3 · 22 August 2026 · 628 KB, all text.** There is no versioned binary output: the test conversions are written in disposable directories and deleted `.jsonl` are **logs**, they do (`CLAUDE.md` §6): are the traceability of each statement in the report.
 
-**Entorno de todas las medidas:** Windows 10 Home 19045 · 12 núcleos · Python
-3.11.9 · **Claude Code 2.1.239** · `mcp 2.0.0` en `.venv-mcp-filex` (venv propio;
-`mcp~=1.8.0` y `mcp>=2.0.0` no coexisten) · sesión de escritorio remoto activa,
-así que **todo SUCIA por estructura**. Sin GPU: nada de aquí la usa y no se tomó
-el lock.
+**Entity of all measures:** Windows 10 Home 19045 · 12 cores · Python 3.11.9 · **Claude Code 2.1.239** · `mcp 2.0.0` in `.venv-mcp-filex` (venv own;
+`mcp~=1.8.0` and `mcp>=2.0.0` do not coexist) · active remote desktop session, so **all SUBJECT by structure**. Without GPU: nothing here uses it and it didn't take the lock.
 
-> ⚠ **El registro de motores cambió a media sesión.** Hasta las 08:58 había tres
-> motores nativos (imagemagick, ghostscript, ffmpeg, **156 aristas**); a partir
-> de esa hora, `filex/motor_contenedor.py` de K1 añadió LibreOffice, Pandoc y
-> Calibre (**215 aristas**). **Todo lo medido entre 08:19 y 08:56 es con tres
-> motores**; solo `h4_tokens_catalogo.json` (09:01) es con seis. Está dicho en
-> cada fila, y la diferencia es en sí misma un resultado (§4 del informe).
+> ⚠ **Engine registration changed to half a session.** Till 08:58 there were three native motors (ImageMagick, Ghostscript, FFmpeg, **156 edges**); from that hour, `filex/motor_contenedor.py` of K1 added LibreOffice, Pandoc and Calibre (**215 edges**). **Everything measured between 08:19 and 08:56 it's with three engines**; only `h4_tokens_catalogo.json` (09:01) it's six
+> each row, and the difference is in itself a result (§4 of the report).
 
 ---
 
-## Arneses (se ejecutan; reproducen las cifras)
+## Arneses (executed; reproduced figures))
 
-| Fichero | Qué mide | Orden exacta |
+| File | What it measures | Order exact |
 |---|---|---|
-| `h4_tokens_catalogo.py` | Presupuesto de catálogo en tokens y **la curva de variantes** (qué cuesta cada regla de cobertura) | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_tokens_catalogo.py` |
-| `h4_arranque.py` | Arranque en frío por JSON-RPC crudo, n=9, con calentamiento | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_arranque.py` |
-| `h4_inspect_r8.py` | `inspect` en proceso vs staging (R8) vs `ffprobe`, n=15, **dos testigos de ruido** | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_inspect_r8.py` |
-| `h4_r4_latencia.py` | R4: ¿mismo mensaje **y misma latencia** para «prohibido» y «no existe»? n=201 | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_r4_latencia.py` |
-| `h4_ads_w9.py` | W9 (flujos alternativos) reproducido en el núcleo + el parche propuesto probado **en memoria** + regresión de las dos suites | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_ads_w9.py` |
-| `h4_spec_sonda.py` | Genera el `spec.json` para el **arnés compartido** `bench/scripts/mcp_probe_bin.py` (que **no se copió ni se tocó**) | ver abajo |
-| `h4_cliente.py` | El experimento contra **Claude Code real**: ¿se abstiene fuera de cobertura? ¿llega el catálogo diferido? | `H4_N=3 .venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_cliente.py` |
-| `h4_registrar_mcp.py` | Da de alta `filex` en la `.mcp.json` **del proyecto** | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_registrar_mcp.py` |
+| `h4_tokens_catalogo.py` | Catalog budget in tokens and **the curve of variants** (what costs every coverage rule) | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_tokens_catalogo.py` |
+| `h4_arranque.py` | Cold opening by raw JSON-RPC, n=9, with warming | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_arranque.py` |
+| `h4_inspect_r8.py` | `inspect` in process vs staging (R8) vs `ffprobe`, n=15, **two noise witnesses** | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_inspect_r8.py` |
+| `h4_r4_latencia.py` | R4: same message **and the same latency** for «prohibited» and «doesn’t exist»? n=201 | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_r4_latencia.py` |
+| `h4_ads_w9.py` | W9 (alternative flows) reproduced in the core + the proposed patch tested **in memory** + regression of the two suites | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_ads_w9.py` |
+| `h4_spec_sonda.py` | Generate the `spec.json` for the **shared harness** `bench/scripts/mcp_probe_bin.py` (that **it didn't get copied or touched**) | see below |
+| `h4_cliente.py` | The experiment against **Claude Code real**: abstains outside coverage? Does the deferred catalogue? | `H4_N=3 .venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_cliente.py` |
+| `h4_registrar_mcp.py` | High-level Da `filex` in the `.mcp.json` **of the project** | `.venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_registrar_mcp.py` |
 
-La sonda va en dos pasos, y **el cliente es de otra era a propósito** (`mcp
-1.29.0` contra un servidor `2.0.0`, que es la comprobación de §5.3):
+The probe goes in two steps, and **the client is from another era on purpose** (`mcp 1.29.0` against a server `2.0.0`, that is the check §5.3):
 
 ```
 .venv-mcp-filex/Scripts/python.exe bench/salidas-hito4/h4_spec_sonda.py
@@ -42,32 +31,28 @@ La sonda va en dos pasos, y **el cliente es de otra era a propósito** (`mcp
     bench/salidas-hito4/h4_spec.json bench/salidas-hito4/h4_sonda.json
 ```
 
-## Resultados
+## Results
 
-| Fichero | Contenido | Cifra de cabecera |
+| File | Contents | Heading figure |
 |---|---|---|
-| `h4_tokens_catalogo.json` | Curva de 7 variantes de catálogo | **1.605 tok** (6 motores) · con 3 motores eran **1.503** · presupuesto declarado **1.200** |
-| `h4_arranque.json` | n=9, con calentamiento | `initialize` **1.882 ms**, `tools/list` +2,3 ms |
-| `h4_inspect_r8.json` | 5 ficheros × 3 rivales | `inspect` **0,21–0,59 ms** (no 0,04–0,06) |
-| `h4_r4_latencia.json` | 6 celdas, n=201 | fuera-existe **6,5 µs** vs fuera-no-existe **6,4 µs** → razón **1,016** |
-| `h4_ads_w9.json` | Antes / media corrección / corrección completa + regresión | lee 72 B y escribe 94 B por ADS con `veredicto: ok`; corregido, **61 pruebas en verde** |
-| `h4_sonda.json` | 12 llamadas por el arnés compartido | `tokens_catalogo` **1.503** (confirma la medida propia por otra vía) |
-| `h4_cliente.json` | 15 ejecuciones de `claude -p` | **15/15 aciertos**, **15/15 con catálogo diferido** |
-| `h4_cli_*.jsonl` | Trazas `stream-json` de las 15 ejecuciones | son la prueba de **qué** herramienta actuó, no solo de que acertó |
-| `h4_sonda_stderr.txt` | `stderr` del servidor durante la sonda | el aviso `SEP-2577` de `roots` deprecado |
-| `h4_spec.json`, `h4_mcp_cliente.json` | Entradas generadas | — |
-| `h4_roto.png` (110 B) | Fixture: PNG con firma válida y cuerpo basura | para el caso «el motor falla» |
+| `h4_tokens_catalogo.json` | Curve of 7 catalogue variants | **1.605 tok** (6 motors) · with 3 engines **1.503** · budget **1.200** |
+| `h4_arranque.json` | n=9, with warming | `initialize` **1.882 ms**, `tools/list` +2,3 ms |
+| `h4_inspect_r8.json` | 5 files × 3 rivals | `inspect` **0,21–0,59 ms** (no 0,04–0,06) |
+| `h4_r4_latencia.json` | 6 cells, n=201 | fuera-existe **6,5 µs** vs out-no-exist **6,4 µs** → reason **1,016** |
+| `h4_ads_w9.json` | Before / average correction / complete correction + regression | reads 72 B and write 94 B by ADS with `veredicto: ok`; fixed, **61 green tests** |
+| `h4_sonda.json` | 12 calls for shared harness | `tokens_catalogo` **1.503** (confirms its own measure by another way) |
+| `h4_cliente.json` | 15 executions `claude -p` | **15/15 matches**, **15/15 with deferred catalogue** |
+| `h4_cli_*.jsonl` | Trace `stream-json` of the 15 runs | are the test **what** tool acted, not only that it was successful |
+| `h4_sonda_stderr.txt` | `stderr` during the probe | the notice `SEP-2577` of `roots` pre-trial |
+| `h4_spec.json`, `h4_mcp_cliente.json` | Entries generated | — |
+| `h4_roto.png` (110 B) | Fixture: PNG with valid signature and garbage body | for the case “the engine fails» |
 
-## Lo que se generó y se borró
+## What was generated and erased
 
-`arena-cliente/` (605 KB de copias del corpus), `tmp/`, `tmp-sonda/` y los
-directorios de trabajo desechables de cada conversión. Ninguno se versiona: se
-reconstruyen ejecutando los arneses de arriba.
+`arena-cliente/` (605 KB of copies of the corpus), `tmp/`, `tmp-sonda/` and disposable work directories of each conversion. None is version: they are reconstructed by running the harnesses above.
 
-## Lo que NO se tocó
+## What was NOT touched
 
-`bench/scripts/mcp_probe_bin.py` (arnés compartido, usado tal cual con un spec
-propio) · `bench/salidas-referencia/referencia.json` · `~/.claude.json` ·
+`bench/scripts/mcp_probe_bin.py` (arnés shared, used as with a spec of its own) · `bench/salidas-referencia/referencia.json` · `~/.claude.json` ·
 `.venv-ai`, `.venv-paddle`, `.venv-mcp-md`, `.venv-marker` · `filex/nucleo.py`,
-`motores.py`, `grafo.py`, `contrato.py`, `confinamiento.py` (el parche de W9 se
-probó **en memoria**, no en disco) · `pruebas/test_hito1.py` · `.wslconfig`.
+`motores.py`, `grafo.py`, `contrato.py`, `confinamiento.py` (the patch W9 tested **in memory**, not on disk) · `pruebas/test_hito1.py` · `.wslconfig`.

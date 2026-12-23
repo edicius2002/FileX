@@ -1,55 +1,46 @@
-# Cierre de las aristas documentales — `csv` deja de ser un callejón sin salida
+# Document conversion routes and CSV output
 
-worker7, carril `edicius2002/filex-aristas-doc`, base `main`. Ejecuta `ENCARGO.md`
-íntegro. Ficheros propios de este carril: `filex/formatos.py`,
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/aristas-documentales-cierre.md)
+
+worker7, lane `edicius2002/filex-aristas-doc`, base `main`. Achietta `ENCARGO.md` full. Ficheros of this lane: `filex/formatos.py`,
 `filex/motor_contenedor.py`, `filex/sondeo/doc_libreoffice.json`,
-`filex/sondeo/doc_pandoc.json`. Las salidas de este informe viven en
-`bench/salidas-aristas-documentales-cierre/` (MANIFIESTO propio).
+`filex/sondeo/doc_pandoc.json`. The outputs of this report live in
+`bench/salidas-aristas-documentales-cierre/` (MANIFIESTO himself).
 
-**Resumen en una frase — MEDIDO**: `fx.destinos('csv')` pasaba de `[]` a 22
-destinos añadiendo 15 tuplas a `_DECLARADAS` y 5 formatos a `formatos.py`;
-tocar `_DECLARADAS` caducó la huella `motor` de las dos clases, y las 55
-aristas `REAL` resultantes (24 LibreOffice + 31 Pandoc) se RESONDEARON de
-verdad con `FileX.convertir()` real — 0 de 55 con `rc≠0` o `contrato=fallo`.
+**Summary in a sentence — MEASURED**: `fx.destinos('csv')` I was passing `[]` to 22 destinations adding 15 tuplas a `_DECLARADAS` and 5 formats a `formatos.py`;
+play `_DECLARADAS` the print's expired `motor` of the two classes, and the 55 edges `REAL` resulting (24 LibreOffice + 31 Pandoc) are truly RESONED with `FileX.convertir()` actual — 0 of 55 with `rc≠0` or `contrato=fallo`.
 
 ---
 
-## 1 · La causa, verificada leyendo el código (§1-§2 del encargo)
+## 1 · The cause, verified by reading the code (§1-§2 of the order)
 
-Confirmado exactamente como lo describe `ENCARGO.md`, leyendo `filex/
-motor_contenedor.py` y `filex/sondeo.py`:
+Confirmed exactly as you describe it `ENCARGO.md`, reading `filex/ motor_contenedor.py` and `filex/sondeo.py`:
 
-- `_aristas()` (`_EnContenedor`) solo construye `Arista`s desde `_MEDIDAS`,
-  `_MUERTAS` y `_DECLARADAS`. `csv`, `xlsx`, `pptx`, `odp`, `svg→pdf` y `tex`
-  **no tenían tupla en ningún sitio** de `LibreOfficeEnContenedor` ni
-  `PandocEnContenedor`, así que no había arista a la que superponer nada.
-- `sondeo.aplicar()` (`filex/sondeo.py:256-274`) itera sobre las `Arista` que
-  **ya existen** y busca `f"{a.origen}>{a.destino}"` en la tabla del JSON: una
-  entrada del JSON que no tiene arista correspondiente se ignora en silencio.
-  El sondeo sellado el 02/09 por worker2 (`filex/sondeo/doc_libreoffice.json`,
-  `doc_pandoc.json`) **ya traía las 15 medidas reales** desde esa fecha —
-  `csv>xlsx`, `csv>pdf`, `xlsx>pdf`, etc. — y ninguna se aplicaba porque
-  ninguna arista las esperaba.
+- `_aristas()` (`_EnContenedor`) just build `Arista`s from `_MEDIDAS`,
+  `_MUERTAS` and `_DECLARADAS`. `csv`, `xlsx`, `pptx`, `odp`, `svg→pdf` and `tex`
+  **they didn't have a tupper anywhere** of `LibreOfficeEnContenedor` nor
+  `PandocEnContenedor`, so there was no edge to overcoming anything.
+- `sondeo.aplicar()` (`filex/sondeo.py:256-274`) itera about the `Arista` that
+  **already** and look `f"{a.origen}>{a.destino}"` on the JSON table: a JSON entry that has no corresponding edge is ignored in silence.
+  The probe sealed 02/09 by worker2 (`filex/sondeo/doc_libreoffice.json`,
+  `doc_pandoc.json`) **I already brought the 15 actual measures** since that date —
+  `csv>xlsx`, `csv>pdf`, `xlsx>pdf`, etc. — and none applied because no edge expected them.
 
-Verificado en vivo, ANTES de tocar nada:
+Verified live, BEFORE touching anything:
 
 ```
 $ python -m filex destinos csv
 desde 'csv' (0 destinos):
 ```
 
-*(No se guardó la salida literal de esa primera comprobación porque `git
-status` de la rama estaba limpio al empezar y el primer comando que se
-ejecutó ya fue después de leer el código; el hueco `[]` lo confirma también
-`ENCARGO.md` y el propio `python -m filex motores` de antes de esta ronda,
-que no listaba ninguna arista `csv→*` en ningún motor.)*
+*(The literal output of that first check was not kept because `git status` the branch was clean when it started and the first command that was executed was already after reading the code; the gap `[]` confirms it also
+`ENCARGO.md` and the same `python -m filex motores` before this round, I didn't list any pea `csv→*` in no engine.)*
 
-## 2 · Los cinco formatos — `filex/formatos.py`
+## 2 · The five formats — `filex/formatos.py`
 
-Aplicado el diff de `bench/sondeo-documental.md` §7.4 sin cambios: `xlsx`,
-`ods`, `pptx`, `odp` y `tex`, los cinco `texto=True`, categorías `"hoja"` /
-`"presentacion"` / `"documento"` (se mantuvieron las que proponía S3, sin
-motivo para otras). Verificado:
+Applied the diff of `bench/sondeo-documental.md` §7.4 unchanged: `xlsx`,
+`ods`, `pptx`, `odp` and `tex`, the five `texto=True`, category `"hoja"` /
+`"presentacion"` / `"documento"` (the ones that proposed S3, for others). Verified:
 
 ```
 >>> formatos.formato("xlsx")
@@ -58,103 +49,71 @@ Formato(ext='xlsx', categoria='hoja', texto=True, ...)
 Formato(ext='tex', categoria='documento', texto=True, ...)
 ```
 
-Antes de este cambio los cinco devolvían `None`, así que un camino que
-rasterizara hacia `tex` no habría pagado la penalización de +1000 en
-`grafo._coste_paso` — el mismo argumento que ya se usó para `mobi`.
+Before this change the five returned `None`, so a path that rastered towards `tex` would not have paid the penalty +1000 in
+`grafo._coste_paso` — the same argument that was already used for `mobi`.
 
-## 3 · Las 15 aristas — y una discrepancia del propio ENCARGO, corregida con evidencia
+## 3 · The 15 edges — and a discrepancy of the ENCARGO itself, corrected with evidence
 
-`ENCARGO.md` §2 lista **7** tuplas nuevas explícitas para
+`ENCARGO.md` §2 list **7** new explicit tuples for
 `LibreOfficeEnContenedor` (`csv>xlsx`, `xlsx>pdf`, `xlsx>csv`, `xlsx>html`,
-`csv>pdf`, `pptx>pdf`, `pptx>odp`) y dice *«NO `("pptx", "png")` — ver punto
-3»*. Pero su propia aritmética («**quince** de las diecisiete») y su propio
-§3 («**Las dos** que NO se aplican esta ronda: `pptx>png` y `svg>png`») solo
-autorizan DOS exclusiones — y 7 (LibreOffice) + 7 (Pandoc) = 14, no 15.
+`csv>pdf`, `pptx>pdf`, `pptx>odp`) and says *«NO `("pptx", "png")` — see point 3»*. But his own arithmetic («**15** of the Seventeenth and Their Own §3 («**Both** that this round is NOT applied: `pptx>png` and `svg>png`») only authorize DOS exclusions — and 7 (LibreOffice) + 7 (Pandoc) = 14, no 15.
 
-**Falta `svg>pdf`.** Comprobado contra tres fuentes independientes, las tres
-de acuerdo:
+**Missing `svg>pdf`.** Checked against three independent sources, all three of the agreement:
 
-1. El diff original de S3 en `bench/sondeo-documental.md` §7.3 trae
-   `("svg", "pdf")` en la misma línea que `("pptx", "odp")`, antes de
-   `("pptx", "png")` — es decir, S3 SÍ la propuso, sin excluirla.
-2. `filex/sondeo/doc_libreoffice.json` (sellado el 02/09 por worker2, antes
-   de que este carril tocara nada) **ya trae `svg>pdf` medida `real`** —
-   `12500 B, 44 caracteres, contrato ok, caso Q10` — exactamente con el
-   mismo formato que las demás 15 entradas nuevas, y NO con el de las dos
-   legítimamente excluidas (que además llevan la nota `RASTERIZA: ... es el
-   precio del destino, no un fallo`, ausente en `svg>pdf`).
-3. La cuenta cuadra solo añadiendo `svg>pdf`: 8 (LibreOffice) + 7 (Pandoc) =
-   **15**, coincidiendo con el título del propio `ENCARGO.md` §2 y con el
-   «56 aristas ya REAL» que anticipa el punto 4 (ver §5 de este informe para
-   el número real, que no es 56).
+1. The original diff of S3 in `bench/sondeo-documental.md` §7.3 bring it in
+   `("svg", "pdf")` in the same line as `("pptx", "odp")`, before
+   `("pptx", "png")` — that is, S3 He proposed it, without excluding it.
+2. `filex/sondeo/doc_libreoffice.json` (sealed the 02/09 by worker2, before this lane touches anything) **bring it in `svg>pdf` measured `real`** —
+   `12500 B, 44 caracteres, contrato ok, caso Q10` — exactly the same format as the others 15 new entries, and NOT with the two legitimately excluded (which also carry the note `RASTERIZA: ... es el precio del destino, no un fallo`, absent `svg>pdf`).
+3. The account square by adding `svg>pdf`: 8 (LibreOffice) + 7 (Pandoc) =
+   **15**, matching the title of one's own `ENCARGO.md` §2 and with him «56 edges already REAL» anticipating the point 4 (see §5 of this report for the actual number, which is not 56).
 
-**Se aplicó incluyendo `svg>pdf`.** Es una octava tupla en
-`LibreOfficeEnContenedor._DECLARADAS`, no las siete literales del §2. Se deja
-escrito aquí con el detalle completo porque es exactamente el tipo de
-discrepancia que este proyecto pide cazar (trampa 48: *«publica el tamaño de
-una tabla y publica también dos elementos de ella»*) — y aquí el tamaño
-publicado (15) y la lista literal (14) no cuadraban entre sí dentro del mismo
-documento.
+**Applied including `svg>pdf`.** It's an octave tupla in
+`LibreOfficeEnContenedor._DECLARADAS`, not the seven verbatims of §2. It is written here in full detail because it is exactly the kind of discrepancy that this project asks to hunt (pitfall) 48: *«publishes the size of a table and also publishes two elements of it»*) — and here the published size (15) and the verbatim list (14) they didn't fit each other inside the same document.
 
-**Las tuplas aplicadas, verbatim:**
+**Applied tuplas, verbatim:**
 
 ```python
-# LibreOfficeEnContenedor._DECLARADAS (8 nuevas, sobre las 6 que ya había)
+# FreeOfficeEnContainer (8 new ones, on 6 that there was already)
 ("csv", "xlsx"), ("xlsx", "pdf"), ("xlsx", "csv"),
 ("xlsx", "html"), ("csv", "pdf"), ("pptx", "pdf"),
 ("pptx", "odp"), ("svg", "pdf")
 
-# PandocEnContenedor._DECLARADAS (7 nuevas, sobre las 9 que ya había)
+# PandocEnContainer (7 new ones, on 9 that there was already)
 ("md", "pptx"), ("md", "tex"), ("docx", "tex"),
 ("tex", "docx"), ("tex", "html"), ("tex", "pdf"),
 ("pptx", "md")
 ```
 
-## 4 · Las dos que NO se aplican — verificado, no repetido de memoria
+## 4 · The two that do NOT apply — verified, not repeated memory
 
-Releído el mecanismo completo antes de escribir una línea, tal como pide el
-punto 3 del encargo:
+Remove the complete mechanism before writing a line, as requested by the point 3 of the order:
 
-- `Arista.rasteriza` (`filex/grafo.py:53`) tiene `default=False`.
-- `_aristas()` (`motor_contenedor.py`, dentro del bucle de `_DECLARADAS`)
-  construye la `Arista` **sin pasar `rasteriza=`**, así que toda arista que
-  nace de `_DECLARADAS` queda con `rasteriza=False` — mienta o no mienta.
-- `sondeo.aplicar()` (`filex/sondeo.py:268-273`) construye la `Arista` de
-  reemplazo con `rasteriza=a.rasteriza`, tomándolo de la arista **que ya
-  existía antes de superponer el sondeo** — nunca del JSON. Así que aunque
-  `pptx>png` y `svg>png` estén medidas `real` en el JSON con su coste
-  verdadero, declararlas en `_DECLARADAS` las dejaría con `rasteriza=False`
-  a pesar de que **sí** rasterizan (LibreOffice convierte una diapositiva o
-  un vector en píxeles).
-- Consecuencia verificada contra `grafo._coste_paso`: sin el `+1000` de
-  `PENALIZACION_RASTERIZAR`, el planificador podría elegir un camino
-  `pptx→png→pdf` o `svg→png→algo` sin avisar de que la salida no lleva una
-  letra — la misma familia de `resvg` que el proyecto entero existe para
-  atrapar.
+- `Arista.rasteriza` (`filex/grafo.py:53`) has `default=False`.
+- `_aristas()` (`motor_contenedor.py`, inside the loop `_DECLARADAS`) builds `Arista` **without passing `rasteriza=`**, so every edge born from `_DECLARADAS` with `rasteriza=False` — lie or not lie.
+- `sondeo.aplicar()` (`filex/sondeo.py:268-273`) builds `Arista` replacement with `rasteriza=a.rasteriza`, taking it from the edge **that already existed before superimposing the probe** — so even though
+  `pptx>png` and `svg>png` measures `real` at the JSON with their real cost, declare them in `_DECLARADAS` I'd leave them with `rasteriza=False` despite the fact that **yes** rasterize (LibreOffice converts a slide or a vector into pixels).
+- Verified result against `grafo._coste_paso`: without the `+1000` of
+  `PENALIZACION_RASTERIZAR`, the planner could choose a path
+  `pptx→png→pdf` or `svg→png→algo` without warning that the output does not carry a letter — the same family `resvg` that the whole project exists to catch.
 
-**No se ha tocado la forma de la tupla** (un tercer campo, o una tupla
-aparte) por ser un cambio que toca `_aristas()`, `orden()` y probablemente
-`sondeo.aplicar()`, fuera del alcance de esta ronda — tal como pide el
-encargo. Queda declarado como pendiente en §9.
+**The shape of the tupla has not been touched** (a third field, or a separate tupla) for being a change that plays `_aristas()`, `orden()` and probably
+`sondeo.aplicar()`, outside the scope of this round — as requested by the order. It is declared as a slope §9.
 
-Las dos entradas ya medidas (`pptx>png`: 50 462 B, 0 caracteres; `svg>png`:
-9 081 B, 0 caracteres, las dos con `contrato ok` porque el contrato no ve la
-pérdida de texto — es justo el punto que motiva la exclusión) se
-**conservaron** en los JSON nuevos, sin re-medir, porque siguen siendo
-evidencia real que el código de hoy simplemente no usa.
+The two inputs already measures (`pptx>png`: 50 462 B, 0 characters; `svg>png`:
+9 081 B, 0 characters, both of them with `contrato ok` because the contract does not see the loss of text — it is just the point that motivates exclusion
+**preserved** in new JSONs, unremedied, because they remain real evidence that today's code simply does not use.
 
-## 5 · La huella caducó, tal como predice el punto 4 del encargo — MEDIDO
+## 5 · The print expired, as predicted by the point 4 of the commission —
 
-Antes de tocar código:
+Before you play code:
 
 ```
 huella "motor" de LibreOfficeEnContenedor (sellada 02/09): ffe3c41451f77538
 huella "motor" de PandocEnContenedor      (sellada 02/09): f750a96c5bcb196a
 ```
 
-Inmediatamente después de aplicar los diffs de §2 y §3 (**antes** de
-resondear ni resellar nada), se comprobó en vivo el síntoma exacto que
-describe el encargo — degradación silenciosa a `sin_sondear`, nunca a
+Immediately after applying diffs §2 and §3 (**before** to resonate or to re-establish anything), the exact symptom that describes the commission was checked live — silent degradation to `sin_sondear`, never
 `nominal`:
 
 ```
@@ -163,15 +122,12 @@ $ python -m filex motores
   ✓ doc_pandoc      ... 31 aristas (15 medidas)   # antes: 24 aristas (24 medidas)
 ```
 
-Los 10/15 "medidas" que quedaron son exactamente `_MEDIDAS` (nacen `REAL` en
-`_aristas()` sin pasar por `sondeo.aplicar()`); **las 14+16=30 declaradas
-—las 16 que ya eran `REAL` antes de esta ronda MÁS las 15 nuevas, menos
-`svg>pdf` que aún no tenía tupla en ese instante intermedio— cayeron TODAS a
-`sin_sondear`**, no solo las nuevas. Es la trampa 32 operando en vivo: *una
-medida caduca por código, no solo por build*, y aquí el cambio de código es
-intencional y mío, como avisa el propio encargo.
+The 10/15 "measures" that were left are exactly `_MEDIDAS` (born `REAL` in
+`_aristas()` without passing through `sondeo.aplicar()`); **the 14+16=30 declared —the 16 that's it `REAL` before this round MORE 15 new, less
+`svg>pdf` that I had no tupla in that intermediate moment— ALL TODAS fell to
+`sin_sondear`**, not just the new ones, it's the pitfall 32 live operations: *a measure expires by code, not just by build*, and here the code change is intentional and mine, as the order itself warns.
 
-Huella nueva, calculada con `filex.huella.de_motor(cls)` tras el cambio:
+New Footprint, calculated with `filex.huella.de_motor(cls)` after the change:
 
 ```
 LibreOfficeEnContenedor: motor=48e14e7a35210f60  (antes ffe3c41451f77538)
@@ -180,75 +136,41 @@ invocacion (los dos):    3a2c16603bb46673  — SIN CAMBIO
 contrato (los dos):      fe41b4d52413299c  — SIN CAMBIO
 ```
 
-Confirma exactamente lo esperado: solo cambió el componente que depende del
-AST de la propia clase (`_DECLARADAS` vive dentro del cuerpo de la clase);
-`invocacion.py` y el cierre de `verificar()` no se tocaron y sus huellas no
-se movieron.
+Confirms exactly what is expected: it only changed the component that depends on the AST of the class itself (`_DECLARADAS` lives inside the body of the class);
+`invocacion.py` and the closure `verificar()` they didn't touch and their prints didn't move.
 
-## 6 · El resondeo real — 55 aristas, `FileX.convertir()` de verdad
+## 6 · The real resonance — 55 edges, `FileX.convertir()` I really do
 
-Se escribió un arnés propio,
-`bench/salidas-aristas-documentales-cierre/_resondeo55.py`, **copiando** (no
-editando) la mecánica de forzar-arista de `bench/salidas-sondeo-doc/
-_sonda23.py` (S3) — `CLAUDE.md` §1. Cada caso llama a
-`filex.nucleo.FileX.convertir()` real: `motor.orden()` (que ya exige que el
-par esté en `_DECLARADAS` o `_MEDIDAS`, así que prueba de verdad que el
-código de §3 funciona), `invocacion.ejecutar()` con Docker real,
-`contrato.verificar()` de cinco puntos y el censo del punto 5 tomado dentro
-del mismo `with`. Solo se sustituye `fx.planificar` por una `Decision` de un
-solo paso para que el grafo no resuelva el par por otro motor ni por un
-camino de dos saltos.
+A self-sacred was written,
+`bench/salidas-aristas-documentales-cierre/_resondeo55.py`, **copying** (not editing) the mechanics of force-edge `bench/salidas-sondeo-doc/ _sonda23.py` (S3) — `CLAUDE.md` §1. Every case calls
+`filex.nucleo.FileX.convertir()` actual: `motor.orden()` (that already demands that the pair be in `_DECLARADAS` or `_MEDIDAS`, so it really proves that the code §3 works), `invocacion.ejecutar()` with real Docker,
+`contrato.verificar()` 5 points and the point census 5 taken inside the same `with`. Just replace `fx.planificar` by a `Decision` one step so that the graph does not solve the pair by another motor or by a two-leap road.
 
-**No solo las 15 nuevas**: se resondearon las **40 aristas que ya eran
-`REAL`** antes de esta ronda también (10+15 `_MEDIDAS` sin tocar, y las 6+9
-`_DECLARADAS` que ya llevaban sondeo aplicado) — 40+15=55 en total, no 56.
-*(El «56» de `ENCARGO.md` §4 no cuadra con ninguna cuenta que se pueda
-reconstruir desde el código: 24+31=55 después de esta ronda, y 16+24=40
-antes. Se deja constancia sin forzar que cuadre, como pide el propio
-encargo en su nota de método.)*
+**Not just the 15 new**: they resonated the **40 edges who were already
+`REAL`** before this round too (10+15 `_MEDIDAS` without touching, and 6+9
+`_DECLARADAS` that already had applied probing) — 40+15=55 in total, no 56.
+*(The «56» of `ENCARGO.md` §4 it doesn't fit into any account that can be rebuilt from the code: 24+31=55 after this round, and 16+24=40 before. It is recorded without force that it squares, as requested by the commission itself in its method note.)*
 
-**Resultado: 55 de 55 con `rc=0`. 0 con `contrato=fallo`.** Tres celdas
-(`docx>pdf`, `md>pdf`, `tex>pdf`, las tres de Pandoc vía `xelatea`) dan
-`contrato=aviso` por el hallazgo `P1` ya conocido y aceptado del proyecto
-(`bench/sondeo-documental.md` §7.2: el número de páginas de este PDF vive en
-un flujo `/ObjStm` comprimido y no se puede contar sin `zlib` — severidad
-`aviso`, no `fallo`). Las 52 restantes dan `ok` u `ok_parcial`. La tabla
-completa (id, motor, par, bytes, sha256, veredicto) está en
-`bench/salidas-aristas-documentales-cierre/MANIFIESTO.md`; los campos
-completos (ms, hallazgos, cobertura, censo de sobrantes) en
+**Result: 55 of 55 with `rc=0`. 0 with `contrato=fallo`.** Three cells (`docx>pdf`, `md>pdf`, `tex>pdf`, the three of Pandoc via `xelatea`) give
+`contrato=aviso` by the finding `P1` already known and accepted of the project (`bench/sondeo-documental.md` §7.2: the number of pages of this PDF lives in a stream `/ObjStm` compressed and cannot be counted without `zlib` — severity
+`aviso`, no `fallo`). The 52 remaining `ok` or `ok_parcial`. The full table (id, motor, par, bytes, sha256, veredicto) is in
+`bench/salidas-aristas-documentales-cierre/MANIFIESTO.md`; the full fields (ms, findings, coverage, census of leftovers) in
 `resondeo55.json`.
 
-Las cifras de las 15 aristas nuevas coinciden con las que worker2 ya había
-sellado el 02/09 (mismo `build`, mismo contenedor `filex-c13@6d359bad483e`,
-sin cambios en `soffice`/`pandoc` entre medias): `csv>xlsx` dio 5790 B / 338
-caracteres en las dos ocasiones; `md>pptx` dio 28169 B / 2218 caracteres en
-las dos. `docx>pdf` y `md>pdf` vía Pandoc difieren en unos pocos bytes
-(8159 frente al `P12` original de K1 con 8163, y 10366 frente a 10370 de
-`P11`) — consistente con una marca de tiempo que `xelatex` incrusta en el
-PDF, no con una regresión: `rc=0`, mismo recuento de caracteres (456 y 456)
-y mismo centinela en las dos mediciones.
+Figures 15 new edges match the workers2 already sealed the 02/09 (same `build`, same container `filex-c13@6d359bad483e`, without changes `soffice`/`pandoc` between stockings): `csv>xlsx` returned 5790 B / 338 characters on the two occasions; `md>pptx` returned 28169 B / 2218 characters in the two. `docx>pdf` and `md>pdf` via Pandoc differ in a few bytes (8159 compared with the `P12` original K1 with 8163, and 10366 compared with 10370 of
+`P11`) — consistent with a time mark that `xelatex` embedded in the PDF, not with a regression: `rc=0`, same count of characters (456 and 456) and sentinel himself in the two measurements.
 
-**Contenedores**: 5 antes, 5 después, 0 nuevos vivos — ningún huérfano.
-`docker ps` no listaba nada de otro proceso al empezar (`ENCARGO.md`
-lo pedía comprobar).
+**Containers**: 5 before, 5 after, 0 new living — no orphan.
+`docker ps` I didn't list any other process when I started (`ENCARGO.md` I was asking to check).
 
-## 7 · Los dos JSON sellados — RESONDEO declarado, no resellado por algoritmo
+## 7 · The two JSONs sealed — declared SON, not reprinted by algorithm
 
-Reescritos con `bench/salidas-aristas-documentales-cierre/_sellar.py`, que
-toma la huella con `filex.huella.de_motor()` (el mismo mecanismo que usa el
-proyecto, no un cálculo a mano) y escribe la nota de procedencia completa
-—huella antes/después, qué caducó y por qué, referencia a este informe y al
-arnés— en el campo `nota_huella` de cada fichero, siguiendo el mismo
-convenio que dejó worker2 en ronda 7. **Es un RESONDEO real, no un resellado
-por algoritmo**: la trampa 44 exige que la nota no prometa algo que el
-código no hizo, y aquí las 55 conversiones se ejecutaron de verdad —no se
-copió el JSON viejo cambiando solo la huella—.
+Rewritten with `bench/salidas-aristas-documentales-cierre/_sellar.py`, that takes the print with `filex.huella.de_motor()` (the same mechanism used by the project, not a hand-calculation) and writes the full provenance note — she used before/after, what she expired and why, reference to this report and harness — in the field `nota_huella` of each file, following the same agreement that left worker2 in round 7. **It's a real RESONDEO, not a reprint
+by algorithm**: pitfall 44 demands the note doesn't promise anything the code didn't do, and here they are 55 conversions were actually executed — the old JSON was not copied by changing only the footprint—.
 
-`doc_libreoffice.json`: 16 entradas (las 14 `_DECLARADAS` re-medidas + las 2
-legadas `pptx>png`/`svg>png` sin re-medir, ver §4). `doc_pandoc.json`: 16
-entradas (las 16 `_DECLARADAS`, todas re-medidas).
+`doc_libreoffice.json`: 16 inputs (the 14 `_DECLARADAS` re-medied + 2 read `pptx>png`/`svg>png` without re-measure, see §4). `doc_pandoc.json`: 16 inputs (the 16 `_DECLARADAS`, all remedied).
 
-Verificado tras escribir los JSON:
+Verified after writing the JSON:
 
 ```
 $ python -c "from filex import sondeo; print(sondeo.diagnostico())"
@@ -256,11 +178,9 @@ $ python -c "from filex import sondeo; print(sondeo.diagnostico())"
  'sin_interprete': [], 'interprete_distinto': []}
 ```
 
-Limpio en las cinco categorías: la huella nueva coincide con el código
-actual, el `build` coincide (mismo contenedor, `filex-c13@6d359bad483e`, no
-cambió durante esta ronda) y el intérprete coincide (`3.11`).
+Clean in the five categories: the new print matches the current code, the `build` match (mism container, `filex-c13@6d359bad483e`, did not change during this round) and the interpreter matches (`3.11`).
 
-## 8 · Verificación de que el hueco se cerró — antes y después, MEDIDO
+## 8 · Verification that the gap was closed — before and after, MEASURE
 
 ```
 $ python -m filex destinos csv          # ANTES de esta ronda
@@ -272,81 +192,43 @@ desde 'csv' (22 destinos):
   png  pptx  rtf  tex  tif  txt  webp  xlsx
 ```
 
-`xlsx` y `pdf` están, como pedía el criterio de aceptación. Los otros 20
-destinos son alcanzables **transitoriamente** desde `xlsx`/`pdf`/`pptx`, vía
-los motores nativos ya existentes (ImageMagick, ffmpeg, Ghostscript,
-Calibre) — es el comportamiento correcto de `FileX.destinos()`, que hace un
-BFS sobre TODAS las aristas del grafo sin filtrar por `estado` (ni siquiera
-`nominal` se excluye ahí; el filtro por estado vive en `grafo.camino()`, no
-en `destinos()` — verificado leyendo `filex/nucleo.py:605-622`).
+`xlsx` and `pdf` are, as requested by the acceptance criterion 20 destinations are achievable **transitorimente** from `xlsx`/`pdf`/`pptx`, via the existing native motors (ImageMagick, FFmpeg, Ghostscript, Calibre) — is the correct behavior of `FileX.destinos()`, that makes a BFS about ALL the edges of the graph without filtering by `estado` (not even
+`nominal` is excluded there; the filter by state lives in `grafo.camino()`, not in `destinos()` — verified reading `filex/nucleo.py:605-622`).
 
-**Conteo del grafo, antes/después de toda la ronda:**
+**Graph count, before/after the entire round:**
 
-| | doc_libreoffice | doc_pandoc | GRAFO total |
+| | doc_libreoffice | doc_pandoc | GRAPH total |
 |---|---|---|---|
-| Antes de esta ronda | 18 aristas (16 medidas) | 24 aristas (24 medidas) | 215 aristas, 210 con medición |
-| Tras el edit, antes de resondear | 26 aristas (10 medidas) | 31 aristas (15 medidas) | 230 aristas, 195 con medición |
-| Tras resondear y resellar | 26 aristas (24 medidas) | 31 aristas (31 medidas) | 230 aristas, 225 con medición |
+| Before this round | 18 edges (16 measures) | 24 edges (24 measures) | 215 edges, 210 with measurement |
+| After the edit, before resonating | 26 edges (10 measures) | 31 edges (15 measures) | 230 edges, 195 with measurement |
+| After resonating and reproofing | 26 edges (24 measures) | 31 edges (31 measures) | 230 edges, 225 with measurement |
 
-## 9 · Efecto colateral MEDIDO, no arreglado — `svg→pdf` deja de rasterizar y rompe una prueba
+## 9 · Collateral effect MEASURED, not arranged — `svg→pdf` stop rasterization and break a test
 
-`pruebas/test_hito4.py::Cobertura::test_el_aviso_de_rasterizacion_viaja_al_modelo`
-usaba `svg→pdf` como su ÚNICO ejemplo en vivo de *«el único camino
-disponible rasteriza y el destino admite texto»* (el criterio amarillo del
-hito 1). Antes de esta ronda, el único camino real de `svg` a `pdf` pasaba
-por ImageMagick rasterizando (`svg→webp [imagemagick]→...`); ahora hay un
-camino real de LibreOffice que **no** rasteriza (`svg>pdf`, 44 caracteres
-conservados, `contrato ok`), y el grafo —correctamente— lo prefiere. La
-consecuencia es que `Decision.aviso` queda vacío para ese par, y la prueba,
-que exige `assertIn("aviso", r)`, falla.
+`pruebas/test_hito4.py::Cobertura::test_el_aviso_de_rasterizacion_viaja_al_modelo` used to use `svg→pdf` as your unique live example *«the only available path rasterizes and destination supports text»* (the yellow criterion of the milestone 1). Before this round, the only real road to `svg` to `pdf` I was passing through ImageMagick rasterization (`svg→webp [imagemagick]→...`); now there's a real LibreOffice road that **no** rasteriza (`svg>pdf`, 44 characters
+preserved, `contrato ok`), and the graph — rightly — prefers it. The consequence is that `Decision.aviso` it's empty for that pair, and the test that demands `assertIn("aviso", r)`, fails.
 
-**Esto no es una regresión de mi código: es el criterio amarillo del hito 1
-funcionando exactamente como se diseñó** — el planificador dejó de elegir un
-camino que destruye texto en cuanto tuvo uno mejor disponible. Se comprobó
-si queda algún OTRO par `(origen, destino)` en el grafo completo (230
-aristas) que siga forzando rasterización con destino de texto, barriendo
-todas las aristas `rasteriza=True` cuyo destino admite texto y replanificando
-cada par: **no se encontró ninguno**. `svg→pdf` era, aparentemente, el único
-ejemplo real y en vivo que quedaba de ese escenario en toda la base — los
-demás lugares donde se demuestra el criterio amarillo (`pruebas/
-test_hito5.py::ElegirBienConAristasREALES`) usan un grafo SINTÉTICO
-construido a mano y no se ven afectados.
+**This is not a regression of my code: it is the yellow criterion of the milestone 1 working exactly as designed** — the planner stopped choosing a path that destroys text as soon as it had a better available one. It was checked if there were any other two `(origen, destino)` in the full graph (230 edges) continue to force rasterization for text, sweeping all edges `rasteriza=True` whose fate admits text and replans
+every pair: **none of them were found**. `svg→pdf` was apparently the only real and live example left of that scenario all over the base — the other places where the yellow criterion is shown (`pruebas/ test_hito5.py::ElegirBienConAristasREALES`) use a hand-built SINTÉTICE graph and are not affected.
 
-**No se ha tocado `pruebas/test_hito4.py`.** No es uno de los cuatro
-ficheros de este carril y no hay una corrección honesta de una línea: la
-prueba necesitaría un par distinto que siga forzando rasterización, y no
-hay ninguno vivo hoy. Queda para quien mantenga ese fichero, con las tres
-opciones que arroja este hallazgo: (a) construir el escenario con un grafo
-sintético en el propio test, igual que ya hace `test_hito5.py`; (b) esperar
-a que otra arista real fuerce rasterización de nuevo; (c) aceptar que el
-mecanismo (`grafo.camino()`'s `aviso`) ya está cubierto por las pruebas de
-`test_hito5.py` y retirar la prueba de integración por no tener ejemplo
-vivo.
+**It's not touched `pruebas/test_hito4.py`.** It is not one of the four files of this lane and there is no honest correction of a line: the test would need a different pair that continues to force rasterization, and there is none alive today. It remains for those who keep that file, with the three options that this finding throws: (a) build the stage with a synthetic graph in the test itself, just like it already does `test_hito5.py`; ((b) To wait
+a that another royal edge is to be re-rasterized; (c) accept that the mechanism (`grafo.camino()`'s `aviso`) it's already covered by the test
+`test_hito5.py` and remove the integration test for having no example alive.
 
-## 10 · Suite de pruebas y `ci/integridad.py` — las cuatro declaraciones
+## 10 · Test suite and `ci/integridad.py` — the four statements
 
-**Intérprete:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`,
-3.11 (`sys.version_info[:2]`), el mismo que selló los JSON.
+**Interpreter:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, 3.11 (`sys.version_info[:2]`), the same one that sealed the JSONs.
 
-**Entorno:** Windows, Docker Desktop 29.4.3 con el contenedor `filex-c13`
-disponible (comprobado con `docker info` y `docker image inspect` antes de
-empezar), sin GPU implicada en este encargo. `git status` limpio al empezar
-y al terminar salvo los ficheros de esta ronda.
+**Environment:** Windows, Docker Desktop 29.4.3 with the container `filex-c13` available (comprovised with `docker info` and `docker image inspect` before start), without GPU involved in this commission. `git status` clean when you start and finish except for the files of this round.
 
-**Qué quedó fuera y por qué:** ninguna prueba se saltó por falta de
-infraestructura relevante a este encargo. Los 3 `skipped` son ajenos:
-`test_cerrojo.py` (necesita dos volúmenes distintos a mano), y dos de
-`test_hito6.py` (falta un ráster que genera `bench/salidas-hito6/
-preparar_h6.py`, y uno necesita `FILEX_PRUEBAS_SIDECAR=1` + la tarjeta) — los
-tres declarados y ajenos al motor documental.
+**What was left out and why:** no test was jumped due to lack of infrastructure relevant to this commission 3 `skipped` they're aliens:
+`test_cerrojo.py` (needs two different volumes by hand, and two
+`test_hito6.py` (a ray that generates `bench/salidas-hito6/ preparar_h6.py`, and one needs `FILEX_PRUEBAS_SIDECAR=1` + card) — all three declared and non-money engine.
 
-**Estado de la máquina:** con la sesión de escritorio remoto activa (
-`CLAUDE.md` §1: está ahí a propósito y no se cierra), esta tanda sale
-etiquetada **SUCIA** por convención del propio proyecto — es estructural, no
-un fallo, y no invalida los `rc`/bytes/sha256 de las 55 conversiones, que
-son deterministas independientemente del ruido de CPU.
+**Machine state:** with the active remote desktop session (
+`CLAUDE.md` §1: it's there on purpose and it doesn't close, this batch is tagged **DIRTY** by convention of the project itself — it is structural, not a failure, and does not invalidate `rc`/bytes/sha256 of the 55 conversions, which are determinists regardless of CPU noise.
 
-**Resultado, tres pasadas:**
+**Outcome, three passes:**
 
 ```
 1ª pasada: 459 passed, 1 failed, 3 skipped, 130 subtests passed (217,3 s)
@@ -354,13 +236,10 @@ son deterministas independientemente del ruido de CPU.
 3ª pasada: 459 passed, 1 failed, 3 skipped, 130 subtests passed (213,6 s)
 ```
 
-El único fallo que se reprodujo en las TRES pasadas es
-`test_el_aviso_de_rasterizacion_viaja_al_modelo` (§9), explicado y esperado.
-El fallo adicional de la 2ª pasada no se reprodujo ni antes ni después:
-consistente con la propia trampa 101 del proyecto (*«la suite no es
-hermética respecto del estado de la máquina»*) — no se investigó más porque
-no toca ninguno de los 4 ficheros de este carril y no se reprodujo dos veces
-seguidas.
+The only fault that was reproduced in the last threes is
+`test_el_aviso_de_rasterizacion_viaja_al_modelo` (§9), explained and expected.
+The additional failure of the 2nd pass was not reproduced either before or after:
+consistent with the own pitfall 101 of the project (*«the suite is not hermetic about the state of the machine»*) — he didn't investigate anymore because he doesn't touch any of the 4 files of this lane and not reproduced twice in a row.
 
 ```
 $ ci/integridad.py
@@ -377,29 +256,17 @@ $ ci/integridad.py
 Todo en orden.
 ```
 
-(Ejecutado después de `git add` de `bench/salidas-aristas-documentales-cierre/`
-y de registrar este informe en la tabla de `ESTADO-Y-REPARTO.md` §1 — sin
-eso, `manifiestos` e `informes-registrados` habrían marcado el directorio y
-el informe como nuevos sin registrar.)
+(Executed after `git add` of `bench/salidas-aristas-documentales-cierre/` and to record this report in the table `ESTADO-Y-REPARTO.md` §1 — without that, `manifiestos` and `informes-registrados` would have marked the directory and the report as new without registering.)
 
-## 11 · Lo que queda pendiente
+## 11 · What remains outstanding
 
-1. **El tercer campo de `rasteriza` en `_DECLARADAS`** (§4): `pptx>png` y
-   `svg>png` siguen sin tupla, con evidencia real esperando. Exige tocar
-   `_aristas()`, `orden()` y probablemente `sondeo.aplicar()` — fuera de
-   alcance por decisión explícita del encargo.
-2. **`pruebas/test_hito4.py::test_el_aviso_de_rasterizacion_viaja_al_modelo`**
-   (§9): necesita un par nuevo que fuerce rasterización, o pasar a un grafo
-   sintético. No es de este carril.
-3. **El fallo intermitente de la 2ª pasada de pytest** (§10): no reproducido
-   ni antes ni después; no investigado por no tocar ninguno de los 4
-   ficheros propios.
-4. **`ENCARGO.md` §2 tiene una tupla menos de las que pide su propia
-   aritmética** (§3 de este informe): se corrigió aplicando `svg>pdf`, con
-   la evidencia completa dejada por escrito para que quien revise pueda
-   discrepar con datos, no de memoria.
+1. **The third field `rasteriza` in `_DECLARADAS`** (§4): `pptx>png` and
+   `svg>png` they're still out of tupla, with real evidence waiting
+   `_aristas()`, `orden()` and probably `sondeo.aplicar()` — by explicit decision of the commission.
+2. **`pruebas/test_hito4.py::test_el_aviso_de_rasterizacion_viaja_al_modelo`** (§9): it needs a new pair that is strong rasterization, or going to a synthetic graph.
+3. **The intermittent failure of the 2nd past pytest** (§10): not reproduced before or after; not investigated for not touching any of the 4 own files.
+4. **`ENCARGO.md` §2 has a tupper less than the ones that asks for his own arithmetic** (§3 of this report: corrected by implementation of the report `svg>pdf`, with the complete evidence left in writing so that anyone who checks can discrepate with data, not memory.
 
 ---
 
-**Commit en la rama `edicius2002/filex-aristas-doc`. No se empuja ni se abre
-PR**, tal como pide el encargo.
+**Commit in the branch `edicius2002/filex-aristas-doc`. No pushes or opens PR**, as requested by the commission.

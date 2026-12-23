@@ -1,192 +1,157 @@
-# La métrica de OCR canónica — censo, coste de cambiarla y decisión
+# OCR metric definition and migration costs
 
-**Agente A7** · rama `integracion-r2` · 2026-08-28
-Salidas: `bench/salidas-metrica-ocr/` · arnés modificado: `bench/scripts/ocr_eval.py`
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/metrica-ocr.md)
+
+**Agent A7** · branch `integracion-r2` · 2026-08-28 Outputs: `bench/salidas-metrica-ocr/` · modified harness: `bench/scripts/ocr_eval.py`
 
 ---
 
-## 0. Resumen: qué se decidió y qué costó
+## 0. Summary: what was decided and what cost
 
-**La métrica canónica pasa a ser la ACENTUADA, en su variante `[a-z0-9áéíóúüñ ]`
-—la de `ocr_eval_d4.py`—, y la vía ciega se queda accesible tras una bandera.**
-El precio, MEDIDO recalculando las **2 917 salidas de OCR que ya están en
-disco**:
+**The canonical metric becomes the ACENTUADA, in its variant `[a-z0-9áéíóúüñ ]` —of the `ocr_eval_d4.py`—, and blind path is accessible after a flag.** The cost, measured by recalculating the **2 917 OCR outputs that are already on disk**:
 
-| | celdas | cambia el número | cambia la conclusión |
+| | cells | change the number | change the conclusion |
 |---|---:|---:|---:|
-| Informes que usaron el evaluador **ciego** | **628** | **4 (0,6 %)** | **0** |
-| — de ellas, `ocr-ppp-nativos.md` (la tabla canónica de 296 celdas) | 296 | **0** | **0** |
-| Informes que ya usaron el acentuado de `ocr_eval_d4.py` | 2 279 | — *(ya son esas cifras)* | 0 |
-| `invocacion-aristas.md`, que usó el **otro** acentuado | 10 | 3 | 0 |
+| Reports used by the evaluator **blind** | **628** | **4 (0,6 %)** | **0** |
+| — of them, `ocr-ppp-nativos.md` (the canonical table 296 cells) | 296 | **0** | **0** |
+| Reports that already used the accent `ocr_eval_d4.py` | 2 279 | — *(that's already the number)* | 0 |
+| `invocacion-aristas.md`, that used the **another** accentuated | 10 | 3 | 0 |
 
-**Y el hallazgo que no esperaba encontrar, que es el que de verdad importa:
-no hay tres métricas, hay tres y son DOS EJES, y el proyecto ha estado
-llamando «el evaluador acentuado» a dos cosas que no miden lo mismo.**
-`ocr_eval_tildes.py` no sólo conserva los diacríticos: **conserva también la
-puntuación**, y ese segundo factor —que nadie declaró nunca— es **el más
-grande de los dos**. Adoptarlo a él como canónico habría costado **285 de
-628 celdas** en los informes ciegos y habría **cambiado el motor ganador en
-21 familias de comparación**, incluida la tabla canónica de cuatro motores de
-`ocr-ppp-nativos.md`. **Eso sí habría sido una retractación, y por el
-carácter equivocado.** [MEDIDO, §4]
+**And the finding I didn't expect to find, which is the one that really matters:
+there are not three metrics, there are three and are DOS EJES, and the project has been calling "the accented evaluator" to two things that do not measure the same.**
+`ocr_eval_tildes.py` not only does the diacritics keep: **also preserves the score**, and that second factor—no one ever declared—is **the greatest of the two**. Adopting him as canonical would have cost **285 of 628 cells** in the blind reports and there would be **changed the winning engine 21 comparison families**, including the canonical table of four engines
+`ocr-ppp-nativos.md`. **That would have been a retraction, and by the wrong character.** [MEASURED, §4]
 
-**Corolario para `CLAUDE.md`: la trampa 10 prescribe una regla
-(`[a-z0-9áéíóúüñ ]`) y cita un número (6,3 puntos) que NO produce esa regla,
-sino la otra** — con la regla que prescribe salen **7,14**. Va en «NO
-APLICADAS» (§8), no la toco yo.
+**Corolary for `CLAUDE.md`: pitfall 10 prescribes a rule (`[a-z0-9áéíóúüñ ]`) and quote a number (6,3 points) that does not produce that rule, but the other** — with the rule prescribed they leave **7,14**. It goes on "NOT IMPLEMENTED"» (§8), I don't touch her.
 
 ---
 
-## 1. El censo: quién usa qué — MEDIDO
+## 1. The census: who uses what — MEA
 
-### 1.1 Los ficheros: no son tres copias, son 13 ficheros y **tres implementaciones**
+### 1.1 Files: not three copies, are 13 files and **three implementations**
 
-`md5sum` sobre todos los `ocr_eval*.py` del repositorio:
+`md5sum` on all `ocr_eval*.py` of the repository:
 
-| `md5` | ficheros | qué implementa |
+| `md5` | files | what implements |
 |---|---|---|
-| `d5b570d3…` | `bench/scripts/ocr_eval.py` | **M1 · ciega.** `NFKD` + descarte de combinantes + `[^a-z0-9 ]` |
-| `a75d066c…` | `salidas-corpus-d4/ocr_eval_d4.py` **y sus 4 copias byte a byte** en `salidas-corpus-d5/`, `salidas-k-motor/`, `salidas-ppp-norm/`, `salidas-psm/`, `salidas-phys-multi/` | **M2 · acentuada castellana.** `NFC` + `[^a-z0-9áéíóúüñ ]`. Reporta *las dos* lecturas |
-| `9f5dea18…` | `salidas-verificador-gs/ocr_eval_tildes.py` y `salidas-invocacion/ocr_eval_p2.py` | **M3 · acentuada latina + puntuación.** `NFC` + `[^0-9a-zÀ-ɏ .,;:!?¿¡]` |
-| `2f1f5240…` | `salidas-k-motor/ocr_eval_km.py`, `salidas-ppp-norm/ocr_eval_pn.py`, `salidas-psm/ocr_eval_psm.py` | **envoltorio de M2.** `import ocr_eval_d4`; añade la referencia `tipico` y `ref_de_nombre` |
-| `985cc3a4…` | `salidas-phys-multi/ocr_eval_pm.py` | **envoltorio de M2.** `from ocr_eval_d4 import evaluar`; añade un mapa documento→referencia **cerrado** |
+| `d5b570d3…` | `bench/scripts/ocr_eval.py` | **M1 · blind.** `NFKD` + discarding of combiners + `[^a-z0-9 ]` |
+| `a75d066c…` | `salidas-corpus-d4/ocr_eval_d4.py` **and its 4 copies byte a byte** in `salidas-corpus-d5/`, `salidas-k-motor/`, `salidas-ppp-norm/`, `salidas-psm/`, `salidas-phys-multi/` | **M2 · accentuated Castellana.** `NFC` + `[^a-z0-9áéíóúüñ ]`. Report *both* reads |
+| `9f5dea18…` | `salidas-verificador-gs/ocr_eval_tildes.py` and `salidas-invocacion/ocr_eval_p2.py` | **M3 · latin accent + score.** `NFC` + `[^0-9a-zÀ-ɏ .,;:!?¿¡]` |
+| `2f1f5240…` | `salidas-k-motor/ocr_eval_km.py`, `salidas-ppp-norm/ocr_eval_pn.py`, `salidas-psm/ocr_eval_psm.py` | **wrapping M2.** `import ocr_eval_d4`; adds the reference `tipico` and `ref_de_nombre` |
+| `985cc3a4…` | `salidas-phys-multi/ocr_eval_pm.py` | **wrapping M2.** `from ocr_eval_d4 import evaluar`; adds a map document→reference **closed** |
 
-**Cinco `md5` distintos, pero sólo tres métricas**: los dos últimos no
-reimplementan nada, importan M2. El inventario del proyecto («hay dos copias
-acentuadas») **se queda corto en el recuento y largo en la conclusión**: hay
-más ficheros de los que dice y menos métricas, pero las dos que hay **no son
-la misma** (§4).
+**Five `md5` but only three metrics**: the last two don't re-implement anything, they matter M2. The inventory of the project (“there are two accented copies») **stays short in the count and long in the conclusion**: there are more files than it says and less metric, but the two that there are **they're not the same** (§4).
 
-### 1.2 Los informes
+### 1.2 Reports
 
-| informe | métrica | cómo se declara |
+| report | metric | how it declares |
 |---|---|---|
-| `ocr-ppp-nativos.md` | **M1 ciega** | *«`bench/scripts/ocr_eval.py` sin modificar»*, §9 |
-| `ocrmypdf.md` | **M1 ciega** | *«la misma de la fase 2»*, §79 |
-| `gpu-fase2.md` | **M1 ciega** | tabla de arneses, §728 |
-| `verificador-ghostscript.md` | **M1 y M3, las dos** | M1 para la tabla canónica (§468); M3 para §5.5, la tabla de tildes |
+| `ocr-ppp-nativos.md` | **M1 blind** | *«`bench/scripts/ocr_eval.py` without modifying»*, §9 |
+| `ocrmypdf.md` | **M1 blind** | *«the same phase 2»*, §79 |
+| `gpu-fase2.md` | **M1 blind** | arnes table, §728 |
+| `verificador-ghostscript.md` | **M1 and M3, both** | M1 for the canonical table (§468); M3 for §5.5, the table of tildes |
 | `corpus-d4.md` | **M2** | §80, §85 |
-| `corpus-d5.md` | **M2** | §31-34, con `sha256` |
-| `k-por-motor.md` | **M2** | §33-35, §156-160. Dice explícitamente que M3 *«no se ha usado»* |
+| `corpus-d5.md` | **M2** | §31-34, with `sha256` |
+| `k-por-motor.md` | **M2** | §33-35, §156-160. It explicitly says that M3 *«not used»* |
 | `ppp-y-normalizacion.md` | **M2** | §101-115 |
 | `psm-y-rasterizador.md` | **M2** | §36-38 |
 | `phys-multimotor.md` | **M2** | §26-34 |
-| `invocacion-aristas.md` | **M3** | §399: *«`ocr_eval_p2.py`, copia de `ocr_eval_tildes.py`»* |
-| `consolidacion-21ago.md`, `consolidacion-3-21ago.md` | **no la declaran** | citan cifras de otros informes; heredan la de origen |
-| `contrato-quinto-punto.md` | **NO LA DECLARA** | §426 fija un umbral *«CER con tildes > 50 % = ruido»* y **no dice con qué evaluador**. Es el único que usa la palabra «tildes» sin nombrar fichero |
+| `invocacion-aristas.md` | **M3** | §399: *«`ocr_eval_p2.py`, copy `ocr_eval_tildes.py`»* |
+| `consolidacion-21ago.md`, `consolidacion-3-21ago.md` | **they don't declare it** | cite figures for other reports; inherit the source |
+| `contrato-quinto-punto.md` | **I'm not calling it** | §426 fixed threshold *«CER with tilds > 50 % = noise»* and **he doesn't say what an evaluator**. It is the only one who uses the word "tildes" without naming a file |
 
-### 1.3 Los arneses (quién importa qué, medido con `grep` sobre los `import`)
+### 1.3 Arneses (who cares what, measured with `grep` on the `import`)
 
-| importa | arneses |
+| it matters | test harnesses |
 |---|---|
-| `from ocr_eval import evaluar` (**M1**) | `salidas-ocr-ppp/20_ocr_lote.py`, `21_docling_lote.py`, `22_docling_img.py`; `salidas-ocrmypdf/30_ocr_cadena.py` y `61_cer_motor.sh` |
-| `import ocr_eval as EV_CIEGO` (**M1**) + `import ocr_eval_tildes as EV_TILDE` (**M3**) | `salidas-verificador-gs/ocr_gs.py` — el único que usa dos a la vez |
+| `from ocr_eval import evaluar` (**M1**) | `salidas-ocr-ppp/20_ocr_lote.py`, `21_docling_lote.py`, `22_docling_img.py`; `salidas-ocrmypdf/30_ocr_cadena.py` and `61_cer_motor.sh` |
+| `import ocr_eval as EV_CIEGO` (**M1**) + `import ocr_eval_tildes as EV_TILDE` (**M3**) | `salidas-verificador-gs/ocr_gs.py` — the only one who uses two at a time |
 | `from ocr_eval_d4 import evaluar` (**M2**) | `salidas-corpus-d4/ocr_lote_d4.py`, `docling_lote_d4.py`; `salidas-corpus-d5/tess_lote_d5.py`, `sonda_densidad.py` |
-| vía envoltorio (**M2**) | `salidas-k-motor/{ocr,docling,tess}_lote_km.py`, `sonda_tess.py`; `salidas-ppp-norm/{ocr,docling}_lote_pn.py`, `survey_norm.py`; `salidas-psm/tess_psm.py`, `sonda_phys.py`; `salidas-phys-multi/ocr_lote_pm.py`, `tess_pm.py`, `sonda_canales_pm.py` |
-| ninguno | `salidas-invocacion/ocr_eval_p2.py` — está en el `MANIFIESTO` con su `sha256` pero **ningún `.py` ni `.sh` del repositorio lo importa**: se usó a mano |
+| road (**M2**) | `salidas-k-motor/{ocr,docling,tess}_lote_km.py`, `sonda_tess.py`; `salidas-ppp-norm/{ocr,docling}_lote_pn.py`, `survey_norm.py`; `salidas-psm/tess_psm.py`, `sonda_phys.py`; `salidas-phys-multi/ocr_lote_pm.py`, `tess_pm.py`, `sonda_canales_pm.py` |
+| none | `salidas-invocacion/ocr_eval_p2.py` — is in the `MANIFIESTO` with its `sha256` but **none `.py` nor `.sh` of the repository matters**: used by hand |
 
-**Lectura del censo: la métrica canónica del proyecto la usan 5 arneses y
-3 informes; la «no oficial» M2, 14 arneses y 6 informes.** El arnés compartido
-lleva desde el 21/08 siendo minoritario en su propio repositorio.
+**Census Reading: The Canonical Metric of the Project Uses 5 arnes and 3 reports; the “non-official”» M2, 14 arnes and 6 reports.** The shared harness carries from the 21/08 being a minority in his own repository.
 
 ---
 
-## 2. Qué se recalculó, y el control positivo — MEDIDO
+## 2. What was recalculated, and positive control — MEASURE
 
-**2 917 ficheros de texto de OCR** en `bench/salidas-*/texto/`, `sidecar/` y
-`ocr/`, mapeados a su documento y a su referencia por
-`01_inventario.py`. Referencias:
+**2 917 OCR text files** in `bench/salidas-*/texto/`, `sidecar/` and
+`ocr/`, mapped to your document and its reference by
+`01_inventario.py`. References:
 
-| id | caracteres (normalizados M1 / M2 / M3) | qué es |
+| id | characters (normalized) M1 / M2 / M3) | description |
 |---|---|---|
-| `legado` | 79 / 79 / **81** | los cuatro escaneados de fase 1-2. **Ni un diacrítico.** `CLAUDE.md` trampa 9: cuantiza a 1,27 puntos |
-| `d4` | 596 / 596 / **608** | `escaneado_d4` y toda la familia d5, que reutiliza su texto. 35 acentuados. Cuantiza a 0,16 |
+| `legado` | 79 / 79 / **81** | the four phase scans 1-2. **Not a diacritic.** `CLAUDE.md` pitfall 9: a/ 1,27 points |
+| `d4` | 596 / 596 / **608** | `escaneado_d4` and the whole family d5, which reuses its text. 35 aimed 0,16 |
 | `tipico` | 120 / 120 / **122** | `corpus/pdf/tipico_texto.pdf` |
-| `acentos_gs` | 98 / 98 / **103** | el fixture de tres frases de `verificador-ghostscript.md` §5.5 |
+| `acentos_gs` | 98 / 98 / **103** | the fixture of three sentences `verificador-ghostscript.md` §5.5 |
 
-**Ojo a la tercera columna: M3 cambia el DENOMINADOR.** Es la primera pista de
-que M3 no es «M2 con tildes».
+**Eye to the third column: M3 change the DENOMINADOR.** It's the first track that M3 is not «M2 with tildes».
 
-**No se pudieron recalcular 7 ficheros** (`d5_limpio__*`, `c13/out/chk.txt`) y
-**4 celdas publicadas de `ocr-ppp-nativos.md`** (`docling_torch_cuda_defecto__pppdefecto__*`)
-cuyo texto no está en disco. **Y `gpu-fase2.md` no se puede recalcular en
-absoluto: `bench/salidas-fase2/` contiene UN fichero, el `MANIFIESTO.md`.**
-Sus cifras de CER son las que están y no hay con qué revisarlas. Eso es parte
-del coste y va dicho. [MEDIDO]
+**They couldn't recalculate 7 files** (`d5_limpio__*`, `c13/out/chk.txt`) and
+**4 published cells of `ocr-ppp-nativos.md`** (`docling_torch_cuda_defecto__pppdefecto__*`) whose text is not on disk. **AND `gpu-fase2.md` can't be recalculated at all: `bench/salidas-fase2/` contains UN file, the `MANIFIESTO.md`.** Their CER figures are the ones that are and there is no need to review them. That is part of the cost and it is said. [MEDIATE]
 
-### 2.1 Control positivo — **no se publica una diferencia sin demostrar que la línea base se reproduce**
+### 2.1 Positive control — **a difference is not published without showing that the base line is reproduced**
 
-1. **`rapidfuzz` ≡ el `lev` en Python puro** de los tres evaluadores: 8 pares
-   de prueba, **0 discrepancias**. Si falla, `02_recalculo.py` aborta.
-2. **Mi M1 reproduce las cifras PUBLICADAS**: de las **564** celdas que tienen
-   `cer_pct` guardado por celda en JSON (`salidas-ocr-ppp/json/*__cer.json` y
-   `salidas-ocrmypdf/texto/*__cer.json`), **560 se reproducen exactamente y
-   0 discrepan**; las 4 restantes no tienen texto en disco.
-3. **Los titulares de los informes M2 salen exactamente de M2**, no de M1 ni de
-   M3: el `84,56 %` / `41,78 %` del `--psm` de la trampa 8, el `51,34 %` de
-   Ghostscript, el `19,30 / 18,62 / 36,91 / 41,78 / 61,41 %` de los cinco
-   motores sobre `d4`, el `25,50 %` / `8,72 %` de `escaneado_d5b`. Y los de
-   `invocacion-aristas.md` (`82,89 / 51,15 / 32,10 / 100,00 %`) salen
-   **exactamente de M3**.
+1. **`rapidfuzz` ≡ the `lev` in Pure Python** of the three evaluators: 8 test pairs, **0 discrepancies**. If it fails, `02_recalculo.py` abort.
+2. **My M1 reproduces the PUBLICADA figures**: of the **564** cells that have
+   `cer_pct` guarded by cell in JSON (`salidas-ocr-ppp/json/*__cer.json` and
+   `salidas-ocrmypdf/texto/*__cer.json`), **560 reproduce exactly and 0 discrepan**; the 4 other ones have no text on disk.
+3. **Reporters M2 they're exactly out of here M2**, of M1 nor of M3: the `84,56 %` / `41,78 %` of the `--psm` of the pitfall 8, the `51,34 %` Ghostscript, the `19,30 / 18,62 / 36,91 / 41,78 / 61,41 %` of the five engines on `d4`, the `25,50 %` / `8,72 %` of `escaneado_d5b`. And the ones
+   `invocacion-aristas.md` (`82,89 / 51,15 / 32,10 / 100,00 %`) appear
+   **exactly M3**.
 
-**Con eso la línea base está probada y las diferencias de §3-§4 son de la
-métrica, no mías.**
+**With that the base line is tested and differences §3-§4 they're metric, not mine.**
 
 ---
 
-## 3. El coste de cambiar, tabla por tabla — MEDIDO
+## 3. The cost of changing, table by table — MEASURED
 
-### 3.1 ¿Cambia el número?
+### 3.1 Change the number?
 
-Celdas cuyo CER se mueve al menos 0,01 puntos:
+Cells whose CER moves at least 0,01 points:
 
-| informe | métrica que publicó | n | **cambian con M2** | máx \|Δ\| | cambian con M3 | máx \|Δ\| |
+| report | metric published | n | **change with M2** | max \|Δ\| | change with M3 | max \|Δ\| |
 |---|---|---:|---:|---:|---:|---:|
 | `ocr-ppp-nativos.md` | M1 | 296 | **0 (0,0 %)** | **0,00** | 153 (51,7 %) | 2,73 |
 | `ocrmypdf.md` | M1 | 317 | **3 (0,9 %)** | 1,27 | 125 (39,4 %) | 2,47 |
 | `verificador-ghostscript.md` | M1 + M3 | 15 | **1 (6,7 %)** | 7,14 | 7 (46,7 %) | 15,66 |
-| **total informes ciegos** | | **628** | **4 (0,6 %)** | **7,14** | **285 (45,4 %)** | **15,66** |
-| `invocacion-aristas.md` | M3 | 10 | *(3 respecto de M3, máx 1,72)* | | — | |
-| `corpus-d4.md` … `phys-multimotor.md` | M2 | 2 279 | *(ya son cifras M2: 0 caducan)* | | | |
+| **total blind reports** | | **628** | **4 (0,6 %)** | **7,14** | **285 (45,4 %)** | **15,66** |
+| `invocacion-aristas.md` | M3 | 10 | *(3 with regard to M3, max 1,72)* | | — | |
+| `corpus-d4.md` … `phys-multimotor.md` | M2 | 2 279 | *(already M2: 0 expire)* | | | |
 
-**Las cuatro celdas que cambian, una por una:**
+**The four cells that change, one by one:**
 
-| celda | M1 (publicado) | M2 | Δ |
+| cell | M1 (published) | M2 | Δ |
 |---|---:|---:|---:|
 | `salidas-verificador-gs/ocr/acentos_eng.txt` | 9,18 % | **16,33 %** | +7,14 |
 | `salidas-ocrmypdf/sidecar/os300__escaneado_d3.txt` | 78,48 % | 79,75 % | +1,27 |
 | `salidas-ocrmypdf/sidecar/clean_os300__escaneado_d3.txt` | 78,48 % | 79,75 % | +1,27 |
 | `salidas-ocrmypdf/sidecar/deskew_os300__escaneado_d3.txt` | 78,48 % | 79,75 % | +1,27 |
 
-Los tres de `ocrmypdf` son **un solo carácter** sobre una referencia de 79
-(1,27 puntos exactos, trampa 9). El de `verificador-ghostscript.md` es el
-fixture de tildes, **que ya se publicó con las dos lecturas**: lo que cambia
-no es una cifra oculta, es cuál de las dos es la canónica.
+Three of them `ocrmypdf` are **one character** on a reference 79 (1,27 exact points, pitfall 9). The one `verificador-ghostscript.md` is the fixture of tildes, **that was already published with the two readings**: what changes is not a hidden figure, is which of the two is canonical.
 
-### 3.2 ¿Cambia la conclusión?
+### 3.2 Change the conclusion?
 
-Una conclusión de este repositorio casi siempre tiene la forma *«sobre el mismo
-documento, A es mejor que B»* o *«el óptimo de este eje está en X»*: no depende
-del valor del CER, depende del **orden**. `05_conclusiones.py` lo mecaniza:
-descompone el nombre de cada fichero en sus factores (`motor`, `k`, `ppp`,
-`psm`, `pHYs`, …), forma **1 043 familias** de un solo factor variando con
-todo lo demás fijo, y compara el orden bajo cada métrica sobre **21 544 pares**.
+A conclusion of this repository almost always has the form *«on the same document, A is better than B»* or *«the optimal of this axis is in X»*: does not depend on the value of the CER, depending on the **command**. `05_conclusiones.py` I love it:
+decomposes the name of each file in its factors (`motor`, `k`, `ppp`,
+`psm`, `pHYs`, …), shape **1 043 families** of a single factor varying with everything else fixed, and compares the order under each metric over **21 544 pairs**.
 
-Se separan tres cosas que no son lo mismo:
+Three things are separated that are not the same:
 
-* **inversión estricta** — A<B con una y A>B con la otra. **Esto sí retracta.**
-* **empate roto** — A=B con una y A≠B con la otra. **Esto no retracta nada:**
-  es resolución que antes no había (la métrica ciega empataba porque no veía).
-* **empate creado**.
+* **strict investment** — A<B con una y A>B with the other. **This does take back.**
+* **broken tie** — A=B with one and Ateria with the other. **This doesn't take anything back:** is resolution that there was no earlier (the blind metric was worse because I didn't see).
+* **tie created**.
 
-| | pares | inversiones | empates rotos | familias con **otro ganador** |
+| | pairs | investment | broken draws | families **another winner** |
 |---|---:|---:|---:|---:|
-| **M2** frente a M1 | 21 544 | **132 (0,61 %)** | 189 | **52 de 1 043** |
-| **M3** frente a M1 | 21 544 | **229 (1,06 %)** | 641 | **100 de 1 043** |
+| **M2** compared with M1 | 21 544 | **132 (0,61 %)** | 189 | **52 of 1 043** |
+| **M3** compared with M1 | 21 544 | **229 (1,06 %)** | 641 | **100 of 1 043** |
 
-Y desglosado, que es donde está la decisión:
+And broken down, which is where the decision is:
 
-| informe | métrica que publicó | familias | inversiones **M2** | otro ganador **M2** | inversiones **M3** | otro ganador **M3** |
+| report | metric published | families | investment **M2** | another winner **M2** | investment **M3** | another winner **M3** |
 |---|---|---:|---:|---:|---:|---:|
 | `ocr-ppp-nativos.md` | **M1** | 78 | **0** | **0** | 4 | **21** |
 | `ocrmypdf.md` | **M1** | 154 | **0** | **0** | 2 | **10** |
@@ -197,78 +162,62 @@ Y desglosado, que es donde está la decisión:
 | `psm-y-rasterizador.md` | M2 | 185 | 2 | 4 | 28 | 15 |
 | `phys-multimotor.md` | M2 | 234 | 0 | 17 | 5 | 1 |
 
-**Léase la primera fila dos veces.** Las columnas M2 de los dos informes que
-usaron la métrica ciega son **cero y cero**: adoptar M2 no retracta ni un
-hallazgo suyo. Las columnas de los informes M2 dicen lo contrario — lo que
-mide es cuánto se habría perdido si el proyecto hubiera usado la ciega en
-ellos, es decir **cuánta razón tenían al no usarla**: hasta **21 inversiones y
-14 cambios de ganador** en `k-por-motor.md`, que es justo el informe del que
-salen los `k` publicados en `CLAUDE.md` trampa 8.
+**Read the first row twice.** The columns M2 of the two reports that used the blind metrics are **zero**: to M2 does not retract or find it M2 they say the opposite — what measures is how much it would have been lost if the project had used the blind in them, that is to say **how much reason they had to not use it**: up to **21 investments and 14 winner changes** in `k-por-motor.md`, that is fair the report of which
+they're out `k` published in `CLAUDE.md` pitfall 8.
 
-**Tres conclusiones que NO se mueven con ninguna métrica, y conviene decirlo:**
+**Three conclusions that do not move with any metrics, and it is worth saying:**
 
-* **`phys-multimotor.md` §: «los tres motores neuronales devuelven un solo
-  `md5` de texto en las 18 filas, recorrido de CER 0,00».** Es una afirmación
-  sobre **textos idénticos**: ninguna métrica puede cambiarla. Invariante por
-  construcción.
-* **Las cinco celdas `rc=0xC0000142` de la trampa 25** y todo el argumento de
-  «0 bytes no es lo mismo que silencio»: no es una cifra de CER.
-* **El `pHYs` y el `--psm`**: sus 33 y 42,78 puntos son cifras M2 y se quedan
-  como están.
+* **`phys-multimotor.md` §: «the three neuron engines return one
+  `md5` text in the 18 rows, CER tour 0,00».** It's an affirmation about **identical texts**: no metric can change it. Invariant by construction.
+* **All five cells `rc=0xC0000142` of the pitfall 25** and the whole argument «0 bytes is not the same as silence": it is not a CER number.
+* **The `pHYs` and the `--psm`**: his 33 and 42,78 points are figures M2 and they stay the way they are.
 
 ---
 
-## 4. Las tres copias comparadas — y el problema es peor de lo que dice el inventario
+## 4. The three copies compared — and the problem is worse than the inventory says
 
-### 4.1 No se diferencian en una cosa, se diferencian en DOS
+### 4.1 They don't differentiate in one thing, they differentiate in DOS
 
-| | diacríticos | puntuación `. , ; : ! ? ¿ ¡` | conjunto |
+| | diacritic | score `. , ; : ! ? ¿ ¡` | group |
 |---|---|---|---|
-| **M1** `ocr_eval.py` | **no** (NFKD + descarte) | **no** | `[a-z0-9 ]` |
-| **M2** `ocr_eval_d4.py` | **sí** | **no** | `[a-z0-9áéíóúüñ ]` |
-| **M3** `ocr_eval_tildes.py` | **sí** | **sí** | `[0-9a-zÀ-ɏ .,;:!?¿¡]` |
+| **M1** `ocr_eval.py` | **no** (NFKD + download) | **no** | `[a-z0-9 ]` |
+| **M2** `ocr_eval_d4.py` | **yes** | **no** | `[a-z0-9áéíóúüñ ]` |
+| **M3** `ocr_eval_tildes.py` | **yes** | **yes** | `[0-9a-zÀ-ɏ .,;:!?¿¡]` |
 
-Con esas tres esquinas no se puede repartir la culpa: **falta la cuarta**. Se
-construyó (métrica auxiliar `A=no/B=sí`, **no se propone como canónica**: existe
-sólo para poder atribuir) y se midió el 2×2 completo sobre las 2 917 celdas:
+With those three corners, you can't give up the blame: **missing the fourth**. Built (in auxiliary meter `A=no/B=sí`, **not proposed as canon**: exists only to be able to attribute) and the 2×2 complete on 2 917 cells:
 
-| efecto | n | celdas iguales | mediana | máx \|Δ\| |
+| effect | n | equal cells | median | max \|Δ\| |
 |---|---:|---:|---:|---:|
-| **sólo acentos** (M1→M2) | 2 917 | 1 431 | +0,168 | **7,14** |
-| **sólo puntuación** (M1→auxiliar) | 2 917 | 657 | **+0,454** | **15,66** |
-| ambos (M1→M3) | 2 917 | 645 | +0,822 | 15,66 |
+| **just accents** (M1→M2) | 2 917 | 1 431 | +0,168 | **7,14** |
+| **only score** (M1→assistant) | 2 917 | 657 | **+0,454** | **15,66** |
+| both (M1→M3) | 2 917 | 645 | +0,822 | 15,66 |
 
-**La puntuación pesa MÁS que los acentos: mueve 2 260 celdas frente a 1 486, y
-su peor caso es más del doble.** Y sobre el corpus **legado**, cuya referencia
-no tiene un solo diacrítico:
+**The score weighs MORE than the accents: moves 2 260 cells compared with 1 486, and his worst case is more than double.** And about the corpus **legacy**, whose reference has not only one diacritic:
 
-| efecto, sólo corpus legado (n=1 295) | celdas que se mueven | máx \|Δ\| |
+| effect, only corpus legacy (n=1 295) | cells moving | max \|Δ\| |
 |---|---:|---:|
-| sólo acentos | **14** | 2,53 |
-| sólo puntuación | **694** | **15,66** |
+| just accents | **14** | 2,53 |
+| only score | **694** | **15,66** |
 
-**Es decir: casi todo lo que `ocr_eval_tildes.py` añade sobre las tablas
-históricas del proyecto no son tildes. Son puntos y comas.**
+**I mean, almost everything that `ocr_eval_tildes.py` adds on the historical tables of the project are not tildes. They are points and commas.**
 
-### 4.2 El caso que lo demuestra sin discusión, y está citado en `CLAUDE.md`
+### 4.2 The case that proves it without discussion, and it is quoted in `CLAUDE.md`
 
-`CLAUDE.md` §5 dice: *«a Tesseract, al que R1 le asigna 100 ppp sobre
-`escaneado_d2` y le cuesta **32,10 puntos**»*. Esa cifra viene de
-`invocacion-aristas.md`, medida con M3. Recalculada:
+`CLAUDE.md` §5 says: *«Tesseract, to whom R1 he assigns to him 100 dpi over
+`escaneado_d2` and it costs **32,10 points**»*. That figure comes from
+`invocacion-aristas.md`, measure with M3. Recalculate:
 
-| celda | M1 | M2 | M3 (publicado) |
+| cell | M1 | M2 | M3 (published) |
 |---|---:|---:|---:|
 | `salidas-invocacion/…/escaneado_d2.txt` | 30,38 % | **30,38 %** | **32,10 %** |
 
-`escaneado_d2` es del corpus legado: **su referencia no tiene ni una tilde**.
-M1 y M2 coinciden al decimal. **Los 1,72 puntos de diferencia del número que
-`CLAUDE.md` cita son 100 % puntuación y 0 % acentos** — en un párrafo que
-habla de resolución de OCR. [MEDIDO]
+`escaneado_d2` is the legacy of the corpus: **his reference doesn't have a tilde**.
+M1 and M2 they match the decimal. **The 1,72 points difference number that
+`CLAUDE.md` date 100 % score and score 0 % accents** — in a paragraph that speaks of OCR resolution. [MEASURED]
 
-### 4.3 Y por qué M3 no puede ser la canónica: cambia quién gana
+### 4.3 And why M3 can't be canonical: change who wins
 
-Bajo M3, en `ocr-ppp-nativos.md` —la tabla canónica de cuatro motores— el
-conjunto ganador cambia en **21 familias**. Ejemplos literales del
+Low M3, in `ocr-ppp-nativos.md` —the four-motor canon table—the winning set changes in **21 families**. Verbatim examples of
 `conclusiones_tildes.json`:
 
 ```
@@ -280,237 +229,152 @@ escaneado_d3 : gana  {docling}
              -> ganan {docling, easyocr, easyocr_t}
 ```
 
-**EasyOCR entra y sale del podio según se cuente o no el punto final.**
-Eso no es afinar una cifra: es reescribir la conclusión de la tabla de
-motores del proyecto, y por un carácter que la trampa 10 nunca mencionó.
+**EasyOCR enters and exits the podium as the end point is counted or not.** That is not to refine a figure: it is to rewrite the conclusion of the engine table of the project, and by a character that the pitfall 10 never mentioned.
 
-Y hay un efecto secundario que ninguna tabla sobrevive: de las **650 celdas
-que valen 0,00 % con la métrica ciega**, dejan de estar a cero **88 con
-acentos** (todas en informes que ya usan M2, así que ya lo están) y **125 con
-puntuación** — estas últimas **incluyen `ocr-ppp-nativos.md` y `ocrmypdf.md`**.
-El «0,0 %» de una tabla publicada es una afirmación fuerte y M3 la rompe en
-sitios donde nadie escribió mal una tilde.
+And there is a side effect that no table survives: of the **650 cells worth 0,00 % with blind metric**, they stop being zero **88 with accents** (all in reports that already use M2, so they're already) and **125 with score** — the last **include `ocr-ppp-nativos.md` and `ocrmypdf.md`**.
+The «0,0 %» of a published table is a strong affirmation and M3 breaks it in places where no one wrongly wrote a tilde.
 
-### 4.4 El mecanismo, sondeado y no deducido
+### 4.4 The mechanism, sound and not deducted
 
-Antes de publicar «las 296 celdas no se mueven» había que saber por qué, porque
-hay dos explicaciones incompatibles: (a) no hay acentos en esas salidas, o (b)
-los hay y la coincidencia es casual. Se contaron los caracteres:
+Before publishing «them 296 cells do not move" it was necessary to know why, because there are two incompatible explanations: (a) there are no accents in those outputs, or (b) there are and the coincidence is casual:
 
-| referencia | celdas | celdas con algún acento | acentos | celdas con puntuación |
+| reference | cells | cells with some accent | accents | cells with score |
 |---|---:|---:|---:|---:|
 | `legado` | 1 295 | **65** | 106 | 911 |
 | `d4` | 1 604 | **1 496** | 28 965 | 1 545 |
 | `acentos_gs` | 3 | 3 | 23 | 3 |
 | `tipico` | 15 | 0 | 0 | 15 |
 
-**Explicación (a) es FALSA:** 65 salidas del corpus legado sí traen acentos.
-Lo que pasa es que son 106 caracteres repartidos en 1 295 ficheros y sólo 3
-celdas se mueven — y las tres exactamente 1,27 puntos, un carácter. **La
-inmunidad de la tabla canónica no es que no haya acentos: es que la referencia
-no los tiene y las alucinaciones acentuadas del motor son raras.** [MEDIDO]
+**Explanation (a) is FALSE:** 65 legacy Corpus Exitation Yes Bring accents.
+What's going on is that they're 106 characters distributed in 1 295 files and only 3 cells move — and the three exactly 1,27 points, a character. **The immunity of the canonical table is not that there are no accents: it is that the reference does not have them and the accented hallucinations of the engine are rare.** [MEASURED]
 
-### 4.5 La cifra de la trampa 10, reproducida y corregida
+### 4.5 The number of the pitfall 10, reproduced and corrected
 
-`verificador-ghostscript.md` §5.5, fixture de tres frases, recalculado:
+`verificador-ghostscript.md` §5.5, three-phrase fixture, recalculated:
 
-| idioma | M1 (publicado 9,2 / 2,0) | **M2** | **M3 (publicado 15,5 / 1,9)** |
+| language | M1 (published 9,2 / 2,0) | **M2** | **M3 (published 15,5 / 1,9)** |
 |---|---:|---:|---:|
 | `spa` | 2,04 % | **2,04 %** | 1,94 % |
 | `eng` | 9,18 % | **16,33 %** | 15,53 % |
 | `spa+eng` | 2,04 % | **2,04 %** | 1,94 % |
 
-Reproduce la tabla publicada al decimal. **Y aparecen dos cosas nuevas:**
+Play the table published to decimal. **And two new things come up:**
 
-1. **Los «6,3 puntos» de la trampa 10 son un número de M3. Con la regla que la
-   propia trampa prescribe (`[a-z0-9áéíóúüñ ]`, es decir M2) son 7,14.**
-2. **El «−0,1» de `spa`** que la tabla publica como si la métrica ciega
-   *sobreestimara* el error **no existe**: bajo M2 es exactamente 0,00. Ese
-   −0,1 es el denominador de M3 (98 → 103 caracteres), no una lectura mejor.
+1. **The «6,3 points» of the pitfall 10 they're a number of M3. With the rule that the pitfall itself prescribes (`[a-z0-9áéíóúüñ ]`, that is M2) are 7,14.**
+2. **The «−0,1» of `spa`** that the table publishes as if the blind metric
+   *overestimate* the error **does not exist**: bass M2 it's exactly 0,00. That's him −0,1 is the denominator of M3 (98 → 103 characters), not a better reading.
 
 ---
 
-## 5. La decisión, y lo que cuesta
+## 5. The decision, and what it costs
 
-### 5.1 Qué se hizo
+### 5.1 Procedure
 
-`bench/scripts/ocr_eval.py` **modificado** (es arnés compartido; cambiarlo es
-el encargo). Las tres condiciones que `CLAUDE.md` §1 impone quedan cubiertas:
+`bench/scripts/ocr_eval.py` **modified** (is a shared harness; changing it is the order). The three conditions that `CLAUDE.md` §1 impossible are covered:
 
-* **La vía ciega no se borra, se pone tras una bandera.**
-  `evaluar(t, "ciego")`, `python ocr_eval.py --ciego f.txt`, y `norm(...)`
-  **sigue apuntando a la normalización ciega sin un solo cambio** — la importa
-  `ocr_gs.py` para normalizar su propia referencia y cambiársela por debajo
-  habría alterado cifras suyas en silencio.
-* **El fichero declara qué mide y desde cuándo.** Cabecera con la regla, la
-  fecha (`METRICA_DESDE = "2026-08-28"`), el porqué y el precio medido.
-* **El resultado se autodeclara.** `evaluar()` devuelve **siempre las dos
-  lecturas** (`cer_acentos_pct`, `cer_ciego_pct`), la clave `metrica` que dice
-  cuál está copiada en `cer_pct`, y `puntos_que_ocultaba_la_ciega`. **Una tabla
-  de CER de este repositorio sin esa clave es una tabla que no se puede juntar
-  con otra**, que es exactamente el problema que motivó el encargo.
+* **The blind path is not erased, it is placed behind a flag.**
+  `evaluar(t, "ciego")`, `python ocr_eval.py --ciego f.txt`, and `norm(...)`
+  **continues to point to blind normalization without a single change** — it matters
+  `ocr_gs.py` to normalize your own reference and to change it below would have altered your figures in silence.
+* **The file states what it measures and when.** Head with rule, date (`METRICA_DESDE = "2026-08-28"`), the why and the price measured.
+* **The result is self-declared.** `evaluar()` returns **always the two readings** (`cer_acentos_pct`, `cer_ciego_pct`), the key `metrica` which says which one is copied in `cer_pct`, and `puntos_que_ocultaba_la_ciega`. **A CER table of this repository without that key is a table that cannot be joined with another**, that is exactly the problem that led to the commission.
 
-### 5.2 La regresión del arnés compartido — VERDE
+### 5.2 The Regression of Shared Arnes — GREEN
 
-| | resultado |
+| | result |
 |---|---|
-| **Nivel A**, las 2 917 celdas: la vía **ciega** da lo mismo que el fichero original (`ocr_eval_ciego.py`, copia byte a byte tomada *antes* de tocarlo) | **2 917 / 2 917**, 0 discrepancias |
-| **Nivel A**: la vía **canónica** da exactamente `ocr_eval_d4.py::norm_acentos` | **2 917 / 2 917**, 0 discrepancias |
-| **Nivel B**, 118 celdas repartidas por informe: el **diccionario entero** de `evaluar()`, `detalle` por frase incluido | **118 / 118**, 0 discrepancias |
-| API (`norm`, `norm_ciega`, `norm_acentos`, `lev`, `evaluar`, `ESPERADO`, `REFERENCIA`), `norm` sigue siendo la ciega, `lev` sin cambios | **OK** |
+| **Level A**, the 2 917 cells: the pathway **blind** gives the same as the original file (`ocr_eval_ciego.py`, copy byte a byte taken *before* to touch it) | **2 917 / 2 917**, 0 discrepancies |
+| **Level A**: the road **canonical** da `ocr_eval_d4.py::norm_acentos` | **2 917 / 2 917**, 0 discrepancies |
+| **Level B**, 118 cells distributed by report: **integer dictionary** of `evaluar()`, `detalle` by sentence included | **118 / 118**, 0 discrepancies |
+| API (`norm`, `norm_ciega`, `norm_acentos`, `lev`, `evaluar`, `ESPERADO`, `REFERENCIA`), `norm` she's still blind, `lev` unchanged | **OK** |
 
-*(El nivel B es una muestra y no las 2 917 por coste: el `detalle` por frase es
-una ventana deslizante con `lev` en Python puro, O(|salida|·|frase|²), y sobre
-el corpus entero no termina en un tiempo razonable — se midió intentándolo.)*
+*(Level B is a sample and not 2 917 per cost: `detalle` by phrase
+a slider window with a slider `lev` in pure Python, O(|output|·|phrase|(2) and
+the entire corpus does not end in a reasonable time — it was measured by trying.)*
 
-**Suite del proyecto: `231 passed, 6 skipped, 1 failed`** antes y después, con
-el mismo y único rojo esperado
-(`test_ningun_motor_disponible_tiene_el_sondeo_caducado`, que es de otro
-agente). El encargo no tocó `filex/`.
+**Project Suite: `231 passed, 6 skipped, 1 failed`** before and after, with the same and only red expected (`test_ningun_motor_disponible_tiene_el_sondeo_caducado`, the order did not touch `filex/`.
 
-### 5.3 Las cifras publicadas que quedan CADUCAS
+### 5.3 Published figures remaining CADUCAS
 
-Cortas, y ninguna cambia una conclusión. **Yo no las corrijo: no son mis
-ficheros.**
+Cuts, and no one changes a conclusion. **I don't correct them: they're not my files.**
 
-| fichero | qué caduca | quién debería tocarlo |
+| file | what a caduca | who should touch it |
 |---|---|---|
-| `bench/verificador-ghostscript.md` §5.5 | la tabla de 3 filas pasa a `spa` 2,04 / `eng` **16,33** / `spa+eng` 2,04, y los **«6,3 puntos»** pasan a **7,14**. El **«−0,1»** de `spa` desaparece (es 0,00) | el autor de G5 |
-| `bench/ocrmypdf.md` | 3 celdas de sidecar: 78,48 % → **79,75 %**. Ninguna tabla del informe cambia de orden | el autor de ese informe |
-| `bench/invocacion-aristas.md` §399 «Caso 5» | publicó con M3: `d2` 32,10 → **30,38**, `d4` 82,89 → **82,72** y 51,15 → **50,34**. **Y hay algo peor que las cifras: el punto 3 compara su 51,15 % (M3) contra el 19,30 / 18,62 / 36,91 / 41,78 / 61,41 % de `corpus-d4.md` (M2). Es una comparación entre métricas distintas.** Con M2 en las dos, Tesseract queda en **50,34 %** y **la conclusión —«el peor de los cinco»— se mantiene** | el autor de P2 |
-| `CLAUDE.md` §5 | *«le cuesta 32,10 puntos»* → **30,38** con la canónica nueva (§4.2) | el integrador, vía §8 |
-| `CLAUDE.md` trampa 10 | prescribe M2 y cita un número de M3 (§8) | el integrador, vía §8 |
-| `bench/ocr-ppp-nativos.md` | **nada.** 296 de 296 celdas idénticas | — |
-| `bench/gpu-fase2.md` | **no verificable**: sus salidas de texto ya no existen (§2) | — |
+| `bench/verificador-ghostscript.md` §5.5 | the table 3 rows pass to `spa` 2,04 / `eng` **16,33** / `spa+eng` 2,04, and the **«6,3 points»** they go on to **7,14**. The **«−0,1»** of `spa` disappears (it 0,00) | the author of G5 |
+| `bench/ocrmypdf.md` | 3 steelcar cells: 78,48 % → **79,75 %**. No table in the report changes order | the author of that report |
+| `bench/invocacion-aristas.md` §399 «Case 5» | published M3: `d2` 32,10 → **30,38**, `d4` 82,89 → **82,72** and 51,15 → **50,34**. **And there's something worse than the numbers: the point 3 compares his 51,15 % (M3) against the 19,30 / 18,62 / 36,91 / 41,78 / 61,41 % of `corpus-d4.md` (M2). It is a comparison between different metrics.** With M2 in the two, Tesseract is in **50,34 %** and **the conclusion — "the worst of the five" — remains** | the author of P2 |
+| `CLAUDE.md` §5 | *«it's hard 32,10 points»* → **30,38** with the new canon (§4.2) | the integrator, via §8 |
+| `CLAUDE.md` pitfall 10 | prescribes M2 and quote a number M3 (§8) | the integrator, via §8 |
+| `bench/ocr-ppp-nativos.md` | **nothing.** 296 of 296 identical cells | — |
+| `bench/gpu-fase2.md` | **not verifiable**: their text outputs no longer exist (§2) | — |
 
-### 5.4 Lo que NO se hizo, y por qué
+### 5.4 What was NOT done, and why
 
-* **No se adoptó `ocr_eval_tildes.py`** pese a ser el más «completo». Su
-  factor extra —la puntuación— es defendible por sí mismo (un punto que falta
-  *es* un error de OCR), **pero es una decisión distinta, con un precio 71 veces
-  mayor en celdas y que cambia ganadores**, y no puede colarse dentro de la
-  palabra «acentuada». **Si alguien la quiere, que la mida como decisión propia:
-  ya está el 2×2 hecho en `07_factorial.py` y la esquina que faltaba
-  construida.** [PENDIENTE, a propósito]
-* **No se tocaron `ocr_eval_d4.py` ni `ocr_eval_tildes.py`.** Son de sus
-  autores. Ahora que la canónica coincide con M2, **la deuda real es de
-  BORRADO, no de código**: `ocr_eval_d4.py` y sus 5 copias podrían pasar a
-  importar el arnés compartido. No lo hago yo: son 6 directorios ajenos.
-  [PENDIENTE]
-* **No se usó la GPU ni se tomó el lock.** El encargo es aritmética sobre texto
-  ya en disco: 2 917 celdas × 3 métricas en ~40 s de CPU.
+* **No adopted `ocr_eval_tildes.py`** despite being the most “complete”. His extra factor — the score — is self-defensible (a point missing)
+  *is* an OCR error), **but it's a different decision, with a price 71 times bigger in cells and changing winners**, and cannot be stuck within the word “incentuated”». **If anyone wants it, he'll measure it as his own decision:
+  there's already the 2×2 done in `07_factorial.py` and the missing corner.** [PENDING, by the way]
+* **They didn't touch `ocr_eval_d4.py` nor `ocr_eval_tildes.py`.** Now that the canonical matches with the M2, **the real debt is from DELETED, not code**: `ocr_eval_d4.py` and its 5 copies could go through to import the shared harness. I don't 6 directories other than.
+  [PENDING]
+* **The GPU was not used or the lock was taken.** The order is arithmetic on text already on disk: 2 917 cells × 3 metrics in ~40 s of CPU.
 
-### 5.5 ¿Y si la respuesta hubiera sido «no compensa»?
+### 5.5 And if the answer had been “not compensated”»?
 
-Era una salida legítima y estuvo cerca de serlo por el lado contrario al que
-esperaba: **la métrica ciega no está escondiendo puntos en las tablas
-publicadas** —esconde 4 celdas de 628—, así que el argumento «hay que cambiarla
-porque las cifras están mal» es **débil**. Lo que sostiene el cambio no es el
-tamaño del error escondido, es **la comparabilidad**: hoy hay dos tablas de CER
-del mismo repositorio medidas con evaluadores distintos que **no se pueden
-juntar sin leerse el código**, y ya hay un caso publicado donde se juntaron
-igualmente (`invocacion-aristas.md` §399, punto 3). **El cambio cuesta 4 celdas
-y cierra eso.** Ése es el argumento, y conviene que quede escrito porque es más
-honesto que el que trae la trampa 10.
+It was a legitimate output and was close to being on the opposite side of the one I expected: **the blind metric is not hiding points in the published tables** —hide 4 cells of 628—, so the argument "we have to change it because the numbers are wrong" is **weak**. What sustains change is not the size of the hidden error, it is **comparability**: today there are two tables of CER
+of the same repository measures with different evaluators **you can't get together without reading the code**, and there's already a published case where they got together anyway (`invocacion-aristas.md` §399, point 3). **The change costs 4 cells and close that.** That's the argument, and it's good for me to write because it's more honest than the one who's pitfall 10.
 
 ---
 
-## 6. Cumplimiento de las reglas
+## 6. Compliance with the rules
 
-| regla | cómo |
+| rule | how |
 |---|---|
-| Un fichero de informe por agente | `bench/metrica-ocr.md`. Ningún otro `.md` de `bench/` tocado |
-| Marcar MEDIDO / PENDIENTE | cada afirmación de §1-§5 |
-| Dos intentos por problema | la regresión completa sobre 2 917 celdas **no terminó** (ventana deslizante cúbica); segundo intento: dos niveles (todas las celdas para lo que se publica, muestra de 118 para el diccionario entero). Documentado en §5.2 |
-| Timeouts explícitos | `timeout` en todas las órdenes; ninguna tanda quedó viva |
-| Heredocs (trampa 19) | **ningún script generado por shell.** Los 8 `.py` escritos con la herramienta de escritura. Con clases de caracteres Unicode (`[^a-z0-9áéíóúüñ ]`, `À-ɏ`) esto no era opcional |
-| Sin GPU, sin lock | §5.4 |
-| Directorio desechable y censo (R21) | no se invocó ningún motor externo, así que no hay `cwd` que ensuciar. Censo al terminar: `git status` = `bench/scripts/ocr_eval.py` modificado + `bench/salidas-metrica-ocr/` nuevo. **0 ficheros inesperados en la raíz** |
-| No versionar salidas grandes regenerables | `inventario.json` (854 KB) y `factorial.json` (760 KB) borrados, con su orden exacta en el `MANIFIESTO.md` |
-| Corpus LFS (trampa 34) | `git lfs checkout` al empezar: `corpus/imagen/tipico.png` = **42 855 B**, no 130 |
-| Arneses compartidos | `mcp_probe_bin.py`, `mcp_probe.py`, `harness.sh`, `referencia.json`, `ocr_motor.py` **ni abiertos**. `ocr_eval_d4.py` y `ocr_eval_tildes.py` **copiados**, no editados |
+| A report file by agent | `bench/metrica-ocr.md`. No other `.md` of `bench/` touch |
+| Marking MEA / PENDING | each claim §1-§5 |
+| Two attempts at trouble | the complete regression on 2 917 cells **it's not over** (cubic slider window); second attempt: two levels (all cells for what is published, sample of 118 for the entire dictionary §5.2 |
+| Explicit timeouts | `timeout` in all orders; no sludge was alive |
+| Heredocs (pitfall 19) | **no script generated by shell.** The 8 `.py` written with the writing tool. with Unicode characters classes (`[^a-z0-9áéíóúüñ ]`, `À-ɏ`) this wasn't optional |
+| No GPU, no lock | §5.4 |
+| Disposable directory and census (R21) | no external engine was invoked, so there's no `cwd` to modify. Final inventory: `git status` = `bench/scripts/ocr_eval.py` modified + `bench/salidas-metrica-ocr/` new. **0 unexpected files in the root** |
+| Do not version large regenerable outputs | `inventario.json` (854 KB) and `factorial.json` (760 KB) deleted, with its exact order in the `MANIFIESTO.md` |
+| Corpus LFS (trampas) 34) | `git lfs checkout` when you start: `corpus/imagen/tipico.png` = **42 855 B**, no 130 |
+| Shared Arnes | `mcp_probe_bin.py`, `mcp_probe.py`, `harness.sh`, `referencia.json`, `ocr_motor.py` **and open**. `ocr_eval_d4.py` and `ocr_eval_tildes.py` **copied**, not edited |
 
 ---
 
-## 7. Pendientes que deja este informe
+## 7. Open items leaving this report
 
-1. **`bench/contrato-quinto-punto.md` §426 fija un umbral operativo (*«CER con
-   tildes > 50 % = ruido»*) sin declarar evaluador.** Con M2 y M3 el mismo
-   texto puede quedar a los dos lados de 50 en la zona de degradación. **Hay
-   que averiguar cuál usó y anotarlo.** [PENDIENTE]
-2. **`gpu-fase2.md` no es auditable**: sus salidas de OCR no están en disco.
-   Cualquier cifra suya que se cite hoy es de fe. [PENDIENTE]
-3. **Las 5 copias de `ocr_eval_d4.py` y las 4 de sus envoltorios podrían
-   colapsar** ahora que la canónica coincide con ellas. Es trabajo de sus
-   autores. [PENDIENTE]
-4. **`salidas-invocacion/ocr_eval_p2.py` no lo importa ningún script**: la
-   tanda que produjo el «Caso 5» no es reproducible con una orden. [PENDIENTE]
-5. **Decidir la puntuación como decisión propia**, con el 2×2 ya construido.
-   [PENDIENTE]
+1. **`bench/contrato-quinto-punto.md` §426 fixed an operating threshold (*«CER with tilds > 50 % = noise»*) without declaring an evaluator.** With M2 and M3 the same text can be left on both sides of 50 in the area of degradation. **We have to find out what he used and write it down.** [PENDING]
+2. **`gpu-fase2.md` it's not auditable**: their OCR outputs are not on disk.
+   Any number of yours that is quoted today is of faith. [PENDING]]
+3. **The 5 copies `ocr_eval_d4.py` and the 4 of their wrappings could collapse** now that the canonical matches them. It is the work of their authors. [PENDING]
+4. **`salidas-invocacion/ocr_eval_p2.py` it doesn't matter any script**: the batch produced by the 5» is not reproducible with an order. [PENDING]]
+5. **Decide the score as your own decision**, with the 2×2 already built.
+   [PENDING]
 
 ---
 
-## 8. Trampas propuestas — **NO APLICADAS** (numeradas desde la 52)
+## 8. Proposed pitfalls — **NOT APPLIED** (numbered from the 52)
 
-> No las aplico yo. Y **la trampa 10 hay que corregirla**: la propuesta 52
-> dice cómo, pero **no la he tocado**.
+> I don't apply them **pitfall 10 we have to correct it**: proposal 52 he says how, but **I didn't touch it**.
 
-**52. La trampa 10 prescribe una regla y cita el número de OTRA — MEDIDO**
-(`bench/metrica-ocr.md` §4.5). Dice *«conserva `[a-z0-9áéíóúüñ ]`»* (que es
-`ocr_eval_d4.py`) y a continuación *«oculta 6,3 puntos»*, pero **ese 6,3 lo
-produjo `ocr_eval_tildes.py`, que además conserva la puntuación**. Con la regla
-que la propia trampa prescribe salen **7,14**. Y su segundo ejemplo, el
-*«−0,1»* de `spa` del informe de origen, **no existe con la regla prescrita**:
-es 0,00, y el −0,1 era el denominador (98 → 103 caracteres). **Corrección
-propuesta:** *«oculta **7,14** puntos con `[a-z0-9áéíóúüñ ]` (6,35 si además se
-conserva la puntuación) sobre `eng` en un fixture de tres frases, y **4 celdas
-de las 628 publicadas con la métrica ciega**; la métrica canónica es la
-acentuada desde el 2026-08-28 y la vía ciega vive tras `--ciego`»*.
+**52. Pitfall 10 prescribes a rule and quotes the number of OTRA — MEASURED** (`bench/metrica-ocr.md` §4.5). Says *«preserves `[a-z0-9áéíóúüñ ]`»* (which is
+`ocr_eval_d4.py`) and then *«hidden 6,3 points»*, but **that's it 6,3 produced it `ocr_eval_tildes.py`, which also preserves the score**. With the rule that the pitfall itself prescribes go out **7,14**. And his second example, the
+*«−0,1»* of `spa` of the report of origin, **does not exist with the prescribed rule**:
+is 0,00, and the −0,1 was the denominator (98 → 103 characters). **Proposed correction:** *«hidden **7,14** points with `[a-z0-9áéíóúüñ ]` (6,35 if you also keep the score) about `eng` in a three-phrase fixture, and **4 cells of the 628 published with the blind metric**; canonical metric is the accented from the 2026-08-28 and blind path lives after `--ciego`»*.
 
-**53. «El evaluador acentuado» son DOS métricas, y el factor grande no son los
-acentos: es la PUNTUACIÓN — MEDIDO** (ídem §4, 2×2 completo sobre 2 917
-celdas). `ocr_eval_d4.py` conserva `[a-z0-9áéíóúüñ ]`; `ocr_eval_tildes.py`
-conserva además `. , ; : ! ? ¿ ¡` **y todo el bloque latino `À-ɏ`**. Separados,
-el factor acentos mueve **1 486 celdas, mediana +0,168, máx 7,14** y el factor
-puntuación **2 260 celdas, mediana +0,454, máx 15,66**. **Sobre el corpus
-legado, cuya referencia no tiene un solo diacrítico, los acentos mueven 14
-celdas de 1 295 y la puntuación 694.** Consecuencia: **adoptar
-`ocr_eval_tildes.py` habría cambiado el motor ganador en 21 familias de
-`ocr-ppp-nativos.md`** —EasyOCR entra y sale del podio según se cuente el punto
-final— y habría roto **125 de las 650 celdas que valen 0,00 %**. **Cuando dos
-normalizaciones difieran, cuenta los EJES antes de llamarlas variantes de lo
-mismo, y construye la esquina que falta del factorial: con tres esquinas no se
-puede atribuir nada.**
+**53. «The accented evaluator" are metric DOS, and the big factor is not the accents: it is the PUNTUATION — MEASURED** (same as above §4, 2×2 complete 2 917 cells). `ocr_eval_d4.py` preserves `[a-z0-9áéíóúüñ ]`; `ocr_eval_tildes.py` also preserved `. , ; : ! ? ¿ ¡` **and the whole Latin block `À-ɏ`**. Separated, the accent factor moves **1 486 cells, median +0,168, max 7,14** and factor
+score **2 260 cells, median +0,454, max 15,66**. **On the legacy corpus, whose reference has not only one diacritic, the accents move 14 cells of 1 295 and score 694.** Consequence: **to
+`ocr_eval_tildes.py` I would have changed the winning engine in 21 families
+`ocr-ppp-nativos.md`** —EasyOCR enters and leaves the podium as the final point is counted—and would have broken **125 of the 650 cells worth 0,00 %**. **When two normalizations differ, the EJES counts before calling them variants of the same, and builds the missing corner of the factorial: with three corners nothing can be attributed.**
 
-**54. Una cifra citada entre informes puede venir de otra métrica, y el texto
-no lo dice — MEDIDO** (ídem §4.2, §5.3). `CLAUDE.md` §5 cita *«32,10 puntos»*
-sobre `escaneado_d2`; ese documento **no tiene ni una tilde en su referencia** y
-la cifra sale de M3: los **1,72 puntos** que la separan de la canónica son
-**100 % puntuación**. Peor: `invocacion-aristas.md` §399 punto 3 pone el
-**51,15 % (M3)** de Tesseract al lado del **19,30 / 18,62 / 36,91 / 41,78 /
-61,41 % (M2)** de los otros cinco motores **en la misma frase**. *(La conclusión
-aguanta —con M2 en las dos, 50,34 % sigue siendo el peor—, pero aguantó por
-suerte.)* **Una tabla de CER declara su evaluador o no es comparable, y el sitio
-donde declararlo es el propio resultado**: por eso `evaluar()` devuelve ahora
-`metrica` en cada celda.
+**54. A number quoted between reports may come from another metric, and the text does not say so —** (same as above §4.2, §5.3). `CLAUDE.md` §5 date *«32,10 points»* on `escaneado_d2`; that document **he doesn't have a tilde in his reference** and the number comes out of M3: the **1,72 points** that separate it from canonical are
+**100 % score**. Worse: `invocacion-aristas.md` §399 point 3 put the
+**51,15 % (M3)** of Tesseract next to **19,30 / 18,62 / 36,91 / 41,78 / 61,41 % (M2)** of the other five engines **in the same sentence**. *(The conclusion will hold — with M2 in the two, 50,34 % remains the worst—but he endured for luck.)* **A CER table declares its evaluator or is not comparable, and the site where it is declared is the result itself**: that's why `evaluar()` return now
+`metrica` in each cell.
 
-**55. Un «no se mueve» necesita saber POR QUÉ no se mueve — MEDIDO** (ídem
-§4.4). Las 296 celdas de `ocr-ppp-nativos.md` dan CER idéntico con la métrica
-ciega y con la acentuada, y la explicación cómoda —*«esas salidas no tienen
-acentos»*— es **FALSA**: 65 de las 1 295 salidas del corpus legado sí los
-traen, 106 caracteres. Lo que ocurre es que **la REFERENCIA no los tiene** y las
-alucinaciones acentuadas son raras, así que sólo 3 celdas se mueven, y las tres
-exactamente **1,27 puntos = un carácter** (trampa 9). **Un resultado nulo con la
-explicación equivocada es un resultado nulo que se cae en cuanto cambie el
-corpus.**
+**55. A "no moves" needs to know why it doesn't move — MEDO** (same as above §4.4). The 296 cells of `ocr-ppp-nativos.md` give identical CER with the blind metric and accented, and the comfortable explanation —*«those outputs don't have accents»*— is **FALSE**: 65 of the 1 295 the Legacy Corpus, if they bring them, 106 what happens is that **the REFERENCE does not have them** and the
+accentuated hallucinations are rare, so just 3 cells move, and the three exactly **1,27 points = a character** (pitfall 9). **A null result with the wrong explanation is a null result that falls as soon as the corpus changes.**
 
-**56. Una regresión que no termina no es una regresión, y el arreglo no es
-esperar — MEDIDO** (ídem §5.2). Comprobar el diccionario entero de `evaluar()`
-sobre las 2 917 celdas **no termina**: el `detalle` por frase es una ventana
-deslizante con `lev` en Python puro, **O(|salida|·|frase|²)**, y son ~24 G
-operaciones. **Se parte en dos niveles con criterio, no por comodidad:** todas
-las celdas para **lo que se publica** (normalización + CER global) y una
-muestra estratificada de 118 para el resto. **Di cuál de los dos niveles
-respalda cada afirmación** — «2 917 / 2 917» y «118 / 118» no son la misma
-garantía y mezclarlas es exactamente lo que la trampa 38 llama medir la carrera
-equivocada.
+**56. A regression that does not end is not a regression, and the arrangement is not to wait — MEASURE** (same as above §5.2). Check the entire dictionary of `evaluar()` on the 2 917 cells **it doesn't end**: the `detalle` by phrase is a window
+slider with slider `lev` in Pure Python, **OR(|output|·|phrase|²)**, and they are ~24 G
+operations. **It is divided into two levels with criterion, not by comfort:** all cells for **what is published** (standardization + global CER) and a stratified sample 118 for the rest. **Say which of the two levels supports each claim** — «2 917 / 2 917» and «118 / 118» they're not the same guarantee and mixing them is exactly what the pitfall 38 call to measure the wrong race.

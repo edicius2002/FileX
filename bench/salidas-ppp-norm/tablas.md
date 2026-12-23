@@ -1,34 +1,36 @@
-# P1 — tablas generadas (`tablas_pn.py`)
+# P1 — tables generated (`tablas_pn.py`)
 
-Toda cifra de CER sale de `ocr_eval_d4.py` (copia exacta de `bench/salidas-corpus-d4/ocr_eval_d4.py`) via el envoltorio `ocr_eval_pn.py`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/salidas-ppp-norm/tablas.md)
 
-## T1 — barrido de ppp sobre `escaneado_d4` (200 ppp nativos)
+All CER numbers are coming out of `ocr_eval_d4.py` (exact copy `bench/salidas-corpus-d4/ocr_eval_d4.py`) via the wrapping `ocr_eval_pn.py`.
 
-Formato: **CER con acentos / CER ascii** · `cajas` = renglones devueltos (12 en la pagina) · `peq` = CER del bloque de 7 pt.
+## T1 — dpi sweep over `escaneado_d4` (200 native dpi)
 
-| ppp | px ancho | factor | pd6med_ | ro5mob_def_ | ro6sm_R6_ | ro6sm_def_ |
+Format: **CER with accents / CER ascii** · `cajas` = returned line (12 on the page) · `peq` = CER of the block 7 pt.
+
+| dpi | px wide | factor | pd6med_ | ro5mob_def_ | ro6sm_R6_ | ro6sm_def_ |
 |---:|---:|---:|---:|---:|---:|---:|
-| 100 | 647 | 0.5 | 19.13 / 18.12 (c=12, peq=60.09) | 40.44 / 37.58 (c=8, peq=75.59) | 30.70 / 29.87 (c=9, peq=74.18) | 36.58 / 35.91 (c=8, peq=75.12) |
-| 125 | 809 | 0.625 | 16.95 / 15.77 (c=12, peq=53.52) | 40.94 / 38.09 (c=8, peq=76.06) | 26.68 / 25.17 (c=11, peq=59.62) | 36.74 / 36.07 (c=8, peq=74.65) |
-| 150 | 970 | 0.75 | 17.11 / 16.11 (c=12, peq=52.11) | 41.28 / 38.59 (c=8, peq=76.53) | 18.96 / 17.62 (c=11, peq=53.05) | 36.58 / 35.91 (c=8, peq=75.12) |
-| 175 | 1132 | 0.875 | 21.64 / 20.97 (c=13, peq=65.73) | 42.11 / 38.93 (c=8, peq=74.65) | 21.31 / 20.30 (c=12, peq=60.56) | 37.25 / 36.07 (c=8, peq=75.12) |
-| 200 | 1294 | 1.0 | 19.30 / 18.46 (c=12, peq=58.69) | 41.78 / 38.59 (c=8, peq=74.65) | 18.62 / 17.62 (c=12, peq=54.93) | 36.91 / 36.24 (c=8, peq=74.65) |
-| 225 | 1456 | 1.125 | 20.97 / 20.13 (c=12, peq=65.73) | 42.28 / 39.43 (c=8, peq=75.59) | 23.32 / 22.15 (c=11, peq=73.24) | 42.79 / 42.28 (c=8, peq=75.12) |
-| 250 | 1617 | 1.25 | 13.09 / 12.08 (c=12, peq=41.31) | 41.61 / 38.59 (c=8, peq=75.12) | 24.50 / 23.49 (c=10, peq=69.48) | 32.72 / 32.05 (c=9, peq=72.77) |
-| 255 | 1650 | 1.275 | — | 41.44 / 38.42 (c=8, peq=75.59) | 31.38 / 30.37 (c=9, peq=72.77) | 36.91 / 36.24 (c=8, peq=74.65) |
-| 260 | 1682 | 1.3 | — | 41.95 / 38.93 (c=8, peq=75.59) | 25.00 / 24.16 (c=10, peq=73.71) | 33.22 / 32.72 (c=9, peq=74.65) |
-| 265 | 1715 | 1.325 | — | 41.61 / 38.42 (c=8, peq=74.65) | 24.83 / 23.83 (c=13, peq=75.12) | 36.74 / 36.07 (c=8, peq=75.12) |
-| 270 | 1747 | 1.35 | — | 40.94 / 38.09 (c=8, peq=75.12) | 23.15 / 21.98 (c=11, peq=70.89) | 37.08 / 36.41 (c=8, peq=74.65) |
-| 275 | 1779 | 1.375 | — | 41.44 / 38.26 (c=8, peq=75.59) | 25.34 / 24.16 (c=13, peq=74.65) | 36.74 / 36.24 (c=8, peq=75.12) |
-| 280 | 1812 | 1.4 | 36.24 / 35.91 (c=8, peq=75.12) | 41.95 / 38.76 (c=8, peq=75.59) | 28.86 / 27.68 (c=10, peq=73.24) | 36.58 / 35.91 (c=8, peq=75.12) |
-| 300 | 1941 | 1.5 | — | 41.61 / 38.59 (c=8, peq=75.12) | 30.20 / 29.19 (c=9, peq=73.71) | 36.58 / 35.91 (c=8, peq=75.12) |
-| 320 | 2070 | 1.6 | 36.24 / 35.91 (c=8, peq=75.12) | 41.28 / 38.26 (c=8, peq=74.65) | 23.83 / 22.99 (c=12, peq=72.3) | 33.05 / 32.55 (c=9, peq=74.18) |
-| 360 | 2329 | 1.8 | 36.41 / 35.91 (c=8, peq=75.12) | 41.61 / 38.59 (c=8, peq=75.59) | 29.19 / 28.52 (c=10, peq=73.24) | 36.91 / 36.41 (c=8, peq=74.65) |
-| 400 | 2588 | 2.0 | 36.24 / 35.91 (c=8, peq=75.12) | 41.61 / 38.59 (c=8, peq=75.59) | 25.34 / 24.50 (c=10, peq=72.3) | 36.74 / 36.24 (c=8, peq=74.65) |
+| 100 | 647 | 0.5 | 19.13 / 18.12 (c=12, small=60.09) | 40.44 / 37.58 (c=8, small=75.59) | 30.70 / 29.87 (c=9, small=74.18) | 36.58 / 35.91 (c=8, small=75.12) |
+| 125 | 809 | 0.625 | 16.95 / 15.77 (c=12, small=53.52) | 40.94 / 38.09 (c=8, small=76.06) | 26.68 / 25.17 (c=11, small=59.62) | 36.74 / 36.07 (c=8, small=74.65) |
+| 150 | 970 | 0.75 | 17.11 / 16.11 (c=12, small=52.11) | 41.28 / 38.59 (c=8, small=76.53) | 18.96 / 17.62 (c=11, small=53.05) | 36.58 / 35.91 (c=8, small=75.12) |
+| 175 | 1132 | 0.875 | 21.64 / 20.97 (c=13, small=65.73) | 42.11 / 38.93 (c=8, small=74.65) | 21.31 / 20.30 (c=12, small=60.56) | 37.25 / 36.07 (c=8, small=75.12) |
+| 200 | 1294 | 1.0 | 19.30 / 18.46 (c=12, small=58.69) | 41.78 / 38.59 (c=8, small=74.65) | 18.62 / 17.62 (c=12, small=54.93) | 36.91 / 36.24 (c=8, small=74.65) |
+| 225 | 1456 | 1.125 | 20.97 / 20.13 (c=12, small=65.73) | 42.28 / 39.43 (c=8, small=75.59) | 23.32 / 22.15 (c=11, small=73.24) | 42.79 / 42.28 (c=8, small=75.12) |
+| 250 | 1617 | 1.25 | 13.09 / 12.08 (c=12, small=41.31) | 41.61 / 38.59 (c=8, small=75.12) | 24.50 / 23.49 (c=10, small=69.48) | 32.72 / 32.05 (c=9, small=72.77) |
+| 255 | 1650 | 1.275 | — | 41.44 / 38.42 (c=8, small=75.59) | 31.38 / 30.37 (c=9, small=72.77) | 36.91 / 36.24 (c=8, small=74.65) |
+| 260 | 1682 | 1.3 | — | 41.95 / 38.93 (c=8, small=75.59) | 25.00 / 24.16 (c=10, small=73.71) | 33.22 / 32.72 (c=9, small=74.65) |
+| 265 | 1715 | 1.325 | — | 41.61 / 38.42 (c=8, small=74.65) | 24.83 / 23.83 (c=13, small=75.12) | 36.74 / 36.07 (c=8, small=75.12) |
+| 270 | 1747 | 1.35 | — | 40.94 / 38.09 (c=8, small=75.12) | 23.15 / 21.98 (c=11, small=70.89) | 37.08 / 36.41 (c=8, small=74.65) |
+| 275 | 1779 | 1.375 | — | 41.44 / 38.26 (c=8, small=75.59) | 25.34 / 24.16 (c=13, small=74.65) | 36.74 / 36.24 (c=8, small=75.12) |
+| 280 | 1812 | 1.4 | 36.24 / 35.91 (c=8, small=75.12) | 41.95 / 38.76 (c=8, small=75.59) | 28.86 / 27.68 (c=10, small=73.24) | 36.58 / 35.91 (c=8, small=75.12) |
+| 300 | 1941 | 1.5 | — | 41.61 / 38.59 (c=8, small=75.12) | 30.20 / 29.19 (c=9, small=73.71) | 36.58 / 35.91 (c=8, small=75.12) |
+| 320 | 2070 | 1.6 | 36.24 / 35.91 (c=8, small=75.12) | 41.28 / 38.26 (c=8, small=74.65) | 23.83 / 22.99 (c=12, small=72.3) | 33.05 / 32.55 (c=9, small=74.18) |
+| 360 | 2329 | 1.8 | 36.41 / 35.91 (c=8, small=75.12) | 41.61 / 38.59 (c=8, small=75.59) | 29.19 / 28.52 (c=10, small=73.24) | 36.91 / 36.41 (c=8, small=74.65) |
+| 400 | 2588 | 2.0 | 36.24 / 35.91 (c=8, small=75.12) | 41.61 / 38.59 (c=8, small=75.59) | 25.34 / 24.50 (c=10, small=72.3) | 36.74 / 36.24 (c=8, small=74.65) |
 
-### T1b — tiempos (mediana n=9, ms) y testigos de ruido
+### T1b — times (median=9, (ms) and noise witnesses
 
-| ppp | pd6med_ | ro5mob_def_ | ro6sm_R6_ | ro6sm_def_ |
+| dpi | pd6med_ | ro5mob_def_ | ro6sm_R6_ | ro6sm_def_ |
 |---:|---:|---:|---:|---:|
 | 100 | 266 | 472 | 487 | 488 |
 | 125 | 309 | 386 | 443 | 517 |
@@ -48,18 +50,18 @@ Formato: **CER con acentos / CER ascii** · `cajas` = renglones devueltos (12 en
 | 360 | 970 | 700 | 915 | 633 |
 | 400 | 9872 | 642 | 1334 | 605 |
 
-| tanda | monohilo ini→fin (ms) | deriva | proceso ini→fin (ms) | nivel vs reposo |
+| batch | monohilo ini→(ms) | drift | process ini→(ms) | level vs rest |
 |---|---|---:|---|---:|
 | paddleocr_cuda_A_pd6med_ | 27.8→23.0 | 0.83 | 99.3→191.33 | **7.18** |
 | rapidocr_cuda_A_ro5mob_def_ | 24.49→25.38 | 1.04 | 31.27→26.64 | **1.17** |
 | rapidocr_cuda_A_ro6sm_R6_ | 29.48→32.69 | 1.11 | 25.52→40.94 | **1.54** |
 | rapidocr_cuda_A_ro6sm_def_ | 31.9→22.96 | 0.72 | 31.42→51.6 | **1.94** |
 
-## T2 — barrido sobre los otros documentos (tanda B)
+## T2 — sweeping of other documents (batch B)
 
-### `escaneado_d3` — 100.0 ppp nativos
+### `escaneado_d3` — 100.0 native dpi
 
-| ppp | factor sobre nativo | px ancho | pd6med_ | ro5mob_def_ | ro6sm_R6_ |
+| dpi | factor on native | px wide | pd6med_ | ro5mob_def_ | ro6sm_R6_ |
 |---:|---:|---:|---:|---:|---:|
 | 75 | 0.75 | 485 | 11.39 (c=3) | 75.95 (c=1) | 22.78 (c=3) |
 | 100 | 1.0 | 647 | 2.53 (c=3) | 77.22 (c=1) | 3.80 (c=3) |
@@ -69,9 +71,9 @@ Formato: **CER con acentos / CER ascii** · `cajas` = renglones devueltos (12 en
 | 200 | 2.0 | 1294 | 75.95 (c=1) | 65.82 (c=3) | 53.16 (c=2) |
 | 280 | 2.8 | 1812 | 75.95 (c=1) | 63.29 (c=2) | 44.30 (c=2) |
 
-### `escaneado_d4c` — 200.0 ppp nativos
+### `escaneado_d4c` — 200.0 native dpi
 
-| ppp | factor sobre nativo | px ancho | pd6med_ | ro5mob_def_ | ro6sm_R6_ |
+| dpi | factor on native | px wide | pd6med_ | ro5mob_def_ | ro6sm_R6_ |
 |---:|---:|---:|---:|---:|---:|
 | 150 | 0.75 | 970 | 1.34 (c=12) | 11.58 (c=12) | 0.84 (c=12) |
 | 200 | 1.0 | 1294 | 0.67 (c=12) | 15.60 (c=11) | 1.17 (c=12) |
@@ -79,9 +81,9 @@ Formato: **CER con acentos / CER ascii** · `cajas` = renglones devueltos (12 en
 | 280 | 1.4 | 1812 | 1.17 (c=12) | 8.56 (c=12) | 9.56 (c=11) |
 | 320 | 1.6 | 2070 | 1.01 (c=12) | 7.21 (c=12) | 9.23 (c=11) |
 
-### `escaneado_d4f` — 240.0 ppp nativos
+### `escaneado_d4f` — 240.0 native dpi
 
-| ppp | factor sobre nativo | px ancho | pd6med_ | ro5mob_def_ | ro6sm_R6_ |
+| dpi | factor on native | px wide | pd6med_ | ro5mob_def_ | ro6sm_R6_ |
 |---:|---:|---:|---:|---:|---:|
 | 100 | 0.417 | 647 | 0.84 (c=12) | 20.30 (c=11) | 17.79 (c=11) |
 | 150 | 0.625 | 970 | 0.84 (c=12) | 8.39 (c=12) | 1.01 (c=12) |
@@ -91,11 +93,11 @@ Formato: **CER con acentos / CER ascii** · `cajas` = renglones devueltos (12 en
 | 336 | 1.4 | 2173 | 0.84 (c=12) | 7.55 (c=12) | 16.11 (c=11) |
 | 400 | 1.667 | 2587 | 0.50 (c=12) | 13.09 (c=12) | 0.50 (c=12) |
 
-## T3 — mismos pixeles, distinto tamaño de pagina (tanda C)
+## T3 — pixels, different page size (batch C)
 
-Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambia la densidad declarada, y con ella el tamaño de la pagina y los «ppp nativos». Si el techo se escribiera en ppp, las tres filas romperian al mismo ppp; si se escribe en pixeles, romperian a la misma anchura.
+The three PDFs are **the same JPEG** extracted from `escaneado_d4.pdf`; only changes the density declared, and with it the size of the page and the "native ppps". If the ceiling was written on dpi, the three rows would break the same dpi; if it is written on pixels, they would break the same width.
 
-| documento | ppp nativos | ppp usado | factor | px ancho | pd6med_ | ro6sm_R6_ |
+| document | native dpi | used dpi | factor | px wide | pd6med_ | ro6sm_R6_ |
 |---|---:|---:|---:|---:|---:|---:|
 | `d4_pg100` | 100.0 | 50 | 0.5 | **647** | 19.13 (c=12) | 30.70 (c=9) |
 | `d4_pg200` | 200.0 | 100 | 0.5 | **647** | 19.13 (c=12) | 30.70 (c=9) |
@@ -110,9 +112,9 @@ Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambi
 | `d4_pg200` | 200.0 | 400 | 2.0 | **2588** | 36.24 (c=8) | 25.34 (c=10) |
 | `d4_pg400` | 400.0 | 800 | 2.0 | **2588** | 36.24 (c=8) | 25.34 (c=10) |
 
-## T4 — B10: la correccion de normalizacion sobre 15 documentos (tanda D2, n=9)
+## T4 — B10: the correction of normalization over 15 documents (batch D2, n=9)
 
-| documento | R6_ | def_ | pd6med_ | ro5mob_R6_ | ro5mob_def_ | ro6sm_R6_ | ro6sm_def_ |
+| document | R6_ | def_ | pd6med_ | ro5mob_R6_ | ro5mob_def_ | ro6sm_R6_ | ro6sm_def_ |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `oro__patologico_escaneado_p1` | — | — | 0.00 / 0.00 (c=3) | 1.27 / 1.27 (c=3) | 1.27 / 1.27 (c=3) | 0.00 / 0.00 (c=3) | 0.00 / 0.00 (c=3) |
 | `oro__tipico_texto_p1` | — | — | 4.17 / 3.33 (c=4) | 0.83 / 0.00 (c=6) | 2.50 / 1.67 (c=5) | 0.83 / 0.00 (c=6) | 0.83 / 0.00 (c=6) |
@@ -130,9 +132,9 @@ Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambi
 | `ppp0200__patologico_escaneado` | 0.00 / 0.00 (c=None) | 0.00 / 0.00 (c=None) | 0.00 / 0.00 (c=3) | 0.00 / 0.00 (c=3) | 1.27 / 1.27 (c=3) | 0.00 / 0.00 (c=3) | 0.00 / 0.00 (c=3) |
 | `ppp0240__escaneado_d4f` | 0.67 / 0.00 (c=None) | 22.15 / 21.98 (c=None) | 0.67 / 0.00 (c=12) | 14.43 / 10.91 (c=11) | 6.04 / 2.18 (c=12) | 7.05 / 6.88 (c=12) | 23.15 / 22.99 (c=12) |
 
-## T5 — B10: cribado de 7 detectores x 4 variantes (tanda D1, n=1, CER acentos)
+## T5 — B10: screening 7 x detectors 4 variants (batch D1, n=1, CER accents)
 
-| detector · variante | oro tipico_texto_p1 | 100 escaneado_d2 | 100 escaneado_d3 | 200 escaneado_d4 | 200 escaneado_d4c | 200 patologico_escaneado |
+| detector · variant | gold tipico_texto_p1 | 100 escaneado_d2 | 100 escaneado_d3 | 200 escaneado_d4 | 200 escaneado_d4c | 200 patologico_escaneado |
 |---|---:|---:|---:|---:|---:|---:|
 | `v6_medium__defecto` | 4.17 | 0.00 | 3.80 | 22.82 | 14.09 | 0.00 |
 | `v6_medium__R6` | 1.67 | 0.00 | 2.53 | 23.15 | 9.56 | 0.00 |
@@ -163,11 +165,11 @@ Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambi
 | `v4_server__solo_norm` | 6.67 | 0.00 | 35.44 | 40.60 | 18.79 | 1.27 |
 | `v4_server__solo_post` | 5.00 | 1.27 | 39.24 | 40.60 | 18.96 | 11.39 |
 
-## T6 — docling (tandas E1 y D3)
+## T6 — docling (tandas E1 and D3)
 
 ### `docling_torch_cuda_D_R6_`
 
-| clave | ppp param | px al motor | CER acentos | CER ascii | ms mediana |
+| key | dpi param | px to the engine | CER accents | CER ascii | ms mediana |
 |---|---:|---|---:|---:|---:|
 | `ppp0100__escaneado_d2` | 100.0 | [647, 850] | 0.00 | 0.00 | 364 |
 | `ppp0100__escaneado_d3` | 100.0 | [647, 850] | 5.06 | 5.06 | 370 |
@@ -179,7 +181,7 @@ Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambi
 
 ### `docling_torch_cuda_D_def_`
 
-| clave | ppp param | px al motor | CER acentos | CER ascii | ms mediana |
+| key | dpi param | px to the engine | CER accents | CER ascii | ms mediana |
 |---|---:|---|---:|---:|---:|
 | `ppp0100__escaneado_d2` | 100.0 | [647, 850] | 0.00 | 0.00 | 371 |
 | `ppp0100__escaneado_d3` | 100.0 | [647, 850] | 75.95 | 75.95 | 350 |
@@ -191,7 +193,7 @@ Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambi
 
 ### `docling_torch_cuda_E_defecto_`
 
-| clave | ppp param | px al motor | CER acentos | CER ascii | ms mediana |
+| key | dpi param | px to the engine | CER accents | CER ascii | ms mediana |
 |---|---:|---|---:|---:|---:|
 | `pppDEF__escaneado_d1` | 216.0 | [1397, 1872] | 0.00 | 0.00 | 671 |
 | `pppDEF__escaneado_d2` | 216.0 | [1398, 1836] | 0.00 | 0.00 | 666 |
@@ -201,7 +203,7 @@ Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambi
 
 ### `docling_torch_cuda_E_ppp_`
 
-| clave | ppp param | px al motor | CER acentos | CER ascii | ms mediana |
+| key | dpi param | px to the engine | CER accents | CER ascii | ms mediana |
 |---|---:|---|---:|---:|---:|
 | `ppp0100__escaneado_d4` | 100.0 | [647, 858] | 36.58 | 36.07 | 516 |
 | `ppp0125__escaneado_d4` | 125.0 | [809, 1073] | 54.70 | 54.19 | 532 |
@@ -216,7 +218,7 @@ Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambi
 
 ### `docling_torch_cuda_E_ppp_R6_`
 
-| clave | ppp param | px al motor | CER acentos | CER ascii | ms mediana |
+| key | dpi param | px to the engine | CER accents | CER ascii | ms mediana |
 |---|---:|---|---:|---:|---:|
 | `ppp0100__escaneado_d4` | 100.0 | [647, 858] | 37.92 | 36.91 | 582 |
 | `ppp0125__escaneado_d4` | 125.0 | [809, 1073] | 23.49 | 22.32 | 702 |
@@ -229,9 +231,9 @@ Los tres PDF llevan **el mismo JPEG** extraido de `escaneado_d4.pdf`; solo cambi
 | `ppp0320__escaneado_d4` | 320.0 | [2070, 2746] | 22.82 | 21.64 | 1099 |
 | `ppp0400__escaneado_d4` | 400.0 | [2588, 3432] | 25.00 | 24.16 | 1226 |
 
-## T7 — VRAM y errores (tanda E, pasada con muestreador)
+## T7 — VRAM and errors (batch E, passed with sampling)
 
-| tanda | motor | pico MiB | base MiB | coste propio MiB | errores |
+| batch | engine | miB | base MiB | own cost MiB | errors |
 |---|---|---:|---:|---:|---|
 | easyocr_cuda_E_vram_ | easyocr | 12037 | 2007 | 10030 | — |
 | paddleocr_cuda_E_vram_ | paddleocr | 11942 | 1946 | 9996 | — |

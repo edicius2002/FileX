@@ -1,10 +1,8 @@
 # MANIFIESTO — `bench/salidas-verificador-gs/`
 
-Salidas del agente **V1 · Verificador y OCR de Ghostscript**
-(informe: `bench/verificador-ghostscript.md`).
+Agent outputs **V1 · Ghostscript Verifier and OCR** (report: `bench/verificador-ghostscript.md`).
 
-**Las binarias NO se versionan.** Aquí están su `sha256`, su tamaño y la orden
-exacta que las reproduce. Todo se regenera desde este directorio, en este orden:
+**Binaries are NOT versioned.** Here's your `sha256`, its size and exact order that reproduces them. Everything is regenerated from this directory, in this order:
 
 ```
 python bench/salidas-verificador-gs/gen_fixtures.py      # TIFF, GIF y PNG Adam7 con magick
@@ -26,8 +24,7 @@ python bench/salidas-verificador-gs/ocr_gs.py acentos
 python bench/salidas-verificador-gs/senal_alucinacion.py
 ```
 
-**Requisito previo de todo lo de OCR:** el directorio `tessdata/`, que se
-reconstruye con tres copias (no hay que descargar nada en esta máquina):
+**Pre-requisite of all OCR:** the directory `tessdata/`, that is rebuilt with three copies (no downloading on this machine):
 
 ```
 copy "C:\Program Files\Tesseract-OCR\tessdata\eng.traineddata" tessdata\
@@ -35,31 +32,30 @@ copy "C:\Program Files\Tesseract-OCR\tessdata\osd.traineddata" tessdata\
 copy "C:\Program Files\PDFgear\tessdata\spa.traineddata"       tessdata\
 ```
 
-Y `TESSDATA_PREFIX` apuntando a ese directorio **en el entorno del proceso
-hijo**, nunca en la máquina: los scripts lo hacen solos.
+AND `TESSDATA_PREFIX` pointing to that directory **in the environment of the child process**, never in the machine: scripts do it alone.
 
 ---
 
-## Lo que SÍ queda versionado
+## What YES is versioned
 
-| Fichero | Qué es |
+| File | Description |
 |---|---|
-| `gen_fixtures.py`, `gen_predictor.py`, `gen_adam7_4b.py` | Generadores de los ficheros de prueba |
-| `prueba_alfa.py` | Contraste de `min(alfa)` en proceso contra `magick` |
-| `medir_gs.py` | Banco de medida (copia adaptada de `medir_fid.py`, que no se toca) |
-| `discrimina_v2_v5.py` | Los cuatro fallos fabricados que V2 y V5 deben atrapar |
-| `ocr_gs.py` | Banco del OCR embebido de Ghostscript |
-| `ocr_eval_tildes.py` | Evaluador de OCR **sensible a las tildes** (copia de `ocr_eval.py`) |
-| `senal_alucinacion.py` | La señal que separa texto recuperado de ruido con forma de texto |
-| `*.json` | Todos los datos crudos |
-| `ocr/*.txt` | El texto que devolvió cada OCR |
+| `gen_fixtures.py`, `gen_predictor.py`, `gen_adam7_4b.py` | Test file generators |
+| `prueba_alfa.py` | Contrast of `min(alfa)` against `magick` |
+| `medir_gs.py` | Measurement Bank (adapted copy of `medir_fid.py`, that you don't touch) |
+| `discrimina_v2_v5.py` | The four faults manufactured that V2 and V5 they must catch |
+| `ocr_gs.py` | Ghostscript Embedded OCR Bank |
+| `ocr_eval_tildes.py` | OCR Assessor **sensitive to the tilds** (copy `ocr_eval.py`) |
+| `senal_alucinacion.py` | The signal separating text recovered from noise with text form |
+| `*.json` | All raw data |
+| `ocr/*.txt` | The text that each OCR returned |
 
 ---
 
-## Binarias borradas, con su reproducción
+## Binaries erased, with their reproduction
 
 
-| Fichero | Bytes | sha256 (12) | Orden que lo reproduce |
+| File | Bytes | sha256 (12) | Reproduction command |
 |---|---:|---|---|
 | `fixtures/acentos_150ppp.pdf` | 17271 | `81612c79b9de` | ``ocr_gs.py acentos`` |
 | `fixtures/acentos_150ppp.png` | 16746 | `84fd40444537` | ``ocr_gs.py acentos`` |
@@ -110,4 +106,4 @@ hijo**, nunca en la máquina: los scripts lo hacen solos.
 | `tessdata/osd.traineddata` | 10562727 | `9cf5d576fcc4` | `copia del tessdata del sistema (ver arriba)` |
 | `tessdata/spa.traineddata` | 2294433 | `6f2e04d02774` | `copia del tessdata del sistema (ver arriba)` |
 
-**Total borrado: 48 ficheros, 21.6 MB.**
+**Total erased: 48 files, 21.6 MB.**

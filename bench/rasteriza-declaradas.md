@@ -1,94 +1,65 @@
-# `_DECLARADAS` no sabía llevar la bandera `rasteriza` — worker14, ronda 13
+# Rasterization metadata for declared conversions
 
-Rama `edicius2002/filex-rasteriza-declaradas`, base `main`.
-Salidas y arneses en `bench/salidas-rasteriza-declaradas/`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/rasteriza-declaradas.md)
+
+Branch `edicius2002/filex-rasteriza-declaradas`, base `main`.
+Outputs and harnesses in `bench/salidas-rasteriza-declaradas/`.
 
 ---
 
-## 0. El titular, y no es el que traía el encargo
+## 0. The headline, and it's not the one that brought the order
 
-**El defecto era real y el daño que se le atribuía NO se materializa hoy.**
+**The defect was real and the damage attributed to it is NOT materialized today.**
 
-`_DECLARADAS` era una tupla de pares y `_aristas()` construía las `Arista` sin
-pasar `rasteriza=`, así que **toda arista declarada nacía en `False` mintiera o
-no**, y `sondeo.aplicar()` conserva `rasteriza` de la arista que ya existe —
-nunca del fichero de sondeo—, así que **medirla no lo arreglaba**. Eso está
-arreglado: `_DECLARADAS` es ahora un `dict` `{(origen, destino): rasteriza}`, el
-valor hay que escribirlo, y `pptx→png` y `svg→png` entran al grafo con
+`_DECLARADAS` was a pair tupper and `_aristas()` built the `Arista` without passing `rasteriza=`, so **all the edge declared was born in `False` lie or not**, and `sondeo.aplicar()` preserves `rasteriza` of the already existing edge — never from the probing file — so **I didn't fix it**. That's fixed: `_DECLARADAS` it's now a `dict` `{(origen, destino): rasteriza}`, the
+value must be written, and `pptx→png` and `svg→png` enter the graph with
 `rasteriza=True`.
 
-Lo que **no** se sostiene es la consecuencia. El encargo —y el comentario que
-worker7 dejó en el código— predecían que *«el planificador elegiría un camino
-que rasteriza sin pagar la penalización de +1000»*. Medido con el contrafactual
-exacto (las dos aristas nuevas forzadas a `False` sobre el grafo de producción,
-544 pares, `max_saltos=4`, el de producción):
+What **no** the commission — and the comment that worker7 left in the code — predicted that *«the planner would choose a path that rasterizes without paying the penalty +1000»*. Measured with the exact counterfactual (the two new edges forced to `False` on the production graph, 544 pairs, `max_saltos=4`, production):
 
-| | verdad | mentira |
+| | truth | lie |
 |---|---:|---:|
-| caminos elegidos que cambian | — | **0** |
-| pares que eligen un camino que rasteriza **sin saberlo** | — | **0** |
-| rechazos explicados que citan una ruta que rasteriza | **18** | **13** |
+| chosen paths that change | — | **0** |
+| pairs that choose a path that rasterizes **without knowing** | — | **0** |
+| explained rejections that cite a route that rasterizes | **18** | **13** |
 
-**Ni un solo par cambia de camino elegido, y ninguno rasteriza en silencio.** Lo
-que la mentira destruye es la **EXPLICACIÓN**: se pierden 7 rechazos y aparecen
-2 sustitutos. Y eso no es un detalle menor en este proyecto, porque la mitad del
-criterio de aceptación del hito 1 es exactamente eso — «*alcanzar es fácil,
-elegir bien no*», `grafo.py:6`.
+**Not a single pair changes the chosen path, and no one rasterizes in silence.** What the lie destroys is the **EXPLICATION**: they lose 7 rejections and appear 2 and that is not a minor detail in this project, because half of the criterion of acceptance of the milestone 1 that's exactly it — «*reach is easy, choosing well not*», `grafo.py:6`.
 
-**Por qué no llega a elegir mal: el coste por salto ya la descartaba.** Una ruta
-que rasteriza necesita 2 saltos como mínimo (`pptx→png→pdf` = 2,23) contra 1 de
-la directa (`pptx→pdf` = 1,05). La penalización de +1000 **no decidió ninguno de
-los 544 pares**; lo decidió el conteo de saltos. La bandera sigue haciendo falta
-—el día que exista un par cuyo único camino pase por una arista rasterizadora,
-+1000 es lo único que separa un aviso de un silencio—, pero **hoy es una defensa
-en profundidad, no la defensa**. Es la trampa 58 aplicada a un encargo: el hecho
-era cierto y la causa que se le atribuía, no.
+**Why does not choose the wrong: the cost per step already discarded it.** A route that rasterizes needs 2 steps at least (`pptx→png→pdf` = 2,23) against 1 of direct (`pptx→pdf` = 1,05). The criminalization of +1000 **did not decide any of the 544 pairs**; the flag is still needed — the day there is a pair whose only way passes through a rasterizing edge,
++1000 is the only thing that separates a warning from silence—but **today is a defense in depth, not the defense**. This is pitfall 58 applied to a commission: the fact was true and the cause attributed to it, not.
 
-**Segundo hallazgo, de propina y de otro carril:** `epub→epub` con Calibre **no
-es determinista** — 4 corridas, 4 `sha256`, y los bytes van de 17 712 a 141 175
-(×7,97). §6.
+**Second find, of tip and of another lane:** `epub→epub` with Calibre **it's not determinist** — 4 cumshot, 4 `sha256`, and the bytes go from 17 712 to 141 175 (×7,97). §6.
 
-**Tercero:** `pruebas/test_hito4.py::test_el_aviso_de_rasterizacion_viaja_al_modelo`
-**no puede ejecutarse nunca** con el predicado que tiene. §7. **No lo toco: el
-fichero es de otra rama** (el encargo lo prohíbe explícitamente).
+**Third:** `pruebas/test_hito4.py::test_el_aviso_de_rasterizacion_viaja_al_modelo`
+**can never run** with the preacher he has. §7. **I don't touch it: the file is from another branch** (the commission explicitly prohibits).
 
-Resondeo: **40 aristas, 40 con `rc=0`, 40 de 40 reproducen su veredicto
-anterior, 0 movidos, 0 huérfanos**. §3.
+Resondeo: **40 edges, 40 with `rc=0`, 40 of 40 reproduce their previous verdict, 0 moved, 0 orphans**. §3.
 
 ---
 
-## 1. Estado declarado — las cuatro declaraciones (trampas 94 y 101)
+## 1. State declared — the four statements (pitfalls) 94 and 101)
 
-| Qué | Valor |
+| What | Value |
 |---|---|
-| **Intérprete** | `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, CPython **3.11.9**, `win32` |
-| **Entorno** | Docker **29.4.3**, demonio arriba. `docker ps -a` = **7** contenedores, 5 vivos. Imágenes `filex-c13:latest` (5,78 GB) y `ghcr.io/c4illin/convertx:latest` presentes |
-| **Qué quedó fuera** | ver §8 |
-| **Estado de la máquina** | ver §8 |
+| **Interpreter** | `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, CPython **3.11.9**, `win32` |
+| **Environment** | Docker **29.4.3**, hell above. `docker ps -a` = **7** containers, 5 living. Images `filex-c13:latest` (5,78 GB) and `ghcr.io/c4illin/convertx:latest` present |
+| **What was left out of it** | see §8 |
+| **Machine state** | see §8 |
 
-**Docker, declarado antes de empezar como pide el encargo.** `docker info` →
-`29.4.3 · containers=7 · running=5`. `docker ps -a` lista **dos contenedores en
-estado `Created`** —`filex-956c-1951e7fc5494422d8d21238fcefef29e` (`filex-c13`)
-y `filex-956c-3b173cd69d8342c4867ae7f7aff7d4cd` (`convertx`)—, de 4 horas antes
-de que yo empezara. **No son míos y no los toco.** Son exactamente el caso de la
-trampa 37: `docker ps` **no los lista** y `docker ps` solo habría dicho «5
-contenedores, todo en orden». Mi arnés cuenta los dos recuentos por separado
-(`contenedores(todos=True)`) y **al terminar el resondeo hay los mismos 7: 0
-huérfanos nuevos**.
+**Docker, declared before starting as requested by the commission.** `docker info` →
+`29.4.3 · containers=7 · running=5`. `docker ps -a` list **two containers in state `Created`** —`filex-956c-1951e7fc5494422d8d21238fcefef29e` (`filex-c13`) and `filex-956c-3b173cd69d8342c4867ae7f7aff7d4cd` (`convertx`)—, of 4 hours before I started. **They're not mine and I don't touch them.** It's exactly the case of the pitfall 37: `docker ps` **not list** and `docker ps` I would have said «5
+containers, everything in order”. My harness counts the two accounts separately (`contenedores(todos=True)`) and **when the resonating is finished, there are the same 7: 0 new orphans**.
 
-**LFS:** el *worktree* llegó con el corpus materializado —`corpus/imagen/tipico.png`
-pesa **42 855 B**, no 130— así que la trampa 34 no aplicó y no hizo falta
-`git lfs checkout`. Se comprobó antes de creerse ningún rojo.
+**LFS:** the *worktree* came with the materialized corpus —`corpus/imagen/tipico.png` weighing **42 855 B**, no 130— so the pitfall 34 it didn't apply and it didn't take
+`git lfs checkout`. It was checked before no red was believed.
 
-**GPU:** no se tocó. Este carril no toma el lock de la tarjeta.
+**GPU:** this lane doesn't take the card lock.
 
 ---
 
-## 2. Lo que estaba sellado ANTES de tocar nada (trampa 61)
+## 2. What was sealed BEFORE touching anything (pitfall 61)
 
-La trampa 61 obliga a comprobar, **con el algoritmo de ahora y antes de
-escribir**, si lo sellado coincide con el árbol: si ya estaba caducado, resellar
-es indulgencia y hay que resondear igual. **MEDIDO, y salió limpio:**
+Pitfall 61 compulsion to check, **with the algorithm now and before writing**, if the sealed matches the tree: if it was already expired, it is lenient to be resounded and resonated the same. **MEASURED, and it went clean:**
 
 ```
 interprete actual: 3.11
@@ -99,40 +70,28 @@ ffmpeg           interprete=3.11 OK | caducados=ninguno
 imagemagick      interprete=3.11 OK | caducados=ninguno
 ```
 
-**Los cinco ficheros del disco coincidían con el árbol en los tres componentes y
-declaraban el intérprete correcto.** No hay hallazgo aparte por este lado: el
-punto de partida era honesto, y por tanto todo lo que caduque después es
-atribuible a mi cambio y a nada más.
+**The five files on the disk matched the tree in the three components and declared the correct interpreter.** There is no separate finding on this side: the starting point was honest, and therefore everything that expires is attributable to my change and nothing else.
 
 ---
 
-## 3. El cambio, y lo que caducó
+## 3. The change, and what expired
 
-### 3.1 La forma
+### 3.1 The form
 
-`_DECLARADAS` pasa de `tuple` de pares a **`dict` `{(origen, destino): rasteriza}`**,
-que es la forma que ya tenían sus dos tablas hermanas `_MEDIDAS` y `_MUERTAS`.
+`_DECLARADAS` changes from `tuple` from pairs to **`dict` `{(origen, destino): rasteriza}`**, that is the way they already had their two sister boards `_MEDIDAS` and `_MUERTAS`.
 
-**Por qué un `dict` y no un tercer campo en la tupla ni una tabla aparte.** Una
-tabla aparte (`_DECLARADAS_QUE_RASTERIZAN = {...}`) deja vivo el mismo modo de
-fallo: quien añade un par a una tabla y se olvida de la otra vuelve a mentir en
-silencio, con las dos tablas bien escritas. Con un `dict` **el valor no es
-opcional**: no hay defecto que mienta porque no hay defecto.
+**Why a `dict` and not a third field in the tupla or a separate board.** A separate table (`_DECLARADAS_QUE_RASTERIZAN = {...}`) leaves the same fault mode alive: who adds a pair to a table and forgets the other one lies silently, with the two well-written tables `dict` **value is not optional**: there is no defect that lies because there is no default.
 
-**Y queda un modo de fallo dentro de la vía buena, que hay que decir:**
-`for o, d in self._DECLARADAS` **sigue funcionando** sobre un `dict` y **no lee
-el valor**, así que una migración a medias dejaría `rasteriza=False` otra vez con
-la tabla perfectamente escrita. Es la trampa 48 —*un recuento correcto no prueba
-un contenido correcto*— en su versión de bucle. Por eso `_aristas()` itera
-`.items()`, que revienta contra una tupla de pares, y por eso hay una prueba de
-AST que **exige el `.items()`** (§5).
+**And there's a way of failure in the right track, which you have to say:**
+`for o, d in self._DECLARADAS` **it's still working** on a `dict` and **don't read the value**, so a half-migration would leave `rasteriza=False` again with the perfectly written table 48 —*a correct count does not prove a correct content*— in its loop version `_aristas()` was
+`.items()`, that revolves against a pair tupper, and that's why there's an AST test that **demands `.items()`** (§5).
 
-### 3.2 Las dos aristas que estaban fuera
+### 3.2 The two edges that were outside
 
-`pptx→png` y `svg→png` llevaban desde el 02/09 **medidas `real` en
-`filex/sondeo/doc_libreoffice.json` y fuera del grafo**, con el motivo escrito.
-Ahora entran con `rasteriza=True`. El grafo pasa de **230 a 232 aristas** y de
-**7 a 9** con `rasteriza=True`:
+`pptx→png` and `svg→png` they were carrying from the 02/09 **measures `real` in
+`filex/sondeo/doc_libreoffice.json` and outside the graph**, for the written reason.
+Now they come in with `rasteriza=True`. The graph passes from **230 to 232 edges** and of
+**7 to 9** with `rasteriza=True`:
 
 ```
 docx  ->png    doc_libreoffice  real
@@ -146,148 +105,106 @@ svg   ->png    imagemagick      real
 svg   ->webp   imagemagick      real
 ```
 
-### 3.3 Qué caducó, y el resondeo
+### 3.3 What's expired, and the resonating
 
-Tocar `_EnContenedor._aristas()` y las tres tablas caducó el componente `motor`
-de **los tres** motores documentales — los tres comparten la base por MRO, así
-que tocar el bucle de la base los caduca a todos aunque solo se editara una
-tabla:
+Tocar `_EnContenedor._aristas()` and the three tables expired the component `motor` of **all three** documentary engines — all three share the base by MRO, so touch the base loop decodes them all even if only one board is edited:
 
 ```
 caducados: {'doc_libreoffice': ['motor'], 'doc_pandoc': ['motor'], 'doc_calibre': ['motor']}
 ```
 
-| motor | huella `motor` antes | después |
+| engine | print `motor` before | after |
 |---|---|---|
 | `doc_libreoffice` | `48e14e7a35210f60` | `ae44ff79d26ded79` |
 | `doc_pandoc` | `08817e0e76ef187f` | `f82b19cb9263ef45` |
 | `doc_calibre` | `5ccb326907e06e1e` | `2291ddcd4246f75a` |
 
-`invocacion` (`3a2c16603bb46673`) y `contrato` (`fe41b4d52413299c`) **no se
-tocaron y no se movieron**, en los cinco ficheros.
+`invocacion` (`3a2c16603bb46673`) and `contrato` (`fe41b4d52413299c`) **they didn't touch and they didn't move**, in the five files.
 
-**Se resondearon 40 aristas de verdad, no se reselló nada.** El alcance es
-exactamente lo que caduca: las **16 + 16 + 8** entradas que los tres
-`filex/sondeo/doc_*.json` aplican. Las `_MEDIDAS` **no entran a propósito** y
-esto corrige el alcance de worker7 sin quitarle mérito: nacen `REAL` en
-`_aristas()` **sin pasar por `sondeo.aplicar()`**, así que ninguna huella las
-gobierna y remedirlas no cierra ninguna deuda. Las **8 de Calibre, en cambio,
-nadie las había remedido en la ronda 12** y aquí sí entran.
+**They resonated 40 real edges, nothing was fixed.** The scope is exactly what expires: the **16 + 16 + 8** inputs that the three
+`filex/sondeo/doc_*.json` apply `_MEDIDAS` **don't go on purpose** and this corrects the scope of worker7 without taking away merit: they are born `REAL` in
+`_aristas()` **without passing through `sondeo.aplicar()`**, so no trace rules and remedies them does not close any debt **8 of Calibre, however, no one had remedied them in the round 12** and here they go.
 
-**Resultado — MEDIDO** (`bench/salidas-rasteriza-declaradas/resondeo40.json`,
-`FileX.convertir()` real: `motor.orden()`, `invocacion.ejecutar()` contra Docker,
-contrato de cinco puntos y censo del punto 5):
+**Outcome — MEA** (`bench/salidas-rasteriza-declaradas/resondeo40.json`,
+`FileX.convertir()` actual: `motor.orden()`, `invocacion.ejecutar()` against Docker, five-point contract and point census 5):
 
 | | |
 |---|---:|
-| aristas remedidas | **40** |
+| remedied edges | **40** |
 | `rc = 0` | **40 / 40** |
-| veredicto de contrato **reproducido** | **40 / 40** |
-| veredictos **movidos** | **0** |
-| tiempo de motor acumulado | 138,3 s (tanda entera: 141,4 s) |
-| más rápida / más lenta | `pandoc epub→docx` 820,7 ms / `calibre mobi→pdf` 9 203,2 ms |
-| contenedores huérfanos nuevos (`docker ps -a`) | **0** |
+| contract verdict **reproduced** | **40 / 40** |
+| verdicts **moved** | **0** |
+| accrued engine time | 138,3 s (batch whole): 141,4 s) |
+| faster / slower | `pandoc epub→docx` 820,7 ms / `calibre mobi→pdf` 9 203,2 ms |
+| new orphan containers (`docker ps -a`) | **0** |
 
-**Ningún veredicto se movió, y ése es el resultado que el encargo pedía por
-encima de las dos aristas nuevas.** El código que decide estas 40 aristas
-—`_cmd()`, la invocación, el contrato— sigue dando lo mismo; lo que cambió es
-únicamente la forma de la tabla y la bandera que ahora sabe llevar.
+**No verdict moved, and that's the result that the commission asked over the two new edges.** The code that decides these 40 edges —`_cmd()`, the invocation, the contract— continues to give the same; what changed is only the shape of the table and the flag that now knows how to carry.
 
 ---
 
-## 4. La auditoría de las TRES tablas: cuántas mentían
+## 4. The audit of the THREE tables: how many
 
-El encargo pide auditar las tres tablas, no solo las dos aristas nuevas, y decir
-**cuántas aristas estaban mintiendo**.
+The order asks to audit the three tables, not only the two new edges, and to say
+**how many cheerleaders were lying**.
 
-**El criterio no es «el motor sabe escribir un PNG»** —eso es el hecho por la
-causa, trampa 58—: es **si el texto de la entrada sobrevive en la salida**. Una
-arista rasteriza cuando el contenido llega como píxeles donde entró como texto,
-y eso cubre los dos miembros de la misma familia: el destino que no puede llevar
-texto (`png`) y el destino que **sí** puede y aun así llegó sin él, que es el
-fallo de `resvg` y el que nadie ve. Se mide con el centinela `FILEXSENTINELA7743`
-y el recuento de caracteres, con el umbral **≥10** de la trampa 4 (`txtwrite`
-emite 1-3 caracteres de basura en un PDF sin texto).
+**The criterion is not “the engine can write a PNG»** —that's the fact for the cause, pitfall 58—: is **if the text of the entry survives at the output**. A rasterizes edge when the content comes as pixels where it entered as a text, and that covers the two members of the same family: the destination that cannot carry text (`png`) and fate **yes** and yet he came without him, which is the
+decision `resvg` and the one that nobody sees `FILEXSENTINELA7743` and the count of characters, with the threshold **≥10** of the pitfall 4 (`txtwrite` emit 1-3 characters of garbage in a PDF without text).
 
-### 4.1 El recuento
+### 4.1 The count
 
-| tabla | declaradas | `rasteriza` medido `no` | medido `sí` | sonda **ciega** | **mentían** |
+| table | declared | `rasteriza` measured `no` | measured `sí` | probe **blind** | **lying** |
 |---|---:|---:|---:|---:|---:|
-| `LibreOfficeEnContenedor` | 14 (+2 nuevas) | 14 | 2 (las nuevas) | 0 | **0** |
+| `LibreOfficeEnContenedor` | 14 (+2 new) | 14 | 2 (the new) | 0 | **0** |
 | `PandocEnContenedor` | 16 | 16 | 0 | 0 | **0** |
 | `CalibreEnContenedor` | 8 | 7 | 0 | 1 | **0** |
 | **total** | **38 (+2)** | **37** | **2** | **1** | **0** |
 
-**Ninguna de las 38 aristas que ya estaban declaradas mentía.** El `False`
-forzado que llevaban era, por casualidad, el valor correcto en las 38. Las dos
-que sí rasterizan son exactamente las dos que worker7 dejó fuera **porque no
-podían decirlo** — su exclusión era correcta y ahora es innecesaria.
+**None of the 38 edges who were already declared a lie.** The `False` forced them to carry was, by chance, the correct value in the 38. The two that do raster are exactly the two that worker7 left out **'Cause they couldn't say** — his exclusion was correct and now it is unnecessary.
 
-Que el saldo sea 0 no vacía el hallazgo: **lo que estaba roto no era el
-contenido de la tabla, era su capacidad de expresarlo**, y esa incapacidad tenía
-dos aristas medidas `real` fuera del grafo como prueba.
+Make the balance 0 not empty the find: **what was broken was not the contents of the table, was its ability to express it**, and that incapacity had two measures `real` outside the graph as test.
 
-### 4.2 El comentario de `pandoc`: el hecho era cierto, la causa era una
-### afirmación
+### 4.2 The comment `pandoc`: the fact was true, the cause was a
+### claim
 
-`motor_contenedor.py:590` decía: *«ninguna rasteriza (`pandoc` no produce
-imágenes desde estos pares)»*. **El hecho se confirma —16 de 16 devuelven el
-centinela— y la causa que daba es la equivocada.** «No produce imágenes» y «no
-rasteriza» no son la misma proposición: `svg→pdf` con LibreOffice **tampoco
-produce una imagen** y podría perfectamente entregar un PDF con la geometría y
-sin texto —es lo que hace `resvg`—, y sin embargo conserva el texto (44
-caracteres, centinela presente). El razonamiento correcto pasa por el texto, no
-por el formato de salida, y ahora eso está medido y escrito en el propio
-comentario.
+`motor_contenedor.py:590` I said: *«no rasterization (`pandoc` does not produce images from these pairs)»*. **The fact is confirmed —16 of 16 the sentinel is returned—and the cause he gave is the wrong one.** «It does not produce images" and "not rabsterizes" are not the same proposition: `svg→pdf` with LibreOffice **also does not produce an image** and could perfectly deliver a PDF with geometry and
+without text — that's what he does `resvg`—, and yet retains the text (44 characters, sentinel present). The correct reasoning passes through the text, not the output format, and now that is measured and written in the commentary itself.
 
-### 4.3 `mobi→azw3`: la sonda es ciega y se dice
+### 4.3 `mobi→azw3`: the probe is blind and it is said
 
-AZW3 comprime el texto (PalmDoc/LZ77), así que el centinela sale `False` y **eso
-no significa que se haya perdido**. La celda se registra con
-`rasteriza_medido = "ciego"` en vez de concluir. Su no-rasterización se apoya en
-la ida y vuelta a `epub` ya medida en `bench/salidas-sondeo-doc/d2.json` §C. Es
-el único de los 40 casos cuyo veredicto de rasterización **no** lo decide esta
-tanda, y por eso va declarado en el propio `filex/sondeo/doc_calibre.json`.
+AZW3 compress the text (PalmDoc/LZ77), so the sentinel comes out `False` and **that doesn't mean he's lost**. The cell is recorded with
+`rasteriza_medido = "ciego"` instead of concluding. His non-rasterization rests on the way back and forth `epub` already measured `bench/salidas-sondeo-doc/d2.json` §C. It is the only one of the 40 cases of rasterization verdict **no** decides this batch, and that's why it's declared in its own `filex/sondeo/doc_calibre.json`.
 
-### 4.4 Los 40 casos
+### 4.4 The 40 cases
 
-`bench/salidas-rasteriza-declaradas/resondeo40.json` lleva por celda: `rc`, `ms`,
-bytes, `sha256`, caracteres recuperados, centinela, veredicto del contrato,
-cobertura, sobrantes del punto 5, hallazgos, `rasteriza_declarado` y
-`rasteriza_medido`. El log completo con la tabla legible está en
+`bench/salidas-rasteriza-declaradas/resondeo40.json` takes a cell: `rc`, `ms`, bytes, `sha256`, recovered characters, sentinel, contract verdict, coverage, stitch leftovers 5, findings, `rasteriza_declarado` and
+`rasteriza_medido`. The complete log with the legible table is in
 `resondeo40.log`.
 
 ---
 
-## 5. El criterio de aceptación: que el planificador DISTINGA
+## 5. Acceptance criterion: that the DISTINGA planner
 
-El encargo lo dice sin ambigüedad: el criterio no es «la arista está en la
-tabla», es **«un camino que rasteriza paga su penalización y uno que no, no»**.
+The order says it without ambiguity: the criterion is not “the edge is on the table”, it is **«a path that rasterizes pays for its penalization and one that does not, no»**.
 
-### 5.1 Medido sobre el grafo de producción
+### 5.1 Measure on the production graph
 
-232 aristas, 35 orígenes × 16 destinos que admiten texto, `max_saltos=4`:
+232 edges, 35 origin × 16 destinations that support text, `max_saltos=4`:
 
 | | |
 |---|---:|
-| pares donde el camino **elegido** rasteriza | 0 |
-| pares donde se **rechaza** un camino que rasteriza, con su motivo | **18** |
-| coste típico del rechazado | **1 002,0 – 1 003,3** |
-| coste típico del elegido | **1,02 – 1,21** |
+| stops where the road **elected** rasteriza | 0 |
+| pairs where **rejects** a path that rasterizes, with its motive | **18** |
+| typical cost of the rejected | **1 002,0 – 1 003,3** |
+| typical cost of the chosen | **1,02 – 1,21** |
 
-Tres pares ganan explicación gracias a las aristas nuevas
-(`pptx→pdf` vía `pptx png pdf`, `md→pdf` vía `md pptx png pdf`, y una segunda
-ruta `svg png pdf` por LibreOffice además de la de ImageMagick).
+Three pairs gain explanation thanks to the new edges (`pptx→pdf` via `pptx png pdf`, `md→pdf` via `md pptx png pdf`, and a second route `svg png pdf` by LibreOffice in addition to that of ImageMagick).
 
-### 5.2 El contrafactual, que es lo que mide el DAÑO
+### 5.2 The counterfactual, which is what the DAÑO measures
 
-Ya está en §0 y es el hallazgo que corrige el encargo: **0 caminos elegidos
-cambian, 0 rasterizaciones silenciosas, y los rechazos explicados caen de 18 a
-13** (7 perdidos, 2 sustitutos). Los tres pares afectados —`md→pdf`,
-`pptx→pdf`, `svg→pdf`— **siguen recibiendo al menos un aviso**, así que ni
-siquiera se pierde la advertencia: se pierde su precisión.
+It's already in §0 and it is the finding that corrects the commission: **0 chosen paths change, 0 silent rasterizations, and the explained rejections fall from 18 to 13** (7 lost, 2 the three affected pairs —`md→pdf`,
+`pptx→pdf`, `svg→pdf`— **they're still getting at least one notice**, so you don't even lose the warning: you lose your accuracy.
 
-Perdidos con la mentira:
+Lost with the lie:
 
 ```
 ('md','pdf','md pptx png pdf')      ('svg','pdf','svg png pdf')
@@ -296,96 +213,64 @@ Perdidos con la mentira:
                                     ('svg','pdf','svg webp ico pdf')
 ```
 
-Aparecidos con la mentira (el hueco de `mejor_raster` lo ocupa otra ruta):
+Appeared with the lie (the gap of `mejor_raster` it's another route):
 
 ```
 ('md','pdf','md docx png pdf')      ('pptx','pdf','pptx md docx png pdf')
 ```
 
-### 5.3 Las pruebas — `pruebas/test_grafo_rasteriza.py`, 18 casos
+### 5.3 The test — `pruebas/test_grafo_rasteriza.py`, 18 cases
 
-Tres capas, y **la tercera es dinámica**, como pide el encargo:
+Three layers, and **the third is dynamic**, as requested by the commission:
 
-1. **`FormaDeLaTabla` (4)** — sobre el **AST** de `motor_contenedor.py`, no
-   sobre el texto (trampa 42), y comprobando que la fuente **compila** antes de
-   recorrerla (trampa 60). Exige que las cuatro `_DECLARADAS` sean `ast.Dict`,
-   que cada valor sea un booleano **literal** —una expresión cumpliría el tipo y
-   volvería a esconder la decisión en otro sitio— y que `_aristas()` use
-   `.items()`. Esta última existe porque desde el **objeto** la regresión es
-   invisible: una tupla y un `dict` se comportan igual ante `in` y ante
+1. **`FormaDeLaTabla` (4)** — on the **AST** of `motor_contenedor.py`, not on the text (pitfall 42), and checking that the source **compiles** before traveling (pitfall) 60). Demands that all four `_DECLARADAS` be it `ast.Dict`, that each value is a boolean **verbatim** —an expression would fulfill the type and hide the decision elsewhere—and that `_aristas()` use
+   `.items()`. The latter exists because of **object** regression is invisible: a tuple and a `dict` behaves the same before `in` and before
    `for o, d in ...`.
-2. **`ElValorLlegaALaArista` (5) + `LasDosQueEstabanFuera` (3)** — herméticas,
-   sin Docker ni sondeo. Incluyen el medio defecto que nadie miraba:
-   **`test_el_valor_SOBREVIVE_a_sondeo_aplicar`**, que comprueba que superponer
-   un sondeo `real` no borra la bandera. Ése era el mecanismo por el que
-   *medir la arista no la arreglaba*.
-3. **`ElPlanificadorDistingue` (5) + `LaMentiraSeNOTA` (1)** — sobre un grafo
-   construido de las **tablas de las clases**, sin sondear: reproducible en una
-   máquina sin un solo motor instalado. Busca el par **en vivo** y comprueba que
-   el camino que rasteriza cuesta ≥ `PENALIZACION_RASTERIZAR` y el elegido <, que
-   el rechazo se explica diciendo «rasteriza», y que si el único camino
-   rasterizara habría aviso. Lleva una guarda que separa «no hay grafo» de «hay
-   grafo y ningún par» (trampa 43) para que el resto no pueda pasar en vacío.
+2. **`ElValorLlegaALaArista` (5) + `LasDosQueEstabanFuera` (3)** — hermetic, no Docker or probing. They include the half-defect that no one looked at:
+   **`test_el_valor_SOBREVIVE_a_sondeo_aplicar`**, that checks to overlay a probe `real` that was the mechanism for which the flag was not erased
+   *I didn't fix the edge*.
+3. **`ElPlanificadorDistingue` (5) + `LaMentiraSeNOTA` (1)** — on a graph built from the **tables of the classes**, without sounding: reproducible on a machine without a single engine installed **live** and checks that the path that rasterizes costs ≥ `PENALIZACION_RASTERIZAR` and the chosen one, which the rejection is explained by saying "rasterizes", and that if the only path rasterized would have been warned. It carries a guard that separates "there is no graph" from "there is a graph"
+   graph and no pairs” (trapping 43) so the rest can't go on empty.
 
-**Control negativo — MEDIDO.** Contra `HEAD:filex/motor_contenedor.py`, es decir
-el código de antes del arreglo, la misma suite da **9 failed / 9 passed**. Las 9
-que fallan son las que blindan el defecto; las 5 de `ElPlanificadorDistingue`
-pasan en los dos, y **es correcto que pasen**: son el criterio de aceptación del
-grafo, no la regresión de esta ronda. Sin este control las pruebas serían de la
-familia de la trampa 109 —*un `assert` que nunca se evalúa es indistinguible de
-uno que se cumple*—.
+**Negative control — MEA.** Against `HEAD:filex/motor_contenedor.py`, i.e. the code before the arrangement, the same suite gives **9 failed / 9 passed**. The 9 which fail are the ones that shield the defect; the 5 of `ElPlanificadorDistingue` they go through both of us, and **it's correct to pass**: are the criterion of acceptance of the graph, not the regression of this round. Without this control the tests would be of the
+family of the pitfall 109 —*a `assert` that is never evaluated is indistinguishable from one that is fulfilled*—.
 
 ---
 
-## 6. Hallazgo lateral: `epub→epub` con Calibre NO es determinista
+## 6. Side Finding: `epub→epub` with Calibre is NOT determinist
 
-Salió de una discrepancia que era fácil ignorar: `epub→epub` dio **19 596 B**
-donde el sellado anterior (`doc_calibre.json`, caso S22) declaraba **33 749 B**,
-con la misma entrada. Tres corridas más, misma orden, mismo contenedor:
+It came out of a discrepancy that was easy to ignore: `epub→epub` returned **19 596 B** where the previous sealing (`doc_calibre.json`, case S22) declared **33 749 B**, with the same entrance. Three more cumshots, same order, same container:
 
-| corrida | bytes | `sha256` (16) | caracteres | centinela | contrato |
+| cumshot | bytes | `sha256` (16) | characters | sentinel | contract |
 |---|---:|---|---:|---|---|
-| resondeo40 | 19 596 | `5ca032a5bcb7a0a4` | 564 | sí | `ok_parcial` |
-| 1 | 18 555 | `4f7fadabcdce4d21` | 564 | sí | `ok_parcial` |
-| 2 | **141 175** | `4b2c783ca477ea0a` | 564 | sí | `ok_parcial` |
-| 3 | 17 712 | `4204566fbba6c51a` | 564 | sí | `ok_parcial` |
+| resondeo40 | 19 596 | `5ca032a5bcb7a0a4` | 564 | yes | `ok_parcial` |
+| 1 | 18 555 | `4f7fadabcdce4d21` | 564 | yes | `ok_parcial` |
+| 2 | **141 175** | `4b2c783ca477ea0a` | 564 | yes | `ok_parcial` |
+| 3 | 17 712 | `4204566fbba6c51a` | 564 | yes | `ok_parcial` |
 
-**Cuatro `sha256` distintos y un recorrido de ×7,97 en bytes**, con el texto
-recuperado idéntico en las cuatro. **El mecanismo, sondeado y no deducido:** de
-las 11 entradas del zip, **8 son idénticas al CRC** y varían tres —
-`cover_image.jpg` (la portada que **Calibre genera**, de 46 184 a 153 474 B),
-`content.opf` y `toc.ncx` (mismo tamaño, distinto CRC: identificadores)—.
+**Four `sha256` and a tour of ×7,97 in bytes**, with the same recovered text in the four. **The mechanism, sound and not deducted:** of the 11 zip inputs, **8 are identical to CRC** and three vary —
+`cover_image.jpg` (the cover that **Calibre Generates**, of 46 184 to 153 474 B),
+`content.opf` and `toc.ncx` (same size, different CRC: identifiers)—.
 
-**Consecuencia práctica:** para esta arista **los bytes y el `sha256` no son una
-identidad**, y una regresión que los compare contra lo sellado daría un falso
-positivo garantizado. Lo estable es el veredicto del contrato y el texto. Queda
-escrito en el `nota_huella` de `filex/sondeo/doc_calibre.json`, que es donde lo
-lee quien vaya a comparar. Datos en
+**Practical implications:** for this edge **bytes and `sha256` they're not an identity**, and a regression that compares them against the sealing would give a false positive guaranteed. The stable is the verdict of the contract and the text. It is written in the `nota_huella` of `filex/sondeo/doc_calibre.json`, that is where the one who goes to compare it
 `bench/salidas-rasteriza-declaradas/determinismo_epub.json`.
 
-**PENDIENTE:** no he barrido las otras 7 aristas de Calibre buscando el mismo
-comportamiento; solo `epub→epub` está medida con n=4. Las diferencias de bytes
-que sí observé frente al sellado anterior en `mobi→epub` (30 875 contra 20 195)
-y `md→epub` (11 844 contra 10 781) **tienen otra explicación disponible** —mis
-semillas `entrada.mobi` y `entrada.azw3` se fabrican en cada tanda y no son las
-mismas de la ronda anterior— y **no las he separado de la no-determinación**.
-Decirlo es la mitad honesta: son dos causas posibles y no he hecho el
-experimento que las distingue.
+**PENDING:** I haven't swept the other ones 7 Calibre edges Looking for the same behavior; only `epub→epub` is measured with n=4. The differences in bytes I did observe compared with the previous sealing `mobi→epub` (30 875 against 20 195) and `md→epub` (11 844 against 10 781) **have another available explanation** —my seeds `entrada.mobi` and `entrada.azw3` are manufactured in each batch and are not the
+the same from the previous round—and **I haven't separated them from non-determination**.
+Decirclement is the honest half: they are two possible causes and I have not done the experiment that distinguishes them.
 
 ---
 
-## 7. Lo que NO toco, y por qué: `pruebas/test_hito4.py`
+## 7. What I don't touch, and why: `pruebas/test_hito4.py`
 
-**`test_el_aviso_de_rasterizacion_viaja_al_modelo` se salta siempre, y con mi
-cambio se sigue saltando.** Su motivo es exacto y sale en el `-rs`:
+**`test_el_aviso_de_rasterizacion_viaja_al_modelo` I always step, and with my change it keeps jumping.** Your motive is accurate and it goes out in the `-rs`:
 
 ```
 SKIPPED pruebas\test_hito4.py:221: ningún par real rasteriza hacia un destino
 con texto en esta máquina — ver bench/aristas-documentales-cierre.md §9
 ```
 
-**No es que hoy no haya candidato: es que el predicado no puede tener uno.** La
-prueba busca *«una arista real que rasterice **hacia** un destino con texto»*:
+**Not that there is no candidate today: it is that the preacher cannot have one.** The test seeks *«a royal edge that rasters **towards** a destination with text»*:
 
 ```python
 def _rasteriza_hacia_texto(a):
@@ -394,74 +279,50 @@ def _rasteriza_hacia_texto(a):
     return d is not None and d.texto
 ```
 
-Una arista que rasteriza **escribe píxeles**: su destino es `png`, `jpg`, `webp`
-o `tif`, y ninguno admite texto. Las 9 aristas con `rasteriza=True` del grafo de
-hoy —las 7 de antes y las 2 que acabo de meter— van todas a un formato ráster,
-así que el filtro devuelve la lista vacía por construcción. **Añadir aristas
-rasterizadoras no lo arregla; con la definición de `rasteriza` que tiene el
-proyecto, ninguna arista puede satisfacerlo.**
+A mole that rasterizes **write pixels**: your destiny is `png`, `jpg`, `webp` or `tif`, and neither of them admits text 9 edges with `rasteriza=True` of today’s graph —the 7 and the 2 that I just put in— they all go to a raster format, so the filter returns the empty list by construction. **Adding rasterizing edges does not fix it; with the definition of `rasteriza` that has the
+project, no edge can satisfy it.**
 
-Lo que la penalización de +1000 castiga —y lo que `Decision.aviso` explica— es
-un salto que rasteriza **en medio** de un camino cuyo **destino final** admite
-texto. Es un predicado de **camino**, no de arista, y es estrictamente más ancho:
-hoy da **18 pares**. Mi `_pares_con_ruta_que_rasteriza()` (§5.3) usa el correcto
-y por eso encuentra candidatos donde el de `test_hito4` no puede.
+What the penalty +1000 punishes — and what `Decision.aviso` explains—it's a step that rasterizes **in the middle** of a road **final destination** he admits text **road**, not of edge, and it is strictly wider:
+today **18 pairs**. My `_pares_con_ruta_que_rasteriza()` (§5.3) use the right one and therefore find candidates where the `test_hito4` he can't.
 
-**El arreglo cabe en una línea** —buscar sobre `dec.rechazados` y `dec.camino`
-en vez de sobre `grafo.aristas`— **y no lo aplico**: el encargo prohíbe tocar
-`pruebas/test_hito4.py`, que es de dos ramas sin fusionar, y avisa de que ese
-fichero «va a tentar». Efectivamente. **Lo dejo aquí para quien fusione.**
+**The arrangement fits in a line** —search `dec.rechazados` and `dec.camino` instead of over `grafo.aristas`— **and I don't apply it**: the order prohibits touching
+`pruebas/test_hito4.py`, which is of two branches without merging, and warns that file "is going to tempt". **I leave it here for the mergerging.**
 
-Es la familia de las trampas 107 y 109: un guarda que nombra su causa
-correctamente —el par fijo era frágil, y la corrección de la intención era
-buena— y cuyo predicado no puede cumplirse, así que produce **una tercera cosa**
-que no es ni un salto honesto ni un fallo honesto, y sobrevive a las revisiones
-porque el motivo del salto suena a diagnóstico de máquina.
+It's the family of pitfalls 107 and 109: a guard who names his cause correctly — the fixed pair was fragile, and the correction of intent was good—and whose preaching cannot be fulfilled, so it produces **one third thing** that is not an honest step or an honest failure, and survives the revisions because the reason for the step sounds like machine diagnosis.
 
 ---
 
-## 8. Qué quedó fuera y estado de la máquina
+## 8. What was left out and machine condition
 
-**Suite: intérprete de Windows (`.venv-mcp-filex`, CPython 3.11.9), Docker
-levantado, la suite entera y no solo mi módulo.**
+**Suite: Windows interpreter (`.venv-mcp-filex`, CPython 3.11.9), Docker up, the entire suite and not just my module.**
 
-| tanda | resultado | duración |
+| batch | result | duration |
 |---|---|---:|
-| **antes** de tocar nada | `458 passed · 5 skipped · 0 failed · 130 subtests` | 359,40 s |
-| **después**, máquina contendida | `470 passed · 7 failed · 4 skipped · 175 subtests` | **1 340,20 s** |
-| **después**, máquina tranquila | **`476 passed · 5 skipped · 0 failed · 175 subtests`** | 234,60 s |
+| **before** touching nothing | `458 passed · 5 skipped · 0 failed · 130 subtests` | 359,40 s |
+| **after**, machine | `470 passed · 7 failed · 4 skipped · 175 subtests` | **1 340,20 s** |
+| **after**, quiet machine | **`476 passed · 5 skipped · 0 failed · 175 subtests`** | 234,60 s |
 
-Las **+18 pruebas y +45 subtests** son exactamente
-`pruebas/test_grafo_rasteriza.py`; los saltos son los mismos cinco que antes.
+The **+18 and test +45 subtests** they're exactly
+`pruebas/test_grafo_rasteriza.py`; the steps are the same five as before.
 
-**Los 7 fallos de la tanda de en medio son la trampa 101, y hay que contarlos.**
-La tanda duró **×3,7** lo que la anterior y los siete fallos fueron
-`test_gpu_lock` (2), `test_hito2` (4) y `test_bitrate_y_lock` (1) — **los siete
-diciendo `la tarjeta está ocupada` o `no se pudo tomar el lock de GPU`**, porque
-el otro carril tenía el lock legítimamente tomado. **No es un fallo: es C38
-funcionando**, y es literalmente el caso (a) de la trampa 101 reproducido.
+**The 7 mid-stage batch faults are the pitfall 101, and we have to tell them.** The batch lasted **×3,7** what the previous and the seven faults were
+`test_gpu_lock` (2), `test_hito2` (4) and `test_bitrate_y_lock` (1) — **the seven saying `la tarjeta está ocupada` or `no se pudo tomar el lock de GPU`**, because the other lane had the lock legitimately taken. **It's not a mistake: it's C38 working**, and it is literally the case (a) of the pitfall 101 reproduced.
 
-Lo comprobé como manda el corolario de esa trampa —*antes de culpar al cambio,
-comprueba si el cambio tocó código*—: `git diff --name-only` da
-`filex/motor_contenedor.py` y los tres `filex/sondeo/doc_*.json`, **ni una línea
-de `gpu.py`, `motores.py` ni nada de ffmpeg**. Con el lock libre
-(`filex-gpu.lock` inexistente, 1 964 MiB de VRAM en uso) los tres módulos dan
-**66 passed / 1 failed**, y ese último —`test_hito2.py:404`— **pasa al ejecutar
-su módulo solo** (`37 passed`): es interferencia entre módulos por el estado del
-mutex, no del cambio. La tanda limpia posterior lo confirma: **0 failed**.
+I checked it out as the corollary of that pitfall sends it —*before blaming the change, check if the change touched code*—: `git diff --name-only` gives
+`filex/motor_contenedor.py` and the three `filex/sondeo/doc_*.json`, **not a line of `gpu.py`, `motores.py` no FFmpeg**. With the free lock (`filex-gpu.lock` non-existent, 1 964 VRAM MiB in use) the three modules give
+**66 passed / 1 failed**, and the latter —`test_hito2.py:404`— **passes when running your module only** (`37 passed`): interfering between modules by the state of the mutex, not the change. The subsequent clean batch confirms it: **0 failed**.
 
-**Los cinco saltos, uno a uno.** Ninguno es mío y ninguno cambia con este trabajo:
+**The five steps, one by one.** None of them are mine and none of them change with this job:
 
-| prueba | motivo |
+| test | motive |
 |---|---|
-| `test_cerrojo.py:532` | no hay dos volúmenes distintos a mano |
-| `test_hito4.py:221` | el predicado insatisfacible de §7 |
-| `test_hito6.py:186` | falta el ráster de `bench/salidas-hito6/preparar_h6.py` |
-| `test_hito6.py:697` | necesita la tarjeta: `FILEX_PRUEBAS_SIDECAR=1` |
-| `test_watcher_n.py:130` | no hay `wsl.exe`: no se puede medir POSIX |
+| `test_cerrojo.py:532` | there are no two different volumes by hand |
+| `test_hito4.py:221` | the unsatisfacable preaching of §7 |
+| `test_hito6.py:186` | missing the raster `bench/salidas-hito6/preparar_h6.py` |
+| `test_hito6.py:697` | need the card: `FILEX_PRUEBAS_SIDECAR=1` |
+| `test_watcher_n.py:130` | there is no `wsl.exe`: cannot be measured POSIX |
 
-**`ci/integridad.py`: 8 de 9 comprobaciones OK, y la que falla no la puedo
-arreglar.**
+**`ci/integridad.py`: 8 of 9 OK checks, and the one that fails can't fix it.**
 
 ```
 OK  citas · inventario · un-emoji-por-fila · trampas · manifiestos
@@ -469,79 +330,50 @@ OK  secretos · binarios · en-curso
 MAL informes-registrados → rasteriza-declaradas.md
 ```
 
-`informes_registrados()` exige que cada `bench/*.md` aparezca citado en
-`ESTADO-Y-REPARTO.md`, **y mi encargo me prohíbe tocar ese fichero** («es del
-consolidador»). El único informe que falta es el mío. **Queda declarado como
-bloqueo, no sorteado:** basta una línea en la tabla de §1 del inventario, y es
-del consolidador. Todo lo demás pasa, incluidos `manifiestos` (`0 nuevos`) y
+`informes_registrados()` demands that each `bench/*.md` appears quoted in
+`ESTADO-Y-REPARTO.md`, **and my order forbids me to touch that file** («is the one report missing from the Consolidator. **It is declared as a blockade, not drawn:** enough a line on the table §1 the inventory, and it's the binding `manifiestos` (`0 nuevos`) and
 `binarios` (`0 binarios sueltos nuevos`).
 
-**Y un aviso de método que casi me cuesta la regla §6:** un `git add -A` metió
-en el índice los **40 ficheros de `out/` y las 4 semillas de `entradas/`**, y
-`ci/integridad.py` **dio `OK` en `binarios`** — su comprobación busca binarios
-*sueltos*, y los míos estaban dentro de un `bench/salidas-*` que ya tenía
-`MANIFIESTO.md`. **El trinquete no cubre este caso.** Se quitaron del índice y
-se borraron a mano; lo que queda versionado son los `.py`, los `.json` de
-resultados, los logs y el `MANIFIESTO.md` con la orden que reproduce el resto.
+**And a method warning that almost cost me the rule §6:** a `git add -A` he put the index in **40 files for `out/` and the 4 seeds `entradas/`**, and
+`ci/integridad.py` **returned `OK` in `binarios`** — your check searches for binary
+*loose*, and mine were inside a `bench/salidas-*` I already had
+`MANIFIESTO.md`. **The trim doesn't cover this case.** They were removed from the index and they were deleted by hand; what is versioned are the `.py`, the `.json` of results, logs and `MANIFIESTO.md` with the order that reproduces the rest.
 
-**Estado de la máquina (trampa 101).** El resondeo corrió con Docker sirviendo
-solo a este carril; hay **otro carril midiendo con la GPU**, que no comparte
-recurso con esto salvo CPU y el lock de la tarjeta —que yo no tomo—. Las cifras
-de `ms` de esta tanda son **comparables entre sí y no comparables con las de
-rondas anteriores**: mi `pandoc html→epub` da 1 308 ms donde worker7 midió
-721,8, **×1,81 sobre la misma arista y el mismo contenedor**, que es la
-advertencia de `CLAUDE.md` §3 al pie de la letra. **Por eso nada de este informe
-cuelga de un milisegundo**: el resondeo se juzga por el veredicto del contrato,
-que es relativo a sí mismo, y ése reproduce 40 de 40.
+**Machine status (pitfall 101).** The resonance ran with Docker serving only this lane; there is **other lane measuring with the GPU**, that does not share a resource with this except CPU and the card lock — which I do not take — `ms` of this batch **comparable to each other and not comparable to those of previous rounds**: my `pandoc html→epub` gives 1 308 ms where worker7 measured
+721,8, **×1,81 on the same edge and the same container**, that is the warning `CLAUDE.md` §3 at the foot of the letter. **That's why none of this report hangs from a millisecond**: the resonating is judged by the verdict of the contract, which is relative to itself, and that reproduces 40 of 40.
 
-**Finales de línea, porque se pagó en esta ronda.** `_sellar.py` escribía con el
-`open()` por defecto de Windows y los tres JSON salieron en **CRLF**, contra el
-`* text=auto eol=lf` del `.gitattributes` — que documenta con número lo que eso
-cuesta: **3 002 de 3 006 rojos que eran puro CR**. Se detectó porque el diff
-declaraba los tres ficheros modificados **enteros**. Arreglado con
-`newline="\n"` explícito en los dos arneses. Y el intento de arreglarlo *por la
-shell* volvió a caer en la **trampa 19** —los backslashes se comen y el fichero
-quedó con un `SyntaxError`—: se arregló con la herramienta de escritura, que es
-lo que la trampa manda.
+**Line ends, because it was paid in this round.** `_sellar.py` I wrote with him
+`open()` by default of Windows and the three JSONs went out **CRLF**, against the
+`* text=auto eol=lf` of the `.gitattributes` — that documents with number what that costs: **3 002 of 3 006 reds that were pure CR**. It was detected because the diff declared the three modified files **integers**. Fixed with
+`newline="\n"` I'm trying to fix it on the two harnesses *by the shell* he fell back into the **pitfall 19** —backslashes are eaten and the file was left with a `SyntaxError`—: it was arranged with the writing tool, which is what the pitfall commands.
 
-**Lo que NO hice:**
+**What I didn't do:**
 
-- **No toqué la GPU** ni tomé su lock, como pide el encargo.
-- **No toqué `ESTADO-Y-REPARTO.md`**, `filex/confinamiento.py`, `filex/nucleo.py`,
-  `filex/servicio.py` ni `pruebas/test_hito4.py`.
-- **No remedí las `_MEDIDAS`** (10 de LibreOffice, 15 de Pandoc, 8 de Calibre):
-  no las gobierna ninguna huella, §3.3. Es una diferencia de alcance deliberada
-  con worker7 y está argumentada, no omitida.
-- **No barrí las otras 7 aristas de Calibre** buscando no-determinismo, §6.
-- **No arreglé `test_hito4`**, §7.
+- **I didn't touch the GPU** I didn't take his lock, as requested by the commission.
+- **I didn't touch `ESTADO-Y-REPARTO.md`**, `filex/confinamiento.py`, `filex/nucleo.py`,
+  `filex/servicio.py` nor `pruebas/test_hito4.py`.
+- **I didn't take the back `_MEDIDAS`** (10 of LibreOffice, 15 of Pandoc, 8 of Calibre):
+  don't rule them any prints, §3.3. It is a deliberate difference with worker7 and is argued, not omitted.
+- **I didn't sweep the others 7 edges of Calibre** seeking non-determinism, §6.
+- **I didn't fix it `test_hito4`**, §7.
 
 ---
 
-## 9. Para el inventario (no toco `ESTADO-Y-REPARTO.md`)
+## 9. For inventory (not toco `ESTADO-Y-REPARTO.md`)
 
-- `_DECLARADAS` ya puede decir la verdad sobre `rasteriza`: es un `dict`
-  `{(o,d): rasteriza}` con el valor obligatorio, en las tres clases y en la base.
-- `pptx→png` y `svg→png` entran al grafo con `rasteriza=True`. Grafo: 230 → 232
-  aristas, 7 → 9 rasterizadoras.
-- Auditoría de las tres tablas: **0 de 38 aristas declaradas mentían**; el
-  comentario de `pandoc` acertaba el hecho y erraba la causa, y ahora es una
-  medida.
-- Resondeo real de **40 aristas**: 40/40 `rc=0`, **40/40 veredicto reproducido**,
-  0 huérfanos. Los tres `filex/sondeo/doc_*.json` reseñados con huella nueva y
-  `nota_huella` que distingue resondeo de resello.
-- **Corrige el encargo:** el daño previsto («el planificador elegiría un camino
-  que rasteriza sin pagar +1000») **no ocurre hoy** — 0 caminos elegidos cambian;
-  lo que se pierde son 7 de 18 rechazos explicados.
-- **Bloqueo declarado, no resuelto:** `pruebas/test_hito4.py:221` tiene un
-  predicado insatisfacible por construcción y se salta siempre. Es de otra rama;
-  el arreglo está descrito en §7.
-- **Aviso para quien compare bytes:** `calibre epub→epub` no es determinista
-  (4 `sha256` en 4 corridas, ×7,97 en bytes).
-- **Falta una línea en la tabla de §1 del inventario**: `rasteriza-declaradas.md`.
-  Es la única comprobación de `ci/integridad.py` que no pasa y no la toco porque
-  el encargo me prohíbe editar `ESTADO-Y-REPARTO.md`.
-- **Y un hueco del trinquete, de propina:** `ci/integridad.py` da `OK` en
-  `binarios` con 44 binarios regenerables en el índice, porque solo busca
-  binarios **sueltos** y los míos estaban dentro de un `bench/salidas-*` con
-  `MANIFIESTO.md`. La regla §6 no está cubierta para ese caso. No lo arreglo
-  —`ci/` no es mío— pero conviene saberlo.
+- `_DECLARADAS` you can tell the truth about it `rasteriza`: is a `dict`
+  `{(o,d): rasteriza}` with the required value, in the three classes and in the base.
+- `pptx→png` and `svg→png` enter the graph with `rasteriza=True`. Grafo: 230 → 232 edges, 7 → 9 rasterizers.
+- Audit of the three tables: **0 of 38 edges declared lying**; the comment `pandoc` the fact was right and the cause was wrong, and now it's a measure.
+- Real resonating **40 edges**: 40/40 `rc=0`, **40/40 reproduced verdict**, 0 orphans, the three of us `filex/sondeo/doc_*.json` with new and
+  `nota_huella` which distinguishes resonating of resonance.
+- **Correct the order:** the expected damage ('the planner would choose a path that rashes without paying +1000») **it doesn't happen today** — 0 chosen paths change;
+  what's lost is 7 of 18 rejected.
+- **Declared block, unresolved:** `pruebas/test_hito4.py:221` has a unsatisfacable preaching by construction and he always steps;
+  the settlement is described in §7.
+- **Notice for those who compare bytes:** `calibre epub→epub` it's not determinist (4 `sha256` in 4 cumshot, ×7,97 in bytes).
+- **A line is missing on the board §1 inventory**: `rasteriza-declaradas.md`.
+  It's the only check `ci/integridad.py` I don't go through it and I don't touch it because the order prohibits me from editing `ESTADO-Y-REPARTO.md`.
+- **And a gap in the trim, tip:** `ci/integridad.py` gives `OK` in
+  `binarios` with 44 regenerable binaries in the index, because it only seeks binary **loose** and mine were inside a `bench/salidas-*` with
+  `MANIFIESTO.md`. The rule §6 I don't know —`ci/` it's not mine, but it's good to know.

@@ -1,40 +1,27 @@
-# B21 + B22 — Tesseract, `psm 3` y `psm 11`, sobre el suelo de 100 ppp
+# Tesseract page segmentation modes 3 and 11 at low resolution
 
-Cierra el pendiente que `bench/suelo-ppp.md` dejó escrito: *«Tesseract `psm 3` y `psm
-11` no forman parte de estas 336 celdas»*. Con esto, las **9 configuraciones** que
-`CLAUDE.md` (trampa 8) cita para el `k` por motor —las mismas 7 de `suelo-ppp.md` más
-estas dos— quedan medidas sobre el suelo.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/psm-suelo-ppp.md)
 
-## Estado y condiciones de medida
+Close the slope `bench/suelo-ppp.md` left written: *«Tesseract `psm 3` and `psm 11` they're not part of these 336 cells»*. With this, the **9 settings** that
+`CLAUDE.md` (pitfall 8) appointment for the `k` by motor — the same 7 of `suelo-ppp.md` plus these two—there are measures on the ground.
 
-**MEDIDO: 96 celdas limpias** (2 configuraciones Tesseract × 4 documentos × 12 ppp:
-nativo + rejilla fina 100–150 cada 5), mediana n=9. Las 96 con `rc=0` en las nueve
-repeticiones, las 96 deterministas (`determinista: true`), 0 celdas con CER 100 % — no
-aplica la marca «corrida fallida» de la trampa 99. Cada fila declara `metrica: acentos`
-(la canónica desde el 28/08), el `psm`, el dispositivo y el ráster.
+## State and conditions of action
 
-Los mismos cuatro documentos y el mismo barrido de ppp que `bench/suelo-ppp.md`
-(`escaneado_d5a` nativo 90, `d5c` 80, `d5` 72, `d5b` 60; rejilla fina 100,105,…,150),
-para que las filas sean comparables celda a celda. Referencia: `d4_texto.BLOQUES` (610
-caracteres de origen, 596 tras normalización acentuada; **no** se parsea
-`REFERENCIA-d5.txt`, trampa 92). Cuantización de la referencia: **±0,16 puntos** por
-carácter; una diferencia por debajo no se cuenta como señal.
+**MEASURED: 96 clean cells** (2 configurations Tesseract × 4 documents × 12 dpi:
+native + fine grid 100–150 each 5), median=9. The 96 with `rc=0` in the nine repetitions, the 96 determinists (`determinista: true`), 0 cells with CER 100 % — does not apply the “fallen run” mark of the pitfall 99. Each row declares `metrica: acentos` (the canonical from the 28/08), the `psm`, device and rabster.
 
-**Rasterizador: `magick -density N …[0] -units PixelsPerInch -density N -colorspace
-sRGB -alpha remove -background white -flatten`** — el mismo criterio que
-`suelo-ppp.md`, y aquí es más importante que allí: Tesseract **sí** consulta el `pHYs`
-(trampa 29) y una invocación sin `-units PixelsPerInch` le hace inventar la resolución.
-El pHYs declarado es el verdadero en las 96 celdas; el detalle exacto está en
+The same four documents and the same dpi sweep as `bench/suelo-ppp.md` (`escaneado_d5a` native 90, `d5c` 80, `d5` 72, `d5b` 60; fine grille 100,105,…,150), for rows to be comparable cell to cell. Reference: `d4_texto.BLOQUES` (610 characters of origin, 596 after accentuated normalization; **no** she's blinked
+`REFERENCIA-d5.txt`, pitfall 92). Quantization of the reference: **±0,16 points** by character; a difference below is not counted as a signal.
+
+**Rasterizer: `magick -density N …[0] -units PixelsPerInch -density N -colorspace sRGB -alpha remove -background white -flatten`** — the same criterion as
+`suelo-ppp.md`, and here it is more important than there: Tesseract **yes** consultation `pHYs` (pitfall 29) and an invocation without `-units PixelsPerInch` makes him invent the resolution.
+The declared pHYs is the true one in the 96 cells; the exact detail is in
 `salidas-psm-suelo/MANIFIESTO.md`.
 
-**Tesseract es CPU: no toma `filex.gpu.Lock`.** Mismo criterio que
-`bench/salidas-suelo-ppp/b21b22.py`, que ya distinguía `config.startswith("tess")`
-para no tomar el lock de una tarjeta que el motor no usa. `GPU_GUARD` no aplicaba a
-esta tanda por el mismo motivo, y no se esquivó: sencillamente no había nada que
-guardar.
+**Tesseract is CPU: do not take `filex.gpu.Lock`.** Same criterion as
+`bench/salidas-suelo-ppp/b21b22.py`, that already distinguished `config.startswith("tess")` to not take the lock of a card that the engine does not use. `GPU_GUARD` it did not apply to this batch for the same reason, and it did not dodge: there was simply nothing to keep.
 
-**Reproduce**, desde Git Bash de Windows, con `USERPROFILE`/`HOME` **locales** de
-Windows (nunca heredados de WSL — ver §4):
+**Reproduces**, from Git Bash of Windows, with `USERPROFILE`/`HOME` **local** of Windows (never inherited from WSL — see §4):
 
 ```
 "/d/Work/research/FileX/.venv-ai/Scripts/python.exe" \
@@ -45,166 +32,100 @@ Windows (nunca heredados de WSL — ver §4):
   --ppp 100,105,110,115,120,125,130,135,140,145,150 --reps 9
 ```
 
-**Dos testigos de ruido, tope 20 s cada uno:**
+**Two noise witnesses, hit 20 each:**
 
-| Config | Deriva monohilo | Testigo de proceso (nivel) | Etiqueta | Duración |
+| Config | Dermative monohilo | Process Witness (level) | Tag | Duration |
 |---|---:|---:|---|---:|
-| `tess3` | 1,24× | 1,36× sobre reposo | **limpia** | 359,1 s |
-| `tess11` | 0,80× | 1,48× sobre reposo | **limpia** | 376,0 s |
+| `tess3` | 1,24× | 1,36× on rest | **idle** | 359,1 s |
+| `tess11` | 0,80× | 1,48× on rest | **idle** | 376,0 s |
 
-## B21 — el suelo de 100 ppp es del motor, y en Tesseract el signo se INVIERTE
+## B21 — the floor 100 dpi is of the engine, and in Tesseract the sign is INVIERT
 
-**MEDIDO**, dos configuraciones. Delta = CER a 100 ppp − CER al nativo; positivo
-empeora. Se marca igual cuando |delta| < 0,16.
+**MEASURED**, two configurations. Delta = CER to 100 dpi − CER to native; positive
+it's marked the same when |delta| < 0,16.
 
-| Configuración | Peor / mejor / igual | Diferencias por documento d5a, d5c, d5, d5b (pp) |
+| Configuration | Worse / better / equal | Differences by document d5a, d5c, d5, d5b (pp) |
 |---|---:|---|
 | Tesseract `psm 3` | 1 / 3 / 0 | +1,5; −1,2; −7,9; −20,0 |
 | Tesseract `psm 11` | 1 / 3 / 0 | +0,3; −0,7; −8,4; −16,7 |
 
-Con cifras exactas en los dos documentos donde el suelo decide de verdad (nativo <
-100 ppp):
+With exact figures in the two documents where the floor really decides (native) < 100 dpi):
 
-| Documento | Nativo | CER a nativo (`psm 3`) | CER a 100 ppp (`psm 3`) | CER a nativo (`psm 11`) | CER a 100 ppp (`psm 11`) |
+| Document | Native | CER to native (`psm 3`) | CER to 100 dpi (`psm 3`) | CER to native (`psm 11`) | CER to 100 dpi (`psm 11`) |
 |---|---:|---:|---:|---:|---:|
 | `escaneado_d5` | 72 | 10,1 % | **2,2 %** | 10,2 % | **1,8 %** |
 | `escaneado_d5b` | 60 | 28,7 % | **8,7 %** | 25,3 % | **8,6 %** |
 
-**Esto invierte el signo que `suelo-ppp.md` midió para RapidOCR (11 peor / 0 mejor) y
-lo empareja con el de EasyOCR y Docling+R6 (7 mejor / 0 peor).** Con Tesseract el
-saldo global de las 9 configuraciones sigue siendo un empate —ahora **16 peor / 15
-mejor / 5 igual**— y sigue siendo engañoso por el mismo motivo: promediarlo destruye
-la interacción motor×documento, que es el término que la regla `max(min(nativos×1,25,
-techo),100)` supone nulo.
+**This invests the sign that `suelo-ppp.md` measured for RapidOCR (11 worse / 0 better) and match it with EasyOCR and Docling+R6 (7 best / 0 worse).** With Tesseract the overall balance of the 9 configurations remain a tie — now **16 worse / 15 best / 5 equal**— and remains misleading because averaging removes the engine–document interaction captured by `max(min(nativos×1,25, techo),100)` is it null.
 
-**El único documento donde el suelo empeora en Tesseract es `escaneado_d5a` (nativo
-90, el más alto de los cuatro y el de menor CER de partida)**, en las dos
-configuraciones (+1,5 en `psm 3`, +0,3 en `psm 11` — este último apenas por encima del
-umbral de cuantización, pero real). Es consistente con el mecanismo: `d5a` ya tiene
-pixeles de sobra para el análisis de maquetación de Tesseract; subir a 100 sólo
-introduce interpolación. En los otros tres documentos (72, 80 y 60 ppp nativos) el
-suelo da a Tesseract la resolución que su análisis de maquetación necesita, y por eso
-gana mucho — hasta 20 puntos en `d5b`.
+**The only document where the floor gets worse in Tesseract is `escaneado_d5a` (native 90, the highest of the four and the lowest CER of departure)**, in the two configurations (+1,5 in `psm 3`, +0,3 in `psm 11` — the latter just above the quantization threshold, but real). It is consistent with the mechanism: `d5a` already has leftover pixels for the maquetation analysis of Tesseract; up to 100 only
+enters interpolation. In the other three documents (72, 80 and 60 native dpi) floor gives Tesseract the resolution that his machetation analysis needs, and that's why he earns a lot — up to 20 points `d5b`.
 
-**Conclusión, con las 9 configuraciones ya medidas: el suelo de 100 ppp no tiene un
-signo global ni siquiera dentro de un mismo par (documento, régimen de nativos bajos);
-lo decide el motor, documento por documento.** No hay una corrección de la regla que
-generalice: la interacción es el hallazgo.
+**Conclusion, with the 9 configurations already measurements: the floor 100 dpi has no global sign even within the same pair (document, native regimen low);
+the engine, document by document.** There is no rule correction that generalizes: the interaction is the finding.
 
-## B22 — la curva no es suave, y en Tesseract el óptimo SÍ agrupa cerca de 125–150 ppp
+## B22 — the curve is not soft, and in Tesseract the optimal YES group near 125–150 dpi
 
-**MEDIDO**, dos configuraciones, n=9. La rejilla fina no es monótona en ningún
-documento — hay picos locales de 1 a 2 puntos entre valores adyacentes de 5 ppp— pero
-la amplitud es mucho menor que la de RapidOCR:
+**MEASURED**, two configurations, n=9. The thin grid is not monotonous in any document — there are local peaks 1 to 2 points between adjacent values of 5 dpi—but the breadth is much lower than that of RapidOCR:
 
-| Documento | Amplitud rejilla fina, `psm 3` | Amplitud rejilla fina, `psm 11` | Amplitud RapidOCR v6+R6 (`suelo-ppp.md`) |
+| Document | Wide thin grille, `psm 3` | Wide thin grille, `psm 11` | RapidOCR v6+R6 (`suelo-ppp.md`) |
 |---|---:|---:|---:|
 | `escaneado_d5a` | 2,4 pp | 1,2 pp | — |
 | `escaneado_d5c` | 0,8 pp | 0,8 pp | **~18 pp** (0,7→18,5→9,7→0,8→0,3→5,0) |
 | `escaneado_d5` | 2,1 pp | 1,0 pp | — |
 | `escaneado_d5b` | 3,0 pp | 4,2 pp | — |
 
-El máximo de las 96 celdas de Tesseract es **4,2 puntos** (`d5b`, `psm 11`); el pico de
-RapidOCR sobre `d5c` solo, por sí solo, es **más de cuatro veces mayor**. Ejemplo de
-no monotonía en Tesseract, para que quede la forma exacta del pico y no sólo el
-rango: `escaneado_d5` con `psm 3` da 1,7 % a 130 ppp, **3,4 % a 135** y 2,0 % a 140 —
-un pico de un solo paso (5 ppp) que **no aparece en el mismo documento con `psm 11`**
-(2,3 / 1,8 / 2,0 en el mismo tramo — **corregido el 01/09 tras reverificar contra el
-JSON**: la primera versión de este informe decía 1,8 / 1,8 / 2,0, un error de
-transcripción; ninguno de los dos tríos muestra el pico de 3,4 que sí tiene `psm 3`,
-así que la conclusión no cambia, pero el número estaba mal). El pico es del triple
-(documento, ppp, `--psm`),
-no sólo del par (documento, ppp) que ya proponía `suelo-ppp.md`.
+Maximum of the 96 cells of Tesseract is **4,2 points** (`d5b`, `psm 11`); the RapidOCR peak on `d5c` alone, alone, is **more than four times greater**. Example of non-monotony in Tesseract, so that the exact form of the peak and not only the range: `escaneado_d5` with `psm 3` gives 1,7 % to 130 dpi, **3,4 % to 135** and 2,0 % to 140 — a single step beak (5 (dpi) **does not appear in the same document `psm 11`**
+(2,3 / 1,8 / 2,0 on the same stage — **FIXED on 01/09 after reverification against JSON**: the first version of this report said 1,8 / 1,8 / 2,0, a transcription error; neither of the two trioes shows the peak of 3,4 that he does have `psm 3`, so the conclusion doesn't change, but the number was wrong. The bill is triple (document, dpi, `--psm`), not only the pair (document, dpi) that already proposed `suelo-ppp.md`.
 
-**Y, a diferencia de las siete configuraciones de `suelo-ppp.md`, en Tesseract el
-mínimo SÍ agrupa cerca de 125–150 ppp en los cuatro documentos y en las dos
-configuraciones:**
+**And, unlike the seven configurations of `suelo-ppp.md`, in Tesseract the minimum YES group near 125–150 dpi in the four documents and in the two configurations:**
 
-| Documento | `psm 3` (ppp óptimo, CER) | `psm 11` (ppp óptimo, CER) | CER a 100 ppp (referencia) |
+| Document | `psm 3` (optimal dpi, CER) | `psm 11` (optimal dpi, CER) | CER to 100 dpi (reference) |
 |---|---:|---:|---:|
-| `escaneado_d5a` | 130 ppp, 0,3 % | 130 ppp, 0,3 % | 2,7 % / 1,5 % |
-| `escaneado_d5c` | 145 ppp, 0,7 % | 145 ppp, 0,7 % | 1,3 % / 1,3 % |
-| `escaneado_d5` | 145 ppp, 1,3 % | 145 ppp, 1,5 % | 2,2 % / 1,8 % |
-| `escaneado_d5b` | 125 ppp, 6,9 % | 150 ppp, 6,2 % | 8,7 % / 8,6 % |
+| `escaneado_d5a` | 130 dpi, 0,3 % | 130 dpi, 0,3 % | 2,7 % / 1,5 % |
+| `escaneado_d5c` | 145 dpi, 0,7 % | 145 dpi, 0,7 % | 1,3 % / 1,3 % |
+| `escaneado_d5` | 145 dpi, 1,3 % | 145 dpi, 1,5 % | 2,2 % / 1,8 % |
+| `escaneado_d5b` | 125 dpi, 6,9 % | 150 dpi, 6,2 % | 8,7 % / 8,6 % |
 
-**Esto es una confirmación parcial y sólo de Tesseract** de la hipótesis de ~125 ppp
-que `suelo-ppp.md` dejó abierta (B22) por otra vía y que las siete configuraciones
-no-Tesseract refutaron como óptimo global (picos idiosincráticos, sin agrupación).
-**No generaliza**: RapidOCR v6+R6 sobre `d5c` tiene su óptimo en 130 (0,3 %) pero con
-un régimen de picos violentos alrededor (18,5 % a sólo 30 ppp de distancia), mientras
-que en Tesseract el entorno del óptimo es plano. La ganancia de ir de 100 ppp al
-óptimo de Tesseract es real pero modesta frente al salto nativo→100 (máximo 2,4 puntos
-en `d5a`, frente a los hasta 20 puntos de B21) — es una segunda mejora, mucho más
-pequeña que la primera.
+**This is a partial confirmation and only Tesseract** of the hypothesis ~125 dpi that `suelo-ppp.md` left open (B22) on the other hand and that the seven non-Tesseract configurations refuted as a global optimal (idiosyncratic, ungrouping).
+**Not generalized**: RapidOCR v6+R6 on `d5c` has its optimal 130 (0,3 %) but with a regimen of violent peaks around (18,5 % only 30 dpi distance), while in Tesseract the environment of the optimal is flat. The gain of going 100 dpi to the optimal Tesseract is real but modest compared with the native step→100 (maximum 2,4 points `d5a`, compared with them 20 points B21) — is a second improvement, much more
+little one than the first.
 
-**Sigue sin medir, y no lo cubre este encargo:** sondear las cajas detectadas para
-explicar el mecanismo de los picos de RapidOCR, que `suelo-ppp.md` dejó como «la
-siguiente sonda útil». Esa mitad de B22 permanece PENDIENTE.
+**It's still unmeasured, and it's not covered by this commission:** sound the boxes detected to explain the mechanism of the RapidOCR peaks, which `suelo-ppp.md` left the “the next useful probe”. That half B22 remains PENDING.
 
-## `psm 3` frente a `psm 11`: el hueco aquí es de DÉCIMAS, y el titular de 42,78 puntos no es comparable sin más
+## `psm 3` compared with `psm 11`: the gap here is from DÉCIMAS, and the holder 42,78 points is not comparable without more
 
-**MEDIDO**, 48 pares de celdas (mismo documento, mismo ppp, las dos configuraciones).
+**MEASURED**, 48 cell pairs (same document, same dpi, the two configurations).
 
-| Documento | Ganador más frecuente en la rejilla | Reparto (psm3 / psm11 / empate) | Mayor hueco en una celda |
+| Document | Most frequent winner in the grid | Cast (psm3 / psm11 / tie) | Greater gap in a cell |
 |---|---|---:|---:|
-| `escaneado_d5a` | empate | 1 / 1 / 10 | 1,2 pp (ppp 100) |
-| `escaneado_d5c` | empate | 4 / 4 / 4 | 0,5 pp |
-| `escaneado_d5` | `psm 3` | 6 / 4 / 2 | 1,6 pp (ppp 135) |
-| `escaneado_d5b` | `psm 11` | 3 / 9 / 0 | 3,4 pp (ppp nativo 60) |
+| `escaneado_d5a` | tie | 1 / 1 / 10 | 1,2 pp (dpi 100) |
+| `escaneado_d5c` | tie | 4 / 4 / 4 | 0,5 pp |
+| `escaneado_d5` | `psm 3` | 6 / 4 / 2 | 1,6 pp (dpi 135) |
+| `escaneado_d5b` | `psm 11` | 3 / 9 / 0 | 3,4 pp (dpi native 60) |
 
-**Hueco medio sobre las 48 celdas: 0,435 puntos. El máximo, 3,4 (y sólo al ppp
-nativo, fuera de la rejilla fina).** El ganador cambia celda a celda —confirmando que
-el `--psm` no es separable de `k`, como ya decía `CLAUDE.md`— pero aquí la magnitud es
-de décimas, no de puntos.
+**Half-eye over the 48 cells: 0,435 points, 3,4 (and only the native dpi, out of the thin grid).** The winner changes cell to cell —confirming that the `--psm` it's not separable `k`, like I said `CLAUDE.md`— but here the magnitude is tens, not points.
 
-**Esto NO se puede leer como una contradicción directa de los 42,78 puntos publicados
-en `bench/psm-y-rasterizador.md`, y hay que decir por qué en vez de compararlos a
-ciegas.** Ese informe trae su propia advertencia, añadida el 23/08: los 84,56 % (`psm
-3`) contra 41,78 % (`psm 11`) de `escaneado_d4` que dan los 42,78 puntos **se
-midieron con un `pHYs` SIN DECLARAR** (`magick -density N` sin `-units
-PixelsPerInch`), justo la invocación que aquí se evita a propósito. El propio informe
-dice que esas cifras «no cruzan» con nada medido con el pHYs verdadero.
+**This cannot be read as a direct contradiction of the 42,78 points published in `bench/psm-y-rasterizador.md`, and we have to say why instead of comparing them blind.** That report brings your own warning, added the 23/08: the 84,56 % (`psm 3`) against 41,78 % (`psm 11`) of `escaneado_d4` that give 42,78 points **they were measured with a `pHYs` SIN DECLARATE** (`magick -density N` without `-units
+PixelsPerInch`), precisely the invocation deliberately excluded here. The report states that these results cannot be compared with measurements using the original pHYs.
 
-Tomando del mismo informe (§4.5) la fila que SÍ declara el pHYs verdadero —`d4` a 200
-ppp reales, columna en negrita—: `psm 3` da **51,34 %** y `psm 11` **40,60 %**, un
-hueco de **10,74 puntos**. Eso ya es la comparación correcta con pHYs declarado en los
-dos lados, y sigue siendo **~25 veces mayor** que el hueco medio que mido aquí (0,435
-puntos) sobre `escaneado_d5*` en la rejilla 100–150 ppp. **La métrica coincide en los
-dos informes (acentos); lo que no coincide es el documento (`d4` frente a la familia
-`d5`) ni el régimen de ppp (200 fijo frente a 100–150), así que esta diferencia sigue
-sin explicación mecánica** — puede ser del documento, del régimen de ppp, o de ambos,
-y **no se puede atribuir a uno sin medir la celda que falta** (`d4` en la rejilla
-100–150, o `d5*` a 200 ppp). Queda **PENDIENTE**, y se declara así en vez de forzar
-una lectura.
+Taking the same report (§4.5) the line that YES declares the true pHYs —`d4` to 200 actual dpi, bold column—: `psm 3` gives **51,34 %** and `psm 11` **40,60 %**, a gap in **10,74 points**. That is already the correct comparison with pHYs declared on both sides, and it remains **~25 times greater** that the middle gap I measure here (0,435 points) on `escaneado_d5*` in the grid 100–150 dpi. **The metric matched the
+two reports (center); what does not match is the document (`d4` compared with the family
+`d5`) nor the dpi regime (200 fixed versus 100–150), so this difference is still without mechanical explanation** — may be from the document, from the dpi regime, or from both, and **cannot be attributed to one without measuring the missing cell** (`d4` in the grid 100–150, or `d5*` to 200 dpi **PENDING**, and declares itself thus instead of forcing a reading.
 
-## Ejecución e integración
+## Implementation and integration
 
-**MEDIDO:** `USERPROFILE`/`HOME` heredados de WSL se resuelven a
-`\\wsl.localhost\Ubuntu\...`, el mismo síntoma que `suelo-ppp.md` documentó para
-Docling. Se fijaron a `C:\Users\krato` antes de invocar el `python.exe` de Windows;
-sin ese fijado, cualquier caché que lea `HOME` fallaría por la misma vía UNC. Aquí no
-llegó a manifestarse porque ni `ocr_eval` ni `filex.gpu` leen `HOME`, pero se fijó de
-todas formas por disciplina, no porque hiciera falta demostrarlo esta vez.
+**MEASURED:** `USERPROFILE`/`HOME` inherited from WSL are resolved to
+`\\wsl.localhost\Ubuntu\...`, the same symptom as `suelo-ppp.md` he documented for Docling `C:\Users\krato` before invoking the `python.exe` Windows;
+without that fix, any cache that reads `HOME` I would fail the same way as UNC. Here it did not come to manifest because `ocr_eval` nor `filex.gpu` leen `HOME`, but he set himself up for discipline anyway, not because it was necessary to prove it this time.
 
-**Riesgo que NO se materializó, y hay que dejarlo escrito como lo que es — no como un
-acierto.** El encargo pedía un conductor único y desprendido entre configuraciones
-(trampa 100: desprender salva la tarea, no la secuencia). Aquí `tess3` se lanzó en
-segundo plano dentro del propio turno y, **una vez confirmado que terminó bien**,
-`tess11` se lanzó también dentro del turno. Si `tess3` hubiera fallado a mitad de
-sesión — o si la sesión se hubiera cortado entre las dos tandas — nadie habría
-lanzado `tess11`, y no habría habido un proceso reiniciado y desprendido que retomara
-la secuencia. Con sólo 2 configuraciones y ~6 minutos cada una el riesgo era pequeño,
-pero es exactamente el mismo mecanismo que costó 40 minutos en la ronda anterior con
-7 configuraciones más pesadas: la disciplina correcta es el conductor desprendido
-aunque la tanda sea corta.
+**Risk that was NOT materialized, and you have to leave it written as what it is — not as a success.** The order requested a unique and untapped driver between configurations (pitfall 100: to remove the task, not the sequence. Here `tess3` it was launched in the background within the turn itself and, **once confirmed, it ended well**,
+`tess11` it was also launched in the shift `tess3` would have failed in the middle of session — or if the session had been cut between the two tandas — no one would have thrown `tess11`, and there would have been no rebooted and untapped process that would retake the sequence 2 configurations and ~6 minutes each risk was small, but it's exactly the same mechanism that cost 40 minutes in the previous round with
+7 heavier configurations: the correct discipline is the untapped driver even if the batch is cut.
 
-**Verificación de las 96 celdas, ejecutada sobre el propio JSON, no leída de un
-resumen:** `rc=0` en las 96×9 repeticiones, 0 celdas con CER 100 %, 96/96
-deterministas — no hace falta la marca «corrida fallida» de la trampa 99.
+**Verification of the 96 cells, executed on JSON himself, not read out of a summary:** `rc=0` in the 96×9 repetitions, 0 cells with CER 100 %, 96/96 determinists — the "fallen" mark of the pitfall is not needed 99.
 
-## Manifiesto
+## Manifesto
 
-Los 48 rásteres PNG (5,9 MB, compartidos por `tess3` y `tess11`) se borraron;
-`bench/salidas-psm-suelo/MANIFIESTO.md` trae nombre, tamaño, `sha256` y la orden
-exacta que los reproduce. Los JSON, el texto de las 96 celdas y los logs se
-versionan (son texto barato, y son la trazabilidad).
+The 48 PNG Rasters (5,9 MB, shared by `tess3` and `tess11`) it's erased;
+`bench/salidas-psm-suelo/MANIFIESTO.md` bring name, size, `sha256` and the exact order that reproduces them 96 cells and logs are version (they are cheap text, and they are traceability).

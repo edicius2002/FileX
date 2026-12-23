@@ -1,27 +1,22 @@
-# Manifiesto — salidas de referencia (patrón oro)
+# Manifesto — reference outputs (golden pattern))
 
-**Generado:** 2026-08-20  
-**Ficheros:** 53  ·  **Peso:** 195.4 MB
+**Generation:** 2026-08-20
+**Files:** 53  ·  **Weight:** 195.4 MB
 
-Las **53 salidas caracterizadas** del patrón oro. Se retiran del repositorio porque
-`referencia.json` documenta las **39 órdenes exactas** que las reproducen con los motores
-nativos.
+The **53 characterized outputs** from the gold standard. They withdraw from the repository because
+`referencia.json` documents **39 exact orders** which reproduce them with native motors.
 
-Lo que se conserva versionado es lo que **no** se regenera: `referencia.json` —con sus
-46 reglas de regresión, 17 pérdidas catalogadas y los hashes de fotogramas— y los logs
-de ejecución.
+What is retained is what **no** regenerates: `referencia.json` —with its 46 rules of regression, 17 catalogued losses and frame hashes—and execution logs.
 
-## Cómo regenerarlo
+## How to regenerate it
 
-Cada fila lleva la orden que la produce. Ejecutar desde la raíz del proyecto con los
-motores nativos (`ffmpeg` N-121159, ImageMagick 7.1.2 Q16-HDRI, Ghostscript 10.07).
+Each row carries the order that produces it. Run from the root of the project with the native motors (`ffmpeg` N-121159, ImageMagick 7.1.2 Q16-HDRI, Ghostscript 10.07).
 
-La verificación es el `sha256` de esta tabla. Para los casos en que el contenedor no es
-determinista, `referencia.json` conserva además los hashes de fotogramas de vídeo.
+Verification is the `sha256` for cases where the container is not deterministic, `referencia.json` also preserves the hashes of video frames.
 
-## Inventario
+## Inventory
 
-| Fichero | Bytes | sha256 | Orden exacta |
+| File | Bytes | sha256 | Order exact |
 |---|---:|---|---|
 | `audio/tipico_flac-to.mp3` | 193767 | `1b743f57aa2227a0…` | `ffmpeg -threads 4 -i tipico.flac -c:a libmp3lame -b:a 192k out.mp3` |
 | `audio/tipico_flac-to.opus` | 116918 | `60d52cbda381137f…` | `ffmpeg -threads 4 -i tipico.flac -c:a libopus -b:a 96k out.opus` |

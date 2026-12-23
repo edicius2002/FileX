@@ -1,107 +1,93 @@
-# FileX — Pruebas pendientes sobre `repos/mcp-refs/`
+# MCP reference test plan (superseded)
 
-> # ⛔ SUPERSEDIDO — no reasignar como trabajo pendiente
->
-> **Sus seis preguntas están las seis CERRADAS**, y las contesta `RESULTADOS-MCP.md`
-> —que lo dice ya en su línea 6—, completado por `bench/mcp-cabos-sueltos.md`,
-> `bench/mcp-cabos-2.md` y `bench/hito4-mcp.md`. La capa MCP existe desde el
-> 22/08/2026 en `filex/mcp.py`.
->
-> **Se conserva por dos motivos, no por vigencia:** es el único fichero de texto que
-> solo existía en las ramas `ccb/w1..w3` —se rescató el 22/08 antes de borrarlas— y
-> documenta **qué se preguntó antes de medir**, que es lo que permite ver cuánto de
-> lo que parecía trabajo resultó estar ya contestado.
->
-> **Léelo como historia, no como lista de tareas.** Y en concreto: **§4 a §7 están escritas
-> en imperativo y en futuro** —«queda solo la fase 2», «si solo se hace una cosa…», «reglas
-> para el agente que lo ejecute»— porque eran un plan. **Ese plan se ejecutó y sus
-> resultados están en `RESULTADOS-MCP.md`**; ninguna de esas instrucciones es trabajo
-> vigente, ni describe cómo se contribuye hoy (para eso está `CONTRIBUTING.md`).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/PRUEBAS-MCP-REFS.md)
 
-**Documento de traspaso.** Fecha: 19 de agosto de 2026.
+**Superseded on 22 August 2026.** The [MCP evaluation](RESULTADOS-MCP.md) answers all six questions. See the [first follow-up](bench/mcp-cabos-sueltos.md), [second follow-up](bench/mcp-cabos-2.md) and [MCP milestone](bench/hito4-mcp.md) for subsequent work. FileX has implemented MCP in `filex/mcp.py` since 22 August. This plan records the original scope and rationale. Its assignments are closed.
 
-> **Objetivo:** determinar **qué componente de qué repositorio es aprovechable** para la capa MCP de FileX. No se trata de puntuar proyectos, sino de identificar piezas concretas y reutilizables.
+Original plan dated 19 August 2026.
+
+> **Objective:** to determine **which component of which repository is profitable** for FileX's MCP layer. It is not about to pin down projects, but to identify concrete and reusable parts.
 
 ---
 
-## 1. Por qué existe este documento
+## 1. Why this document exists
 
-`mcp-refs/` es **la categoría menos trabajada de las tres**, y paradójicamente la más cercana a lo que FileX va a ser.
+`mcp-refs/` is **the least worked category of the three**, and paradoxically the closest to what FileX is going to be.
 
-**Estado al 20/08/2026 — la fase 1 (lectura) ya está completa:**
+**State to 20/08/2026 — the phase 1 (reading) is already complete:**
 
-| Repo | ⭐ | Leído | Ejecutado |
+| Repo | ⭐ | Read | Executed |
 |---|---:|---|---|
 | `servers/filesystem` | 89 685 | ✅ `00-mcp-filesystem.md` | ❌ |
 | `video-audio-mcp` | 84 | ✅ `00-mcp-multimedia.md` | ❌ |
 | `ffmpeg-mcp-lite` | 26 | ✅ `00-mcp-multimedia.md` | ❌ |
 | `image-worker-mcp` | 18 | ✅ `00-mcp-multimedia.md` | ❌ |
-| `markitdown_mcp_server` | 86 | ✅ | ✅ **sondeado por protocolo** |
-| `kordoc` | 1 748 | ✅ (estructura + `describeError`) | ❌ |
+| `markitdown_mcp_server` | 86 | ✅ | ✅ **probed by protocol** |
+| `kordoc` | 1 748 | ✅ (structure + `describeError`) | ❌ |
 
-**Queda solo la fase 2**: ejecución selectiva de los que la lectura marcó como prometedores.
+**Only the phase remains 2**: selective execution of those that read marked as promising.
 
-Nota histórica que conserva el documento su valor: cuando se escribió, **ninguno de los seis se había ejecutado.** Y hay que deshacer una confusión: las pruebas de MCP se hicieron sobre `markitdown-mcp` (el oficial de Microsoft) y `docling-mcp`, que viven en `repos/ai-engines/`, **no** en esta categoría.
+Historical note that the document retains its value: when it was written, **none of the six had been executed.** And we must undo a confusion: the MCP tests were done on `markitdown-mcp` (microsoft Officer) and `docling-mcp`, living in `repos/ai-engines/`, **no** in this category.
 
-### Lo que eso deja abierto
+### What that leaves open
 
-Todas las reglas de diseño MCP que FileX tiene ahora —devolver asa en vez de contenido, anotar `readOnlyHint`, pocas herramientas bien nombradas— **salen de MCP documentales, donde la salida es texto**. Ninguna se ha validado contra el caso binario.
+All the MCP design rules that FileX has now — return asa instead of content, write down `readOnlyHint`, few well-appointed tools— **from MCP documentaries, where the output is text**. None have been validated against the binary case.
 
-Y el caso binario es distinto en un punto que importa: **un MP4 convertido no cabe en el contexto ni queriendo**. El patrón de asa deja de ser una optimización de tokens y pasa a ser la única opción física. Aquí hay tres precedentes sin leer.
+And the binary case is different at a point that matters: **a MP4 converted does not fit in context or wanting**. The handle pattern is no longer a token optimization and becomes the only physical option. Here are three precedents without reading.
 
 ---
 
-## 2. Corrección: la defensa que dije que había que inventar, ya existe
+## 2. Correction: the defense I said was to invent, already there is
 
-En `ANALISIS-COMPLETO.md` §6.3 y en `PLAN-ORQUESTADOR.md` §4.6 afirmé que la lista blanca de raíces **"hay que diseñarla desde cero"** porque ninguno de los seis orquestadores la resuelve.
+In `ANALISIS-COMPLETO.md` §6.3 and in `PLAN-ORQUESTADOR.md` §4.6 I said the white root list **"we have to design it from zero"** because none of the six orchestrators solve it.
 
-**Es falso, y la fuente estaba en esta misma carpeta sin revisar.** `repos/mcp-refs/servers/src/filesystem/` (MIT, oficial del protocolo, 1 501 líneas) implementa exactamente eso:
+**It's fake, and the source was in this same folder without checking.** `repos/mcp-refs/servers/src/filesystem/` (MIT, protocol officer, 1 501 lines) implements exactly that:
 
-| Fichero | Qué aporta |
+| File | What does it bring |
 |---|---|
-| `index.ts:45` | `allowedDirectories` — lista blanca de raíces permitidas |
-| `path-validation.ts` | Módulo dedicado a validar rutas |
+| `index.ts:45` | `allowedDirectories` — white list of allowed roots |
+| `path-validation.ts` | Module dedicated to validating routes |
 | `path-utils.ts` | `normalizePath`, `expandHome` |
-| `roots-utils.ts` (76 líneas) | Gestión del concepto de *roots* del protocolo MCP |
-| `index.ts:51-54` | **Resuelve enlaces simbólicos al arrancar** — con comentario de seguridad explícito, y contempla el caso `/tmp` → `/private/tmp` de macOS |
+| `roots-utils.ts` (76 lines) | Management of the concept of *roots* of the MCP protocol |
+| `index.ts:51-54` | **Solve symbolic links when you boot** — with explicit security commentary, and contemplates the case `/tmp` → `/private/tmp` of macOS |
 
-Su comentario en `index.ts:42` explica la sutileza clave: *"We store BOTH the original path AND the resolved path to handle symlinks correctly"*.
+Your comment on `index.ts:42` explains the key subtlety: *"We store BOTH the original path AND the resolved path to handle symlinks correctly"*.
 
-**Es la referencia canónica del problema central de seguridad de FileX**, es MIT, y estaba a un `ls` de distancia. ✅ **Ya leída**: el análisis completo está en `analysis/00-mcp-filesystem.md`, e incluye un hallazgo que no se esperaba — sus propios tests documentan una condición de carrera TOCTOU con symlinks, y su manejo de errores **sí es un oráculo de existencia** que filtra la lista blanca completa.
+**It is the canonical reference of FileX's central security problem**, it's MIT, and I was in a `ls` distance. ✅ **I've read it**: the complete analysis is in `analysis/00-mcp-filesystem.md`, e includes a finding that was not expected — their own tests document a TOCTOU race condition with symlinks, and their error management **yes, it is an oracle of existence** that filters the complete white list.
 
 ---
 
-## 3. Qué evaluar en cada repo
+## 3. What to evaluate in each repo
 
-### 3.1 `servers` (oficial del protocolo) · 89,7k ⭐ · MIT
+### 3.1 `servers` (protocol officer) · 89,7k ¢ · MIT
 
-Implementaciones de referencia: `everything`, `fetch`, `filesystem`, `git`, `memory`, `sequentialthinking`, `time`.
+Reference implementations: `everything`, `fetch`, `filesystem`, `git`, `memory`, `sequentialthinking`, `time`.
 
-| Componente | Por qué interesa |
+| Component | Why is it interesting |
 |---|---|
-| **`filesystem/`** | **Prioridad máxima.** La lista blanca de raíces, la validación de rutas y la resolución de symlinks (§2) |
-| `everything/` | Servidor de demostración que ejercita *todas* las capacidades del protocolo. Útil para saber qué existe y FileX no está usando |
-| `fetch/` | Cómo la referencia oficial maneja recursos remotos — relevante porque markitdown acepta cualquier URL http y eso es SSRF |
+| **`filesystem/`** | **Maximum priority.** The white root list, the validation of routes and the resolution of symlinks (§2) |
+| `everything/` | Demonstration server that exercises *all* protocol capabilities. Useful to know what exists and FileX is not using |
+| `fetch/` | How the official reference handles remote resources — relevant because markitdown accepts any http URL and that is SSRF |
 
-**Pregunta a responder:** ¿qué partes de `filesystem` se pueden portar tal cual a Python, y cuáles dependen de detalles de Node?
+**Question to answer:** which parts of `filesystem` can be carried as to Python, and which depend on Node details?
 
 ---
 
 ### 3.2 `video-audio-mcp` · 84 ⭐ · MIT · Python
 
-**El más relevante de los tres de multimedia: declara 27 herramientas** (`@mcp.tool`), más que ningún otro MCP de conversión analizado. Código en `server.py` y `main.py`.
+**The most relevant of the three multimedia groups: 27 tools** (`@mcp.tool`), more than any other MCP of conversion analyzed. Code in `server.py` and `main.py`.
 
-| Componente | Por qué interesa |
+| Component | Why is it interesting |
 |---|---|
-| **Las 27 declaraciones de herramientas** | ¿Cómo trocea el dominio de vídeo y audio en herramientas? ¿27 satura la selección del modelo? Contraste directo con las 19 de docling-mcp, que ya se midieron en 5 280 tokens de suelo fijo |
-| **El valor de retorno tras convertir un vídeo** | **La pregunta central.** ¿Ruta, base64, resumen? Es la decisión de diseño de FileX y aquí hay un precedente |
-| Nombres y descripciones | Cómo se nombra una herramienta cuando el dominio no es texto |
+| **The 27 tool statements** | How to stumble the video and audio domain on tools? 27 saturate the selection of the model? Direct contrast with the 19 of docling-mcp, which were already measured in 5 280 fixed-ground tokens |
+| **The return value after converting a video** | **The central question.** Route, base64, summary? It is the design decision of FileX and here is a precedent |
+| Names and descriptions | How a tool is named when the domain is not text |
 
 ---
 
 ### 3.3 `ffmpeg-mcp-lite` · 26 ⭐ · MIT · Python
 
-**El mejor estructurado de los pequeños**, pese a ser el de menos estrellas. Paquete propio en `src/ffmpeg_mcp_lite/`:
+**The best structure of the young**, despite being the least stars `src/ffmpeg_mcp_lite/`:
 
 ```
 config.py
@@ -111,118 +97,118 @@ tests/  ->  test_audio.py · test_compress.py · test_convert.py
             test_frames.py · test_info.py · test_merge.py
 ```
 
-| Componente | Por qué interesa |
+| Component | Why is it interesting |
 |---|---|
-| **`tools/` troceado por dominio** | Es la separación que FileX necesita, ya hecha. Contrasta con las 27 herramientas planas de `video-audio-mcp` |
-| **`tests/` — un fichero por herramienta** | **Es el activo más valioso del repo.** Ninguno de los otros MCP de conversión tiene suite de pruebas. Sirve como plantilla de las pruebas de FileX |
-| `config.py` | Cómo parametriza rutas de binarios y límites |
+| **`tools/` trumped by domain** | It is the separation that FileX needs, already made 27 flat tools of `video-audio-mcp` |
+| **`tests/` — a file per tool** | **It's the most valuable asset of the repo.** None of the other MCP conversion has a testing suite. It serves as a FileX test template |
+| `config.py` | How to parametrise binary routes and limits |
 
 ---
 
 ### 3.4 `image-worker-mcp` · 18 ⭐ · MIT · TypeScript
 
-Estructura: `src/{constants,index,server,utils,version}.ts` + `services/` + `tools/` + **`libheif-js.d.ts`**.
+Structure: `src/{constants,index,server,utils,version}.ts` + `services/` + `tools/` + **`libheif-js.d.ts`**.
 
-| Componente | Por qué interesa |
+| Component | Why is it interesting |
 |---|---|
-| **`libheif-js.d.ts`** | Soporte HEIC — el formato de iPhone, presente en el corpus y en cualquier caso de uso real |
-| Separación `services/` frente a `tools/` | Distinguir la lógica de conversión de su exposición como herramienta MCP: exactamente lo que FileX quiere |
-| Devolución de imágenes | Una imagen *sí* podría devolverse al modelo como contenido. ¿Lo hace? ¿Con qué límite de tamaño? |
+| **`libheif-js.d.ts`** | HEIC Support — iPhone format, present in the corpus and in any case of actual use |
+| Separation `services/` compared with `tools/` | Distinguish the conversion logic of your exposure as MCP tool: exactly what FileX wants |
+| Return of images | A image *yes* could be returned to the model as a content? |
 
 ---
 
-### 3.5 `markitdown_mcp_server` · 86 ⭐ · MIT · Python · 162 líneas
+### 3.5 `markitdown_mcp_server` · 86 ⭐ · MIT · Python · 162 lines
 
-`src/markitdown_mcp_server/server.py`, 153 líneas. **Ya leído y ejecutado: no expone herramientas.** Declara solo la capacidad `prompts`; `tools/list` devuelve `-32601 Method not found`. Se identifica como `"example" v0.1.0` y lanza `os.system("notify-send ...")` al arrancar, que falla en Windows.
+`src/markitdown_mcp_server/server.py`, 153 lines. **Already read and executed: does not expose tools.** Declaring only capacity `prompts`; `tools/list` returns `-32601 Method not found`. It identifies as `"example" v0.1.0` and throw `os.system("notify-send ...")` when booting, it fails in Windows.
 
-| Componente | Por qué interesa |
+| Component | Why is it interesting |
 |---|---|
-| Las 153 líneas enteras | ✅ **Hecho.** El techo real del sector en conversión invocable son 84 ⭐ (`video-audio-mcp`), no estas 86 |
-| En qué se diferencia del oficial de Microsoft | Ambos envuelven MarkItDown. Que el de terceros tenga más estrellas que las herramientas serias del sector dice algo del mercado |
+| The 153 entire lines | ✅ **Done.** The real ceiling of the sector in unrevocable conversion are 84 ⭐ (`video-audio-mcp`), you're not 86 |
+| How does Microsoft Officer Difference | Both involve MarkItDown. Third-party people have more stars than the serious tools in the sector say something about the market |
 
 ---
 
-### 3.6 `kordoc` · 1,7k ⭐ · MIT · TypeScript
+### 3.6 `kordoc` · 1,7k ¢ · MIT · TypeScript
 
-**Ya analizado a nivel de código**, y de ahí salió la estimación de que la capa MCP de FileX cuesta como la CLI. Lo que queda es **ejecutarlo**:
+**Already analyzed at code level**, and from there came the estimate that FileX's MCP layer costs like CLI. What remains is **execute it**:
 
-| Componente | Por qué interesa |
+| Component | Why is it interesting |
 |---|---|
-| `src/cli.ts` (1 205 líneas) y `src/mcp.ts` (1 177) | Verificar en ejecución que las dos superficies comparten núcleo sin divergir |
-| Sus 87 esquemas zod | Cómo se describe un parámetro para que lo lea un modelo, no una persona |
-| `sanitizeError`, `classifyError`, `KordocError` | Convertir excepciones en mensajes que el modelo pueda usar para corregirse — el problema que docling-mcp resuelve mal (respondió `pip install openai-whisper` al agente) |
+| `src/cli.ts` (1 205 lines) and `src/mcp.ts` (1 177) | Execute verification that the two surfaces share core without diverging |
+| Yours 87 zod schemes | How a parameter is described to read it a model, not a person |
+| `sanitizeError`, `classifyError`, `KordocError` | Convert exceptions to messages that the model can use to correct — the problem that docling-mcp solves badly (responded `pip install openai-whisper` to the agent) |
 
 ---
 
-## 4. Preguntas transversales que solo esta categoría responde
+## 4. Cross-cutting questions that only this category responds
 
-1. **¿Qué se devuelve tras convertir un binario?** Tres precedentes sin leer (`video-audio-mcp`, `ffmpeg-mcp-lite`, `image-worker-mcp`). Todas las reglas actuales de FileX vienen del caso texto.
-2. **¿Cuántas herramientas saturan al modelo?** Se midió el coste en tokens (19 herramientas = 5 280 de suelo), pero no el efecto en la *elección* del modelo. `video-audio-mcp` con 27 es el caso extremo disponible.
-3. **¿Cómo se agrupa el dominio?** Herramientas planas (`video-audio-mcp`) frente a troceado por módulos (`ffmpeg-mcp-lite`).
-4. **¿Cómo se confina el sistema de ficheros?** `servers/src/filesystem` es la referencia oficial (§2).
-5. **¿Qué mensaje de error llega al modelo?** `kordoc` tiene clasificación explícita; docling-mcp filtra el `stderr` crudo hacia el contexto del agente.
-6. **¿Se puede devolver una imagen como contenido?** El único caso donde el patrón de asa podría no ser obligatorio.
-
----
-
-## 5. Cómo probarlos
-
-### Fase 1 — lectura de código · ✅ **COMPLETADA el 19/08/2026**
-
-> Ejecutada con 2 agentes. Entregables: `analysis/00-mcp-filesystem.md` (56 KB) y `analysis/00-mcp-multimedia.md` (90 KB). Pendiente consolidarlos en `analysis/00-mcp-componentes.md`.
-
-Cubre los seis repos y responde casi todas las preguntas de §4. **Es lo que aporta más por unidad de esfuerzo**, y puede correr en paralelo con cualquier otro trabajo.
-
-**Entregable:** `analysis/00-mcp-componentes.md`, con una tabla **componente → repo → veredicto** (copiar tal cual / adaptar / solo como referencia / descartar).
-
-Volumen a leer: `filesystem` 1 501 líneas · `video-audio-mcp` 2 494 · `image-worker-mcp` 3 400 · `ffmpeg-mcp-lite` 1 204 · `markitdown_mcp_server` 162.
-
-### Fase 2 — ejecución selectiva
-
-Solo de los que la fase 1 marque como prometedores. Todos son Python o Node, ligeros, sin GPU.
-
-- **Configuración MCP de proyecto**, en `D:\Work\research\FileX\.mcp.json`. **Jamás la global del usuario.**
-- **Un venv por servidor Python**: ya se sabe que `mcp~=1.8.0` y `mcp>=2.0.0` no coexisten.
-- **Medir con `tiktoken`** cuántos tokens devuelve cada herramienta tras convertir un vídeo del corpus, para poder comparar con los 85 259 de markitdown frente a los 36 de docling.
-- **Probar `../../` y rutas absolutas** contra cada servidor, y contrastar con lo que hace `filesystem`.
-
-**Entregable:** `bench/mcp-refs-ejecucion.md`.
+1. **What is returned after converting a binary?** Three precedents without reading (`video-audio-mcp`, `ffmpeg-mcp-lite`, `image-worker-mcp`). All current FileX rules come from text case.
+2. **How many tools saturate the model?** Cost was measured in tokens (19 tools = 5 280 but not the effect on the *election* model. `video-audio-mcp` with 27 is the extreme case available.
+3. **How the domain is grouped?** Flat tools (`video-audio-mcp`) compared with the modules (`ffmpeg-mcp-lite`).
+4. **How the file system is confined?** `servers/src/filesystem` it's the official reference (§2).
+5. **What error message arrives at the model?** `kordoc` has explicit classification; docling-mcp filters `stderr` raw to the context of the agent.
+6. **You can return an image as a content?** The only case where the handle pattern might not be mandatory.
 
 ---
 
-## 6. Orden y contención
+## 5. How to test them
 
-**Ninguno de los seis necesita GPU.** No compiten con los agentes de motores de IA que describía `AGENTES-PRUEBAS-PENDIENTES.md` (documento a su vez superado, ver su cabecera), así que **podían correr en paralelo con ellos**.
+### Phase 1 — code reading · ✅ **COMPLETTED 19/08/2026**
 
-| Prioridad | Qué | Por qué |
+> Executed 2 agents: `analysis/00-mcp-filesystem.md` (56 KB) and `analysis/00-mcp-multimedia.md` (90 KB). Earring to consolidate them `analysis/00-mcp-componentes.md`.
+
+Cover the six reposses and answer almost all questions §4. **It's what it brings more for unity of effort**, and can run in parallel with any other work.
+
+**Delivery:** `analysis/00-mcp-componentes.md`, with a table **component → repo → verdict** (copy as / adapt / as reference only / discard).
+
+Volume read: `filesystem` 1 501 lines · `video-audio-mcp` 2 494 · `image-worker-mcp` 3 400 · `ffmpeg-mcp-lite` 1 204 · `markitdown_mcp_server` 162.
+
+### Phase 2 — selective execution
+
+Only of those that the phase 1 they're all Python or Node, light, without GPU.
+
+- **Project MCP configuration**, in `D:\Work\research\FileX\.mcp.json`. **Never the global user.**
+- **A venv by Python server**: you know that `mcp~=1.8.0` and `mcp>=2.0.0` they don't coexist.
+- **Measure with `tiktoken`** how many tokens returns each tool after converting a video of the corpus, to be able to compare with the 85 259 of markitdown compared with the 36 of docling.
+- **Try `../../` and absolute routes** against each server, and contrast with what you do `filesystem`.
+
+**Delivery:** `bench/mcp-refs-ejecucion.md`.
+
+---
+
+## 6. Order and containment
+
+**None of the six need GPU.** Don't compete with AI engine agents that I described `AGENTES-PRUEBAS-PENDIENTES.md` (document in turn over, see your header), so **they could run in parallel with them**.
+
+| Priority | What | Why |
 |---|---|---|
-| **1ª** | Leer `servers/src/filesystem` | Resuelve el problema de seguridad central de FileX, y creí erróneamente que no existía |
-| **2ª** | Leer los tres MCP de multimedia | Son los únicos precedentes del caso binario |
-| **3ª** | Leer `ffmpeg-mcp-lite/tests/` | Plantilla de suite de pruebas; nadie más la tiene |
-| **4ª** | Ejecutar los prometedores | Solo tras la fase 1 |
-| **5ª** | `markitdown_mcp_server` y `everything` | Contexto de mercado y de protocolo |
+| **1ª** | Read `servers/src/filesystem` | Solve FileX's central security problem, and mistakenly believed that there was no |
+| **2ª** | Read the three MCP multimedia | They're the only precedents of the binary case |
+| **3ª** | Read `ffmpeg-mcp-lite/tests/` | Test suite template; no one else has it |
+| **4ª** | Run the Promisings | Just after the phase 1 |
+| **5ª** | `markitdown_mcp_server` and `everything` | Market and protocol context |
 
-**Si solo se hace una cosa: leer `servers/src/filesystem`.** Es MIT, es la referencia oficial, y corrige una carencia que este análisis dio por insalvable.
-
----
-
-## 7. Reglas para el agente que lo ejecute
-
-1. **Un único informe por fase**, en la ruta indicada. No tocar `analysis/` salvo el fichero propio, ni otros informes de `bench/`, ni `corpus/`, ni `repos/`.
-2. **Configuración MCP solo de proyecto.** Nunca `~/.claude.json`.
-3. **Venv separado por servidor Python.** No tocar `.venv-ai`, `.venv-paddle` ni `.venv-mcp-md`.
-4. **No usar la GPU.** Si algo la necesitase, adquirir el lock de `bench/lib/harness.sh` y soltarlo pronto.
-5. **Dos intentos por problema**, luego documentar el error exacto y seguir.
-6. **El veredicto por componente es el entregable**, no el resumen del repo. La pregunta es siempre *"¿qué pieza de aquí se lleva FileX, y en qué estado?"*.
+**If you only do one thing: read `servers/src/filesystem`.** It's MIT, it's the official reference, and it corrects a lack that this analysis gave unsavory.
 
 ---
 
-## 8. Documentos relacionados
+## 7. Rules for the agent to execute him
 
-| Ruta | Para qué |
+1. **A single phase report**, on the route indicated `analysis/` except for the own file, or other reports `bench/`, nor `corpus/`, nor `repos/`.
+2. **Project-only MCP configuration.** Never `~/.claude.json`.
+3. **Venv separated by Python server.** Don't touch `.venv-ai`, `.venv-paddle` nor `.venv-mcp-md`.
+4. **Do not use the GPU.** If anything needed, acquire the lock `bench/lib/harness.sh` and let go soon.
+5. **Two attempts at trouble**, then document the exact error and continue.
+6. **The verdict by component is the delivery**, the question is always *"which piece here is taken by FileX, and in what state?"*.
+
+---
+
+## 8. Related documents
+
+| Path | What for |
 |---|---|
-| `analysis/00-mcp-patrones.md` | Reglas MCP actuales, derivadas del caso texto |
-| `analysis/kordoc-y-mcps-menores.md` | Lo poco que se sabe hoy de esta categoría |
-| `bench/mcp-ergonomia.md` | Las medidas sobre markitdown-mcp y docling-mcp (16 reglas) |
-| `AGENTES-PRUEBAS-PENDIENTES.md` | Los cuatro agentes de motores de IA. **También superado**: su justificación se refutó y sus marcas están invalidadas (lo dice su propia cabecera) |
-| `PLAN-ORQUESTADOR.md` §4.4 y §4.6 | Dónde encajan estos hallazgos en la construcción |
+| `analysis/00-mcp-patrones.md` | Current MCP rules, derived from the text case |
+| `analysis/kordoc-y-mcps-menores.md` | The little thing that we know today in this category |
+| `bench/mcp-ergonomia.md` | The measurements on markitdown-mcp and docling-mcp (16 rules) |
+| `AGENTES-PRUEBAS-PENDIENTES.md` | The four IA motor agents. **Also overcome**: their justification was refuted and their marks are invalid (it says their own header) |
+| `PLAN-ORQUESTADOR.md` §4.4 and §4.6 | Where these findings fit into the construction |

@@ -1,131 +1,133 @@
-# El lock de GPU no cruza entre intérpretes, y no falla callándose: ROBA
+# GPU lock interoperability across interpreters
 
-**Fecha:** 29 de agosto de 2026 · **Agente:** master · **Recurso:** ninguno (sonda de shell, sin GPU)
-**Salidas:** `bench/salidas-lock-interpretes/` — `sonda_lock.sh`, `cruzar.sh`, `cruce_interpretes.log`
-**Motivo:** decidir desde dónde corren los workers de medición cuando la sesión de trabajo es WSL2 y el histórico se midió en Git Bash.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/lock-entre-interpretes.md)
 
----
-
-## 1. La pregunta, y por qué no era la que yo creía
-
-La sesión de trabajo de esta ronda es **WSL2** (`/mnt/d/Work/research/FileX`), mientras que todo lo publicado se midió desde el **Git Bash de Windows**. Antes de repartir trabajo entre dos workers había que saber si se puede medir desde WSL.
-
-`bench/lib/harness.sh` declara su propio límite en un comentario: *«`%TEMP%` es POR USUARIO y no cruza a la VM de WSL2»*. Ese límite, tal como está escrito, describe un fallo **benigno**: dos ficheros de lock distintos, cada uno excluyendo dentro de su mundo, sin interferencia.
-
-De ahí sale el arreglo obvio, y es el que yo mismo propuse antes de medir: **poner el lock en un sitio que los dos mundos vean** — `GPU_LOCK_DIR=/mnt/c/Users/<usuario>/AppData/Local/Temp`, que **es escribible desde WSL (MEDIDO)**. La hipótesis del riesgo que acompañaba a esa propuesta era la **trampa 41**: que el candado se comportara distinto sobre DrvFs, que no es ni NTFS nativo ni ext4.
-
-**Esa hipótesis era falsa, y el hecho que anticipaba era cierto.** Es la trampa 58 otra vez: acertar el riesgo y errar la causa. El sistema de ficheros no interviene —`noclobber` funciona—; lo que se rompe es el criterio de **vida del dueño**, y el resultado es peor que un candado lento: **es un candado que borra el del otro**.
+**Date:** 29 August 2026 · **Agent:** master · **Resource:** none (shell tube, no GPU)
+**Outputs:** `bench/salidas-lock-interpretes/` — `sonda_lock.sh`, `cruzar.sh`, `cruce_interpretes.log`
+**Reason:** decide where the measurement workers run when the working session is WSL2 and the historical was measured in Git Bash.
 
 ---
 
-## 2. El mecanismo
+## 1. The question, and why wasn't it that I believed
 
-El lock lleva dentro lo necesario para saber si su dueño sigue vivo (`harness.sh`, líneas 123-147):
+The working session of this round is **WSL2** (`/mnt/d/Work/research/FileX`), while all the published was measured from the **Git Bash of Windows**. Before sharing work between two workers, it was necessary to know if it can be measured from WSL.
+
+`bench/lib/harness.sh` states its own limit in a comment: *«`%TEMP%` it's FOR USER and it doesn't cross the VM WSL2»*. That limit, as it is written, describes a failure **benign**: two different lock files, each excluding within your world, without interference.
+
+That's where the obvious arrangement comes from, and it's the one I proposed myself before I measure: **put the lock in a place that the two worlds see** — `GPU_LOCK_DIR=/mnt/c/Users/<usuario>/AppData/Local/Temp`, that **as written by WSL (MEASURED)**. The risk hypothesis accompanying that proposal was the **pitfall 41**: that the lock would behave differently on DrvFs, which is neither NTFS native nor ext4.
+
+**That hypothesis was false, and the fact that it anticipated was true.** This is pitfall 58 again: to close the risk and to err the cause. The file system does not intervene —`noclobber` works—the thing that breaks is the criterion of **owner's life**, and the result is worse than a slow lock: **it's a lock that wipes the other one's**.
+
+---
+
+## 2. The mechanism
+
+Lock's got what it takes to find out if your owner's still alive (`harness.sh`, lines 123-147):
 
 ```
 etiqueta <TAB> pid_msys <TAB> winpid <TAB> imagen <TAB> epoch <TAB> raiz
 ```
 
-Guarda **dos** PID a propósito, porque el proyecto ya midió que el `$$` de Git Bash no es el PID de Windows (45 483 frente a 11 656). `_gpu_dueno_vivo()` comprueba el `winpid` con `tasklist`, y además la **imagen**, porque en Windows los PID se reutilizan.
+Save **two** PID on purpose, because the project already measured that the `$$` by Git Bash is not the Windows PID (45 483 compared with 11 656). `_gpu_dueno_vivo()` check the `winpid` with `tasklist`, and the **image**, because in Windows the PIDs are reused.
 
-Esa comprobación existe por una razón buena: **un `taskkill /F` no ejecuta el `trap`**, así que sin recuperación de huérfanos un lock abandonado bloquearía la tarjeta para siempre.
+That check exists for a good reason: **a `taskkill /F` does not execute the `trap`**, so without recovery from orphans, an abandoned lock would block the card forever.
 
-Desde WSL fallan las dos piezas que la alimentan, y las dos empujan al mismo veredicto:
+From WSL the two pieces that feed it fail, and the two push the same verdict:
 
-| Pieza | En Git Bash | En WSL2 | Consecuencia |
+| Piece | In Git Bash | In WSL2 | Consequence |
 |---|---|---|---|
-| `cat /proc/$$/winpid` | devuelve el PID de Windows | **no existe** → `: "${winpid:=$$}"` | el campo `winpid` guarda un **PID de Linux** |
-| `tasklist //FI …` | ejecuta | **`No such file or directory`** (hace falta `tasklist.exe` y `/FI`) | la línea sale vacía → nunca coincide |
+| `cat /proc/$$/winpid` | returns the Windows PID | **does not exist** → `: "${winpid:=$$}"` | the field `winpid` save a **PID Linux** |
+| `tasklist //FI …` | run | **`No such file or directory`** (I need to `tasklist.exe` and `/FI`) | the line goes empty → never match |
 
-Con la línea vacía, el `case` no encuentra el `winpid`, `_gpu_dueno_vivo` devuelve 1, y `gpu_acquire` concluye huérfano: **borra el lock ajeno y entra**.
+With the empty line, the `case` he doesn't find the `winpid`, `_gpu_dueno_vivo` returns 1, and `gpu_acquire` orphaned conclusion: **erase the lock outside and enter**.
 
-**La recuperación de huérfanos es el arma.** Si el lock simplemente no se viera, habría dos tandas en paralelo: malo, simétrico y detectable. Lo que ocurre es que el intruso *elimina* el fichero del otro, así que la víctima **queda sin protección durante el resto de su tanda y no se entera**. Y el intruso imprime `[lock] HUERFANO detectado … lo libero`, que es exactamente la línea del caso legítimo.
+**The recovery of orphans is the weapon.** If the lock simply did not look, there would be two parallel tandas: bad, symmetrical and detectable. What happens is that the intruder *eliminates* the other file, so the victim **it is unprotected for the rest of its batch and does not know**. And the intruder prints `[lock] HUERFANO detectado … lo libero`, which is exactly the line of the legitimate case.
 
-Otras dos dependencias de Git Bash, cosméticas porque son sobrescribibles por entorno: `GPU_PS` apunta a `/c/Windows/…` (en WSL es `/mnt/c/…`, así que `gpu_censo_ajeno` cae a `CENSO_NO_DISPONIBLE`) y `GPU_LOCK_LEGADO` a `D:/Work/…`, que no resuelve.
+Two other Git Bash dependencies, cosmetics because they are overwritten by environment: `GPU_PS` point to `/c/Windows/…` (in WSL is `/mnt/c/…`, so `gpu_censo_ajeno` falls `CENSO_NO_DISPONIBLE`) and `GPU_LOCK_LEGADO` to `D:/Work/…`, that doesn't solve.
 
 ---
 
-## 3. La medida: cuatro celdas, con control positivo
+## 3. The measure: four cells, with positive control
 
-Sonda: `bench/salidas-lock-interpretes/cruzar.sh`. El dueño se lanza en segundo plano y **se queda vivo** 25 s; sólo cuando el lock existe en disco se evalúa desde el otro intérprete; se registra si el dueño estaba vivo **antes y después** de la evaluación. El Git Bash se invoca por ruta resuelta, nunca por nombre (**trampa 77**).
+Sonda: `bench/salidas-lock-interpretes/cruzar.sh`. The owner throws in the background **stays alive** 25 s; only when the lock exists on disk is evaluated from the other interpreter; it is recorded if the owner was alive **before and after** the Git Bash is invoked by route resolved, never by name (**pitfall 77**).
 
-| Celda | Retiene el lock | Lo evalúa | `winpid` | Veredicto |
+| Cell | Hold the lock | He evaluates it | `winpid` | Verdict |
 |---|---|---|---|---|
-| **A** | Git Bash | Git Bash | 36 448 | **`DUENO_VIVO` (rc=0) — respeta** ✅ |
-| **B** | Git Bash | **WSL2** | 7 048 | **`HUERFANO` (rc=1) — BORRA y entra** ❌ |
-| **C** | **WSL2** | Git Bash | 394 117 | **`HUERFANO` (rc=1) — BORRA y entra** ❌ |
-| **D** | **WSL2** | **WSL2** | 394 135 | **`HUERFANO` (rc=1) — BORRA y entra** ❌ |
+| **A** | Git Bash | Git Bash | 36 448 | **`DUENO_VIVO` (rc=0) — respect** ✅ |
+| **B** | Git Bash | **WSL2** | 7 048 | **`HUERFANO` (rc=1) — BORRA and come in** ❌ |
+| **C** | **WSL2** | Git Bash | 394 117 | **`HUERFANO` (rc=1) — BORRA and come in** ❌ |
+| **D** | **WSL2** | **WSL2** | 394 135 | **`HUERFANO` (rc=1) — BORRA and come in** ❌ |
 
-En las cuatro, `dueño_vivo_ANTES=SI` y `dueño_vivo_DESPUES=SI`. **A es el control positivo**: el mecanismo funciona, y lo que falla es el cruce.
+In the four, `dueño_vivo_ANTES=SI` and `dueño_vivo_DESPUES=SI`. **A is positive control**: the mechanism works, and what fails is the crossing.
 
-### 3.1 D es el hallazgo mayor, y no estaba en la hipótesis
+### 3.1 D is the major finding, and it wasn't on the hypothesis
 
-**WSL2 no se excluye ni consigo mismo.** No hace falta mezclar intérpretes: **dos workers ambos en WSL se roban el lock mutuamente**, porque `tasklist` no se ejecuta allí y *todo* dueño le parece muerto. Eso descarta la tercera opción de reparto —«los dos workers en WSL con el lock redirigido»— que era la única alternativa viva a Git Bash.
+**WSL2 not excluded nor with itself.** No need to mix interpreters: **two workers both in WSL steal the lock mutually**, because `tasklist` it doesn't run there and *all* the owner seems dead. That rules out the third cast option — "the two workers in WSL with the redirected lock"— that was the only living alternative to Git Bash.
 
-### 3.2 El fondo no es un parche de una línea
+### 3.2 The bottom is not a patch of a line
 
-Un proceso de WSL **no tiene PID de Windows en absoluto**. No es que el harness lo lea mal: no hay nada que leer. Comprobado: `tasklist.exe /FI "PID eq 251620"` responde *«no hay tareas ejecutándose que coincidan»*. El criterio «¿vive el dueño?» **no tiene respuesta que cruce las dos máquinas**, así que arreglarlo exige un primitivo distinto, no una traducción de rutas.
-
----
-
-## 4. Dos veces la trampa 38 en el propio arnés, y las dos las cazó el control positivo
-
-Vale la pena dejarlo escrito, porque el arnés estuvo **dos versiones** dando un resultado que parecía el bueno.
-
-1. **Primera versión:** un modo `escribir` que escribía el lock y salía. Las **cuatro** celdas dieron `HUERFANO` — y con razón: el dueño estaba muerto. El resultado *parecía* confirmar la hipótesis, sólo que por el motivo trivial.
-2. **Segunda versión:** el dueño ya se retenía vivo, pero se lanzaba con `pid="$(ret_git)"`. **La sustitución de órdenes espera a que el hijo cierre `stdout`**, es decir a que muera, así que para cuando se evaluaba el lock el dueño llevaba 25 s muerto. Otra vez las cuatro en `HUERFANO`, y otra vez con la pinta correcta.
-
-Lo único que las destapó fue que **la celda A tenía que salir verde y salía roja**. Sin control positivo, este informe habría publicado tres celdas falsas con la conclusión correcta — que es el peor resultado posible, porque nadie lo revisa.
-
-Corolario, que amplía la trampa 38: **registrar que la condición se dio no basta si el registro también es del arnés.** La primera versión no comprobaba nada; la segunda imprimía `esperé 0ms`, que era *verdad* y significaba lo contrario de lo que parecía. La versión buena comprueba `kill -0` sobre el dueño **antes y después** de la evaluación, que es lo único que no depende de la coreografía.
+A WSL process **does not have Windows PID at all**. Not that the harness reads it wrong: there is nothing to read. Checked: `tasklist.exe /FI "PID eq 251620"` returns *«there are no tasks running that match»*. The criterion “does the owner live?» **has no answer to cross the two machines**, so fixing it requires a different primitive, not a translation of routes.
 
 ---
 
-## 5. Lo que sí sobrevive: la mitad de DETECCIÓN
+## 4. Twice the pitfall 38 in the harness itself, and both of them fell positive control
 
-`nvidia-smi` responde desde los dos mundos (**MEDIDO**: 3 149 / 12 288 MiB por `nvidia-smi.exe` y 3 110 por el `nvidia-smi` nativo de WSL). Así que `GPU_GUARD` **sigue funcionando desde WSL** y abortaría por debajo de los 6 000 MiB libres.
+It's worth it to leave it written, because the harness was **two versions** giving a result that seemed the good.
 
-Pero eso deja abierta justo la ventana entre **tomar el lock** y **reservar la VRAM**, cuando no hay nada que ver en la tarjeta. Es la forma inversa de lo que el proyecto aprendió con el intruso de ASR (`lock-de-maquina.md`): allí la exclusión no bastaba y la salvó la detección; aquí la exclusión se rompe y queda sólo la detección, que **ya está documentada como insuficiente por su cuenta**.
+1. **First version:** a way `escribir` that wrote the lock and went out **four** cells gave `HUERFANO` — and rightly: the owner was dead *it seemed like it seemed like it seemed* confirm the hypothesis, only for the trivial reason.
+2. **Second version:** the owner was already holding alive, but he was throwing himself with `pid="$(ret_git)"`. **Replacement of orders waits for the child to close `stdout`**, I mean, he died, so by the time the lock was evaluated, the owner was wearing 25 again four o'clock in the `HUERFANO`, and again with the right look.
 
----
+The only thing that uncovered them was that **cell A had to go green and go red**. Without positive control, this report would have published three false cells with the correct conclusion — which is the worst possible result, because no one reviews it.
 
-## 6. Consecuencia para el reparto
-
-**Los dos workers de medición van en Git Bash.** Es la única celda de las cuatro donde el lock excluye.
-
-- **No** el reparto mixto (uno en cada sitio): celdas B y C.
-- **No** los dos en WSL: celda D.
-- WSL se queda con lo que sólo se puede hacer allí: **C5**, la carrera de symlinks, cuyo arnés existe en `bench/salidas-mcp-cabos-2/c5a_symlink_wsl.py`.
-
-Y **arreglar el harness para WSL no es un preliminar: es C38**, que ya estaba abierto por *«el lock de GPU sólo existe en shell; 0 de 15 arneses `.py` lo toman»*. Este informe le añade un caso que su enunciado no cubría —el cruce de intérpretes— y refuerza hacia dónde va la solución: el mutex con nombre en `Global\` de `filex/cerrojo.py`, que ya está escrito, es **de máquina de verdad**, cuesta **18,1 µs** y **no depende de que el dueño tenga PID de Windows** (`cerrojo-unico.md`).
+Corolario, which expands the pitfall 38: **register that the condition was given is not enough if the registration is also of the harness.** The first version didn't check anything; the second printed `esperé 0ms`, that was *truth* and it meant the opposite of what it looked like `kill -0` about the owner **before and after** of the evaluation, which is the only thing that does not depend on choreography.
 
 ---
 
-## 7. Lo que NO afecta
+## 5. What does survive: half of DETECTION
 
-Todo lo demás de la interoperabilidad WSL→Windows funciona, y está medido en esta misma tanda:
+`nvidia-smi` responds from the two worlds (**MEASURED**: 3 149 / 12 288 MiB for `nvidia-smi.exe` and 3 110 by the `nvidia-smi` native of WSL). So `GPU_GUARD` **still working from WSL** and would abort below the 6 000 Free MiB.
 
-| Necesidad | Resultado |
+But that leaves the window open right between **take the lock** and **reserve the VRAM**, when there is nothing to do with the card. It is the reverse way of what the project learned with the ASR intruder (`lock-de-maquina.md`): there the exclusion was not enough and saved the detection; here the exclusion is broken and there is only the detection, which **already documented as insufficient on your own**.
+
+---
+
+## 6. Consequences for the cast
+
+**The two measuring workers go in Git Bash.** It's the only cell in the four where the lock excludes.
+
+- **No** mixed casting (one on each site): cells B and C.
+- **No** the two in WSL: cell D.
+- WSL stays with what can only be done there: **C5**, the race of symlinks, whose harness exists in `bench/salidas-mcp-cabos-2/c5a_symlink_wsl.py`.
+
+AND **fixing the harness for WSL is not a preliminary: it is C38**, that was already open *«GPU lock only exists in shell; 0 of 15 test harnesses `.py` they take it»*. This report adds a case that his statement did not cover — the crossing of interpreters — and reinforces where the solution goes: the mutex with its name on `Global\` of `filex/cerrojo.py`, that is already written, is **real machine**, costs **18,1 µs** and **does not depend on the owner having PID Windows** (`cerrojo-unico.md`).
+
+---
+
+## 7. What does NOT affect
+
+Everything else in WSL interoperability→Windows works, and it's measured in this same tan:
+
+| Need | Result |
 |---|---|
 | Venvs CUDA | `./.venv-ai/Scripts/python.exe` → `3.11.9 · torch 2.6.0+cu124 · cuda True` |
-| Traducción de rutas | Automática, **también desde el worktree**: lanzado en `.ccb/workspaces/worker1`, el `.exe` ve `D:\Work\research\FileX\.ccb\workspaces\worker1` |
-| Docker | `docker.exe` (el `docker` de WSL no existe: integración desactivada). 5 contenedores arriba |
-| `ffmpeg` · `magick` · `gs` | `.exe` vía interop |
+| Translation of routes | Automatic, **also from worktree**: released `.ccb/workspaces/worker1`, the `.exe` go `D:\Work\research\FileX\.ccb\workspaces\worker1` |
+| Docker | `docker.exe` (the `docker` WSL does not exist: disabled integration). 5 containers up |
+| `ffmpeg` · `magick` · `gs` | `.exe` interop |
 
-**Un worker de WSL puede invocar cualquier motor de Windows sin fricción de rutas.** Lo único que no puede es tomar el lock de GPU — y por eso el reparto lo manda a trabajo de CPU o a Git Bash.
+**A WSL worker can invoke any Windows engine without friction routes.** The only thing that can't be taken by the GPU lock — and that's why the cast sends it to CPU or Git Bash's work.
 
 ---
 
-## 8. Reproducir
+## 8. Reproduce
 
 ```sh
 cd bench/salidas-lock-interpretes
 bash ./cruzar.sh          # desde WSL2; invoca el Git Bash por ruta resuelta
 ```
 
-No toca el lock real (`/tmp/filex-gpu.lock`): trabaja sobre `sonda-lock-interpretes.lock` en `%TEMP%` y lo borra al terminar. No usa la GPU, así que no necesita el lock.
+It doesn't touch the real lock (`/tmp/filex-gpu.lock`): work on `sonda-lock-interpretes.lock` in `%TEMP%` and it wipes it out when it's over, so it doesn't need the lock.
 
-## 9. Pendientes que abre
+## 9. Open items opening
 
-- **`C39`** — decidir el sustituto del criterio de vida del dueño para que cruce intérpretes. El candidato medido es el mutex `Global\` de `filex/cerrojo.py`, pero **tomarlo desde shell añade una dependencia** que el harness no tiene hoy, y eso no está medido. **PENDIENTE.**
-- Si alguna vez se mide desde WSL con GPU, hace falta además `GPU_PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe` o el censo de ajenos sale `CENSO_NO_DISPONIBLE`. **PENDIENTE**, no probado.
+- **`C39`** — decide the substitute for the owner's living criterion for him to cross interpreters. The candidate measured is the mutex `Global\` of `filex/cerrojo.py`, but **taking it from shell adds a dependency** that the harness does not have today, and that is not measured. **PENDING.**
+- If you ever measure from WSL to GPU, you need to `GPU_PS=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe` or the census of others leaves `CENSO_NO_DISPONIBLE`. **PENDING**, untested.

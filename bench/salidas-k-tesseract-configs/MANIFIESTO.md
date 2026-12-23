@@ -1,41 +1,30 @@
 # MANIFIESTO — `bench/salidas-k-tesseract-configs/`
 
-Los **58 rásteres PNG** de `img/` (≈32 MB) **no se versionan**: son regenerables.
-Dos son de un control de colorspace (`ctrl_*`), el resto de la rejilla 2×2.
+The **58 PNG Rasters** of `img/` (≈32 MB) **don't change**: regenerable.
+Two are of a colorspace control (`ctrl_*`), the rest of the grid 2×2.
 
-- `vphys####__<doc>.png` (28): corpus VIEJO (`escaneado_d3`, `escaneado_d4`,
-  `escaneado_d4c`, `patologico_escaneado`), pHYs **DECLARADO**
-  (`-units PixelsPerInch -density N -colorspace Gray`) — la celda que faltaba
-  del 2×2. Misma receta Gray que ya usaba `preparar_km.py` (sin pHYs), con
-  **solo** `-units PixelsPerInch` añadido, para aislar el efecto de pHYs sin
-  cambiar el colorspace.
+- `vphys####__<doc>.png` (28): VIEJO (`escaneado_d3`, `escaneado_d4`,
+  `escaneado_d4c`, `patologico_escaneado`), pHYs **DECLARADO** (`-units PixelsPerInch -density N -colorspace Gray`) — the missing cell 2×2. Misma recipe Gray that I already used `preparar_km.py` (without pHYs), with
+  **only** `-units PixelsPerInch` added, to isolate the effect of pHYs without changing the colorspace.
 - `d5nophys####__<doc>.png` (28): corpus D5 (`escaneado_d5`, `escaneado_d5a`,
-  `escaneado_d5b`, `escaneado_d5c`), pHYs **SIN declarar**
-  (`-colorspace sRGB`, sin `-units`) — la otra celda que faltaba. Misma receta
-  sRGB que ya usaba `b23_k_d5.py:raster_declarado`, con **solo** el
-  `-units PixelsPerInch` quitado.
-- `ctrl_gray_units__escaneado_d5a.png`, `ctrl_srgb_nounits__escaneado_d4c.png`
-  (2): control de colorspace — confirman que Gray vs sRGB no mueve el CER de
-  Tesseract (ver informe §2.2).
+  `escaneado_d5b`, `escaneado_d5c`), pHYs **Not to declare** (`-colorspace sRGB`, without `-units`) — the other missing cell. Misma recipe sRGB that already used `b23_k_d5.py:raster_declarado`, with **only** the
+  `-units PixelsPerInch` removed.
+- `ctrl_gray_units__escaneado_d5a.png`, `ctrl_srgb_nounits__escaneado_d4c.png` (2): colorspace control — confirm that Gray vs sRGB does not move the Tesseract CER (see report §2.2).
 
-**Orden que los reproduce** (desde el worktree, con el intérprete de
-`.venv-mcp-filex`, que basta: no hay imports de GPU):
+**Order reproducing them** (from worktree, with the interpreter
+`.venv-mcp-filex`, that is enough: there are no imports of GPU):
 
 ```
 python bench/salidas-k-tesseract-configs/b25_phys_corpus.py viejo-phys --reps 3
 python bench/salidas-k-tesseract-configs/b25_phys_corpus.py d5-nophys --reps 3
 ```
 
-**Los `.txt` de `texto/`** (112 ficheros, texto plano, unos KB cada uno) **sí**
-se versionan: son baratos y son la trazabilidad de cada celda.
+**The `.txt` of `texto/`** (112 files, plain text, KBs each) **yes** are versioned: they are cheap and are the traceability of each cell.
 
-**`ocr_eval_d4.py` y `d4_texto.py` son copias byte a byte** de
-`bench/salidas-k-motor/` (verificado con `sha256` antes de usarlos) — el mismo
-evaluador que produjo las cifras de `d4`/`d4c`/`d3`/`patológico` ya publicadas,
-para que la celda «viejo, con pHYs» sea comparable con la celda ya medida
-«viejo, sin pHYs» sin reimplementar la métrica.
+**`ocr_eval_d4.py` and `d4_texto.py` are copies byte a byte** of
+`bench/salidas-k-motor/` (verified with `sha256` before using them) — the same evaluator who produced the figures `d4`/`d4c`/`d3`/`patológico` already published, so that the cell "old, with pHYs" is comparable to the cell already measured "old, without pHYs", without reimplementing the metric.
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `ctrl_gray_units__escaneado_d5a.png` | 124752 | `b1e3c175f9d5cb76c5267cfd28b496731971adbc85c3f3110dd201b11947a6ab` |
 | `ctrl_srgb_nounits__escaneado_d4c.png` | 1141642 | `b6d69dddaa49d3309c70459c1e77506d9470db9d7f0fe7aaf646f4f73265a0b5` |

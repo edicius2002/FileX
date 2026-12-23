@@ -1,56 +1,52 @@
-# MANIFIESTO — `bench/salidas-k-borde-rejilla/` (worker12, 3 de septiembre de 2026)
+# MANIFIESTO — `bench/salidas-k-borde-rejilla/` (worker12, 3 September 2026)
 
-Informe: **`bench/k-borde-rejilla.md`**. Cierra el residuo de `B23`: la rejilla de `k`
-por encima de ×1,60 para las tres configuraciones cuyo óptimo publicado tocaba ese borde.
+Report: **`bench/k-borde-rejilla.md`**. Close the residue of `B23`: the grid `k` above ×1,60 for the three configurations whose best published played that edge.
 
-**GPU usada, lock tomado y soltado por configuración.** EasyOCR y Docling+R6 son GPU;
-Tesseract es CPU y no toma el lock.
+**GPU used, lock taken and released by configuration.** EasyOCR and Docling+R6 they're GPUs;
+Tesseract is CPU and does not take the lock.
 
 ---
 
-## 1. Lo que se ha borrado y por qué
+## 1. What's been erased and why
 
-**128 rásteres PNG, 17 638 864 bytes (17.6 MB), borrados al terminar** según `CLAUDE.md` §6:
-son salidas binarias regenerables y no se versionan. Son los 16 factores × 4 documentos
-en las **dos** recetas de ráster (gris sin `pHYs` para EasyOCR, prefijo `kf`; sRGB con
-`-units PixelsPerInch` para Tesseract, prefijo `kd`). Docling no usa ninguno: rasteriza
-él mismo por `RapidOcrOptions.scale`.
+**128 PNG Rasters, 17 638 864 bytes (17.6 MB), deleted after finished** according to `CLAUDE.md` §6:
+are regenerable binary outputs and are not versioned 16 factors × 4 documents **two** raster recipes (gris without `pHYs` for EasyOCR, prefix `kf`; sRGB with
+`-units PixelsPerInch` for Tesseract, prefix `kd`). Docling doesn't use any: he rasters himself for `RapidOcrOptions.scale`.
 
-**Lo que SÍ se conserva es texto:** los cinco scripts, los `.json` de las 192 celdas,
-las 192 lecturas literales de OCR y todos los logs.
+**What YES is preserved is text:** the five scripts, the `.json` of the 192 cells, cells 192 verbatim readings of OCR and all logs.
 
-## 2. La orden exacta que lo reproduce todo
+## 2. The exact order that reproduces everything
 
 ```bash
-# 1. las 192 celdas (regenera de paso los 128 PNG en img/)
+# 1. the 192 cells (regenerates the 128 PNG en img/)
 bash bench/salidas-k-borde-rejilla/conductor_b26.sh
 
-# 2. el k por minimo arrepentimiento y el coste del borde
+# 2. the k for minim repentance and the cost of the edge
 D:/Work/research/FileX/.venv-mcp-filex/Scripts/python.exe \n    bench/salidas-k-borde-rejilla/analisis_b26.py
 
-# 3. la recta de VRAM de cada motor (un proceso FRESCO por punto)
+# 3. the VRAM straight of each motor (a FRESCO process per point)
 for f in 1.60 2.50 4.00 6.00; do for c in docling-r6 easyocr; do \n  D:/Work/research/FileX/.venv-ai/Scripts/python.exe \n    bench/salidas-k-borde-rejilla/sonda_vram_b26.py $c escaneado_d5a $f; done; done
 
-# 4. el recorte, sondeado en ejecucion
+# 4. the cut, probe in execution
 for f in 1.60 4.00; do for c in easyocr docling-r6; do \n  D:/Work/research/FileX/.venv-ai/Scripts/python.exe \n    bench/salidas-k-borde-rejilla/sonda_recorte_b26.py $c escaneado_d5a $f; done; done
 ```
 
-Un PNG suelto se reproduce con la receta que usa `b26_borde.py:raster()`, donde
+A loose PNG is reproduced with the recipe you use `b26_borde.py:raster()`, where
 `N = round(ppp_nativos × factor)`:
 
 ```bash
-# prefijo kf (gris, pHYs NO declarado) -- el que consume EasyOCR
+# prefix kf (gris, pHYs NOT declared) -- the one that consumes EasyOCR
 magick -density N corpus/pdf/<doc>.pdf[0] -colorspace Gray \n       -alpha remove -background white -flatten kf<factor*1000>__<doc>.png
 
-# prefijo kd (sRGB, pHYs DECLARADO) -- el que consume Tesseract
+# prefix kd (sRGB, pHYS DECLARATE) -- the one that consumes Tesseract
 magick -density N corpus/pdf/<doc>.pdf[0] -units PixelsPerInch -density N \n       -colorspace sRGB -alpha remove -background white -flatten kd<factor*1000>__<doc>.png
 ```
 
-ppp nativos: `escaneado_d5a` 90 · `escaneado_d5c` 80 · `escaneado_d5` 72 · `escaneado_d5b` 60.
+native dpi: `escaneado_d5a` 90 · `escaneado_d5c` 80 · `escaneado_d5` 72 · `escaneado_d5b` 60.
 
-## 3. Los ficheros que se conservan
+## 3. The files that are preserved
 
-| fichero | `sha256` | bytes |
+| file | `sha256` | bytes |
 |---|---|---:|
 | `b26_borde.py` | `e7645d9ca7aa45be40348d159e64baa47ddf7d8043e00b28fef40208cb2e368a` | 19 907 |
 | `conductor_b26.sh` | `fda57c1a24f67576c09d4841a6a9873aa88d6f89bcac052e1039c99bbe203b1b` | 2 944 |
@@ -58,12 +54,12 @@ ppp nativos: `escaneado_d5a` 90 · `escaneado_d5c` 80 · `escaneado_d5` 72 · `e
 | `sonda_vram_b26.py` | `ad7ff09346831c50ac5c258780978782ba2476c87c79d2db21ecaa7754e2b183` | 3 525 |
 | `sonda_recorte_b26.py` | `a85887a7ddfc4585fb4c4e50b6fc83c286b9a70882f227c0e5c86d4c86d49d37` | 4 492 |
 
-Los `sha256` de los 128 PNG borrados están, uno a uno, en
-`json/b26_img_sha256.json` (versionado, 24 KB de texto).
+The `sha256` of the 128 PNG erased are, one by one, in
+`json/b26_img_sha256.json` (versionado, 24 Text KB).
 
-## 4. Los 128 rásteres borrados
+## 4. The 128 erased rasters
 
-| fichero | `sha256` | bytes |
+| file | `sha256` | bytes |
 |---|---|---:|
 | `kd0750__escaneado_d5.png` | `59433df5836cdbf5bd205d95d54745183e20550150ceaaf3f8ccb5ff48dc0fe6` | 62 653 |
 | `kd0750__escaneado_d5a.png` | `7dc3e023a86aa95439882698ff9426584831e0549c550664f902f476a5b60d84` | 81 520 |

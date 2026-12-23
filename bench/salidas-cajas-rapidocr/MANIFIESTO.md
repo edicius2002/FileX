@@ -1,12 +1,9 @@
-# MANIFIESTO — bench/salidas-cajas-rapidocr/img/
+# MANIFIESTO — bench/salidas-chains-RapidOCR/img/
 
-Los **25 rásteres PNG** de este directorio (3,5 MB) **no se versionan**: son
-regenerables. Son `escaneado_d5c` (nativo 80 ppp, 12 puntos) y `escaneado_d5a`
-(nativo 90 ppp, 13 puntos), el mismo barrido fino 100–150 que usan
-`bench/salidas-suelo-ppp/` y `bench/salidas-psm-suelo/`.
+The **25 PNG Rasters** of this directory (3,5 MB) **don't change**: they're regenerable `escaneado_d5c` (native 80 dpi, 12 points) and `escaneado_d5a` (native 90 dpi, 13 points), the same thin sweep 100–150 they use
+`bench/salidas-suelo-ppp/` and `bench/salidas-psm-suelo/`.
 
-**Orden que los reproduce:** desde Git Bash de Windows, con `USERPROFILE`/`HOME`
-locales (nunca heredados de WSL):
+**Order reproducing them:** from Git Bash of Windows, with `USERPROFILE`/`HOME` (never inherited from WSL):
 
 ```
 "/d/Work/research/FileX/.venv-ai/Scripts/python.exe" \
@@ -15,10 +12,9 @@ locales (nunca heredados de WSL):
   bench/salidas-cajas-rapidocr/cajas_rapidocr.py escaneado_d5a --native 90 --reps 3
 ```
 
-Rasterizador: `magick -density N …[0] -units PixelsPerInch -density N -colorspace
-sRGB -alpha remove -background white -flatten` (el pHYs declarado es el verdadero).
+Rasterizer: `magick -density N …[0] -units PixelsPerInch -density N -colorspace sRGB -alpha remove -background white -flatten` (the declared pHYs is the true).
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `ppp080__escaneado_d5a.png` | 106099 | `650ebdfdc9a83663d905c3a32593c4c6e321110fd70320006f89769ad3e1102a` |
 | `ppp080__escaneado_d5c.png` | 116022 | `ada8d40c6ab8a6cafd330684d8ab3030dd8b6c2d5673c2ca4be0a6546ffe17df` |

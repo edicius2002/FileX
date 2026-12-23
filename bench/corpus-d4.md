@@ -1,69 +1,41 @@
-# `escaneado_d4` — un caso de OCR que sí mide margen, y la causa real de la asimetría de PaddleOCR
+# The escaneado_d4 OCR sample and PaddleOCR asymmetry
 
-**Encargo G1.** Construir un documento de OCR que separe configuraciones dentro de un
-mismo motor, con castellano y tildes de verdad; aislar por qué PaddleOCR era el único
-que resolvía `escaneado_d3`; y cerrar la medida CPU/GPU que `bench/ocr-ppp-nativos.md`
-§10 dejó pendiente.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/corpus-d4.md)
 
-**Máquina:** RTX 3060 12 288 MiB (driver 572.61, CUDA 12.8), 12 hilos, Windows 10,
-Python 3.11.9. **Fecha:** 2026-08-21, 07:20–09:10.
-**Arnés:** `bench/lib/harness.sh`, lock exclusivo adquirido y liberado en las **nueve**
-tandas. **Salidas:** `bench/salidas-corpus-d4/`. **Corpus nuevo:**
+**Task G1.** Build an OCR document that sets up configurations within the same engine, with Spanish and real tilds; isolate why PaddleOCR was the only one that solved `escaneado_d3`; and close the CPU/GPU measure `bench/ocr-ppp-nativos.md` §10 left it on.
+
+**Machine:** RTX 3060 12 288 MiB (driver) 572.61, CUDA 12.8), 12 yarns, Windows 10, Python 3.11.9. **Date:** 2026-08-21, 07:20–09:10.
+**Test harness:** `bench/lib/harness.sh`, exclusive lock acquired and released in the **nine** tandas. **Outputs:** `bench/salidas-corpus-d4/`. **Corpus new:**
 `corpus/pdf/escaneado_d4*.pdf` + `corpus/pdf/MANIFIESTO-d4.md`.
 
-Toda medida de tiempo es **mediana de n=9**, con dos pasadas separadas (una con
-muestreador de VRAM, otra sin él) porque el muestreo infla las medianas un 30-60 %.
-La sesión de escritorio remoto estuvo activa todo el rato: casi todo sale `SUCIA` y
-**es estructural**.
+All time measurement is **median n=9**, with two separate passages (one with VRAM sampler, another without it) because the sampling inflates the medians 30-60 %.
+The remote desktop session was active all the time: almost everything comes out `SUCIA` and
+**structural**.
 
 ---
 
-## 0. Veredicto, primero
+## 0. Verdict, first
 
-1. **MEDIDO — el `escaneado_d4` cumple los cuatro criterios del encargo, y el de éxito
-   declarado antes de medir.** Cuatro motores dan **19,30 / 36,91 / 41,78 / 61,41 %**
-   de CER sobre el mismo documento: tres de los cuatro caen dentro de la banda
-   15-60 %, y hay **17,6 puntos** entre el primero y el segundo. *(§5)*
-2. **MEDIDO — la métrica antigua es ciega a las tildes y se puede cuantificar cuánto:
-   sobre 28 celdas esconde 155 caracteres de error, hasta 23 en una sola celda.**
-   RapidOCR recupera **0 de 35** caracteres acentuados de `d4` y `ocr_eval.py` le
-   sigue dando 38,59 % en vez de 41,78 %. *(§1, §6)*
-3. **MEDIDO, y es el resultado principal — la asimetría de PaddleOCR NO es ninguna de
-   las tres causas que `ocr-ppp-nativos.md` §6 dejó como candidatas.** No es el tamaño
-   del modelo, no es el idioma del reconocedor y no es el idioma del detector.
-   **Es que RapidOCR normaliza el PP-OCRv6 con `mean=std=0,5` cuando el modelo se
-   entrenó con las estadísticas de ImageNet.** Corregirlo baja el CER de d3 de
-   **75,95 % a 3,80 %** con el mismo checkpoint: **72,2 puntos por tres números en un
-   fichero de configuración.** *(§7)*
-4. **MEDIDO — el `lang` de PaddleOCR es una etiqueta vacía en PP-OCRv6.** `lang="es"` y
-   `lang="en"` resuelven al **mismo par de checkpoints** y dan salida idéntica carácter
-   a carácter en los tres documentos. Toda la tabla canónica que dice «PaddleOCR
-   (PP-OCRv6 medium, **es**)» podría decir `en` sin cambiar un número. *(§7.2)*
-5. **MEDIDO — el techo ×1,4 de la regla R1 NO es seguro fuera del documento donde se
-   midió.** Sobre `d4` (200 ppp nativos), subir a 280 ppp —exactamente ×1,4— empeora
-   PaddleOCR de **19,30 % a 36,24 %**. La meseta se midió en un original de 100 ppp y
-   no se transfiere. *(§8)*
-6. **MEDIDO — la hipótesis CPU/GPU se cumple solo en la mitad del corpus.** «RapidOCR
-   en CPU a ppp nativos ≈ RapidOCR en GPU a 200 ppp» es cierto en d3 (×1,05) y casi en
-   d2 (×1,37), y **falso en d1 (×2,26)**. Pero el resultado que importa es otro: en
-   CPU, RapidOCR a ppp nativos tarda **0,22-1,19 s por página**, que es utilizable.
+1. **MEASURED — THE `escaneado_d4` meets the four criteria of the commission, and the success declared before measuring.** Four engines **19,30 / 36,91 / 41,78 / 61,41 %** CER on the same document: three of the four fall into the band 15-60 %, there's **17,6 points** between the first and the second. *(§5)*
+2. **MEASURED — the old metric is blind to the tilds and can be quantified how:
+   on 28 cells hide 155 error characters, up to 23 in one cell.** RapidOCR recovers **0 of 35** accented characters `d4` and `ocr_eval.py` he keeps giving it to him 38,59 % instead of 41,78 %. *(§1, §6)*
+3. **MEASURED, and it is the main result — PaddleOCR asymmetry is NOT one of three causes that `ocr-ppp-nativos.md` §6 left as candidates.** It's not the size of the model, it's not the language of the recognizer and it's not a language of the detector.
+   **It's that RapidOCR normalizes PP-OCRv6 with `mean=std=0,5` when the model was trained with ImageNet statistics.** Run it down the d3 CER
+   **75,95 % to 3,80 %** with the same checkpoint: **72,2 points by three numbers in a configuration file.** *(§7)*
+4. **MEASURED — THE `lang` PaddleOCR is an empty label on PP-OCRv6.** `lang="es"` and
+   `lang="en"` solve the **same pair of checkpoints** and give identical output character to character in the three documents. All the canonical table that says "PaddleOCR (PP-OCRv6 medium, **is**)» I could say `en` without changing a number. *(§7.2)*
+5. **MEASURED — the ceiling ×1,4 of the rule R1 It is not safe out of the document where it was measured.** On `d4` (200 native dpi), go up to 280 dpi — exactly ×1,4— worsens PaddleOCR **19,30 % to 36,24 %**. The plateau was measured in an original 100 dpi and not transferred. *(§8)*
+6. **MEASURED — the CPU/GPU hypothesis is fulfilled only in half of the corpus.** «RapidOCR on CPU to native dpi ≈ RapidOCR on GPU to 200 dpi» is true in d3 (×1,05) and almost d2 (×1,37), and **false in d1 (×2,26)**. But the result that matters is another: on CPU, RapidOCR to native ppps takes **0,22-1,19 s per page**, which is usable.
    *(§9)*
-7. **MEDIDO — «CPU y GPU dan salida idéntica carácter a carácter» queda REFUTADO** con
-   el corpus nuevo: **5 de 21 celdas** difieren, y la CPU es mejor en dos y peor en
-   tres. *(§9.3)*
-8. **MEDIDO, y es la consecuencia práctica — con la corrección del punto 3, un solo
-   motor cubre el corpus entero y funciona en CPU.** RapidOCR ONNX con PP-OCRv6 small y
-   la normalización correcta da **0,00 / 0,00 / 0,00 / 3,80 / 18,62 %** sobre
-   patológico, d1, d2, d3 y d4, **es más rápido que PaddleOCR en cuatro de las cinco**,
-   arranca en **3,7 s** en vez de 18,4 y en CPU cuesta **0,32-1,18 s por página**.
-   **Eso es lo que cambia el hito 6** — no la hipótesis de los ppp, que se cumple a
-   medias. *(§9.2, §10)*
+7. **MEASURED — "CPU and GPU give identical character out" is REFUTED** with the new corpus: **5 of 21 cells** differ, and the CPU is better in two and worse in three. *(§9.3)*
+8. **MEASURED, and it is the practical consequence — with the correction of the point 3, a single motor covers the entire corpus and works on CPU.** RapidOCR ONNX with PP-OCRv6 small and the correct standardization da **0,00 / 0,00 / 0,00 / 3,80 / 18,62 %** on pathological, d1, d2, d3 and d4, **is faster than PaddleOCR in four out of five**, start **3,7 s** instead of 18,4 and on CPU it costs **0,32-1,18 s per page**.
+   **That's what changes the milestone 6** — not the dpi hypothesis, which is met at a half. *(§9.2, §10)*
 
 ---
 
-## 1. La trampa del evaluador, resuelta antes de medir nada
+## 1. The evaluator's pitfall, solved before measuring anything
 
-`bench/scripts/ocr_eval.py` normaliza así:
+`bench/scripts/ocr_eval.py` normalizes like this:
 
 ```python
 s = unicodedata.normalize("NFKD", s)
@@ -72,112 +44,84 @@ s = s.lower()
 s = re.sub(r"[^a-z0-9 ]+", " ", s)
 ```
 
-`á` se descompone en `a` + acento combinante y el acento se descarta; `ñ` se convierte
-en `n`; `ü` en `u`. **`razon` y `razón` distan 0.** Añadir un documento acentuado sin
-tocar esto no mide nada.
+`á` decomposes `a` + combination accent and accent is discarded; `ñ` becomes `n`; `ü` in `u`. **`razon` and `razón` distan 0.** Adding a accented document without touching this does not measure anything.
 
-`bench/scripts/` es arnés compartido, así que el evaluador nuevo se **copió** a
-`bench/salidas-corpus-d4/ocr_eval_d4.py`. El original **no se ha tocado**. El nuevo
-reporta **las dos** lecturas sobre la misma salida:
+`bench/scripts/` is a shared harness, so the new evaluator is **he's got a drink** to
+`bench/salidas-corpus-d4/ocr_eval_d4.py`. The original **it's not touched**. The new report **both** readings on the same output:
 
-| métrica | normalización | para qué |
+| metric | normalization | for what |
 |---|---|---|
-| `cer_ascii` | **idéntica** a `ocr_eval.py` | comparabilidad con las 296 celdas ya medidas |
-| `cer_acentos` | NFC, minúsculas, conserva `[a-z0-9áéíóúüñ ]` | medir castellano de verdad |
+| `cer_ascii` | **identical** to `ocr_eval.py` | comparability to 296 cells already measures |
+| `cer_acentos` | NFC, tiny, conserves `[a-z0-9áéíóúüñ ]` | measure Spanish for real |
 
-Añade además el **desglose por bloque de tamaño de letra** (título / subtítulo / cuerpo
-/ letra pequeña), que es lo que permite distinguir un fallo de detección de uno de
-reconocimiento, y el recuento de **caracteres acentuados recuperados**.
+Add the **breakdown by letter-size block** (title / subtitle / body / small letter), which is what allows to distinguish a detection failure from one of recognition, and the counting of **accentuated characters recovered**.
 
 ---
 
-## 2. El diseño del `d4`, y por qué cada decisión
+## 2. The design of the `d4`, and why each decision
 
-`bench/scripts/gen_corpus_ocr.sh` también es arnés compartido —regenera d1/d2/d3, que
-son la base de 296 celdas— así que se copió y adaptó a
-`bench/salidas-corpus-d4/gen_corpus_d4.py`. El original **no se ha tocado**.
+`bench/scripts/gen_corpus_ocr.sh` is also shared harness — regenerate d1/d2/d3, which are the basis of 296 cells—so he copied and adapted to
+`bench/salidas-corpus-d4/gen_corpus_d4.py`. The original **it's not touched**.
 
-| condición del encargo | cómo se cumple | verificación |
+| condition of the commission | how to meet | verification |
 |---|---|---|
-| **(a) ppp nativos ≥ 200** | página maestra a **600 ppp** (3882×5376) en vez de 300, para que una variante a 200 ppp siga siendo una **reducción ×3** y no una ampliación | `preparar_img.py` recalcula los ppp con la fórmula de R1: **200,0** en cinco variantes, **240,0** en `d4f` |
-| **(b) atacar al reconocedor** | **cuatro tamaños de letra en la misma página**: 24 pt (título), 13 pt (subtítulo), 11 pt (cuerpo, 6 líneas), **7 pt (letra pequeña, 4 líneas)**. A 200 ppp el bloque pequeño mide 19,3 px de cuerpo | §5.2, con recuento de cajas detectadas |
-| **(c) tildes y castellano real** | 610 caracteres con `á é í ó ú`, `ñ`/`Ñ`, `ü`, `¿`, `¡`, cifras y puntuación. **35 caracteres acentuados** | `d4_texto.py` es fuente única de verdad: lo importan el generador **y** el evaluador, así que la página y la referencia no pueden divergir |
-| **(d) CER intermedios** | dos mecanismos: los cuatro tamaños de letra producen fallo **graduado**, y la referencia de **610** caracteres cuantiza el CER a **0,16 puntos** por carácter en vez de los **1,27** de los 79 caracteres de d1-d3 | §4 |
+| **((a) native dpi ≥ 200** | page master **600 dpi** (3882×5376) instead of 300, for a variant to 200 dpi remains a **reduction ×3** and not an expansion | `preparar_img.py` recalculates dpi with the formula R1: **200,0** in five variants, **240,0** in `d4f` |
+| **((b) Attacking the recognizer** | **four font sizes on the same page**: 24 pt (title), 13 pt (subtitle), 11 pt (body, 6 lines), **7 pt (small letra, 4 lines)**. A 200 dpi the small block measures 19,3 px of body | §5.2, with count of detected boxes |
+| **(c) tilds and real Castilian** | 610 characters `á é í ó ú`, `ñ`/`Ñ`, `ü`, `¿`, `¡`, figures and scores. **35 accentuated characters** | `d4_texto.py` is a unique source of truth: the generator matters **and** the evaluator, so the page and the reference can't diverge |
+| **((d) Intermediate CER** | two mechanisms: the four font sizes produce fault **graduate**, and the reference **610** characters quantifies the CER to **0,16 points** by character instead of **1,27** of the 79 d1-d3 characters | §4 |
 
-**Con 79 caracteres no puede haber gradiente aunque el documento lo tenga.** Ese es un
-límite del corpus viejo que ninguna elección de degradación arregla: cada carácter
-valía 1,27 puntos de CER, y con eso «0 % o 76 %» no es un interruptor del documento,
-es en parte un artefacto de la escala.
+**With 79 characters may not have gradient even if the document has.** That is a limit of the old corpus that no choice of degradation fixes: each character was worth 1,27 CER points, and with that «0 % or 76 %» is not a document switch, it is partly a scale device.
 
-**Semilla fija.** El generador pasa `magick -seed 20260821`. Sin ella `+noise Gaussian`
-es aleatorio y el corpus no es reproducible. **Comprobado — MEDIDO:** dos ejecuciones
-consecutivas dan el **mismo sha256 del JPEG** y **distinto sha256 del PDF**, porque
-ImageMagick estampa un `/CreationDate` y **no honra `SOURCE_DATE_EPOCH`** (probado con
-dos PDF generados con la misma variable de entorno: hashes distintos). Está documentado
-en `corpus/pdf/MANIFIESTO-d4.md` §3.
+**Fixed seed.** The generator passes `magick -seed 20260821`. Without her `+noise Gaussian` is random and the corpus is not reproducible. **Tested — MEASURED:** two consecutive executions give **JPEG's same sha256** and **different sha256 from PDF**, because ImageMagick is a `/CreationDate` and **no honor `SOURCE_DATE_EPOCH`** (tested with two PDFs generated with the same variable of environment: different hashes
+in `corpus/pdf/MANIFIESTO-d4.md` §3.
 
 ---
 
-## 3. El cribado: seis candidatas y cinco ablaciones
+## 3. The screening: six candidates and five ablations
 
-**MEDIDO**, n=1 por celda (para elegir no hacen falta medianas; la validación de la
-elegida sí es n=9 y reprodujo estas cifras **exactamente**). CER con acentos.
+**MEASURED**, n=1 by cell (to choose from do not require mediums; the validation of the chosen one is n=9 and reproduced these figures **exactly**). CER with accents.
 
-| candidata | ppp | ang | ruido | `+level` | blur | q | PaddleOCR | Docling+Rapid | RapidOCR | EasyOCR |
+| candidate | dpi | ang | noise | `+level` | blur | q | PaddleOCR | Docling+Rapid | RapidOCR | EasyOCR |
 |---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|
 | `d4_limpio` (control) | 200 | 0 | — | — | — | 95 | 0,00 | 0,00 | 1,17 | 0,50 |
 | `d4a` | 200 | 2 | 0,20 | `12%,90%` | 0,4 | 60 | 0,00 | 7,05 | 1,51 | 0,34 |
 | `d4b` | 200 | −3 | 0,35 | `20%,84%` | 0,8 | 45 | 0,17 | 18,46 | 2,18 | 27,68 |
 | `d4c` | 200 | 3 | 0,50 | `28%,78%` | 1,2 | 32 | 0,67 | 22,99 | 15,60 | 15,10 |
-| **`d4` (era `d4d`)** | **200** | **−4** | **0,65** | **`34%,72%`** | **1,6** | **24** | **19,30** | **36,91** | **41,78** | **61,41** |
+| **`d4` (was `d4d`)** | **200** | **−4** | **0,65** | **`34%,72%`** | **1,6** | **24** | **19,30** | **36,91** | **41,78** | **61,41** |
 | `d4e` | 200 | 4 | 0,80 | `40%,68%` | 2,0 | 18 | 70,97 | 88,59 | 92,45 | 73,32 |
 | `d4f` | 240 | 3 | 0,55 | `30%,76%` | 1,4 | 28 | 0,67 | 22,15 | 6,04 | 17,95 |
 
-**Por qué se descartan las otras cinco como documento canónico:**
+**Why the other five are discarded as a canonical document:**
 
-- **`d4a`** y **`d4b`**: PaddleOCR ≤0,17 %. Reproducen el problema de d1/d2 —el mejor
-  motor lo resuelve sin esfuerzo— y no miden margen para él.
-- **`d4c`**: PaddleOCR 0,67 %. Buen documento *intermedio* (RapidOCR 15,60 y
-  Docling 22,99 sí están en banda), pero el mejor motor sigue sin tener margen.
-  **Se conserva en el corpus**: es el escalón anterior y la usa la fase 3.
-- **`d4e`**: los cuatro por encima del 70 %. Es la pared plana que ya tenía d3: no
-  discrimina nada. **Se conserva** como cota superior: sirve para comprobar que una
-  heurística de «degradación severa» dispara.
-- **`d4f`** (240 ppp): PaddleOCR 0,67 %, RapidOCR 6,04 %. Interesante por otra cosa
-  —tiene los mismos parámetros de degradación que un punto medio pero **40 % más de
-  resolución**, y eso solo le compra ventaja a los motores pequeños— pero como caso
-  difícil no sirve. **Se conserva** por esa comparación.
+- **`d4a`** and **`d4b`**: PaddleOCR ≤0,17 %. They reproduce the d1/d2 problem—the best engine solves it effortlessly—and they don't measure any room for it.
+- **`d4c`**: PaddleOCR 0,67 %. Good document *intermediate* (RapidOCR 15,60 and Docling 22,99 they're in the band, but the best engine still doesn't have a margin.
+  **It is preserved in the corpus**: it's the previous step and uses it 3.
+- **`d4e`**: the four above 70 %. It is the flat wall that already had d3: it does not discriminate. **Preserved** as a top-tight: it serves to check that a heuristic of "several degradation" shoots.
+- **`d4f`** (240 dpi): PaddleOCR 0,67 %, RapidOCR 6,04 %. Interesting for something else — it has the same degradation parameters as a midpoint but **40 % more resolution**, and that only buys advantage from small engines—but as a difficult case it doesn't work. **Preserved** by comparison.
 
-**La ablación de un factor cada vez** (partiendo de `d4`, en `tmp/`, no van al corpus)
-dice **qué perilla de degradación rompe el OCR — MEDIDO**:
+**The ablation of a factor every time** (from the beginning of `d4`, in `tmp/`, they don't go to the corpus) says **which degradation edge breaks the OCR — MEASURED**:
 
-| variante | qué cambia frente a `d4` | PaddleOCR | RapidOCR | Docling+Rapid | EasyOCR |
+| variant | what changes compared with `d4` | PaddleOCR | RapidOCR | Docling+Rapid | EasyOCR |
 |---|---|---:|---:|---:|---:|
 | `d4` | — | 19,30 | 41,78 | 36,91 | 61,41 |
 | `abl_blur12` | blur 1,6 → **1,2** | **2,68** | **19,30** | 30,37 | 55,37 |
 | `abl_jq45` | JPEG 24 → **45** | 24,66 | 41,95 | 34,40 | 60,07 |
-| `abl_niv20` | contraste `34%,72%` → **`20%,84%`** | 3,69 | 31,38 | 35,40 | 56,54 |
-| `abl_rui35` | ruido 0,65 → **0,35** | **36,24** | 35,91 | 35,07 | 56,54 |
-| `abl_ang0` | rotación −4° → **0°** | 8,05 | 40,60 | 36,24 | 39,77 |
+| `abl_niv20` | cross-check `34%,72%` → **`20%,84%`** | 3,69 | 31,38 | 35,40 | 56,54 |
+| `abl_rui35` | noise 0,65 → **0,35** | **36,24** | 35,91 | 35,07 | 56,54 |
+| `abl_ang0` | rotation −4° → **0°** | 8,05 | 40,60 | 36,24 | 39,77 |
 
-**Dos lecturas que no eran obvias:**
+**Two readings that were not obvious:**
 
-1. **El desenfoque es la perilla dominante.** Bajarlo de 1,6 a 1,2 divide el CER de
-   PaddleOCR por 7 (19,30 → 2,68) y el de RapidOCR por 2,2. Ninguna otra hace eso.
-2. **Quitar ruido EMPEORA el resultado — MEDIDO.** Con ruido 0,35 en vez de 0,65,
-   PaddleOCR pasa de 19,30 a **36,24 %**. El fichero también pesa la mitad (42 847 vs
-   103 369 bytes), que es la pista: **el ruido gaussiano actúa como tramado y obliga al
-   JPEG a q=24 a conservar detalle que si no colapsa en bloques planos**. Es
-   contraintuitivo y es exactamente el tipo de cosa que solo aparece ejecutando.
+1. **The blur is the dominant edge.** Get him down 1,6 to 1,2 divides the CER from PaddleOCR by 7 (19,30 → 2,68) and the RapidOCR for 2,2. No one else does that.
+2. **Remove noise Emerging the result — MEASURED.** Noise 0,35 instead of 0,65, PaddleOCR passes from 19,30 to **36,24 %**. The file also weighs half (42 847 vs 103 369 bytes), which is the track: **the gaussian noise acts as a shattered and forces the JPEG to q=24 to keep in detail that if it does not collapse in flat blocks**. It's contraintuitive and it's exactly the kind of thing that just pops up running.
 
 ---
 
-## 4. La tabla canónica de `escaneado_d4`
+## 4. The canonical table of `escaneado_d4`
 
-**MEDIDO**, mediana de n=9, GPU, a **ppp nativos** (regla R1), las **28 celdas
-deterministas** (texto idéntico las 9 veces). Formato: **CER con acentos / CER ascii**.
+**MEASURED**, median n=9, GPU, a **native dpi** (rule R1), the **28 determinist cells** (identical text 9 sometimes). Format: **CER with accents / CER ascii**.
 
-| documento | PaddleOCR (v6 medium) | Docling+RapidOCR torch (v6 small) | RapidOCR (v5 mobile) | EasyOCR |
+| document | PaddleOCR (v6 medium) | Docling+RapidOCR torch (v6 small) | RapidOCR (v5 mobile) | EasyOCR |
 |---|---:|---:|---:|---:|
 | `d4_limpio` (control) | **0,00** / 0,00 | 0,00 / 0,00 | 1,17 / 0,50 | 0,50 / 0,50 |
 | `escaneado_d4a` | 0,00 / 0,00 | 7,05 / 6,71 | 1,51 / 0,67 | 0,34 / 0,34 |
@@ -185,47 +129,42 @@ deterministas** (texto idéntico las 9 veces). Formato: **CER con acentos / CER 
 | `escaneado_d4c` | 0,67 / 0,00 | 22,99 / 22,48 | 15,60 / 11,91 | 15,10 / 13,76 |
 | **`escaneado_d4`** | **19,30** / 18,46 | **36,91** / 36,24 | **41,78** / 38,59 | **61,41** / 59,56 |
 | `escaneado_d4e` | 70,97 / 70,47 | 88,59 / 88,42 | 92,45 / 92,11 | 73,32 / 72,32 |
-| `escaneado_d4f` (240 ppp) | 0,67 / 0,00 | 22,15 / 21,98 | 6,04 / 2,18 | 17,95 / 16,11 |
+| `escaneado_d4f` (240 dpi) | 0,67 / 0,00 | 22,15 / 21,98 | 6,04 / 2,18 | 17,95 / 16,11 |
 
-**El control importa.** `d4_limpio` sale a 0,00-1,17 %: la tipografía, el tamaño de
-letra y el texto elegido **no** son el problema. Todo lo que se mide arriba viene de la
-degradación, no del diseño de la página. Sin ese control, un 61 % de EasyOCR sería
-ambiguo.
+**Control matters.** `d4_limpio` comes to 0,00-1,17 %: the typography, the size of the letter and the chosen text **no** all that is measured above comes from degradation, not from the design of the page. Without that control, a 61 % of EasyOCR would be ambiguous.
 
 ---
 
-## 5. ¿Cumple `escaneado_d4` los cuatro criterios? Con todas las letras
+## 5. Meets the requirement `escaneado_d4` the four criteria? With all the letters
 
-**El criterio de éxito se declaró antes de medir:** *al menos un motor entre 15 % y
-60 % de CER, y al menos dos motores separados por más de 10 puntos.*
+**The success criterion was declared before measuring:** *at least one engine between 15 % and 60 % of CER, and at least two separate engines by more than 10 points.*
 
-### 5.1 El criterio de éxito: **SÍ, con margen**
+### 5.1 The success criterion: **Yes, with room to spare**
 
-| exigencia | resultado | veredicto |
+| demand | result | verdict |
 |---|---|---|
-| ≥1 motor en la banda 15-60 % | **tres**: PaddleOCR 19,30, Docling+Rapid 36,91, RapidOCR 41,78 | **CUMPLE** |
-| ≥2 motores separados por >10 puntos | Paddle↔Docling **17,6**; Paddle↔Rapid **22,5**; Docling↔Easy **24,5** | **CUMPLE** |
+| ≥1 motor in the band 15-60 % | **three**: PaddleOCR 19,30, Docling+Rapid 36,91, RapidOCR 41,78 | **COMPLIANT** |
+| ≥2 engines separated by >10 points | Paddle↔Docling **17,6**; Paddle↔Rapid **22,5**; Docling↔Easy **24,5** | **COMPLIANT** |
 
-### 5.2 Los cuatro criterios de `ocr-ppp-nativos.md` §8, uno a uno
+### 5.2 The four criteria `ocr-ppp-nativos.md` §8, one by one
 
-| # | criterio | veredicto | evidencia |
+| # | criterion | verdict | evidence |
 |---|---|---|---|
-| **a** | **ppp nativos ≥ 200** | **CUMPLE** | 200,0 ppp calculados desde la geometría de la página (1294 px / (465,84 pt / 72)); 240,0 en `d4f`. No se puede «arreglar» bajando la resolución: ya está en su suelo |
-| **b** | **atacar al reconocedor, no al detector** | **CUMPLE, y está medido** | ver abajo |
-| **c** | **tildes y castellano real** | **CUMPLE** | 35 caracteres acentuados, `ñ`/`Ñ`, `ü`, `¿`, `¡`. Y la métrica que los ve existe |
-| **d** | **CER intermedios, no un interruptor** | **CUMPLE** | la familia recorre 0,00 → 0,17 → 0,67 → **19,30** → 70,97 para PaddleOCR y 0,00 → 7,05 → 18,46 → 22,99 → **36,91** → 88,59 para Docling+RapidOCR. Son escalas, no interruptores |
+| **to** | **native dpi ≥ 200** | **COMPLIANT** | 200,0 dpi calculated from the geometry of the page (1294 px / (465,84 pt / 72)); 240,0 in `d4f`. You can't "arrange" by lowering the resolution: it's already on your floor |
+| **b** | **attack the recognizer, not the detector** | **Meets the measured requirement** | see below |
+| **c** | **real Spanish and Spanish** | **COMPLIANT** | 35 accentuated characters, `ñ`/`Ñ`, `ü`, `¿`, `¡`. And the metric you see exists |
+| **d** | **Intermediate CER, not a switch** | **COMPLIANT** | the family runs through 0,00 → 0,17 → 0,67 → **19,30** → 70,97 for PaddleOCR and 0,00 → 7,05 → 18,46 → 22,99 → **36,91** → 88,59 for Docling+RapidOCR. They are scales, not switches |
 
-**El criterio (b), medido y no argumentado.** La página tiene **12 renglones**. El
-desglose por bloque sobre `escaneado_d4` dice dónde falla cada motor:
+**The criterion (b), measured and unconstrued.** The page has **12 linens**. Breakdown by block over `escaneado_d4` says where each engine fails:
 
-| motor | título | subtítulo | cuerpo (11 pt) | **letra pequeña (7 pt)** |
+| engine | title | subtitle | body (11 pt) | **small letter (7 pt)** |
 |---|---:|---:|---:|---:|
 | PaddleOCR v6 medium | 0,00 | 0,00 | **1,60** | **58,69** |
 | Docling+RapidOCR torch | 0,00 | 0,00 | 6,09 | **75,12** |
 | RapidOCR v5 mobile | 4,00 | 11,63 | 14,42 | **74,65** |
 | EasyOCR | 0,00 | 53,49 | 59,94 | **75,12** |
 
-Y la salida cruda lo enseña sin ambigüedad. PaddleOCR sobre `escaneado_d4`:
+And the raw output teaches it without ambiguity `escaneado_d4`:
 
 ```
 INFORME DE DIGITALIZACIÓN Expediente núm. 4.827/2026 - Archivo Histórico El dia 14 de
@@ -237,12 +176,9 @@ sue ba mvsian amagaafca akmgvaca da| kegajo as reaponsabdidad del area de consar
 prevanaiva .4mmvkm2b06 050g06.7 8. 94ky 12.K 9μm0an amva0d19
 ```
 
-**Los cuatro renglones de 7 pt están DETECTADOS y transcritos como basura.** Eso es un
-fallo del reconocedor, no del detector: es exactamente lo que pedía el criterio (b), y
-es lo contrario de d3, donde los motores que fallaban recuperaban el titular y **no
-emitían nada** del cuerpo.
+**The four lines of the 7 pt are DETECTED and transcribed as garbage.** That is a failure of the recognizer, not the detector: it is exactly what the criterion (b), and it is the opposite of d3, where the failed engines recovered the holder and **they didn't emit anything** of the body.
 
-RapidOCR sobre el mismo fichero:
+RapidOCR on the same file:
 
 ```
 INFORME DE DIGITALIZACION Expediente num, 4.827/2026-Archivo Histonco El dia 14 de marzo
@@ -252,29 +188,23 @@ sin contacto, segun la norma UNE 15-402, para evitar danos anaddos en los pliego
 fragiles del ano 1893.
 ```
 
-Aquí sí desaparece el bloque pequeño —fallo de detección— **y además no sale ni una
-tilde**: `DIGITALIZACION`, `Histonco`, `analisis`, `tecnico`, `comision`, `danos`,
-`anaddos`, `ano`. **0 de 35 caracteres acentuados.** Con la métrica antigua eso cuesta
-38,59 %; con la nueva, 41,78 %.
+Here the small block disappears — detection failure— **and besides, there's no tilde**: `DIGITALIZACION`, `Histonco`, `analisis`, `tecnico`, `comision`, `danos`,
+`anaddos`, `ano`. **0 of 35 accentuated characters.** With the old metric that costs 38,59 %; with the new, 41,78 %.
 
-### 5.3 Lo que `escaneado_d4` **no** resuelve
+### 5.3 What `escaneado_d4` **no** resolves
 
-- **EasyOCR sigue siendo una pared**: 61,41 % en d4 y 73,32 % en d4e, sin estados
-  intermedios útiles. Para EasyOCR el corpus sigue midiendo selección de motor.
-- **`d4e` es un d3 nuevo**: los cuatro por encima del 70 %. Se conserva a propósito,
-  pero no es el caso útil.
-- **Es un documento sintético.** Mide degradación sintética (rotar, desenfocar, bajar
-  contraste, ruido, JPEG). Un escaneo real añade sombra de encuadernación, curvatura y
-  transparencia del papel, que aquí no están. **PENDIENTE.**
+- **EasyOCR is still a wall**: 61,41 % in d4 and 73,32 % in d4e, without useful intermediate states. For EasyOCR the corpus continues to measure motor selection.
+- **`d4e` it's a new d3**: the four above 70 %. It is preserved on purpose, but it is not the useful case.
+- **It's a synthetic document.** It measures synthetic degradation (rotate, defocus, lower contrast, noise, JPEG). A real scan adds a shadow of binding, curvature and transparency of the paper, which are not here. **PENDING.**
 
 ---
 
-## 6. Cuánto esconde la métrica ciega a las tildes
+## 6. How much the blind metric hides from the tilds
 
-**MEDIDO** sobre las 28 celdas de la validación. `ocultos` = caracteres de error que
-`ocr_eval.py` **no cuenta**.
+**MEASURED** on the 28 validation cells. `ocultos` = characters of error
+`ocr_eval.py` **don't count**.
 
-| motor | documento | dist. con acentos | dist. ascii | **ocultos** | acentos recuperados |
+| engine | document | dt. with accents | dist. ascii | **hidden** | recovered accents |
 |---|---|---:|---:|---:|---:|
 | PaddleOCR | `escaneado_d4` | 115 | 110 | **5** | 19/35 |
 | PaddleOCR | `escaneado_d4c` | 4 | 0 | **4** | 31/35 |
@@ -286,74 +216,54 @@ tilde**: `DIGITALIZACION`, `Histonco`, `analisis`, `tecnico`, `comision`, `danos
 | EasyOCR | `escaneado_d4` | 366 | 355 | **11** | 4/35 |
 | Docling+Rapid | `escaneado_d4` | 220 | 216 | **4** | 17/35 |
 
-*(La tabla completa de las 28 celdas está en `bench/salidas-corpus-d4/tablas.md` T3.)*
+*(The complete table of the 28 cells are in `bench/salidas-corpus-d4/tablas.md` T3.)*
 
-**Totales — MEDIDO: 155 caracteres de error ocultos en 28 celdas, media 5,54, máximo
-23.** Los casos peores no son los documentos más difíciles: son los **intermedios**,
-donde el motor acierta las letras y falla los acentos. En `escaneado_d4c` con RapidOCR
-la métrica antigua da 11,91 % y la real es 15,60 % — **un 31 % de error relativo hacia
-abajo**. Y en el documento *limpio*, RapidOCR pasa de 0,50 % (ascii) a 1,17 %
-(acentos): la métrica ciega infravalora **×2,3** justo donde más precisión se pide.
+**Totals — MEASURED: 155 hidden error characters 28 cells, half 5,54, maximum 23.** The worst cases are not the most difficult documents: they are the **intermediate**, where the engine closes the letters and fails the accents `escaneado_d4c` with RapidOCR the old metric da 11,91 % and the real one is 15,60 % — **a 31 % relative error down**. And in the document *clean*, RapidOCR passes from 0,50 % (ascii) a 1,17 %
+(accents): the blind metric infravalrous **×2,3** right where more precision is required.
 
-**Consecuencia para FileX — la afirmación honesta:** las 296 celdas de
-`ocr-ppp-nativos.md` **siguen siendo válidas para lo que miden**, porque su referencia
-no tiene ni una tilde: ahí `cer_ascii == cer_acentos` por construcción. Lo que no se
-puede es extrapolarlas a castellano. **Cualquier cifra de calidad de OCR en español que
-FileX publique tiene que salir de la métrica con acentos.**
+**Consequences for FileX — honest statement:** the 296 cells of
+`ocr-ppp-nativos.md` **remain valid for what they measure**, because his reference doesn't have a tilde: there `cer_ascii == cer_acentos` what can't be extrapolated to Spanish. **Any OCR quality figure in Spanish that FileX publishes has to get out of the metric with accents.**
 
 ---
 
-## 7. La asimetría de PaddleOCR: tres hipótesis refutadas y la causa encontrada
+## 7. PaddleOCR asymmetry: three refuted hypothesis and the cause found
 
-`bench/ocr-ppp-nativos.md` §6 dejó tres candidatas, en orden de peso: **(1) el tamaño
-del modelo**, **(2) el idioma del reconocedor**, **(3) el idioma del detector**.
-Las tres se cruzaron sobre **d3** (100 ppp nativos, referencia sin tildes) y sobre
-**d4** y **d4c** (200 ppp, referencia acentuada), con dos instrumentos:
+`bench/ocr-ppp-nativos.md` §6 left three candidates, in order of weight: **(1) model size**, **(2) the language of the acknowledgment**, **(3) the language of the detector**.
+All three of them crossed over **d3** (100 native dpi, reference without tilds) and
+**d4** and **d4c** (200 dpi, accentuated reference), with two instruments:
 
-- **PaddleOCR forzando los nombres de modelo.** Mismo motor, mismo preprocesado, misma
-  imagen: lo único que cambia es el checkpoint. Los pesos caen en
-  `C:\Users\krato\.paddlex\official_models`, **fuera de los venv**.
-- **RapidOCR ONNX con `Global.model_root_dir`** apuntando a un directorio propio del
-  agente, **para no escribir dentro de `.venv-ai`**. Verificado al terminar: el
-  directorio `.venv-ai\Lib\site-packages\rapidocr\models\` conserva sus 10 ficheros con
-  fecha del **19 de agosto**, sin tocar.
+- **PaddleOCR forcing model names.** Same engine, same preprocessed, same image: the only thing that changes is the checkpoint
+  `C:\Users\krato\.paddlex\official_models`, **outside the venv**.
+- **RapidOCR ONNX with `Global.model_root_dir`** pointing to a directory of the agent, **to not write inside `.venv-ai`**. Verified at the end: the directory `.venv-ai\Lib\site-packages\rapidocr\models\` preserves its 10 files with date of **19 August**, without touching.
 
-### 7.1 Hipótesis 1 — el tamaño del modelo: **REFUTADA como causa**
+### 7.1 Hypothesis 1 — model size: **REFUTED as a cause**
 
-**MEDIDO.** CER con acentos. Los tres tamaños de PP-OCRv6, en los dos motores:
+**MEASURED.** CER with accents. The three sizes of PP-OCRv6, in the two engines:
 
-| tamaño de PP-OCRv6 | **PaddleOCR** d3 | **RapidOCR** d3 | PaddleOCR d4 | RapidOCR d4 |
+| PP-OCRv6 size | **PaddleOCR** d3 | **RapidOCR** d3 | PaddleOCR d4 | RapidOCR d4 |
 |---|---:|---:|---:|---:|
 | **medium** | **2,53** | **3,80** | 19,30 | 22,82 |
 | **small** | **3,80** | **75,95** | 19,80 | 36,91 |
 | **tiny** | 43,04 | 43,04 | 31,88 | 39,60 |
 
-**El mismo checkpoint nominal (PP-OCRv6 small) da 3,80 % en PaddleOCR y 75,95 % en
-RapidOCR sobre d3: 72,2 puntos de diferencia con los mismos pesos.** El tamaño no puede
-ser la causa de una diferencia que aparece con el tamaño fijo.
+**The same nominal checkpoint (PP-OCRv6 small) da 3,80 % in PaddleOCR and 75,95 % in RapidOCR on d3: 72,2 points of difference with the same weights.** The size cannot be the cause of a difference that appears with fixed size.
 
-Hay una segunda señal de que la variable estaba mal planteada: **no es monótona**. En
-RapidOCR, `tiny` (43,04) es **mejor** que `small` (75,95) sobre d3. Un modelo más
-pequeño no puede ser mejor por capacidad.
+There's a second sign that the variable was misproposed: **he's not monotonous**. In RapidOCR, `tiny` (43,04) is **best** that `small` (75,95) about d3. A smaller model cannot be better by capacity.
 
-**Cruce detector × reconocedor** (PaddleOCR, PP-OCRv6) — **MEDIDO**:
+**Cruise detector × recognition** (PaddleOCR, PP-OCRv6) — **MEASURED**:
 
-| detector | reconocedor | d3 | d4c | d4 |
+| detector | acknowledgment | d3 | d4c | d4 |
 |---|---|---:|---:|---:|
 | medium | medium | **2,53** | 0,67 | 19,30 |
 | medium | small | 8,86 | 1,01 | **17,45** |
 | small | medium | 3,80 | 1,01 | 22,99 |
 | small | small | 3,80 | 1,01 | 19,80 |
 
-Dentro de PaddleOCR el tamaño mueve poco: entre 2,53 y 8,86 en d3, entre 17,45 y 22,99
-en d4. **Frente a los 72 puntos de diferencia entre motores, es ruido.**
+Inside PaddleOCR the size moves little: between 2,53 and 8,86 in d3, 17,45 and 22,99 d4. **Compared with the 72 difference points between engines, it's noise.**
 
-### 7.2 Hipótesis 2 — el idioma del reconocedor: **VACÍA en PP-OCRv6, real en PP-OCRv5**
+### 7.2 Hypothesis 2 — the language of the acknowledgment: **PP-OCRv6, real PP-OCrv5**
 
-**MEDIDO por lectura del código y confirmado por ejecución.** En PaddleOCR 3.7.0
-(`_pipelines/ocr.py:318`), `_get_ocr_model_names` hace, para **cualquier** idioma del
-conjunto `_PPOCRV6_LANGS` (que incluye `ch`, `en`, `japan` y todos los `LATIN_LANGS`
-salvo `pi`):
+**MEANING FOR THE PROVISION OF THE CODE AND REVED BY EXECUTION.** In PaddleOCR 3.7.0 (`_pipelines/ocr.py:318`), `_get_ocr_model_names` do, stop **any** language of the whole `_PPOCRV6_LANGS` (including `ch`, `en`, `japan` and all `LATIN_LANGS` safe `pi`):
 
 ```python
 if ppocr_version == "PP-OCRv6":
@@ -361,49 +271,40 @@ if ppocr_version == "PP-OCRv6":
         return "PP-OCRv6_medium_det", "PP-OCRv6_medium_rec"
 ```
 
-Es decir: **`lang="es"` y `lang="en"` devuelven exactamente el mismo par de
-checkpoints.** En RapidOCR pasa lo mismo por otra vía: los ficheros de PP-OCRv6 se
-llaman `multi_PP-OCRv6_det_*` y `multi_PP-OCRv6_rec_*` — **hay un solo modelo
-multilingüe y no existe variable de idioma**.
+That is: **`lang="es"` and `lang="en"` back exactly the same pair of checkpoints.** In RapidOCR the same goes through another way: PP-OCRv6 files are called `multi_PP-OCRv6_det_*` and `multi_PP-OCRv6_rec_*` — **there is a single multilingual model and there is no language variable**.
 
-**Comprobado ejecutando — MEDIDO:**
+**Checked out — MEASURED:**
 
-| configuración | d3 | d4c | d4 |
+| configuration | d3 | d4c | d4 |
 |---|---:|---:|---:|
 | PaddleOCR `lang="es"` | 2,53 | 0,67 | 19,30 |
 | PaddleOCR `lang="en"` | **2,53** | **0,67** | **19,30** |
 
-Idénticas en las tres celdas, y las salidas coinciden carácter a carácter.
-**La etiqueta «PaddleOCR (PP-OCRv6 medium, `es`)» de la tabla canónica de
-`ocr-ppp-nativos.md` §3 es correcta pero engañosa: el `es` no hace nada.**
+Identic in the three cells, and the outputs coincide character to character.
+**The label "PaddleOCR (PP-OCRv6 medium, `es`)» of the canonical table
+`ocr-ppp-nativos.md` §3 is correct but misleading: the `es` he's not doing anything.**
 
-En **PP-OCRv5** el idioma sí es una variable real, porque hay un reconocedor por sistema
-de escritura. Con el **detector fijo** (`PP-OCRv5_server_det`) — **MEDIDO**:
+In **PP-OCRv5** the language is a real variable, because there is a recognition by writing system **fixed detector** (`PP-OCRv5_server_det`) — **MEASURED**:
 
-| reconocedor PP-OCRv5 | d3 | d4c | d4 |
+| PP-OCRv5 | d3 | d4c | d4 |
 |---|---:|---:|---:|
 | `latin_PP-OCRv5_mobile_rec` | **6,33** | **1,51** | **17,28** |
 | `en_PP-OCRv5_mobile_rec` | 7,59 | 3,86 | 30,37 |
-| `PP-OCRv5_server_rec` (chino) | **25,32** | **20,64** | **40,94** |
+| `PP-OCRv5_server_rec` (chinese) | **25,32** | **20,64** | **40,94** |
 
-**El reconocedor chino cuesta 19,0 puntos en d3 y 23,7 en d4 frente al latino.** Y eso
-importa para FileX de forma directa, porque **`bench/scripts/ocr_motor.py` fija
-`LangRec.CH`**: la configuración de RapidOCR que el proyecto usa como línea base lee
-castellano con un reconocedor de chino. Confirmado también dentro de RapidOCR:
+**The Chinese Recognitionist costs 19,0 points in d3 and 23,7 compared with the Latino.** And that matters to FileX directly, because **`bench/scripts/ocr_motor.py` fixed
+`LangRec.CH`**: the RapidOCR configuration that the project uses as a Spanish base line with a Chinese recognizer. Also confirmed within RapidOCR:
 
 | RapidOCR PP-OCRv5 mobile | d3 | d4c | d4 |
 |---|---:|---:|---:|
-| `Rec.lang_type = ch` (lo que usa FileX hoy) | 77,22 | 15,60 | 41,78 |
+| `Rec.lang_type = ch` (what FileX uses today) | 77,22 | 15,60 | 41,78 |
 | `Rec.lang_type = latin` | 75,95 | **9,56** | **36,24** |
 
-**Pero no explica la asimetría**: en d3 la diferencia son 1,3 puntos y el fallo sigue
-al 76 %.
+**But it doesn't explain asymmetry**: in d3 the difference is 1,3 points and the failure follows 76 %.
 
-### 7.3 Hipótesis 3 — el idioma del detector: **VACÍA en v5/v6, medible solo en v4**
+### 7.3 Hypothesis 3 — the language of the detector: **VACY in v5/v6, measurable only in v4**
 
-En PP-OCRv6 el detector es `multi`, uno solo. En PP-OCRv5 el catálogo de RapidOCR solo
-trae `ch_PP-OCRv5_det_mobile/server`: **no hay detector en otro idioma**. La variable
-solo existe en PP-OCRv4 — **MEDIDO**:
+In PP-OCRv6 the detector is `multi`, in PP-OCRv5 the RapidOCR catalogue only brings `ch_PP-OCRv5_det_mobile/server`: **there is no detector in another language**. The variable only exists in PP-OCRv4 — **MEASURED**:
 
 | RapidOCR PP-OCRv4 mobile, `Rec = ch` | d3 | d4c | d4 |
 |---|---:|---:|---:|
@@ -411,20 +312,18 @@ solo existe en PP-OCRv4 — **MEDIDO**:
 | `Det = en` (`en_PP-OCRv3_det_mobile`) | 75,95 | 10,74 | 44,63 |
 | `Det = multi` (`multi_PP-OCRv3_det_mobile`) | 46,84 | 15,27 | **61,07** |
 
-Cambia mucho, sí, pero **sin dirección**: `multi` es el mejor en d3 y el peor en d4. Y
-ninguno se acerca a PaddleOCR. **No es la causa.**
+Change a lot, yes, but **without direction**: `multi` is the best in d3 and the worst in d4. And none approach PaddleOCR. **It's not the cause.**
 
-### 7.4 Lo que sí es: la NORMALIZACIÓN del detector
+### 7.4 What is: the NORMALIZATION of the detector
 
-Descartadas las tres, quedaba la tubería. La primera sospecha —que RapidOCR descarta
-renglones con `Global.text_score < 0,5` mientras PaddleOCR trae el umbral a 0—
-**quedó refutada de la forma más limpia posible: no mueve ni una décima.**
+Discarded all three, the pipe was left. The first suspicion—which RapidOCR discards lines with `Global.text_score < 0,5` while PaddleOCR brings the threshold to 0—
+**it was refuted as clean as possible: it does not move a tenth.**
 
-**MEDIDO**, RapidOCR PP-OCRv6 small:
+**MEASURED**, RapidOCR PP-OCRv6 small:
 
-| cambio sobre el defecto | d3 | d4c | d4 |
+| change over the flaw | d3 | d4c | d4 |
 |---|---:|---:|---:|
-| — (defecto) | 75,95 | 29,36 | 36,91 |
+| — (defect) | 75,95 | 29,36 | 36,91 |
 | `Global.text_score = 0,0` | **75,95** | **29,36** | **36,91** |
 | `Global.text_score = 0,1` | 75,95 | 29,36 | 36,91 |
 | `Global.use_cls = false` | 75,95 | 29,36 | 36,91 |
@@ -432,14 +331,10 @@ renglones con `Global.text_score < 0,5` mientras PaddleOCR trae el umbral a 0—
 | `Det.box_thresh = 0,3` | 75,95 | **7,05** | 30,54 |
 | `Det.limit_side_len = 1200` | **49,37** | 29,36 | 36,91 |
 
-Dos perillas mueven algo (`box_thresh` en d4c, `limit_side_len` en d3) y ninguna
-explica el salto. Se probó además el **A/B en las dos direcciones** sobre el reescalado
-interno del detector —RapidOCR usa `limit_side_len=736` con `limit_type=min`, PaddleOCR
-usa `64`, así que sobre d3 (647×850) RapidOCR **amplía** la página y PaddleOCR no— y
-**también quedó refutado**: RapidOCR con `64` sigue en 75,95 y PaddleOCR con `736`
-sigue en 3,80.
+Two knobs move something (`box_thresh` d4c, `limit_side_len` in d3) and no one explains the step **A/B in both directions** on the internal re-scaling of the detector —RapidOCR uses `limit_side_len=736` with `limit_type=min`, PaddleOCR uses `64`, so on d3 (647×850) RapidOCR **wide** the page and PaddleOCR not—and
+**also was refuted**: RapidOCR with `64` continues in 75,95 and PaddleOCR with `736` continues in 3,80.
 
-La respuesta estaba en comparar los **dos ficheros de configuración del mismo modelo**:
+The answer was to compare the **two configuration files of the same model**:
 
 | | PaddleX (`~/.paddlex/official_models/PP-OCRv6_small_det/inference.yml`) | RapidOCR (`rapidocr/config.yaml`) |
 |---|---|---|
@@ -450,191 +345,139 @@ La respuesta estaba en comparar los **dos ficheros de configuración del mismo m
 | `unclip_ratio` | 1,4 | 1,6 |
 | `max_candidates` | 3000 | 1000 |
 
-**Los mismos pesos con distinta normalización de entrada.** El `inference.yml` que
-Baidu distribuye **junto al modelo** declara las estadísticas de ImageNet; RapidOCR
-aplica 0,5/0,5 a todas las versiones por igual.
+**The same weights with different input normalization.** The `inference.yml` which Baidu distributes **next to the model** declares statistics of ImageNet; RapidOCR applies 0,5/0,5 to all versions alike.
 
-**El A/B — MEDIDO.** RapidOCR ONNX, PP-OCRv6 **small**, mismo checkpoint en las cinco
-filas:
+**A/B — MEA.** RapidOCR ONNX, PP-OCRv6 **small**, same checkpoint in the five rows:
 
-| configuración | d3 | d4c | d4 |
+| configuration | d3 | d4c | d4 |
 |---|---:|---:|---:|
-| defecto de RapidOCR | **75,95** | 29,36 | 36,91 |
-| solo post-proceso de PaddleX (`thresh`/`box_thresh`/`unclip`/`max_cand`) | 75,95 | 32,21 | 36,58 |
-| **solo `mean`/`std` de ImageNet (orden RGB)** | **11,39** | 1,01 | 20,13 |
-| **solo `mean`/`std` de ImageNet (orden BGR)** | **8,86** | 1,01 | 18,79 |
-| **normalización + post-proceso de PaddleX** | **3,80** | **1,17** | **18,62** |
-| *(referencia: PaddleOCR con el mismo PP-OCRv6 small)* | *3,80* | *1,01* | *19,80* |
+| defect of RapidOCR | **75,95** | 29,36 | 36,91 |
+| only post-process of PaddleX (`thresh`/`box_thresh`/`unclip`/`max_cand`) | 75,95 | 32,21 | 36,58 |
+| **only `mean`/`std` imageNet (ordinary RGB)** | **11,39** | 1,01 | 20,13 |
+| **only `mean`/`std` of ImageNet (BGR order))** | **8,86** | 1,01 | 18,79 |
+| **standardization + post-process of PaddleX** | **3,80** | **1,17** | **18,62** |
+| *(reference: PaddleOCR with the same PP-OCRv6 small)* | *3,80* | *1,01* | *19,80* |
 
-**Con todas las letras: la normalización sola vale 64,6 puntos de CER en d3
-(75,95 → 11,39); el post-proceso solo no vale nada (0,0 puntos); y los dos juntos
-reproducen la cifra de PaddleOCR exactamente: 3,80 %.**
+**With all the letters: normalization only is worth 64,6 CER points in d3 (75,95 → 11,39); the post-process is worth nothing (0,0 points); and the two together reproduce the figure of PaddleOCR exactly: 3,80 %.**
 
-Funciona igual con `medium`: RapidOCR PP-OCRv6 medium con la normalización de PaddleX
-da **2,53 %** en d3 — el número exacto de PaddleOCR.
+It works the same with `medium`: RapidOCR PP-OCRv6 medium with the standardization of PaddleX da **2,53 %** in d3 — the exact number of PaddleOCR.
 
-Y también mejora la configuración vieja: RapidOCR **PP-OCRv5 mobile** con esos valores
-pasa de **77,22 % a 54,43 %** en d3 y de 15,60 % a **8,05 %** en d4c.
+And also improves the old configuration: RapidOCR **PP-OCRv5 mobile** with those values passes from **77,22 % to 54,43 %** d3 and 15,60 % to **8,05 %** d4c.
 
-### 7.5 Qué significa esto para FileX
+### 7.5 What this means to FileX
 
-1. **La asimetría no era del modelo: era un defecto de configuración de RapidOCR 3.9.2
-   con la familia PP-OCRv6.** La conclusión de `HUECOS.md` («es límite de modelo —
-   PP-OCRv5 mobile frente al medium de Paddle») y la corrección parcial de
-   `ocr-ppp-nativos.md` §6 («no es la generación del backbone; quizá el tamaño»)
-   **quedan las dos superadas**: no es ni la generación, ni el tamaño, ni el idioma.
-2. **Docling hereda el defecto.** `Docling + RapidOCR backend="torch"` es la ruta que el
-   plan de FileX da por buena y construye RapidOCR con los parámetros por defecto: por
-   eso da 75,9 % en d3 en `ocr-ppp-nativos.md` §3. **Es corregible desde fuera**, sin
-   parchear el paquete, pasando los parámetros del detector.
-3. **Es la corrección más barata medida en este proyecto**: seis números en un
-   diccionario por **72,2 puntos de CER**.
-4. **Y deja una regla general, no un parche:** *cuando el motor y el modelo vienen de
-   proyectos distintos, hay que comprobar que el preprocesado que aplica el motor es el
-   que declara el fichero de configuración del modelo.* Es el mismo tipo de fallo que
-   `onnxruntime-gpu` cayendo a CPU en silencio: nada da error, solo empeora.
+1. **Asymmetry was not model: it was a defect in RapidOCR configuration 3.9.2 with the PP-OCRv6 family.** The conclusion of `HUECOS.md` («is model limit — PP-OCRv5 mobile versus Paddle's medium» and partial correction of
+   `ocr-ppp-nativos.md` §6 («is not the generation of the backbone; perhaps the size»)
+   **two more over**: it's neither generation, nor size, nor language.
+2. **Docling inherits the defect.** `Docling + RapidOCR backend="torch"` is the route that the FileX plan gives for good and builds RapidOCR with default parameters: that's why it gives 75,9 % d3 en `ocr-ppp-nativos.md` §3. **It's correctable from the outside**, without patching the package, passing the parameters of the detector.
+3. **It is the cheapest correction measured in this project**: six numbers in a dictionary by **72,2 CER points**.
+4. **And leave a general rule, not a patch:** *when the engine and model come from different projects, it is necessary to check that the preprocessing that the engine applies is the one that declares the model configuration file.* It's the same kind of failure that
+   `onnxruntime-gpu` falling to CPU in silence: nothing makes mistake, it only gets worse.
 
-### 7.6 La prueba que cierra el argumento: contar cajas
+### 7.6 The test that closes the argument: count boxes
 
-**MEDIDO.** La página de `d4` tiene **12 renglones**; la de `d3`, **3**. Recuento de
-cajas de texto que devuelve el detector:
+**MEASURED.** The page `d4` has **12 linens**; of the `d3`, **3**. Text box count back the detector:
 
-| configuración | d3 (3 renglones) | d4c (12) | **d4 (12)** |
+| configuration | d3 (3 linens) | d4c (12) | **d4 (12)** |
 |---|---:|---:|---:|
 | PaddleOCR PP-OCRv6 medium | **3/3** | 12/12 | **12/12** |
 | PaddleOCR PP-OCRv6 small | **3/3** | 12/12 | 11/12 |
-| RapidOCR PP-OCRv6 small, **defecto** | **1/3** | 10/12 | **8/12** |
-| RapidOCR PP-OCRv5 mobile, defecto | **1/3** | 11/12 | 8/12 |
-| **RapidOCR PP-OCRv6 small + normalización de PaddleX** | **3/3** | **12/12** | **12/12** |
+| RapidOCR PP-OCRv6 small, **defect** | **1/3** | 10/12 | **8/12** |
+| RapidOCR PP-OCRv5 mobile, defect | **1/3** | 11/12 | 8/12 |
+| **RapidOCR PP-OCRv6 small + standardization of PaddleX** | **3/3** | **12/12** | **12/12** |
 
-Esto convierte el argumento en medida y cierra las dos preguntas a la vez:
+This makes the argument to measure and closes the two questions at once:
 
-- **El fallo de RapidOCR en d3 es del DETECTOR: encuentra 1 renglón de 3.** No es que
-  lea mal; es que no ve. Y **la normalización lo arregla: pasa a 3 de 3.**
-- **PaddleOCR sobre `d4` encuentra 12 de 12 y aun así comete 19,30 % de CER.** Todo ese
-  error es del **reconocedor**. Es la comprobación directa del criterio (b).
+- **The RapidOCR failure in d3 is from the DETECTOR: finds 1 line of 3.** It's not that he reads wrong; he doesn't see **normalization fixes it: it goes to 3 of 3.**
+- **PaddleOCR about `d4` you are 12 of 12 and yet come 19,30 % of CER.** All that mistake is about **acknowledgment**. It is the direct check of the criterion (b).
 
 ---
 
-## 8. La regla R1 revisada: el techo ×1,4 no se transfiere
+## 8. The rule R1 revised: ceiling ×1,4 not transferred
 
-`ocr-ppp-nativos.md` §9 fijó `ppp_ocr = clamp(ppp_nativos, 100, ppp_nativos × 1,4)`,
-con el techo justificado por una meseta medida **sobre d3, un documento de 100 ppp
-nativos**. Con `escaneado_d4` (200 ppp nativos) ese techo se puede probar por primera
-vez en otro punto de partida — **MEDIDO**:
+`ocr-ppp-nativos.md` §9 set `ppp_ocr = clamp(ppp_nativos, 100, ppp_nativos × 1,4)`, with the ceiling justified by a meseta measured **on d3, a document 100 native dpi**. With `escaneado_d4` (200 native dpi) that roof can be tested for the first time at another starting point — **MEASURED**:
 
-| motor | `d4` a 200 ppp (nativo) | `d4` a **280 ppp (= ×1,4)** | efecto del techo |
+| engine | `d4` to 200 dpi (native) | `d4` to **280 dpi (= ×1,4)** | ceiling effect |
 |---|---:|---:|---|
-| PaddleOCR PP-OCRv6 medium | **19,30** | **36,24** | **+16,9 puntos, peor** |
-| RapidOCR PP-OCRv6 small **corregido** | **18,62** | 28,86 | **+10,2 puntos, peor** |
-| RapidOCR PP-OCRv5 mobile (defecto) | 41,78 | 41,95 | +0,2, indiferente |
+| PaddleOCR PP-OCRv6 medium | **19,30** | **36,24** | **+16,9 points, worse** |
+| RapidOCR PP-OCRv6 small **fixed** | **18,62** | 28,86 | **+10,2 points, worse** |
+| RapidOCR PP-OCRv5 mobile (defecto) | 41,78 | 41,95 | +0,2, indifferent |
 
-**Con todas las letras: aplicar el techo ×1,4 sobre un original de 200 ppp empeora al
-mejor motor en 16,9 puntos de CER.** La meseta de `ocr-ppp-nativos.md` §5 es una
-propiedad del par (documento, motor), no una constante.
+**With all the letters: apply the ceiling ×1,4 about an original 200 dpi gets worse at the best engine in 16,9 CER points.** The plateau `ocr-ppp-nativos.md` §5 is a property of the pair (document, motor), not a constant.
 
-**La lectura correcta, y encaja con §7.6:** lo que decide no es el factor sobre el
-nativo sino **el tamaño en píxeles que llega al detector**. `d3` a ×1,4 son 907 px de
-ancho; `d4` a ×1,4 son **1 812**. Son regímenes distintos y no hay razón para que
-compartan un multiplicador.
+**The right reading, and it fits with §7.6:** what you decide is not the factor on the native but **the size in pixels that arrives at the detector**. `d3` to ×1,4 are 907 px wide; `d4` to ×1,4 are **1 812**. They are different regimes and there is no reason for them to share a multiplier.
 
-**Propuesta de R1 corregida — PENDIENTE de validar fuera de este corpus:**
+**Proposal R1 corrected — PENDING de validar fuera de este corpus:**
 
 ```
 ppp_ocr = clamp(ppp_nativos, 100, 200)      # techo ABSOLUTO, no relativo
 ```
 
-Se apoya en lo medido aquí y en `ocr-ppp-nativos.md` §5: d2 y d3 (100 nativos) toleran
-hasta 140 ppp; `d4` (200 nativos) se degrada ya a 280; y el patológico, que es de 200
-nativos, siempre fue el mejor caso. **Un techo absoluto de 200 ppp no viola ninguna de
-las dos medidas y el techo relativo ×1,4 sí.** El suelo de 100 se mantiene sin cambios:
-sigue siendo lo medido.
+It supports what is measured here and on `ocr-ppp-nativos.md` §5: d2 and d3 (100 natives) tolerate up to 140 dpi; `d4` (200 natives) is already degraded to 280; and the pathological, which is 200 native, it was always the best case. **An absolute roof 200 dpi does not violate either of the measures and the relative ceiling ×1,4 yes.** The floor 100 it remains unchanged:
+remains the measured.
 
 ---
 
-## 9. La medida CPU/GPU
+## 9. The CPU/GPU measure
 
-`ocr-ppp-nativos.md` §10 la dejaba pendiente en una línea. Es barata y cambia el
-diseño del sidecar, así que se hizo. **Hipótesis declarada antes de medir:**
+`ocr-ppp-nativos.md` §10 was cheap and the design of the sidecar changed, so it was made. **Hypothesis declared before measuring:**
 
-> *RapidOCR en CPU a ppp nativos ≈ RapidOCR en GPU a 200 ppp. Si se confirma, la GPU
-> deja de ser necesaria para el OCR de FileX y eso cambia el hito 6.*
+> *RapidOCR on CPU to native dpi ≈ RapidOCR on GPU to 200 dpi. If confirmed, the GPU ceases to be necessary for the FileX OCR and that changes the milestone 6.*
 
-### 9.1 El contraste directo de la hipótesis
+### 9.1 The direct contrast of the hypothesis
 
-**MEDIDO.** Mediana de n=9, sin muestreador de VRAM, RapidOCR PP-OCRv5 mobile ONNX.
+**MEASURED.** Medium of n=9, without VRAM sampling, RapidOCR PP-OCRv5 mobile ONNX.
 
-| documento | ppp nativos | **CPU a nativos** | **GPU a 200 ppp** | cociente | ¿se cumple? |
+| document | native dpi | **CPU to natives** | **GPU to 200 dpi** | quotient | is fulfilled? |
 |---|---:|---:|---:|---:|---|
-| `escaneado_d3` | 100 | **219,9 ms** | **208,8 ms** | **×1,05** | **sí** |
-| `escaneado_d2` | 100 | 262,6 ms | 192,3 ms | ×1,37 | casi |
+| `escaneado_d3` | 100 | **219,9 ms** | **208,8 ms** | **×1,05** | **yes** |
+| `escaneado_d2` | 100 | 262,6 ms | 192,3 ms | ×1,37 | almost |
 | `escaneado_d1` | 150 | 460,6 ms | 203,8 ms | **×2,26** | **no** |
-| `patologico_escaneado` | 200 | 995,1 ms | 433,5 ms | ×2,30 | no aplica (ya está a 200) |
-| `escaneado_d4` | 200 | 1 192,0 ms | 454,3 ms | ×2,62 | no aplica |
+| `patologico_escaneado` | 200 | 995,1 ms | 433,5 ms | ×2,30 | does not apply (he is already a 200) |
+| `escaneado_d4` | 200 | 1 192,0 ms | 454,3 ms | ×2,62 | not applicable |
 
-**Veredicto: la hipótesis se cumple exactamente donde el ahorro de píxeles es máximo y
-se cae en cuanto no lo es.** Se sostiene en d3 (×1,05), casi en d2 (×1,37) y **falla en
-d1 (×2,26)**, cuyo factor evitado es solo ×1,33. Y para los documentos que ya están a
-200 ppp nativos —el patológico y todo `d4`— **la comparación no existe**: no hay
-interpolación que evitar, así que la GPU compite contra la CPU en igualdad y gana
+**Verdict: The hypothesis is fulfilled exactly where the pixel savings are maximum and falls as soon as it is not.** It is sustained in d3 (×1,05), almost in d2 (×1,37) and **flaw in d1 (×2,26)**, whose avoided factor is only ×1,33. And for the documents that are already in 200 native dpi — pathological and all `d4`— **comparison does not exist**: there is no interpolation to avoid, so the GPU competes against the CPU on equality and wins
 ×2,3-2,6.
 
-### 9.2 CPU contra GPU a la misma resolución — el dato que sí decide
+### 9.2 CPU against GPU to the same resolution — the fact that it does decide
 
-**MEDIDO.** Cociente CPU/GPU con la **misma** imagen de entrada:
+**MEASURED.** CPU/GPU ratio with **same** input image:
 
-| motor | rango del cociente CPU/GPU | tiempo en CPU a ppp nativos |
+| engine | CPU/GPU ratio range | time on CPU to native dpi |
 |---|---:|---|
-| **RapidOCR** (ONNX, v5 mobile) | **×2,30 – ×3,75** | **0,22 – 1,19 s/página** |
-| **RapidOCR corregido** (v6 small + norm. PaddleX) | ×2,30 – ×4,63 | **0,32 – 1,18 s/página** |
-| **PaddleOCR** (v6 medium) | **×9,78 – ×13,78** | **0,88 – 5,42 s/página** |
-| **EasyOCR** | ×6,54 – ×12,04 | 1,91 – 7,68 s/página |
-| **Docling + RapidOCR** (tubería completa) | ×2,84 – ×3,29 | 1,06 – 1,96 s/página (`onnxruntime`) |
+| **RapidOCR** (ONNX, v5 mobile) | **×2,30 – ×3,75** | **0,22 – 1,19 s/page** |
+| **RapidOCR corrected** (v6 small + norm. PaddleX) | ×2,30 – ×4,63 | **0,32 – 1,18 s/page** |
+| **PaddleOCR** (v6 medium) | **×9,78 – ×13,78** | **0,88 – 5,42 s/page** |
+| **EasyOCR** | ×6,54 – ×12,04 | 1,91 – 7,68 s/page |
+| **Docling + RapidOCR** (complete pipe) | ×2,84 – ×3,29 | 1,06 – 1,96 s/page (`onnxruntime`) |
 
-**Lo que esto significa para el hito 6, con todas las letras:**
+**What this means to the milestone 6, with all the letters:**
 
-1. **Para RapidOCR la GPU no es necesaria: es una comodidad de ×2,3-3,8.** En CPU una
-   página cuesta menos de 1,2 s incluso a 200 ppp. **Y la versión corregida de §7.4 da
-   18,62 % de CER en d4 y 3,80 % en d3 corriendo en CPU** — mejor que PaddleOCR con GPU
-   (19,30 % y 2,53 %) en el primero y equivalente en el segundo.
-2. **Para PaddleOCR la GPU sí es necesaria: ×10-14.** 5,4 s por página en CPU no es una
-   opción para un servicio.
-3. **Combinando 1 y 2 con §7.4: FileX puede hacer OCR de calidad de PaddleOCR sin
-   GPU**, usando RapidOCR ONNX con el PP-OCRv6 small y la normalización correcta. Eso
-   es lo que cambia el hito 6 — **no la hipótesis de los ppp, que solo se cumple a
-   medias.**
-4. **RapidOCR también gana en carga en frío**: 3,4-3,7 s frente a 18,4 s (PaddleOCR en
-   GPU) y **62,9 s** (PaddleOCR en CPU). Para un sidecar que arranca bajo demanda, eso
-   pesa tanto como el tiempo por página.
+1. **For RapidOCR the GPU is not necessary: it is a comfort of ×2,3-3,8.** On CPU a page costs less than 1,2 even to 200 dpi. **And the corrected version of §7.4 gives 18,62 % of CER in d4 and 3,80 % in d3 running on CPU** — better than PaddleOCR with GPU (19,30 % and 2,53 %) in the first and equivalent in the second.
+2. **For PaddleOCR the GPU is necessary: ×10-14.** 5,4 s per page on CPU is not an option for a service.
+3. **Combining 1 and 2 with §7.4: FileX can make PaddleOCR quality OCR without GPU**, using RapidOCR ONNX with PP-OCRv6 small and the correct standardization. That’s what changes the milestone 6 — **not the dpi hypothesis, which is only met in half.**
+4. **RapidOCR also wins in cold load**: 3,4-3,7 compared with 18,4 s (PaddleOCR on GPU) and **62,9 s** (PaddleOCR on CPU). For a sidecar that starts on demand, that weighs as much as time per page.
 
-### 9.3 «CPU y GPU dan salida idéntica carácter a carácter»: **REFUTADO**
+### 9.3 «CPU and GPU give identical output character to character»: **REFUTED**
 
-`gpu-fase2.md` §2 lo midió sobre tres configuraciones de RapidOCR y dos de EasyOCR y
-concluyó que la GPU **no compra precisión, solo velocidad**. Con el corpus nuevo y
-las 21 celdas comparables — **MEDIDO**:
+`gpu-fase2.md` §2 measured it on three RapidOCR and two EasyOCR configurations and concluded that the GPU **not buy precision, only speed**. With the new corpus and the 21 comparable cells — **MEASURED**:
 
-| motor | celdas comparadas | **celdas con salida distinta** | mayor discrepancia |
+| engine | compared cells | **cells with different output** | increased discrepancy |
 |---|---:|---:|---|
-| RapidOCR | 9 | **1** | `d3` a 200 ppp: **65,82 % (GPU) vs 70,89 % (CPU)** |
+| RapidOCR | 9 | **1** | `d3` to 200 dpi: **65,82 % (GPU) vs 70,89 % (CPU)** |
 | PaddleOCR | 9 | **1** | `d4`: 19,30 % (GPU) vs 19,63 % (CPU) |
-| EasyOCR | 3 | **3** | `d3` a 200 ppp: 59,49 % (GPU) vs 56,96 % (CPU) |
+| EasyOCR | 3 | **3** | `d3` to 200 dpi: 59,49 % (GPU) vs 56,96 % (CPU) |
 
-**5 de 21 celdas difieren.** La conclusión matizada, que es la útil: *la salida coincide
-mientras el documento es fácil; en la zona de degradación donde el motor duda, el
-dispositivo cambia el resultado, y puede cambiarlo en cualquier dirección* —la CPU es
-mejor en dos celdas y peor en tres—. **Para FileX significa que no se puede validar en
-CPU y desplegar en GPU dando por hecho el mismo resultado**, y que una prueba de
-regresión de OCR tiene que fijar el dispositivo.
+**5 of 21 cells differ.** The nuanced conclusion, which is the useful: *the output matches while the document is easy; in the degradation area where the engine doubts, the device changes the result, and can change it in any direction* —the CPU is better in two cells and worse in three—. **For FileX means that you can not validate on CPU and deploy on GPU by doing the same result**, and that a test
+OCR regression has to fix the device.
 
-*Matiz honesto:* EasyOCR difiere en la salida de `d3` a 100 ppp aunque el CER coincida
-(54,43 % en las dos). Es una permutación del texto, no un cambio de calidad.
+*Honest Matiz:* EasyOCR differs in the output `d3` to 100 dpi although the CER coincides (54,43 % in the two). It is a permutation of the text, not a change of quality.
 
-### 9.4 Backend por dispositivo en docling: confirmado
+### 9.4 Backend by device in docling: confirmed
 
-**MEDIDO.** Mediana de n=9, tubería completa de docling (incluye maquetación), a ppp
-nativos.
+**MEASURED.** Medium of n=9, complete docling pipe (includes maquetation), to native dpi.
 
-| documento | **CUDA `torch`** | **CPU `torch`** | **CPU `onnxruntime`** |
+| document | **CUDA `torch`** | **CPU `torch`** | **CPU `onnxruntime`** |
 |---|---:|---:|---:|
 | `patologico_escaneado` (200) | 736,0 | 2 167,9 | **1 735,3** |
 | `escaneado_d1` (150) | 474,7 | 1 468,7 | **1 258,5** |
@@ -642,39 +485,31 @@ nativos.
 | `escaneado_d3` (100) | 370,6 | 1 075,7 | **1 063,2** |
 | `escaneado_d4` (200) | 680,9 | 2 237,9 | **1 962,1** |
 
-**En CPU, `onnxruntime` es más rápido que `torch` en las cinco filas**, entre un 1,2 % y
-un 20,0 % (media 11,0 %). Confirma la regla que ya estaba medida —*en CPU `onnxruntime`, en
-CUDA `torch`*— y le pone número en este corpus. **El CER es idéntico en las tres
-columnas**, así que la elección de backend es puramente de coste.
+**On CPU, `onnxruntime` it's faster than it is `torch` in the five rows**, between a 1,2 % and a 20,0 % (average 11,0 %). Confirm the rule that was already measured —*on CPU `onnxruntime`, in CUDA `torch`*— and puts him in this corpus. **The CER is identical in the three columns**, so the choice of backend is purely cost.
 
-### 9.5 VRAM y carga en frío sobre la familia d4
+### 9.5 VRAM and cold load on the family d4
 
-**MEDIDO**, pasada con muestreador (100 ms), sobre las 7 imágenes de la familia a ppp
-nativos (200-240).
+**MEASURED**, past with sampling (100 (ms), on 7 family images to native dpi (200-240).
 
-| motor | base MiB | tras carga MiB | **pico MiB** | **coste propio MiB** | carga en frío |
+| engine | base MiB | after loading MiB | **miB** | **own cost MiB** | cold load |
 |---|---:|---:|---:|---:|---:|
-| Docling+RapidOCR torch | 2 897 | — | 4 381 | **+1 484** | ~20 s (proceso) |
+| Docling+RapidOCR torch | 2 897 | — | 4 381 | **+1 484** | ~20 (processing)) |
 | RapidOCR ONNX | 2 906 | 3 076 | 5 471 | **+2 565** | **3,9 s** |
 | PaddleOCR | 2 878 | 3 157 | 5 586 | **+2 708** | 5,5 s |
 | EasyOCR | 2 907 | 3 145 | **7 337** | **+4 430** | 7,0 s |
 
-Nada se acerca al peor caso de `ocr-ppp-nativos.md` §7.2 (EasyOCR a 11 877 MiB), y la
-razón es exactamente la que aquella regla predice: **aquí no se sobremuestrea nada.**
-A 200 ppp nativos EasyOCR cuesta 4 430 MiB; a 300 ppp costaba 9 811. **Aplicar R1 es lo
-que hace predecible el presupuesto de VRAM**, y con `d4` vuelve a verse.
+Nothing comes near the worst case of `ocr-ppp-nativos.md` §7.2 (EasyOCR to 11 877 MiB), and the reason is exactly the one that rule predicts: **nothing's overshowing here.** A 200 dpi native EasyOCR costs 4 430 MiB; a 300 dpi coasted 9 811. **Apply R1 is what makes VRAM budget predictable**, and with `d4` see you again.
 
-*Aviso de comparabilidad:* estas cifras llevan **7 imágenes** de 200-240 ppp; las de
-`ocr-ppp-nativos.md` §7.2 llevaban 40 imágenes de 75 a 300 ppp. Son picos de tandas
-distintas y solo la columna «coste propio» es comparable entre motores.
+*Comparability notice:* these figures are **7 images** of 200-240 dpi; those of
+`ocr-ppp-nativos.md` §7.2 they wore 40 images of 75 to 300 dpi. These are different tantrum peaks and only the column "own cost" is comparable between motors.
 
 ---
 
-## 10. Reglas para FileX que salen de este informe
+## 10. FileX rules that come out of this report
 
-### R6 (nueva) — Fijar la normalización del detector de RapidOCR
+### R6 (new) — Fix the standardization of the RapidOCR detector
 
-**La más barata del proyecto: seis números por 72,2 puntos de CER.**
+**The cheapest of the project: six numbers per 72,2 CER points.**
 
 ```python
 params = {
@@ -687,15 +522,13 @@ params = {
 }
 ```
 
-Aplica a **RapidOCR ONNX y a Docling+RapidOCR** con la familia **PP-OCRv6**. Sin ella,
-el detector encuentra 1 renglón de 3 en `d3` y 8 de 12 en `d4`.
+Apply to **RapidOCR ONNX and Docling+RapidOCR** with the family **PP-OCRv6**. Without it, the detector finds 1 line of 3 in `d3` and 8 of 12 in `d4`.
 
-### R3 revisada — la tabla de selección de motor cambia
+### R3 revised — Engine Selection Table Changes
 
-**MEDIDO.** Con R6 aplicada, la elección de motor de `ocr-ppp-nativos.md` §9 R3 ya no
-se sostiene:
+**MEASURED.** With R6 applied, the choice of motor `ocr-ppp-nativos.md` §9 R3 it's no longer held up:
 
-| documento | PaddleOCR v6 medium (GPU) | **RapidOCR v6 small + R6 (GPU)** | **RapidOCR v6 small + R6 (CPU)** |
+| document | PaddleOCR v6 medium (GPU)) | **RapidOCR v6 small + R6 (GPU)** | **RapidOCR v6 small + R6 (CPU)** |
 |---|---:|---:|---:|
 | `patologico_escaneado` | 0,00 % · 296 ms | **0,00 % · 446 ms** | 0,00 % · 1 024 ms |
 | `escaneado_d1` | 0,00 % · 162 ms | **0,00 % · 125 ms** | 0,00 % · 532 ms |
@@ -703,104 +536,79 @@ se sostiene:
 | `escaneado_d3` | **2,53 %** · 90 ms | 3,80 % · 82 ms | 3,80 % · 380 ms |
 | `escaneado_d4` | 19,30 % · 393 ms | **18,62 % · 340 ms** | **18,62 % · 1 178 ms** |
 
-**Un solo motor cubre el corpus entero**, es más rápido que PaddleOCR en cuatro de las
-cinco filas, arranca en 3,7 s en vez de 18,4, y **funciona en CPU**. La regla
-«degradación severa → cambiar a PaddleOCR» pierde su motivo: la diferencia que la
-justificaba era el defecto de configuración, no el motor.
+**One single motor covers the entire corpus**, is faster than PaddleOCR in four of the five rows, start in 3,7 instead of 18,4, and **works on CPU**. The rule "severe degradation" → changing to PaddleOCR" loses its motive: the difference that justified it was the configuration defect, not the engine.
 
-*La excepción sigue siendo `d3`, donde PaddleOCR gana por 1,27 puntos — un carácter
-sobre 79. No es base para una regla de conmutación.*
+*The exception remains `d3`, where PaddleOCR wins 1,27 points — a character on 79. It's not a basis for a switching rule.*
 
-### R4 confirmada y ampliada
+### R4 confirmed and expanded
 
-`OcrOptions.scale` explícito, siempre. Aquí se fijó por documento desde los ppp nativos
-(`scale = ppp/72`) y la sonda confirma que llegan al motor **exactamente** los píxeles
-esperados: 1294×1716 para `d4`, 647×850 para `d3`, 1552×2080 para `d4f`. Con el defecto
-(`scale=3,0` → 216 ppp) `d4` habría entrado a ×1,08 —benigno— pero `d3` a ×2,16, que es
-donde se rompe.
+`OcrOptions.scale` explicit, always. Here it was fixed by document from native ppps (`scale = ppp/72`) and the probe confirms that they arrive at the engine **exactly** the expected pixels: 1294×1716 for `d4`, 647×850 for `d3`, 1552×2080 for `d4f`. With the defect (`scale=3,0` → 216 dpi) `d4` I would have entered ×1,08 —benign—but `d3` to ×2,16, that's where it breaks.
 
-### R7 (nueva) — Toda cifra de calidad de OCR en español, con la métrica acentuada
+### R7 ((new) — All OCR quality in Spanish, with accented metric
 
-Medido: 155 caracteres de error ocultos en 28 celdas, hasta 23 en una. Y hay un caso
-—RapidOCR sobre `d4`— donde el motor **no recupera ni uno de los 35 caracteres
-acentuados** y la métrica antigua le da 38,59 % en vez de 41,78 %.
+Measured: 155 hidden error characters 28 cells, up to 23 and there's a case—RapidOCR about `d4`— where the engine **he doesn't get one of the 35 accentuated characters** and the old metric gives 38,59 % instead of 41,78 %.
 
 ---
 
-## 11. Qué queda PENDIENTE
+## 11. What's left of the
 
-- **Validar R6 fuera de este corpus.** La corrección está medida sobre 5 documentos y
-  1 página cada uno. Antes de meterla en FileX hay que pasarla por el patrón oro.
-- **El techo de R1.** La propuesta `clamp(nativos, 100, 200)` de §8 encaja con todo lo
-  medido, pero **no se ha barrido** la curva de ppp sobre `d4` como se hizo sobre `d3`.
-  Faltan los puntos entre 200 y 280 y por encima de 280.
-- **`magick -deskew 40%` sobre la familia d4.** Sigue sin medirse su interacción con el
-  techo, ahora con documentos rotados de −4° a +4°.
-- **La heurística de degradación severa** (`ocr-ppp-nativos.md` §9 R3): con `d4` ya hay
-  un caso con gradiente contra el que calibrarla, y con el recuento de cajas de §7.6 hay
-  una señal candidata: **cajas detectadas frente a área de texto**. **PENDIENTE.**
-- **Degradación realista.** `d4` es sintético. Sombra de encuadernación, curvatura de
-  página y transparencia del papel no están.
-- **EasyOCR sigue sin caso útil**: 61,41 % en `d4`, 73,32 % en `d4e`, sin escala.
-- **La sonda de carga de CPU falló y las tandas de CPU no llevan línea base.** Ver §12.
+- **Validate R6 outside of this corpus.** Correction is measured on 5 documents and documents 1 page each. Before you enter FileX you have to pass it through the gold standard.
+- **The roof of the R1.** The proposal `clamp(nativos, 100, 200)` of §8 fits with everything measured, but **he hasn't swept away** the dpi curve over `d4` as it was done on `d3`.
+  The points are missing between 200 and 280 and above 280.
+- **`magick -deskew 40%` on the family d4.** Its interaction with the roof remains unmeasured, now with broken documents −4° to +4°.
+- **The heuristic of severe degradation** (`ocr-ppp-nativos.md` §9 R3): with `d4` there's already a gradient case against which to calibrate it, and with the counting of boxes of §7.6 there's a candidate sign: **boxes detected compared with text area**. **PENDING.**
+- **Realistic degradation.** `d4` is synthetic. Binding shadows, page curvature and paper show-through are absent.
+- **EasyOCR remains unused**: 61,41 % in `d4`, 73,32 % in `d4e`, without scale.
+- **The CPU load probe failed and CPU tandas do not carry base line.** See §12.
 
 ---
 
-## 12. Reglas del encargo, cumplidas — y lo que falló
+## 12. Rules of the order, fulfilled — and what failed
 
-| regla | estado |
+| rule | status |
 |---|---|
-| Escribir solo en `bench/corpus-d4.md`, `bench/salidas-corpus-d4/` y `corpus/pdf/escaneado_d4*` | **Cumplida.** Los maestros, `analysis/`, `repos/`, `bench/scripts/`, `bench/salidas-ocr-ppp/` y los informes de otros agentes, sin tocar |
-| No tocar `d1`, `d2`, `d3`, `patologico_escaneado` | **Cumplida.** Solo lectura; sus `.pdf` conservan fecha del 20 de agosto |
-| Copiar los arneses compartidos en vez de modificarlos | **Cumplida.** `ocr_eval.py` → `ocr_eval_d4.py`; `gen_corpus_ocr.sh` → `gen_corpus_d4.py`; `20_ocr_lote.py` → `ocr_lote_d4.py`; `21_docling_lote.py` → `docling_lote_d4.py`. Los cuatro originales intactos |
-| Lock de GPU en todas las tandas | **Cumplida.** `gpu_acquire`/`gpu_release` en las **nueve** tandas (cribado, fase 2, 3, 3b, 3c, 3d, 3e, 4 y cierre). Lock libre al terminar |
-| No instalar en `.venv-ai` ni `.venv-paddle` | **Cumplida.** Nada instalado. Los pesos nuevos de RapidOCR fueron a `bench/salidas-corpus-d4/modelos/` vía `Global.model_root_dir`, y los de PaddleX a `~/.paddlex/`, los dos **fuera de los venv**. Comprobado: `.venv-ai\...\rapidocr\models\` conserva sus 10 ficheros con fecha del 19 de agosto |
-| Verificar `torch.cuda.is_available()` al terminar | **Cumplida.** `.venv-ai`: `torch 2.6.0+cu124`, `cuda True`, `NVIDIA GeForce RTX 3060`, `onnxruntime 1.22.0`. `.venv-paddle`: `paddle 3.2.0` compilado con CUDA, 1 dispositivo, `paddleocr 3.7.0` |
-| Medianas de n≥9 con etiqueta | **Cumplida.** n=9 en todas las tandas de medida (el cribado, que solo elige candidata, es n=1 y su elección se reprodujo **exactamente** con n=9). **Las 28 celdas de la validación salieron deterministas.** Todas las tandas salieron `SUCIA` (picos del 22 al 61 %): es estructural, la sesión remota estuvo activa |
-| Dos pasadas por el conflicto muestreador/tiempos | **Cumplida.** Pasada `_vram` con muestreo y pasada `_t` sin él |
-| Timeouts explícitos | **Cumplida.** `timeout` en las 72 invocaciones de motor (1 800–5 400 s). Ningún proceso colgado |
-| Dos intentos por problema, luego documentar | **Cumplida.** Ver abajo |
-| Borrar salidas grandes, dejar `MANIFIESTO` | **Cumplida.** `corpus/pdf/MANIFIESTO-d4.md` con `sha256`, tamaño y la orden exacta. Los PNG rasterizados y los 217 MB de pesos descargados se retiraron; se conservan los `.txt`, los `.json` y los registros |
+| Write only in `bench/corpus-d4.md`, `bench/salidas-corpus-d4/` and `corpus/pdf/escaneado_d4*` | **Met.** Teachers, `analysis/`, `repos/`, `bench/scripts/`, `bench/salidas-ocr-ppp/` and reports of other agents, without touching |
+| Don't touch `d1`, `d2`, `d3`, `patologico_escaneado` | **Met.** Just reading; his `.pdf` date of the 20 August |
+| Copy the shared harnesses instead of modifying them | **Met.** `ocr_eval.py` → `ocr_eval_d4.py`; `gen_corpus_ocr.sh` → `gen_corpus_d4.py`; `20_ocr_lote.py` → `ocr_lote_d4.py`; `21_docling_lote.py` → `docling_lote_d4.py`. The four originals intact |
+| GPU Lock on all the tandas | **Met.** `gpu_acquire`/`gpu_release` in the **nine** tandas (written, phase 2, 3, 3b, 3c, 3d, 3e, 4 lock free when finished |
+| Do not install `.venv-ai` nor `.venv-paddle` | **Met.** Nothing installed. RapidOCR’s new weights went to `bench/salidas-corpus-d4/modelos/` via `Global.model_root_dir`, and the PaddleXs to `~/.paddlex/`, both **outside the venv**. Verified: `.venv-ai\...\rapidocr\models\` preserves its 10 files with date of 19 August |
+| Verify `torch.cuda.is_available()` when it's over | **Met.** `.venv-ai`: `torch 2.6.0+cu124`, `cuda True`, `NVIDIA GeForce RTX 3060`, `onnxruntime 1.22.0`. `.venv-paddle`: `paddle 3.2.0` compiled with CUDA, 1 device, `paddleocr 3.7.0` |
+| Mediums of n≥9 with label | **Met.** n=9 in all measurements (the screening, which only chooses candidate, is n=1 and his choice was reproduced **exactly** with n=9). **The 28 validation cells were deterministic.** All the tandas came out `SUCIA` (peaks of the 22 to the 61 %): it's structural, the remote session was active |
+| Two passes by sampling conflict/times | **Met.** Pass `_vram` with sampling and past `_t` without him |
+| Explicit timeouts | **Met.** `timeout` in the 72 engine invocations (1 800–5 400 s). No process hanging |
+| Two trouble attempts, then document | **Met.** See below |
+| Delete big outputs, leave `MANIFIESTO` | **Met.** `corpus/pdf/MANIFIESTO-d4.md` with `sha256`, size and exact order 217 MB of discharged weights were removed; the `.txt`, the `.json` and records |
 
-### Lo que falló, con el error exacto
+### What failed, with the exact error
 
-1. **La sonda de carga de CPU devolvió `-1` en las 11 tandas de la fase 4.** Causa:
-   lanzada desde Git Bash, el proceso hijo hereda un `PATH` en formato unix
-   (`/c/Windows/System32`) que Windows no resuelve, y `subprocess` levanta
-   `FileNotFoundError: [WinError 2] El sistema no puede encontrar el archivo
-   especificado`. **Consecuencia real:** las medianas de CPU de §9 **no llevan línea
-   base de ocupación**, y en esta sesión había **otros dos agentes midiendo en CPU en
-   paralelo**. Los cocientes CPU/GPU son por tanto una **cota superior** del coste de
-   CPU: en una máquina ociosa serían iguales o mejores. **Corregido en el script**
-   (ruta absoluta a `powershell.exe`, verificado: devuelve `17`), pero **las medidas no
-   se repitieron** por no volver a tomar el lock.
-2. **`SOURCE_DATE_EPOCH` no hace reproducible el PDF de ImageMagick.** Dos ejecuciones
-   con la misma variable dan `sha256` distintos; el `/CreationDate` cambia igual.
-   Documentado en el MANIFIESTO en vez de insistir.
-3. **`rapidocr` no expone `__version__`** (`AttributeError`) y su `model_info` es un
-   diccionario anidado del que no se puede sacar el nombre del checkpoint por atributo;
-   hubo que buscarlo por expresión regular sobre el `repr`. Anecdótico, pero explica por
-   qué la columna de checkpoints de los `.json` del cribado sale con basura.
+1. **CPU load probe returned `-1` in the 11 phase tandas 4.** Cause:
+   launched from Git Bash, the son process inherits a `PATH` in unix format (`/c/Windows/System32`) that Windows does not solve, and `subprocess` up
+   `FileNotFoundError: [WinError 2] El sistema no puede encontrar el archivo especificado`. **Real implications:** CPU medians §9 **they don't have a base line of occupation**, and at this meeting **two other agents measuring in parallel CPU**. CPU/GPU ratios are therefore a **upper** CPU cost: in a idle machine they would be equal or better. **Corrected in the script**
+   (absolute route to `powershell.exe`, verified: return `17`), but **measures were not repeated** for not taking the lock again.
+2. **`SOURCE_DATE_EPOCH` ImageMagick's PDF is not reproducible.** Two executions with the same variable give `sha256` the different; the `/CreationDate` change the same.
+   Documented at the MANIFIESTO instead of insisting.
+3. **`rapidocr` no exposes `__version__`** (`AttributeError`) and its `model_info` is an annoying dictionary that you can't get the name of the checkpoint by attribute;
+   I had to look for it by regular expression on the `repr`. Anecdotal, but explains why the checkpoint column of the `.json` from the screening goes out with trash.
 
 ---
 
-## Ficheros
+## Files
 
-Todo en **`bench/salidas-corpus-d4/`**:
+Everything in **`bench/salidas-corpus-d4/`**:
 
-| fichero | qué es |
+| file | description |
 |---|---|
-| `d4_texto.py` | **fuente única de verdad** del texto y la maqueta. Lo importan el generador y el evaluador |
-| `gen_corpus_d4.py` | generador de las candidatas (copia adaptada de `bench/scripts/gen_corpus_ocr.sh`) |
-| `ocr_eval_d4.py` | evaluador con las dos métricas (copia adaptada de `bench/scripts/ocr_eval.py`) |
-| `preparar_img.py` | geometría + rasterizado a ppp nativos |
-| `ocr_lote_d4.py` | banco de PaddleOCR / RapidOCR / EasyOCR con modelo y tubería configurables |
-| `docling_lote_d4.py` | docling con `scale` explícito y sonda de píxeles reales |
-| `sondar_modelos.py`, `sondar_paddle.py` | catálogo real de modelos de cada motor |
-| `sonda_cajas.py` | recuento de cajas detectadas (§7.6) |
-| `tablas_d4.py` → `tablas.md` | todas las tablas, incluidas las que no cupieron aquí |
-| `run_cribado.sh`, `run_fase2.sh`, `run_fase3{,b,c,d,e}.sh`, `run_fase4.sh` | las nueve tandas, con su `gpu_acquire`/`gpu_release` |
-| `json/`, `texto/`, `logs/` | 60 ficheros de resultados, las salidas de OCR y los registros completos |
+| `d4_texto.py` | **unique source of truth** the text and the model |
+| `gen_corpus_d4.py` | female candidates (adjusted copy of the `bench/scripts/gen_corpus_ocr.sh`) |
+| `ocr_eval_d4.py` | 2 metrics (adapted copy of the `bench/scripts/ocr_eval.py`) |
+| `preparar_img.py` | geometry + rasterized to native dpi |
+| `ocr_lote_d4.py` | PaddleOCR / RapidOCR / EasyOCR bench with configurable model and pipe |
+| `docling_lote_d4.py` | docling with `scale` explicit and probe of real pixels |
+| `sondar_modelos.py`, `sondar_paddle.py` | actual model catalog of each engine |
+| `sonda_cajas.py` | count of detected boxes (§7.6) |
+| `tablas_d4.py` → `tablas.md` | all tables, including those that didn't fit here |
+| `run_cribado.sh`, `run_fase2.sh`, `run_fase3{,b,c,d,e}.sh`, `run_fase4.sh` | nine tandas, with her `gpu_acquire`/`gpu_release` |
+| `json/`, `texto/`, `logs/` | 60 results files, OCR outputs and complete records |
 
-Y en **`corpus/pdf/`**: `escaneado_d4.pdf` (canónico) + `escaneado_d4{a,b,c,e,f}.pdf` +
+And in **`corpus/pdf/`**: `escaneado_d4.pdf` (canonical) + `escaneado_d4{a,b,c,e,f}.pdf` +
 **`MANIFIESTO-d4.md`**.

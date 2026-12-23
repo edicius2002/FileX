@@ -1,99 +1,91 @@
-# Hito 3 — la mudanza del verificador al núcleo
+# Milestone 3 · Moving verification into the core
 
-**Agente:** K2 · **Fecha:** 22/08/2026 · **Sin GPU y sin pedir su lock.**
-**Entregables:** `filex/verificador.py`, `bench/scripts/verificador.py` (envoltorio),
-`filex/contrato.py`, este informe y los datos crudos en `bench/salidas-hito3/`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/hito3-mudanza.md)
 
-**Sin dependencias nuevas:** el verificador sigue siendo biblioteca estándar de Python 3.11
-y nada más.
+**Agent:** K2 · **Date:** 22/08/2026 · **Without GPU and without asking for their lock.**
+**Delivery:** `filex/verificador.py`, `bench/scripts/verificador.py` (wrapping),
+`filex/contrato.py`, this report and the raw data in `bench/salidas-hito3/`.
+
+**No new units:** the verifier is still a standard library of Python 3.11 and nothing more.
 
 ---
 
-## 0. Resumen en diez líneas
+## 0. Summary in ten lines
 
-| Qué | Antes | Después |
+| What | Before | After |
 |---|---|---|
-| Dónde vive el contrato | `bench/scripts/verificador.py`, 5 197 líneas | `filex/verificador.py`, **5 197 líneas** |
-| `sha256` del código | `b531b4ad…8496c` | **`b531b4ad…8496c`** — el mismo |
-| `bench/scripts/verificador.py` | 5 197 líneas de código | **66 líneas de envoltorio** |
-| Cómo lo carga el núcleo | `importlib.util.spec_from_file_location` sobre otro árbol | `from . import verificador` |
-| `filex/contrato.py` | **36 líneas** de carga por ruta (`importlib`, caché manual, `try/except Exception`) | **1 línea**: `from . import verificador` |
-| Veredicto de las 53 del patrón oro | 49 `ok_parcial` · 3 `aviso` · 1 `fallo` | **idéntico, 1 844 hojas comparadas, 0 diferencias** |
-| Fallos fabricados | 9/9 atrapados | **9/9** |
-| Fidelidad sobre las 53 | 32 `ok` · 8 `aviso` · 13 `ok_parcial` | **idéntico** |
-| `pruebas/test_hito1.py` | 32 pasan | **32 pasan** |
+| Where the contract lives | `bench/scripts/verificador.py`, 5 197 lines | `filex/verificador.py`, **5 197 lines** |
+| `sha256` code | `b531b4ad…8496c` | **`b531b4ad…8496c`** — the same |
+| `bench/scripts/verificador.py` | 5 197 code lines | **66 wrapping lines** |
+| How the core loads it | `importlib.util.spec_from_file_location` on another tree | `from . import verificador` |
+| `filex/contrato.py` | **36 lines** road cargo (`importlib`, manual cache, `try/except Exception`) | **1 line**: `from . import verificador` |
+| Verdict of the 53 of the gold standard | 49 `ok_parcial` · 3 `aviso` · 1 `fallo` | **identical, 1 844 comparative leaves, 0 differences** |
+| Failures manufactured | 9/9 trapped | **9/9** |
+| Fidelity on the 53 | 32 `ok` · 8 `aviso` · 13 `ok_parcial` | **identical** |
+| `pruebas/test_hito1.py` | 32 pass | **32 pass** |
 
-**Y el hallazgo principal no es la mudanza: es que la razón por la que no se había hecho
-NO EXISTE.** Ver §2.
+**And the main finding is not the move: it is that the reason why it had not been made NOT EXISTE.** See §2.
 
 ---
 
-## 1. Hallazgo principal — **la premisa del encargo está REFUTADA, y por dos vías**
+## 1. Principal Finding — **the premise of the commission is REFUTED, and by two paths**
 
-`PLAN-ORQUESTADOR.md:927` declara la deuda así:
+`PLAN-ORQUESTADOR.md:927` declares the debt so:
 
-> *(1) `bench/scripts/verificador.py` se **importa** desde `bench/` en vez de vivir en
-> `filex/` — moverlo ahora **rompería las citas `fichero:línea` de doce informes y del
-> patrón oro**, así que es trabajo del hito 3*
+> *(1) `bench/scripts/verificador.py` it **it matters** from `bench/` instead of living in
+> `filex/` — move it now **I'd break the dates `fichero:línea` of twelve reports and of the gold standard**, so it's a hit job 3*
 
-y `filex/contrato.py` repetía lo mismo en su propio docstring. **Las dos son falsas.**
+and `filex/contrato.py` I repeated the same in his own docstring. **Both are fake.**
 
-### 1.1 No hay ni una sola cita `verificador.py:NNN` en el repositorio — MEDIDO
+### 1.1 There's not a single date `verificador.py:NNN` in the repository — MEASURED
 
-El propio encargo daba la orden de búsqueda. Ejecutada sobre todo el árbol versionado:
+The commission itself gave the search order. Executed above all the versioned tree:
 
 ```
 git grep -n -E "verificador[a-z_0-9]*\.py" -- '*.md' '*.py' '*.json' '*.sh' '*.ps1'
 grep -rn "verificador\.py:[0-9]" --include=*.md .
 ```
 
-**Resultado: 0 coincidencias con el patrón `fichero:línea`.** Ampliando el patrón a
-`verificador.py` seguido de `línea`/`line`/`L` y un número, en **cualquier** fichero del
-repositorio, sale **una sola**, y es §1.2.
+**Result: 0 matching the pattern `fichero:línea`.** Expanding the pattern to
+`verificador.py` followed `línea`/`line`/`L` and a number, in **any** repository file, departs **one**, and it is §1.2.
 
-Las 33 referencias reales al verificador que hay en los `.md` son de **cuatro** clases, y
-**ninguna es una cita por número de línea**:
+The 33 actual references to the verifier in the `.md` they're from **four** classes, and
+**no is a date by line number**:
 
-| Clase | Ejemplos | ¿La rompe la mudanza? |
+| Class | Examples | It breaks the move? |
 |---|---|---|
-| **CLI literal** (`python bench/scripts/verificador.py --salida …`) | `verificador-fidelidad.md:227, 232, 249, 258, 272, 294`; `firmas-contrato.md:315` | **No.** El envoltorio conserva la CLI palabra por palabra — verificado, §4.2 |
-| **Referencia por nombre de fichero** (entregable, «no editar», «lo lleva P3») | `coste-verificacion.md:5, 23`; `ppp-y-normalizacion.md:964`; `consolidacion-21ago.md:138`; … | **No.** El fichero sigue existiendo en su ruta |
-| **Recuento de líneas** (3 035 → 3 859 → 4 185 → 4 792 → 5 197) | `consolidacion-2-21ago.md:278, 326`; `consolidacion-3-21ago.md:285, 345`; `contrato-quinto-punto.md:70`; `firmas-contrato.md:650`; `HUECOS.md:286` | **Sí, y es la única que se rompe.** Ver §3.3 |
-| **`sha256` de copias congeladas** | `salidas-aristas/MANIFIESTO.md:146` (`c753ca43…`), `salidas-invocacion/MANIFIESTO.md:147` (`cb3e479b…`) | **No.** Comprobado: los dos ficheros siguen intactos, §3.4 |
+| **Verbatim CLI** (`python bench/scripts/verificador.py --salida …`) | `verificador-fidelidad.md:227, 232, 249, 258, 272, 294`; `firmas-contrato.md:315` | **No.** The wrapper retains the CLI word by word — verified, §4.2 |
+| **Reference by file name** (deliveryable, «not editing», «it takes P3») | `coste-verificacion.md:5, 23`; `ppp-y-normalizacion.md:964`; `consolidacion-21ago.md:138`; … | **No.** The file still exists on its route |
+| **Line count** (3 035 → 3 859 → 4 185 → 4 792 → 5 197) | `consolidacion-2-21ago.md:278, 326`; `consolidacion-3-21ago.md:285, 345`; `contrato-quinto-punto.md:70`; `firmas-contrato.md:650`; `HUECOS.md:286` | **Yes, the only one that breaks.** See §3.3 |
+| **`sha256` frozen copies** | `salidas-aristas/MANIFIESTO.md:146` (`c753ca43…`), `salidas-invocacion/MANIFIESTO.md:147` (`cb3e479b…`) | **No.** Checked: the two files remain intact, §3.4 |
 
-### 1.2 La única referencia con número de línea que existe **ya estaba caducada antes de mover nada** — MEDIDO
+### 1.2 The only reference with line number that exists **I was already expired before I moved anything** — MEASURED
 
-`bench/firmas-contrato.md:626` reproduce un *traceback*:
+`bench/firmas-contrato.md:626` reproduces a *traceback*:
 
 ```
 File "bench/scripts/verificador.py", line 1280, in _datos
     filas = list(csv.reader(io.StringIO(texto, newline="")))
 ```
 
-Esa línea **hoy es la 1 330**, no la 1 280: el fichero creció 405 líneas *después* de que
-F1 escribiera ese informe (4 792 → 5 197). Medido:
+That line **today is the 1 330**, not her 1 280: the file grew 405 lines *after* of that F1 to write that report (4 792 → 5 197). Measured:
 
 ```
 $ grep -n "csv.reader(io.StringIO" filex/verificador.py
 1330:            filas = list(csv.reader(io.StringIO(texto, newline="")))
 ```
 
-**Es decir: la trazabilidad por número de línea que la deuda decía proteger llevaba rota
-desde antes de la mudanza, y la rompió el crecimiento normal del fichero, no el traslado.**
-Un número de línea sobre un fichero vivo de 5 000 líneas y cuatro agentes no es una cita:
-es una fecha de caducidad.
+**That is, the traceability by line number that the debt claimed to protect was broken from before the move, and broke it the normal growth of the file, not the transfer.** A line number on a living file 5 000 lines and four agents is not a date:
+is a expiration date.
 
-> **La lección, y es general del repositorio:** *no se cita por número de línea un fichero
-> que sigue creciendo; se cita por nombre de función y por `sha256`.* Las dos copias
-> congeladas (§3.4) están bien hechas justamente porque se citan por `sha256`.
+> **The lesson, and it is general of the repository:** *a file that continues to grow is not cited by line number; it is cited by function name and by `sha256`.* The two frozen copies (§3.4) they're well done just because they're quoted by `sha256`.
 
-### 1.3 Y aun así la mudanza **conserva** los números de línea — MEDIDO
+### 1.3 And yet the move **preserves** line Numbers — MEASURED
 
-`filex/verificador.py` es **byte a byte idéntico** al `bench/scripts/verificador.py` que
-había antes:
+`filex/verificador.py` is **byte a byte identical** to the `bench/scripts/verificador.py` before:
 
 ```
-# antes de escribir el envoltorio, con las dos copias del original en disco:
+# before writing the wrapper, with the two copies of the original on disk:
 $ cp bench/scripts/verificador.py filex/verificador.py
 $ cmp filex/verificador.py bench/scripts/verificador.py     -> sin diferencias
 $ sha256sum filex/verificador.py bench/scripts/verificador.py
@@ -101,34 +93,25 @@ b531b4adac9b6b76b890758040eb56e8acae846bbf1a2a020caafc536a88496c *filex/verifica
 b531b4adac9b6b76b890758040eb56e8acae846bbf1a2a020caafc536a88496c *bench/scripts/verificador.py
 ```
 
-Luego **cualquier** número de línea que alguien tuviera anotado sigue apuntando a la misma
-línea, sin más que cambiar el directorio: `bench/scripts/verificador.py:NNN` →
-`filex/verificador.py:NNN`, para todo `NNN` de 1 a 5 197. La reconciliación de §3 es, por
-construcción, la identidad.
+Then **any** line number that someone had scored keeps pointing to the same line, no more than changing the directory: `bench/scripts/verificador.py:NNN` →
+`filex/verificador.py:NNN`, for everything `NNN` of 1 to 5 197. Reconciliation §3 is, by construction, the identity.
 
 ---
 
-## 2. Qué se hizo, y por qué así
+## 2. What was done, and why so
 
-### 2.1 `filex/verificador.py` — copia byte a byte, cero ediciones
+### 2.1 `filex/verificador.py` — copy byte a byte, zero editions
 
-**Decisión: no tocar una sola línea del fichero mudado.** El encargo pedía «ni una regla,
-ni un umbral, ni una severidad distinta»; la forma de *demostrarlo* —y no de argumentarlo—
-es que el `sha256` no cambie. Tentaciones descartadas a propósito:
+**Decision: not to touch a single line of the moved file.** The commission called for “not a rule, not a threshold, or a different severity”; the form of *prove it* —and not to argue—is that `sha256` don't change:
 
-- **Actualizar el docstring de cabecera** (dice «Implementa los CUATRO puntos» cuando son
-  cinco, y «Uso: `python verificador.py …`»). Cambiarlo habría desplazado todas las líneas
-  y habría convertido «idéntico» en «equivalente, créeme». **Queda PENDIENTE como corrección
-  de documentación, separada de la mudanza.** Y la línea de uso sigue siendo cierta: la CLI
-  funciona por las dos rutas (§4.2).
-- **Renombrar a `contrato.py`** o partirlo en módulos. Sería una refactorización, no una
-  mudanza, y no se puede probar con un `cmp`.
+- **Update the header docstring** (says, "Implementation of the FOUR Points" when it is five, and "Use: `python verificador.py …`»). Change it would have shifted all lines and would have turned "idéntico" into "equivalent, believe me». **PENDING as proofreading, separate from moving.** And the line of use remains true: the CLI works on both routes (§4.2).
+- **Rename to `contrato.py`** or to start it in modules. It would be a refactoring, not a move, and you can't prove it with a `cmp`.
 
-### 2.2 `bench/scripts/verificador.py` — envoltorio de 66 líneas que aliasea en `sys.modules`
+### 2.2 `bench/scripts/verificador.py` — wrapping 66 lines that ally `sys.modules`
 
-**Justificación por escrito, que el encargo pedía explícitamente.**
+**Justification in writing, which the order explicitly requested.**
 
-Hay **19 arneses** de `bench/salidas-*/` que hacen exactamente esto:
+There are **19 test harnesses** of `bench/salidas-*/` that do exactly this:
 
 ```python
 sys.path.insert(0, os.path.join(RAIZ, "bench", "scripts"))
@@ -140,85 +123,72 @@ import verificador as V
 `discrimina_v2_v5.py`, `prueba_alfa.py`, `txtvacio2.py`, `medir_fid.py`, `medir_gs.py`,
 `medir_p5.py`, `ratio.py`, `puntos.py`, `medir.py`, `fallos.py`.)
 
-Y del módulo usan **33 nombres**, de los cuales **doce son privados**: `_ffmpeg_framemd5`,
+And the module used **33 names**, of which **12 are private**: `_ffmpeg_framemd5`,
 `_ffmpeg_md5_pcm`, `_ffmpeg_psnr`, `_ffprobe_etiquetas`, `_ffprobe_fotogramas`, `_gs_texto`,
 `_magick_metrica`, `_paleta_es_rejilla`, `_paleta_gif`, `_pixel_magick`, `_png_bloques_idat`,
-`_png_meta`. Censo completo:
+`_png_meta`. Complete census:
 
 ```
 $ grep -rhoE "\bV\.[A-Za-z_][A-Za-z0-9_]*" bench/salidas-*/*.py | sort -u   -> 33 nombres
 ```
 
-**Tres opciones, y la tercera es la única correcta:**
+**Three options, and the third one is the only right one:**
 
-| Opción | Por qué no / sí |
+| Option | Why not / yes |
 |---|---|
-| Borrar el fichero y arreglar los 19 arneses | Los arneses son **evidencia congelada** de informes ya publicados. Editarlos es reescribir el registro |
-| `from filex.verificador import *` | **`import *` no trae los nombres que empiezan por `_`**, y se usan doce. Habría que enumerarlos a mano, y esa lista envejece con el primer nombre nuevo |
-| **`sys.modules[__name__] = _v`** ← **elegida** | Un solo objeto-módulo. Todo lo público y todo lo privado, sin lista que mantener |
+| Delete the file and fix the 19 test harnesses | The harnesses are **frozen evidence** of reports already published. Editing them is rewriting the record |
+| `from filex.verificador import *` | **`import *` he doesn't bring the names that start with `_`**, and twelve are used. They should be listed by hand, and that list ages with the first new name |
+| **`sys.modules[__name__] = _v`** ← **elected** | Just one object-modulum, everything public and all private, no list to keep |
 
-**El motivo que decide es el tercero, y no es de comodidad: es de corrección.**
-`verificador.v2(False)` existe para apagar la regla V2 desde fuera, y **escribe una bandera
-a nivel de módulo**. Con dos objetos-módulo (uno importado como `verificador`, otro como
-`filex.verificador`) habría **dos banderas**, y un arnés que apagase V2 por una vía la
-dejaría encendida por la otra: un `ffprobe -count_frames` de 3,5 s por vídeo que alguien
-creía haber apagado. Aliasando en `sys.modules` **eso es imposible por construcción**:
+**The reason you decide is the third, and it is not of comfort: it is of correction.**
+`verificador.v2(False)` exists to quench the rule V2 from the outside, and **type a flag at module level**. With two objects-modulum (one imported as `verificador`, like another one
+`filex.verificador`) would **two flags**, and a harness that went off V2 one way I would leave it on the other: one `ffprobe -count_frames` of 3,5 by video someone thought they had turned off `sys.modules` **that's impossible for construction**:
 
 ```
 $ python -c "... import verificador as V; from filex import verificador as W; print(V is W)"
 True
 ```
 
-Es el patrón de `six.moves`, y CPython lo soporta a propósito: `importlib._bootstrap._load`
-**relee `sys.modules[spec.name]` después de ejecutar el módulo**, así que la sustitución
-desde dentro del propio módulo es la vía documentada.
+It's the pattern of `six.moves`, and CPython supports it on purpose: `importlib._bootstrap._load`
+**relee `sys.modules[spec.name]` after running the module**, so the replacement from within the module itself is the documented pathway.
 
-**Coste medido: ninguno.** Las tres tandas de §4.1 dan hojas idénticas.
+**Cost measured: none.** The three thighs of §4.1 give identical leaves.
 
-### 2.3 `filex/contrato.py` — deuda cerrada
+### 2.3 `filex/contrato.py` — debt closed
 
-Fuera `importlib.util.spec_from_file_location`, `sys.modules["filex_verificador"] = mod`, la
-ruta calculada con dos `os.path.dirname` y el `try/except Exception` que se tragaba
-cualquier fallo de carga. Dentro, un `from . import verificador as _verificador`.
+Outside `importlib.util.spec_from_file_location`, `sys.modules["filex_verificador"] = mod`, the route calculated with two `os.path.dirname` and the `try/except Exception` that swallowed any load failure `from . import verificador as _verificador`.
 
-**Lo que NO se cambió, y es deliberado:** la función `contrato.verificador()` sigue
-existiendo y sigue pudiendo devolver `None`. **No es mía la razón: `filex/trabajo.py:42-44`
-la llama así** para reutilizar `censar_dir` y no tener dos censos divergiendo, y
-`trabajo.py` es de otro agente. Cambiar la firma habría sido tocar un fichero ajeno por la
-puerta de atrás. La política del núcleo (devolver `no_verificado` en vez de reventar,
-resumir en una línea para el humano y entregar el `dict` entero al modelo) se queda donde
-estaba: **eso** es lo que `contrato.py` aporta sobre el verificador, y es lo que justifica
-que siga siendo un módulo aparte en vez de un alias.
+**What was NOT changed, and is deliberate:** function `contrato.verificador()` still exists and still can return `None`. **It's not my reason: `filex/trabajo.py:42-44` she calls it that** to reuse `censar_dir` and not have two censuses diverging, and
+`trabajo.py` it is from another agent. Changing the signature would have been to touch a file outside the back door. The core policy (back `no_verificado` instead of resale, summarize in a line for the human and deliver the `dict` whole to the model) stays where it was: **that** it's what it is `contrato.py` it brings about the verifier, and it is what justifies that it remains a separate module instead of an alias.
 
 ---
 
-## 3. Tabla de reconciliación de citas
+## 3. Table of Appointment Reconciliation
 
-**Regla general, y hace la tabla casi trivial: la copia es byte a byte, luego para todo
+**General rule, and makes the table almost trivial: the copy is byte a byte, then for everything
 `NNN`, `bench/scripts/verificador.py:NNN` → `filex/verificador.py:NNN`.**
 
-### 3.1 CLI literal — **no hay que cambiar nada** (MEDIDO, §4.2)
+### 3.1 Verbatim CLI — **don't change anything** (MEASURED, §4.2)
 
-| Cita | Dónde | Estado |
+| Cita | Where | Status |
 |---|---|---|
-| `python bench/scripts/verificador.py --salida z.rgb --entrada … --destino rgb` | `firmas-contrato.md:315` | **Sigue valiendo** |
-| `python bench/scripts/verificador.py \ …` (bloque del grupo A) | `verificador-fidelidad.md:232` | **Sigue valiendo** |
-| `python bench/scripts/verificador.py --alfa-min corpus/imagen/alpha.png` | `verificador-fidelidad.md:249` | **Sigue valiendo** |
-| `python bench/scripts/verificador.py --salida … --destino jpg --alfa` | `verificador-fidelidad.md:258` | **Sigue valiendo** |
-| `python bench/scripts/verificador.py \ …` (fidelidad) | `verificador-fidelidad.md:272, 294` | **Sigue valiendo** |
-| `python verificador.py --help` | `verificador-fidelidad.md:227` | **Sigue valiendo** |
+| `python bench/scripts/verificador.py --salida z.rgb --entrada … --destino rgb` | `firmas-contrato.md:315` | **It's still worth it** |
+| `python bench/scripts/verificador.py \ …` (group A block) | `verificador-fidelidad.md:232` | **It's still worth it** |
+| `python bench/scripts/verificador.py --alfa-min corpus/imagen/alpha.png` | `verificador-fidelidad.md:249` | **It's still worth it** |
+| `python bench/scripts/verificador.py --salida … --destino jpg --alfa` | `verificador-fidelidad.md:258` | **It's still worth it** |
+| `python bench/scripts/verificador.py \ …` (fidelity) | `verificador-fidelidad.md:272, 294` | **It's still worth it** |
+| `python verificador.py --help` | `verificador-fidelidad.md:227` | **It's still worth it** |
 
-**Y ahora hay dos vías más, las dos MEDIDAS con salida idéntica:**
+**And now there are two more tracks, the two MEAs with identical output:**
 
 ```
 $ python filex/verificador.py    --alfa-min corpus/imagen/alpha.png   -> rc=0
 $ python -m filex.verificador    --alfa-min corpus/imagen/alpha.png   -> rc=0
 ```
 
-La ruta canónica para un informe nuevo es `python -m filex.verificador …`; la de `bench/`
-se conserva por compatibilidad con los informes ya publicados.
+The canonical route for a new report is `python -m filex.verificador …`; of the `bench/` is maintained by compatibility with the reports already published.
 
-### 3.2 Referencia por nombre de fichero — **no hay que cambiar nada**
+### 3.2 Reference by file name — **don't change anything**
 
 `coste-verificacion.md:5, 23` · `verificador-fidelidad.md:5, 449` ·
 `verificador-ghostscript.md:11, 760, 873` · `firmas-contrato.md:10, 650` ·
@@ -226,42 +196,36 @@ se conserva por compatibilidad con los informes ya publicados.
 `consolidacion-2-21ago.md:375` · `consolidacion-3-21ago.md:315, 317, 398` ·
 `ppp-y-normalizacion.md:115, 964` · `aristas-nominales.md:12, 13` ·
 `mcp-cabos-2.md:21` · `salidas-ppp-norm/MANIFIESTO.md:135` ·
-`analysis/00-matriz-formatos.md:112` · `ESTADO-Y-REPARTO.md:36, 59, 244, 481, 716, 759, 918, 960`
-· `HUECOS.md:286`.
+`analysis/00-matriz-formatos.md:112` · `ESTADO-Y-REPARTO.md:36, 59, 244, 481, 716, 759, 918, 960` · `HUECOS.md:286`.
 
-El fichero sigue en esa ruta. Todas son ciertas. Las de `ESTADO-Y-REPARTO.md` y
-`consolidacion-*.md` son además **actas históricas** («conviene esperar a que ese agente
-cierre»): reescribirlas sería falsificar el registro.
+The file is still on that route `ESTADO-Y-REPARTO.md` and
+`consolidacion-*.md` they are also **historical records** («it is appropriate to wait for that agent to close": rewriting them would be to forge the record.
 
-### 3.3 Recuento de líneas — **la única cita que la mudanza sí altera**
+### 3.3 Line count — **the only date that the move does alter**
 
-| Cita | Valor publicado | Qué mide hoy |
+| Cita | Value published | What a measurement today |
 |---|---|---|
-| `consolidacion-2-21ago.md:278, 326` | 3 035 → 3 859 | Estado que dejó **V1**. Sigue siendo cierto *como acta* |
-| `consolidacion-3-21ago.md:285, 345` | 3 859 → 4 185 (y «hoy 4 567 y creciendo») | Estado que dejó **P3**. Ídem |
-| `contrato-quinto-punto.md:70` | 4 185 | Estado que dejó **P3** |
-| `firmas-contrato.md:650` | 4 792 | Estado que dejó **F1** |
-| `HUECOS.md:286` | discrepancia 3 859 / 4 185 / 4 567 | Nota de trazabilidad, ya declarada |
-| `ESTADO-Y-REPARTO.md:960` | «`bench/scripts/verificador.py` (4 185 líneas) es ya un prototipo funcional del hito 3» | **Aquí es donde la ruta cambia de significado** |
+| `consolidacion-2-21ago.md:278, 326` | 3 035 → 3 859 | State left **V1**. It's still true *as a record* |
+| `consolidacion-3-21ago.md:285, 345` | 3 859 → 4 185 (and “Today 4 567 and growing») | State left **P3**. Same as above |
+| `contrato-quinto-punto.md:70` | 4 185 | State left **P3** |
+| `firmas-contrato.md:650` | 4 792 | State left **F1** |
+| `HUECOS.md:286` | discrepancy 3 859 / 4 185 / 4 567 | Note of traceability, already declared |
+| `ESTADO-Y-REPARTO.md:960` | «`bench/scripts/verificador.py` (4 185 lines) is already a functional prototype of the milestone 3» | **This is where the route changes meaning** |
 
-**Reconciliación, en una frase que se puede copiar:** *desde el 22/08/2026 las 5 197 líneas
-del contrato están en `filex/verificador.py`, con el `sha256`
+**Reconciliation, in a sentence that can be copied:** *from the 22/08/2026 the 5 197 contract lines are in `filex/verificador.py`, with the `sha256`
 `b531b4adac9b6b76b890758040eb56e8acae846bbf1a2a020caafc536a88496c`;
-`bench/scripts/verificador.py` son 66 líneas de envoltorio que aliasean ese mismo módulo.*
+`bench/scripts/verificador.py` are 66 wrapping lines that ally that same module.*
 
-**No se ha editado ninguno de esos `.md`.** Son actas de lo que midió cada agente sobre el
-fichero que tenía delante, y siguen siendo ciertas como tales. La corrección es este
-informe, y el cambio que **sí** hay que hacer es el de §7.
+**None of those have been edited `.md`.** They are records of what each agent measured about the file he had compared with, and they are still true as such. Correction is this report, and the change that he had in front, **yes** I've got to do it §7.
 
-### 3.4 `sha256` de las copias congeladas — **intactas, verificado**
+### 3.4 `sha256` of frozen copies — **intact, verified**
 
-| Fichero | `sha256` publicado | Medido hoy |
+| File | `sha256` published | Measured today |
 |---|---|---|
 | `bench/salidas-aristas/verificador_congelado.py` | `c753ca43…` (`salidas-aristas/MANIFIESTO.md:146`) | `c753ca43aa3e5e24eeac5f9c10228c58cde4bdd61fc0acd6d7d4749ef1799447` ✅ |
 | `bench/salidas-invocacion/verificador_p2.py` | `cb3e479b6a75dddf…` (`salidas-invocacion/MANIFIESTO.md:147`) | `cb3e479b6a75dddf3fe337b2efa92f0e97213aaeaf029993957b007e91587268` ✅ |
 
-Y **siguen conviviendo** con el mudado, que era el riesgo real del alias en `sys.modules`
-(un arnés que importa los dos). MEDIDO:
+AND **they're still living** with the Mud, which was the real risk of the alias in `sys.modules` (a harness that matters both:
 
 ```
 V  = filex.verificador              -> len(FIRMAS) = 116
@@ -269,48 +233,39 @@ VC = verificador_congelado          -> len(FIRMAS) =  14
 V is not VC -> True
 ```
 
-Es decir, `bench/salidas-firmas/_coste.py` —que compara el vocabulario ampliado contra el
-que usó E1— **sigue midiendo lo que medía**, y el alias no contamina la copia congelada.
+That is, `bench/salidas-firmas/_coste.py` —which compares the expanded vocabulary against which it used E1— **keep measuring what I was about**, and the alias does not contaminate the frozen copy.
 
-### 3.5 El *traceback* de `firmas-contrato.md:626` — **se deja como está, a propósito**
+### 3.5 The *traceback* of `firmas-contrato.md:626` — **he's left as he is, by the way**
 
-Es la reproducción literal de una salida de error de agosto, no una cita. Corregir el número
-que imprimió el intérprete sería inventar una salida que nunca ocurrió. Lo que hace falta es
-el dato de §1.2: **esa línea es hoy la 1 330 de `filex/verificador.py`, y la función sigue
-llamándose `_datos`.**
+It is the literal reproduction of a August error output, not an appointment. To correct the number that the interpreter printed would be to invent an output that never happened. What is needed is the data of §1.2: **that line is today the 1 330 of `filex/verificador.py`, and the role continues to be called `_datos`.**
 
 ---
 
-## 4. La prueba: las 53 salidas del patrón oro, antes y después
+## 4. The test: the 53 gold standard outputs, before and after
 
-### 4.1 Método y resultado — **MEDIDO, 0 diferencias en 1 844 hojas**
+### 4.1 Method and result — **MEASURED, 0 differences 1 844 leaves**
 
-Arnés: `bench/salidas-hito3/_reg53_hito3.py`, derivado de
-`bench/salidas-firmas/_regresion53.py` y **copiado a mi directorio de salidas** (no se ha
-tocado el de F1). Vuelca un JSON deliberadamente **determinista** —sin un solo milisegundo
-dentro; los testigos van a un fichero aparte— para poder compararlo con `diff`.
+Test harness: `bench/salidas-hito3/_reg53_hito3.py`, derivatives
+`bench/salidas-firmas/_regresion53.py` and **copied to my output directory** (it's not touched F1). Turn a JSON deliberately **determinist** —without a single millisecond in; witnesses go to a separate file—to compare it with `diff`.
 
-Lo que se ejerce en cada tanda:
+What is exercised in each batch:
 
-1. **Las 53 salidas del patrón oro**, con `TABLA` de `bench/salidas-verificacion/trabajos.py`,
-   **con los DOS motores de sondeo** (`proceso` y `subproceso`) y `alfa=True`.
-   Se registra veredicto, `punto1`, `firma_real`, **cobertura completa** y **todos** los
-   hallazgos con punto, regla, severidad, mensaje, esperado y obtenido — no solo los de
-   severidad `fallo`/`aviso`: si la mudanza hubiera movido un `informativo`, se vería.
-2. **Los 9 fallos fabricados**, incluido el emblemático (PNG entregado con extensión `.avif`).
-3. **El punto 5 con censo real** — que las 53 *no* ejercen, porque no lo tienen: dos casos,
-   un motor limpio y uno que deja un sobrante en el `cwd`.
-4. **El grupo C de fidelidad** sobre las 53, con `--sin-v2`.
+1. **The 53 gold standard outputs**, with `TABLA` of `bench/salidas-verificacion/trabajos.py`,
+   **with the DOS probing engines** (`proceso` and `subproceso`) and `alfa=True`.
+   Verdict, `punto1`, `firma_real`, **full coverage** and **all of you** findings with point, rule, severity, message, expected and obtained — not only those of severity `fallo`/`aviso`: if the move had moved a `informativo`, I'd see.
+2. **The 9 manufactured failures**, including the emblematic (PNG delivered with extension `.avif`).
+3. **Point 5 with actual census** — that the 53 *no* they exercise, because they don't have it: two cases, a clean engine and one that leaves a leftover in the `cwd`.
+4. **The C fidelity group** on the 53, with `--sin-v2`.
 
-Tres tandas:
+Three tans:
 
-| Tanda | Cómo se carga el módulo | Fichero |
+| Batch | How the module is loaded | File |
 |---|---|---|
-| **ANTES** | `sys.path.insert(bench/scripts)` + `import verificador` **con el fichero original de 5 197 líneas** | `reg53_antes.json` |
-| **DESPUÉS** | `from filex import verificador` | `reg53_despues.json` |
-| **ENVOLTORIO** | `sys.path.insert(bench/scripts)` + `import verificador`, **ya con el envoltorio** | `reg53_envoltorio.json` |
+| **ANTES** | `sys.path.insert(bench/scripts)` + `import verificador` **with the original file 5 197 lines** | `reg53_antes.json` |
+| **After** | `from filex import verificador` | `reg53_despues.json` |
+| **ENVOLTORIO** | `sys.path.insert(bench/scripts)` + `import verificador`, **already with the wrapper** | `reg53_envoltorio.json` |
 
-**Resultado — `bench/salidas-hito3/_compara.py`:**
+**Result — `bench/salidas-hito3/_compara.py`:**
 
 ```
 === reg53_antes.json  vs  reg53_despues.json ===
@@ -322,7 +277,7 @@ Tres tandas:
 TOTAL DIFERENCIAS: 0
 ```
 
-Y el `diff` crudo, sin ignorar nada, sobre los ficheros enteros:
+And the `diff` raw, without ignoring anything, about the entire files:
 
 ```
 $ diff reg53_antes.json reg53_despues.json
@@ -336,25 +291,22 @@ $ diff reg53_antes.json reg53_despues.json
 >  "fuente": "filex",  "modulo": "filex.verificador",
 ```
 
-**Dos bloques, cuatro líneas, y las cuatro dicen de dónde se cargó el módulo — que es
-exactamente lo que la mudanza cambia.** Nada más difiere en 61 574 bytes de veredictos.
+**Two blocks, four lines, and the four say where the module was loaded — which is exactly what the move changes.** Nothing else differs in 61 574 bytes de veredictos.
 
-Veredictos, para el registro:
+Verdicts, for registration:
 
-| | proceso | subproceso |
+| | process | subprocess |
 |---|---|---|
-| **53 del patrón oro** | 49 `ok_parcial` · 3 `aviso` · 1 `fallo` · **FP=0 FN=0** | 48 `ok_parcial` · 4 `aviso` · 1 `fallo` · **FP=0 FN=0** |
-| **9 fallos fabricados** | 9/9 correctos | — |
-| **punto 5 con censo** | limpio `ok_parcial`, sucio `aviso` | — |
-| **fidelidad (grupo C, sin V2)** | 32 `ok` · 8 `aviso` · 13 `ok_parcial` | — |
+| **53 of the gold standard** | 49 `ok_parcial` · 3 `aviso` · 1 `fallo` · **FP=0 FN=0** | 48 `ok_parcial` · 4 `aviso` · 1 `fallo` · **FP=0 FN=0** |
+| **9 manufactured failures** | 9/9 correct | — |
+| **point 5 census** | clean `ok_parcial`, dirty `aviso` | — |
+| **(Crose C, without V2)** | 32 `ok` · 8 `aviso` · 13 `ok_parcial` | — |
 
-Los 49 `ok_parcial` de 53 son la cifra conocida de CLAUDE.md: **sin censo, el punto 5 no se
-da por bueno.** Confirmada aquí como control de que el arnés mide lo que cree medir.
+The 49 `ok_parcial` of 53 are the known figure of CLAUDE.md: **without census, the point 5 it's not good.** Confirmed here as a control that harness measures what it believes to measure.
 
-**Ninguna de las 53 cambió de veredicto.** El encargo decía que si una cambiaba era un
-hallazgo mayor que la mudanza limpia; no cambió ninguna, y §5 explica por qué era esperable.
+**None of the 53 changed verdict.** The order said that if a change was a greater finding than the clean move; it did not change any, and §5 explains why it was hopeful.
 
-### 4.2 La CLI del envoltorio — MEDIDO
+### 4.2 The CLI of the wrapping — MEASURED
 
 ```
 $ python bench/scripts/verificador.py --salida bench/salidas-referencia/imagen/tipico_png-to.webp \
@@ -368,125 +320,95 @@ CONTRATO (grupo A)     OK_PARCIAL bench/salidas-referencia/imagen/tipico_png-to.
 rc=0
 ```
 
-Salida y código de retorno idénticos a los del fichero original.
+Departure and return code identical to those of the original file.
 
-### 4.3 `pruebas/test_hito1.py` — MEDIDO
+### 4.3 `pruebas/test_hito1.py` — MEASURED
 
 ```
 32 passed in 34.90s
 ```
 
-(Ejecutado, no editado: `pruebas/` no es mío.)
+(Executed, unedited: `pruebas/` it's not mine.)
 
-### 4.4 Coste de las tandas, con la salvedad de CLAUDE.md
+### 4.4 Cute of the tandas, with the saving CLAUDE.md
 
-| Tanda | ms totales | testigos |
+| Batch | ms total | witnesses |
 |---|---|---|
-| ANTES | 49 684 | deriva ×1,21 · nivel ×3,63 → **SUCIA** |
-| DESPUÉS | 78 246 | deriva ×1,47 · nivel ×2,27 → **SUCIA** |
-| ENVOLTORIO | 45 286 y 49 906 (dos ejecuciones) | deriva ×1,08 / ×0,89 · nivel ×1,38 / ×2,10 → **SUCIA** |
+| ANTES | 49 684 | drift ×1,21 · level ×3,63 → **DIRTY** |
+| After | 78 246 | drift ×1,47 · level ×2,27 → **DIRTY** |
+| ENVOLTORIO | 45 286 and 49 906 (two executions) | drift ×1,08 / ×0,89 · level ×1,38 / ×2,10 → **DIRTY** |
 
-**Estas tres cifras NO son comparables entre sí y no se usan para nada.** Hay tres agentes
-más trabajando (K1, K3, M1) y la sesión remota está activa, así que `SUCIA` es estructural.
-Se publican solo porque el encargo pedía timeouts explícitos y coste declarado: la suite
-entera cabe holgadamente en el timeout de 900 s con el que se lanzó. **La afirmación «el
-envoltorio no cuesta nada» NO se apoya en estos milisegundos** —el rango 45–78 s los
-invalida como medida— **sino en que las 1 844 hojas coinciden y en que el objeto-módulo es
-el mismo (`V is W → True`): no hay indirección que cronometrar.**
+**These three figures are NOT comparable to each other and are not used at all.** There are three more officers working (K1, K3, M1) and the remote session is active, so `SUCIA` structural.
+They are published only because the order requested explicit timeouts and declared cost: the entire suite is slack in the timeout 900 with the one that launched. **The statement “the wrapper costs nothing” is NOT supported by these milliseconds** —rank 45–78 the disabling of them as a measure— **but in that the 1 844 leaves match and the object-modulum is the same (`V is W → True`): there is no indirection that will chronome.**
 
 ---
 
-## 5. Por qué NO hubo dependencia del entorno de `bench/` — y qué habría pasado si la hubiera
+## 5. Why there was no dependence on the environment `bench/` — and what would have happened if it had
 
-El encargo apostaba a que la mudanza descubriera una fragilidad: una ruta relativa, un
-`cwd`, un fichero de al lado. **No la hay, y el motivo está MEDIDO, no supuesto:**
+The commission was betting that the move would discover fragility: a relative route, a
+`cwd`, a file next door. **There is no, and the motive is MEASURE, not of course:**
 
 ```
 $ grep -n "__file__\|os.getcwd\|sys.path\|^RAIZ\|^ROOT" filex/verificador.py
 (sin coincidencias)
 ```
 
-**Cero.** En 5 197 líneas el verificador no sabe dónde está, no lee ningún fichero de
-configuración, no tiene datos junto al código y no depende del directorio de trabajo. Lo
-único externo que toca son **binarios resueltos por `PATH`** (`ffprobe`, `magick`,
-`gswin64c`) a través de `_correr`, y eso es indiferente a dónde viva el `.py`.
+**Zero.** In 5 197 lines the verifier does not know where it is, does not read any configuration file, has no data next to the code and does not depend on the work directory. The only external thing that plays are **binary solved by `PATH`** (`ffprobe`, `magick`,
+`gswin64c`) through `_correr`, and that's indifferent to where the living of the `.py`.
 
-**Eso convierte un resultado negativo en un dato de diseño:** el verificador se podía mudar
-porque se escribió **como una función pura del fichero que se le pasa**. La regla que se
-lleva el proyecto:
+**That makes a negative result in a design data:** the verifier could move because it was written **as a pure function of the file that is passed**. The rule that the project is carried:
 
-> **Un módulo que no sabe dónde está se puede mover; uno que sí, no.** Los 5 197 líneas del
-> contrato no tienen un solo `__file__`, y por eso la mudanza es un `cmp` en vez de una
-> negociación. **El contraejemplo está en el mismo repositorio:** los 19 arneses de
-> `bench/salidas-*/` empiezan todos con `RAIZ = r"D:\Work\research\FileX"` **cableado**, y
-> por eso no se pueden mover a ningún sitio. La diferencia entre el producto y el arnés no
-> es la calidad del código: es si conoce su propia ruta.
+> **A module that doesn't know where it is can be moved; one that does, does not.** The 5 197 contract lines don't have a single `__file__`, and that's why the move is a `cmp` instead of a negotiation. **The counterexample is in the same repository:** the 19 harnesses of
+> `bench/salidas-*/` they start with them all `RAIZ = r"D:\Work\research\FileX"` **cable**, and therefore you can't move anywhere. The difference between the product and the harness is not the quality of the code: it's if you know your own route.
 
-**Y la contrapartida honesta:** que el verificador sea puro no significa que el *contrato*
-lo sea. El punto 5 **exige** contexto externo (el censo del directorio de trabajo) y por eso
-`filex/nucleo.py` lo toma dentro del mismo `with` que lanza el motor. Mudar el verificador
-no ha tocado eso, y sigue siendo el punto frágil.
+**And the honest counterpart:** that the verifier is pure doesn't mean that *contract* the point 5 **requires** external context (the work directory census) and therefore
+`filex/nucleo.py` take it inside it `with` that throws the engine. Mudar the verifier hasn't touched that, and it's still the fragile point.
 
 ---
 
-## 6. Los dos fallos conocidos: **medidos los tres, arreglado ninguno** — y uno REFUTA lo publicado
+## 6. The two known failures: **measured the three, fixed none** — and one REFUTES published
 
-El encargo los daba como opcionales y avisaba de que «cada arreglo necesita su prueba y su
-verificación contra el patrón oro». **Se han medido los tres. No se ha aplicado ninguno,
-para que la mudanza siga siendo demostrable con un `cmp`.** Los datos crudos van en
-`bench/salidas-hito3/datos_ram.json` y `colisiones.json`.
+The commission gave them as optional and warned that “every arrangement needs its test and its verification against the gold standard». **The three have been measured. None has been applied, so that the move remains demonstrable with a `cmp`.** The raw data go in
+`bench/salidas-hito3/datos_ram.json` and `colisiones.json`.
 
-### 6.1 `_datos` no cuesta ×1 la RAM del fichero: cuesta **×21,3** — MEDIDO, y corrige `firmas-contrato.md` §10
+### 6.1 `_datos` it doesn't cost ×1 the RAM of the file: it costs **×21,3** — MEASURED, and correct `firmas-contrato.md` §10
 
-`firmas-contrato.md` §10 lo declara como «`_datos` lee el fichero entero en memoria — 156 MB
-de RAM para contar comas en el TXT de ImageMagick». **La primera mitad es cierta; la cifra
-se queda muy corta.** Medido con `tracemalloc` (`_datos_ram.py`), CSV sintéticos
-deterministas, dos regímenes:
+`firmas-contrato.md` §10 he declares it as «`_datos` read the entire file in memory — 156 MB of RAM to count commas on ImageMagick's TXT». **The first half is true; the figure is very short.** Measured with `tracemalloc` (`_datos_ram.py`), Deterministic synthetic CSV, two regimens:
 
-| Fichero | Rama | Pico de RAM | Ratio sobre el fichero | ms |
+| File | Branch | Pico de RAM | Ratio over the file | ms |
 |---|---|---|---|---|
-| 1 MB | CSV normal | 22 402 562 B | **×21,36** | 1 952 |
-| 8 MB | CSV normal | 178 961 119 B | **×21,33** | 22 177 |
-| 32 MB | CSV normal | 715 959 591 B | **×21,34** | 65 004 |
-| 1 MB | campo largo (degradada) | 7 865 707 B | **×7,50** | 125 |
-| 8 MB | campo largo (degradada) | 59 246 179 B | **×7,06** | 867 |
-| 32 MB | campo largo (degradada) | 235 406 947 B | **×7,02** | 3 707 |
+| 1 MB | Normal CSV | 22 402 562 B | **×21,36** | 1 952 |
+| 8 MB | Normal CSV | 178 961 119 B | **×21,33** | 22 177 |
+| 32 MB | Normal CSV | 715 959 591 B | **×21,34** | 65 004 |
+| 1 MB | long field (degraded)) | 7 865 707 B | **×7,50** | 125 |
+| 8 MB | long field (degraded)) | 59 246 179 B | **×7,06** | 867 |
+| 32 MB | long field (degraded)) | 235 406 947 B | **×7,02** | 3 707 |
 
-**Dos correcciones al informe original:**
+**Two corrections to the original report:**
 
-1. **El culpable no es el `fh.read()`.** Es `d["csv_filas"] = filas`: la lista de listas de
-   `str` con el CSV **entero materializado**, que se queda dentro de la sonda. El `read()`
-   es ×1; el ratio ×21,3 es el coste por objeto de Python de cada campo.
-2. **El caso concreto del informe —el TXT de ImageMagick— va por la rama degradada**, la que
-   `csv.Error` corta antes de construir `filas`. Ahí el ratio es **×7,0**, no ×1: sobre los
-   **156 520 548 bytes** que midió E1 son **≈1,1 GB de pico**, no 156 MB. Y la rama que *no*
-   se corta costaría **≈3,3 GB**.
+1. **The culprit is not the `fh.read()`.** Is `d["csv_filas"] = filas`: list of lists
+   `str` with the CSV **materialized integer**, that stays inside the probe `read()` is ×1; ratio ×21,3 is the cost per Python object of each field.
+2. **The specific case of the report — ImageMagick's TXT — goes through the degraded branch**, the one who
+   `csv.Error` short before building `filas`. There's the ratio **×7,0**, no ×1: on the
+   **156 520 548 bytes** that he measured E1 are **≈1,1 GB of peak**, no 156 MB. And the branch that *no* it would cost **≈3,3 GB**.
 
-**Y una escala que importa más que la RAM:** ×21,3 es lineal, pero **el tiempo no**:
-65 s para 32 MB en la rama normal. Un CSV de 100 MB en el camino caliente del contrato es
-minutos, no segundos.
+**And a scale that matters more than RAM:** ×21,3 it's linear, but **time not**:
+65 S for 32 MB in the normal branch 100 MB on the hot road of the contract is minutes, not seconds.
 
-**PENDIENTE, con el arreglo ya localizado:** el arreglo no es hacer el `read()` perezoso, es
-**dejar de guardar `csv_filas`** y publicar solo los agregados que las reglas consumen
-(`csv_n_filas`, `csv_cabecera`, `csv_n_campos_por_fila`, `filas_datos`), calculados en un
-solo recorrido de `csv.reader` sobre un fichero abierto en modo texto. **No se aplica aquí
-porque cambia lo que la sonda devuelve** —y hay reglas de los puntos 3 y 4 y de fidelidad
-que leen la sonda—, así que es un cambio semántico con su propia regresión, no una
-refactorización.
+**PENDING, with the already located arrangement:** the arrangement is not to make the `read()` lazy, it's
+**stop saving `csv_filas`** and publish only the aggregates that the rules consume (`csv_n_filas`, `csv_cabecera`, `csv_n_campos_por_fila`, `filas_datos`), calculated on a single tour of `csv.reader` about a file open in text mode. **It does not apply here because it changes what the probe returns** —and there are rules of the points 3 and 4 and fidelity that read the probe—so it is a semantic change with its own regression, not a
+refactoring.
 
-### 6.2 `.pcd` → `mpegaudio`: **NO es «una colisión sin falso positivo». Es un falso positivo vivo** — MEDIDO
+### 6.2 `.pcd` → `mpegaudio`: **It is NOT “a collision without false positive”. It is a false positive** — MEASURED
 
-`firmas-contrato.md` §10 las declara como «dos colisiones declaradas **sin falso positivo
-hoy**». **Refutado para `.pcd`, y con un fichero real, no sintético: este ImageMagick 7.1.2
-ESCRIBE PhotoCD.**
+`firmas-contrato.md` §10 declared them as “two collisions declared **without false positive today**». **Refuted for `.pcd`, and with a real, non-synthetic file: this ImageMagick 7.1.2 ESCRIBE PhotoCD.**
 
 ```
 $ magick corpus/imagen/tipico.png real.pcd     ->  rc=0, 788 480 bytes
 $ head -c 8 real.pcd | xxd                     ->  ff ff ff ff ff ff ff ff
 ```
 
-Una conversión **PNG → PCD legítima, hecha por un motor de primera, con `rc=0`**, pasada por
-el contrato:
+A conversion **PNG → Legitimate PCD, made by a first-class engine, with `rc=0`**, past contract:
 
 ```
 firma_real : mpegaudio        categoria: av        n_pistas: 1
@@ -498,143 +420,106 @@ veredicto  : FALLO
   [p3 G4 aviso]       bitrate no positivo
 ```
 
-**Y lo importante es POR DÓNDE se escapa, porque no es por donde se creía.** La cadena
-medida es:
+**And the important thing is, by the way, he eslayers, because it's not where he believed.** The chain measure is:
 
-1. La cabecera de PhotoCD es el sector 0 relleno de `0xFF`. La heurística de
-   `firma_real` («`0xFF` + `0xEx` = MPEG audio», `verificador.py:376`) la captura → `mpegaudio`.
-2. `CAT_POR_FIRMA["mpegaudio"] = "av"` → **la sonda parsea el PCD como MP3** e inventa una
-   pista de audio mono a 44 100 Hz y 0 bps.
-3. El **punto 3** encuentra `duracion = None` y dispara `G4` con severidad **`fallo`**.
+1. PhotoCD header is the sector 0 filling `0xFF`. The heuristics of
+   `firma_real` («`0xFF` + `0xEx` = MPEG audio», `verificador.py:376`) capture → `mpegaudio`.
+2. `CAT_POR_FIRMA["mpegaudio"] = "av"` → **the probe parses the PCD as MP3** and invents a mono to audio track 44 100 Hz and 0 bps.
+3. The **point 3** you are `duracion = None` and shoot `G4` with severity **`fallo`**.
 
-> **El punto 1 acierta.** Dice `sin_vocabulario`, que es exactamente la respuesta honesta.
-> **El falso positivo lo produce el punto 3**, porque la firma equivocada no se queda en el
-> punto 1: **contamina la CATEGORÍA, y la categoría decide qué sonda se ejecuta.** Un
-> vocabulario que «no conoce» una extensión no protege de nada si la firma ya mandó el
-> fichero a la sonda equivocada.
+> **Point 1 achitta.** Says `sin_vocabulario`, that is exactly the honest answer.
+> **The false positive produces the point 3**, because the wrong signature doesn't stay at the point 1: **contaminates CATEGORY, and the category decides which probe is executed.** A vocabulary that "does not know" an extension does not protect from anything if the signature already sent the file to the wrong probe.
 
-Ese es el hallazgo transferible, y vale más que el arreglo: **una colisión de firma no está
-contenida por el estado de cobertura del punto 1.** La cobertura en cuatro estados protege
-al punto 1 de sí mismo; no protege a los puntos 2 y 3 de él.
+That's the transferable finding, and it's worth more than the settlement: **a signature collision is not contained by the point coverage state 1.** Coverage in four states protects the point 1 from itself; does not protect the points 2 and 3 of him.
 
-**PENDIENTE, y con la tensión de diseño explícita — por eso no lo arreglo de tapadillo:**
+**PENDING, and with the explicit design tension — that's why I don't fix it:**
 
-- **Opción A (correcta, cara):** la firma de PhotoCD real es `PCD_IPI` **en el desplazamiento
-  2048**. Pero `_NCAB = 512` y el comentario del código dice literalmente *«Un solo read, una
-  sola página»*. Leer hasta 2 055 bytes **cambia el modelo de coste del punto 1**, que está
-  medido en otro informe (0,094 ms). Es una decisión de arquitectura, no un parche.
-- **Opción B (barata, con efecto colateral):** añadir `(0, b"\xff"*32, "pcd")` a `FIRMAS`,
-  que se consulta **antes** de la heurística. Arregla el PCD **y rompe otra cosa**: un
-  volcado **RGB crudo de una imagen blanca** también empieza por 32 bytes `0xFF` y pasaría de
-  `mpegaudio` a `pcd`. Hoy `.rgb` está en `EXT_SIN_FIRMA` y sale `no_aplica`, así que
-  probablemente no haría daño — **«probablemente» no es una medida**, y esa medida necesita
-  corpus propio.
-- **Opción C (mínima y honesta):** dejar la firma como está y **no dejar que la categoría se
-  derive de una firma que el punto 1 ya ha marcado `sin_vocabulario` o dudosa**. Ataca la
-  causa (§paso 2) en vez del síntoma. Es la que recomiendo, y es la que más regresión exige.
+- **Option A (right, face):** the signature of real PhotoCD is `PCD_IPI` **in displacement 2048**. But `_NCAB = 512` and the code comment literally says *«One read, one page»*. Read to 2 055 bytes **change the point cost model 1**, which is measured in another report (0,094 ms). It is a decision of architecture, not a patch.
+- **Option B (barata, with side effect):** add `(0, b"\xff"*32, "pcd")` to `FIRMAS`, query **before** the heuristics. Fix the PCD **and break something else**: a dump **Raw RGB of a White Image** also starts with 32 bytes `0xFF` and it would come from
+  `mpegaudio` to `pcd`. Today `.rgb` is in `EXT_SIN_FIRMA` and it comes out `no_aplica`, so I probably wouldn't hurt — **«probably» is not a measure**, and that measure needs its own corpus.
+- **Option C (minimum and honest):** leave the signature as it is and **not let the category come from a signature that the point 1 it's already marked `sin_vocabulario` o dubious**. Attack the cause (§paso 2) instead of symptom, it's the one I recommend, and it's the most regression that demands.
 
-### 6.3 TGA/CUR comparten `00 00 02 00`: la declaración es correcta, y el agujero también — MEDIDO
+### 6.3 TGA/CUR share `00 00 02 00`: the statement is correct, and the hole also — MEASURE
 
-| Caso | firma_real | punto 1 | veredicto |
+| Case | firma_real | point 1 | verdict |
 |---|---|---|---|
-| TGA real de `magick`, extensión `.tga` | `cur` | `no_aplica` (G4: TGA no tiene marcador) | `ok_parcial` |
-| **TGA real entregado como `.cur`** | `cur` | **`evaluado`** | **`ok_parcial`, 0 hallazgos** |
-| CUR sintético, extensión `.cur` | `cur` | `evaluado` | `ok_parcial` |
+| Royal TGA `magick`, extension `.tga` | `cur` | `no_aplica` (G4: TGA has no marker) | `ok_parcial` |
+| **Royal TGA delivered as `.cur`** | `cur` | **`evaluado`** | **`ok_parcial`, 0 findings** |
+| Synthetic CUR, extension `.cur` | `cur` | `evaluado` | `ok_parcial` |
 
-**Confirmado en ejecución lo que el comentario del código ya anticipaba** (`verificador.py:111-113`):
-*«No produce falso positivo porque `.tga` está en `EXT_SIN_FIRMA`, pero un TGA con extensión
-`.cur` pasaría»*. Pasa: **cero hallazgos**, indistinguible de un cursor auténtico.
+**Confirmed in execution what the code comment already anticipated** (`verificador.py:111-113`):
+*«It doesn't produce false positive because `.tga` is in `EXT_SIN_FIRMA`, but an extension TGA
+`.cur` I'd come by»*. Passes: **zero findings**, indistinguishable of an authentic cursor.
 
-Es un **falso negativo**, no un falso positivo, y por tanto **no viola el listón de las 53**
-(0 FP). Pero conviene medirlo y anotarlo: el discriminante existe y es barato —el byte 2 de
-un TGA es el tipo de imagen (`0x02` = RGB sin comprimir) y el 3 es la longitud del mapa de
-color, mientras que en un `.cur` los bytes 4-5 son el **número de imágenes** y **no puede ser
-0**. `00 00 02 00 00 00 …` (cuenta = 0) **es imposible en un CUR válido** y es justo lo que
-escribe `magick` para un TGA. **Es exactamente la misma forma que ya usa el código para
-separar JBIG de ICO** (`verificador.py:106-109`: *«Un ICO válido no puede llevar 0 imágenes»*).
-**PENDIENTE**: aplicar el mismo predicado a CUR. Coste estimado: dos líneas. Regresión
-necesaria: las 53 más un corpus de CUR reales, que este proyecto no tiene.
+Is a **false**, not a false positive, and therefore **does not violate the list of the 53** (0 FP). But it is worth measuring and noting it: the discriminant exists and is cheap — the byte 2 of a TGA is the type of image (`0x02` = Uncompressed RGB) and 3 is the length of the color map, while on a `.cur` bytes 4-5 it's the one **number of images** and **it can't be 0**. `00 00 02 00 00 00 …` (count = 0) **is impossible in a valid CUR** and it's just what
+write `magick` for a TGA. **It's exactly the same way you already use the code to separate ICO JBIG from the** (`verificador.py:106-109`: *«A valid ICO cannot carry 0 images»*).
+**PENDING**: apply the same preached to CUR. Estimated cost: two lines. Regression required: the 53 more than a corpus de CUR reales, that this project has no.
 
 ---
 
-## 7. Cambios que pido en ficheros que no son míos
+## 7. Changes I ask in files that are not mine
 
-Uno solo, y es el que cierra la contradicción de §1.
+One alone, and it is the one that closes the contradiction §1.
 
-**Fichero:** `PLAN-ORQUESTADOR.md`, línea 927. **Diff exacto:**
+**File:** `PLAN-ORQUESTADOR.md`, line 927. **Diff exact:**
 
 ```diff
 -> **Deuda declarada:** (1) `bench/scripts/verificador.py` se **importa** desde `bench/` en vez de vivir en `filex/` — moverlo ahora rompería las citas `fichero:línea` de doce informes y del patrón oro, así que es trabajo del hito 3; (2) las aristas `sin_sondear` son 132 de 156: el sondeo real de capacidades por arista está **pendiente**, y hasta entonces cuestan +2,0 para no adelantar nunca a una medida; (3) `Ghostscript.orden` escribe **un solo fichero** y un PDF de varias páginas necesita `%d`, que es una salida multifichero y **el patrón oro no tiene ni una** (C22).
 +> **Deuda declarada:** ~~(1) `bench/scripts/verificador.py` se **importa** desde `bench/` en vez de vivir en `filex/` — moverlo ahora rompería las citas `fichero:línea` de doce informes y del patrón oro~~ — **CERRADA en el hito 3, y el motivo que la sostenía era falso: en todo el repositorio no hay ni una sola cita `verificador.py:NNN`, y la única referencia con número de línea que existe (`bench/firmas-contrato.md:626`) ya estaba caducada por el crecimiento del propio fichero. El verificador vive en `filex/verificador.py`, byte a byte idéntico (`sha256 b531b4ad…8496c`), y `bench/scripts/verificador.py` son 66 líneas de envoltorio que aliasean el mismo objeto-módulo. 53/53 veredictos idénticos, 1 844 hojas comparadas, 0 diferencias (`bench/hito3-mudanza.md`)**; (2) las aristas `sin_sondear` son 132 de 156: el sondeo real de capacidades por arista está **pendiente**, y hasta entonces cuestan +2,0 para no adelantar nunca a una medida; (3) `Ghostscript.orden` escribe **un solo fichero** y un PDF de varias páginas necesita `%d`, que es una salida multifichero y **el patrón oro no tiene ni una** (C22).
 ```
 
-**Y una corrección que pido a `bench/firmas-contrato.md` §10**, que no es mío y cuyo autor
-(F1) debería revisar: las dos afirmaciones de §6.1 y §6.2 de este informe lo contradicen con
-medida —el ratio de RAM es ×21,3 / ×7,0, no ×1, y `.pcd` **sí** produce un falso positivo—.
-No lo he editado.
+**And a correction I ask for `bench/firmas-contrato.md` §10**, which is not mine and whose author (F1) should review: the two statements §6.1 and §6.2 of this report contradicts it with measure — the ratio of RAM is ×21,3 / ×7,0, no ×1, and `.pcd` **yes** produces a false positive—.
+I haven't edited it.
 
 ---
 
-## 8. Ficheros
+## 8. Files
 
-### Tocados
+### Touches
 
-| Fichero | Antes | Después |
+| File | Before | After |
 |---|---|---|
-| `filex/verificador.py` | *(no existía)* | **5 197 líneas**, `sha256 b531b4ad…8496c` |
-| `bench/scripts/verificador.py` | 5 197 líneas, `sha256 b531b4ad…8496c` | **66 líneas** de envoltorio |
-| `filex/contrato.py` | 79 líneas, 36 de carga por ruta | 79 líneas, **0** de carga por ruta: `from . import verificador` |
-| `bench/hito3-mudanza.md` | *(no existía)* | este informe |
-| `bench/salidas-hito3/` | *(no existía)* | 4 scripts + 8 JSON, 235 KB, todo texto |
+| `filex/verificador.py` | *(there was no)* | **5 197 lines**, `sha256 b531b4ad…8496c` |
+| `bench/scripts/verificador.py` | 5 197 lines, `sha256 b531b4ad…8496c` | **66 lines** of wrapping |
+| `filex/contrato.py` | 79 lines, 36 road cargo | 79 lines, **0** road cargo: `from . import verificador` |
+| `bench/hito3-mudanza.md` | *(there was no)* | this report |
+| `bench/salidas-hito3/` | *(there was no)* | 4 scripts + 8 JSON, 235 KB, all text |
 
-### NO tocados (y comprobados intactos)
+### NOT touched (and checked intact)
 
-`bench/salidas-referencia/referencia.json` (el patrón oro: **leído, nunca escrito**) ·
+`bench/salidas-referencia/referencia.json` (the gold standard: **read, never written**) ·
 `bench/salidas-aristas/verificador_congelado.py` (`c753ca43…`) ·
 `bench/salidas-invocacion/verificador_p2.py` (`cb3e479b…`) ·
-`bench/salidas-verificacion/trabajos.py` (importado, no editado) ·
-`bench/salidas-firmas/_regresion53.py` (**derivado a mi directorio, no editado**) ·
-`filex/motores.py`, `filex/nucleo.py`, `filex/grafo.py`, `pruebas/test_hito1.py` (de K1/K3) ·
-los `.md` de `bench/` (ninguno editado) · `PLAN-ORQUESTADOR.md` (ver §7).
+`bench/salidas-verificacion/trabajos.py` (imported, unedited) ·
+`bench/salidas-firmas/_regresion53.py` (**derivative to my directory, not edited**) ·
+`filex/motores.py`, `filex/nucleo.py`, `filex/grafo.py`, `pruebas/test_hito1.py` (of K1/K3) · the `.md` of `bench/` (none edited) · `PLAN-ORQUESTADOR.md` (see §7).
 
-**Sin `git add` ni `git commit`.**
+**Without `git add` nor `git commit`.**
 
-### Manifiesto de `bench/salidas-hito3/`
+### Manifesto `bench/salidas-hito3/`
 
-Todo es texto y se versiona (CLAUDE.md §6). Órdenes exactas que lo reproducen:
+It's all text and versiona (CLAUDE.md §6). Exact orders that reproduce it:
 
-| Fichero | Orden |
+| File | Command |
 |---|---|
-| `reg53_antes.json` | `python bench/salidas-hito3/_reg53_hito3.py --fuente bench --con-fidelidad` *(con el verificador aún en `bench/scripts/`)* |
+| `reg53_antes.json` | `python bench/salidas-hito3/_reg53_hito3.py --fuente bench --con-fidelidad` *(with the verifier still in `bench/scripts/`)* |
 | `reg53_despues.json` | `python bench/salidas-hito3/_reg53_hito3.py --fuente filex --con-fidelidad` |
 | `reg53_envoltorio.json` | `python bench/salidas-hito3/_reg53_hito3.py --fuente bench --con-fidelidad --salida-json reg53_envoltorio.json` |
-| `*_testigos.json` | *(los escribe el mismo arnés, aparte, para no contaminar el diff)* |
+| `*_testigos.json` | *(he writes them the same harness, apart, to not contaminate the diff)* |
 | `datos_ram.json` | `python bench/salidas-hito3/_datos_ram.py --mb 1 8 32` |
 | `colisiones.json` | `python bench/salidas-hito3/_colisiones.py` |
-| *(la comparación)* | `python bench/salidas-hito3/_compara.py reg53_antes.json reg53_despues.json reg53_envoltorio.json` |
+| *(the comparison)* | `python bench/salidas-hito3/_compara.py reg53_antes.json reg53_despues.json reg53_envoltorio.json` |
 
 ---
 
-## 9. Lo que se lleva el proyecto
+## 9. What is taking the project
 
-1. **Una deuda declarada no es una deuda medida.** La razón por la que el verificador no se
-   había mudado —«rompe las citas `fichero:línea` de doce informes»— **no resistió el primer
-   `grep`**: esas citas no existen. Costó una orden comprobarlo y llevaba escrita desde el
-   hito 1 en dos sitios distintos. **Antes de pagar una deuda, mide que sea deuda.**
-2. **No se cita por número de línea un fichero vivo.** La única que había caducó sola, por
-   crecimiento del fichero, sin que nadie moviera nada. Se cita por **nombre de función y
-   `sha256`** — que es justo lo que hacen bien las dos copias congeladas.
-3. **Un módulo que no sabe dónde está se puede mover; uno que sí, no.** Cero `__file__` en
-   5 197 líneas es lo que convierte esta mudanza en un `cmp`. Los 16 arneses de `bench/`, con
-   su `RAIZ` cableada, son el contraejemplo en el mismo repositorio.
-4. **Cuando el mismo módulo se importa por dos nombres, aliasea en `sys.modules`.** No es
-   estilo: `v2()` escribe una bandera global, y dos objetos-módulo son dos banderas y una
-   mentira.
-5. **La cobertura en cuatro estados protege al punto 1 de sí mismo, no a los puntos 2 y 3.**
-   Una firma equivocada decide la **categoría**, la categoría decide **qué sonda corre**, y
-   la sonda equivocada inventa datos que el punto 3 juzga. El PCD sale `fallo` con el punto 1
-   diciendo, correctamente, «no sé».
-6. **Y la prueba de que no cambió nada tiene que poder fallar.** Un arnés que solo mira
-   `veredicto` habría dicho «idéntico» igual. Este compara 1 844 hojas incluyendo los
-   hallazgos `informativo`, con los dos motores de sondeo, y **habría visto** una severidad
-   movida.
+1. **A debt declared is not a debt measure.** The reason the verifier had not moved — "break the appointments `fichero:línea` of twelve reports»— **he didn't resist the first
+   `grep`**: that's not the case 1 in two different places. **Before paying a debt, measure that it is debt.**
+2. **No quote by line number a live file.** The only one who had fallen alone, because of file growth, without anyone moving anything **function name and
+   `sha256`** — that is just what makes the two frozen copies right.
+3. **A module that doesn't know where it is can be moved; one that does, does not.** Zero `__file__` in 5 197 lines is what makes this move into a `cmp`. The 16 harnesses of `bench/`, with its `RAIZ` wired, they're the counterpart in the same repository.
+4. **When the same module is imported by two names, ally in `sys.modules`.** It's not style: `v2()` writes a global flag, and two objects-modulum are two flags and a lie.
+5. **Coverage in four states protects the point 1 of itself, not to the points 2 and 3.** A wrong signature decides the **category**, the category decides **what a probe is running**, and the wrong probe invents data that the point 3 the PCD comes out `fallo` with the point 1 saying, correctly, “I don’t know».
+6. **And the test that nothing changed has to fail.** A harness that just looks
+   `veredicto` he would have said “idéntico” the same 1 844 leaves including findings `informativo`, with the two probing engines, and **I would have seen** a swept.

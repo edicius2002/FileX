@@ -205,10 +205,10 @@ _FILA = re.compile(r"^\| (~~)?\*\*[ABCN][0-9]+")
 def _seccion_3():
     dentro, filas = False, []
     for linea in ESTADO.read_text(encoding="utf-8").splitlines():
-        if linea.startswith("## 3. Inventario"):
+        if linea.startswith("## 3. Open work inventory"):
             dentro = True
             continue
-        if linea.startswith("## 4. El reparto"):
+        if linea.startswith("## 4. Work allocation"):
             break
         if dentro:
             filas.append(linea)
@@ -230,9 +230,11 @@ def inventario():
         cuenta["⚫"], cuenta["🔴"], cuenta["🟡"], cuenta["🟢"])
 
     texto = ESTADO.read_text(encoding="utf-8")
-    m = re.search(r"Salida esperada hoy: `([^`]+)` sobre \*\*(\d+)\*\* filas", texto)
+    m = re.search(r"Expected count: `([^`]+)` across \*\*(\d+)\*\* rows", texto)
     if not m:
-        return False, "no encuentro la línea «Salida esperada hoy»", []
+        return False, "Missing the expected inventory count", []
+    if not filas:
+        return False, "Missing inventory rows in section 3", []
     declarado, filas_declaradas = m.group(1), int(m.group(2))
 
     problemas = []
@@ -292,7 +294,8 @@ def trampas():
     # EXPERIMENTO», que es otro sentido de la palabra. MEDIDO: con el anclaje,
     # 0 falsos positivos; sin el, 2. Es la trampa 106 —un umbral generoso no es
     # mas seguro— en su version barata: aqui solo costaba un rojo, no un borrado.
-    cita = re.compile(r"las\s+\*{0,2}(\d+)\*{0,2}\s+trampas ya pagadas", re.I)
+    cita = re.compile(r"\b(?:the\s+|las\s+)?\*{0,2}(\d+)\*{0,2}\s+"
+                      r"(?:documented pitfalls|trampas ya pagadas)\b", re.I)
     for fichero in _md():
         for n in cita.findall(fichero.read_text(encoding="utf-8")):
             if int(n) != ultima:
@@ -438,7 +441,7 @@ def binarios():
     severidad="AVISO",
 )
 def en_curso():
-    patron = re.compile(r"(?i)^#{2,4} .*(en curso|EN CURSO)")
+    patron = re.compile(r"(?i)^#{2,4} .*\b(en curso|in progress)\b")
     abiertas = []
     for p in _md():
         for n, linea in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):

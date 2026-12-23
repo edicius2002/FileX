@@ -1,20 +1,23 @@
 # MinerU — `opendatalab/MinerU`
-78k estrellas · **Apache-2.0 con términos adicionales** · Python · 71.6k líneas · 15 ficheros CUDA
 
-**Veredicto: la licencia resulta ser inofensiva; el peso del proyecto es el verdadero inconveniente.**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/MinerU.md)
 
-Convierte PDF y ofimática compleja a Markdown y JSON para flujos con agentes. Excelente en documentos difíciles: artículos científicos a dos columnas, fórmulas, tablas anidadas.
+78k stars · **Apache-2.0 with additional terms** · Python · 71.6k lines · 15 CUDA files
 
-### Licencia: riesgo descartado tras leerla
-La API de GitHub reporta `NOASSERTION`, que en el plan se marcó como riesgo a verificar. `LICENSE.md` aclara que es **Apache-2.0 más términos adicionales**:
+**Verdict: the license is harmless; the weight of the project is the real drawback.**
 
-1. **Licencia comercial obligatoria solo por encima de 100 millones de usuarios activos mensuales o 20 millones de dólares de ingresos mensuales.** Irrelevante en la práctica.
-2. **Atribución obligatoria** si se ofrece un servicio online basado en MinerU.
-3. Terminación automática de la licencia si se incumple 1 o 2.
+Convert PDF and complex ophthalm to Markdown and JSON for flow with agents. Excellent in difficult documents: two-stage scientific articles, formulas, analytic tables.
 
-En la práctica es **utilizable sin problema**, con la única obligación de citar a MinerU si FileX llegara a ofrecerse como servicio en línea.
+### License: risk discarded after reading
+GitHub API reports `NOASSERTION`, that in the plan was marked as a risk to verify. `LICENSE.md` clears it **Apache-2.0 plus additional terms**:
 
-### El inconveniente real
-71.6k líneas y una pila de modelos pesada. Frente a Docling (MIT, modular, con `docling-serve` ya listo) o Marker (Apache-2.0, 16.5k líneas), MinerU aporta calidad marginal a cambio de una complejidad de despliegue considerable.
+1. **Compulsory business license only above 100 millions of active monthly or 20 millions of dollars of monthly income.** Irrelevant in practice.
+2. **Mandatory allocation** if you offer an online service based on MinerU.
+3. Automatic termination of the license if it is not compliant 1 or 2.
 
-**Recomendación:** no incluirlo en la primera versión. Reservarlo como motor de máxima calidad, activable bajo demanda, si Docling y Marker se quedan cortos en documentos científicos.
+In practice it is **usable without problem**, with the only obligation to quote MinerU if FileX came to offer as an online service.
+
+### The real drawback
+71.6k lines and a stack of heavy models. Faced with Docling (MIT, modular, with `docling-serve` already ready) or Marker (Apache-2.0, 16.5k lines), MinerU provides marginal quality in exchange for a considerable deployment complexity.
+
+**Recommendation:** do not include it in the first version. Book it as a top-quality engine, active on demand, if Docling and Marker are short in scientific documents.

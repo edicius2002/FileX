@@ -1,49 +1,37 @@
-# N29 + B23 (resto) — la mitad de plataforma que faltaba en `_vivo()`, y las 4 configuraciones que cierran el racimo de 9
+# Platform-specific results and remaining cases (N29, B23)
 
-Informe de **worker1** (carril GPU), ronda 5. Encargo: `ENCARGO.md` /
-`ESTADO-Y-REPARTO.md` §Ronda 5.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/vivo-y-residuos.md)
 
----
-
-## 0. Entorno y advertencias de la ronda, tal como pide el encargo
-
-- **Worktree:** `C:\Users\krato\orca\workspaces\FileX\filex-gpu` (rama
-  `edicius2002/filex-gpu`). CCB está desmontado (decisión de ronda 5).
-- **Venvs:** ninguno en el worktree. Se usan por ruta absoluta desde
-  `D:\Work\research\FileX\.venv-ai\` (RapidOCR, Docling, torch CUDA) y
-  `D:\Work\research\FileX\.venv-mcp-filex\` (suite de pruebas). **No se
-  instaló nada en ellos.**
-- **Cifras absolutas:** las 140 celdas de `bench/k-oem-acantilados.md` se
-  midieron desde `D:` (worktree de CCB); las de este informe, desde `C:`
-  (worktree de Orca). **Es otro volumen, no solo otra tanda** — no se
-  comparan cifras absolutas de tiempo entre los dos informes; el
-  arrepentimiento y el `k` (adimensionales, sobre el mismo corpus y el mismo
-  evaluador) sí son comparables.
-- **GPU:** `filex.gpu.Lock` tomado por configuración, conductor único y
-  desprendido, reiniciando el proceso Python entre configuraciones (el
-  asignador no devuelve VRAM — trampa 67). Documentos recorridos de mayor a
-  menor ppp nativo dentro de cada proceso (`d5a` 90 → `d5c` 80 → `d5` 72 →
-  `d5b` 60), como ya hacía `b23_k_d5.py`.
-- **Sin Docker en esta parte del encargo:** carril GPU, no toca contenedores.
+Report on **worker1** (GPU lane), round 5. Task: `ENCARGO.md` /
+`ESTADO-Y-REPARTO.md` §Round 5.
 
 ---
 
-## 1. N29 — `filex.gpu.Lock._vivo()` no sabía preguntar fuera de Windows
+## 0. The outline and warnings of the round, as requested by the order
 
-### 1.1 El fallo, tal como lo dejó worker2 diagnosticado (`bench/ci-y-contrato.md` §1)
+- **Worktree:** `C:\Users\krato\orca\workspaces\FileX\filex-gpu` (branch
+  `edicius2002/filex-gpu`). CCB is dismantled (round decision) 5).
+- **Venvs:** none at worktree. They are used by absolute route from
+  `D:\Work\research\FileX\.venv-ai\` (RapidOCR, Docling, torch CUDA) and
+  `D:\Work\research\FileX\.venv-mcp-filex\` (test suite). **Nothing was installed in them.**
+- **Absolute figures:** the 140 cells of `bench/k-oem-acantilados.md` measured from `D:` (worktree of CCB); those of this report, from `C:` (worktree de Orca). **It's another volume, not just another batch** — absolute figures of time between the two reports are not compared; repentance and `k` (a dimension, about the same corpus and the same evaluator) are comparable.
+- **GPU:** `filex.gpu.Lock` taken by configuration, unique and untapped driver, restarting the Python process between configurations (the assignor does not return VRAM — pitfall 67). Documents traveled from greater to less native dpi within each process (`d5a` 90 → `d5c` 80 → `d5` 72 →
+  `d5b` 60), like I was `b23_k_d5.py`.
+- **Without Docker in this part of the commission:** GPU rail, does not touch containers.
 
-`_vivo(winpid, imagen)` llamaba **solo** a `tasklist` (Windows). Fuera de
-Windows, `subprocess.run(["tasklist", ...])` lanza `FileNotFoundError`, el
-`except` capturaba el error y devolvía `True` — "vivo" — por el lado seguro
-del error de la trampa original. Consecuencia: **un lock huérfano nunca se
-recupera fuera de Windows**, determinista, 100 % de las veces. No era "no hay
-tarjeta" (como decía `ci/linux-apto.json` sobre `test_gpu_lock`) ni "no hay
-ffmpeg con NVENC" (como decía sobre una celda de `test_hito2`): la prueba no
-toca ninguna de las dos cosas, es un test de mutex.
+---
 
-### 1.2 El arreglo
+## 1. N29 — `filex.gpu.Lock._vivo()` I didn't know to ask outside of Windows
 
-`filex/gpu.py`: `_vivo()` ahora **despacha por plataforma**:
+### 1.1 The failure, as worker2 left him diagnosed (`bench/ci-y-contrato.md` §1)
+
+`_vivo(winpid, imagen)` I called **only** to `tasklist` (Windows). Outside Windows, `subprocess.run(["tasklist", ...])` starts `FileNotFoundError`, the
+`except` I caught the mistake and returned `True` — "live" — on the safe side of the error of the original pitfall: **an orphan lock never recovers outside of Windows**, determinist, 100 % it wasn't "no card" (as I said) `ci/linux-apto.json` on `test_gpu_lock`) "There's no FFmpeg with NVENC" (as it said about a cell `test_hito2`): the test is not
+touch either of the two things, it's a mutex test.
+
+### 1.2 The settlement
+
+`filex/gpu.py`: `_vivo()` now **dispatch by platform**:
 
 ```python
 def _vivo(winpid, imagen):
@@ -54,30 +42,17 @@ def _vivo(winpid, imagen):
     return _vivo_posix(winpid, imagen)       # NUEVO
 ```
 
-`_vivo_win32` es **byte a byte** el código anterior (regresión-cero por
-diseño: quien no tocaba nada de `tasklist` no puede empeorar). `_vivo_posix`
-es Python puro sobre `os.kill(pid, 0)`, que en POSIX **sí** tiene semántica
-estándar y no necesita ningún binario externo:
+`_vivo_win32` is **byte a byte** the previous code (regression-zero by design: who played no touch `tasklist` it can't get worse). `_vivo_posix` it's pure Python over `os.kill(pid, 0)`, in POSIX **yes** has standard semantics and does not need any external binary:
 
-- `ProcessLookupError` (ESRCH) → el PID no existe → `False` (muerto de
-  verdad, se puede robar).
-- `PermissionError` (EPERM) → el PID existe pero no es nuestro → `True` (no
-  robar).
-- Cualquier otro `OSError` → no se pudo preguntar → `True` (lado seguro).
-- Si el PID existe, se comprueba `/proc/<pid>/comm` contra `imagen` — el
-  equivalente POSIX de que `_vivo_win32` compare contra la columna de
-  `tasklist` — porque POSIX **también** reutiliza PID. Sin `/proc` (no Linux)
-  no se puede verificar la identidad y se responde `True`.
+- `ProcessLookupError` (ESRCH) → the PID does not exist → `False` (really dead, you can steal).
+- `PermissionError` (EPERM) → the PID exists but it is not ours → `True` (not steal).
+- Any other `OSError` → couldn't ask → `True` (safe side).
+- If the PID exists, it is checked `/proc/<pid>/comm` against `imagen` — the POSIX equivalent of `_vivo_win32` against the column
+  `tasklist` — because POSIX **also** reuse PID. Without `/proc` (non- Linux) cannot verify the identity and is answered `True`.
 
-**Por qué no es la misma media que `bench/lib/harness.sh` (trampa 90):** el
-arnés de shell usa `/proc/$$/winpid` + `tasklist` sin `.exe`, que es la
-mitad que la trampa 90 ya documentó rota en WSL. Esta función **no** usa
-ninguna de las dos piezas: es `os.kill`, que sí funciona en el intérprete que
-la ejecuta sin depender de un binario de Windows accesible desde el PATH de
-otro sistema operativo.
+**Why is it not the same average `bench/lib/harness.sh` (pitfall 90):** shell harness uses `/proc/$$/winpid` + `tasklist` without `.exe`, that's half the pitfall 90 already documented broken in WSL. This function **no** use either of the two pieces: `os.kill`, that does work on the performer without relying on a Windows binary accessible from the PATH of another operating system.
 
-**Por qué no se puede reutilizar como sustituto en Windows — MEDIDO en esta
-misma máquina:**
+**Why you can't reuse as a substitute on Windows — MEASURE on this same machine:**
 
 ```
 platform win32
@@ -86,21 +61,14 @@ kill(fake,0) FAIL OSError [WinError 87] El parámetro no es correcto
 proc exists? False
 ```
 
-En Windows, `os.kill(pid_inexistente, 0)` da un `OSError` genérico
-(`WinError 87`), **no** `ProcessLookupError` — así que el despacho por
-`sys.platform` no es cosmético: sin él, `_vivo_posix` mal clasificaría un PID
-muerto en Windows como "no se pudo preguntar, no robar", perpetuando el
-mismo bug con otro disfraz.
+On Windows, `os.kill(pid_inexistente, 0)` gives a `OSError` generic (`WinError 87`), **no** `ProcessLookupError` — so the dispatch by
+`sys.platform` it's not cosmetic. Without it, `_vivo_posix` bad would sort a dead PID in Windows like "can't ask, not steal," perpetuating the same bug with another disguise.
 
-### 1.3 Control positivo y negativo, en Linux real (trampa 40: sondear el mecanismo, no solo el resultado)
+### 1.3 Positive and negative control, in real Linux (pitfall 40: sound the mechanism, not just the result)
 
-Ejecutado en **WSL2 Ubuntu, Python 3.14.4** (`wsl -e python3`, no deducido de
-la documentación de `os.kill` — trampa 45), importando `filex.gpu` desde el
-mismo árbol de este worktree vía `/mnt/c/...`, con `GPU_LOCK` apuntando a un
-fichero aislado en `/tmp` (propio de la VM de WSL2, no cruza a Windows —
-trampa 41/90).
+Executed **WSL2 Ubuntu, Python 3.14.4** (`wsl -e python3`, non-deducting documentation `os.kill` — pitfall 45), importing `filex.gpu` from the same tree of this worktree via `/mnt/c/...`, with `GPU_LOCK` pointing to an isolated file in `/tmp` (own of the VM of WSL2, does not cross Windows — pitfall 41/90).
 
-**Sondeo directo de `_vivo()` (cinco casos, sin pasar por `Lock`):**
+**Direct probe of `_vivo()` (five cases, without going through `Lock`):**
 
 ```
 platform linux
@@ -112,12 +80,9 @@ vivo(sin winpid)                             = True   (esperado True)
 TODO OK: mecanismo POSIX de _vivo() verificado en Linux real (WSL2 Ubuntu)
 ```
 
-**Control POSITIVO, extremo a extremo sobre `filex.gpu.Lock` completo:** un
-proceso hijo real toma el lock (`GPU_LOCK=/tmp/aislado-n29.lock`), se
-verifica que el fichero trae **el PID real del hijo** (no el de un
-lanzador — trampa 93, ya cubierta porque el propio proceso publica su
-`os.getpid()`), se mata al hijo con `SIGKILL` (huérfano de verdad, sin
-`finally` que limpie) y se intenta tomar el lock de nuevo:
+**POSITIVE Control, extreme to extreme over `filex.gpu.Lock` complete:** a real son process takes the lock (`GPU_LOCK=/tmp/aislado-n29.lock`), it is verified that the file brings **the real PID of the child** (not a pitcher — pitfall 93, already covered because the process itself publishes its
+`os.getpid()`), kills the son with `SIGKILL` (orphan of truth, without
+`finally` to clean up) and try to take the lock again:
 
 ```
 hijo dice tomar()= True
@@ -126,46 +91,35 @@ recuperacion: ok= True tardo 0.001 s
 N29 CERRADO EN LINUX REAL: el huerfano SI se recupera
 ```
 
-**Control NEGATIVO, mismo escenario, con la `_vivo()` VIEJA reimplantada a
-propósito** (monkeypatch de `gpu._vivo` a la versión que solo llama a
-`tasklist`), para demostrar que sin el arreglo el mecanismo realmente fallaba
-como se dijo — no solo "el nuevo código pasa", sino "el viejo código no
-pasaba, por el motivo que se afirma":
+**NEGATIVE Control, same scenario, with the `_vivo()` VIEJA reprinted on purpose** (monkeypatch `gpu._vivo` to the version that only calls
+`tasklist`), to prove that without the arrangement the mechanism really failed as it was said — not only "the new code passes," but "the old code did not pass, for the reason it is claimed":
 
 ```
 CON EL BUG VIEJO: ok= False tardo 2.425 s (esperado False, ~2s: nunca se recupera)
 CONTROL NEGATIVO CONFIRMADO: sin el arreglo, el huerfano NUNCA se recupera
 ```
 
-**MEDIDO**, las dos direcciones.
+**MEASURED**, the two directions.
 
-### 1.4 Regresión-cero en Windows
+### 1.4 Regression-cero in Windows
 
-Ejecutado en Windows (`D:\...\​.venv-mcp-filex\Scripts\python.exe`, esta
-máquina):
+Executed in Windows (`D:\...\​.venv-mcp-filex\Scripts\python.exe`, this machine):
 
 ```
 pruebas/test_gpu_lock.py pruebas/test_hito2.py -q
 39 passed, 11 subtests passed in 36.33s
 ```
 
-Sin cambios de comportamiento en la rama Windows: `_vivo_win32` es una copia
-literal del código anterior.
+No behavioral changes in the Windows branch: `_vivo_win32` is a literal copy of the previous code.
 
-### 1.5 Pruebas nuevas y las que dejaron de necesitar el `skipUnless`
+### 1.5 New tests and those that stopped needing the `skipUnless`
 
-- **`pruebas/test_gpu_lock.py`**, dos clases nuevas de mecanismo (11
-  pruebas): `VivoDespachaPorPlataforma` (espía, con `mock.patch.object`, que
-  rama se invoca según `sys.platform` — no basta con que el resultado sea
-  correcto, trampa 40) y `VivoPosixMecanismo` (`os.kill`/`open` controlados a
-  mano, separando las tres respuestas de POSIX que Windows no distingue).
-  Estas corren en **cualquier plataforma**, incluida esta máquina Windows.
-- Los dos métodos que llevaban `@unittest.skipUnless(sys.platform ==
-  "win32", ...)` por esta causa exacta —
-  `pruebas.test_gpu_lock.GpuMutex.test_python_excluye_y_muerto_se_libera` y
+- **`pruebas/test_gpu_lock.py`**, two new kinds of mechanism (11 tests): `VivoDespachaPorPlataforma` (spy, with `mock.patch.object`, which branch is invoked according to `sys.platform` — it's not enough that the result is correct, pitfall 40) and `VivoPosixMecanismo` (`os.kill`/`open` hand controlled, separating the three POSIX answers that Windows does not distinguish).
+  These run in **any platform**, included this Windows machine.
+- The two methods that they carried `@unittest.skipUnless(sys.platform == "win32", ...)` for this exact cause —
+  `pruebas.test_gpu_lock.GpuMutex.test_python_excluye_y_muerto_se_libera` and
   `pruebas.test_hito2.LockDeGpu.test_recoge_un_huerfano_con_espera_cero` —
-  **pierden el skip**: el mecanismo que lo motivaba ya no existe. **MEDIDO
-  que ahora pasan también en Linux real**, no solo deducido:
+  **they lose the skip**: the mechanism that motivated it no longer exists. **MEASURED that now also happen in real Linux**, not just deduced:
 
 ```
 === WSL2 Ubuntu, Python 3.14.4, python3 -m unittest ===
@@ -173,56 +127,32 @@ pruebas.test_gpu_lock:  Ran 2 tests ... OK
 pruebas.test_hito2.LockDeGpu:  Ran 9 tests ... OK
 ```
 
-  (El resto de `test_hito2.py` fuera de `LockDeGpu` no se corrió completo en
-  WSL2 — no hace falta para este encargo y podría depender de `ffmpeg`/GPU
-  ausentes en esa sesión concreta; se corrió la clase exacta que cambiaba.)
+  (The rest of the `test_hito2.py` outside `LockDeGpu` it didn't run completely WSL2 — it's not necessary for this assignment and it could depend on `ffmpeg`/GPU absent in that specific session; the exact class that changed was corrected.)
 
-### 1.6 Qué NO se tocó, y por qué
+### 1.6 What was not touched, and why
 
-- **`bench/lib/harness.sh`** (`_gpu_dueno_vivo`, la mitad de shell): sigue
-  con `/proc/$$/winpid` + `tasklist`, con el problema que documenta la
-  trampa 90. **No es el mismo código** que `filex.gpu._vivo()` — son dos
-  primitivos distintos ya declarados así en el docstring del módulo (§1) — y
-  el encargo pide arreglar `filex/gpu.py`, no el arnés de shell. Migrar el
-  arnés al mutex (o darle su propia rama POSIX) sigue **PENDIENTE**, y es
-  además el mismo pendiente que trampa 90/96 ya dejaban escrito sobre la
-  migración de 24 de 25 arneses `.py`.
+- **`bench/lib/harness.sh`** (`_gpu_dueno_vivo`, half shell): continue with `/proc/$$/winpid` + `tasklist`, the problem that documents the pitfall 90. **It's not the same code** that `filex.gpu._vivo()` — are two different primitives already declared in the docstring of the module (§1) — and the order is to fix `filex/gpu.py`, not shell harness. Migrate the harness to the mutex (or give it its own POSIX branch) continues **PENDING**, and it is
+  also the same slope as pitfall 90/96 already left written on migration 24 of 25 test harnesses `.py`.
 - **`filex/verificador.py`, `filex/motores.py`, `filex/api.py`,
-  `filex/nucleo.py`**: no tocados (carril de worker2).
+  `filex/nucleo.py`**: not touched (worker rail2).
 
 ---
 
-## 2. B23 (resto) — las 4 configuraciones que faltaban del racimo de 9
+## 2. B23 ((remains) — 4 configurations missing from the cluster 9
 
-`bench/k-oem-acantilados.md` había medido 5 de 9 configuraciones (RapidOCR
-v6+R6, PaddleOCR v6 medium, EasyOCR, Tesseract psm3, Tesseract psm11) sobre
-la familia `d5` (4 documentos, 60/72/80/90 ppp nativos) × 7 factores (0,75 /
-0,875 / 1,00 / 1,125 / 1,25 / 1,40 / 1,60). Este informe completa las 4 que
-quedaban: **Docling defecto, Docling+R6, RapidOCR v6 small defecto, RapidOCR
-v5 mobile defecto** — 112 celdas más (4 configuraciones × 4 documentos × 7
-factores), MISMA rejilla y MISMO evaluador (`bench/scripts/ocr_eval.py`,
-`evaluar(texto, "acentos", REF)` con `REF` de `d4_texto.BLOQUES`, 610 → 596
-acentuados) para que el arrepentimiento sea comparable celda a celda con las
-5 ya publicadas.
+`bench/k-oem-acantilados.md` I had measured 5 of 9 configurations (RapidOCR v6+R6, PaddleOCR v6 medium, EasyOCR, Tesseract psm3, Tesseract Psm11) about family `d5` (4 documents, 60/72/80/90 native dpi) × 7 factors (0,75 / 0,875 / 1,00 / 1,125 / 1,25 / 1,40 / 1,60). This report completes 4 that were left: **Docling defect, Docling+R6, RapidOCR v6 small defect, RapidOCR v5 mobile defect** — 112 cells plus (4 settings × 4 documents × 7
+factors), SAME grid and SAME evaluator (`bench/scripts/ocr_eval.py`,
+`evaluar(texto, "acentos", REF)` with `REF` of `d4_texto.BLOQUES`, 610 → 596 accentuated) for repentance to be comparable cell to cell with the 5 already published.
 
-**Scripts nuevos** (`bench/salidas-k-oem-acantilados/`): `b23_resto_rapidocr.py`
-(RapidOCR v6/v5 defecto — misma receta de raster gris, ruta, sin declarar
-pHYs que `rapidocr-r6`; **reutiliza los 28 `kf####__doc.png` ya existentes**
-por nombre) y `b23_resto_docling.py` (Docling defecto/+R6 — no consume PNG:
-rasteriza el PDF él mismo con `RapidOcrOptions.scale`, igual que
-`bench/salidas-k-motor/docling_lote_km.py`, backend `torch`, `lang=english`
-— el mismo defecto histórico de aquel script, para comparabilidad con las
-filas "Docling..." de `bench/k-por-motor.md`). Conductor único y desprendido
-`conductor_b23_resto.sh`, reiniciando el proceso Python entre configuración y
-configuración.
+**New Scripts** (`bench/salidas-k-oem-acantilados/`): `b23_resto_rapidocr.py` (RapidOCR v6/v5 defect — same gray raster recipe, route, without declaring pHYs that `rapidocr-r6`; **reuses 28 `kf####__doc.png` already existing** by name) and `b23_resto_docling.py` (Docling defect/+R6 — does not consume PNG:
+rasterizes the PDF itself with `RapidOcrOptions.scale`, same as
+`bench/salidas-k-motor/docling_lote_km.py`, backend `torch`, `lang=english` — the same historical flaw of that script, to compare to the rows "Docling..." of `bench/k-por-motor.md`). Unique and untapped driver
+`conductor_b23_resto.sh`, rebooting the Python process between configuration and configuration.
 
-Los tres scripts calculan `ROOT` desde su propia ubicación (`os.path.dirname`
-repetido) en vez de hardcodearlo — el `ROOT` fijo de `b23_k_d5.py` apuntaba a
-`D:\...\.ccb\workspaces\worker1`, que ya no existe tras desmontar CCB en esta
-misma ronda. Un `ROOT` fijo habría repetido el `rc=127` de la trampa 100 la
-próxima vez que cambie la infraestructura del worktree.
+The three scripts calculate `ROOT` from its own location (`os.path.dirname` repeated) instead of hardcode it — the `ROOT` fixed `b23_k_d5.py` I was pointing to
+`D:\...\.ccb\workspaces\worker1`, that no longer exists after dismantling CCB in this same round `ROOT` fixed would have repeated the `rc=127` of the pitfall 100 next time I change the worktree infrastructure.
 
-### 2.1 Verificado antes de escribir (trampa 99), las 112 celdas
+### 2.1 Verified before writing (pitfall 99), the 112 cells
 
 ```
 conductor_b23resto.progreso.log:
@@ -232,234 +162,132 @@ FIN rapidocr-v6-def    rc=0 celdas=28
 FIN rapidocr-v5-def    rc=0 celdas=28
 ```
 
-Por celda (`rc_reps`, tres repeticiones por celda — cierra la brecha que
-`b23_k_d5.py` dejó anotada: no registraba `rc` para los motores GPU):
+By cell (`rc_reps`, three repetitions per cell — closes the gap
+`b23_k_d5.py` she had annotated: she had no records `rc` for GPU engines):
 
-| Configuración | omitidas por VRAM | no deterministas | CER=100 % | `rc≠0` |
+| Configuration | omitted by VRAM | non-determinists | CER=100 % | `rc≠0` |
 |---|---:|---:|---:|---:|
-| Docling defecto | 0/28 | 0/28 | 0/28 | 0/84 |
+| Docling defect | 0/28 | 0/28 | 0/28 | 0/84 |
 | Docling+R6 | 0/28 | 0/28 | 0/28 | 0/84 |
-| RapidOCR v6 small defecto | 0/28 | 0/28 | 0/28 | 0/84 |
-| RapidOCR v5 mobile defecto | 0/28 | 0/28 | 0/28 | 0/84 |
+| RapidOCR v6 small defect | 0/28 | 0/28 | 0/28 | 0/84 |
+| RapidOCR v5 mobile defect | 0/28 | 0/28 | 0/28 | 0/84 |
 
-**Ninguna configuración se acerca a "100 % de sus celdas a CER 100 %"** —
-descartado por inspección, no por confianza en el `rc` del proceso. `err.log`
-de las cuatro sin una sola línea de `WARN`/`ERROR`/`Traceback` (aparte de un
-`UserWarning` de PyTorch sobre `padding='same'`, benigno y ya visto en el
-smoke test). VRAM libre 8,8–9,0 GiB durante toda la sesión (guardián de
-Docling en `VRAM_TOPE_MIB=11500`, nunca activado).
+**No configuration approaches "100 % from their cells to CER 100 %"** — discarded by inspection, not by confidence in the `rc` of the process. `err.log` of the four without a single line `WARN`/`ERROR`/`Traceback` (apart from a
+`UserWarning` of PyTorch on `padding='same'`, benign and already seen in the smoke test 8,8–9,0 GiB throughout the session (Docling guard at `VRAM_TOPE_MIB=11500`, never activated).
 
-**Ruido, honesto:** los dos testigos (CLAUDE.md §3) dan `limpia` en 3 de 4
-configuraciones; **`docling-def` sale `SUCIA`** (testigo de proceso: 58,0 ms
-al empezar frente a 26,7 ms de referencia en reposo, nivel 2,18) — coincide
-con el arranque en frío de ese proceso (primera carga de pesos de la
-sesión), no con contención sostenida (`proc_fin` baja a 40,1 ms). **No
-afecta al CER ni al determinismo** (ambos verificados por celda, tabla de
-arriba) — solo a los tiempos, que este informe no publica por celda. Se
-declara igual, porque la regla no distingue "no importa" de "no se mide".
+**Ruin, honest:** the two witnesses (CLAUDE.md §3) give `limpia` in 3 of 4 settings; **`docling-def` returns `SUCIA`** (process witness: 58,0 ms when you start compared with 26,7 ms of reference at rest, level 2,18) — coincides with the cold start of that process (first weight load of the session), not with sustained containment (`proc_fin` drops to 40,1 ms). **It does not affect the CER or determinism** (both verified by cell, table of
+back to top) — only the times, that this report does not publish by cell. It is declared the same, because the rule does not distinguish "no matter" from "not measured"".
 
-**Advertencia sobre el raster reutilizado, MEDIDA y no anotada en la ronda
-4:** los 28 `kf####__escaneado_d5*.png` regenerados en esta sesión tienen el
-**mismo tamaño en bytes, exacto, que los del `MANIFIESTO.md` original**, pero
-**`sha256` distinto**. `magick compare -metric RMSE` (trampa 5: no SSIM) da
-**0** entre el fichero de esta sesión y uno regenerado de nuevo en el acto —
-son **píxeles idénticos**. Es la trampa 22 (`SOURCE_DATE_EPOCH` no hace
-reproducible un PDF de ImageMagick) extendida al PNG: metadatos de fecha
-mueven el `sha256` entre ejecuciones en días distintos sin mover un solo
-píxel. **La "orden exacta que los reproduce" del `MANIFIESTO.md` reproduce
-los píxeles, no el byte** — que es lo único que le importa a un motor de
-OCR. Detalle y hashes nuevos en
-`bench/salidas-k-oem-acantilados/MANIFIESTO.md` §Ronda 5.
+**Warning about reused raster, MEASURED and not scored in the round 4:** the 28 `kf####__escaneado_d5*.png` regenerated in this session have the
+**same size in bytes, exactly, than those of `MANIFIESTO.md` original**, but
+**`sha256` different**. `magick compare -metric RMSE` (pitfall 5: non-SSIM) da
+**0** between the file of this session and one regenerated in the act — are **identical pixels**. This is pitfall 22 (`SOURCE_DATE_EPOCH` does not make a PDF of ImageMagick available to the PNG: date metadata moves the `sha256` between executions in different days without moving a single pixel. **The "exact order" of the `MANIFIESTO.md` reproduces the pixels, not the byte** — that's all that matters to a motor
+OCR. Detail and new hashes in
+`bench/salidas-k-oem-acantilados/MANIFIESTO.md` §Round 5.
 
-### 2.2 El `k` por mínimo arrepentimiento, las 4 configuraciones
+### 2.2 The `k` for minimum repentance, the 4 settings
 
-Mismo método que `bench/k-oem-acantilados.md`: por documento, `k*` es el
-factor de menor CER; el arrepentimiento de un candidato `k` en un documento
-es `CER(k) − CER(k*)`; el arrepentimiento del candidato es el **máximo**
-sobre los 4 documentos; el `k` publicado minimiza ese máximo.
+Same method as `bench/k-oem-acantilados.md`: by document, `k*` is the lowest CER factor; the repentance of a candidate `k` in a document is `CER(k) − CER(k*)`; the candidate's repentance is the **maximum** on the 4 documents; `k` published minimizes that maximum.
 
-| Configuración | `k` por mínimo arrepentimiento | Arrepentimiento máx. | `k` óptimo por documento (d5a·d5c·d5·d5b) |
+| Configuration | `k` for minimum repentance | Repentance of the Max. | `k` optimal per document (d5a·d5c·d5·d5b) |
 |---|---:|---:|---|
-| Docling defecto | **1,125**¹ | 8,4 pt | 0,875 · 1,00 · 0,875 · 1,125 |
+| Docling defect | **1,125**¹ | 8,4 pt | 0,875 · 1,00 · 0,875 · 1,125 |
 | Docling + R6 | **1,60** | 8,8 pt | 1,125 · 1,40 · 1,60 · 1,60 |
-| RapidOCR v6 small defecto | **1,25** | 1,2 pt | 1,00 · 1,00 · 1,00 · 1,25 |
-| RapidOCR v5 mobile defecto | **1,00** | 4,0 pt | 1,00 · 1,00 · 1,60 · 1,00 |
+| RapidOCR v6 small defect | **1,25** | 1,2 pt | 1,00 · 1,00 · 1,00 · 1,25 |
+| RapidOCR v5 mobile defect | **1,00** | 4,0 pt | 1,00 · 1,00 · 1,60 · 1,00 |
 
-¹ **Empate a 8,4 pt** entre `k` = 1,125 / 1,25 / 1,40 / 1,60 (arrepentimiento
-idéntico hasta la décima en los cuatro): la meseta de arrepentimiento es
-plana en todo ese tramo para Docling defecto — no hay un único mínimo, hay
-una región. Se publica el extremo bajo de la meseta (1,125) por convención
-con el resto de la tabla (el candidato más pequeño entre los empatados), sin
-que eso implique que sea "mejor" que 1,60 dentro del empate.
+¹ **Get on 8,4 pt** between `k` = 1,125 / 1,25 / 1,40 / 1,60 (identical repentance up to the tenth in the four): the plateau of repentance is flat in all that section for Docling defect — there is no single minimum, there is a region. The lower end of the plateau is published (1,125) by convention with the rest of the table (the smallest candidate among the empathed), without that it means that it is "improved" 1,60 inside the tie.
 
-**Racimo de 9 completo, tabla conjunta (5 de `bench/k-oem-acantilados.md` +
-4 de aquí):**
+**Thirteenth 9 full, joint table (5 of `bench/k-oem-acantilados.md` + 4 from here):**
 
-| Configuración | `k` | Arrepentimiento máx. |
+| Configuration | `k` | Repentance of the Max. |
 |---|---:|---:|
 | RapidOCR v6 + R6 | 1,00 | 4,8 pt |
 | PaddleOCR v6 medium | 1,00 | 0,3 pt |
 | EasyOCR | 1,60¹ | 0,2 pt |
 | Tesseract `psm 3` | 1,40 | 0,7 pt |
 | Tesseract `psm 11` | 1,60¹ | 0,2 pt |
-| **Docling defecto** | **1,125**² | **8,4 pt** |
+| **Docling defect** | **1,125**² | **8,4 pt** |
 | **Docling + R6** | **1,60** | **8,8 pt** |
-| **RapidOCR v6 small defecto** | **1,25** | **1,2 pt** |
-| **RapidOCR v5 mobile defecto** | **1,00** | **4,0 pt** |
+| **RapidOCR v6 small defect** | **1,25** | **1,2 pt** |
+| **RapidOCR v5 mobile defect** | **1,00** | **4,0 pt** |
 
-¹ En el borde de la rejilla, igual que ya declaraba `k-oem-acantilados.md`.
-² En el borde de una meseta plana, ver nota 1 de la tabla anterior.
+1 On the edge of the grid, just as it already declared `k-oem-acantilados.md`.
+2 On the edge of a flat plateau, see note 1 of the previous table.
 
-### 2.3 Lo que dice esta tabla que el racimo de 5 no podía decir
+### 2.3 What this table says is that the cluster 5 I couldn't say
 
-**Los dos arrepentimientos más grandes del racimo entero son los dos
-Docling, y no están cerca de los demás: 8,4 y 8,8 puntos frente a un máximo
-de 4,8 en las otras siete.** No es el mismo tipo de "arrepentimiento
-grande" que ya tenía RapidOCR v6+R6 (4,8 pt, achacado al peine de B16): mirar
-la tabla de CER por documento (`bench/salidas-k-oem-acantilados/json/b23resto_*.json`)
-muestra que el mecanismo es otro. `escaneado_d5b` (el documento más pequeño,
-60 ppp nativos) es una fuente de arrepentimiento sistemática para Docling:
-**33,1 % a factor 0,75** en Docling defecto y **CER entre 19,3 y 36,7 %** en
-Docling+R6 a lo largo de TODA la rejilla — nunca baja de 19 puntos, ni
-siquiera en su propio óptimo (19,3 % a factor 1,60). Los otros tres motores del
-racimo (RapidOCR v6 defecto, RapidOCR v5 defecto, y los ya publicados)
-alcanzan CER de un dígito en `d5b` en al menos un factor. **Docling
-degrada peor que el resto específicamente en el documento pequeño**, y eso
-—no un pico aislado tipo peine— es lo que empuja su arrepentimiento máximo
-por encima del resto del racimo.
+**The two biggest regrets of the whole cluster are the two Doclings, and they're not close to the others: 8,4 and 8,8 points compared with a maximum of 4,8 in the other seven.** It's not the same kind of "great repentance" that was already in RapidOCR v6+R6 (4,8 pt, slashed to the comb B16): look at the CER table by document (`bench/salidas-k-oem-acantilados/json/b23resto_*.json`) shows that the mechanism is another. `escaneado_d5b` (the smallest document,
+60 dpi natives) is a source of systematic repentance for Docling:
+**33,1 % a factor 0,75** in the default Docling and **CER between 19,3 and 36,7 %** in Docling+R6 along ALL the grid — never lowers 19 points, not even in their own optimal (19,3 % a factor 1,60). The other three cluster engines (RapidOCR v6 defect, RapidOCR v5 defect, and the ones already published) reach CER of one digit in `d5b` at least one factor. **Docling degrades worse than the rest specifically in the small document**, and that
+—not an isolated comb-like peak—is what pushes your maximum repentance over the rest of the cluster.
 
-**RapidOCR standalone reproduce el peine también SIN R6:** `RapidOCR v6
-small defecto` da, sobre `escaneado_d5`, la secuencia 10,60 / 21,30 / 0,50 /
-1,50 / 1,70 / 9,90 / 1,30 a lo largo de los 7 factores — no monótona, con un
-mínimo aislado en el centro de la rejilla flanqueado por valores 10-20×
-peores a un paso de distancia. Es la MISMA forma que `bench/k-oem-acantilados.md`
-§B23 ya caracterizó para RapidOCR v6+R6, y el corolario de aquel informe se
-sostiene: **el peine es del detector de RapidOCR (con o sin R6, con o sin
-docling encima), no de la corrección R6 en concreto.**
+**RapidOCR standalone reproduces the comb also SIN R6:** `RapidOCR v6 small defecto` da, about `escaneado_d5`, the sequence 10,60 / 21,30 / 0,50 / 1,50 / 1,70 / 9,90 / 1,30 along the 7 factors — not monotonous, with a minimum isolated in the center of the grid flanked by values 10-20× worse at a distance. It’s the SAME form that `bench/k-oem-acantilados.md` §B23 already characterized for RapidOCR v6+R6, and the corollary of that report
+holds: **the comb is from the RapidOCR detector (with or without R6, with or without docling on top), not correction R6 specific.**
 
-**Sobre la comparación con `k-por-motor.md` (corpus `d4`, un solo
-documento):** ese informe fijaba `k=1,80` (arrepentimiento 1,17) para
-"Docling+RapidOCR torch (defecto)" y `k=0,875` para "Docling+RapidOCR torch +
-R6" (tras la corrección de `ppp-y-normalizacion.md` §2.8). Sobre la familia
-`d5` aquí: Docling defecto aterriza en una meseta que **incluye** 1,60 (el
-valor histórico) pero cuyo mínimo formal se publica en 1,125; Docling+R6
-aterriza en **1,60**, lejos del 0,875 histórico. **No se declara un `k`
-nuevo "vigente" a partir de esto**: el propio racimo de 9 no reconcilia el
-`k` de un corpus de un documento (`d4`) con el de mínimo arrepentimiento
-sobre cuatro (`d5`) para ningún motor sin repetir el trabajo de
-`k-por-motor.md` §4 (mínimo arrepentimiento sobre **ambos** corpus a la
-vez) — que no estaba en el encargo de esta ronda y queda **PENDIENTE**,
-igual que ya quedaba para Tesseract en `k-oem-acantilados.md`.
+**About comparison with `k-por-motor.md` (corpus `d4`, one document):** that report fixed `k=1,80` (repentance 1,17) for "Docling+RapidOCR torch (defect)" and `k=0,875` for "Docling+RapidOCR torch + R6" (after correction `ppp-y-normalizacion.md` §2.8). About the family
+`d5` here: Docling default lands on a plateau **includes** 1,60 (the historical value) but the formal minimum is published 1,125; Docling+R6 landing **1,60**, far from 0,875 historical. **No declaration `k` new "vigent" from this**: the very cluster of 9 does not reconcile the
+`k` of a document (`d4`) with the minimum repentance on four (`d5`) for no engine without repeating the work of
+`k-por-motor.md` §4 (minimum repentance **both** at the same time) — that was not in charge of this round and remains in the **PENDING**, as it was for Tesseract in `k-oem-acantilados.md`.
 
-**Y una asimetría que sí es nueva: para RapidOCR standalone y Docling el `k`
-óptimo NO coincide entre "defecto" y "+R6" en 3 de 4 documentos** (Docling:
-d5a 0,875 vs 1,125; d5c 1,00 vs 1,40; d5 0,875 vs 1,60; solo d5b coincide en
-1,125 vs 1,60 — ninguno coincide, de hecho). La corrección R6 no solo cambia
-el CER: cambia dónde está el óptimo, documento por documento. Un `k` fijado
-sin declarar si lleva R6 no es transferible entre las dos variantes del
-mismo motor, ni siquiera dentro del mismo corpus.
+**And an asymmetry that is new: for RapidOCR standalone and Docling the `k` optimal does not match between "defect" and "+R6" in 3 of 4 documents** (Docling:
+d5a 0,875 vs 1,125; d5c 1,00 vs 1,40; d5 0,875 vs 1,60; only d5b matches 1,125 vs 1,60 — none match, in fact R6 not only changes the CER: changes where the optimal is, document by document `k` fixed without declaring whether he is R6 is not transferable between the two variants of the same engine, not even within the same corpus.
 
-### 2.4 Manifiesto
+### 2.4 Manifesto
 
-Los 28 rásteres PNG reutilizados se borraron de nuevo al terminar (no se
-versionan). `bench/salidas-k-oem-acantilados/MANIFIESTO.md` §"Ronda 5" trae
-nombre, tamaño, `sha256` (de esta sesión — ver advertencia §2.1) y la orden
-exacta.
+The 28 reused PNG rasters were deleted again after finishing (not versioned). `bench/salidas-k-oem-acantilados/MANIFIESTO.md` §"Round 5" bring name, size, `sha256` (of this session — see warning §2.1) and the exact order.
 
-### 2.5 Qué queda PENDIENTE del racimo de 9, sin cambios respecto a la ronda 4
+### 2.5 What's left of the cluster 9, without change from the round 4
 
-- La rejilla de factores por encima de 1,60 para EasyOCR y Tesseract `psm
-  11` (ambos en el borde de la rejilla medida).
-- Separar el efecto del pHYs del efecto del corpus en el `k` de Tesseract.
-- Reconciliar el `k` de mínimo arrepentimiento entre el corpus `d4`
-  (`k-por-motor.md`) y `d5` (aquí y en `k-oem-acantilados.md`) para
-  cualquier motor — **nuevo**, y más urgente para Docling que para los
-  demás, por la magnitud del desacuerdo (§2.3).
-- Sondear las cajas de las celdas de peine de RapidOCR standalone/defecto,
-  igual que `cajas-rapidocr.md` ya hizo para `d5c`/`d5a` — **nuevo, mismo
-  mecanismo que B16, un motor más**.
+- The grid of factors above 1,60 for EasyOCR and Tesseract `psm 11` (both on the edge of the measuring grid).
+- Separate the effect of pHYs of the effect of the corpus on the `k` of Tesseract.
+- To reconcile the `k` of minimum repentance between the corpus `d4` (`k-por-motor.md`) and `d5` (here and in `k-oem-acantilados.md`) for any engine — **new**, and more urgent for Docling than for others, for the magnitude of the disagreement (§2.3).
+- Sound boxes of the RapidOCR station/defect comb cells, just like `cajas-rapidocr.md` he's done for `d5c`/`d5a` — **new, same mechanism as B16, one more engine**.
 
 ---
 
-## 3. Aceptación — suite integral del árbol
+## 3. Acceptance — integral suite of the tree
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q -rs
 434 passed, 3 skipped, 2 warnings, 116 subtests passed in 169.46s (0:02:49)
 ```
 
-**0 failed.** Las cuatro declaraciones que piden las trampas 94/101 (un
-recuento sin ellas no es la misma garantía):
+**0 failed.** The four statements that call for pitfalls 94/101 (a count without them is not the same guarantee):
 
-- **Intérprete:** Python 3.11.9, `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`,
-  `sys.platform == "win32"`. Es el mismo intérprete que fija `ubuntu-latest`
-  en la matriz de CI para `test_sondeo` (trampa 105) — 3.11, no 3.13/3.14 —
-  así que la huella de código no caduca por este motivo.
-- **Entorno:** Docker Desktop **levantado**, con los tres contenedores del
-  proyecto en marcha (`filex-convertx`, `filex-snapotter`,
-  `filex-snapotter-pg`, más `edicius-hq-api` de otra sesión) — `docker
-  version` responde, `docker ps` los lista sanos. Este "0 failed" **sí**
-  incluye el hito 5 y la cancelación real de contenedor (trampa 94: un "0
-  failed" sin Docker no es la misma garantía).
-- **Qué quedó fuera y por qué — los 3 `skipped`, ninguno nuevo ni tocado por
-  este encargo:**
-  - `test_cerrojo.py:479` — necesita dos volúmenes distintos a mano (no hay
-    en esta máquina).
-  - `test_hito6.py:173` — falta el ráster de `bench/salidas-hito6/preparar_h6.py`
-    (no se generó en esta sesión; fuera del alcance de N29/B23).
-  - `test_hito6.py:630` — pide `FILEX_PRUEBAS_SIDECAR=1` explícito (no se
-    activó: no es parte del encargo de esta ronda).
-- **Estado de la máquina:** GPU compartida — `nvidia-smi` mostró 86 %
-  de utilización puntual justo antes de correr la suite (bajó a los niveles
-  habituales durante la corrida; ninguna prueba de GPU falló ni dio
-  contención). Sesión de escritorio remoto activa (estructural, no se cierra
-  — CLAUDE.md §1). Sin lock de GPU tomado por nadie al empezar
-  (`%TEMP%/filex-gpu.lock` ausente). El barrido de B23 (resto) ya había
-  terminado y liberado el lock antes de correr la suite — no hay
-  solapamiento entre "medir" y "verificar" (trampa 84).
+- **Interpreter:** Python 3.11.9, `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`,
+  `sys.platform == "win32"`. It's the same interpreter that you set `ubuntu-latest` in the IC matrix for `test_sondeo` (pitfall 105) — 3.11, no 3.13/3.14 — so the code print doesn't expire for this reason.
+- **Environment:** Docker Desktop **up**, with the three containers of the project in progress (`filex-convertx`, `filex-snapotter`,
+  `filex-snapotter-pg`, more `edicius-hq-api` of another meeting) — `docker version` returns, `docker ps` healthy lists "0 failed" **yes** includes the milestone 5 and the actual cancellation of container (pitfall 94: a "0 failed" without Docker is not the same guarantee).
+- **What remained out and why — the 3 `skipped`, no new nor touched by this commission:**
+  - `test_cerrojo.py:479` — needs two different volumes by hand (not on this machine).
+  - `test_hito6.py:173` — missing the raster `bench/salidas-hito6/preparar_h6.py` (was not generated at this session; outside the scope of N29/B23).
+  - `test_hito6.py:630` — requests `FILEX_PRUEBAS_SIDECAR=1` explicit (not activated: it is not part of the commission of this round).
+- **Machine state:** GPU shared — `nvidia-smi` showed 86 % on-time use just before running the suite (it went down to the usual levels during the run; no GPU test failed or gave containment). Active remote desktop session (structural, does not close — CLAUDE.md §1). No GPU lock taken by anyone when they start (`%TEMP%/filex-gpu.lock` absent). The barrido of B23 ((remains) already
+  finished and released the lock before running the suite — there is no overlap between "measure" and "verify" (pitfall 84).
 
-**Regresión-cero confirmada por la propia suite integral**, no solo por los
-39/39 de `test_gpu_lock.py`+`test_hito2.py` en aislamiento (§1.4): los 434
-pasan juntos, incluidos los módulos de worker2 (`test_a7_ciego`,
-`test_cancelacion`, `test_hito5`, `test_hito7`, `test_sondeo`, etc.) que no
-se tocaron en este encargo.
+**Regression-cero confirmed by the own integral suite**, not just for the 39/39 of `test_gpu_lock.py`+`test_hito2.py` in isolation (§1.4): the 434 pass together, including worker2 modules (`test_a7_ciego`,
+`test_cancelacion`, `test_hito5`, `test_hito7`, `test_sondeo`, etc.) that were not touched on this commission.
 
 ---
 
-## 4. Qué se tocó y qué no
+## 4. What's up and what's not
 
-**Tocado (carril propio):**
-- `filex/gpu.py` — `_vivo()` despacha por plataforma; `_vivo_win32` (código
-  viejo, sin cambios) + `_vivo_posix` (nuevo).
-- `bench/salidas-k-oem-acantilados/` — 2 scripts nuevos
-  (`b23_resto_rapidocr.py`, `b23_resto_docling.py`), 1 conductor nuevo
-  (`conductor_b23_resto.sh`), `MANIFIESTO.md` ampliado, `json/` y `texto/`
-  con las 112 celdas nuevas.
+**Touch (carril of its own):**
+- `filex/gpu.py` — `_vivo()` dispatch by platform; `_vivo_win32` (old code, no change) + `_vivo_posix` (new).
+- `bench/salidas-k-oem-acantilados/` — 2 new scripts (`b23_resto_rapidocr.py`, `b23_resto_docling.py`), 1 new driver (`conductor_b23_resto.sh`), `MANIFIESTO.md` expanded, `json/` and `texto/` with the 112 new cells.
 
-**Tocado fuera del carril estricto, con justificación:**
-- `pruebas/test_gpu_lock.py` — 2 clases de prueba nuevas (mecanismo) + retiro
-  de 1 `skipUnless` que ya no aplica.
-- `pruebas/test_hito2.py` — retiro de 1 `skipUnless` que ya no aplica (mismo
-  motivo, mismo mecanismo). Ninguna otra línea de este fichero se tocó.
-  `pruebas/` no está en la lista de módulos exclusivos de ningún carril, y el
-  propio `skipUnless` que se retira decía explícitamente *"el arreglo es de
-  worker1, no de esta prueba"* — dejarlo vivo tras arreglar `_vivo()` habría
-  repetido la trampa 94 (una suite "verde" que no ejercita el camino real).
+**Touched outside the strict lane, with justification:**
+- `pruebas/test_gpu_lock.py` — 2 new test classes (mechanism) + withdrawal 1 `skipUnless` that no longer applies.
+- `pruebas/test_hito2.py` — withdrawal 1 `skipUnless` that no longer applies (mism motive, same mechanism). No other line of this file was touched.
+  `pruebas/` is not on the list of exclusive modules of any lane, and the same `skipUnless` explicitly stated that *"the arrangement is of worker1, not of this test"* — leave him alive after he's fixed `_vivo()` I would have repeated the pitfall 94 (a "green" suite that does not exercise the real way).
 
-**No tocado (carril de worker2):** `filex/verificador.py`, `filex/motores.py`,
-`filex/api.py`, `filex/nucleo.py`. `bench/lib/harness.sh` es mío por reparto
-pero **no se tocó**: su problema de plataforma (`_gpu_dueno_vivo`, trampa 90)
-es un primitivo distinto (`/proc/$$/winpid` + `tasklist` desde shell, no
-`os.kill` desde Python) y el encargo pedía arreglar `filex/gpu.py`, no el
-arnés de shell — queda **PENDIENTE**, igual que ya lo dejaba la trampa 90.
+**Not touched (worker rail2):** `filex/verificador.py`, `filex/motores.py`,
+`filex/api.py`, `filex/nucleo.py`. `bench/lib/harness.sh` it's mine for casting, but it's mine for delivery **it didn't touch**: your platform problem (`_gpu_dueno_vivo`, pitfall 90) it's a different primitive (`/proc/$$/winpid` + `tasklist` from shell, no
+`os.kill` from Python) and the order requested to fix `filex/gpu.py`, not shell harness — remains **PENDING**, like the pitfall was already left 90.
 
 ---
 
-## 5. Entrega
+## 5. Delivery
 
-Commiteado en `edicius2002/filex-gpu`. **No se empujó ni se abrió PR** — no
-tengo credenciales de `gh auth` verificadas en este *worktree* (no lo
-intenté: el flujo de la ronda 4 en adelante es que el maestro empuja y abre
-el PR).
-
-
+Committed in `edicius2002/filex-gpu`. **No push or PR opened** — I don't have credentials `gh auth` verified in this *worktree* (I didn't try, the flow of the round 4 onwards is that the teacher pushes and opens the PR).

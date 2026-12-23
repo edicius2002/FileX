@@ -1,113 +1,78 @@
-# El quinto punto del contrato, la regla que atrapa a `resvg`, y una señal que no servía
+# The fifth verification criterion and its detection rule
 
-**Encargo P3** — C9 (implementar y medir el **quinto punto** del contrato y la regla **R18**),
-C10 (la regla de fidelidad del **texto rasterizado**), C11 (**validar `P9`** y añadir `ocr: true`
-al pedido) y C12 (**interruptor de V2**).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/contrato-quinto-punto.md)
 
-**Fecha:** 21 de agosto de 2026.
-**Máquina:** Windows 10, 12 núcleos, Python 3.11.9, ffmpeg/ffprobe N-121159, ImageMagick
-7.1.2-21 Q16-HDRI, Ghostscript 10.07. **Sin GPU y sin pedir su lock** (lo tenía P1).
-**Sin dependencias nuevas:** `bench/scripts/verificador.py` sigue siendo biblioteca estándar
-de Python y nada más.
-**Salidas:** `bench/salidas-quinto-punto/` (355 KB, todo texto, con `MANIFIESTO.md`).
+**Task P3** — C9 (implement and measure **fifth point** of contract and rule **R18**), C10 (the rule of fidelity of **rastered text**), C11 (**validate `P9`** and add `ocr: true` to the order) and C12 (**switch V2**).
 
-> Cada afirmación va marcada **MEDIDO** o **PENDIENTE**.
-> **Otros dos agentes corrían en paralelo**, uno de ellos midiendo en CPU. Todas las medidas
-> llevan **los dos testigos de ruido**; el de lanzamiento de proceso llegó a marcar **×94** y
-> a **agotar 60 s en `ffprobe -version`**. Ver §9.
+**Date:** 21 August 2026.
+**Machine:** Windows 10, 12 cores, Python 3.11.9, FFmpeg/ffprobe N-121159, ImageMagick 7.1.2-21 Q16-HDRI, Ghostscript 10.07. **Without GPU and without asking for their lock** (I had it P1).
+**No new units:** `bench/scripts/verificador.py` remains the standard library of Python and nothing else.
+**Outputs:** `bench/salidas-quinto-punto/` (355 KB, all text, with `MANIFIESTO.md`).
+
+> Each statement is marked **MEASURED** or **PENDING**.
+> **Two other agents ran in parallel**, one of them measuring on CPU. All measures carry **the two noise witnesses**; the process launch came to mark **×94** and **exhaust 60 s in `ffprobe -version`**. See §9.
 
 ---
 
-## 0. Las tres frases obligatorias, y seis más
+## 0. The three mandatory sentences, and six more
 
-1. **El punto 5 cuesta 0,047 ms y SÍ entra en el camino caliente — pero solo con R18.**
-   **MEDIDO.** El contrato pasa de **0,4254 ms a 0,4722 ms** (**+11,0 %**) cuando el motor
-   trabaja en un directorio desechable y basta censar **después**. Sobre un directorio
-   compartido de 1 000 ficheros, censar antes y después cuesta **3,66 ms**: **×8,6 el contrato
-   entero**. **R18 no es una comodidad de higiene: es lo que mantiene el punto 5 en el camino
-   caliente.** *(§2)*
-2. **Falsos positivos que añade el punto 5 sobre las 53 salidas del patrón oro: CERO.**
-   **MEDIDO.** Reejecutando las **39 órdenes** del patrón oro en directorio desechable (36 son
-   de motor; 3 son de Python), el punto 5 no emite **ni un aviso ni un fallo**, y **ninguna de
-   las 36 produce más de un fichero**. Lo que sí añade es honestidad: **sin censo, 49 de las 53
-   bajan de `ok` a `ok_parcial`**, porque el punto 5 **no se puede evaluar a posteriori**.
+1. **Point 5 costs 0,047 and YES enters the hot road — but only with R18.**
+   **MEASURED.** The contract goes from **0,4254 ms to 0,4722 ms** (**+11,0 %**) when the engine works in a disposable directory and it is enough to think **after**. About a shared directory 1 000 files, cense before and after costs **3,66 ms**: **×8,6 the entire contract**. **R18 is not a hygiene comfort: it is what keeps the point 5 on the hot road.** *(§2)*
+2. **Positive False Adding Point 5 on the 53 gold standard outputs:.**
+   **MEASURED.** Re-executing the **39 orders** gold standard in disposable directory (36 they are motor; 3 are from Python, the point 5 no emit **not a warning or a failure**, and **none of the 36 produces more than one file**. What he does add is honesty: **without census, 49 of the 53 decrease `ok` to `ok_parcial`**, 'Cause the point 5 **no post-assessment evaluation**.
    *(§3)*
-3. **`resvg` NO es un caso aislado: es la punta de una familia con al menos cinco miembros, y
-   uno de ellos sigue sin cubrir después de añadir I9.** **MEDIDO.** SVG→PNG sin fuentes, vídeo
-   con envase correcto y todo negro, PDF de texto rasterizado, CSV→JSON que pierde una columna
-   y **audio estéreo con un canal silenciado a un destino con pérdida**. El último **no lo
-   atrapa nada**: ni los cinco puntos del contrato ni ninguna de las 15 reglas de fidelidad.
+3. **`resvg` It is NOT an isolated case: it is the tip of a family with at least five members, and one of them remains uncovered after adding I9.** **MEASURED.** SVG→PNG without fonts, video with correct packaging and all black, PDF of rastered text, CSV→JSON loses a column and **stereo audio with a silenced channel to a destination with loss**. The last **he's not catching it**: not the five points of the contract or any of the 15 fidelity rules.
    *(§5)*
-4. **I9 atrapa a `resvg` a la primera y no marca a Inkscape: 6 de 6.** **MEDIDO.** 0,00 % de
-   tinta frente a 20,01 % (Inkscape) y 23,61 % (`magick`). El margen no es estrecho: es
-   binario.
-5. **Y I9 cuesta 40 ms sobre 400×200 y 2 454 ms sobre 1920×960.** **MEDIDO.** La estimación del
-   encargo («del orden de los 26 ms del grupo C») valía para el caso de juguete y **por ×94
-   para el caso real**. El **99,6 %** del coste es leer píxeles; analizar el SVG cuesta
+4. **I9 catches `resvg` to the first and not mark Inkscape: 6 of 6.** **MEASURED.** 0,00 % ink compared with 20,01 % (Inkscape) and 23,61 % (`magick`). The margin is not narrow: it is binary.
+5. **AND I9 costs 40 ms over 400×200 and 2 454 ms over 1920×960.** **MEASURED.** The estimate of the order ('of the order of the 26 ms of the group C») was worth for the case of toy and **by ×94 for the real case**. The **99,6 %** the cost is to read pixels; to analyze the SVG costs
    **0,14 ms**. *(§4)*
-6. **Y ahí se refuta una constante del proyecto.** **MEDIDO.** «Verificar en proceso, no con
-   subprocesos» **no se transfiere a leer píxeles de un raster grande**: `magick` hace la misma
-   medida en **138 ms** donde el lector en proceso tarda **2 834**. El punto de cruce está en
-   ~0,1 Mpx. *(§4.3)*
-7. **`P9` está refutada como está calibrada.** **MEDIDO.** Contra **32 capas OCR reales**
-   detecta **1 de 12 alucinaciones (8,3 %)**, y contra **14 capas de texto legítimo evaluables**
-   marca **5 falsos positivos (36 %)**. Los 5 puntos con los que se calibró eran el único sitio
-   donde funcionaba. **Hay un sustituto que separa los 16 casos sin un error:** el **acuerdo
-   entre dos pasadas de OCR con idiomas distintos**. *(§6)*
-8. **`gs -sDEVICE=txtwrite` devolvía vacío el 1,1–4,8 % de las veces, y no era Ghostscript:
-   era la tubería.** **MEDIDO, 430 ejecuciones guardadas por cada ruta.** Es la observación que
-   `verificador-ghostscript.md` §5.9 no consiguió reproducir en 20 intentos. Por tubería:
-   **6 vacíos de 430**. Por fichero temporal: **0 de 430**, al mismo coste. De esa sonda
-   cuelgan P2 (severidad **fallo**), P5, P6 y P9. **Corregido.** *(§8)*
-9. **El interruptor de V2 ahorra el 46,3 % de la suite de fidelidad** (70 693 → 37 947 ms sobre
-   las 53 salidas) **sin cambiar ni un aviso**, y sube los `ok_parcial` de 8 a 13, que es lo
-   correcto: apagar una regla reduce cobertura, no aprueba. *(§7)*
+6. **And there's a project constant refuting.** **MEASURED.** «Verify in process, not with subprocesses» **not transferred to read pixels from a large raster**: `magick` makes the same measure **138 ms** where the reader is in process **2 834**. The crossing point is at ~0,1 Mpx. *(§4.3)*
+7. **`P9` it's refuted as calibrated.** **MEASURED.** Against **32 actual OCR layers** detects **1 of 12 hallucinations (8,3 %)**, and against **14 legitimate text layers assessed** marks **5 false positives (36 %)**. The 5 the only place where it worked. **There's a substitute that separates the 16 cases without a mistake:** the **agreement between two OCR passes with different languages**. *(§6)*
+8. **`gs -sDEVICE=txtwrite` I'd make it empty 1,1–4,8 % of the times, and it wasn't Ghostscript:
+   was the pipe.** **MEASURED, 430 executions guarded by each route.** It's the observation that
+   `verificador-ghostscript.md` §5.9 he didn't get to play 20 - Trying, by pipe:
+   **6 vacuums 430**. By temporary file: **0 of 430**, at the same cost, that probe hangs P2 (severity **failure**), P5, P6 and P9. **Fixed.** *(§8)*
+9. **The switch V2 saves 46,3 % of the fidelity suite** (70 693 → 37 947 ms above 53 outputs) **without changing a notice**, and go up `ok_parcial` of 8 to 13, that is correct: to shut down a rule reduces coverage, does not approve. *(§7)*
 
 ---
 
-## 1. Qué se implementó
+## 1. What's implemented
 
-`bench/scripts/verificador.py` queda en **4 185 líneas**, sin una sola dependencia externa.
+`bench/scripts/verificador.py` remains in **4 185 lines**, without a single external unit.
 
-| Bloque nuevo | Líneas | De código |
+| New block | Lines | Code |
 |---|---:|---:|
-| **Punto 5** (`censar_dir`, `censar`, `mtime_dir`, `punto5_escritura`, tabla de destinos multifichero, patrones `%d`) | **176** | 126 |
-| **I9 — acceso al dato** (`svg_textos` con `xml.etree`, `_desfiltrar_fila`, `png_tinta_cajas`, `_leer_plte`, `_lum_png`) | **265** | 228 |
-| **I9 — la regla** (`fidelidad_vectorial`, `es_svg`) | **81** | 77 |
-| **P9** (`senal_alucinacion` + la regla + la rama `ocr` de P5) | **29** + ~20 | 21 |
-| **`_gs_texto` por fichero temporal** (la corrección del §8) | **36** | 33 |
-| Interruptor de V2, CLI (`--censo`, `--censar`, `--sin-v2`) y ayuda | ~60 | ~50 |
+| **Point 5** (`censar_dir`, `censar`, `mtime_dir`, `punto5_escritura`, multi-ficher destination table, patterns `%d`) | **176** | 126 |
+| **I9 — access to the data** (`svg_textos` with `xml.etree`, `_desfiltrar_fila`, `png_tinta_cajas`, `_leer_plte`, `_lum_png`) | **265** | 228 |
+| **I9 — the rule** (`fidelidad_vectorial`, `es_svg`) | **81** | 77 |
+| **P9** (`senal_alucinacion` + the rule + the branch `ocr` of P5) | **29** + ~20 | 21 |
+| **`_gs_texto` by temporary file** (correction §8) | **36** | 33 |
+| Interruptor V2, CLI (`--censo`, `--censar`, `--sin-v2`) and help | ~60 | ~50 |
 
-*(Nota de trazabilidad: `verificador-ghostscript.md` §6 publica 3 859 líneas como estado final
-de V1. Los bloques de arriba suman ~640 líneas añadidas y el total actual es 4 185, lo que
-implica un punto de partida de ~3 530. **No he podido reproducir la cifra de 3 859** y lo dejo
-anotado. Los tamaños de bloque sí están medidos sobre el fichero actual.)*
+*(Traceability note: `verificador-ghostscript.md` §6 public 3 859 lines as final state of V1. The top blocks add up ~640 added lines and the current total is 4 185, which implies a starting point of ~3 530. **I couldn't reproduce the number of people 3 859** and I leave it listed. Block sizes are measured over the current file.)*
 
-**Cambios de firma, para quien invoque el verificador:**
+**Signature changes, for whom the verifier invokes:**
 
-| Qué | Antes | Ahora |
+| What | Before | Now |
 |---|---|---|
-| `verificar(...)` | 4 puntos | acepta **`censo=`** y ejecuta 5 puntos. Sin `censo`, `cobertura["5_escritura"] = False` |
-| `cobertura` del contrato | 5 claves | **6**: se añade `5_escritura` |
-| `pedido["params"]["ocr"]` | no existía | si vale `true`, **P5 invierte la exigencia** (la salida DEBE traer texto) y **P9 sube de `aviso` a `fallo`** |
-| `verificar_fidelidad(...)` | 13 reglas | **15**: se añaden **I9** y **P9** |
+| `verificar(...)` | 4 points | accepts **`censo=`** and execute 5 points `censo`, `cobertura["5_escritura"] = False` |
+| `cobertura` of the contract | 5 keys | **6**: adds `5_escritura` |
+| `pedido["params"]["ocr"]` | there was no | if applicable `true`, **P5 invests the demand** (the output MUST bring text) and **P9 rises from `aviso` to `fallo`** |
+| `verificar_fidelidad(...)` | 13 rules | **15**: are added **I9** and **P9** |
 | CLI | — | `--censo F.json`, `--censar DIR...`, `--sin-v2` |
-| `_gs_texto` | `-sOutputFile=-` (tubería) | fichero temporal, borrado en `finally` |
+| `_gs_texto` | `-sOutputFile=-` (pipe) | temporary file, deleted in `finally` |
 
-> **Aviso para P2:** sus cifras salen de una **copia congelada** anterior a todo esto. Lo que
-> cambia respecto a esa copia es: (a) la sexta clave de cobertura, que **baja a `ok_parcial`**
-> cualquier verificación hecha sin censo; (b) dos reglas nuevas de fidelidad; (c) `_gs_texto`,
-> que ahora es determinista. **Ningún veredicto de fallo/aviso del patrón oro cambia** (§3.3).
+> **Notice for P2:** their numbers come out of a **frozen copy** before all this. What changes about that copy is: (a) the sixth key cover, which **drops to `ok_parcial`** any verification done without census; (b) two new rules of fidelity; (c)) `_gs_texto`, that now is determinist. **No gold standard failure/flight failure changes** (§3.3).
 
 ---
 
-## 2. C9 — cuánto cuesta el punto 5, y qué compra R18
+## 2. C9 — how much the point costs 5, and what buys R18
 
-### 2.1 Las tres implementaciones — **MEDIDO** (mediana n=15, `limpia`)
+### 2.1 The three implementations — **MEASURED** (median=15, `limpia`)
 
-Datos: `coste_p5.json`.
+Data: `coste_p5.json`.
 
-| Entradas en el directorio | `censar_dir` (1 `scandir`) | censo **antes+después** | `mtime` del directorio (1 `stat`) |
+| Entries in the directory | `censar_dir` (1 `scandir`) | census **before+after** | `mtime` directory (1 `stat`) |
 |---:|---:|---:|---:|
 | 1 | **0,0347 ms** | 0,0491 ms | 0,0224 ms |
 | 2 | 0,0284 ms | 0,0530 ms | 0,0164 ms |
@@ -115,192 +80,147 @@ Datos: `coste_p5.json`.
 | 100 | 0,1509 ms | 0,2938 ms | 0,0189 ms |
 | 1 000 | **1,5480 ms** | **2,7809 ms** | **0,0163 ms** |
 
-**El censo crece con el número de entradas; el `mtime` no.** Pero el `mtime` **no sirve como
-punto 5**: dice *que* algo cambió, no *qué*, y en un directorio donde acaba de aparecer el
-fichero de salida siempre cambia. Es un disparador barato para directorios que **no** deberían
-tocarse (por ejemplo el `cwd` del orquestador), no un sustituto.
+**The census grows with the number of entries; the `mtime` no.** But the `mtime` **it's no use as a point 5**: says *that* something changed, not *what*, and in a directory where the output file has just appeared always changes. It is a cheap trigger for directories that **no** should be touched (e.g. `cwd` of the orchestrator), not a substitute.
 
-### 2.2 El contrato completo — **MEDIDO** (mediana n=15, `limpia`)
+### 2.2 The full contract — **MEASURED** (median=15, `limpia`)
 
-| Configuración | Mediana | Frente al contrato de 4 puntos |
+| Configuration | Median | Compared with the contract 4 points |
 |---|---:|---:|
-| **Contrato SIN punto 5** (referencia) | **0,4254 ms** | ×1 |
-| + punto 5 con el censo ya hecho (solo la lógica) | 0,4767 ms | ×1,12 |
-| **+ punto 5 COMPLETO con R18** (directorio desechable: solo se censa DESPUÉS) | **0,4722 ms** | **×1,11** |
-| + punto 5 completo **sin R18**, directorio de 2 ficheros | 0,5138 ms | ×1,21 |
-| + punto 5 completo **sin R18**, directorio de 1 000 ficheros | **3,6614 ms** | **×8,6** |
-| *(aislada)* `punto5_escritura`, 0 ficheros nuevos | 0,0314 ms | — |
-| *(aislada)* `punto5_escritura`, 1 fichero nuevo | 0,0366 ms | — |
+| **Contracts SIN Point 5** (reference) | **0,4254 ms** | ×1 |
+| + point 5 with the census already done (only logic) | 0,4767 ms | ×1,12 |
+| **+ point 5 COMPLETE WITH R18** (disposable directory: only registered) | **0,4722 ms** | **×1,11** |
+| + point 5 complete **without R18**, directory 2 files | 0,5138 ms | ×1,21 |
+| + point 5 complete **without R18**, directory 1 000 files | **3,6614 ms** | **×8,6** |
+| *(isolated)* `punto5_escritura`, 0 new files | 0,0314 ms | — |
+| *(isolated)* `punto5_escritura`, 1 new file | 0,0366 ms | — |
 
-**La respuesta a la pregunta del encargo, con su número:**
+**The answer to the question of the order, with its number:**
 
-> **El punto 5 cuesta 0,047 ms sobre el contrato, un +11,0 %, y entra en el camino caliente:
-> el contrato pasa del 0,032 % al 0,036 % de convertir.** Y ese número **depende de R18**: sin
-> directorio de trabajo desechable, sobre un directorio real de 1 000 ficheros, el punto 5
-> cuesta **3,24 ms**, que es **×7,6 el contrato de cuatro puntos** y lo saca del camino
-> caliente. **MEDIDO.**
+> **Point 5 costs 0,047 ms about the contract, a +11,0 %, and enter the hot road:
+> the contract goes from 0,032 % to the 0,036 % to convert.** And that number **depends on R18**: without disposable work directory, about a real directory 1 000 files, point 5 costs **3,24 ms**, which is **×7,6 the contract of four points** and get it out of the hot road. **MEASURED.**
 
-**La lógica del punto 5 es gratis (0,031–0,037 ms). Lo caro es el censo, y R18 lo divide por dos
-y lo acota a un directorio que solo contiene lo que acaba de escribirse.** Es el mismo patrón
-que lleva tres informes seguidos: fabricar el acceso al dato es el coste.
+**The logic of the point 5 it's free (0,031–0,037 ms). The cost is the census, and R18 divides it by two and binds it to a directory that only contains what just was written.** It is the same pattern that has three reports in a row: making access to the data is the cost.
 
-### 2.3 Qué comprueba, exactamente
+### 2.3 What you're checking, exactly
 
-| Regla | Qué mira | Severidad |
+| Rule | What a look | Severity |
 |---|---|---|
-| **N5** | ficheros nuevos **fuera** del directorio de destino cuyos **bytes superan** a los del fichero entregado → *el contenido se fue a otro sitio* | **fallo** |
-| **N6** | ficheros nuevos fuera del destino con **menos** bytes que el entregado → *suciedad, no pérdida de contenido* | aviso |
-| **N7** | ficheros nuevos **en** el destino además del declarado. **Informativo** si el destino es multifichero por naturaleza (`mpd`, `m3u8`, `html`, `shtml`, `ismv`, `vtt`), si el pedido lleva `multifichero: true`, o si el nombre declarado es un **patrón `printf`** (`salida_%03d.png`); **aviso** en cualquier otro caso | informativo / aviso |
-| **N8** | ficheros que ya existían y el motor **modificó** | aviso |
-| **N9** | qué fracción de los bytes escritos lleva el fichero entregado | **informativo, siempre** |
+| **N5** | new files **outside** of the target directory **bytes superan** to those of the file delivered → *content went to another site* | **failure** |
+| **N6** | new files out of the destination with **less** bytes that the delivered → *dirt, no loss of content* | warning |
+| **N7** | new files **in** the destination besides the declared. **Informative** if fate is multi-ficher by nature (`mpd`, `m3u8`, `html`, `shtml`, `ismv`, `vtt`), if the order is `multifichero: true`, or if the name is declared a **pattern `printf`** (`salida_%03d.png`); **warning** in any other case | information / notice |
+| **N8** | files that already existed and the engine **changed** | warning |
+| **N9** | which fraction of the written bytes carries the file delivered | **information, always** |
 
-**Las dos decisiones que salieron de los datos y no de la especificación:**
+**The two decisions that came out of the data and not from the specification:**
 
-1. **El disparador es la UBICACIÓN, no el tamaño.** N9 parecía el detector obvio del caso DASH
-   (`.mpd` de 1 234 B frente a 528 KB de segmentos = 0,2 %). Pero **un manifiesto HLS legítimo
-   también lleva el 0,0 % de los bytes** (114 B de `.m3u8` frente a 248 KB de segmentos, medido
-   en §3.2). Si N9 fuera el disparador, **toda salida en streaming sería un fallo**. El reparto
-   de bytes solo decide la **severidad** de una fuga ya detectada por ubicación.
-2. **Declarar `multifichero: true` NO autoriza a escribir en el `cwd`.** Medido: la orden DASH
-   con `multifichero: true` en el pedido **sigue dando N5 fallo**, porque sus segmentos no están
-   junto al manifiesto sino en el directorio de trabajo. Es la diferencia entre «esta salida son
-   varios ficheros» y «este motor escribe donde le da la gana».
+1. **The trigger is the LOCATION, not the size.** N9 looked like the obvious detector of the DASH case (`.mpd` of 1 234 B versus 528 KB segments = 0,2 %). But **a legitimate HLS manifest also carries 0,0 % of the bytes** (114 B `.m3u8` compared with 248 KB segments, measured in §3.2). If N9 outside the trigger, **all streaming output would be a failure**. The casting of bytes only decides the **severity** of a leak already detected by location.
+2. **Declaring `multifichero: true` It does not authorize to write in `cwd`.** Measurement: DASH order with `multifichero: true` on the order **keep going N5 failure**, because their segments are not next to the manifesto but in the working directory. It is the difference between "this output are several files" and "this engine writes where it wants to».
 
 ---
 
-## 3. C9 — ¿atrapa lo que tiene que atrapar y calla con lo demás?
+## 3. C9 — flags the intended cases and leaves the rest alone?
 
-### 3.1 Los dos casos reproducidos por E1 — **MEDIDO**
+### 3.1 The two cases reproduced by E1 — **MEASURED**
 
-Datos: `fuga.json`. Motor con `cwd` = directorio de trabajo, salida a `DEST/`.
+Data: `fuga.json`. Motor with `cwd` = directory of work, output to `DEST/`.
 
-| Caso | rc | Contrato de **4** puntos | Contrato de **5** puntos | Hallazgo del punto 5 |
+| Case | rc | Contract **4** points | Contract **5** points | Point finder 5 |
 |---|---:|---|---|---|
-| `ffmpeg -i trivial.mp4 DEST/t.mpd` | 0 | `ok_parcial` | **`fallo`** | **N5 fallo:** 2 ficheros (529 261 B) fuera del destino: `chunk-stream0-00001.m4s`, `init-stream0.m4s`. N9: el `.mpd` lleva el **0,2 %** de los bytes |
-| `magick trivial.png DEST/u.html` | 0 | `fallo` *(por otro motivo, ver abajo)* | `fallo` | **N6 aviso:** 1 fichero (98 B) fuera: `u_map.shtml`. **N7 informativo:** `html` es multifichero declarado, `u.png` acompaña |
-| *control:* `magick … DEST/v.map` | 0 | `ok_parcial` | `ok_parcial` | ninguno. N9: 100 % |
-| *control sano:* `magick … DEST/w.webp` | 0 | `ok_parcial` | `ok_parcial` | ninguno. N9: 100 % |
+| `ffmpeg -i trivial.mp4 DEST/t.mpd` | 0 | `ok_parcial` | **`fallo`** | **N5 failure:** 2 files (529 261 B) out of destination: `chunk-stream0-00001.m4s`, `init-stream0.m4s`. N9: the `.mpd` take the **0,2 %** of the bytes |
+| `magick trivial.png DEST/u.html` | 0 | `fallo` *(for another reason, see below)* | `fallo` | **N6 warning:** 1 file (98 B) outside: `u_map.shtml`. **N7 information:** `html` is declared multi-ficher, `u.png` accompanies |
+| *control:* `magick … DEST/v.map` | 0 | `ok_parcial` | `ok_parcial` | none. N9: 100 % |
+| *healthy control:* `magick … DEST/w.webp` | 0 | `ok_parcial` | `ok_parcial` | none. N9: 100 % |
 
-**Los dos casos que motivaron el encargo quedan atrapados, y con severidades distintas y
-justificadas:** el DASH pierde el contenido (**fallo**), el mapa de imagen solo ensucia el
-directorio de trabajo (**aviso**).
+**The two cases that motivated the commission are trapped, and with different and justified severity:** DASH loses content (**failure**), image map only dirty the work directory (**warning**).
 
-> **Y un hallazgo lateral que conviene no confundir con un acierto:** el contrato de cuatro
-> puntos ya daba `fallo` a `u.html`, pero **por la razón equivocada**. La sonda no tiene
-> vocabulario para HTML, lo clasifica como CSV y dispara
-> `[p3 D2 fallo] numero de campos no constante`. **Es un falso positivo que acierta por
-> casualidad.** Material para C14 (ampliar el vocabulario de firmas), no para el punto 5.
+> **And a side find that should not be confused with a good:** the four-point contract already gave `fallo` to `u.html`, but **for the wrong reason**. The probe does not have HTML vocabulary, it classifies it as CSV and shoots
+> `[p3 D2 fallo] numero de campos no constante`. **It's a false positive that happens by chance.** Materials for C14 (expand the vocabulary of signatures), not for the point 5.
 
-### 3.2 Salidas legítimamente multifichero — **MEDIDO**
+### 3.2 Legitimately multi-ficher outputs — **MEASURED**
 
-El patrón oro **no tiene ni una** (§3.3), así que sin estos casos el «0 falsos positivos» no
-probaría nada en la dimensión que más importa. Datos: `multi.json`.
+The gold standard **she doesn't have a** (§3.3), so without these cases the «0 false positives” would prove nothing in the dimension that matters most: `multi.json`.
 
-| Caso | Ficheros en el destino | Ficheros en el trabajo | Punto 5 |
+| Case | Files in the destination | Lockers at work | Point 5 |
 |---|---:|---:|---|
-| HLS: `ffmpeg … -hls_time 1 DEST/h.m3u8` | 2 | 0 | **N7 informativo** + N9 informativo. **Sin aviso** |
-| Secuencia: `ffmpeg … DEST/f%03d.png` | **20** | 0 | **ningún hallazgo.** N9: 100 % |
-| Secuencia: `gs -sOutputFile=DEST/p%d.png` sobre un PDF de 2 páginas | 2 | 0 | **ningún hallazgo.** N9: 100 % |
-| DASH con `multifichero: true` **en el pedido** | 1 | **2** | **N5 fallo** — declarar multifichero no autoriza a escribir en el `cwd` |
+| HLS: `ffmpeg … -hls_time 1 DEST/h.m3u8` | 2 | 0 | **N7 information** + N9 information. **No notice** |
+| Sequence: `ffmpeg … DEST/f%03d.png` | **20** | 0 | **no find.** N9: 100 % |
+| Sequence: `gs -sOutputFile=DEST/p%d.png` about a PDF 2 pages | 2 | 0 | **no find.** N9: 100 % |
+| DASH with `multifichero: true` **on the order** | 1 | **2** | **N5 failure** — declare multi-fichero does not authorize writing in the `cwd` |
 
-**Cero avisos y cero fallos en las tres salidas multifichero legítimas, y el fallo se mantiene
-donde debe.** El trabajo real del punto 5 —distinguir «esto son varios ficheros porque el
-formato lo es» de «esto se escribió donde no tocaba»— **se resuelve por ubicación más patrón
-declarado, no por recuento.**
+**Zero warnings and zero judgements in the three legitimate multi-ficher outputs, and the failure remains where it should.** The actual work of the point 5 —distinguish “this is several files because the format is” from “this was written where it did not touch»— **is solved by location more declared pattern, not by count.**
 
-### 3.3 El patrón oro: 39 órdenes reejecutadas y 53 salidas verificadas — **MEDIDO**
+### 3.3 The gold standard: 39 reexecuted orders and 53 verified outputs — **MEASURED**
 
-**El punto 5 no se puede medir sobre ficheros que ya existen: hay que volver a convertir.**
-Datos: `ordenes39.json`.
+**Point 5 can not be measured on files that already exist: you have to convert.** Data: `ordenes39.json`.
 
-| | Resultado |
+| | Result |
 |---|---|
-| Órdenes del patrón oro | 39 (**36** de motor; 3 son de Python y no se reejecutan) |
-| Ejecutadas en directorio desechable con censo | **36**, todas `rc=0` |
-| **Hallazgos del punto 5 de severidad `fallo` o `aviso`** | **0** |
-| **Órdenes que producen más de un fichero** | **0** |
-| Órdenes con patrón `%d` en la orden (`pdf.2png`, `pdf.2jpg`) | 2 — pero el PDF del corpus tiene **una** página, así que producen un fichero |
+| Orders of the gold standard | 39 (**36** motor; 3 they're from Python and they don't get away) |
+| Executed in disposable directory with census | **36**, all `rc=0` |
+| **Spot Findings 5 of severity `fallo` or `aviso`** | **0** |
+| **Orders that produce more than one file** | **0** |
+| Orders with pattern `%d` in the order (`pdf.2png`, `pdf.2jpg`) | 2 — but the PDF of the corpus has **a** page, so they produce a file |
 
-> **La respuesta a la segunda pregunta del encargo: el punto 5 añade CERO falsos positivos
-> sobre el patrón oro.** Con una advertencia honesta: **el patrón oro es un test flojo para
-> este punto**, porque no contiene ni una salida multifichero. La prueba de discriminación de
-> verdad es la del §3.2, fabricada a propósito.
+> **The answer to the second question of the order: the point 5 adds false positives on the gold standard.** With an honest warning: **the gold standard is a loose test for this point**, because it does not contain a multi-ficher output. The test of true discrimination is that of §3.2, manufactured on purpose.
 
-Y sobre las **53 salidas** ya existentes (`contrato53.json`), con `alfa=True`:
+And about the **53 outputs** already existing (`contrato53.json`), with `alfa=True`:
 
-| Motor | Censo | ok | aviso | ok_parcial | fallo | **Falsos positivos** |
+| Engine | Census | ok | warning | ok_parcial | failure | **False positives** |
 |---|---|---:|---:|---:|---:|---:|
-| proceso | **sin censo** | 0 | 3 | **49** | 1 | **0** |
-| proceso | censo vacío (R18 ideal) | **49** | 3 | 0 | 1 | **0** |
-| subproceso | sin censo | 0 | 4 | 48 | 1 | **0** |
-| subproceso | censo vacío (R18 ideal) | 48 | 4 | 0 | 1 | **0** |
+| process | **without census** | 0 | 3 | **49** | 1 | **0** |
+| process | empty census (R18 ideal) | **49** | 3 | 0 | 1 | **0** |
+| subprocess | without census | 0 | 4 | 48 | 1 | **0** |
+| subprocess | empty census (R18 ideal) | 48 | 4 | 0 | 1 | **0** |
 
-Los 3 y 4 avisos son los mismos de siempre y el único `fallo` es
-`2pistas_mkv-to-DEFAULT.mp4`, **cuyo veredicto esperado es `fallo`** (pierde una pista de
-audio). **Idéntico a lo que publicaron `verificador-fidelidad.md` §5.2 y
+The 3 and 4 notices are the same as usual and the only `fallo` is
+`2pistas_mkv-to-DEFAULT.mp4`, **whose expected verdict is `fallo`** (loses an audio track). **Identical to what they published `verificador-fidelidad.md` §5.2 and
 `verificador-ghostscript.md` §3.1.**
 
-**Lo que sí cambia, y es el precio del punto 5: sin censo, 49 de las 53 pasan de `ok` a
-`ok_parcial`.** No es un falso positivo: es el verificador diciendo *«no puedo saber si el
-motor escribió en otro sitio, porque nadie miró cuando tocaba»*. **El punto 5 es el primero del
-contrato que no es verificable a posteriori**, y eso es en sí un argumento de arquitectura: la
-verificación tiene que estar **dentro** de la conversión, no ser un paso que se pueda hacer
-luego.
+**What does change, and it's the point price 5: without census, 49 of the 53 pass from `ok` to
+`ok_parcial`.** It is not a false positive: it is the verifier saying *«I can't tell if the engine wrote somewhere else, because no one looked when it was playing»*. **Point 5 is the first contract that is not verifiable at a later time**, and that is itself an architectural argument: verification has to be **inside** of conversion, not to be a step that can be done later.
 
-**Y los 5 fallos documentados siguen atrapados: 12 de 12** con los dos motores
-(`fallos5.json`, 0 discrepancias), incluido el control 4b que sigue dando `ok`.
+**And the 5 documented failures remain trapped: 12 of 12** with the two engines (`fallos5.json`, 0 discrepancies), including the 4b control that continues to give `ok`.
 
 ---
 
-## 4. C10 — la regla I9, y el coste que refuta una constante del proyecto
+## 4. C10 — the rule I9, and the cost that refutes a constant of the project
 
-### 4.1 Cómo funciona
+### 4.1 How it works
 
-> **I9: si el SVG de origen contiene elementos `<text>` con contenido, la salida rasterizada
-> debe tener tinta donde estaban.**
+> **I9: if the GS of origin contains elements `<text>` with content, the rasterized output must have ink where they were.**
 
-Dos mitades, las dos en proceso:
+Two halves, both in process:
 
-1. **El origen.** `xml.etree` (biblioteca estándar) recorre el SVG, saca cada `<text>` con su
-   `x`, `y`, `font-size` y `text-anchor`, y le estima una caja **deliberadamente estrecha**:
-   vertical de `y − 0,75 em` a `y + 0,20 em`, horizontal de `x` a `x + 0,50 em × n`, con
-   `n ≤ 24` caracteres. **Estrecha a propósito:** una caja generosa que abarcara otras figuras
-   daría **falsos negativos** —tinta ajena tapando la ausencia de letras—, que es justo el
-   fallo que se quiere evitar.
-2. **La salida.** Un lector de píxeles de PNG en proceso (desfiltrado completo, tipos de color
-   0/2/3/6, profundidades 1/2/4/8/16) cuenta, dentro de cada caja, qué fracción de píxeles se
-   aleja del **fondo real de la caja** (el valor de luminancia más frecuente) en más de 64 de
-   255. Definir la tinta contra el fondo real y no contra el negro hace que la regla valga
-   igual para texto claro sobre oscuro.
+1. **The origin.** `xml.etree` (standard library) runs through the SVG, pulls each `<text>` with its
+   `x`, `y`, `font-size` and `text-anchor`, and estimates a box **deliberately narrow**:
+   vertical `y − 0,75 em` to `y + 0,20 em`, horizontal `x` to `x + 0,50 em × n`, with
+   `n ≤ 24` characters. **Trace on purpose:** a generous box covering other figures would give **false negatives** —ink outside of the lid of the absence of letters—which is just the fault that is to be avoided.
+2. **The output.** A PNG pixel reader in process (full defiltrated, color types 0/2/3/6, depths 1/2/4/8/16) counts, inside each box, which fraction of pixels is removed from **real back of the box** (the most frequent luminance value) in more than 64 of
+   255. Defining the ink against the real background and not against the black makes the rule worth the same for clear text on dark.
 
-Umbrales: **`fallo` por debajo del 0,5 % de tinta**, `aviso` por debajo del 2 %.
-No cubierto: PNG entrelazado (devuelve `evaluable: false` con el motivo) y destinos que no sean
-PNG. **Decirlo es la respuesta correcta; inventar un número no.**
+Umbrales: **`fallo` below 0,5 % ink**, `aviso` below 2 %.
+Not covered: intertwined PNG (back `evaluable: false` for the reason) and destinations other than PNG. **Deciting it is the correct answer; inventing a number not.**
 
-### 4.2 ¿Discrimina? 6 de 6 — **MEDIDO**
+### 4.2 Discrimination? 6 of 6 — **MEASURED**
 
-Datos: `i9.json`. Los tres primeros son los rasterizados reales de `bench/salidas-aristas/`.
+Data: `i9.json`. The first three are the actual rasterized `bench/salidas-aristas/`.
 
-| Caso | `<text>` | Tinta en la peor caja | Veredicto |
+| Case | `<text>` | Ink in the worst box | Verdict |
 |---|---:|---:|---|
-| **Inkscape 1.x** (contenedor) | 2 | **20,01 %** | `ok` |
-| **`resvg` 0.46.0** (contenedor) | 2 | **0,00 %** | **`fallo`: TEXTO PERDIDO** |
+| **Inkscape 1.x** (container) | 2 | **20,01 %** | `ok` |
+| **`resvg` 0.46.0** (container) | 2 | **0,00 %** | **`fallo`: TEXT PERSON** |
 | **`magick` 7.1.2** (Windows) | 2 | **23,61 %** | `ok` |
-| control: SVG **sin** `<text>` → PNG | 0 | — | `ok_parcial`, «la regla no aplica» |
-| control: texto de **2 caracteres** (`Ab`) | 1 | 21,49 % | `ok` |
-| control: `text-anchor="middle"`, texto largo | 1 | 18,26 % | `ok` |
+| control: SVG **without** `<text>` → PNG | 0 | — | `ok_parcial`, «the rule does not apply» |
+| control: text **2 characters** (`Ab`) | 1 | 21,49 % | `ok` |
+| control: `text-anchor="middle"`, long text | 1 | 18,26 % | `ok` |
 
-**El margen no es estrecho, es binario: 0,00 % frente a 18–24 %.** Y los controles cubren los
-dos modos en que la estimación de caja podría fallar —un texto tan corto que la caja se quede
-sin sitio, y un anclaje que no sea `start`—; ninguno da falso positivo.
+**The margin is not narrow, it is binary: 0,00 % compared with 18–24 %.** And the controls cover the two ways in which the cash estimation could fail—a short text that the box is left out of place, and an anchor that is not `start`—; none of them are false positive.
 
-**Sobre las 53 salidas del patrón oro, I9 no se evalúa ni una vez** (ninguna tiene un SVG como
-entrada) y **no añade ni un aviso**: los 8 avisos de fidelidad siguen siendo exactamente los
-mismos ocho (§7).
+**On the 53 gold standard outputs, I9 not evaluated once** (no one has a SVG as input) and **not add a warning**: the 8 fidelity notices remain exactly the same eight (§7).
 
-### 4.3 El coste — y aquí hay que refutar algo — **MEDIDO** (mediana n=9)
+### 4.3 The cost — and here you have to rebut something — **MEASURED** (median=9)
 
-| Rasterizado | I9 completa | origen (`xml.etree`) | salida (tinta, **en proceso**) | salida (tinta, **con `magick`**) |
+| Rasterized | I9 complete | source (`xml.etree`) | output (continued), **in process**) | output (continued), **with `magick`**) |
 |---|---:|---:|---:|---:|
 | 400×200 (Inkscape) | **48,96 ms** | 0,187 ms | 42,68 ms | 42,40 ms |
 | 400×200 (`resvg`) | 59,18 ms | 0,208 ms | 55,78 ms | 37,23 ms |
@@ -308,41 +228,24 @@ mismos ocho (§7).
 | **800×400** | **536,96 ms** | 0,137 ms | 452,11 ms | **66,22 ms** |
 | **1920×960** | **2 453,65 ms** | 0,210 ms | **2 833,77 ms** | **138,39 ms** |
 
-**Tres lecturas, y la tercera contradice una regla de diseño del proyecto:**
+**Three readings, and the third contradicts a project design rule:**
 
-1. **La estimación del encargo era «del orden de los 26 ms del grupo C». El coste real es
-   32–59 ms sobre 400×200 y 2 454 ms sobre 1920×960.** Vale para el caso de juguete y se queda
-   corta por **×94** en un raster de 1,8 Mpx. **Medir en vez de estimar cambia la conclusión de
-   dónde vive la regla.**
-2. **El 99,6 % del coste es fabricar el acceso al dato** (leer píxeles) y el **0,4 %** es la
-   regla (analizar el SVG cuesta 0,14–0,21 ms). Es la cuarta medida seguida de la misma
-   constante del proyecto: **53 %** en el prototipo, **61 %** en la extensión de fidelidad,
-   **70 %** en la de V1, **99,6 %** aquí. La lógica de la regla nunca es el coste.
-3. **REFUTADO PARCIALMENTE: «verificar leyendo cabeceras en proceso, no con subprocesos» no se
-   transfiere a leer PÍXELES de un raster grande.** A 400×200 los dos caminos empatan
-   (38–56 ms en proceso, 37–42 ms con `magick`); a 800×400 `magick` gana **×6,8**; a 1920×960
-   gana **×20,5**. El punto de cruce está en **~0,1 Mpx**. Es exactamente el mismo fenómeno que
-   `verificador-fidelidad.md` §7.2 anotó para el decodificador VP8L («por debajo de ~0,3 Mpx
-   gana a `magick`; por encima pierde»), ahora medido en otra regla y con otro formato. **La
-   regla de diseño correcta no es "siempre en proceso": es "en proceso para cabeceras y para
-   rasters pequeños; con la sonda externa a partir de ~0,1–0,3 Mpx".** La implementación
-   entregada usa el camino en proceso **porque no añade dependencias**, y esa elección tiene un
-   precio medido.
+1. **The estimate of the order was “the order of the 26 the group C”. The actual cost is 32–59 ms over 400×200 and 2 454 ms over 1920×960.** Works for the small example but falls short by **×94** in a raster 1,8 Mpx. **Mediting instead of estimating changes the conclusion of where the rule lives.**
+2. **The 99,6 % cost is to manufacture access to data** (read pixels) and the **0,4 %** is the rule (analyzing the SVG costs 0,14–0,21 ms). It is the fourth step followed by the same project constant: **53 %** in the prototype, **61 %** in the extension of fidelity,
+   **70 %** in the V1, **99,6 %** here. The logic of the rule is never the cost.
+3. **REFUTED PARCIALMENTE: "to see by reading headers in process, not by subprocesses" is not transferred to read PÍXELES from a large raster.** A 400×200 the two roads are tied (38–56 ms in process, 37–42 ms with `magick`); to 800×400 `magick` win **×6,8**; to 1920×960 win **×20,5**. The crossing point is at **~0,1 Mpx**. It's exactly the same phenomenon as
+   `verificador-fidelidad.md` §7.2 scored for the VP8L decoder (« below ~0,3 Mpx wins `magick`; above loses”), now measured in another rule and in another format. **The correct design rule is not "always in process": it is "in process for headers and for small scrapers; with the external probe from ~0,1–0,3 Mpx".** The implementation delivered uses the road in process **because it doesn't add units**, and that choice has a
+   price measured.
 
-**AMPLIADO el 03/09/2026 por worker2 (`C23`, ronda 7) — `bench/acuerdo-y-cruce.md` §2, ONCE
-puntos en vez de tres.** Con tres puntos no había curva, solo la sospecha de una: los ratios
-del propio informe (×2,29 a 0,08 Mpx antes del cruce, ×6,8 a 0,32, ×20,5 a 1,84) no forman una
-progresión reconocible con tan pocos datos. El barrido nuevo —PNG sintéticos deterministas
-(`plasma:fractal` + ruido, `-seed` fijo), caja PROPORCIONAL a la imagen (misma semántica que
-rasterizar el mismo documento a más resolución), mediana de n=9 con calentamiento— confirma la
-posición del cruce y aclara la forma:
+**PUT UP 03/09/2026 by worker2 (`C23`, round 7) — `bench/acuerdo-y-cruce.md` §2, ONCE points instead of three.** With three points there was no curve, only the suspicion of one: the ratios of the report itself (×2,29 to 0,08 Mpx before the crossing, ×6,8 to 0,32, ×20,5 to 1,84) do not form a recognizable progression with so few data. The new sweep — synthetic determinists PNG (`plasma:fractal` + noise, `-seed` fixed), PROPORCIONAL box to image (semantic memme
+raster the same document to more resolution), median of n=9 with warming—confirms the position of the crossing and clarifies the way:
 
-| Mpx | en proceso (ms) | `magick` (ms) | gana |
+| Mpx | in process (ms) | `magick` (ms) | win |
 |---:|---:|---:|---|
-| 0,0098 | 4,5 | 53,4 | proceso ×11,9 |
-| 0,0200 | 8,1 | 47,6 | proceso ×5,9 |
-| 0,0399 | 36,5 | 106,2 | proceso ×2,9 |
-| 0,0800 | 59,0 | 134,9 | proceso ×2,3 |
+| 0,0098 | 4,5 | 53,4 | process ×11,9 |
+| 0,0200 | 8,1 | 47,6 | process ×5,9 |
+| 0,0399 | 36,5 | 106,2 | process ×2,9 |
+| 0,0800 | 59,0 | 134,9 | process ×2,3 |
 | **0,1602** | **128,2** | **55,4** | **magick ×2,3** |
 | 0,3200 | 135,0 | 63,0 | magick ×2,1 |
 | 0,6401 | 303,2 | 102,1 | magick ×3,0 |
@@ -351,126 +254,83 @@ posición del cruce y aclara la forma:
 | 2,5595 | 1235,2 | 291,6 | magick ×4,2 |
 | 5,1200 | 2265,3 | 217,7 | magick ×10,4 |
 
-**El cruce cae entre 0,08 y 0,16 Mpx** — confirma el «~0,1 Mpx» del §4.3 original con un punto a
-cada lado, en vez de extrapolarlo desde 0,08 y 0,32. **La forma, con once puntos, es más cercana
-a LINEAL en Mpx de lo que sugerían los tres originales**: el coste en proceso por Mpx se
-mantiene en 377–516 ms/Mpx desde 1,28 hasta 5,12 Mpx (sin la subida abrupta que los tres puntos
-antiguos insinuaban entre 0,32 y 1,84). `magick`, en cambio, se queda dominado por un coste
-**casi fijo** (47–292 ms) en todo el rango: no es que crezca despacio, es que decodificar y
-recortar cuesta lo mismo que arrancar el proceso hasta bien pasados los 5 Mpx de esta prueba.
+**The crossing falls between 0,08 and 0,16 Mpx** — confirms «~0,1 Mpx» of §4.3 original with a point on each side, instead of extrapolating it from 0,08 and 0,32. **The form, with eleven points, is closer to LINEAL in Mpx than the three originals suggested**: the cost in process by Mpx is maintained 377–516 ms/Mpx from 1,28 up to 5,12 Mpx (without the abrupt rise the three ancient points hinted between 0,32 and 1,84). `magick`, instead, it is dominated by a cost
+**almost fixed** (47–292 ms) across the range: it is not that it grows slowly, it is that decoding and cutting costs the same as starting the process until well passed the 5 Mpx of this test.
 
-**Aviso de comparabilidad, con número:** las cifras absolutas NO son las del §4.3 original —
-contenido sintético frente a rasters de SVG reales, `standard_deviation` frente al umbral de
-tinta del propio I9, máquina `C:` bajo carga (63–96 % de CPU, declarado en el encargo) frente a
-la tanda `D:` original—. Lo que se sostiene es la DIRECCIÓN (proceso gana abajo, `magick` gana
-arriba, con margen creciente) y el ORDEN DE MAGNITUD del cruce (~0,1 Mpx en las dos tandas), no
-los ratios exactos punto a punto.
+**Comparability Notice, with Number:** the absolute figures are NOT those of the §4.3 original — synthetic content against actual SVG scrapers, `standard_deviation` compared with the ink threshold of the I9, machine `C:` under load (63–96 % CPU, declared on the order) compared with the `D:` what is held is DIRECTION (process wins down), `magick` wins up, with growing margin) and the MAGNITUD command of the crossing (~0,1 Mpx in the two tandas), no
+the exact ratios point to point.
 
-### 4.4 ¿Dónde vive I9? Y la pregunta de arquitectura de D2
+### 4.4 Where he lives I9? And the question of architecture of D2
 
-D2 acotó así el hallazgo de E1: *«el contrato juzga la declaración; el contenido que desaparece
-necesita fidelidad»*. El encargo pedía decir si eso se sostiene tras implementarlo o si es una
-excusa. **Se sostiene, y ahora con un criterio en vez de con una intuición:**
+D2 thus picked up the finding of E1: *«the contract judges the declaration; the content that disappears needs fidelity»*. The order asked to say whether that is held after implementation or whether it is an excuse. **It is held, and now with a criterion rather than an intuition:**
 
-> **El contrato atrapa la pérdida de contenido cuando el contenido está DECLARADO en
-> metadatos** —número de filas, cabecera de un CSV, número de pistas, número de páginas—
-> **porque la sonda ya los lee para los puntos 2, 3 y 4. Necesita fidelidad cuando el contenido
-> solo existe como píxeles o como muestras**, porque entonces hay que decodificar.
+> **The contract catches the loss of content when the content is DECLARED in metadata** —number of rows, head of a CSV, number of tracks, number of pages—
+> **because the probe reads them for points 2, 3 and 4. You need fidelity when the content only exists as pixels or as samples**, 'Cause then we have to decode.
 
-Y eso **no es una excusa**, por dos medidas:
+And that **it's not an excuse**, by two measures:
 
-- **El precio es de tres órdenes de magnitud.** El contrato cuesta 0,43 ms; I9 cuesta 32 ms en
-  el mejor caso y 2 454 ms en un raster de 1,8 Mpx. Meter I9 en el camino caliente multiplicaría
-  el contrato por **75–5 700**.
-- **La prueba en el otro sentido está medida en §5:** el miembro de la familia cuyo contenido
-  perdido *sí* está declarado en metadatos —CSV→JSON que pierde una columna— **lo atrapa el
-  contrato** (regla D4), no la fidelidad. La frontera no es arbitraria: cae exactamente donde
-  el criterio dice.
+- **The price is three orders of magnitude.** The contract costs 0,43 ms; I9 costs 32 ms in the best case and 2 454 ms in a raster 1,8 Mpx. Meter I9 on the hot road would multiply the contract by **75–5 700**.
+- **The test in the other sense is measured in §5:** the family member whose content is lost *yes* is declared in metadata —CSV→JSON loses a column— **he's caught up in the contract** (rule D4), the border is not arbitrary: it falls exactly where the criterion says.
 
-**Lo que sí hay que corregir de la formulación de D2** es que el contrato no puede juzgar
-*intención* que el pedido no exprese. Aparece dos veces en este informe y por dos caminos
-distintos: I9 solo puede exigir texto porque el **origen** lo declara (`<text>`), y P5 solo
-puede exigir texto tras un OCR porque ahora el **pedido** lo declara (`ocr: true`). **El punto 4
-del contrato es tan bueno como lo que el pedido diga**, y ese es el mismo hueco que C11 cierra.
+**What needs to be corrected from the formulation of D2** is that the contract cannot judge
+*intention* the order does not express. It appears twice in this report and in two different ways: I9 can only demand text because **source** he declares it (`<text>`), and P5 can only demand text after an OCR because now the **order** he declares it (`ocr: true`). **Point 4 the contract is as good as what the order says**, and that's the same gap as C11 closes.
 
 ---
 
-## 5. C10 — ¿es `resvg` un caso aislado o una familia?
+## 5. C10 — is `resvg` an isolated case or a family?
 
-**Es una familia.** Se fabricó un miembro por modalidad —«el envase es correcto y el contenido
-no está»— y se anotó qué lo atrapa. Datos: `familia.json`.
+**It's a family.** A member was manufactured by modality—“the container is correct and the content is not”—and what catches it was noted: `familia.json`.
 
-| # | Miembro | Contrato (5 puntos) | Fidelidad | ¿Quién lo atrapa? |
+| # | Member | Contract (5 points) | Fidelity | Who catches him? |
 |---|---|---|---|---|
-| 1 | **SVG con `<text>` → PNG sin fuentes** (`resvg`, real) | `ok_parcial` | **`fallo`** | **I9** (la regla nueva) |
-| 1c | *control:* el mismo SVG con Inkscape | `ok_parcial` | `ok` | nadie — **correcto** |
-| 2 | **Vídeo con duración, geometría y códec correctos y TODO NEGRO** | `ok_parcial` | `aviso` | **V8**, y solo como **aviso**: 5,39 dB de PSNR |
-| 3 | **PDF con texto → PDF rasterizado** (del propio patrón oro) | `ok_parcial` | **`fallo`** | **P2** (105 → 0 caracteres) |
-| 4 | **CSV → JSON que pierde una columna** | **`fallo`** | `ok_parcial` | **el CONTRATO** (D4: cabecera `['id','nombre','notas']` → `['id','nombre']`) |
-| 4b | *control:* CSV → JSON que pierde una fila | **`fallo`** | — | **el CONTRATO** (D1) |
-| 5 | **Audio estéreo con el canal derecho SILENCIADO, destino con pérdida** | `ok_parcial` | `ok` | **NADIE** |
-| 5b | el **mismo** fallo a un destino **sin pérdida** (FLAC) | `ok_parcial` | **`fallo`** | **A4** (el PCM no coincide) |
-| 5c | *control:* el mismo estéreo sin silenciar nada | `ok_parcial` | `ok` | nadie — **correcto** |
-| 6 | PDF con anotación `/Annots` → `gs pdfwrite` | `ok_parcial` | `ok` | *no es miembro*: **`gs` conserva la anotación** |
+| 1 | **SVG with `<text>` → PNG without sources** (`resvg`, actual) | `ok_parcial` | **`fallo`** | **I9** (the new rule) |
+| 1c | *control:* the same SVG with Inkscape | `ok_parcial` | `ok` | nobody — **correct** |
+| 2 | **Video with correct duration, geometry and codec and ALL BLACK** | `ok_parcial` | `aviso` | **V8**, and just like **warning**: 5,39 dB PSNR |
+| 3 | **PDF with text → PDF raster** (of the gold standard itself) | `ok_parcial` | **`fallo`** | **P2** (105 → 0 characters) |
+| 4 | **CSV → JSON loses a column** | **`fallo`** | `ok_parcial` | **CONTRACT** (D4: head `['id','nombre','notas']` → `['id','nombre']`) |
+| 4b | *control:* CSV → JSON loses a row | **`fallo`** | — | **CONTRACT** (D1) |
+| 5 | **Stereo audio with the right channel SILENCEDO, destination with loss** | `ok_parcial` | `ok` | **NADIE** |
+| 5b | the **same** failure to a destination **without loss** (FLAC) | `ok_parcial` | **`fallo`** | **A4** (PCM does not match) |
+| 5c | *control:* the same stereo without silence | `ok_parcial` | `ok` | nobody — **correct** |
+| 6 | PDF with annotation `/Annots` → `gs pdfwrite` | `ok_parcial` | `ok` | *he's not a member*: **`gs` preserves the annotation** |
 
-**Cinco conclusiones:**
+**Five conclusions:**
 
-1. **La familia existe y tiene al menos cinco miembros en cinco modalidades distintas**
-   (vectorial, vídeo, PDF, datos tabulares, audio). `resvg` no es una rareza de un rasterizador:
-   es la instancia más visible de un patrón.
-2. **Tras añadir I9 sigue habiendo un miembro descubierto, y es nuevo:** un canal de audio
-   silenciado hacia un destino **con pérdida**. El contrato ve 2 canales, la frecuencia correcta
-   y la duración correcta; A4/A5 no aplican porque el destino es con pérdida y no hay PCM que
-   comparar. **La cobertura depende del destino, no del fallo:** el mismo error a FLAC lo atrapa
-   A4. Queda como **PENDIENTE** con una propuesta obvia y sin medir: comparar la **energía por
-   canal** de entrada y salida (`ffmpeg -af astats`, una sonda externa, grupo C).
-3. **El contrato solo atrapa al miembro cuyo contenido perdido está declarado en metadatos**
-   (§4.4). Uno de cinco.
-4. **La severidad importa tanto como la detección.** El vídeo enteramente negro sale como
-   **aviso**, no como fallo, porque V8 está calibrada para «recodificación con pérdida». Un
-   PSNR de **5,39 dB** no es una recodificación agresiva: es otra imagen. **PENDIENTE:** un
-   suelo duro de PSNR por debajo del cual V8 debería ser `fallo` (el precedente existe: I7 ya
-   lleva un suelo de 20 dB por esa misma razón).
-5. **Un candidato no se materializó y hay que decirlo:** se esperaba que `gs pdfwrite` perdiera
-   las anotaciones de un PDF. **No las pierde** (`/Annots` presente en entrada y en salida).
-   Una hipótesis descartada es un resultado.
+1. **The family exists and has at least five members in five different modalities** (vectorial, video, PDF, tabular data, audio). `resvg` it's not a rasterizing rarity:
+   is the most visible instance of a pattern.
+2. **After adding I9 there's still a member discovered, and it's new:** a silenced audio channel to a destination **with loss**. The contract sees 2 channels, correct frequency and correct duration; A4/A5 do not apply because the destination is with loss and there are no PCMs to compare. **Coverage depends on destination, not failure:** the same mistake FLAC catches him A4. It's like it's like **PENDING** with an obvious and unmeasured proposal: compare the **energy
+   channel** input and output (`ffmpeg -af astats`, an external probe, group C).
+3. **The contract only catches the member whose lost content is declared in metadata** (§4.4). One out of five.
+4. **Severity matters as much as detection.** The whole black video comes out like
+   **warning**, not as a failure, because V8 is calibrated for “recoding with loss”. A PSNR **5,39 dB** is not an aggressive re-re-ification: it is another image. **PENDING:** a hard ground of PSNR below which V8 it should be `fallo` (the precedent exists: I7 he's already wearing a floor 20 dB for that same reason).
+5. **A candidate didn't materialize and we have to say it:** it was expected that `gs pdfwrite` lose annotations of a PDF. **He doesn't lose them** (`/Annots` present at entry and output).
+   A discarded hypothesis is a result.
 
 ---
 
-## 6. C11 — `P9` refutada, y un sustituto que sí separa
+## 6. C11 — `P9` refuted, and a substitute that does separate
 
-### 6.1 El corpus de validación
+### 6.1 The Validation Corpus
 
-`P9` («longitud media de token ≥ 3,0 y menos del 50 % de tokens de una sola letra») estaba
-calibrada sobre **5 puntos** y declarada no validada. Se validó contra:
+`P9` («average token length ≥ 3,0 and less than 50 % of single-letter tokens”) was calibrated on **5 points** and declared unvalidated:
 
-- **32 capas OCR reales**, producidas con `gs -sDEVICE=pdfocr8`: 8 documentos
-  (`patologico_escaneado`, `d1`, `d2`, `d3`, `d4`, `d4c`, `d4e`, `d4f`) × 2 idiomas
-  (`spa`, `eng`) × 2 resoluciones (nativa y el doble). Sobremuestrear ×2 es **la forma barata de
-  fabricar alucinaciones de verdad**, y funciona: `verificador-ghostscript.md` §5.3 ya había
-  medido que en d3 el CER sube monótonamente con los ppp.
-- **19 capas de texto legítimo**: 8 reales del repositorio (corpus, `gs pdfwrite`, Inkscape,
-  Calibre, Pandoc, LibreOffice DOCX/ODT/XLSX) y **10 fabricadas cortas**, que son donde P9 puede
-  dar falso positivo (una tabla, una fórmula, iniciales, una factura, un titular…). Se
-  fabricaron con un escritor de PDF de 30 líneas en biblioteca estándar, porque en esta máquina
-  no hay ningún motor de autoría.
+- **32 actual OCR layers**, produced with `gs -sDEVICE=pdfocr8`: 8 documents (`patologico_escaneado`, `d1`, `d2`, `d3`, `d4`, `d4c`, `d4e`, `d4f`) × 2 languages (`spa`, `eng`) × 2 resolutions (native and double) ×2 is **the cheap way to make real hallucinations**, and it works: `verificador-ghostscript.md` §5.3 I had already measured that in d3 the CER is monotonously up with the ppps.
+- **19 legitimate text layers**: 8 of the repository (corpus, `gs pdfwrite`, Inkscape, Calibre, Pandoc, LibreOffice DOCX/ODT/XLSX) and **10 cut-outs**, which are where they are P9 can give false positive (a table, a formula, initials, a bill, a headline...). They were manufactured with a PDF writer 30 lines in standard library, because in this machine there is no authoring engine.
 
-Datos: `p9.json` y `texto/*.txt` (el texto de las 32 capas, para poder reanalizarlas sin volver
-a pasar el OCR).
+Data: `p9.json` and `texto/*.txt` (the text of the 32 layers, to be able to re-open them without re-passing the OCR).
 
-### 6.2 El veredicto: `P9` no sirve — **MEDIDO**
+### 6.2 The verdict: `P9` it's no use — **MEASURED**
 
-**Verdad de referencia para las capas OCR: CER con tildes > 50 % = ruido.**
+**True reference for OCR layers: CER with tilds > 50 % = noise.**
 
-| | Ruido (CER > 50 %) | Bueno (CER ≤ 50 %) |
+| | Ruin (CER) > 50 %) | Good (CER) ≤ 50 %) |
 |---|---:|---:|
-| P9 dice «alucinación» | **1** | 0 |
-| P9 dice «ok» | **11** | 20 |
+| P9 says "alucination"» | **1** | 0 |
+| P9 says, "ok"» | **11** | 20 |
 
-**Sensibilidad: 1 de 12 = 8,3 %.** El único caso que detecta es exactamente aquel sobre el que
-se calibró (`escaneado_d3`, `spa`, 100 ppp). **Los 11 que se le escapan:**
+**Sensitivity: 1 of 12 = 8,3 %.** The only case you detect is exactly the one you warmed up on (`escaneado_d3`, `spa`, 100 dpi). **The 11 that eslayers him:**
 
-| Documento | idioma | ppp | CER | long. media | % 1 letra |
+| Document | language | dpi | CER | long | % 1 letter |
 |---|---|---:|---:|---:|---:|
 | `escaneado_d3` | spa | 200 | **588,9 %** | 3,14 | 26,2 % |
 | `escaneado_d3` | eng | 100 | 366,7 % | 3,74 | 5,4 % |
@@ -480,293 +340,208 @@ se calibró (`escaneado_d3`, `spa`, 100 ppp). **Los 11 que se le escapan:**
 | `escaneado_d4e` | spa | 200 / 400 | 138,4 / 403,0 % | 4,97 / 4,40 | 21,9 / 25,9 % |
 | `escaneado_d4e` | eng | 200 / 400 | 433,6 / **1 354,3 %** | 5,61 / 4,39 | 4,1 / 5,8 % |
 
-**Por qué falla, y es una lección sobre la señal, no sobre el umbral:** P9 supone que alucinar
-produce **ruido corto**. A resoluciones altas Ghostscript alucina **palabras largas y
-plausibles** (longitud media 4,4–5,6, por encima de la del texto legítimo del propio corpus),
-y a veces **muchísimas**: `escaneado_d4e` a 400 ppp con `eng` devuelve **7 130 caracteres** de
-invención. **Los tokens de una letra son un modo de alucinación, no *la* alucinación.**
+**Why it fails, and it is a lesson on the signal, not on the threshold:** P9 I mean, hallucination produces **short noise**. High resolutions Ghostscript hallucinates **long and plausible words** (average length 4,4–5,6, above the lawful text of the corpus itself), and sometimes **lots of people**: `escaneado_d4e` to 400 dpi with `eng` returns **7 130 characters** of invention. **Tokens of a letter are a way of hallucination, not *the* hallucination.**
 
-**Y en el otro lado, falsos positivos.** De las 19 capas legítimas, 14 tienen ≥ 8 tokens (por
-debajo P9 se declara no aplicable). De esas 14, **P9 marca 5 = 36 %**:
+**And on the other side, false positives.** Of the 19 legitimate layers, 14 have ≥ 8 tokens (low below) P9 it is not applicable 14, **P9 marks 5 = 36 %**:
 
-| Texto legítimo | tokens | long. media | % 1 letra | P9 |
+| Rightful text | tokens | long | % 1 letter | P9 |
 |---|---:|---:|---:|---|
-| `Col A  Col B  Col C / 1 2 3 / 4 5 6` | 12 | 1,50 | 75,0 % | **falso positivo** |
-| `f(x) = a x^2 + b x + c / y = m x + n` | 15 | 1,33 | 86,7 % | **falso positivo** |
-| `J. R. R. T. y C. S. L. / Ed. 3.a, vol. II` | 12 | 2,33 | 8,3 % | **falso positivo** |
-| `a b c d e f g h i j k l` | 12 | 1,00 | 100,0 % | **falso positivo** |
-| `Anexo B / Ref. 4/9 / pag. 2 de 3` | 8 | 2,62 | 37,5 % | **falso positivo** |
-| *(los 8 documentos reales: corpus, gs, Inkscape, Calibre, Pandoc, LibreOffice ×3)* | 8–77 | 3,62–7,25 | 3,9–41,4 % | ok |
+| `Col A  Col B  Col C / 1 2 3 / 4 5 6` | 12 | 1,50 | 75,0 % | **false positive** |
+| `f(x) = a x^2 + b x + c / y = m x + n` | 15 | 1,33 | 86,7 % | **false positive** |
+| `J. R. R. T. y C. S. L. / Ed. 3.a, vol. II` | 12 | 2,33 | 8,3 % | **false positive** |
+| `a b c d e f g h i j k l` | 12 | 1,00 | 100,0 % | **false positive** |
+| `Anexo B / Ref. 4/9 / pag. 2 de 3` | 8 | 2,62 | 37,5 % | **false positive** |
+| *(the 8 royal documents: corpus, gs, Inkscape, Calibre, Pandoc, LibreOffice ×3)* | 8–77 | 3,62–7,25 | 3,9–41,4 % | ok |
 
-> **P9, tal y como está calibrada, queda REFUTADA. MEDIDO.** 8,3 % de sensibilidad sobre 32
-> capas OCR reales y 36 % de falsos positivos sobre las capas legítimas donde se pronuncia.
-> **Los 5 puntos de calibración eran el único sitio donde funcionaba.** Se deja implementada
-> —con severidad `aviso` cuando no se pidió OCR y `fallo` cuando sí— **y marcada en el código
-> como no fiable**, porque su especificidad sobre capas OCR sí es del 100 % (0 falsos positivos
-> sobre 20 capas buenas): sirve como *aviso*, nunca como *criterio*.
+> **P9, as it is calibrated, it is REFUTED.** 8,3 % of sensitivity over 32 actual and actual OCR layers 36 % of false positives on the legitimate layers where it is pronounced.
+> **The 5 calibration points were the only place where it worked.** It is implemented — with severity `aviso` when OCR was not requested and `fallo` when— **and marked in the code as unreliable**, because its specificity on OCR layers is of 100 % (0 false positives on 20 good layers): serves as *warning*, never *criterion*.
 
-**Nota sobre el control que fijó el margen:** V1 usó `corpus/pdf/tipico_texto.pdf` como el caso
-legítimo más difícil y midió 4,04 de longitud media y **33,3 %** de tokens de una letra. Con la
-sonda corregida del §8 el mismo fichero da **3,62 y 41,4 %**. **El margen entre «legítimo» y
-«ruido» que P9 tenía (33,3 % → 61,8 %) era todavía más estrecho de lo que parecía: 41,4 % →
-61,8 %.**
+**Note on the control that fixed the margin:** V1 used `corpus/pdf/tipico_texto.pdf` as the most difficult legitimate case and measured 4,04 average length and **33,3 %** with the corrected probe of the §8 the same file gives **3,62 and 41,4 %**. **The margin between "legitimate" and "ruid" that P9 had (33,3 % → 61,8 %) was even narrower than it seemed: 41,4 % → 61,8 %.**
 
-### 6.3 El sustituto: **acuerdo entre dos idiomas de OCR** — **MEDIDO**
+### 6.3 The substitute: **agreement between two languages of OCR** — **MEASURED**
 
-Si el motor **reconoce**, dos pasadas con reconocedores distintos entregan casi lo mismo; si
-**inventa**, cada una inventa una cosa distinta. Similitud con `difflib.SequenceMatcher`
-(biblioteca estándar) entre la salida `spa` y la `eng` del mismo documento y resolución:
+If the engine **recognizes**, two passes with different recognizers deliver almost the same; if
+**in the**, each invents a different thing `difflib.SequenceMatcher` (standard library) between output `spa` and the `eng` of the same document and resolution:
 
-| Documento | ppp | acuerdo `spa`/`eng` | CER `spa` | verdad |
+| Document | dpi | agreement `spa`/`eng` | CER `spa` | truth |
 |---|---:|---:|---:|---|
-| `patologico_escaneado` | 200 / 400 | **1,000** / **1,000** | 0,0 % | bueno |
-| `escaneado_d1` | 150 / 300 | **1,000** / **1,000** | 0,0 % | bueno |
-| `escaneado_d2` | 100 / 200 | 0,981 / 0,975 | 1,2 % | bueno |
-| `escaneado_d4c` | 200 / 400 | 0,891 / **0,887** | 7,2 / 8,0 % | bueno |
-| `escaneado_d4f` | 240 / 480 | 0,904 / 0,892 | 7,0 / 9,2 % | bueno |
-| `escaneado_d4` | 200 / 400 | 0,577 / **0,700** | 56,9 / 80,8 % | **ruido** |
-| `escaneado_d3` | 100 / 200 | 0,197 / 0,165 | 97,5 / 588,9 % | **ruido** |
-| `escaneado_d4e` | 200 / 400 | 0,130 / 0,064 | 138,4 / 403,0 % | **ruido** |
+| `patologico_escaneado` | 200 / 400 | **1,000** / **1,000** | 0,0 % | good |
+| `escaneado_d1` | 150 / 300 | **1,000** / **1,000** | 0,0 % | good |
+| `escaneado_d2` | 100 / 200 | 0,981 / 0,975 | 1,2 % | good |
+| `escaneado_d4c` | 200 / 400 | 0,891 / **0,887** | 7,2 / 8,0 % | good |
+| `escaneado_d4f` | 240 / 480 | 0,904 / 0,892 | 7,0 / 9,2 % | good |
+| `escaneado_d4` | 200 / 400 | 0,577 / **0,700** | 56,9 / 80,8 % | **noise** |
+| `escaneado_d3` | 100 / 200 | 0,197 / 0,165 | 97,5 / 588,9 % | **noise** |
+| `escaneado_d4e` | 200 / 400 | 0,130 / 0,064 | 138,4 / 403,0 % | **noise** |
 
-**Separación perfecta: 16 de 16.** El peor caso bueno da **0,887** y el mejor caso malo da
-**0,700**. Con umbral **0,80** no hay ni un error, y la banda vacía entre 0,700 y 0,887 es de
-0,19 puntos — **cuatro veces el margen que tenía P9**.
+**Perfect separation: 16 of 16.** The worst case good da **0,887** and the best bad case ever
+**0,700**. With threshold **0,80** there's no mistake, and the band is empty between 0,700 and 0,887 is of 0,19 points — **four times the margin I had P9**.
 
-**Su precio, dicho con todas las letras: cuesta una segunda pasada de OCR.** Sobre estos
-documentos son 240–1 100 ms más (`verificador-ghostscript.md` §5.4). Eso lo pone claramente en
-el grupo C, y solo para la arista de reparación. ~~**PENDIENTE:** validarlo fuera de Ghostscript
-(dos idiomas del mismo motor podrían acordar en su propio error) y sobre documentos con
-vocabulario que `eng` no comparta.~~
+**Its price, said with all the letters: it costs a second pass of OCR.** About these documents are 240–1 100 more (`verificador-ghostscript.md` §5.4). That puts it clearly in group C, and only for the repair edge. ~~**PENDING:** validating it outside Ghostscript (two languages of the same engine might agree on your own error) and vocabulary documents that `eng` not share.~~
 
-**VALIDADO y REFUTADO el 03/09/2026 por worker2 (`C20`, ronda 7) —
-`bench/acuerdo-y-cruce.md` §1.** Se probó exactamente lo pendiente: Tesseract 5.5.0
-**ESTANDALONE** dentro del contenedor `filex-c13` (no el Tesseract compilado dentro de
-`gswin64c.exe`), sobre los cuatro documentos legado más la familia `escaneado_d4` (castellano
-CON tildes, vocabulario que `eng` no comparte). **La separación de 16/16 NO se reproduce.** Dos
-mecanismos de fallo, los dos medidos y diagnosticados:
+**VALITATION AND REFUTED 03/09/2026 by worker2 (`C20`, round 7) —
+`bench/acuerdo-y-cruce.md` §1.** It was tested exactly what was going on: Tesseract 5.5.0
+**ESTANDALONE** inside the container `filex-c13` (not the Tesseract compiled inside
+`gswin64c.exe`), on the four documents legacy plus the family `escaneado_d4` (spanish with tildes, vocabulary that `eng` he doesn't share). **Separation 16/16 NO reproduced.** Two fault mechanisms, both measured and diagnosed:
 
-1. **Trampa de silencio.** `escaneado_d3` y `escaneado_d4e` dan **0 caracteres en las DOS
-   pasadas** (`--psm 3`). Dos cadenas vacías son idénticas para `difflib`
-   (`SequenceMatcher.ratio() == 1.000`), así que el acuerdo dice «perfecto» sobre un CER real
-   del **100 %**. Confirmado que el motivo es `--psm`, no el documento: con `--psm 6` u `11` el
-   mismo `d3` deja de estar en silencio y pasa a alucinar en su lugar (misma forma que
-   `CLAUDE.md` ya documenta: *«silencio y alucinación son el mismo motor con distinto modo de
-   segmentación»*) — pero no se barrió el `--psm` a fondo (eso sería la trampa 78 aplicada al
-   propio arnés: variar dos preguntas a la vez).
-2. **Trampa del idioma en vocabulario acentuado.** `escaneado_d4a` reconoce casi perfectamente
-   (CER `spa` = **0,17 %**) y aun así el acuerdo `spa`/`eng` da **0,735** —por debajo del
-   umbral 0,80—, porque el modelo `eng` no falla por ausencia de tildes: **sustituye letras
-   incorrectas** para los glifos acentuados (`ó`→`é`, `ñ`→`N`/`fh`…), no solo las omite.
-   Probado que no es un problema de normalización: ni conservar los diacríticos (NFC) ni
-   descartarlos (NFKD ciega) suben el acuerdo por encima de 0,73.
+1. **Pitfall of silence.** `escaneado_d3` and `escaneado_d4e` give **0 characters in the past DOS** (`--psm 3`). Two empty chains are identical for `difflib` (`SequenceMatcher.ratio() == 1.000`), so the agreement says "perfect" about a real CER of **100 %**. Confirmed that the reason is `--psm`, not the document: with `--psm 6` or `11` the same `d3` stop being silent and go on to hallucinate in place (my own way that
+   `CLAUDE.md` already documents: *«silence and hallucination are the same engine with different segmentation mode»*) — but he didn't sweep `--psm` in depth (that would be the pitfall 78 applied to the harness itself: vary two questions at once).
+2. **Language pitfall in accentuated vocabulary.** `escaneado_d4a` recognizes almost perfectly (CER) `spa` = **0,17 %**) and still the agreement `spa`/`eng` gives **0,735** —below the threshold 0,80—, because the model `eng` it doesn't fail because of the absence of tilds: **substitute for incorrect letters** for accented glyphs (`ó`→`é`, `ñ`→`N`/`fh`…), not only omits them.
+   Tested that it is not a standardization problem: neither retaining diacritics (NFCs) nor discarding them (Blind NFKD) will go up the deal above 0,73.
 
-**Con solo `escaneado_d4` (dificultad intermedia) y los cuatro legado el patrón se sostiene**
-(acuerdo bajo con CER alto, acuerdo 1,000 con CER 0,0 %); con la familia `d4a`/`d4c`/`d3`/`d4e`
-completa, dos de cada ocho documentos dan una lectura FALSA (una `bueno` marcada `ruido`, dos
-`ruido` marcadas `bueno`). Es la trampa 78 confirmando su propia advertencia: *un umbral
-calibrado con un solo motor describe a ese motor* — y aquí, con un solo `--psm` y sin guardar
-de longitud mínima.
+**With only `escaneado_d4` (intermediate difficulty) and the four legacy the pattern is held** (under the high CER, agreement 1,000 with CER 0,0 %); with the family `d4a`/`d4c`/`d3`/`d4e` complete, two out of eight documents give a FALSE reading (one `bueno` marked `ruido`, two
+`ruido` marked `bueno`). This is pitfall 78 confirming your own warning: *a calibrated threshold with a single engine describes that engine* — and here, with one `--psm` and without storage of minimum length.
 
-**Decisión: el acuerdo NO entra como regla, ni siquiera informativa.** Al menos no en esta
-forma (`difflib` sobre texto crudo, sin guarda de longitud). Media regla demostrable vale más
-que una regla entera calibrada a ojo (trampa 87): la mitad que SÍ se sostiene —documento de
-dificultad intermedia, sin acentos extremos, con longitud mínima garantizada— no está separada
-del resto de un modo que un umbral único pueda capturar sin las dos guardas que faltan (mínimo
-de caracteres no vacíos; comparación que no penalice la sustitución de un solo carácter
-acentuado). Implementarlas y remedir queda **PENDIENTE**, y es un encargo nuevo, no una
-continuación de este.
+**Decision: the agreement does not enter as a rule, not even informative.** At least not in this way (`difflib` on raw text, without length save). Medium demonstrable rule is worth more than an entire rule calibrated to eye (pitfall 87): the half that YES stands — an intermediate difficulty document, without extreme accents, with guaranteed minimum length — is not separated from the rest in a way that a single threshold can capture without the two missing guards (minimum
+of non-empty characters; comparison that does not penalize the replacement of a single accented character. Implementing and remediing is left **PENDING**, and it's a new commission, not a continuation of this.
 
-### 6.4 `ocr: true` en el pedido — el cambio de firma
+### 6.4 `ocr: true` on the order — the signature change
 
-`referencia.json` P5 dice *«un PDF escaneado sin capa de texto sigue sin tenerla tras convertir:
-no es un fallo salvo que se pidiera OCR»*, y hasta ahora **el pedido no llevaba ese dato**.
-Implementado:
+`referencia.json` P5 says *«a PDF scan without a text layer still doesn't have it after converting:
+it's not a bug unless OCR was asked»*, and so far **the order didn't carry that data**.
+Implemented:
 
-| `params.ocr` | Entrada sin texto, salida sin texto | Entrada sin texto, salida **con** texto |
+| `params.ocr` | Textless input, textless output | Textless entry, output **with** text |
 |---|---|---|
-| ausente / `false` | `P5 informativo`: no se exige texto | `P5 informativo` + **`P9 aviso`** si el texto es sospechoso |
-| **`true`** | **`P5 fallo`**: se pidió OCR y no hay capa de texto | `P5 informativo` + **`P9 fallo`** si el texto es sospechoso |
+| absent / `false` | `P5 informativo`: text is not required | `P5 informativo` + **`P9 aviso`** if the text is suspicious |
+| **`true`** | **`P5 fallo`**: OCR was requested and there is no text layer | `P5 informativo` + **`P9 fallo`** if the text is suspicious |
 
-**Lo que implica para quien invoque el verificador:** el orquestador tiene que **propagar la
-intención**, no solo los parámetros del motor. Un `pedido` que solo lleva `{destino: "pdf"}`
-para una reparación por OCR **es un pedido incompleto**, y el verificador ahora lo nota. Es la
-misma conclusión que el §4.4: **el punto 4 del contrato vale lo que valga el pedido.**
+**What implies for those who invoke the verifier:** the orchestrator has to **propagate intention**, not just the engine parameters `pedido` that only takes `{destino: "pdf"}` for repair by OCR **it's an incomplete order**, and the verifier now notices it. It is the same conclusion as the §4.4: **point 4 the contract is worth what the order is worth.**
 
 ---
 
-## 7. C12 — el interruptor de V2
+## 7. C12 — the switch V2
 
-Implementado como `verificador.v2(False)` y `--sin-v2`. **Con el interruptor apagado, V2 se
-declara NO CUBIERTA**, nunca aprobada. Suite completa sobre las 53 salidas del patrón oro,
+Implemented as `verificador.v2(False)` and `--sin-v2`. **With the switch off, V2 declared NO ACCOUNT**, never approved. Complete suite on 53 gold standard outputs,
 `v2.json`:
 
-| Suite de fidelidad (15 reglas) | Total | de eso, V2 | `ok` | `aviso` | `ok_parcial` | avisos |
+| Faithful suite (15 rules) | Total | of that, V2 | `ok` | `aviso` | `ok_parcial` | warnings |
 |---|---:|---:|---:|---:|---:|---:|
-| **con V2** | **70 692,6 ms** | **23 936,1 ms** | 37 | 8 | 8 | **8** |
-| **sin V2** | **37 947,4 ms** | 0 | 32 | 8 | **13** | **8** |
-| diferencia | **−32 745,2 ms** = **−46,3 %** | | | | +5 | **0** |
+| **with V2** | **70 692,6 ms** | **23 936,1 ms** | 37 | 8 | 8 | **8** |
+| **without V2** | **37 947,4 ms** | 0 | 32 | 8 | **13** | **8** |
+| difference | **−32 745,2 ms** = **−46,3 %** | | | | +5 | **0** |
 
-**Tres lecturas:**
+**Three readings:**
 
-1. **El interruptor ahorra el 46,3 % de la suite.** V1 midió V2 como el 36 % de la suite
-   (+60,6 %); aquí sale el 46,3 % (equivalente a **+86,3 %** sobre la suite sin V2). **Los
-   valores absolutos NO son comparables entre las dos sesiones** —la de V1 dio 46 332 ms y esta
-   70 693 ms sobre las mismas 53 salidas, con dos agentes más trabajando (§9)—, pero **la
-   conclusión se refuerza en la misma dirección**: cuanto más cargada está la máquina, más
-   castiga la regla que decodifica el vídeo entero.
-2. **No cambia ni un aviso: los 8 son exactamente los mismos ocho de los dos informes
-   anteriores** (`tipico_mp3-to.flac` A4, `tipico_mp4-audio.flac` A5, `alpha_png-to.avif` I8,
+1. **The switch saves the 46,3 % of the suite.** V1 myself V2 as the 36 % of the suite (+60,6 %); here comes the 46,3 % (equivalent to **+86,3 %** over the suite without V2). **Absolute values are NOT comparable between the two sessions** —of the V1 returned 46 332 ms and this 70 693 ms above the same 53 outputs, with two more agents working (§9)—, but **the conclusion is reinforced in the same direction**: the more the machine is loaded, the more
+   punishes the rule decoded by the entire video.
+2. **It doesn't change a warning: 8 are exactly the same eight of the two previous reports** (`tipico_mp3-to.flac` A4, `tipico_mp4-audio.flac` A5, `alpha_png-to.avif` I8,
    `alpha_png-to.jpg` I3+I7, `alpha_png-to.webp` I8, `trivial_png-to.webp` I8,
-   `trivial_mp4-to-naive.gif` V9, `trivial_mp4-to.webm` V8). **I9 y P9 tampoco añaden ninguno.**
-3. **Los `ok_parcial` suben de 8 a 13.** Son las 5 salidas de vídeo donde V2 era la única regla
-   que aportaba cobertura. **Apagar una regla no debe convertirla en un aprobado**, y no lo
-   hace.
+   `trivial_mp4-to-naive.gif` V9, `trivial_mp4-to.webm` V8). **I9 and P9 neither do they add any.**
+3. **The `ok_parcial` suben of 8 to 13.** It's the 5 video outputs where V2 was the only rule that provided coverage. **Turning off a rule should not make it an approved rule**, and he doesn't.
 
-**Recomendación, con su número:** V2 **encendida** en la suite de regresión (33 s de más sobre
-53 ficheros son irrelevantes en CI) y **apagada** por defecto en un «verifica la fidelidad de
-esta conversión» pedido por un usuario sobre un vídeo largo, donde `-count_frames` decodifica el
-archivo entero.
+**Recommendation, with its number:** V2 **on** in the regression suite (33 more about 53 files are irrelevant in IC) and **off** by default in a «verifies the fidelity of this conversion» requested by a user on a long video, where `-count_frames` decodes the entire file.
 
 ---
 
-## 8. Un fallo del propio verificador, reproducido y corregido
+## 8. A fault of the own verifier, reproduced and corrected
 
-**Esto no estaba en el encargo. Salió solo, dos veces, mientras se medía otra cosa.**
+**This was not on the job. He went out alone, twice, while he was messing with something else.**
 
-`verificador-ghostscript.md` §5.9 anotó que **una vez** `txtwrite` devolvió 0 caracteres en vez
-de 75, y que **no se reprodujo en 20 intentos**. Aquí volvió a aparecer: una capa OCR de
-`escaneado_d4f` y dos PDF fabricados salieron vacíos en tandas distintas. Se midió con n grande
-separando las dos hipótesis (`txtvacio.json`, `txtvacio2.json`):
+`verificador-ghostscript.md` §5.9 noted that **once** `txtwrite` back 0 characters instead of 75, and that **not reproduced in 20 attempts**. Here it appeared again: an OCR layer of
+`escaneado_d4f` and two PDFs manufactured came out empty in different tandas. It was measured with n large separating the two hypotheses (`txtvacio.json`, `txtvacio2.json`):
 
-| Tanda | Ruta | Vacíos | n | Tasa | Valores distintos | Mediana |
+| Batch | Path | Empty | n | Rate | Different values | Median |
 |---|---|---:|---:|---:|---|---:|
-| `txtvacio.json` (3 PDF × 60) | **tubería** | **2** | 180 | 1,11 % | `[0, …]` | — |
-| `txtvacio.json` | fichero | **0** | 180 | 0,00 % | — | — |
-| `txtvacio2.json` | **tubería** (`-sOutputFile=-` + `capture_output`) | **4** | 250 | **1,60 %** | `[0, 107]` | 294,2 ms |
-| `txtvacio2.json` | **fichero temporal** | **0** | 250 | 0,00 % | `[105]` | 286,7 ms |
-| `txtvacio2.json` | **la sonda ya corregida** | **0** | 250 | 0,00 % | `[105]` | 292,9 ms |
-| *(tanda intermedia, **sobrescrita**)* | tubería | **12** | 250 | **4,80 %** | `[0, 105]` | 184,9 ms |
-| *(la misma tanda)* | fichero | **0** | 250 | 0,00 % | `[105]` | 184,6 ms |
+| `txtvacio.json` (3 PDF × 60) | **pipe** | **2** | 180 | 1,11 % | `[0, …]` | — |
+| `txtvacio.json` | file | **0** | 180 | 0,00 % | — | — |
+| `txtvacio2.json` | **pipe** (`-sOutputFile=-` + `capture_output`) | **4** | 250 | **1,60 %** | `[0, 107]` | 294,2 ms |
+| `txtvacio2.json` | **temporary file** | **0** | 250 | 0,00 % | `[105]` | 286,7 ms |
+| `txtvacio2.json` | **the probe already corrected** | **0** | 250 | 0,00 % | `[105]` | 292,9 ms |
+| *(intermediate tan, **overwritten**)* | pipe | **12** | 250 | **4,80 %** | `[0, 105]` | 184,9 ms |
+| *(same batch)* | file | **0** | 250 | 0,00 % | `[105]` | 184,6 ms |
 
-**No es Ghostscript: es la captura por tubería.** En los datos que quedan guardados,
-**6 vacíos de 430 por tubería (1,40 %) y 0 de 430 por fichero**; contando la tanda intermedia
-que se sobrescribió al reejecutar el script —y que solo consta en el registro de ejecución—,
-**18 de 680 frente a 0 de 680**. El coste es el mismo (184,6 frente a 184,9 ms en la misma
-tanda). Nunca devolvía texto parcial: o los 105 caracteres o cero.
+**It's not Ghostscript: it's the pipe catch.** In the data that are saved,
+**6 vacuums 430 by pipe (1,40 %) and 0 of 430 by file**; counting the intermediate batch that was overwritten when re-executing the script — and which only consists in the execution log—,
+**18 of 680 compared with 0 of 680**. The cost is the same (184,6 compared with 184,9 ms in the same batch). Never returned partial text: or 105 characters or zero.
 
-**Y hay un segundo defecto, silencioso, de la misma ruta:** por tubería el recuento es **107**
-caracteres y por fichero **105**. La traducción de fin de línea del modo texto añade dos.
-**P6 compara contra un umbral y P2 compara `sha256`**, así que ese ±2 no es cosmético.
+**And there's a second, silent, defect of the same route:** by pipe the count is **107** characters and by file **105**. The end line translation of the text mode adds two.
+**P6 compared against a threshold P2 comparison `sha256`**, so that one ±2 it's not cosmetic.
 
-**Por qué importa:** de `_gs_texto` cuelgan **P2 (severidad `fallo`)**, P5, P6 y ahora P9. Un
-4,8 % de silencios convierte «el PDF conserva el texto» en un fallo aleatorio. **Corregido: la
-sonda escribe a un fichero temporal y lo borra en `finally`.**
+**Why it matters:** of `_gs_texto` hang **P2 (severity `fallo`)**, P5, P6 and now P9. A 4,8 % converts «PDF retains the text» into a random failure. **Corrected: the probe writes to a temporary file and deletes it in `finally`.**
 
-> La lección de método es la de siempre en este repositorio y aquí llega por tercera vez:
-> **la sonda no es la verdad, es otra medida con sus propios defectos** —como `magick` devolviendo
-> `2.7431e+303` para «sin alfa», `1e59` sobre un GIF, o `SSIM = 0` para imágenes idénticas.
-> La novedad es que esta vez **el defecto era del propio verificador**.
+> The method lesson is that of always in this repository and here it comes for the third time:
+> **probe is not the truth, it is another measure with its own defects** —as `magick` back
+> `2.7431e+303` for "no alpha», `1e59` about a GIF, or `SSIM = 0` for identical images.
+> The new thing is this time **the defect was of the verifier himself**.
 
 ---
 
-## 9. Método y ruido
+## 9. Method and noise
 
-**Medianas, nunca medias.** n=15 en el coste del punto 5, n=9 en el de I9, n=250 en la sonda de
-`txtwrite`. Calentamiento antes de cada tanda. **Los dos testigos de ruido** —monohilo para la
-deriva dentro de la tanda, lanzamiento de proceso para el nivel de carga—, umbral del 20 % en
-los dos.
+**Medium, never stockings.** n=15 at the cost of the point 5, n=9 in the I9, n=250 in the probe
+`txtwrite`. Heat before each batch. **The two noise witnesses** —monohile for drift within the batch, process release for load level—the threshold of the 20 % in both.
 
-**El testigo de proceso ganó su sueldo.** Con P1 en la GPU y P2 midiendo en CPU:
+**The trial witness won his salary.** With P1 on GPU and P2 measuring on CPU:
 
-| Observación | Valor |
+| Observation | Value |
 |---|---|
-| Calibración en reposo del proyecto (`ffprobe -version`) | 26,5–26,8 ms |
-| Calibración al empezar mis tandas | 27,4 · 28,4 · 31,5 · 32,2 · **81,9 ms** |
-| Nivel máximo alcanzado durante una tanda | **×94,6** |
-| **`ffprobe -version` llegó a agotar un timeout de 60 s** | y tumbó una tanda entera |
+| Calibration at the rest of the project (`ffprobe -version`) | 26,5–26,8 ms |
+| Calibration at the start of my tandas | 27,4 · 28,4 · 31,5 · 32,2 · **81,9 ms** |
+| Maximum level reached during a batch | **×94,6** |
+| **`ffprobe -version` he's just exhausted a timeout 60 s** | and he tumbed a whole batch |
 
-Hubo que **poner un tope al propio testigo** (20 s, devolviendo el tope y marcando `SUCIA`): un
-testigo que puede tumbar la medición no es un testigo. Las tandas afectadas están etiquetadas
-`SUCIA` en los `.json` con el motivo.
+There was a need to **put a stop to the witness himself** (20 s, returning the cap and marking `SUCIA`): a witness who can lay down the measurement is not a witness
+`SUCIA` in the `.json` on the occasion.
 
-**Consecuencia para leer este informe:** las cifras **relativas dentro de una misma tanda** (en
-proceso frente a `magick`, con V2 frente a sin V2, contrato con punto 5 frente a sin él) son
-sólidas. Las **absolutas no son comparables con las de V1 ni con las de `coste-verificacion.md`**
-—la suite de fidelidad da 70 693 ms aquí y 46 332 ms allí, sobre los mismos ficheros—. Donde
-importa, se dice.
+**Consequences to read this report:** the figures **relative within the same batch** (compared with `magick`, with V2 compared with the V2, contract with point 5 compared with without it) are solid **absolutes are not comparable to those of V1 and those of `coste-verificacion.md`** —the suite of fidelity da 70 693 ms here and 46 332 ms there, on the same files. Where it matters, it is said.
 
-**No se usó la GPU ni se tomó su lock.** No se ha tocado `corpus/`, `repos/`,
-`bench/salidas-referencia/referencia.json`, `bench/salidas-aristas/` (solo lectura), ningún
-arnés compartido, ninguna variable de entorno del sistema, ni ningún documento maestro. La raíz
-del repositorio quedó limpia.
+**The GPU was not used or his lock was taken.** It's not touched `corpus/`, `repos/`,
+`bench/salidas-referencia/referencia.json`, `bench/salidas-aristas/` (only reading), no shared harness, no system environment variable, no master document. The root of the repository was clean.
 
 ---
 
-## 10. Lo que este informe deja **PENDIENTE**
+## 10. What this report leaves **PENDING**
 
-1. **El miembro descubierto de la familia:** audio con un canal silenciado hacia un destino con
-   pérdida. Propuesta sin medir: comparar la **energía por canal** con `ffmpeg -af astats`
-   (sonda externa, grupo C).
-2. **El suelo duro de V8.** Un vídeo enteramente negro sale con **5,39 dB** y severidad `aviso`.
-   I7 ya tiene un suelo de 20 dB por la misma razón; V8 no.
-3. **Validar el acuerdo `spa`/`eng` fuera de Ghostscript** y sobre documentos con vocabulario
-   que un reconocedor inglés no comparta. 16 pares, un solo motor.
-4. **`P9` sigue en el código con severidad `aviso`/`fallo` y marcada como no fiable.** Decidir
-   si se sustituye por el acuerdo entre idiomas o si se retira.
-5. **I9 solo cubre PNG y no cubre PNG entrelazado ni destinos PDF.** Un SVG→PDF con el mismo
-   fallo de fuentes no se detecta hoy (habría que rasterizar, que es grupo C sobre grupo C).
-6. **El punto de cruce «en proceso / `magick`»** está medido en tres tamaños (0,08 / 0,32 /
-   1,84 Mpx). La curva fina y el umbral exacto para cambiar de camino, sin medir.
-7. **El punto 5 no cubre subdirectorios.** `censar_dir` no es recursivo: un motor que cree un
-   directorio y escriba dentro se contabiliza como **una** entrada nueva de tamaño −1. Ningún
-   caso del corpus lo hace, pero está declarado.
-8. **El patrón oro no tiene ni una salida multifichero**, así que el «0 falsos positivos» del
-   punto 5 se apoya en los cuatro casos fabricados del §3.2. Ampliar el patrón oro con una
-   salida HLS y una secuencia `%d` cerraría el hueco.
-9. **La discrepancia de líneas del §1** (3 859 publicadas frente a ~3 530 implícitas). No
-   afecta a ninguna conclusión, pero rompe la trazabilidad del recuento entre informes.
+1. **The discovered member of the family:** audio with a silenced channel towards a destination with loss. Unmeasured proposal: compare the **energy by channel** with `ffmpeg -af astats` (external probe, group C).
+2. **The hard ground V8.** A whole black video comes out with **5,39 dB** and severity `aviso`.
+   I7 it already has a floor 20 dB for the same reason; V8 no.
+3. **Validate the agreement `spa`/`eng` outside Ghostscript** and on vocabulary documents that an English acknowlant does not share. 16 pairs, one engine.
+4. **`P9` still in the code with severity `aviso`/`fallo` and marked as unreliable.** Decide whether to replace the language agreement or withdraw.
+5. **I9 only covers PNG and does not cover PNG intertwined or PDF destinations.** A SVG→PDF with the same source failure is not detected today (rasterizing, which is group C on group C).
+6. **The crossing point “in process / `magick`»** is measured in three sizes (0,08 / 0,32 / 1,84 Mpx). The fine curve and the exact threshold to change the path, without measuring.
+7. **Point 5 does not cover subdirectories.** `censar_dir` is not recursive: an engine that creates a directory and writes inside is counted as **a** new size entry −1. No case of the corpus does, but it is declared.
+8. **The gold standard has no multi-ficher output**, so the «0 false positives” of the point 5 supported in the four cases manufactured from the §3.2. Extend the gold standard with a HLS output and a sequence `%d` I'd close the gap.
+9. **The discrepancy of lines §1** (3 859 published compared with ~3 530 implicit). It does not affect any conclusion, but it breaks the traceability of the count between reports.
 
 ---
 
-## 11. Para quien consolide — qué cambia en los documentos maestros
+## 11. For those who consolidate — what changes in the master documents
 
-**No he tocado ningún maestro.** Esto es lo que hay que llevarse, con su fuente aquí.
+**I haven't touched any masters.** This is what you have to take with your source here.
 
-| Documento | Qué dice hoy | Qué hay que añadir |
+| Document | What do you say today | What to add |
 |---|---|---|
-| `PLAN-ORQUESTADOR.md` §4.2 | El quinto punto está **declarado** | **Implementado y medido: +0,047 ms con R18 (+11,0 % del contrato, 0,036 % de convertir); 0 falsos positivos sobre las 36 órdenes reejecutadas; atrapa los dos casos de fuga con severidades distintas** (§2, §3) |
-| `PLAN-ORQUESTADOR.md` §4.6 R18 | Directorio de trabajo desechable, declarado | **R18 deja de ser higiene y pasa a ser requisito de coste: sin él el punto 5 cuesta ×8,6 el contrato sobre un directorio de 1 000 ficheros** (§2.2) |
-| `PLAN-ORQUESTADOR.md` §5 (reglas de diseño) | «Verificar leyendo cabeceras en proceso, no con `ffprobe`» | **Matizar: vale para cabeceras y para rasters pequeños. Para leer PÍXELES, `magick` gana a partir de ~0,1 Mpx, y ×20,5 a 1,8 Mpx** (§4.3) |
-| `PLAN-ORQUESTADOR.md` §5 | «Verificar la salida siempre» (4 puntos) | **El punto 5 es el primero que NO es verificable a posteriori: la verificación tiene que vivir dentro de la conversión** (§3.3) |
-| `HUECOS.md` §1 (fallos documentados) | 7 fallos en 6 proyectos; el 8º (`resvg`) pasa los cuatro puntos | **El 8º queda atrapado por I9 (0,00 % de tinta frente a 20,01 %). Y no es aislado: la familia tiene al menos 5 miembros y uno sigue sin cubrir** (§4, §5) |
-| `HUECOS.md` §1 | Prototipo: 3 859 líneas, 0 FP sobre 53 | **4 185 líneas. Siguen 0 falsos positivos en las cuatro configuraciones y 12/12 fallos atrapados. Sin censo, 49 de las 53 bajan a `ok_parcial`** (§3.3) |
-| `verificador-ghostscript.md` §5.8 (P9) | Propuesta calibrada sobre 5 puntos, no validada | **REFUTADA: 8,3 % de sensibilidad sobre 32 capas OCR reales y 36 % de falsos positivos sobre las legítimas. Sustituto medido: acuerdo entre dos idiomas de OCR, 16/16** (§6) |
-| `verificador-ghostscript.md` §5.9 (`txtwrite` vacío) | Observado una vez, no reproducido en 20 intentos | **REPRODUCIDO Y LOCALIZADO: 6 vacíos de 430 por tubería, 0 de 430 por fichero, al mismo coste. Corregido en `_gs_texto`** (§8) |
-| `verificador-ghostscript.md` §2.2 (V2) | V2 necesita interruptor propio | **Implementado (`--sin-v2`). Ahorra el 46,3 % de la suite sin cambiar ni un aviso; los `ok_parcial` suben de 8 a 13** (§7) |
-| `aristas-nominales.md` §11.3 (C14) | El vocabulario de firmas es corto | **Confirmado con un caso: la sonda clasifica un `.html` y un `.svg` como CSV. Con el HTML el contrato acierta por casualidad, con un `[p3 D2 fallo]` que no tiene nada que ver** (§3.1). **CERRADO el 22/08 (`bench/firmas-contrato.md` §8.2): `xml`, `html`, `svg`, `postscript` y `rtf` tienen ya firma y categoría propias.** |
-| Metodología (todos) | Dos testigos de ruido | **El testigo de proceso necesita su propio tope: `ffprobe -version` llegó a agotar 60 s y a tumbar una tanda. Nivel máximo observado: ×94,6** (§9) |
+| `PLAN-ORQUESTADOR.md` §4.2 | The fifth point is **declared** | **Implemented and measured: +0,047 ms with R18 (+11,0 % of the contract, 0,036 % to convert); 0 false positives on 36 reexecuted orders; catches the two cases of escape with different severity** (§2, §3) |
+| `PLAN-ORQUESTADOR.md` §4.6 R18 | Disposable work directory, declared | **R18 stops being hygiene and becomes a cost requirement: without it the point 5 costs ×8,6 the contract on a directory 1 000 files** (§2.2) |
+| `PLAN-ORQUESTADOR.md` §5 (design rules) | «Verify by reading headers in process, not with `ffprobe`» | **Matizar: it is suitable for headers and for small scrapers. To read PÍXELES, `magick` wins from ~0,1 Mpx, and ×20,5 to 1,8 Mpx** (§4.3) |
+| `PLAN-ORQUESTADOR.md` §5 | «Check the output always» (4 points) | **Point 5 is the first that is NOT verifiable at a later time: verification has to live within the conversion** (§3.3) |
+| `HUECOS.md` §1 (documented failures) | 7 judgements 6 projects; 8th (`resvg`) pass the four points | **The 8th is trapped by I9 (0,00 % ink compared with 20,01 %). And it's not isolated: the family has at least 5 members and one still does not cover** (§4, §5) |
+| `HUECOS.md` §1 | Prototype: 3 859 lines, 0 PPF 53 | **4 185 lines 0 false positives in the four configurations and 12/12 bugs trapped, no census, 49 of the 53 down to `ok_parcial`** (§3.3) |
+| `verificador-ghostscript.md` §5.8 (P9) | Calibrated proposal on 5 points, not validated | **REFUTED: 8,3 % of sensitivity over 32 actual and actual OCR layers 36 % of false positives on the legitimate. Substitute measured: agreement between two languages of OCR, 16/16** (§6) |
+| `verificador-ghostscript.md` §5.9 (`txtwrite` empty) | Once observed, not reproduced in 20 attempts | **REPRODUCED AND LOCALIZED: 6 vacuums 430 by pipe, 0 of 430 by file, at the same cost `_gs_texto`** (§8) |
+| `verificador-ghostscript.md` §2.2 (V2) | V2 needs a switch of its own | **Implemented (`--sin-v2`). Save the 46,3 % of the suite without changing or warning; the `ok_parcial` suben of 8 to 13** (§7) |
+| `aristas-nominales.md` §11.3 (C14) | The vocabulary of signatures is short | **Confirmed with a case: the probe classifies a `.html` and a `.svg` like CSV. With HTML the contract is arranged by chance, with a `[p3 D2 fallo]` has nothing to do with it** (§3.1). **CLOSED on 22/08 (`bench/firmas-contrato.md` §8.2): `xml`, `html`, `svg`, `postscript` and `rtf` already have signature and category of their own.** |
+| Methodology (all) | Two noise witnesses | **The process witness needs his own tope: `ffprobe -version` he came to exhaust 60 s and to lay down a batch: ×94,6** (§9) |
 
 ---
 
-## 12. Índice de datos crudos
+## 12. Raw data index
 
-Todo en `bench/salidas-quinto-punto/`, con su `MANIFIESTO.md` (355 KB, todo texto; los dos PNG
-grandes están borrados con su `sha256` y su orden de reproducción).
+Everything in `bench/salidas-quinto-punto/`, with its `MANIFIESTO.md` (355 KB, all text; the two big PNGs are erased with their `sha256` and its reproduction order).
 
-| Fichero | Contenido | Sección |
+| File | Contents | Section |
 |---|---|---|
-| `medir_p5.py` | El banco. Copia adaptada de `medir_gs.py`, que no se toca. Once subcomandos, los dos testigos | — |
-| `txtvacio2.py` | La sonda dedicada al `txtwrite` vacío: 250 × 3 rutas | §8 |
-| `coste_p5.json` | Coste del punto 5 en 15 + 7 configuraciones, n=15 | §2 |
-| `ordenes39.json` | Las 39 órdenes del patrón oro reejecutadas con censo | §3.3 |
-| `fuga.json` | Los dos casos de E1, con veredicto de 4 y de 5 puntos | §3.1 |
-| `multi.json` | Cuatro salidas legítimamente multifichero | §3.2 |
-| `contrato53.json` | Las 53 salidas, 2 motores × 2 modos de censo | §3.3 |
-| `fallos5.json` | Los 5 fallos documentados, 2 motores. 12/12 | §3.3 |
-| `i9.json` | Discriminación de I9 (6 casos) y coste por tamaño, con `magick` al lado | §4 |
-| `familia.json` | Los 10 miembros y controles de la familia | §5 |
-| `p9.json` + `texto/*.txt` | 32 capas OCR reales, 19 legítimas, el acuerdo `spa`/`eng` y el texto de cada capa | §6 |
-| `v2.json` | La suite de fidelidad con y sin V2, con detalle por salida | §7 |
-| `txtvacio.json`, `txtvacio2.json` | 180 + 750 ejecuciones de `txtwrite` por las tres rutas | §8 |
-
-
+| `medir_p5.py` | The bank. Copy adapted from `medir_gs.py`, 11 subcommissions, the two witnesses | — |
+| `txtvacio2.py` | The probe dedicated to the `txtwrite` empty: 250 × 3 paths | §8 |
+| `coste_p5.json` | Point cyst 5 in 15 + 7 configurations, n=15 | §2 |
+| `ordenes39.json` | The 39 orders of the gold standard with census | §3.3 |
+| `fuga.json` | The two cases of E1, with verdict 4 and of 5 points | §3.1 |
+| `multi.json` | Four legitimately multi-ficher outputs | §3.2 |
+| `contrato53.json` | The 53 outputs, 2 engines × 2 census modes | §3.3 |
+| `fallos5.json` | The 5 documented failures, 2 engines. 12/12 | §3.3 |
+| `i9.json` | Discrimination I9 (6 cases) and cost per size, with `magick` next | §4 |
+| `familia.json` | The 10 family members and controls | §5 |
+| `p9.json` + `texto/*.txt` | 32 actual OCR layers, 19 legitimate, the agreement `spa`/`eng` and the text of each layer | §6 |
+| `v2.json` | The suite of fidelity with and without V2, with detail by output | §7 |
+| `txtvacio.json`, `txtvacio2.json` | 180 + 750 executions `txtwrite` on the three routes | §8 |

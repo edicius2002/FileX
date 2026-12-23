@@ -1,21 +1,21 @@
 # MANIFIESTO — `bench/salidas-k-motor/` (M1 / B13)
 
-Las **44 rasterizaciones** y los ficheros intermedios **se han borrado**: son regenerables y pesaban 78,7 MB (`CLAUDE.md` §6). Aquí quedan su `sha256`, su tamaño y la orden exacta que los reproduce.
+The **44 rasterization** and intermediate files **they've been wiped out**: are regenerable and weighed 78,7 MB (`CLAUDE.md` §6). Here's your `sha256`, their size and exact order reproduce them.
 
-Lo que **sí** queda versionado: los `.py`, los `.sh`, `tablas.md`, `json/` (resultados), `texto/` (la salida literal de OCR de las 397 celdas) y `logs/`.
+What **yes** is versioned: the `.py`, the `.sh`, `tablas.md`, `json/` (results), `texto/` (the literal output of OCR 397 cells) and `logs/`.
 
 
-## 1. Cómo se regenera todo, de cero
+## 1. How it regenerates everything, from zero
 
 ```bash
 cd D:/Work/research/FileX/bench/salidas-k-motor
-# 1. las 44 rasterizaciones (4 documentos x 11 factores)
+# 1. the 44 rasterization (4 documents x 11 factors)
 ../../.venv-ai/Scripts/python.exe preparar_km.py \
     0.5,0.625,0.75,0.875,1.0,1.125,1.25,1.4,1.6,1.8 \
     escaneado_d3 escaneado_d4c patologico_escaneado escaneado_d4
 ../../.venv-ai/Scripts/python.exe preparar_km.py 1.5 \
     escaneado_d3 escaneado_d4c patologico_escaneado escaneado_d4
-# 2. las tandas, en este orden (todas las de GPU toman gpu_acquire/gpu_release)
+# 2. the tandas, in this order (all GPUs take gpu_acquire/gpu_release)
 bash run_a_png.sh          # PaddleOCR + RapidOCR x3
 bash run_b_easy.sh         # EasyOCR
 bash run_d_paddle_resto.sh # las 9 celdas que la guardia de VRAM omitio
@@ -25,16 +25,16 @@ bash run_h_easy_resto.sh   # las 23 celdas de EasyOCR omitidas
 bash run_f_tesseract.sh    # Tesseract --psm 3   (CPU, sin lock)
 bash run_i_tess_psm.sh     # Tesseract --psm 11  (CPU, sin lock)
 bash run_g_k150.sh         # el punto x1,50 en las nueve configuraciones
-# 3. sonda de diagnostico y tablas
+# 3. diagnosis probe and tables
 ../../.venv-ai/Scripts/python.exe sonda_tess.py
 python tablas_km.py
 python manifiesto_km.py    # este fichero, y borra los binarios
 ```
 
 
-## 2. Las 44 rasterizaciones (borradas)
+## 2. The 44 (both))
 
-Todas con **la misma orden** que `bench/salidas-corpus-d4/preparar_img.py` y `bench/salidas-ppp-norm/preparar_pn.py`, para que las cifras sean comparables con las celdas ya medidas:
+All with **the same order** that `bench/salidas-corpus-d4/preparar_img.py` and `bench/salidas-ppp-norm/preparar_pn.py`, to make the figures comparable to cells already measures:
 
 ```
 "C:\Program Files\ImageMagick-7.1.2-Q16-HDRI\magick.exe" -density <PPP> <corpus/pdf/DOC.pdf>[0] \
@@ -42,7 +42,7 @@ Todas con **la misma orden** que `bench/salidas-corpus-d4/preparar_img.py` y `be
     img/k<FACTORx1000>__<DOC>.png
 ```
 
-| fichero | documento | factor | ppp | píxeles | bytes | sha256 |
+| file | document | factor | dpi | pixels | bytes | sha256 |
 |---|---|---:|---:|---:|---:|---|
 | `k0500__escaneado_d3.png` | `escaneado_d3` | ×0.5 | 50 | 323×425 | 103689 | `b7b9f15c0ddd940e4270b81647d3d60fa8a506deeae2f7f14b0a06b9f973852c` |
 | `k0500__escaneado_d4.png` | `escaneado_d4` | ×0.5 | 100 | 647×858 | 370313 | `243e5165cfbdfcdb36f42a7f9cc409920a4309c8a2b2195ea7710e703d015b15` |
@@ -89,16 +89,16 @@ Todas con **la misma orden** que `bench/salidas-corpus-d4/preparar_img.py` y `be
 | `k1800__escaneado_d4c.png` | `escaneado_d4c` | ×1.8 | 360 | 2329×3121 | 1576364 | `bc992594ab6ae653bcf9ff9ece7199f9335496aea42f907526b83222c834a657` |
 | `k1800__patologico_escaneado.png` | `patologico_escaneado` | ×1.8 | 360 | 2329×3226 | 5824829 | `9721fd1b73c76eb8abfd082ba506cec70c444cfb7ede4a5fe8bc36aa2b80ee4b` |
 
-## 3. Intermedios de la sonda de Tesseract (borrados)
+## 3. Intermediate Tesseract probe (bought)
 
-Reproducibles con `sonda_tess.py`. La rasterización de Ghostscript es:
+Reproductible with `sonda_tess.py`. Ghostscript's rasterization is:
 
 ```
 "C:\Program Files\gs\gs10.07.0\bin\gswin64c.exe" -dNOPAUSE -dBATCH -dSAFER -q -sDEVICE=pnggray -r<PPP> \
     -dFirstPage=1 -dLastPage=1 -sOutputFile=tmp/sonda_gs_<DOC>.png <PDF>
 ```
 
-| fichero | bytes | sha256 |
+| file | bytes | sha256 |
 |---|---:|---|
 | `tmp/sonda_gs_escaneado_d3.png` | 367433 | `8aa0105b1360163d5c2e62564f876409963e11cf780e2400f2d204d692becc02` |
 | `tmp/sonda_gs_escaneado_d4.png` | 1179035 | `99613281cc45f7a68f6d204a2bcd0df6af4c3884867eb73e76b445a65cf08a7e` |
@@ -107,10 +107,10 @@ Reproducibles con `sonda_tess.py`. La rasterización de Ghostscript es:
 | `tmp/sonda_im_escaneado_d4.png` | 1172530 | `dd46ea58a18a8273528b4c730ebba97b32093e21f4221ae772c45981ceeb894a` |
 | `tmp/sonda_im_escaneado_d4c.png` | 1141598 | `0de4052d0ae08e6fdc036d5d6e2d5b9a25974b92f30f270f2272735324644692` |
 
-## 4. Lo que se conserva
+## 4. What is preserved
 
-| directorio | qué es | ficheros |
+| directory | description | files |
 |---|---|---:|
-| `json/` | resultados de CER por celda, geometría y la sonda de Tesseract | 30 |
-| `texto/` | la salida literal de OCR de cada celda | 397 |
-| `logs/` | el registro completo de las nueve tandas | 29 |
+| `json/` | CER results by cell, geometry and the Tesseract probe | 30 |
+| `texto/` | the literal output of OCR from each cell | 397 |
+| `logs/` | the complete record of the nine tandas | 29 |

@@ -1,56 +1,41 @@
-# N36 — la inestabilidad de `test_cancelacion_procesos`: mecanismo, no correlación
+# Intermittent failures in the process cancellation test (N36)
 
-**worker8, ronda 18, carril `cpu/cancelacion-inestable`.** Salidas en
-`bench/salidas-cancelacion-inestable/` con su `MANIFIESTO.md`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/cancelacion-inestable.md)
 
-**Resumen en tres frases.** La prueba que la fila `N36` nombra —
-`test_cancelar_alcanza_al_motor_de_otro_proceso`— **no falla nunca**: 0 fallos en
-**23 pasadas del módulo** y 16 de 16 en una sonda aislada, incluso con la máquina
-saturada a propósito. La que sí falla es
-**`DuenoMuerto::test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`** (y,
-menos, su hermana `test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`), y su
-mecanismo tiene **dos piezas**: la causa próxima es que `taskkill /F /T` **no es
-atómico** y deja al dueño vivo lo bastante para cerrar su propio trabajo como
-`failed`; la condición necesaria es que el módulo **se dejaba 3 `ffmpeg.exe`
-codificando VP9 por pasada**, que es la carga bajo la que esa ventana se abre.
-**El arreglo es de ARNÉS, y lo digo con esas palabras** — el producto queda
-descartado con medida, no con opinión.
+**worker8, round 18, lane `cpu/cancelacion-inestable`.** Outputs in
+`bench/salidas-cancelacion-inestable/` with its `MANIFIESTO.md`.
+
+**Summary in three sentences.** The test that the row `N36` name —
+`test_cancelar_alcanza_al_motor_de_otro_proceso`— **it never fails**: 0 judgements
+**23 past the module** and 16 of 16 in an isolated probe, even with the machine saturated on purpose
+**`DuenoMuerto::test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`** (and, less, his sister `test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`), and its mechanism has **two pieces**: next cause is that `taskkill /F /T` **it's not atomic** and let the owner live enough to close his own job as
+`failed`; the necessary condition is that the module **she left 3 `ffmpeg.exe` encoded VP9 by the way**, that is the load under which that window opens.
+**The arrangement is from RENE, and I say it with those words** — the product is discarded with measure, not with opinion.
 
 ---
 
-## 0. Estado de la máquina, y por qué va lo primero
+## 0. Machine condition, and why the first thing goes
 
-El encargo decía que yo era el único agente y que el maestro no correría nada
-pesado. **Eso es cierto para FileX y falso para la máquina**, y en este encargo el
-sujeto *es* la carga, así que hay que decirlo.
+The assignment said I was the only agent and the teacher would not run anything heavy. **That's true for FileX and fake for the machine**, and in this order the subject *is* the load, so we have to say it.
 
-**MEDIDO al empezar** (`Get-CimInstance Win32_Process`): había procesos vivos de
-**otros proyectos** — `uvicorn` de `edicius-hq` (dos), un driver de Playwright,
-`vite`/`npm run dev`, el `ui-server.js` de `prospector`, `precios_pe.cli web`, y
-un `scripts/_sonda_grandes.py` sobre una base de datos. CPU en 5 muestras a 700 ms:
-**91 / 55 / 28 / 13 / 33 %**. Antes de la suite final: **24 / 22 / 29 / 22 / 44 %**,
-418 procesos, 9 716 MB de RAM libre, **0 `ffmpeg.exe`**.
+**I'm taking it when I start** (`Get-CimInstance Win32_Process`): there were live processes of
+**other projects** — `uvicorn` of `edicius-hq` (two), a Playwright driver,
+`vite`/`npm run dev`, the `ui-server.js` of `prospector`, `precios_pe.cli web`, and a `scripts/_sonda_grandes.py` on a database. CPU in 5 samples to 700 ms:
+**91 / 55 / 28 / 13 / 33 %**. Before the final suite: **24 / 22 / 29 / 22 / 44 %**, 418 processes, 9 716 MB of free RAM, **0 `ffmpeg.exe`**.
 
-Consecuencia honesta: **ninguna tanda de este informe se midió con la máquina
-tranquila.** Lo que salva las conclusiones es que **todas las comparaciones son
-A/B con la misma carga declarada**, y que la carga externa la puse yo a propósito
-(`--carga N`) para no depender de la ambiental. Las cifras absolutas de segundos
-entre tandas distintas **no son comparables** (§3 de `CLAUDE.md`); los saldos
-`limpias/n` dentro de la misma configuración, sí.
+Honestly consistent: **no stops from this report were measured with the quiet machine.** What saves the conclusions is that **all comparisons are A/B with the same declared load**, and that the external burden I put on purpose (`--carga N`) to not depend on the environment. Absolute figures of seconds between different tandas **are not comparable** (§3 of `CLAUDE.md`); balances
+`limpias/n` within the same configuration, yes.
 
 ---
 
-## 1. Lo primero que hay que reproducir es el punto de partida (trampa 58)
+## 1. The first thing to reproduce is the starting point (pitfall) 58)
 
-La fila `N36` dice, del maestro, el 04/09: módulo entero **1 de 3** limpias con el
-código de la ronda 16, **2 de 3** con `filex/` de `main` como control, y la prueba
-**aislada 3 de 3**. De ahí concluye *«es una interacción DENTRO del módulo»* y
-**nombra a `test_cancelar_alcanza_al_motor_de_otro_proceso`** como la prueba
-inestable.
+The row `N36` says, of the teacher, the 04/09: integer module **1 of 3** clean with the code of the round 16, **2 of 3** with `filex/` of `main` as control, and the test
+**isolated 3 of 3**. That's where it's concluded *«is a INSIDE interaction of the module»* and
+**name a `test_cancelar_alcanza_al_motor_de_otro_proceso`** as unstable test.
 
-**El orden de ejecución, MEDIDO y no deducido** (`pytest --collect-only -q`,
-pytest 9.1.1, **sin plugins**: la única línea de `pip list | grep pytest` es
-`pytest 9.1.1`, así que no hay `pytest-randomly` ni `-xdist` que reordenen):
+**Order of execution, MEASURED and non-deducted** (`pytest --collect-only -q`, pytest 9.1.1, **without plugins**: the only line of `pip list | grep pytest` is
+`pytest 9.1.1`, so there's no `pytest-randomly` nor `-xdist` to reorder):
 
 ```
 1  CancelarEntreProcesos::test_cancelar_alcanza_al_motor_de_otro_proceso
@@ -64,74 +49,54 @@ pytest 9.1.1, **sin plugins**: la única línea de `pip list | grep pytest` es
 9-15  UnJobIdEsUnaEntrada (2) y ElAndamiajeEsUnMecanismo (5), sin procesos
 ```
 
-**El orden es estable y la prueba de `N36` es la PRIMERA del módulo.** Eso ya
-tensiona la hipótesis heredada: dentro de una pasada **no hay ninguna prueba antes
-que ella** que pueda interactuar. La interacción, si existe, tiene que venir de
-otro sitio.
+**The order is stable and the test `N36` is the FIRST of the module.** That already stresses the inherited hypothesis: within a past **there's no test before she** the interaction, if there is, has to come from another place.
 
-### 1.1 La refutación: `N36` no es la prueba inestable — MEDIDO
+### 1.1 The refutation: `N36` is not the unstable test — MEASURE
 
-| Tanda | Carga declarada | n | Limpias | Fallos de `test_cancelar_alcanza…` |
+| Batch | Declared cargo | n | Clean | Failures in `test_cancelar_alcanza…` |
 |---|---|---|---|---|
 | `piloto-modulo` | 0 | 3 | **3** | **0** |
 | `modulo` | 0 | 12 | **10** | **0** |
-| `modulo-carga8` | 8 procesos | 8 | **3** | **0** |
-| **Total pasadas del módulo** | — | **23** | 16 | **0 de 23** |
+| `modulo-carga8` | 8 processes | 8 | **3** | **0** |
+| **Total module passes** | — | **23** | 16 | **0 of 23** |
 
-Los **7 fallos** de esas 23 pasadas se reparten así, y **ninguno** es de la prueba
-que la fila nombra:
+The **7 failures** of those 23 they're splitting up like this, and **none** is test that the row names:
 
 * **6 ×** `DuenoMuerto::test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`
 * **1 ×** `DuenoMuerto::test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`
 
-**La correlación con la lentitud sí se reproduce, y con más n**: sin carga, la
-mediana de las pasadas limpias es **59,82 s** y la de las sucias **76,79 s**; con
-carga 8 la mediana sube a **87,75 s** y el saldo cae de 10/12 a **3/8**. Pero
-—trampa 111— **eso sigue siendo una correlación**; el mecanismo está en §3.
+**The correlation with slowness does reproduce, and more**: without charge, the median of the past cleanses is **59,82 s** and the dirty ones **76,79 s**; with load 8 the median goes up to **87,75 s** and balance drops 10/12 to **3/8**. But — 111— **that's still a correlation**; the mechanism is in §3.
 
-### 1.2 Y `N36` tampoco se rompe forzándola — MEDIDO
+### 1.2 AND `N36` it doesn't break up forcing it —
 
-`bench/salidas-cancelacion-inestable/sonda_n36.py` reproduce **solo** el escenario
-de `N36` fuera de pytest: lanza un `filex` real, espera a que su motor esté en
-vuelo y lo cancela desde otro proceso, registrando la traza del sujeto.
+`bench/salidas-cancelacion-inestable/sonda_n36.py` reproduces **only** the stage `N36` outside pytest: launches a `filex` real, wait until your engine is in flight and cancel it from another process, recording the subject's track.
 
-| Configuración | n | `n36_ok` | `ms` de `job(…, "cancelar")` |
+| Configuration | n | `n36_ok` | `ms` of `job(…, "cancelar")` |
 |---|---|---|---|
-| sin carga añadida | 8 | **8/8** | 418,3 – 543,3 (mediana ≈ 430) |
-| **12 procesos de CPU** | 8 | **8/8** | 514,1 – 1 635,3 (mediana ≈ 824) |
+| without added charge | 8 | **8/8** | 418,3 – 543,3 (median ≈ 430) |
+| **12 CPU processes** | 8 | **8/8** | 514,1 – 1 635,3 (median ≈ 824) |
 
-**La condición SE DIO** (trampa 38, y se interroga al sujeto, no al mandato): con
-los 12 procesos de carga, el tiempo del hijo hasta publicar `en_vuelo` pasa de
-~2-3 s a **7 602,9 – 12 834,1 ms**, es decir la carga mordió de verdad. Aun así el
-presupuesto de la cancelación —`ESPERA_MANDO = 3,0 s` en `filex/servicio.py`— se
-consume al **27 %** en el peor caso y al **14 %** por mediana: margen **×3,6 con
-la máquina saturada** y **×7 sin ella**.
+**The condition SE DIO** (pitfall 38, and the subject is questioned, not the mandate: 12 loading processes, the time of the child to publish `en_vuelo` changes from ~2-3 s a **7 602,9 – 12 834,1 ms**, that is to say the burden really bit. Still the cancellation budget —`ESPERA_MANDO = 3,0 s` in `filex/servicio.py`— is consumed **27 %** in the worst case and **14 %** by medium: margin **×3,6 with
+the machine saturated** and **×7 without her**.
 
-**Conclusión de §1, y es una refutación del punto de partida:** *«una cancelación
-que sólo funciona cuando la máquina va rápida sería un fallo de producto»* — el
-encargo tenía razón en el criterio, y **el antecedente es falso**: la cancelación
-entre procesos funciona igual con la máquina saturada. Las 4 pruebas de
-`CancelarEntreProcesos` **no fallaron ni una vez en 23 pasadas**.
+**Conclusion of §1, and is a rebuttal of the starting point:** *«a cancellation that only works when the machine goes fast would be a product failure»* — the order was right in the criterion, and **the antecedent is false**: cancellation between processes works the same with the saturated machine 4 tests of
+`CancelarEntreProcesos` **they didn't fail once 23 past**.
 
-De paso, un dato que la trampa 93 predice y aquí queda **medido en el sujeto**:
-`lanzador: true` en las 16 iteraciones — `Popen.pid` **nunca** coincide con el
-`os.getpid()` que publica el hijo con el `python.exe` de `.venv-mcp-filex`.
+By the way, a fact that the pitfall 93 predicts and here it is **measured in the subject**:
+`lanzador: true` in the 16 iterations — `Popen.pid` **never** matched the
+`os.getpid()` who publishes the child with the `python.exe` of `.venv-mcp-filex`.
 
 ---
 
-## 2. La traza del fallo real
+## 2. The trace of the actual failure
 
-La primera versión del arnés reproducía el fallo pero no lo explicaba: el mensaje
-era `AssertionError: 'failed' != 'working'`, que dice el **qué** y no el **quién**.
-Añadí `_ConHijo._en_disco()`, que lee el JSON del trabajo y lo mete en el mensaje
-de la aserción, porque **`Trabajos.volcar` guarda también el `resultado`** y ese
-campo separa sin ambigüedad las dos causas posibles:
+The first version of the harness reproduced the fault but did not explain it: the message was `AssertionError: 'failed' != 'working'`, that says the **what** and not the **who**.
+Add `_ConHijo._en_disco()`, read the JSON from work and put it in the message of assertion, because **`Trabajos.volcar` also saves the `resultado`** and that field unsuccessfully separates the two possible causes:
 
-* `resultado.motivo == "proceso_dueno_muerto"` → lo cerró **la DETECCIÓN**.
-* cualquier resumen de conversión → lo escribió **el propio dueño**.
+* `resultado.motivo == "proceso_dueno_muerto"` → he closed it **the Protection of**.
+* any conversion summary → he wrote it **own owner**.
 
-**Las cinco trazas de la tanda `modulo-carga8` dicen las cinco lo mismo**
-(`logs/modulo-carga8-{01,04,05,06,08}.log`). Una, literal:
+**The five traces of the batch `modulo-carga8` say the five of them the same** (`logs/modulo-carga8-{01,04,05,06,08}.log`). One, literally:
 
 ```
 AssertionError: 'failed' != 'working'
@@ -144,46 +109,35 @@ AssertionError: 'failed' != 'working'
                 'motivo': 'el_motor_rechazo_la_conversion'}}
 ```
 
-Tres cosas se leen ahí y ninguna es opinable:
+Three things are read there and none is opinionable:
 
-1. **Lo escribió el dueño**, no la detección — el `resultado` es un resumen de
-   conversión.
-2. **`ms_motor` = 1 068,8 ms** (575,9 y 713,6 en las otras), cuando la conversión
-   buena de `tipico.mp4 → webm` dura **~21 s**: el motor no terminó, **lo mataron**.
-3. **`cancelado` no está puesto** — el motivo `el_motor_rechazo_la_conversion` sale
-   de `Resultado.motivo` con `arrancado=True`, `cancelado=False`, `agotado=False`,
-   `rc != 0` (`filex/invocacion.py:153`). Es decir: **lo mató alguien de fuera de
-   FileX**, no `cancelar_hilo`.
+1. **The owner wrote it**, not detection — `resultado` is a conversion summary.
+2. **`ms_motor` = 1 068,8 ms** (575,9 and 713,6 in others), when the good conversion of `tipico.mp4 → webm` hard **~21 s**: the engine didn't end, **they killed him**.
+3. **`cancelado` not on** — the motive `el_motor_rechazo_la_conversion` comes out `Resultado.motivo` with `arrancado=True`, `cancelado=False`, `agotado=False`,
+   `rc != 0` (`filex/invocacion.py:153`). That is: **someone from outside of FileX killed him**, no `cancelar_hilo`.
 
-`creado → fin` son **1,274 s**, y la prueba llama a `_matar_al_hijo()` justo
-después de que `setUp` vea `en_vuelo`. Encajan.
+`creado → fin` are **1,274 s**, and the test calls `_matar_al_hijo()` right after `setUp` see `en_vuelo`. They're on.
 
 ---
 
-## 3. El mecanismo, en dos piezas
+## 3. The mechanism, in two pieces
 
-### 3.1 La causa próxima: `taskkill /F /T` no es atómico
+### 3.1 Next cause: `taskkill /F /T` it's not atomic
 
-`DuenoMuerto._matar_al_hijo` hacía:
+`DuenoMuerto._matar_al_hijo` I was:
 
 ```python
 subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.proc.pid)], ...)
 self.proc.wait(timeout=30)
 ```
 
-El árbol es **lanzador → `python` dueño → `ffmpeg`**. El `/T` recorre ese árbol y
-**no garantiza el orden**. Si el nieto muere antes que el hijo, el dueño vuelve de
-`communicate`, ve `conv.ok == False`, comprueba que **nadie pidió cancelar** y cae
-en la rama `else: estado = FALLIDO` de `Servicio.convert.corre`
-(`filex/servicio.py:687-690`), escribiendo `failed` en el disco antes de morir.
+The tree is **launcher → `python` owner → `ffmpeg`**. The `/T` it goes through that tree and
+**does not guarantee the order**. If the grandson dies before the son, the owner returns
+`communicate`, go `conv.ok == False`, checks that **nobody asked to cancel** and falls into the branch `else: estado = FALLIDO` of `Servicio.convert.corre` (`filex/servicio.py:687-690`), writing `failed` on the record before dying.
 
-Y entonces **la condición que la prueba dice reproducir —*«el dueño murió SIN
-cerrar su trabajo»*— no se dio**: lo que se está midiendo no es un huérfano. Es la
-trampa 38 exacta.
+And then **the condition that the test says reproduce —*«the owner died»*— he didn't give up**: what is being measured is not an orphan 38 exactly.
 
-**Control positivo determinista (trampa 116: el sujeto con el defecto, conservado
-a propósito).** Forcé el orden malo —matar el motor, esperar 1 s, matar al dueño—
-y el defecto sale **2 de 2**, con `ms_motor` 285,0 y 288,6 ms:
+**Positive Determinist Control (pitfall 116: the subject with the defect, preserved by purpose).** I forced the bad order — to kill the engine, to wait 1 s, kill the owner—and the defect comes out **2 of 2**, with `ms_motor` 285,0 and 288,6 ms:
 
 ```
 AssertionError: el dueño cerró su trabajo ANTES de morir, así que no hay
@@ -191,158 +145,103 @@ huérfano que medir y el veredicto de esta prueba no valdría (trampa 38).
 En disco: {... 'motivo': 'el_motor_rechazo_la_conversion'}
 ```
 
-La tercera prueba de la clase —`test_un_trabajo_vivo_NO_se_declara_huerfano`, que
-**no mata a nadie**— pasa en esa misma pasada. Ese parche temporal se revirtió con
-`git checkout --`, **no con `git stash`** (trampa 119), y lo verifiqué
-**interrogando al fichero restaurado**, no al mandato.
+The third test of the class —`test_un_trabajo_vivo_NO_se_declara_huerfano`, that
+**he doesn't kill anyone**— that temporary patch has been reversing with
+`git checkout --`, **not with `git stash`** (pitfall 119), and I checked it
+**interrogating the restored file**, not to the mandate.
 
-**El control que ya estaba en los datos** y que separa «lo mató el kill» de «el
-motor falló solo»: `test_un_trabajo_vivo_NO_se_declara_huerfano` tiene el **mismo
-`setUp`**, la **misma carga** y **no llama a `_matar_al_hijo`** — y **no falló ni
-una vez en 23 pasadas**. Las dos únicas pruebas que fallan son las dos que matan.
+**The control that was already in the data** and that separates “killed him” from “the engine failed only»: `test_un_trabajo_vivo_NO_se_declara_huerfano` he's got the **same
+`setUp`**, the **same load** and **no, he doesn't call `_matar_al_hijo`** — and **he didn't fail once 23 past**. The only two tests that fail are the two that kill.
 
-### 3.2 La condición necesaria: el módulo se dejaba 3 `ffmpeg` codificando
+### 3.2 The necessary condition: the module was left 3 `ffmpeg` encoded
 
-`_ConHijo.tearDown` hacía `self.proc.kill()`. Eso mata **sólo al lanzador** —el
-`python.exe` de un venv lo es (trampa 93)—, así que **el `filex` dueño y su
-`ffmpeg` sobrevivían a pytest**.
+`_ConHijo.tearDown` I was `self.proc.kill()`. That kills **only the pitcher** —the
+`python.exe` of a venv is (pitfall 93)—, so **the `filex` owner and his
+`ffmpeg` they survived pytest**.
 
-**MEDIDO:** el módulo dejaba **3 `ffmpeg.exe` vivos por pasada** (`ffmpeg_despues`
-= 3 en 13 de las 15 pasadas sin carga; 2 en las otras dos). Uno por cada prueba
-que **ni cancela ni mata**: `test_el_dueno_se_puede_saber_sin_preguntar_por_ningun_PID`,
-`SinCanalNoSeAlcanza::test_sin_canal_…` y `test_un_trabajo_vivo_NO_se_declara_huerfano`.
-Los censé por identidad y no por nombre: uno de ellos era
+**MEASURED:** the module left **3 `ffmpeg.exe` by the way** (`ffmpeg_despues` = 3 in 13 of the 15 without load; 2 in the other two). One for each test that **no, no, no, no. No, no, don't**: `test_el_dueno_se_puede_saber_sin_preguntar_por_ningun_PID`,
+`SinCanalNoSeAlcanza::test_sin_canal_…` and `test_un_trabajo_vivo_NO_se_declara_huerfano`.
+I gave them up by identity and not by name: one of them was
 
 ```
 ffmpeg -hide_banner -nostdin -y -threads 4 -i …\corpus\video\tipico.mp4
        -map 0 -c:v libvpx-vp9 -crf 33 -b:v 0 -row-mt …
 ```
 
-nacido a las 13:05:03, **de mi propio worktree**, vivo después de que pytest
-terminara y muerto solo ~60 s más tarde. Tres de esos, a `-threads 4` cada uno,
-sobre 12 núcleos, **dentro de la pasada siguiente**. Es la trampa 112 —el motor
-termina y sus hijos no— cruzada con la 93.
+born to the 13:05:03, **of my own worktree**, I live after pytest ended and died alone ~60 three of those, a `-threads 4` each, over 12 cores, **inside the next past**. This is pitfall 112 —the engine ends and their children not—crossed with the 93.
 
-**Y hay un rastro más, que no es mío.** Al cerrar el encargo quedaba en `%TEMP%`
-**un** desechable `n10-21jb6aqj` creado a las **11:43**, anterior a mi primera
-tanda (12:58): es de una pasada previa del módulo —presumiblemente la verificación
-que abrió esta fila—. **No lo he borrado**: no es mío y el barrido se hace por
-identidad, no por prefijo (trampa 47, cuyo remedio ingenuo estuvo a punto de
-llevarse los candados de la máquina entera). Lo dejo escrito porque es la misma
-fuga vista desde fuera. **`ffmpeg.exe` huérfanos al terminar: 0.**
+**And there's one more trail, which is not mine.** When the order was closed, it was on the `%TEMP%`
+**a** disposable `n10-21jb6aqj` created by **11:43**, before my first batch (12:58): is from a previous module — the verification that opened this row—. **I haven't erased it**: it is not mine and the sweep is made by identity, not by prefix (pitfall 47, whose naive remedy was about to take the locks of the whole machine). I leave it written because it is the same
+escape view from the outside. **`ffmpeg.exe` orphans at the end: 0.**
 
-**El control que separa las dos piezas — MEDIDO.** Con el **kill viejo** puesto y
-**sólo** la fuga de huérfanos arreglada, el módulo entero bajo la misma carga 8:
+**The control that separates the two pieces — MEASURE.** With the **old kill command** and post
+**only** the fixed orphan leak, the entire module under the same load 8:
 
-| Configuración | n | Limpias | Mediana | `ffmpeg` tras la pasada |
+| Configuration | n | Clean | Median | `ffmpeg` after the past |
 |---|---|---|---|---|
-| kill viejo **+ fuga** (estado heredado) | 8 | **3/8** | 87,75 s | 2 |
-| kill viejo **sin fuga** | 6 | **6/6** | 37,73 s | **0** |
-| kill nuevo **sin fuga** (entregado) | 8 | **8/8** | 42,13 s | **0** |
+| old kill command **+ escape** (inherited status) | 8 | **3/8** | 87,75 s | 2 |
+| old kill command **without escape** | 6 | **6/6** | 37,73 s | **0** |
+| new kill **without escape** (delivered) | 8 | **8/8** | 42,13 s | **0** |
 
-**Los huérfanos son la condición necesaria; la carrera del `/T` es la causa
-próxima.** Sin los huérfanos la ventana no se abre ni con 8 procesos de carga
-externa. *(Salvedad declarada, §3 de `CLAUDE.md`: las tres filas son tandas
-distintas aunque compartan la carga declarada; lo que comparo son saldos y no
-milisegundos, y el efecto en segundos —87,75 → 37,73— es de ×2,3, muy por encima
-del ruido entre tandas.)*
+**Orphans are the necessary condition; the career of `/T` it's the next cause.** Without orphans the window doesn't open with 8 external loading processes. *(Declared balance, §3 of `CLAUDE.md`: the three rows are different tandas although they share the stated load; what I share are balances and not milliseconds, and the effect in seconds —87,75 → 37,73— is of ×2,3, over
+of the noise between the.)*
 
-### 3.3 Por qué la prueba de `N36` nunca cayó y la aislada pasaba 3/3
+### 3.3 Why the test `N36` never fell and the isolated passed 3/3
 
-Encaja todo:
+It fits everything:
 
-* **`test_cancelar_alcanza…` es la primera del módulo**, así que corre antes de que
-  la pasada haya fabricado un solo huérfano — y su margen es ×3,6 aun saturada.
-* **Aislada, la clase `DuenoMuerto` da 6/6 limpias** incluso con el kill viejo y
-  carga 8 (`tanda-control-killviejo`, 13,64 s de mediana): sin las cinco pruebas
-  previas no hay huérfanos, y sin huérfanos no hay ventana. **Eso es exactamente
-  el «aislada 3 de 3» del maestro**, con el mecanismo detrás.
-* **Las pasadas lentas son las que fallan** porque «lenta» y «con huérfanos
-  encima» son la misma cosa.
+* **`test_cancelar_alcanza…` is the first of the module**, so run before the past has made a single orphan — and its margin is ×3,6 still saturated.
+* **Insulated, class `DuenoMuerto` gives 6/6 clean** even with old kill and load 8 (`tanda-control-killviejo`, 13,64 s de mediana): without the five previous tests there are no orphans, and without orphans there is no window. **That is exactly the "unslated" 3 of 3» of the master**, with the mechanism behind.
+* **The slow pasts are the ones that fail** because "he encourages" and "with orphans on top" are the same thing.
 
-Así que la fila `N36` acertó en la forma —**sí es una interacción dentro del
-módulo**— y erró en el sujeto: no es un par de pruebas que compartan estado, es
-que **cinco pruebas dejan procesos vivos que cargan la máquina para la sexta**. El
-acoplamiento no es por memoria ni por disco: es **por CPU**.
+So the row `N36` right in the way —**yes is an interaction within the module**— and erred in the subject: it is not a couple of tests that share state, it is that **5 tests leave alive processes that load the machine for the sixth**. The coupling is not by memory or by disk: it is **by CPU**.
 
 ---
 
-## 4. El arreglo, y es de ARNÉS
+## 4. The arrangement, and it's from RENE
 
-**Lo digo con esas palabras: el arreglo es del arnés, no del producto**, y el
-producto se descartó con medida antes de decirlo (§1.2: 16/16 con la máquina
-saturada; §2: el `resultado` en disco es honesto y el motivo es correcto —a
-`ffmpeg` lo mató un `taskkill` ajeno a FileX, y `el_motor_rechazo_la_conversion`
-es justo lo que `Resultado.motivo` debe decir cuando `cancelado` es `False`).
+**I say it with those words: the arrangement is of harness, not of the product**, and the product was downloaded with measure before it was said (§1.2: 16/16 with the machine saturated; §2: the `resultado` on disk is honest and the reason is correct — a
+`ffmpeg` he killed him `taskkill` other than FileX, and `el_motor_rechazo_la_conversion` it's just what it is `Resultado.motivo` you should say when `cancelado` is `False`).
 
-**No se ha tocado una línea de `filex/`.** Tocado: `pruebas/test_cancelacion_procesos.py`
-—que poseo— y su ayudante `pruebas/hijo_de_trabajo.py`, que declaro aquí
-explícitamente porque el encargo sólo me nombraba el primero.
+**No line has been touched `filex/`.** Touch: `pruebas/test_cancelacion_procesos.py` —I possess—and his assistant `pruebas/hijo_de_trabajo.py`, I explicitly declare here because the assignment only named me the first.
 
-Tres cambios:
+Three changes:
 
-1. **`_matar_al_hijo` mata al DUEÑO primero y solo**, por su PID real (trampa 93);
-   luego **los motores por identidad** (trampa 47), porque al morir el dueño el
-   `ffmpeg` pierde padre y un `/T` sobre el abuelo ya no lo alcanzaría; y el
-   lanzador al final. **Un muerto no escribe**: no hay ventana que cerrar porque no
-   queda nadie que la aproveche.
-2. **`_matar_al_hijo` REGISTRA que la precondición se dio** (trampa 38): si el
-   disco no dice `working` tras el kill, falla diciendo *eso*, no otra cosa.
-3. **`tearDown` mata el árbol del dueño** en vez de sólo al lanzador, más los
-   motores por identidad.
+1. **`_matar_al_hijo` kill the DUEÑO first and only**, by its real PID (pitfall) 93);
+   later **the engines by identity** (pitfall 47), because by the death of the owner
+   `ffmpeg` loses a father and a `/T` about the grandfather would no longer reach him; and the pitcher at the end. **A dead man doesn't write**: there's no window to close because there's no one left to take advantage of it.
+2. **`_matar_al_hijo` REGISTRATION THAT PREDITION WAS GONE** (pitfall 38): if the record doesn't say `working` after the kill, he fails to say *that*, not another thing.
+3. **`tearDown` kills the owner's tree** instead of just the pitcher, plus the engines for identity.
 
-Para (1) y (3) hace falta el PID del motor, y **lo publica el hijo** en su evento
-`en_vuelo`. `_pids_motores()` lee el registro **privado** `invocacion._EN_VUELO` a
-propósito: añadir un accesor público a `filex/` por comodidad de una prueba movería
-el AST de un módulo sellado y podría caducar aristas (trampas 32 y 97). Es un
-arnés; lo honesto es que se vea.
+For (1) and (3) we need the engine PID, and **the son publishes it** at your event
+`en_vuelo`. `_pids_motores()` read the record **private** `invocacion._EN_VUELO` on purpose: add a public accessor to `filex/` by the convenience of a test would move the AST from a sealed module and could lead edges (trampas) 32 and 97). It's a harness; the honest thing is that it's seen.
 
-**Coste medido:** el módulo pasa de una mediana de **61,29 s** (sin carga, estado
-heredado) a **27,41 s** en la pasada de comprobación sin carga — el arnés no sólo
-deja de fallar, **deja de contaminar la máquina para lo que venga después**.
+**Measuring cyst:** the module passes from a median **61,29 s** (without charge, state inherited) to **27,41 s** in the past check without charge — the harness does not just fail, **stop contaminating the machine for what comes after**.
 
 ---
 
-## 5. Lo que refuté, incluido de mi propio trabajo
+## 5. What I refuted, including my own work
 
-1. **Refutado el sujeto de la fila `N36`.** `test_cancelar_alcanza_al_motor_de_otro_proceso`
-   no falla: **0 de 23** pasadas del módulo, **16 de 16** en sonda aislada con y
-   sin carga. La prueba inestable es `test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`.
-2. **Refutada mi primera hipótesis sobre el `ms_job`.** Sospeché que la
-   cancelación se comía el presupuesto de `ESPERA_MANDO`, y también que
-   `_matar_contenedor_de` podía cobrar sus `ESPERA_CONTENEDOR = 3,0 s` en el
-   camino de un `ffmpeg`. **Las dos son falsas**: la función sale al instante para
-   un binario que no es `docker` (`filex/invocacion.py:409`), y el `ms_job` medido
-   nunca pasó de 1 635 ms sobre un presupuesto de 3 000.
-3. **Refutada mi propia sonda, y es lo más caro del día.** `sonda_dueno_muerto.py`
-   censaba los nietos con una consulta CIM de PowerShell **antes** del `taskkill`.
-   Esa consulta cuesta ~1 s, y con ella la variante A dio **20 de 20 celdas
-   verdes**, que es exactamente la pinta de *«el mecanismo no existe»*. Quitando la
-   demora —y usando los PID que el hijo ya publica— la misma variante reprodujo el
-   fallo. **Una sonda tiene que hacer lo que hace el sujeto, y en el mismo
-   instante**; es la trampa 119 sobre un instrumento en vez de sobre `git stash`.
-4. **El poder de esa sonda es bajo, y lo digo:** fuera de pytest reproduce **1 de
-   26** con carga 8, mientras el módulo reproduce **5 de 8**. El reproductor bueno
-   es el módulo entero, porque su carga es la que él mismo fabrica. **No publico la
-   sonda como el reproductor**: es el control que confirma la traza fuera de
-   pytest.
+1. **Refuted the row subject `N36`.** `test_cancelar_alcanza_al_motor_de_otro_proceso` no fault: **0 of 23** past the module, **16 of 16** in isolated probe with and without load. Unstable test is `test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`.
+2. **Refuted my first hypothesis on the `ms_job`.** I suspected the cancellation ate the budget `ESPERA_MANDO`, and also that
+   `_matar_contenedor_de` could collect his `ESPERA_CONTENEDOR = 3,0 s` on the road of a `ffmpeg`. **Both are fake**: the function instantly comes out for a binary that is not `docker` (`filex/invocacion.py:409`), and the `ms_job` measured never happened from 1 635 ms on a budget 3 000.
+3. **Refuted my own probe, and it's the most expensive thing of the day.** `sonda_dueno_muerto.py` the grandchildren with a CIM consultation of PowerShell **before** of the `taskkill`.
+   That consultation costs ~1 s, and with her the variant A gave **20 of 20 green cells**, that is exactly the look of *«the mechanism does not exist»*. Taking the delay—and using the PIDs that the child already publishes—the same variant reproduced the failure. **A probe has to do what the subject does, and in the same instant**; this is pitfall 119 on an instrument instead of on `git stash`.
+4. **The power of that probe is low, and I say it:** outside pytest reproduces **1 of 26** with load 8, while the module reproduces **5 of 8**. The good player is the whole module, because its load is the one that he manufactures himself. **I don't publish the probe like the player**: is the control that confirms the trace outside of pytest.
 
 ---
 
-## 6. La suite completa, con sus cuatro declaraciones (trampas 94 y 101)
+## 6. The complete suite, with its four statements (pitfalls) 94 and 101)
 
 ```
 514 passed · 3 skipped · 0 failed · 198 subtests passed · 191,91 s
 ```
 
-1. **Intérprete:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`,
+1. **Interpreter:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`,
    **CPython 3.11.9, `win32`**.
-2. **Entorno:** Docker **29.4.3** levantado (12 imágenes, 5 contenedores), corpus
-   de LFS materializado (`corpus/imagen/tipico.png` = **42 855 B**, no 130 —
-   trampas 34 y 107).
-3. **Qué quedó fuera:** **3 saltadas**, las tres con motivo escrito y **ninguna
-   por Docker ausente** (`logs/suite-completa-rs.log`, segunda pasada,
-   `514 · 3 · 0 · 198` en 193,36 s — reproduce la primera):
+2. **Environment:** Docker **29.4.3** up (12 images, 5 containers), corpus de LFS materialized (`corpus/imagen/tipico.png` = **42 855 B**, no 130 — pitfalls 34 and 107).
+3. **What was left out of it:** **3 jumped**, the three on written and **no one for Docker gone** (`logs/suite-completa-rs.log`, second,
+   `514 · 3 · 0 · 198` in 193,36 s — reproduces the first):
 
    ```
    test_hito4.py:221  ningún par real rasteriza hacia un destino con texto en esta
@@ -351,72 +250,50 @@ deja de fallar, **deja de contaminar la máquina para lo que venga después**.
    test_hito6.py:697  necesita la tarjeta: FILEX_PRUEBAS_SIDECAR=1
    ```
 
-   Los dos de `test_hito6` son exactamente los dos que la trampa 94 dejó
-   declarados el 31/08; el de `test_hito4` es de la ronda de aristas
-   documentales. **Ninguno es mío ni lo he movido.**
-4. **Estado de la máquina:** **NO tranquila** — §0. CPU en 5 muestras justo antes:
-   **24 / 22 / 29 / 22 / 44 %**, 418 procesos, 9 716 MB de RAM libre, **0
-   `ffmpeg.exe`** (comprobado a propósito: con el arnés viejo habría habido
-   huérfanos míos ahí dentro).
+   The two of us `test_hito6` it's exactly the two of us that cheated 94 he left the 31/08; of the `test_hito4` is from the round of documentary edges. **None of them are mine or I've moved it.**
+4. **Machine state:** **Don't worry** — §0. CPU in 5 samples right before:
+   **24 / 22 / 29 / 22 / 44 %**, 418 processes, 9 716 MB of free RAM, **0
+   `ffmpeg.exe`** (on purpose: with the old harness there would have been orphans of mine in there).
 
-La referencia del encargo era **514 · 3 · 0 · 198 · 202,45 s**: **coincide en las
-cuatro cifras** y sale 10,5 s más rápida, lo que es ruido entre tandas y no una
-mejora que yo publique.
+The reference to the commission was **514 · 3 · 0 · 198 · 202,45 s**: **matched the four figures** and it comes out 10,5 faster, which is noise between sodas and not an improvement that I publish.
 
 ---
 
-## 7. PENDIENTE
+## 7. PENDING
 
-* **PENDIENTE: por qué la sonda fuera de pytest reproduce tan poco** (1 de 26
-  frente a 5 de 8 del módulo). La hipótesis cómoda es que la carga del módulo
-  —3 `ffmpeg` a `-threads 4`— muerde distinto que 8 bucles de Python monohilo,
-  pero **no la he medido y no la escribo como causa** (trampa 111).
-* **PENDIENTE: si las otras clases del módulo tienen la misma fuga en POSIX.** El
-  arreglo de `tearDown` usa `os.kill(pid, SIGKILL)` en la rama no-Windows y **no
-  lo he ejecutado en Linux**: `test_cancelacion_procesos` está clasificado como
-  «cuelga» en `ci/linux-apto.json`, así que la rama POSIX de este arreglo está
-  **escrita y sin medir**.
-* **PENDIENTE: el módulo no está protegido contra la fuga en el CAMINO DE
-  EXCEPCIÓN.** Si `setUp` revienta después de lanzar el hijo pero antes de leer
-  `en_vuelo`, `self.pids_motores` no existe y el `getattr` devuelve `()`: el árbol
-  del dueño sí se mata (por `pid_hijo`), pero un motor ya reparentado no. No lo he
-  visto ocurrir; lo dejo escrito porque es la trampa 112 por la puerta de al lado.
-* **No es de este encargo pero lo dejo apuntado:** `filex/servicio.py` no
-  distingue *«mi motor murió porque alguien mató el proceso desde fuera»* de
-  *«mi motor rechazó la conversión»* — los dos salen como
-  `el_motor_rechazo_la_conversion`. `Resultado.cancelado` cubre sólo la
-  cancelación **propia**. Es la familia de la trampa 25 y **no propongo tocarlo**:
-  no tengo medida de que haga daño a nadie, y el campo es honesto dentro de su
-  alcance.
+* **PENDING: Why the probe outside pytest reproduces so little** (1 of 26 compared with 5 of 8 the comfortable hypothesis is that the module load —3 `ffmpeg` to `-threads 4`— bites different than 8 Python monohilo loops, but **I didn't measure it and I don't write it as a cause** (pitfall 111).
+* **PENDING: If the other classes of the module have the same leak in POSIX.** The settlement `tearDown` uses `os.kill(pid, SIGKILL)` in the non-Windows branch and **I didn't run it on Linux**: `test_cancelacion_procesos` is classified as a “call” in `ci/linux-apto.json`, so the POSIX branch of this arrangement is
+  **written and unmeasured**.
+* **PENDING: the module is not protected against the leak in the EXCEPTION WAY.** If `setUp` swab after launching the child but before reading
+  `en_vuelo`, `self.pids_motores` it doesn't exist and `getattr` returns `()`: the owner's tree is killed (by `pid_hijo`), but a remarked engine is not. I have not seen it happen; I leave it written because it is the pitfall 112 by the door next door.
+* **It's not this commission, but I'll get it:** `filex/servicio.py` he doesn't distinguish *«my engine died because someone killed the process from the outside»* of
+  *«my engine rejected the conversion»* — both come out like
+  `el_motor_rechazo_la_conversion`. `Resultado.cancelado` covers only cancellation **own**. It's the family of the pitfall 25 and **I don't propose to touch it**:
+  I have no measure of harming anyone, and the field is honest within your reach.
 
 ---
 
-## 8. Texto propuesto (NO lo he escrito yo: `ESTADO-Y-REPARTO.md` y `CLAUDE.md` están vedados)
+## 8. Proposed text (I have not written it: `ESTADO-Y-REPARTO.md` and `CLAUDE.md` they're locked)
 
-> **`ci/integridad.py` da 8 de 9, y la que falla es estructural, no un descuido.**
-> `informes-registrados` exige que `cancelacion-inestable.md` aparezca en
-> `ESTADO-Y-REPARTO.md`, y el encargo me prohíbe tocar ese fichero: son dos
-> instrucciones que no pueden cumplirse a la vez, y elijo obedecer la prohibición
-> y **declarar la consecuencia** en vez de saltármela en silencio.
+> **`ci/integridad.py` gives 8 of 9, and the one that fails is structural, not a carelessness.**
+> `informes-registrados` demands `cancelacion-inestable.md` appear in
+> `ESTADO-Y-REPARTO.md`, and the order prohibits me from touching that file: these are two instructions that cannot be fulfilled at once, and I choose to obey the prohibition and **declare the consequence** instead of jumping it in silence.
 >
-> **No lo deduzco, lo medí:** añadiendo una sola línea que nombre el fichero,
-> `ci/integridad.py` pasa a **9 de 9 · «Todo en orden»**. Después revertí con
-> `git checkout --` y comprobé con `diff` que `ESTADO-Y-REPARTO.md` queda
-> **idéntico al original** — interrogando al fichero, no al mandato (trampa 119).
-> Las otras ocho comprobaciones están en verde, incluida `manifiestos`, que sólo
-> se puso verde **después de commitear** el `MANIFIESTO.md`: la comprobación mira
-> `git ls-files`, no el disco (trampa 104), y eso es correcto.
+> **I don't take it, I messed it up:** adding a single line that names the file,
+> `ci/integridad.py` becomes **9 of 9 · «Everything in order»**. Then I reversed with
+> `git checkout --` and I checked with `diff` that `ESTADO-Y-REPARTO.md` remains
+> **identical to the original** — interrogating the file, not the mandate (pitfall 119).
+> The other eight checks are in green, including `manifiestos`, that only got green **after commit** the `MANIFIESTO.md`: check it out
+> `git ls-files`, not the disc (pitfall 104), and that's right.
 >
-> Basta con que el maestro pegue la fila de §8.1 para que quede en 9 de 9.
+> Enough the master to stick the line §8.1 to stay in 9 of 9.
 
-### 8.1 Fila `N36` de `ESTADO-Y-REPARTO.md`
+### 8.1 Row `N36` of `ESTADO-Y-REPARTO.md`
 
-> | **N36** | **La prueba que esta fila nombraba NO es la inestable — REFUTADO el 04/09/2026 con n=23.** `test_cancelar_alcanza_al_motor_de_otro_proceso` da **0 fallos en 23 pasadas del módulo** y **16 de 16** en sonda aislada, la mitad de ellas con la máquina saturada a propósito (`ms` de la cancelación: mediana 430 sin carga y 824 con 12 procesos, sobre un presupuesto `ESPERA_MANDO` de 3 000 → margen ×3,6 en el peor caso). **La inestable es `DuenoMuerto::test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`** (6 de los 7 fallos; el séptimo es su hermana `test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`). **Mecanismo en dos piezas, con la traza delante:** la causa próxima es que `taskkill /F /T` no es atómico y el dueño sobrevive a su motor lo bastante para escribir `failed` con `motivo: el_motor_rechazo_la_conversion` y `ms_motor` de 0,3-1,1 s; la condición necesaria es que `tearDown` hacía `self.proc.kill()` sobre el **lanzador** (trampa 93) y el módulo **dejaba 3 `ffmpeg.exe` codificando VP9 por pasada** (trampa 112), que es la carga que abre la ventana. **A/B con carga 8: 3/8 → 8/8 limpias, mediana 87,75 → 42,13 s, huérfanos 2 → 0**; y con el kill viejo pero sin la fuga, **6/6**. **Arreglo de ARNÉS, `filex/` sin tocar.** Suite: `514 passed · 3 skipped · 0 failed · 198 subtests · 191,91 s` (3.11.9 win32, Docker 29.4.3, máquina NO tranquila) | 🟢 **CERRADO** · `bench/cancelacion-inestable.md` |
+> | **N36** | **The test that this row named is NOT unstable — REFUTED 04/09/2026 with n=23.** `test_cancelar_alcanza_al_motor_de_otro_proceso` gives **0 judgements 23 past the module** and **16 of 16** in isolated probe, half of them with the machine saturated on purpose (`ms` of cancellation: median 430 without loading 824 with 12 processes, on a budget `ESPERA_MANDO` of 3 000 → margin ×3,6 in the worst case). **The unstable is `DuenoMuerto::test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`** (6 of the 7 flaws; the seventh is his sister `test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`). **Mechanism in two pieces, with the trace ahead:** next cause is that `taskkill /F /T` it's not atomic and the owner survives his engine enough to write `failed` with `motivo: el_motor_rechazo_la_conversion` and `ms_motor` of 0,3-1,1 s; the necessary condition is that `tearDown` I was `self.proc.kill()` on the **launcher** (pitfall 93) and module **I'm leaving 3 `ffmpeg.exe` encoded VP9 by the way** (pitfall 112), which is the charge that opens the window. **A/B with load 8: 3/8 → 8/8 clean, medium 87,75 → 42,13 s, orphans 2 → 0**; and with the old kill but without the leak, **6/6**. **RNAÉS Arrangement, `filex/` without touching.** Suite: `514 passed · 3 skipped · 0 failed · 198 subtests · 191,91 s` (3.11.9 win32, Docker 29.4.3, machine NO quiet) | 🟢 **CLOSED** · `bench/cancelacion-inestable.md` |
 
-Y en la tabla de §1 de informes: `bench/cancelacion-inestable.md` — *N36: la
-inestabilidad de `test_cancelacion_procesos` es una fuga de huérfanos, no una
-cancelación frágil* (worker8, ronda 18).
+And on the board of §1 reports: `bench/cancelacion-inestable.md` — *N36: instability `test_cancelacion_procesos` is an orphan leak, not a fragile cancellation* (worker8, round 18).
 
-### 8.2 Trampa 122 propuesta para `CLAUDE.md` (al final, nunca en medio)
+### 8.2 Pitfall 122 proposed `CLAUDE.md` (in the end, never in the middle)
 
-> 122. **Un módulo de pruebas puede acoplarse consigo mismo POR CPU, y entonces la prueba que falla no es la que tiene el defecto — MEDIDO el 04/09** (`bench/cancelacion-inestable.md`). `test_cancelacion_procesos` era inestable y la fila que lo registraba **nombraba a la prueba equivocada**: la que fallaba (6 de 7 fallos en 23 pasadas) era `DuenoMuerto::test_sin_deteccion…`, no `test_cancelar_alcanza…`, que **no falló ni una vez** ni con la máquina saturada a propósito. El acoplamiento no era por memoria ni por disco: **tres de las ocho pruebas ni cancelan ni matan, y `tearDown` hacía `self.proc.kill()` sobre el LANZADOR** (trampa 93), así que el módulo **dejaba 3 `ffmpeg.exe` codificando VP9 a `-threads 4` por pasada** (trampa 112) — vivos dentro de la pasada siguiente. Sobre esa carga se abre la ventana de la causa próxima: **`taskkill /F /T` no es atómico**, el nieto muere antes que el hijo, y el dueño alcanza a cerrar su propio trabajo como `failed` con `motivo: el_motor_rechazo_la_conversion` y `ms_motor` de 0,3-1,1 s frente a los ~21 s de la conversión buena. **Entonces la condición que la prueba dice reproducir —«el dueño murió SIN cerrar su trabajo»— no se dio** (trampa 38), y el veredicto no medía lo que dice. **Las dos piezas se separan con número**: con el kill viejo pero **sin** la fuga, 6/6 limpias bajo la misma carga; con la fuga, 3/8. Tres corolarios: **(a)** el reproductor de un acoplamiento por CPU es el **módulo entero**, no la prueba aislada —aislada da 6/6 justo porque no hay quien fabrique la carga, que es por qué el «3 de 3 aislada» del diagnóstico previo era verdadero y engañoso—; **(b)** **una prueba que mata a un proceso para simular un dueño muerto tiene que matar al DUEÑO primero y solo**, y barrer sus motores **por identidad** después (trampa 47), porque un muerto no escribe y porque al morir el dueño sus hijos pierden el padre por el que un `/T` los alcanzaría; y **(c)** mi propia sonda dio **20 de 20 celdas verdes** —la pinta exacta de «el mecanismo no existe»— porque censaba los nietos con una consulta CIM de ~1 s **antes** del `taskkill`, es decir metía una demora que el sujeto real no tiene: **una sonda tiene que hacer lo que hace el sujeto, y en el mismo instante**.
+> 122. **A test module can be coupled with itself by CPU, and then the failing test is not the one that has the defect — 04/09** (`bench/cancelacion-inestable.md`). `test_cancelacion_procesos` was unstable and the line that recorded it **I named the wrong test**: the one that failed (6 of 7 judgements 23 (sing) was `DuenoMuerto::test_sin_deteccion…`, no `test_cancelar_alcanza…`, that **he didn't fail once** the coupling was not by memory or by disk: **three of eight tests don't cancel or kill, and `tearDown` I was `self.proc.kill()` on the LANZADOR** (pitfall 93), so the module **I'm leaving 3 `ffmpeg.exe` encoded VP9 to `-threads 4` by the way** (pitfall 112) — on that charge opens the window of the next cause: **`taskkill /F /T` it's not atomic**, the grandson dies before the son, and the owner manages to close his own job as `failed` with `motivo: el_motor_rechazo_la_conversion` and `ms_motor` of 0,3-1,1 compared with the ~21 s of good conversion. **Then the condition that the test says reproduces — "the owner died without closing his job"—did not be given** (pitfall 38), and the verdict didn't measure what it says. **The two pieces are separated with number**: with the old kill but **without** the escape, 6/6 cleansed under the same load; with the escape, 3/8. Three choirs: **(to)** the player of a CPU coupling is the **integer module**, not the isolated test — the dam 6/6 just because there is no one to make the burden, which is why «3 of 3 isolated from the previous diagnosis was true and misleading—; **(b)** **a test that kills a process to simulate a dead owner has to kill the DUEÑO first and only**, and sweep their engines **by identity** later (pitfall 47), because a dead man doesn't write and because the owner dies his children lose the father for whom a `/T` I would reach them; and **(c)** my own probe gave **20 of 20 green cells** —the exact look of “the mechanism does not exist”—because the grandchildren were thinking of a CIM consultation ~1 s **before** of the `taskkill`, I mean, he was in a delay that the real guy doesn't have: **a probe has to do what the subject does, and in the same instant**.

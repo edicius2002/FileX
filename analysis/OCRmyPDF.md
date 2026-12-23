@@ -1,35 +1,37 @@
 # OCRmyPDF — `ocrmypdf/OCRmyPDF`
-34.5k estrellas · **MPL-2.0** · Python · 41.1k líneas
 
-> ⚠️ **Veredicto revocado el 21/08/2026 tras ejecutarlo.** Lo que sigue es el análisis de código original; su
-> conclusión sobre el preprocesado **quedó refutada al medirlo**. Ver el aviso al final y `bench/ocrmypdf.md`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/OCRmyPDF.md)
 
-**Veredicto (original, de lectura de código): usar como referencia de calidad y como ruta de compatibilidad, no como motor principal de OCR.**
+34.5k stars · **MPL-2.0** · Python · 41.1k lines
 
-El estándar de facto para añadir capa de texto a PDF escaneados. Delega en **Tesseract**, es decir, **CPU pura**: 0 ficheros con CUDA en 41k líneas.
+> ⚠️ **Verdict revoked 21/08/2026 after running it.** What follows is the original code analysis; its conclusion on the preprocessed **was disproved when measured**. See the notice at the end and `bench/ocrmypdf.md`.
 
-Su verdadero valor no es el OCR sino todo lo que lo rodea: rotación automática, corrección de inclinación, eliminación de ruido, optimización del PDF resultante y preservación del original. Ese trabajo de fontanería es exactamente lo que exige el caso `corpus/pdf/patologico_escaneado.pdf`, inclinado 1,7 grados, con ruido gaussiano y sin capa de texto.
+**Veredicto (original, code reading): use as a quality reference and as a compatibility route, not as the main OCR engine.**
 
-**MPL-2.0** es copyleft *por fichero*: se puede combinar con código propietario siempre que se publiquen los ficheros MPL modificados. Mucho más permisivo que AGPL.
+The de facto standard to add text layer to scanned PDFs. Delegates in **Tesseract**, that is, **Pure CPU**: 0 files with CUDA in 41k lines.
 
-**Papel en FileX (original):** ruta por defecto para PDF escaneado a PDF buscable, por ser compatible y estar probada, con Surya en GPU como ruta de alta calidad y velocidad. Su preprocesado de imagen es la referencia a imitar.
+Its true value is not the OCR but all around it: automatic rotation, inclination correction, noise removal, optimisation of the resulting PDF and preservation of the original. That plumbing work is exactly what the case demands `corpus/pdf/patologico_escaneado.pdf`, bowed 1,7 grades, with gaussian noise and without text layer.
+
+**MPL-2.0** it's copyleft *by file*: can be combined with proprietary code whenever modified MPL files are published. Much more permissive than AGPL.
+
+**Paper on FileX (original)):** default route for PDF scanned to PDF searchable, as compatible and tested, with Surya on GPU as high quality and speed route. Its preprocessed image is the reference to imitate.
 
 ---
 
-## Revocación — MEDIDO (21/08/2026)
+## Revocation — MEASURED (21/08/2026)
 
-**«Su preprocesado de imagen es la referencia a imitar» es falso.** Se ejecutó en WSL2 (ocrmypdf 16.13, tesseract 5.5, unpaper 7.0; cierre de dependencias 502 MB) y **su preprocesado no hace nada**. Comprobado pixel a pixel con `magick compare`: `--deskew`, `--clean-final` y `--rotate-pages` producen una imagen de salida **bit a bit idéntica** a no usarlas, en las tres variantes degradadas.
+**«Your preprocessed image is the reference to imitate» is false.** It was implemented in WSL2 (ocrmypdf 16.13, tesseract 5.5, unpaper 7.0; closure of units 502 MB) and **your preprocessing does nothing**. Checked pixel to pixel with `magick compare`: `--deskew`, `--clean-final` and `--rotate-pages` produces an output image **bit identical** not to use them, in the three degraded variants.
 
-| Bandera | Qué hace realmente |
+| Flag | What does it really do |
 |---|---|
-| `--remove-background` | `NotImplementedError: temporarily not implemented` (rc=15), en las 4 variantes |
-| `--deskew` | Delega en `tesseract --psm 2`, que devuelve `Deskew angle: 0.0000` **incluso sobre una página sintética nítida girada 5° exactos**. Es inerte siempre |
-| `--clean-final` | Invoca unpaper con `--no-grayfilter --no-blackfilter --no-deskew`; activarlos a mano **destruye** el texto (d2: 30,4 % → 100 % CER) |
+| `--remove-background` | `NotImplementedError: temporarily not implemented` (rc=15), in the 4 variants |
+| `--deskew` | Delegates to `tesseract --psm 2`, which returns `Deskew angle: 0.0000` **even on a spinned synthetic page 5° exact**. It's always inert |
+| `--clean-final` | Invoca unpaper with `--no-grayfilter --no-blackfilter --no-deskew`; activate them by hand **destroys** text (d2: 30,4 % → 100 % CER) |
 
-Y **degrada**: atravesar su ciclo rasterizar→JPEG→PDF/A lleva a RapidOCR en dificultad 2 de **1,3 % a 44,3 % de CER**. Coste: `--rotate-pages` 4.645 ms y el paquete completo 5.914 ms **sin cambiar un solo píxel**, frente a 1.480 ms del caso base.
+AND **degraded**: through its cycle rasterize→JPEG→PDF/A takes to RapidOCR in difficulty 2 of **1,3 % to 44,3 % of CER**. Cost: `--rotate-pages` 4.645 ms and the full package 5.914 ms **without changing a single pixel**, compared with 1.480 ms of base case.
 
-**Papel vigente en FileX: ninguno.** No entra como motor (100 % de CER en dificultad 3, sidecar vacío) ni como preprocesador. Solo tendría sentido como empaquetador de PDF/A buscable, y ahí no toca ningún hueco competitivo.
+**Current Paper in FileX: None.** It doesn't go in like a motor (100 % CER in difficulty 3, empty sidecar) or preprocessor. It would only make sense as a PDF/A packager for use, and there it does not touch any competitive opening.
 
-**Lo que sí salió de intentarlo** es el hallazgo que reabre el hueco 5, y no tiene que ver con OCRmyPDF: el arnés de la fase 2 **rasterizaba a 200 ppp unos PDF cuya imagen incrustada es de 100 ppp**. A ppp nativos, PaddleOCR resuelve la dificultad 3 con **2,5 % de CER**. La conclusión de arquitectura no es «añadir una etapa de preprocesado» sino **leer los ppp de la imagen incrustada y no sobremuestrear** — una decisión, no una etapa, y más barata que lo que se hacía.
+**What did come out of trying** is the finding that reopen the gap 5, and it doesn't have to do with OCRmyPDF: the harness of the phase 2 **I was rasterization 200 dpi a PDF whose image is embedded 100 dpi**. A native dpi, PaddleOCR solves the difficulty 3 with **2,5 % of CER**. The conclusion of architecture is not "to add a preprocessed stage" but rather **read the ppps of the embedded image and not oversample** — a decision, not a stage, and cheaper than what was done.
 
-**Nota sobre Tesseract:** OCRmyPDF necesita el binario real y **no puede aprovechar** el Tesseract embebido en Ghostscript 10.07. Ver `PLAN-ORQUESTADOR.md` §2.
+**Note on Tesseract:** OCRmyPDF needs the real binary and **he can't take advantage of it** the Tesseract embedded in Ghostscript 10.07. See `PLAN-ORQUESTADOR.md` §2.

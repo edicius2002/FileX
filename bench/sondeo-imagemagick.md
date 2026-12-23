@@ -1,54 +1,44 @@
-# Sondeo de las 62 aristas `sin_sondear` de ImageMagick
+# Probing 62 ImageMagick conversions
 
-**Agente S1 · 22/08/2026 · build `imagemagick 7.1.2-21` (Q16-HDRI)**
-Dato entregado: `filex/sondeo/imagemagick.json` · Salidas: `bench/salidas-sondeo-im/`
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/sondeo-imagemagick.md)
+
+**Agent S1 · 22/08/2026 · build `imagemagick 7.1.2-21` (Q16-HDRI)** Date delivered: `filex/sondeo/imagemagick.json` · Outputs: `bench/salidas-sondeo-im/`
 
 ---
 
-## 0. Resumen
+## 0. Summary
 
-Se ejecutaron las **62 aristas** que `filex/motores.py` declaraba `sin_sondear`
-para ImageMagick, **dos semillas cada una**, con `FileX.convertir()` — es decir
-con el contrato de cinco puntos, el directorio desechable y el censo del punto 5
-dentro de la conversión, no después.
+The execution of the **62 edges** that `filex/motores.py` declared `sin_sondear` for ImageMagick, **two seeds each**, with `FileX.convertir()` — i.e. the five-point contract, the disposable directory and the point census 5 inside the conversion, not after.
 
 | | |
 |---|---|
-| Aristas sondeadas | **62** (124 celdas: 62 × 2 semillas) |
+| Soundtracks | **62** (124 cells: 62 × 2 seeds) |
 | **`real`** | **62** |
 | **`nominal`** | **0** |
-| Escrituras fuera de lo declarado (punto 5) | **0 de 124** |
-| Salidas con el formato equivocado | **0 de 117** |
-| ImageMagick tras aplicar el sondeo | **67 real, 0 `sin_sondear`** (eran 5 real / 62 sin sondear) |
-| Grafo completo | 119 real · 93 `sin_sondear` · 3 nominal |
-| Pruebas | **82 pasadas + 6 saltadas**, igual que antes |
+| Scriptures out of the declared (point 5) | **0 of 124** |
+| Outputs with the wrong format | **0 of 117** |
+| ImageMagick after applying the probe | **67 actual, 0 `sin_sondear`** (they were 5 actual / 62 without sounding) |
+| Full Graph | 119 actual · 93 `sin_sondear` · 3 nominal |
+| Tests | **82 past + 6 jumped**, like before |
 
-**Cero `nominal` es el resultado menos interesante posible, y hay que decirlo
-así: en el terreno raster→raster de un solo motor los catálogos NO mienten.**
-El 41,0 % de aristas fantasma de `bench/aristas-nominales.md` no aparece aquí, y
-tiene sentido: aquellas eran aristas *entre motores y familias distintas*; estas
-son ocho formatos de imagen dentro del mismo códec-hub. **La lección es del
-método, no del número: si el sondeo hubiera parado en `rc==0` habría dado 62 de
-62 igual, y se habría perdido todo lo de §1 a §4.** Lo que sigue es lo que
-aparece cuando se mira lo que el `rc=0` tapa.
+**Zero `nominal` is the least interesting result possible, and we have to say this: in the raster field→single-engine raster catalogs do not lie.** The 41,0 % of ghost edges of `bench/aristas-nominales.md` it doesn't show up here, and it makes sense, those were edges *between different motors and families*; these are eight image formats within the same codec-hub. **The lesson is from
+method, not number: if the probe had stopped `rc==0` I would have given 62 of 62 anyway, and he would have lost everything §1 to §4.** What follows is what appears when you look at what the `rc=0` lid.
 
 ---
 
-## 1. El hallazgo principal: `*→ico` devuelve `rc=0` y declara una anchura que no tiene
+## 1. The main finding: `*→ico` returns `rc=0` and declares a width that has no
 
-**MEDIDO.** El `ICONDIRENTRY` de un fichero ICO guarda ancho y alto en **un byte
-cada uno** (0 significa 256). ImageMagick 7.1.2-21 escribe ahí `ancho & 0xFF` sin
-comprobar nada, y **el error solo aparece por encima de 512 px**.
+**MEASURED.** The `ICONDIRENTRY` of an ICO file saves width and height in **one byte each** (0 means 256). ImageMagick 7.1.2-21 writes there `ancho & 0xFF` without checking anything, and **the error only appears above 512 px**.
 
-Tres regímenes, con el umbral acotado a un píxel:
+Three regimens, with the threshold attached to a pixel:
 
-| Lado | `rc` | Qué escribe | Qué ve un lector externo |
+| Side | `rc` | What do you write | What an external reader sees |
 |---|---|---|---|
-| 1–256 px | 0 | correcto | correcto |
-| **257–512 px** | **0** | ICO válido en firma, **`ICONDIRENTRY` con `lado & 0xFF`** | **la geometría equivocada** |
-| ≥513 px | 1 | fichero de **0 bytes** | — |
+| 1–256 px | 0 | correct | correct |
+| **257–512 px** | **0** | ICO valid for signature, **`ICONDIRENTRY` with `lado & 0xFF`** | **the wrong geometry** |
+| ≥513 px | 1 | file for **0 bytes** | — |
 
-Bytes 6–7 del fichero (ancho, alto del directorio del icono):
+Bytes 6–7 file (width, top of the icon directory):
 
 ```
 t255.ico  ... 0100 ff8f ...  -> 255 x 143      correcto
@@ -58,8 +48,7 @@ t320.ico  ... 0100 40b4 ...  ->  64 x 180      la imagen es 320x180
 s512.ico  ... 0100 0000 ...  -> 0(=256) x 256  la imagen es 512x512
 ```
 
-**Confirmado por un lector independiente** (Pillow 10.4.0, `.venv-ai`, solo
-lectura). Pillow lee el directorio, no el BMP incrustado, y avisa:
+**Confirmed by an independent reader** (Pillow 10.4.0, `.venv-ai`, pillow reads the directory, not the BMP embedded, and warns:
 
 ```
 t257.ico  PIL ve (257,145)  sizes=[(1, 145)]     UserWarning: Image was not the expected size
@@ -67,59 +56,44 @@ t320.ico  PIL ve (320,180)  sizes=[(64, 180)]    UserWarning: Image was not the 
 s512.ico  PIL ve (512,512)  sizes=[(256, 256)]   UserWarning: Image was not the expected size
 ```
 
-**`magick identify` lo relee bien** —dice 320×180— porque lee la cabecera del BMP
-incrustado, que sí guarda la anchura en 32 bits. **El motor que lo escribe mal es
-el único que lo lee bien.** Es exactamente el patrón `magick x.png y.group4`:
-`rc=0`, firma correcta, contenido que no es el que se declara. Y aquí es peor,
-porque no hay ni un aviso en `stderr`.
+**`magick identify` he's fine** —says 320×180— because it reads the head of the embedded BMP, which does keep the width in 32 bits. **The engine that writes it wrong is the only one who reads it right.** It's exactly the pattern `magick x.png y.group4`:
+`rc=0`, right signature, content that is not the one that declares itself, and here is worse, because there is no notice in `stderr`.
 
-**El contrato de FileX no lo atrapa**, y por un motivo concreto que se mide en §4:
-la sonda del verificador reconoce la **firma** `ico` pero no sabe leer su
-**cabecera**, así que los puntos 3 y 4 quedan sin cubrir y el veredicto se queda
-en `ok_parcial`. Ni el punto 4 (pedido frente a obtenido) ni la regla G6 pueden
-decir nada.
+**FileX's contract doesn't catch him**, and for a specific reason that is measured in §4:
+the probe of the verifier recognizes the **firm** `ico` but he can't read his
+**head**, so the points 3 and 4 they're out of cover and the verdict stays in `ok_parcial`. Not even the point 4 (order against obtained) nor the rule G6 can say nothing.
 
-El umbral es por dimensión, no por área: `1920×100` y `100×1920` fallan los dos.
-El límite superior está acotado entre **512 (escribe) y 513 (`rc=1`)**, medido
-punto a punto en 513, 520, 528, 544, 560, 568 y 576.
+The threshold is by dimension, not by area: `1920×100` and `100×1920` both of you fail.
+The upper limit is bound between **512 (write) and 513 (`rc=1`)**, measured point to point 513, 520, 528, 544, 560, 568 and 576.
 
-**Y el `rc=1` deja basura:** el censo del directorio desechable devuelve
-`{'salida.ico': 0}`. Sin R18, un fichero de 0 bytes con el nombre pedido se
-quedaría en el destino. **R18 lo contiene; sin R18 esto es un fallo silencioso
-de siete aristas.**
+**And the `rc=1` leave it alone:** the disposable directory census returns
+`{'salida.ico': 0}`. Without R18, a file 0 bytes with the name requested would stay in the destination. **R18 contains it; without it; R18 this is a silent seven-star fault.**
 
-### Consecuencia práctica
+### Practical implications
 
-Las siete aristas `*→ico` (`png`, `jpg`, `webp`, `avif`, `gif`, `bmp`, `tif`)
-fallan con `rc=1` sobre la semilla A (1920×1080) y funcionan sobre la B (200×200).
-Se declaran **`real` con la precondición escrita en el `motivo`**, porque la
-capacidad existe: lo que hay es un límite de FORMATO, no un motor que no sabe.
-Lo que FileX debería hacer con eso está en §6.
+The seven edges `*→ico` (`png`, `jpg`, `webp`, `avif`, `gif`, `bmp`, `tif`) flaws with `rc=1` on seed A (1920×1080) and work on the B (200×200).
+They declare **`real` with the precondition written in the `motivo`**, because the capacity exists: what there is a limit of FORMATO, not a motor that does not know.
+What FileX should do with that is in §6.
 
 ---
 
-## 2. `bmp→pdf` entrega una página **2,54× más pequeña**, con `veredicto: ok`
+## 2. `bmp→pdf` delivery of a page **2,54× smaller**, with `veredicto: ok`
 
-**MEDIDO.** Los mismos 1920×1080 píxeles, la misma orden, el mismo `-density 150`:
+**MEASURED.** The same 1920×1080 pixels, the same order, the same `-density 150`:
 
-| Origen | `/MediaBox` del PDF | ppp implícitos |
+| Source | `/MediaBox` of the PDF | implied dpi |
 |---|---|---|
 | `avif`, `gif`, `jpg`, `tif`, `webp` | `0 0 921.6 518.4` | 150 |
 | **`bmp`** | **`0 0 362.835 204.094`** | **381** |
 | `ico` (256×144) | `0 0 122.88 69.12` | 150 |
 
-`921,6 / 362,835 = **2,540**`. Y con la semilla B (200×200): 96×96 pt en todos,
-**37,7953** en `bmp` — `96 / 37,7953 = **2,540**` otra vez. Es el factor
-centímetro→pulgada, exacto en las dos semillas.
+`921,6 / 362,835 = **2,540**`. And with seed B (200×200): 96×96 st in all,
+**37,7953** in `bmp` — `96 / 37,7953 = **2,540**` it's the centimeter factor→inch, exact in the two seeds.
 
-**La causa: `-density N` no fija ppp, fija un NÚMERO en las unidades que declara
-la imagen.** El BMP que escribe ImageMagick declara `Units: PixelsPerCentimeter`,
-así que `-density 150` son 150 px/cm = 381 ppp, y la página sale de 12,8×7,2 cm
-en vez de 32,5×18,3 cm.
+**The cause: `-density N` not fix dpi, fix a NUMBER on the units that declare the image.** The BMP that ImageMagick writes declares `Units: PixelsPerCentimeter`, so `-density 150` are 150 px/cm = 381 dpi, and the page comes out 12,8×7,2 instead of 32,5×18,3 cm.
 
-**Autocorrección:** mi primera hipótesis fue el ORDEN de los argumentos —
-`motores.py` pone `-density` **después** del fichero de entrada, y en ImageMagick
-eso normalmente cambia el significado. **Refutada, con el A/B de cuatro celdas:**
+**Auto-Correct:** my first hypothesis was the COMMAND of the arguments —
+`motores.py` put it on `-density` **after** of the input file, and in ImageMagick that normally changes the meaning. **Refuted, with the A/B of four cells:**
 
 ```
 magick A.bmp -density 150 out.pdf                       -> 362.835 x 204.094
@@ -128,154 +102,133 @@ magick A.bmp -units PixelsPerInch -density 150 out.pdf  -> 921.6 x 518.4
 magick A.bmp -density 150 -units PixelsPerInch out.pdf  -> 921.6 x 518.4
 ```
 
-La corrección es **`-units PixelsPerInch`**, en cualquiera de las dos posiciones.
+Correction is **`-units PixelsPerInch`**, in either of the positions.
 
-Y hay un agravante de declaración: la arista `imagen→pdf` se registra en
-`filex/motores.py` con `parametrizacion="densidad_ajustada_a_pagina"` y el
-docstring del módulo dice *«la densidad de `imagen→pdf` se AJUSTA a la página, no
-se fija — con `-density 150` sale un A3 y medio»*. **El código pone
-`-density 150` fijo** (`motores.py:189`). La parametrización declarada no es la
-que se ejecuta, y **la parametrización es una de las cinco dimensiones de la
-arista**: una arista cuyo nombre de parametrización miente es una arista que
-miente.
+And there's an aggravating statement: the edge `imagen→pdf` recorded in
+`filex/motores.py` with `parametrizacion="densidad_ajustada_a_pagina"` and the module docstring says *«density `imagen→pdf` be shredded to the page, not fixed — with `-density 150` produces a A3 and a half»*. **The code puts
+`-density 150` fixed** (`motores.py:189`). The declared parameterization is not the one that runs, and **parameterization is one of the five dimensions of the edge**: an edge whose name of parameterization lies is an edge who lies.
 
-**Los píxeles están bien.** Rasterizando cada PDF a 400 ppp y remuestreando a la
-geometría del origen, RMSE **0,0020–0,0035** en las siete. Lo que está mal es la
-caja de la página — y **el contrato lo declara `ok` (6/6)** porque el punto 3 no
-mira el `/MediaBox`.
+**Pixels are fine.** Rasterization every PDF to 400 dpi and re-sampling the geometry of origin, MRI **0,0020–0,0035** what's wrong is the box on the page — and **the contract declares `ok` (6/6)** 'Cause the point 3 don't look at him `/MediaBox`.
 
 ---
 
-## 3. El barrido
+## 3. The sweep
 
-### 3.1 Método
+### 3.1 Method
 
-- **`FileX.convertir()`, nunca `magick` a pelo.** Contrato, desechable y censo
-  entran solos, que es el diseño.
-- **Grafo de UNA arista por medición.** Sin esto el planificador no ejecuta la
-  arista que se quiere sondear: `tif→pdf` sin sondear cuesta 3,2 y
-  `tif→png→pdf` (dos aristas reales) cuesta 2,2, así que gana el camino de dos
-  saltos y la arista sondeada nunca corre. Es una trampa del propio diseño del
-  coste y hay que decirla.
-- **Dos semillas, por la regla del tercer sesgo** (`CLAUDE.md` §3): A =
-  `tipico.png` 1920×1080 con **alfa trivial** (`min(α)=1`, trampa 1); B =
-  `alpha.png` 200×200 con **alfa real** (`min(α)=0`). Sirvió, y con número:
-  **8 de 62 aristas cambian de `fallo` a no-`fallo` según la semilla, y 14 de 62
-  cambian de veredicto.** Con una sola semilla, siete aristas serían `nominal`
-  (§1) o una sería `nominal` (§4.2) según cuál se hubiera elegido.
-- `ms` = **mediana de 3** en la semilla A. n=1 en la B, que es testigo de semilla,
-  no de tiempo.
-- Calentamiento de 3 arranques de `magick` antes de cronometrar (trampa 7).
-- Timeout explícito de **120 s** en cada invocación. Ningún agotamiento.
+- **`FileX.convertir()`, never `magick` hair.** Contract, disposable and census enter alone, which is design.
+- **Edge graph by measurement.** Without this the planner does not execute the wizard who wants to smile: `tif→pdf` without sounding it costs 3,2 and
+  `tif→png→pdf` (2 real edges) costs 2,2, so he wins the two-leap road and the probe motif never runs. It's a pitfall of the own cost design and you have to tell it.
+- **Two seeds, for the third bias rule** (`CLAUDE.md` §3): A =
+  `tipico.png` 1920×1080 with **alpha trivial** (`min(α)=1`, pitfall 1); B =
+  `alpha.png` 200×200 with **alpha Real** (`min(α)=0`). Served, and numbered:
+  **8 of 62 edges change from `fallo` to no-`fallo` according to the seed, and 14 of 62 change of verdict.** With one seed, seven edges would be `nominal` (§1) or one would be `nominal` (§4.2) according to which one would have chosen.
+- `ms` = **median of 3** in the seed A. n=1 in the B, which is a seed witness, not time.
+- Heat heating 3 boots `magick` before chronomerar (pitfall 7).
+- Explicit timeout **120 s** in every invocation. No exhaustion.
 
-### 3.2 Testigos de ruido — tanda `SUCIA`
+### 3.2 Noise witnesses — batch `SUCIA`
 
-| Testigo | Antes | Después | Lectura |
+| Witness | Before | After | Read |
 |---|---|---|---|
-| Deriva (bucle monohilo) | 26,6 ms | 26,5 ms | ratio **0,997**, sin deriva |
-| Nivel (lanzar `magick -version`, tope 20 s) | 20,9 ms | 17,2 ms | sin tope alcanzado |
+| Deriva (bow monohilo) | 26,6 ms | 26,5 ms | ratio **0,997**, without drift |
+| Level (launch) `magick -version`, limit 20 s) | 20,9 ms | 17,2 ms | without any hit |
 
-Los dos testigos limpios, y aun así **la tanda va etiquetada `SUCIA`**: sesión
-remota activa y **dos agentes más trabajando** (S2 en ffmpeg, S3 en contenedor).
-**Los `ms` de este informe sirven para desempatar dentro de la tanda, no para
-comparar con otro informe.**
+The two witnesses clean, and yet **the batch is labeled `SUCIA`**: active remote session and **two more officers working** (S2 in FFmpeg, S3 in container).
+**The `ms` of this report serve to unpack within the batch, not to compare with another report.**
 
-Y las siete `*→ico` no tienen tiempo comparable con las demás: su semilla es
-**D, de 256×144**, porque a 1920×1080 la arista no existe. Está marcado
-`"semilla": "D-256px"` en el JSON.
+And seven `*→ico` do not have time comparable to others: their seed is
+**D, of 256×144**, because 1920×1080 the edge doesn't exist
+`"semilla": "D-256px"` in the JSON.
 
-### 3.3 Coste por destino (mediana de las 7 orígenes, semilla A, 1920×1080)
+### 3.3 Cost per destination (median of the 7 origins, seed A, 1920×1080)
 
-| Destino | ms | | Destino | ms |
+| Target | ms | | Target | ms |
 |---|---:|---|---|---:|
 | `bmp` | 87,6 | | `webp` | 271,3 |
 | `tif` | 123,7 | | `png` | 336,4 |
 | `pdf` | 220,3 | | `avif` | 640,0 |
 | `jpg` | 229,3 | | **`gif`** | **815,3** |
 
-Mediana global 233,4 ms. Extremos: `ico→tif` **30,4 ms**, `avif→gif`
-**1 922,7 ms** — un factor **63×** entre la arista más barata y la más cara del
-mismo motor. Es justo lo que el campo `ms` del sondeo existe para desempatar.
+Global median 233,4 ms. Extré: `ico→tif` **30,4 ms**, `avif→gif`
+**1 922,7 ms** — a factor **63×** between the cheapest edge and the most expensive of the same engine. It is just what the field `ms` of the probe exists to unpack.
 
-### 3.4 Tabla completa
+### 3.4 Table complete
 
-`RMSE A` es contra el origen **sin corregir por pérdida de formato**: sirve para
-detectar destrucción, no para juzgar calidad (ver §5).
+`RMSE A` against the origin **without correcting for loss of format**: it serves to detect destruction, not to judge quality (see §5).
 
-| arista | estado | ms (A) | veredicto A | veredicto B | RMSE A | salvedad |
+| edge | status | ms (A) | verdict A | verdict B | RMSE A | saving |
 |---|---|---|---|---|---|---|
-| `avif→bmp` | real | 179.7 | ok_parcial | ok_parcial | 0.0010 |  |
-| `avif→gif` | real | 1922.7 | ok_parcial | ok_parcial | 0.0051 |  |
-| `avif→ico` | real | 38.3 | **fallo** | ok_parcial | — | ≤256 px |
-| `avif→jpg` | real | 270.2 | ok_parcial | ok_parcial | 0.0029 |  |
-| `avif→pdf` | real | 340.5 | ok_parcial | ok_parcial | 0.2592 |  |
-| `avif→png` | real | 485.8 | ok_parcial | ok_parcial | 0.0000 |  |
-| `avif→tif` | real | 270.9 | ok_parcial | ok_parcial | 0.0001 |  |
-| `avif→webp` | real | 310.0 | ok_parcial | ok_parcial | 0.0037 |  |
-| `bmp→avif` | real | 700.8 | ok | ok | 0.0046 |  |
-| `bmp→gif` | real | 815.3 | ok | ok | 0.0085 |  |
-| `bmp→ico` | real | 26.1 | **fallo** | ok_parcial | — | ≤256 px |
-| `bmp→jpg` | real | 229.3 | ok | ok | 0.0033 |  |
-| `bmp→pdf` | real | 355.2 | ok | ok | 0.4060 | **página 2,54× menor (§2)** |
-| `bmp→png` | real | 389.4 | ok | ok | 0.0000 |  |
-| `bmp→tif` | real | 123.7 | ok | ok | 0.0000 |  |
-| `bmp→webp` | real | 278.8 | ok | ok | 0.0033 |  |
-| `gif→avif` | real | 1075.3 | ok_parcial | ok_parcial | 0.0099 |  |
-| `gif→bmp` | real | 77.9 | ok_parcial | ok_parcial | 0.0000 |  |
-| `gif→ico` | real | 27.3 | **fallo** | ok_parcial | — | ≤256 px |
-| `gif→jpg` | real | 233.4 | ok_parcial | ok_parcial | 0.0095 |  |
-| `gif→pdf` | real | 275.5 | ok_parcial | ok_parcial | 0.2945 |  |
-| `gif→png` | real | 538.6 | ok_parcial | **fallo** | 0.0000 | **falso positivo de I4 (§4.2)** |
-| `gif→tif` | real | 175.0 | ok_parcial | ok_parcial | 0.0000 |  |
-| `gif→webp` | real | 271.3 | ok_parcial | ok_parcial | 0.0091 |  |
-| `ico→avif` | real | 77.6 | ok | ok | 0.0065 |  |
-| `ico→bmp` | real | 32.1 | ok_parcial | ok_parcial | 0.0000 |  |
-| `ico→gif` | real | 81.4 | ok | ok | 0.0081 |  |
-| `ico→jpg` | real | 39.9 | ok | ok | 0.0049 |  |
-| `ico→pdf` | real | 38.3 | ok | ok | 0.2575 |  |
-| `ico→png` | real | 33.6 | ok | ok | 0.0000 |  |
-| `ico→tif` | real | 30.4 | ok | ok | 0.0000 |  |
-| `ico→webp` | real | 31.4 | ok | ok | 0.0054 |  |
-| `jpg→avif` | real | 516.2 | ok | ok | 0.0053 |  |
-| `jpg→bmp` | real | 86.1 | ok_parcial | ok_parcial | 0.0000 |  |
-| `jpg→gif` | real | 741.9 | ok | ok | 0.0065 |  |
-| `jpg→ico` | real | 28.8 | **fallo** | ok_parcial | — | ≤256 px |
-| `jpg→pdf` | real | 215.0 | ok | ok | 0.3005 |  |
-| `jpg→png` | real | 336.4 | ok | ok | 0.0000 |  |
-| `jpg→tif` | real | 83.4 | ok | ok | 0.0000 |  |
-| `jpg→webp` | real | 208.1 | ok | ok | 0.0041 |  |
-| `png→bmp` | real | 194.8 | ok_parcial | ok_parcial | 0.0010 |  |
-| `png→gif` | real | 888.4 | ok_parcial | ok_parcial | 0.0089 |  |
-| `png→ico` | real | 30.7 | **fallo** | ok_parcial | — | ≤256 px |
-| `png→tif` | real | 193.5 | ok_parcial | ok_parcial | 0.0000 |  |
-| `svg→jpg` | real | 82.9 | ok | ok | 0.0219 | rasteriza |
-| `svg→png` | real | 92.2 | ok | ok | 0.0000 | rasteriza |
-| `svg→webp` | real | 87.7 | ok | ok | 0.0209 | rasteriza |
-| `tif→avif` | real | 939.2 | ok_parcial | ok_parcial | 0.0040 |  |
-| `tif→bmp` | real | 292.2 | ok_parcial | ok_parcial | 0.0010 |  |
-| `tif→gif` | real | 877.8 | ok_parcial | ok_parcial | 0.0089 |  |
-| `tif→ico` | real | 30.9 | **fallo** | ok_parcial | — | ≤256 px |
-| `tif→jpg` | real | 236.6 | ok_parcial | ok_parcial | 0.0032 |  |
-| `tif→pdf` | real | 209.6 | ok_parcial | ok_parcial | 0.2609 |  |
-| `tif→webp` | real | 306.8 | ok_parcial | ok_parcial | 0.0032 |  |
-| `webp→avif` | real | 579.1 | ok | ok_parcial | 0.0056 |  |
-| `webp→bmp` | real | 87.6 | ok_parcial | ok_parcial | 0.0000 |  |
-| `webp→gif` | real | 771.3 | ok | ok_parcial | 0.0062 |  |
-| `webp→ico` | real | 31.3 | **fallo** | ok_parcial | — | ≤256 px |
-| `webp→jpg` | real | 177.8 | ok | ok_parcial | 0.0038 |  |
-| `webp→pdf` | real | 220.3 | ok | ok_parcial | 0.3011 |  |
-| `webp→png` | real | 331.4 | ok | ok_parcial | 0.0000 |  |
-| `webp→tif` | real | 100.7 | ok | ok_parcial | 0.0000 |  |
+| `avif→bmp` | actual | 179.7 | ok_parcial | ok_parcial | 0.0010 |  |
+| `avif→gif` | actual | 1922.7 | ok_parcial | ok_parcial | 0.0051 |  |
+| `avif→ico` | actual | 38.3 | **failure** | ok_parcial | — | ≤256 px |
+| `avif→jpg` | actual | 270.2 | ok_parcial | ok_parcial | 0.0029 |  |
+| `avif→pdf` | actual | 340.5 | ok_parcial | ok_parcial | 0.2592 |  |
+| `avif→png` | actual | 485.8 | ok_parcial | ok_parcial | 0.0000 |  |
+| `avif→tif` | actual | 270.9 | ok_parcial | ok_parcial | 0.0001 |  |
+| `avif→webp` | actual | 310.0 | ok_parcial | ok_parcial | 0.0037 |  |
+| `bmp→avif` | actual | 700.8 | ok | ok | 0.0046 |  |
+| `bmp→gif` | actual | 815.3 | ok | ok | 0.0085 |  |
+| `bmp→ico` | actual | 26.1 | **failure** | ok_parcial | — | ≤256 px |
+| `bmp→jpg` | actual | 229.3 | ok | ok | 0.0033 |  |
+| `bmp→pdf` | actual | 355.2 | ok | ok | 0.4060 | **page 2,54× minor (§2)** |
+| `bmp→png` | actual | 389.4 | ok | ok | 0.0000 |  |
+| `bmp→tif` | actual | 123.7 | ok | ok | 0.0000 |  |
+| `bmp→webp` | actual | 278.8 | ok | ok | 0.0033 |  |
+| `gif→avif` | actual | 1075.3 | ok_parcial | ok_parcial | 0.0099 |  |
+| `gif→bmp` | actual | 77.9 | ok_parcial | ok_parcial | 0.0000 |  |
+| `gif→ico` | actual | 27.3 | **failure** | ok_parcial | — | ≤256 px |
+| `gif→jpg` | actual | 233.4 | ok_parcial | ok_parcial | 0.0095 |  |
+| `gif→pdf` | actual | 275.5 | ok_parcial | ok_parcial | 0.2945 |  |
+| `gif→png` | actual | 538.6 | ok_parcial | **failure** | 0.0000 | **false positive I4 (§4.2)** |
+| `gif→tif` | actual | 175.0 | ok_parcial | ok_parcial | 0.0000 |  |
+| `gif→webp` | actual | 271.3 | ok_parcial | ok_parcial | 0.0091 |  |
+| `ico→avif` | actual | 77.6 | ok | ok | 0.0065 |  |
+| `ico→bmp` | actual | 32.1 | ok_parcial | ok_parcial | 0.0000 |  |
+| `ico→gif` | actual | 81.4 | ok | ok | 0.0081 |  |
+| `ico→jpg` | actual | 39.9 | ok | ok | 0.0049 |  |
+| `ico→pdf` | actual | 38.3 | ok | ok | 0.2575 |  |
+| `ico→png` | actual | 33.6 | ok | ok | 0.0000 |  |
+| `ico→tif` | actual | 30.4 | ok | ok | 0.0000 |  |
+| `ico→webp` | actual | 31.4 | ok | ok | 0.0054 |  |
+| `jpg→avif` | actual | 516.2 | ok | ok | 0.0053 |  |
+| `jpg→bmp` | actual | 86.1 | ok_parcial | ok_parcial | 0.0000 |  |
+| `jpg→gif` | actual | 741.9 | ok | ok | 0.0065 |  |
+| `jpg→ico` | actual | 28.8 | **failure** | ok_parcial | — | ≤256 px |
+| `jpg→pdf` | actual | 215.0 | ok | ok | 0.3005 |  |
+| `jpg→png` | actual | 336.4 | ok | ok | 0.0000 |  |
+| `jpg→tif` | actual | 83.4 | ok | ok | 0.0000 |  |
+| `jpg→webp` | actual | 208.1 | ok | ok | 0.0041 |  |
+| `png→bmp` | actual | 194.8 | ok_parcial | ok_parcial | 0.0010 |  |
+| `png→gif` | actual | 888.4 | ok_parcial | ok_parcial | 0.0089 |  |
+| `png→ico` | actual | 30.7 | **failure** | ok_parcial | — | ≤256 px |
+| `png→tif` | actual | 193.5 | ok_parcial | ok_parcial | 0.0000 |  |
+| `svg→jpg` | actual | 82.9 | ok | ok | 0.0219 | rasteriza |
+| `svg→png` | actual | 92.2 | ok | ok | 0.0000 | rasteriza |
+| `svg→webp` | actual | 87.7 | ok | ok | 0.0209 | rasteriza |
+| `tif→avif` | actual | 939.2 | ok_parcial | ok_parcial | 0.0040 |  |
+| `tif→bmp` | actual | 292.2 | ok_parcial | ok_parcial | 0.0010 |  |
+| `tif→gif` | actual | 877.8 | ok_parcial | ok_parcial | 0.0089 |  |
+| `tif→ico` | actual | 30.9 | **failure** | ok_parcial | — | ≤256 px |
+| `tif→jpg` | actual | 236.6 | ok_parcial | ok_parcial | 0.0032 |  |
+| `tif→pdf` | actual | 209.6 | ok_parcial | ok_parcial | 0.2609 |  |
+| `tif→webp` | actual | 306.8 | ok_parcial | ok_parcial | 0.0032 |  |
+| `webp→avif` | actual | 579.1 | ok | ok_parcial | 0.0056 |  |
+| `webp→bmp` | actual | 87.6 | ok_parcial | ok_parcial | 0.0000 |  |
+| `webp→gif` | actual | 771.3 | ok | ok_parcial | 0.0062 |  |
+| `webp→ico` | actual | 31.3 | **failure** | ok_parcial | — | ≤256 px |
+| `webp→jpg` | actual | 177.8 | ok | ok_parcial | 0.0038 |  |
+| `webp→pdf` | actual | 220.3 | ok | ok_parcial | 0.3011 |  |
+| `webp→png` | actual | 331.4 | ok | ok_parcial | 0.0000 |  |
+| `webp→tif` | actual | 100.7 | ok | ok_parcial | 0.0000 |  |
 
 ---
 
-## 4. Lo que el contrato NO pudo juzgar
+## 4. What the contract could not judge
 
-**29 de 62 aristas salen `ok` y 33 salen `ok_parcial`.** `ok_parcial` no es un
-defecto de la conversión: es el contrato diciendo *«no he podido comprobarlo»*, y
-saber exactamente qué no pudo comprobar vale más que el veredicto.
+**29 of 62 edges come out `ok` and 33 appear `ok_parcial`.** `ok_parcial` is not a defect of conversion: it is the contract saying *«I couldn't check it out»*, and know exactly what he couldn't check is worth more than the verdict.
 
-### 4.1 La sonda no sabe leer las cabeceras de BMP ni de ICO — 21 de 116 celdas
+### 4.1 The probe can't read the headers of BMP or ICO — 21 of 116 cells
 
 ```
 sondear(png2bmp_A.bmp)  -> firma='bmp', categoria='desconocida', ancho=None, alto=None, profundidad=None
@@ -283,89 +236,62 @@ sondear(avif2ico_B.ico) -> firma='ico', categoria='desconocida', ancho=None, alt
 punto1_estado(...)      -> 'evaluado'   (la FIRMA sí está en el vocabulario)
 ```
 
-El punto 1 pasa —la firma está—, pero los puntos **3 (propiedades declaradas)** y
-**4 (pedido frente a obtenido)** se declaran **no cubiertos** en las 14 celdas
-`*→bmp` y las 7 celdas `*→ico`. Consecuencia: **todo destino `bmp` o `ico` tiene
-techo `ok_parcial`, y el hallazgo de §1 pasa por delante del contrato sin que
-nadie pueda verlo.**
+Point 1 pass — the signature is — but the points **3 (properties declared)** and
+**4 (order compared with the obtained)** declared **not covered** in the 14 cells
+`*→bmp` and the 7 cells `*→ico`. Consequence: **all destinations `bmp` or `ico` has a roof `ok_parcial`, and the finding of §1 passes compared with the contract without anyone seeing it.**
 
-Es la misma familia que el punto de `CLAUDE.md` §5 sobre los cuatro estados de
-cobertura, pero **un escalón distinto**: aquí la firma sí está en el vocabulario
-y lo que falta es el **lector de cabecera**. Un formato puede estar `evaluado` en
-el punto 1 y ser opaco en el 3 y el 4.
+It's the same family as the point of `CLAUDE.md` §5 about the four coverage states, but **a different step**: here the signature is in the vocabulary and what is missing is the **header reader**. A format may be `evaluado` at the point 1 and be opaque in 3 and the 4.
 
-### 4.2 `gif→png` con 2 colores: el contrato dice `fallo` y la conversión es EXACTA
+### 4.2 `gif→png` with 2 colors: the contract says `fallo` and conversion is EXACT
 
-Con la semilla B (`alpha.png` → GIF de **2 colores**), `magick B.gif salida.png`
-devuelve `rc=0` y el contrato lo tumba:
+With seed B (`alpha.png` → GIF **2 colors**), `magick B.gif salida.png` returns `rc=0` and the contract tore him:
 
 ```
 I4 · fallo · DEGRADACION DE PROFUNDIDAD no pedida ni inevitable
 ```
 
-La entrada declara `Depth: 8-bit`; la salida, `Depth: 2/8-bit`. Pero en un PNG
-**paletizado** ese 2 son los bits del **índice de paleta**, no los del canal: los
-componentes de la paleta siguen siendo de 8 bits.
+The entrance declares `Depth: 8-bit`; the output, `Depth: 2/8-bit`. But in a PNG
+**palletized** that's it 2 it's the bits of the **pallet index**, not those of the channel: the components of the palette remain 8 bits.
 
 ```
 magick compare -metric RMSE B.gif salida.png null:   ->   0 (0)
 ```
 
-**RMSE 0,000000 — píxel a píxel idéntico.** La regla I4 confunde profundidad de
-índice con profundidad de canal, y **borra una conversión perfecta**: como el
-veredicto es `fallo`, `nucleo._un_salto` devuelve antes de `t.recoger()` y la
-salida se va con el directorio desechable. **La arista se marca `real` con el
-motivo escrito en el JSON**; marcarla `nominal` habría sacado del grafo una
-arista exacta por un falso positivo, que es peor que la enfermedad.
+**RMSE 0,000000 — pixel to pixel identical.** The rule I4 deepth of index with depth of channel, and **erases a perfect conversion**: as the verdict is `fallo`, `nucleo._un_salto` return before `t.recoger()` and the output goes with the disposable directory. **The Arista is branded `real` for the reason written in the JSON**; mark it `nominal` I would have taken out of the graph
+edge exact by a false positive, which is worse than the disease.
 
-### 4.3 El punto `4_alfa` no se cubre nunca que la entrada declare alfa — 57 de 116 celdas
+### 4.3 Point `4_alfa` never covered the entry declares alpha — 57 of 116 cells
 
-`filex/contrato.py:verificar()` llama a `verificador.verificar(...)` **sin
-`alfa=True`**, así que `min(α)` no se calcula y el punto queda sin cubrir en
-cuanto la entrada declara canal alfa. Y **la trampa 1 sale confirmada con
-número**: de las semillas A, `A.png`, `A.gif` y `A.tif` declaran alfa y las tres
-dan **`min(α) = 1,0` — trivial**. El contrato no puede distinguirlo, así que no
-puede exigir conservación ni perdonarla.
+`filex/contrato.py:verificar()` call `verificador.verificar(...)` **without
+`alfa=True`**, so `min(α)` it is not calculated and the point remains uncovered as soon as the entry declares alpha channel **pitfall 1 confirmed number**: of seeds A, `A.png`, `A.gif` and `A.tif` declare alpha and the three give **`min(α) = 1,0` — trivial**. The contract cannot distinguish it, so it cannot require conservation or forgiveness.
 
-Lo que costaría cerrarlo, **MEDIDO** (mediana de 5):
+What it would cost to close it, **MEASURED** (median of 5):
 
-| Fichero | `verificador.alfa_minimo` (en proceso) | `magick -format "%[fx:minima.a]"` |
+| File | `verificador.alfa_minimo` (in process) | `magick -format "%[fx:minima.a]"` |
 |---|---:|---:|
 | `A.png` 1920×1080 (2,07 Mpx) | **115,95 ms** | 667,77 ms |
 | `A.tif` 1920×1080 | **104,59 ms** | 679,00 ms |
 | `B.png` 200×200 (0,04 Mpx) | **0,43 ms** | 78,69 ms |
 
-**Y esto MATIZA la regla de `CLAUDE.md` §5** *(«a partir de ~0,1 Mpx, la sonda
-externa»)*: para `min(α)` **el lector en proceso gana 5,8× a 2,07 Mpx**. No
-contradice a `bench/contrato-quinto-punto.md` §4.3, que medía **tinta** (recorrer
-y promediar todo el raster) y no `min(α)` (una reducción que trabaja sobre un
-solo canal). **El cruce de los 0,1 Mpx es POR MEDIDA, no una constante del
-régimen.** Salvedad honesta: `A.png` son 42 855 B para 2,07 Mpx —es una imagen
-sintética que se descomprime muy barata— y el lanzamiento de proceso de `magick`
-pesa ~30–40 ms del total.
+**And this MATIZA the rule of `CLAUDE.md` §5** *(«starting at ~0,1 Mpx, the outer probe»)*: for `min(α)` **the reader in process wins 5,8× to 2,07 Mpx**. It doesn't contradict `bench/contrato-quinto-punto.md` §4.3, I was **ink** (to travel and average all raster) and not `min(α)` (a reduction that works on a single channel). **The crossing of the 0,1 Mpx is FOR MEASURED, not a constant of
+regime.** Honestly saving: `A.png` are 42 855 B for 2,07 Mpx — is a synthetic image that breaks down very cheap — and the launch of process `magick` weighing ~30–40 ms of the total.
 
-En números de conversión: cerrar `4_alfa` costaría **+54 %** sobre `png→tif` en
-la semilla A (115,95 sobre 193,5 ms) y **+1,3 %** en la B (0,43 sobre 33,9 ms).
-**No es gratis y no es caro siempre: es una decisión por tamaño.**
+In conversion numbers: close `4_alfa` I'd like to cost **+54 %** on `png→tif` in seed A (115,95 on 193,5 (ms) and **+1,3 %** in the B (0,43 on 33,9 ms).
+**It's not free and not expensive always: it's a decision by size.**
 
-### 4.4 El punto 5 sale limpio, y es un resultado
+### 4.4 Point 5 it's clean, and it's a result
 
-**0 sobrantes en 124 celdas.** La regla N9 informa en las 117 celdas que llegaron
-al contrato que *«el fichero declarado lleva el 100,0 % de los bytes escritos»*.
-Ninguno de estos ocho destinos genera ficheros auxiliares — a diferencia de
-`magick … out.html`, que deja un `_map.shtml`. **Un punto 5 que sale limpio 124
-veces seguidas no demuestra que sobre: demuestra que el conjunto de destinos que
-lo activan es pequeño y hay que saber cuál es.**
+**0 leftovers in 124 cells.** The rule N9 reports 117 cells that arrived at the contract *«the declared file carries the 100,0 % of written bytes»*.
+None of these eight destinations generates auxiliary files — unlike
+`magick … out.html`, that leaves a `_map.shtml`. **A point 5 that comes clean 124 times in a row does not show that about: it shows that the set of destinations that activate it is small and you need to know which is.**
 
 ---
 
-## 5. Fidelidad: la trampa 24, con números
+## 5. Fidelity: the pitfall 24, with numbers
 
-`*→jpg` con la semilla B da un RMSE **contra el origen** que parece catastrófico,
-y no lo es: el origen tiene alfa y el motor lo aplana sobre blanco
-(`-background white -flatten`, que es lo correcto).
+`*→jpg` with seed B gives a MRI **against origin** which seems catastrophic, and is not: the origin has alpha and the engine flatters it on white (`-background white -flatten`, that's right).
 
-| arista | RMSE vs origen (`B.png`, con alfa) | RMSE vs **referencia ideal degradada** |
+| edge | RMSE vs origin (`B.png`, with alpha) | RMSE vs. **ideal reference degraded** |
 |---|---:|---:|
 | `avif→jpg` | 0,8017 | **0,0185** |
 | `bmp→jpg` | 0,8017 | **0,0168** |
@@ -374,53 +300,40 @@ y no lo es: el origen tiene alfa y el motor lo aplana sobre blanco
 | `tif→jpg` | 0,8017 | **0,0168** |
 | `webp→jpg` | 0,8017 | **0,0168** |
 
-Referencia ideal = `magick B.png -background white -flatten ref.png`.
-**Sin esa columna, seis conversiones correctas se contarían como destruidas** —
-que es literalmente la trampa 24, ahora medida también en el eje del alfa y no
-solo en el del gris.
+Ideal reference = `magick B.png -background white -flatten ref.png`.
+**Without that column, six correct conversions would be counted as destroyed** — that is literally the pitfall 24, now also measured in the alpha axis and not only in the gray.
 
-**Conservación de alfa: 7 de 7 destinos que la admiten la conservan.** Con la
-semilla B (`min(α)=0`), las salidas `png`, `tif`, `webp`, `bmp`, `ico`, `avif` y
-`gif` dan todas `min(α)=0`. `jpg` y `pdf` no la admiten y salen sin canal alfa,
-que es lo esperado.
+**Alpha conservation: 7 of 7 destinations that admit it preserve.** With seed B (`min(α)=0`), the outputs `png`, `tif`, `webp`, `bmp`, `ico`, `avif` and
+`gif` all return `min(α)=0`. `jpg` and `pdf` they don't admit it and they go out without alpha channel, which is what is expected.
 
-**`svg→png` SÍ rasteriza el texto** — no es el fallo de `resvg`. Midiendo la
-banda de texto (y 165–232) de `svg2png_A.png`: tinta **8,38 %**, `min = 0,067`
-(hay glifos negros). Recordatorio: la pérdida de `svg→raster` es que el texto deja
-de ser seleccionable, no que desaparezca; el grafo ya la penaliza con
+**`svg→png` I'm just rasterization the text** — it's not the fault `resvg`. Measuring the text band (and 165–232) of `svg2png_A.png`: ink **8,38 %**, `min = 0,067` (there are black glyphs). Reminder: loss of `svg→raster` is that the text is no longer selectable, not disappearing; the graph already penalizes it with
 `rasteriza=True`.
 
 ---
 
-## 6. Cambios que pido
+## 6. Changes I ask
 
-**No he tocado ningún `.py` de `filex/`.** Aquí van los tres, con el diff exacto.
+**I haven't touched any `.py` of `filex/`.** Here's the three of us, with the exact diff.
 
-### 6.1 GRAVE — el `pedido` que lee el motor y el que lee el contrato no son el mismo
+### 6.1 GRAVE — THE `pedido` that reads the engine and the one that reads the contract is not the same
 
-**MEDIDO, tres celdas que lo cierran por los dos lados.** `filex/motores.py` lee
-`pedido["ancho"]` (línea 168); `filex/verificador.py` lee
-`pedido["params"]["ancho"]` (líneas 3359, 4380, 4516, 4669). Nadie traduce.
+**MEASURED, three cells that close it on both sides.** `filex/motores.py` reads
+`pedido["ancho"]` (line 168); `filex/verificador.py` reads
+`pedido["params"]["ancho"]` (lines 3359, 4380, 4516, 4669). Nobody translates.
 
-| `pedido` | ¿El motor redimensiona? | Veredicto | Salida |
+| `pedido` | The engine is re-dimensive? | Verdict | Output |
 |---|---|---|---|
-| `{"ancho": 800}` | **sí**, 800×450 | **`fallo` I1/V7** | **se pierde** |
-| `{"ancho": 800, "params": {"ancho": 800}}` | sí, 800×450 | `ok_parcial` | 800×450 |
-| `{"params": {"ancho": 800}}` | **no**, 1920×1080 | `fallo` I1 | se pierde |
+| `{"ancho": 800}` | **yes**, 800×450 | **`fallo` I1/V7** | **is lost** |
+| `{"ancho": 800, "params": {"ancho": 800}}` | yes, 800×450 | `ok_parcial` | 800×450 |
+| `{"params": {"ancho": 800}}` | **no**, 1920×1080 | `fallo` I1 | is lost |
 
-La primera fila es lo que entrega la CLI: `filex/cli.py:86` hace
-`pedido = json.loads(args.params)` **plano**. Es decir, hoy
-`filex convertir a.png b.tif --params '{"ancho":800}'` produce una salida
-correcta y la tira. Y sobre `gif`, `webp` y `tif` lo hace; sobre `bmp` e `ico`
-**no**, porque ahí la sonda es ciega (§4.1) — el mismo pedido pasa o falla según
-si el destino tiene lector de cabecera.
+The first row is what the CLI delivers: `filex/cli.py:86` does
+`pedido = json.loads(args.params)` **plain**. I mean, today
+`filex convertir a.png b.tif --params '{"ancho":800}'` produces a correct output and the pull `gif`, `webp` and `tif` does; about `bmp` and `ico`
+**no**, 'Cause that's where the probe is blind (§4.1) — the same order passes or fails depending on whether the destination has a header reader.
 
-El verificador **ya acepta la forma plana en dos sitios**
-(`par.get("solo_audio") or pedido.get("solo_audio")`, línea 3254;
-`pedido.get("params",{}).get("ocr") or pedido.get("ocr")`, línea 4798), así que
-esto es una inconsistencia interna, no un contrato deliberado. El arreglo más
-barato es **una línea en el núcleo**, que no obliga a tocar el verificador ni a
-cambiar lo que la CLI entrega:
+The Verifier **already accepts flat form in two places** (`par.get("solo_audio") or pedido.get("solo_audio")`, line 3254;
+`pedido.get("params",{}).get("ocr") or pedido.get("ocr")`, line 4798), so this is an internal inconsistency, not a deliberate contract **a line in the core**, that does not force to touch the verifier or to change what the CLI delivers:
 
 ```diff
 --- a/filex/nucleo.py
@@ -440,14 +353,12 @@ cambiar lo que la CLI entrega:
 +            censo)
 ```
 
-**Verificado en memoria** (parcheando `contrato.verificar` en una sesión de
-prueba, sin tocar el fichero): con el parche, `{"ancho": 800}` da `ok_parcial` y
+**Verified in memory** (patching `contrato.verificar` in a test session, without touching the file): with the patch, `{"ancho": 800}` gives `ok_parcial` and
 **800×450**.
 
-### 6.2 GRAVE — el `pedido` solo llega al ÚLTIMO salto, y el contrato del último salto compara contra el intermedio
+### 6.2 GRAVE — THE `pedido` only comes to the ÚLTIMO step, and the contract of the last leap compares against the intermediate
 
-`nucleo._un_salto` recibe `pedido if ultimo else {}`. Medido **antes** de aplicar
-este sondeo, cuando `png→tif` se resolvía como `png→pdf→tif`:
+`nucleo._un_salto` receives `pedido if ultimo else {}`. Measured **before** to apply this probe when `png→tif` it was solved as `png→pdf→tif`:
 
 ```
 filex convertir A.png cli.tif --params '{"ancho":800}'
@@ -456,14 +367,9 @@ filex convertir A.png cli.tif --params '{"ancho":800}'
   salida: 1920x1080          <-- el ancho pedido se ignoró, y el veredicto es ok_parcial
 ```
 
-**El ancho pedido se perdió sin que ningún punto del contrato lo notara**, porque
-el primer salto no recibió el pedido y el segundo lo comparó contra el PDF
-intermedio, no contra `A.png`.
+**The width order was lost without any point of contract noting**, because the first step did not receive the order and the second compared it against the intermediate PDF, not against `A.png`.
 
-**Este sondeo lo arregla por accidente para ese par** —`png→tif` pasa a ser
-directo, coste 1,0019 frente a 2,2 del camino de dos saltos— **pero el mecanismo
-sigue vivo, y sobre `svg→pdf` da algo peor**, medido con el árbol tal como queda
-después de este sondeo:
+**This probe accidentally fixes that pair** —`png→tif` happens to be direct, cost 1,0019 compared with 2,2 of the road of two leaps— **but the mechanism is still alive, and about `svg→pdf` it's worse**, measured with the tree as it remains after this probe:
 
 ```
 filex convertir svg_A.svg out.pdf --params '{"dpi":400}'
@@ -472,43 +378,25 @@ filex convertir svg_A.svg out.pdf --params '{"dpi":400}'
   veredicto: ok        /MediaBox 0 0 86.4 43.2     (3,0 x 1,5 cm)
 ```
 
-**Pedir MÁS resolución produjo una página MÁS pequeña con exactamente los mismos
-480×240 píxeles, y los dos saltos pasan el contrato 6 de 6.** El `dpi` es un
-parámetro del **primer** salto —el que rasteriza el vector— y llega solo al
-último, donde no significa lo mismo.
+**Asking MORE resolution produced a small page with exactly the same 480×240 pixels, and the two steps pass the contract 6 of 6.** The `dpi` is a parameter of **first** step — the one who rashes the vector— and comes to the last, where it doesn't mean the same.
 
-**No propongo el diff porque no es una línea: hay que decidir qué parte del
-pedido es del CAMINO (geometría, ppp, el `dpi` de rasterizado) y qué parte es del
-DESTINO (calidad, códec), y esa decisión es de arquitectura.** Lo dejo como
-pendiente nombrado, con el caso reproducible arriba.
+**I don't propose the diff because it's not a line: you have to decide which part of the order is from the CAMINO (geometry, dpi, the `dpi` of rasterized) and what part of the DESTINO (quality, codec), and that decision is of architecture.** I leave it as a slope named, with the reproducible case above.
 
-### 6.3 La sonda del verificador no lee cabeceras de BMP ni de ICO
+### 6.3 The testifier probe does not read BMP or ICO headers
 
-Es la causa de §4.1 y de que §1 pase inadvertido. **BMP e ICO son cabeceras
-triviales** —`BITMAPINFOHEADER` da ancho, alto y bits por píxel en 12 bytes;
-el `ICONDIRENTRY` da ancho y alto en dos—, y leer el ICO es además lo único que
-permitiría atrapar el `ancho & 0xFF` de §1: bastaría comparar el byte del
-directorio con la anchura del BMP incrustado y avisar cuando difieran. **Es una
-regla de dos comparaciones que atrapa un `rc=0` con basura.**
+It's the cause of §4.1 and that §1 unnoticed pass. **BMP and ICO are trivial headers** —`BITMAPINFOHEADER` gives width, high and bits per pixel in 12 bytes;
+the `ICONDIRENTRY` gives width and height in two—and reading the ICO is also the only thing that would allow the `ancho & 0xFF` of §1: it would be enough to compare the directory byte with the width of the embedded BMP and to notify when they differed. **It's a two-comparison rule that catches a `rc=0` with garbage.**
 
-No pongo diff porque `filex/verificador.py` es de otro agente y la sonda tiene
-una estructura por formato que no me toca decidir.
+I don't put diff because `filex/verificador.py` it's from another agent and the probe has a format structure that I don't have to decide.
 
 ---
 
-## 7. Pendientes
+## 7. Pending
 
-1. **La resolución de `imagen→pdf`.** §2 deja abierto si la corrección es
-   `-units PixelsPerInch` o **calcular la densidad para ajustar a la página**,
-   que es lo que el docstring de `motores.py` afirma que ya se hace y no se hace.
-   Medir las dos contra un A4 exacto. PENDIENTE.
-2. **La ventana 257–512 px del ICO.** Sondeada en tres puntos (257, 320, 512) y
-   acotada por arriba entre 512 y 513. **No está medido si la corrupción es
-   siempre `lado & 0xFF`** o si hay algún tamaño intermedio que se comporte
-   distinto. PENDIENTE.
-3. **Las 93 aristas `sin_sondear` que quedan en el grafo** son de Ghostscript, del
-   motor de contenedor y de ffmpeg (S2 y S3 lo están haciendo). ImageMagick queda
-   a **67 real, 0 sin sondear**.
-4. **`avif→gif` cuesta 1 922,7 ms**, 63× la arista más barata del mismo motor. No
-   se ha investigado si es el decodificador AVIF o el `palettegen` interno.
-   PENDIENTE.
+1. **Resolution `imagen→pdf`.** §2 leaves open if the correction is
+   `-units PixelsPerInch` or **calculate density to adjust to the page**, that's what the docstring of `motores.py` claims that it is already done and is not done.
+   Measuring both against one A4 exactly.
+2. **The window 257–512 px of the ICO.** Sprouted in three points (257, 320, 512) and tied up above 512 and 513. **It's not measured if corruption is always `lado & 0xFF`** or if there is any intermediate size that behaves differently.
+3. **The 93 edges `sin_sondear` that remain in the graph** are Ghostscript, container and FFmpeg engine (S2 and S3 they are doing it). ImageMagick is left to **67 actual, 0 without sounding**.
+4. **`avif→gif` costs 1 922,7 ms**, 63× the cheapest edge of the same engine. It has not been investigated if it is the AVIF decoder or the `palettegen` internal.
+   PENDING.

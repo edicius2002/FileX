@@ -44,25 +44,25 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: Declarar el intérprete y el entorno
+      - name: Record the interpreter and environment
         run: |
           python3 -VV
           echo "plataforma: $(python3 -c 'import sys; print(sys.platform)')"
           echo "docker:     $(command -v docker || echo AUSENTE)"
           echo "ffmpeg:     $(command -v ffmpeg || echo AUSENTE)"
 
-      - name: El paquete importa y la CLI arranca
+      - name: Check package imports and CLI startup
         run: |
           python3 -c "import filex; print('filex', filex.__file__)"
           python3 -m filex motores
 
-      - name: Dependencia opcional para las pruebas de sesiones MCP
+      - name: Install the optional MCP session test dependency
         run: python3 -m pip install "anyio>=4,<5"
 
-      - name: Ejecutar todos los modulos
+      - name: Run the full test suite
         run: python3 -X utf8 -m unittest discover -s pruebas -v
 
-      - name: Instalar y probar el paquete fuera del clon
+      - name: Install and test the package outside the checkout
         if: matrix.python == '3.11'
         run: python3 ci/paquete.py
 
@@ -90,13 +90,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Dependencia opcional para las pruebas de sesiones MCP
+      - name: Install the optional MCP session test dependency
         run: python3 -m pip install "anyio>=4,<5"
 
-      - name: Medir módulo a módulo, con tope
+      - name: Measure each module with a timeout
         run: python3 ci/sonda_linux.py --tope 90 --json /tmp/linux-apto-runner.json
 
-      - name: ¿Se ha movido la lista?
+      - name: Check for changes to the module inventory
         run: |
           python3 - <<'EOF'
           import json, sys

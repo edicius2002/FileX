@@ -1,14 +1,10 @@
-# MANIFIESTO — bench/salidas-psm-suelo/img/
+# MANIFIESTO — bench/salidas-psm-floor/img/
 
-Los **48 rásteres PNG** de este directorio (5,9 MB) **no se versionan**: son regenerables.
-Son los mismos cuatro documentos y el mismo barrido de ppp que
-`bench/salidas-suelo-ppp/MANIFIESTO.md` (nativo de cada documento + la rejilla fina
-100–150 cada 5), para que las filas de `bench/psm-suelo-ppp.md` sean comparables celda a
-celda con las 336 de `bench/suelo-ppp.md`. Se generan una sola vez y las comparten `tess3`
-y `tess11` (mismo `img/`, mismo `-density`).
+The **48 PNG Rasters** of this directory (5,9 MB) **don't change**: regenerable.
+They are the same four documents and the same dpi sweep as
+`bench/salidas-suelo-ppp/MANIFIESTO.md` (native to each document + fine grid 100–150 each 5), for the rows of `bench/psm-suelo-ppp.md` cell to cell with cells 336 of `bench/suelo-ppp.md`. They are generated once and share them `tess3` and `tess11` (same `img/`, same `-density`).
 
-**Orden que los reproduce:** desde Git Bash de Windows, con `USERPROFILE`/`HOME` locales
-(nunca heredados de WSL — ver `bench/psm-suelo-ppp.md` §0),
+**Order reproducing them:** from Git Bash of Windows, with `USERPROFILE`/`HOME` (never inherited from WSL — see `bench/psm-suelo-ppp.md` §0),
 
 ```
 "/d/Work/research/FileX/.venv-ai/Scripts/python.exe" \
@@ -19,12 +15,10 @@ y `tess11` (mismo `img/`, mismo `-density`).
   --ppp 100,105,110,115,120,125,130,135,140,145,150 --reps 9
 ```
 
-Rasterizador: `magick -density N …[0] -units PixelsPerInch -density N -colorspace sRGB
--alpha remove -background white -flatten dst.png` (`bench/salidas-psm-suelo/b21b22_tess.py`,
-función `raster`) — el pHYs declarado es el verdadero, mismo criterio que la trampa 8/29 de
+Rasterizer: `magick -density N …[0] -units PixelsPerInch -density N -colorspace sRGB -alpha remove -background white -flatten dst.png` (`bench/salidas-psm-suelo/b21b22_tess.py`, function `raster`) — the declared pHYs is the true, same criterion as the pitfall 8/29 of
 `CLAUDE.md`.
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `ppp060__escaneado_d5b.png` | 71068 | `c1b99d3a793c6fe549326c4e38166514b85b976dbf2006eb4f273f3b03750b07` |
 | `ppp072__escaneado_d5.png` | 97718 | `41ed6e69020c96337082ef7bd28a8280a38281ac8f78cdec33a910361c577ffa` |

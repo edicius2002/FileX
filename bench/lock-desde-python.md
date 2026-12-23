@@ -1,71 +1,48 @@
-# C38 + C39 — lock GPU desde Python
+# GPU locking from Python (C38, C39)
 
-**MEDIDO, 31-08-2026, Git Bash salvo las celdas WSL de cruce.** La API es
-`filex.gpu.Lock`, basada en `Candado("gpu")`: mutex `Global\\filex-gpu` con
-SDDL explícito más candado de rango para metadatos. El arnés shell conserva un
-proceso Python retenedor; una llamada Python que tomase y terminase liberaría el
-mutex inmediatamente.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/lock-desde-python.md)
 
-## Decisión
+**MEASURED, 31-08-2026, Git Bash except for WSL cross-section cells.** The API is
+`filex.gpu.Lock`, based on `Candado("gpu")`: mutex `Global\\filex-gpu` with SDDL explicit more lock for metadata. The shell harness retains a Python retainer process; a Pythons call that would take and end would immediately release the mutex.
 
-**Usar el mutex `Global\\` como primitivo de exclusión y el fichero de rango
-como compatibilidad/metadatos.** El mutex puro cuesta **11,3 µs** de mediana
-(n=99), frente a **490,3 µs** del candado de rango: **×43,4 más rápido**. La
-API compuesta recuperó un dueño muerto por `taskkill /F` en **11 037,1 µs**;
-el fichero solo, en **8 793,9 µs**. No hay PID en el veredicto del mutex.
+## Decision
 
-Tomarlo desde `harness.sh` sí cuesta **957 ms** de mediana (n=9, rango
-778–1 578 ms). La descomposición calentada explica su naturaleza: arrancar
-Python y salir son **41,3 ms**; arrancarlo e importar/tomar/soltar mutex,
-**82,0 ms**; arrancarlo e importar/ejecutar `guardia()`, **128,1 ms**. La ruta
-actual `gpu_acquire_mutex` **no llama `guardia()`**: conserva la guardia de
-VRAM del arnés después de adquirir. La tanda quedó **SUCIA** por escritorio
-(pico GPU 19 %, estructural). Es aceptable por tanda; **PENDIENTE** si se
-pretendiera adquirir por página o imagen.
+**Use the mutex `Global\\` as a primitive exclusion and the range file as compatibility/metadata.** Pure mutex costs **11,3 µs** medium (n=99), compared with **490,3 µs** of the range lock: **×43,4 faster**. The composite API recovered a dead owner by `taskkill /F` in **11 037,1 µs**;
+file alone, in **8 793,9 µs**. There's no PID on the mutex verdict.
+
+Take it from `harness.sh` yes, it does **957 ms** medium (n=9, range 778–1 578 ms). The heated breakdown explains its nature: to boot Python and leave are **41,3 ms**; boot it and import/tomar/soltar mutex,
+**82,0 ms**; boot it and import/execute `guardia()`, **128,1 ms**. The current route `gpu_acquire_mutex` **no `guardia()`**: the guard of VRAM of the harness after acquiring **DIRTY** by desk (picture GPU 19 %, structural) is acceptable for batch; **PENDING** if you intend to purchase by page or image.
 
 ## C38 — API Python
 
-**MEDIDO.** `filex/gpu.py` expone `Lock(etiqueta)` como gestor de contexto y
-`tomar(espera=...)`/`soltar()`. Las pruebas nuevas verifican exclusión Python,
-liberación tras `taskkill /F` y contexto: `2/2 OK` con Python Windows 3.11.
+**MEASURED.** `filex/gpu.py` exposes `Lock(etiqueta)` as context manager and
+`tomar(espera=...)`/`soltar()`. New test checks Python exclusion, release after `taskkill /F` context: `2/2 OK` with Python Windows 3.11.
 
-El censo actual da **25** `.py` con `nvidia-smi` y **1** con `gpu_acquire`.
-Esto refuta que el lock de shell baste para los consumidores Python.
+The current census **25** `.py` with `nvidia-smi` and **1** with `gpu_acquire`.
+This refutes the shell lock bast for Python consumers.
 
-**Compatibilidad durante la migración (MEDIDO por las regresiones de H2):** el
-fichero heredado no es sólo metadato mientras queden arneses sin migrar. Un
-`filex.gpu.Lock` toma primero el fichero `O_CREAT|O_EXCL` y después el mutex;
-por ello un arnés viejo bloquea a uno migrado, y el migrado bloquea tanto a
-viejos como a migrados. El dueño vivo no se roba y un huérfano se recupera aun
-con `espera=0`. Sin esta doble toma habría «media exclusión».
+**Compatibility during migration (MEASURED by regressions H2):** the inherited file is not only metadata while arneses remain un migrated
+`filex.gpu.Lock` take the file first `O_CREAT|O_EXCL` and then the mutex;
+therefore an old harness blocks one migrated, and the migrate blocks both old and migrated. The living owner does not steal and an orphan recovers even with `espera=0`. Without this double take there would be "media exclusion».
 
-## C39 — cruce de intérpretes
+## C39 — cross-section of interpreters
 
-**MEDIDO.** Dueño vivo antes y después (`kill -0` rc=0); el evaluador recibió
-timeout de 3 s (`rc=124`), que aquí significa que respetó el mutex:
+**MEASURED.** I sleep before and after (`kill -0` rc=0); the evaluator received timeout 3 s (`rc=124`), which here means he respected the mutex:
 
-| dueño | evaluador | resultado |
+| owner | evaluator | result |
 |---|---|---|
-| Git Bash | Git Bash | bloquea |
-| Git Bash | WSL | bloquea |
-| WSL | Git Bash | bloquea |
-| WSL | WSL | bloquea |
+| Git Bash | Git Bash | blocks |
+| Git Bash | WSL | blocks |
+| WSL | Git Bash | blocks |
+| WSL | WSL | blocks |
 
-**Controles positivos MEDIDOS:** E (sin dueño, evaluador Git Bash) y F (sin
-dueño, evaluador WSL) dan `rc_eval=0`. Por tanto los `rc_eval=124` de A–D no
-son un intérprete que no arrancó: son el timeout de una toma bloqueada.
+**Positive controls:** E (without owner, Git Bash) and F (without owner), WSL evaluator) give `rc_eval=0`. So the `rc_eval=124` A-D are not an interpreter who did not start: they are the timeout of a blocked shot.
 
-La celda WSL necesitó convertir la ruta del script con `wslpath -w`; sin ello
-Windows Python intentaba abrir `D:\\mnt\\d\\…` y el retenedor nunca publicaba
-listo. Su liberación también usa `/PID` (WSL), mientras Git Bash exige `//PID`.
-También se corrigió el arnés de cruce: las primeras dos versiones eran inválidas
-(`dueño` no es identificador Bash; `timeout` no ejecuta funciones). No se usan
-esos rc=127. La repetición final terminó con `esta_libre(gpu)=True`.
+The WSL cell needed to convert the script path with `wslpath -w`; without it Windows Python tried to open `D:\\mnt\\d\\…` and the retainer never published ready `/PID` (WSL), while Git Bash demands `//PID`.
+The cross harness was also corrected: the first two versions were invalid (`dueño` not identifier Bash; `timeout` does not perform functions=127. The final repetition ended with `esta_libre(gpu)=True`.
 
-## Pendientes y límites
+## Open items and limits
 
-- **PENDIENTE:** medir el coste compuesto en una tanda OCR real; este encargo
-  mide la exclusión aislada.
-- **PENDIENTE:** migrar los 25 arneses Python a `filex.gpu.Lock`; C38 entrega
-  la API, no una migración masiva concurrente.
-- La guardia sigue decidiendo por VRAM libre total, nunca por PID.
+- **PENDING:** measure the composite cost in a real OCR batch; this commission measures the isolated exclusion.
+- **PENDING:** migrate the 25 arneses Python a `filex.gpu.Lock`; C38 delivers the API, not a concurrent mass migration.
+- The guard continues to decide for total free VRAM, never by PID.

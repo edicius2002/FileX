@@ -1,108 +1,71 @@
-# Ronda 7 — la interacción `C43`/resondeo, `C20`, `C23`, y el resondeo pendiente
+# Round 7 · Agreement checks, probe refreshes and issues C43, C20 and C23
 
-**Tanda:** worker2, carril CPU/Docker. **Rama:** `edicius2002/filex-cpu`. **Entorno:** Windows
-10, sin GPU; venvs en `D:\Work\research\FileX\` (el *worktree* no trae ninguno). Docker Desktop
-levantado durante toda la tanda. **Máquina cargada**, tal como avisaba el encargo: 24-28
-procesos de Python simultáneos y CPU entre 63 % y 96 % en las muestras tomadas (declarado en
-cada medición sensible al reloj).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/acuerdo-y-cruce.md)
 
-**Orden seguido, tal como pedía el encargo:** primero la interacción de `C43` (§1, es una
-corrección de diseño, no una medida que dependa de `C20`/`C23`), luego `C20` (§2) y `C23` (§3)
-—que no tocan ningún módulo que decida aristas—, y **el resondeo al final** (§4), una sola vez.
+**Batch:** worker2, CPU/Docker lane. **Branch:** `edicius2002/filex-cpu`. **Environment:** Windows 10, without GPU; venvs en `D:\Work\research\FileX\` (the *worktree* does not bring any. Docker Desktop raised throughout the batch. **Machine loaded**, as the order was on: 24-28 simultaneous Python and CPU processes between 63 % and 96 % in the samples taken (declared in each measurement sensitive to the clock).
+
+**Order followed, as requested by the order:** first the interaction of `C43` (§1, is a design correction, not a measure that depends on `C20`/`C23`), later `C20` (§2) and `C23` (§3) —that do not touch any module that decides edges, and **the resonating at the end** (§4), one time.
 
 ---
 
-## 0. Aviso de N30
+## 0. Notice of N30
 
-No salió roja en ninguna de las **dos** corridas completas de la suite (§5). Si hubiera salido,
-por el propio encargo, no era mía y no se tocaba.
+It didn't come red in any of the **two** complete cumshots of the suite (§5). If I had gone out, on my own order, it wasn't mine and it wasn't touching.
 
 ---
 
-## 1. La interacción `C43` ↔ resondeo — comprobada, y corregida antes de resondear
+## 1. Interaction `C43` ↔ resonating — check, and corrected before resonating
 
-### 1.1 El riesgo, tal como lo planteaba el encargo
+### 1.1 Risk, as the commission put it
 
-`C43` (ronda 5) hizo que la huella declare el intérprete de sellado y se niegue a comparar entre
-intérpretes distintos. El sellado de esta ronda se hace con `.venv-mcp-filex` —**3.11.9,
-Windows**—; el runner de la CI corre **3.11 sobre Linux**. El encargo pedía comprobar, no
-deducir, si el sellado de hoy le sale «no comparable» al runner.
+`C43` (round 5) the marking was declared by the sealing interpreter and refused to compare between different interpreters. The sealing of this round is made with `.venv-mcp-filex` —**3.11.9, Windows**—; CI runner runs **3.11 about Linux**. The order asked to check, not deduce, if today's sealing is "not comparable" to the runner.
 
-### 1.2 MEDIDO: la versión exacta de la CI, y por qué el diseño de `C43` (ronda 5) fallaba
+### 1.2 MEASURED: the exact version of the IC, and why the design `C43` (round 5) I was wrong
 
 ```
 $ gh run view <última ejecución de suite.yml> --log | grep "Successfully set up CPython"
 Successfully set up CPython (3.11.16)
 ```
 
-`.venv-mcp-filex` es **3.11.9**. La implementación de `C43` en la ronda 5 usaba
-`platform.python_version()` completo —el triple mayor.menor.parche—, porque así se había medido
-la trampa 105 (3.11.9 frente a 3.14.4, **dos MENORES distintas**). Con esa implementación,
-sellar con 3.11.9 y comparar en el runner (3.11.16) declara **`interprete_distinto`
-siempre**, en cada ejecución de la CI, aunque el código mida exactamente lo mismo: el propio
-arreglo de `C43` habría bloqueado la fusión que vino a proteger.
+`.venv-mcp-filex` is **3.11.9**. Implementation of the `C43` in the round 5 used to use
+`platform.python_version()` complete — the triple-major.mere.parche—because the pitfall had been measured 105 (3.11.9 compared with 3.14.4, **two different MENORES**). With that implementation, sealing with 3.11.9 and compare in the runner (3.11.16) declares **`interprete_distinto` always**, in each IC execution, although the code measures exactly the same: the very arrangement of the `C43` I would have blocked the merger that came to protect.
 
-**Verificado empíricamente que el defecto era real** con la prueba que ya existía (§1.4
-detalla el hallazgo de test roto que esto destapó).
+**Empirically verified that the defect was real** with the test that already existed (§1.4 detail the broken test finding that this uncovered).
 
-### 1.3 El arreglo: bajar la granularidad a mayor.menor
+### 1.3 The arrangement: lower granularity to greater
 
-`filex/huella.py::interprete_actual()` pasa de `platform.python_version()` a
-`"%d.%d" % sys.version_info[:2]`. Razones, las dos medidas donde se pudo:
+`filex/huella.py::interprete_actual()` changes from `platform.python_version()` to
+`"%d.%d" % sys.version_info[:2]`. Reasons, the two measures where it could be:
 
-- **Coincide con lo que la propia CI se compromete a mantener**: `.github/workflows/suite.yml`
-  fija `python: ['3.11']` en su matriz, no un parche exacto — la granularidad mayor.menor es la
-  que el proyecto YA declara estable, la del parche NO (cambia sola con la caché de
-  `actions/setup-python`, sin que este repositorio lo controle).
-- **Sigue protegiendo la trampa 105 real**: 3.11 y 3.14 se siguen declarando distintos.
+- **Coincides with what the IC itself commits to maintaining**: `.github/workflows/suite.yml` fixed `python: ['3.11']` in its matrix, not an exact patch — the major granularity.meor is the one that the YA project declares stable, the one in the patch NO (changes alone with the cache of
+  `actions/setup-python`, without this repository controlling it).
+- **Keep protecting the pitfall 105 actual**: 3.11 and 3.14 continue to be declared different.
 
-**Lo que NO se pudo medir, y se declara PENDIENTE en vez de suponerlo:** si `ast.dump` puede
-diferir entre dos parches de la misma menor (3.11.9 frente a 3.11.16). Se intentó conseguir un
-segundo intérprete 3.11.x en esta máquina para medirlo con control positivo, como pide la trampa
-61: **CPython 3.11 ya no publica binarios de Windows** (`https://www.python.org/ftp/python/3.11.16/`
-solo trae `.tar.xz`/`.tgz`, código fuente — MEDIDO, la petición al índice lo confirma), y
-compilarlo desde fuente en WSL2 estaba fuera del alcance de esta ronda. Lo que **sí** se
-comprobó: leyendo el `ast.py` que trae la instalación de 3.11.9 (`grep` sobre el módulo), **no
-hay ni una rama condicionada a `sys.platform` u `os.name`** en `dump()`/`parse()` — la
-plataforma no debería entrar en el resultado para un mismo intérprete. La estabilidad entre
-parches de la misma menor queda como razonamiento apoyado en la política de CPython (sin nuevas
-características en versiones de mantenimiento), **no como medida con dos intérpretes reales**.
+**What could not be measured, and declared PENDING instead of assuming it:** if `ast.dump` can differ between two patches of the same minor (3.11.9 compared with 3.11.16). A second interpreter was attempted 3.11.x on this machine to measure it with positive control, as the pitfall asks 61: **CPython 3.11 no longer publishes binary Windows** (`https://www.python.org/ftp/python/3.11.16/`
+just bring it `.tar.xz`/`.tgz`, source code — MEASURED, the request to the index confirms it), and compile it from source to source WSL2 I was out of reach for this round, which I **yes** it was checked: reading the `ast.py` that brings the installation 3.11.9 (`grep` on the module), **there is no branch conditioned to `sys.platform` or `os.name`** in `dump()`/`parse()` — the platform should not enter the result for the same interpreter
+patches of the same minor remains as reasoning supported by CPython policy (without new features in maintenance versions), **not as a measure with two real interpreters**.
 
-### 1.4 Un hallazgo de propina: mi propia prueba de la ronda 5 nunca protegió nada
+### 1.4 A tip find: my own round test 5 never protected anything
 
-Al verificar el arreglo, `pruebas/test_sondeo.py::SelladoDelDisco::test_ningun_motor_disponible_es_no_comparable_bajo_este_interprete`
-—la prueba que yo mismo escribí en la ronda 5 para blindar exactamente este caso— **pasaba
-siempre, incluso antes del arreglo de granularidad**, y no debía. Causa: llamaba a
-`sondeo.aplicar(m.nombre, m.build, ...)` sobre un `cls()` recién creado, y `Motor.build` es una
-`@property` que depende de `ruta`/`version`, que solo rellena `sondear()`. Sin sondear, `m.build`
-vale el nombre pelado (`"imagemagick"`), nunca coincide con el `build` guardado
-(`"imagemagick 7.1.2-21"`), y `sondeo.aplicar()` se para en la guarda del `build` **antes de
-llegar siquiera a comparar el intérprete**. Arreglado llamando a `m.sondear()` de verdad —la
-ruta que usan `motores.py`/`motor_contenedor.py` en producción—: con eso, **MEDIDO antes del
-arreglo de granularidad, los cinco motores caían en `interprete_distinto`**, confirmando el
-riesgo con la prueba correcta en vez de con una que nunca lo había ejercido.
+When verifying the settlement, `pruebas/test_sondeo.py::SelladoDelDisco::test_ningun_motor_disponible_es_no_comparable_bajo_este_interprete` —the test that I wrote myself in the round 5 to exactly shield this case— **always passed, even before the granularity arrangement**, cause: he called
+`sondeo.aplicar(m.nombre, m.build, ...)` on a `cls()` newly created, and `Motor.build` is a
+`@property` which depends on `ruta`/`version`, that only fills `sondear()`. No sondear, `m.build` worth the peeled name (`"imagemagick"`), never matches the `build` saved (`"imagemagick 7.1.2-21"`), and `sondeo.aplicar()` stops in the guard `build` **before even compare the interpreter**. Fixed calling `m.sondear()` really — the route they use `motores.py`/`motor_contenedor.py` in production—with that, **MEASURED BEFORE THE
+granularity arrangement, the five engines fell into `interprete_distinto`**, confirming the risk with the correct test instead of one that had never exercised it.
 
-**Este es el motivo de que el orden del encargo importe tanto**: sin corregir esto ANTES de
-resondear, habría sellado los cinco ficheros con la granularidad vieja (el triple completo) y
-habría hecho falta resondear una segunda vez solo para arreglar el campo `interprete`.
+**This is why the order of the order matters so much**: without correcting this BEFORE resonating, it would have sealed the five files with the old granularity (the full triple) and would have required resonating a second time only to fix the field `interprete`.
 
 ---
 
-## 2. `C20` — el acuerdo `spa`/`eng` fuera de Ghostscript: VALIDADO y REFUTADO
+## 2. `C20` — the agreement `spa`/`eng` outside Ghostscript: VALIDADO y REFUTED
 
-**Corrección escrita en `bench/contrato-quinto-punto.md` §6.3** (tachada y firmada, sin
-reescribir el texto de P3).
+**Written correction `bench/contrato-quinto-punto.md` §6.3** (tachada and signed, without rewriting the text P3).
 
-### 2.1 Método
+### 2.1 Method
 
-Tesseract 5.5.0 **estandalone** dentro de `filex-c13` (no el Tesseract compilado dentro de
-`gswin64c.exe`: proceso, binario y build distintos de la medida original). `--psm 3`. Ocho
-documentos: los cuatro legado (sin tildes) más `escaneado_d4`/`d4a`/`d4c`/`d4e` (castellano CON
-tildes — el vocabulario que pedía el encargo). Acuerdo = `difflib.SequenceMatcher(None, spa,
-eng).ratio()`. Verdad = CER acentuado (`bench/scripts/ocr_eval.py::norm_acentos`) contra la
-referencia de cada documento.
+Tesseract 5.5.0 **stadalone** inside `filex-c13` (not the Tesseract compiled inside
+`gswin64c.exe`: process, binary and build different from the original measurement). `--psm 3`. Eight documents: the four legacies (without tilds) plus `escaneado_d4`/`d4a`/`d4c`/`d4e` (spanish with tildes — the vocabulary that requested the order = `difflib.SequenceMatcher(None, spa, eng).ratio()`. Truth = accentuated CER (`bench/scripts/ocr_eval.py::norm_acentos`) against the reference of each document.
 
-| Documento | ppp | acuerdo `spa`/`eng` | CER `spa` | CER `eng` |
+| Document | dpi | agreement `spa`/`eng` | CER `spa` | CER `eng` |
 |---|---:|---:|---:|---:|
 | `patologico_escaneado` | 200 | 1,000 | 0,00 % | 0,00 % |
 | `escaneado_d1` | 150 | 1,000 | 0,00 % | 0,00 % |
@@ -113,68 +76,46 @@ referencia de cada documento.
 | `escaneado_d4` | 200 | 0,312 | 50,34 % | 59,06 % |
 | `escaneado_d4e` | 200 | **1,000** | **100,00 %** | **100,00 %** |
 
-### 2.2 La separación de 16/16 NO se reproduce — dos mecanismos, los dos diagnosticados
+### 2.2 Separation 16/16 DO NOT reproduce — two mechanisms, the two diagnosed
 
-**Trampa de silencio.** `d3` y `d4e` dan **0 caracteres en las dos pasadas** con `--psm 3`. Dos
-cadenas vacías son idénticas para `difflib` (`ratio()==1.000`): el acuerdo dice «perfecto» sobre
-un CER real del 100 %. Confirmado que el mecanismo es el `--psm`, no el documento: con `--psm 6`
-u `11` el mismo `d3` **deja de estar en silencio** y pasa a alucinar (`psm6_d3_spa.txt`, 151 B de
-ruido; `psm11_d3_spa.txt`, 249 B) — la misma forma que `CLAUDE.md` ya documenta para otro motor
-(*«silencio y alucinación son el mismo motor con distinto modo de segmentación»*, trampa 25). No
-se barrió el `--psm` a fondo: hacerlo aquí habría sido variar dos preguntas a la vez (trampa 78
-aplicada al propio arnés).
+**Pitfall of silence.** `d3` and `d4e` give **0 characters in the two past** with `--psm 3`. Two empty chains are identical for `difflib` (`ratio()==1.000`): the agreement says “perfect” on a real CER 100 %. Confirmed that the mechanism is the `--psm`, not the document: with `--psm 6` or `11` the same `d3` **stop being silent** and it happens to hallucinate (`psm6_d3_spa.txt`, 151 B
+noise; `psm11_d3_spa.txt`, 249 B) — the same way as `CLAUDE.md` already documents for another engine (*«silence and hallucination are the same engine with different segmentation mode»*, pitfall 25). He didn't sweep `--psm` in depth: doing it here would have been varying two questions at a time (pitfall 78 applied to the harness itself).
 
-**Trampa del idioma en vocabulario acentuado.** `d4a` reconoce casi perfectamente (CER `spa` =
-0,17 %) y el acuerdo da 0,735 — por debajo del umbral 0,80 —, porque `eng` no falla por ausencia
-de tildes: **sustituye letras incorrectas** para los glifos acentuados (comprobado leyendo las
-dos salidas lado a lado: `ó`→`é`, `ñ`→`N`/`fh`…), no solo las omite. Probado que no es cuestión
-de normalización: ni conservar los diacríticos (NFC) ni descartarlos (NFKD ciega) suben el
-acuerdo de `d4a` por encima de 0,73.
+**Language pitfall in accentuated vocabulary.** `d4a` recognizes almost perfectly (CER) `spa` = 0,17 %) and the agreement gives 0,735 — below the threshold 0,80 —, because `eng` it doesn't fail because of the absence of tilds: **substitute for incorrect letters** for accented glyphs (comproved by reading the two side-by-side outputs: `ó`→`é`, `ñ`→`N`/`fh`…), not only omits them. Proven that it is not a matter
+standardization: neither retaining diacritics (NFCs) nor discarding them (NFKD blind) go up the agreement `d4a` above 0,73.
 
-### 2.3 Decisión: NO entra como regla, ni informativa — en esta forma
+### 2.3 Decision: DO NOT enter as a rule, nor informative — in this way
 
-Media regla demostrable vale más que una regla entera calibrada a ojo (trampa 87): con
-`escaneado_d4` y los cuatro legado el patrón se sostiene; con la familia completa, **dos de ocho
-documentos dan una lectura falsa** (una `bueno` marcada `ruido`, dos `ruido` marcadas `bueno`).
-Faltan dos guardas —longitud mínima no vacía (como `P9_TOKENS_MIN`) y una comparación que no
-penalice sustituciones de un solo carácter acentuado— y remedir con ellas puestas es un encargo
-nuevo, no una continuación de este.
+Demonstrable half rule is worth more than an entire rule calibrated to eye (tramp) 87): with
+`escaneado_d4` and the four legacy the pattern is held; with the full family, **two out of eight documents give a false reading** (a `bueno` marked `ruido`, two `ruido` marked `bueno`).
+Two guards are missing — minimum length of time (as `P9_TOKENS_MIN`) and a comparison that does not penalize substitutions of a single accented character—and to remedi with them puts is a new commission, not a continuation of this.
 
 ---
 
-## 3. `C23` — la curva de once puntos del cruce en proceso/`magick`
+## 3. `C23` — the eleven point curve of the cross in process/`magick`
 
-**Ampliación escrita en `bench/contrato-quinto-punto.md` §4.3** (con nota de comparabilidad
-explícita, no una sustitución de las cifras originales).
+**Enlargement written in `bench/contrato-quinto-punto.md` §4.3** (with explicit comparability note, not a replacement of original figures).
 
-Con tres puntos no había curva, solo la sospecha de una. Once puntos (PNG sintéticos
-deterministas, caja proporcional, mediana n=9 con calentamiento):
+With three points there was no curve, only the suspicion of one. Eleven points (deterministic synthetic PNG, proportional box, median n=9 with warming):
 
-| Mpx | en proceso (ms) | `magick` (ms) | gana |
+| Mpx | in process (ms) | `magick` (ms) | win |
 |---:|---:|---:|---|
-| 0,0098 – 0,0800 | 4,5 – 59,0 | 47,6 – 134,9 | proceso (×2,3 a ×11,9) |
-| **0,1602** | **128,2** | **55,4** | **magick empieza a ganar** |
-| 0,32 – 5,12 | 135,0 – 2265,3 | 55,4 – 291,6 | magick (×2,1 a ×10,4) |
+| 0,0098 – 0,0800 | 4,5 – 59,0 | 47,6 – 134,9 | process (×2,3 to ×11,9) |
+| **0,1602** | **128,2** | **55,4** | **magick starts to win** |
+| 0,32 – 5,12 | 135,0 – 2265,3 | 55,4 – 291,6 | magick (×2,1 to ×10,4) |
 
-**El cruce cae entre 0,08 y 0,16 Mpx** — confirma el «~0,1 Mpx» original con un punto a cada
-lado en vez de extrapolarlo desde dos. La forma, con once puntos, es más cercana a **lineal en
-Mpx** de lo que sugerían los tres originales (377–516 ms/Mpx en proceso desde 1,28 hasta 5,12
-Mpx, sin el salto abrupto que insinuaban los tres puntos viejos); `magick` se queda dominado por
-un coste **casi fijo** (47–292 ms) en todo el rango.
+**The crossing falls between 0,08 and 0,16 Mpx** — confirms «~0,1 Original Mpx with one point at each side instead of extrapolating it from two. The shape, with eleven points, is closer to **linear in Mpx** of what the three originals suggested (377–516 ms/Mpx in process from 1,28 up to 5,12 Mpx, without the abrupt step that implied the three old points); `magick` is dominated by a cost **almost fixed** (47–292 ms) across the range.
 
-**Aviso de comparabilidad, con número:** contenido sintético frente a rasters de SVG reales,
-`standard_deviation` frente al umbral de tinta de I9, máquina `C:` bajo carga (63–96 % de CPU)
-frente a la tanda `D:` original. Se sostiene la DIRECCIÓN y el ORDEN DE MAGNITUD del cruce, no
-los ratios exactos punto a punto — declarado así en la propia corrección del documento.
+**Comparability Notice, with Number:** synthetic content against actual SVG scrapers,
+`standard_deviation` ink threshold I9, machine `C:` under load (63–96 % CPU) versus the batch `D:` original. The DIRECTION and MAGNITUD PROGRAMME of the crossing, not the exact ratios point to point, is maintained, thus declared in the proper correction of the document.
 
 ---
 
-## 4. El resondeo — al final, una sola vez, y con `contrato` verificado antes de tocar nada
+## 4. The resonating — in the end, once, and with `contrato` verified before touching anything
 
-### 4.1 El diagnóstico previo, con la herramienta correcta
+### 4.1 The previous diagnosis, with the right tool
 
-`bench/salidas-huella/resellar.py --comprobar` (sin escribir) sobre los cinco ficheros, **antes**
-de resondear nada:
+`bench/salidas-huella/resellar.py --comprobar` (without writing) about the five files, **before** to resonate nothing:
 
 ```
 doc_calibre.json       coincide_viejo=False resellado=False
@@ -184,22 +125,15 @@ ffmpeg.json            coincide_viejo=False resellado=False
 imagemagick.json       coincide_viejo=False resellado=False
 ```
 
-Los cinco `coincide_con_algoritmo_viejo=False`: no es un cambio de algoritmo de huella (ronda 5
-lo cerró), es código real de `C31` (ronda 6) dentro del cierre de `verificar()`. **Hacía falta
-RESONDEAR, no resellar** — exactamente la trampa 61 aplicada, y la comprobación es la que exige
-antes de decidir.
+The five `coincide_con_algoritmo_viejo=False`: is not a change of fingerprint algorithm (sandling) 5 closed it), it's real code `C31` (round 6) inside the closing `verificar()`. **It was necessary to RESONDEAR, not to re-sell** — exactly the pitfall 61 applied, and the check is the one that demands before deciding.
 
-### 4.2 MEDIDO: 0 diferencias de veredicto en las 172 aristas
+### 4.2 MEASURED: 0 verdict differences in the 172 edges
 
-Los cinco motores se resondearon de verdad —`FileX.convertir()` real, con el contrato de cinco
-puntos, el directorio desechable y (donde aplica) el censo del punto 5, no una simulación—,
-usando los arneses que ya existían (`bench/salidas-sondeo-{im,ff,doc}/`, copiados a
-`bench/salidas-acuerdo-y-cruce/` solo donde escriben fuera de `filex/sondeo/` — el de los tres
-motores de contenedor se corrió EN SITIO, es infraestructura compartida diseñada para
-re-ejecutarse). Detalle metodológico completo, con las órdenes exactas y los `sha256`, en
+The five engines really sounded —`FileX.convertir()` with the contract of five points, the disposable directory and (where applicable) the census of the point 5, not a simulation—using the harnesses that already existed (`bench/salidas-sondeo-{im,ff,doc}/`, copied to
+`bench/salidas-acuerdo-y-cruce/` only where they write outside `filex/sondeo/` — the one of the three container engines ran in SITIO, is shared infrastructure designed to re-execute). Complete methodological detail, with exact orders and the `sha256`, in
 `bench/salidas-acuerdo-y-cruce/MANIFIESTO.md`.
 
-| Motor | Aristas | Antes (real/nominal) | Después (real/nominal) | Diferencias de veredicto |
+| Engine | Edges | Before (real/nominal) | Afterwards (real/nominal) | Verdict differences |
 |---|---:|---|---|---:|
 | ImageMagick | 62 | 62 / 0 | 62 / 0 | **0** |
 | ffmpeg | 70 | 68 / 2 | 68 / 2 | **0** |
@@ -208,23 +142,16 @@ re-ejecutarse). Detalle metodológico completo, con las órdenes exactas y los `
 | doc_pandoc | 16 | 16 / 0 | 16 / 0 | **0** |
 | **Total** | **172** | | | **0** |
 
-Comparación hecha campo a campo (`estado` de cada arista, viejo contra nuevo, con
-`git show HEAD:filex/sondeo/<motor>.json` como referencia del "antes") — no es una suposición de
-que el código midiera lo mismo: es la comparación real que el encargo exigía en vez de
-resellar por argumento.
+Comparison made field to field (`estado` of each edge, old against new,
+`git show HEAD:filex/sondeo/<motor>.json` as a reference to the "before") — it is not an assumption that the code measured the same thing: it is the actual comparison that the order required instead of re-establishing on the argument.
 
-**De propina, un hallazgo confirmando algo ya cerrado**: `_d2.py` (parte del arnés de los
-motores de contenedor) reproduce el escenario exacto que motivó la trampa del `D2` histórico
-—prosa con comas clasificada como CSV— y hoy da `ok_parcial`, no `fallo`. No es un efecto de
-`C31`: `.txt`/`.md` no están en `EXT_TABULARES` desde antes de esta ronda (cerrado en
-`bench/sondeo-documental.md` §2.3), así que nunca entran por la rama CSV de `_datos()`. Se
-confirma que el arreglo de la RAM de `_datos()` (`C31(a)`, ronda 6) no reabre ese caso.
+**Pro tip, a finding confirming something already closed**: `_d2.py` (part of the harness of the container engines) reproduces the exact scenario that motivated the pitfall of the `D2` historical —prose with commas classified as CSV— and today it gives `ok_parcial`, no `fallo`. It's not an effect of
+`C31`: `.txt`/`.md` they're not in `EXT_TABULARES` before this round (closed in
+`bench/sondeo-documental.md` §2.3), so they never enter through the CSV branch `_datos()`. It is confirmed that the arrangement of the RAM of `_datos()` (`C31(a)`, round 6) don't reopen that case.
 
-### 4.3 Sellado — RESONDEO declarado, no resellado por algoritmo
+### 4.3 Sealing — declared SONDEO, not reprinted by algorithm
 
-Los cinco `filex/sondeo/*.json` llevan ahora `"interprete": "3.11"` (la granularidad nueva de
-§1) y `nota_huella` diciendo explícitamente que es un resondeo, con el motivo — la trampa 44 pide
-que la nota no pueda leerse como lo que no es.
+The five `filex/sondeo/*.json` they're on now `"interprete": "3.11"` (the new granularity of §1) and `nota_huella` explicitly saying that it is a resonation, for the reason — the pitfall 44 asks that the note cannot be read as what is not.
 
 ```
 sellado filex/sondeo/imagemagick.json      interprete= 3.11
@@ -234,56 +161,32 @@ sellado filex/sondeo/doc_libreoffice.json  interprete= 3.11
 sellado filex/sondeo/doc_pandoc.json       interprete= 3.11
 ```
 
-**Verificado tras el sellado** (`pruebas/test_sondeo.py -q`): **48 passed, 14 subtests passed,
-0 failed** — ni un motor en `interprete_distinto` ni en `caducados`.
+**Verified after sealing** (`pruebas/test_sondeo.py -q`): **48 passed, 14 subtests passed, 0 failed** — not a motor in `interprete_distinto` nor in `caducados`.
 
 ---
 
-## 5. Verificación de este PR
+## 5. Verification of this PR
 
-- **MEDIDO — suite integral**, `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q`,
-  **dos corridas completas** (la máquina está cargada, y una corrida con rojo no dice nada sin
-  repetirla):
-  - 1ª corrida: **453 passed, 3 skipped, 127 subtests, 1 failed** —
-    `test_cancelacion_procesos::DuenoMuerto::test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`,
-    con `'failed' != 'working'`. **Pasa aislado** (1 passed en 2,49 s): mismo patrón de ruido de
-    máquina que ya se vio en las rondas 5 y 6, siempre dentro de la misma clase
-    (`DuenoMuerto`/cancelación con temporización real), nunca en un módulo que esta rama toque.
-  - 2ª corrida: **454 passed, 3 skipped, 127 subtests, 0 failed**, en 202,53 s. **VERDE**, que es
-    el criterio del encargo.
-- **Intérprete:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe` = **3.11.9**, el
-  mismo que sella los cinco `filex/sondeo/*.json` (ahora con `interprete: "3.11"`, granularidad
-  nueva).
-- **Entorno:** Windows 10, *worktree* en `C:\`. Docker Desktop **UP** durante toda la tanda
-  (usado para el resondeo de los tres motores de contenedor y para `C20`; verificado con
-  `docker ps` antes de cada tramo, y sin contenedores huérfanos después —"contenedores NUEVOS
-  vivos: 0" en el log de `_sonda23.py`).
-- **Qué quedó fuera y por qué:** la estabilidad de `ast.dump` entre parches de la misma menor
-  de Python (§1.3, PENDIENTE declarado — no hay binario de Windows para un segundo 3.11.x en
-  esta máquina); un barrido de `--psm` para `C20` (§2.2, habría mezclado dos preguntas); las dos
-  guardas que le faltan al acuerdo `spa`/`eng` para entrar como regla (§2.3, encargo nuevo).
-- **Estado de la máquina:** cargada durante toda la tanda (24-28 procesos de Python, 63-96 % de
-  CPU en las muestras). El único fallo de las dos corridas de la suite es de esa clase —
-  declarado, reproducido en aislamiento, y la segunda corrida limpia confirma que no es
-  estructural a esta rama.
-- **`ci/integridad.py`:** **MEDIDO**, 9/9 en verde (`Todo en orden.`), con `PYTHONIOENCODING=utf-8`
-  (matiz de consola ya declarado en la ronda 6, no un defecto nuevo).
+- **MEASURED — Integral suite**, `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q`,
+  **two full cumshots** (the machine is loaded, and a red run says nothing without repeating it):
+  - 1st cumshot: **453 passed, 3 skipped, 127 subtests, 1 failed** —
+    `test_cancelacion_procesos::DuenoMuerto::test_sin_deteccion_el_trabajo_se_queda_working_para_siempre`, with `'failed' != 'working'`. **It's isolated** (1 passed en 2,49 s): same machine noise pattern that was already seen in the rounds 5 and 6, always in the same class (`DuenoMuerto`/cancellation with real timer), never in a module that this branch touches.
+  - 2nd cumshot: **454 passed, 3 skipped, 127 subtests, 0 failed**, in 202,53 s. **GREEN**, which is the criterion of the commission.
+- **Interpreter:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe` = **3.11.9**, the same as the five `filex/sondeo/*.json` (now `interprete: "3.11"`, new granularity).
+- **Environment:** Windows 10, *worktree* in `C:\`. Docker Desktop **UP** all the way around the batch (used for the resonating of the three container engines and for `C20`; verified with
+  `docker ps` before each stage, and without orphan containers afterwards —"containers NEW living: 0" in log `_sonda23.py`).
+- **What was left out and why:** stability `ast.dump` between patches of the same Python minor (§1.3, PENDING declared — there is no Windows binary for a second 3.11.x on this machine); a sweep `--psm` for `C20` (§2.2, would have mixed two questions); the two guards that lack the agreement `spa`/`eng` to enter as a rule (§2.3, new order).
+- **Machine state:** loaded throughout the batch (24-28 Python processes, 63-96 % CPU in the samples). The only fault of the two runners of the suite is that class — declared, reproduced in isolation, and the second clean run confirms that it is not structural to this branch.
+- **`ci/integridad.py`:** **MEASURED**, 9/9 in green (`Todo en orden.`), with `PYTHONIOENCODING=utf-8` (console matiz already declared in the round 6, not a new defect).
 
-## 6. Riesgos y pendientes
+## 6. Risks and pending
 
-- **`ast.dump` entre parches 3.11.x**: sin medir con dos intérpretes reales (§1.3). Si algún día
-  se puede compilar un segundo parche, es la medida que cerraría el PENDIENTE de raíz.
-- **`C20` con las dos guardas** (longitud mínima, comparación tolerante a sustitución
-  acentuada): encargo nuevo, con el corpus y el método ya preparados aquí.
-- **`--psm` de Tesseract 5.5.0 dentro de `filex-c13`**: no se ha medido su tabla completa (solo
-  el control puntual de §2.2). Dado que la trampa 78 del proyecto ya midió que el `--psm` vale
-  hasta 42,78 puntos con OTRO Tesseract, no hay que asumir que la tabla se transfiere.
-- **Fallo de ruta absoluta en `tesseract` dentro del contenedor** (nota en el MANIFIESTO §1):
-  reproducido y evitado con `--workdir` + rutas relativas, pero no diagnosticado más allá de dos
-  intentos (regla de `CLAUDE.md` §3). Candidato a trampa nueva, junto con `--workdir` de Docker
-  mal interpretado por Git Bash sin `MSYS_NO_PATHCONV` — los dos hallazgos son de esta ronda y
-  no los añado yo a `CLAUDE.md` (solo la consolidación toca maestros).
+- **`ast.dump` between patches 3.11.x**: without measuring with two real interpreters (§1.3). If one day you can compile a second patch, it is the measure that would close the root PENDING.
+- **`C20` with the two guards** (minimum length, tolerant comparison to accentuated replacement): new order, with the corpus and method already prepared here.
+- **`--psm` of Tesseract 5.5.0 inside `filex-c13`**: your complete table has not been measured (only the punctual control of §2.2). Since the pitfall 78 of the project already measured `--psm` it's worth it 42,78 points with OTRO Tesseract, we must not assume that the table is transferred.
+- **Absolute route failure in `tesseract` inside the container** (note in the MANIFIESTO §1):
+  reproduced and avoided with `--workdir` + relative routes, but not diagnosed beyond two attempts (regulatory of `CLAUDE.md` §3). Candidate for new pitfall, along with `--workdir` of Docker misinterpreted by Git Bash `MSYS_NO_PATHCONV` — the two findings are from this round and I don't add them to it `CLAUDE.md` (only the consolidation plays teachers).
 
-## Entrega
+## Delivery
 
-Commit en `edicius2002/filex-cpu`. No se empuja ni se abre PR — lo hace el maestro.
+Commit en `edicius2002/filex-cpu`. No PR is pushed or open — the teacher does.

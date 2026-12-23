@@ -1,13 +1,16 @@
 # Gotenberg — `gotenberg/gotenberg`
-12.9k estrellas · **MIT** · Go · 38.4k líneas
 
-**Veredicto: no es base, es una dependencia candidata. Su arquitectura modular sí merece copiarse.**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/gotenberg.md)
 
-API HTTP que convierte a PDF orquestando binarios en un contenedor. `pkg/modules/` es una lista de módulos independientes:
+12.9k stars · **MIT** · Go · 38.4k lines
+
+**Veredicto: is not a base, it is a candidate unit. Its modular architecture does deserve to be copied.**
+
+HTTP API that converts PDF orchestrating binary into a container. `pkg/modules/` is a list of independent modules:
 `api`, `chromium`, `exiftool`, `libreoffice`, `pdfcpu`, `pdfengines`, `pdftk`, `prometheus`, `qpdf`, `webhook`.
 
-**Lo bueno:** cada motor es un módulo aislado con su ciclo de vida propio; incluye `prometheus` (métricas) y `webhook` (asincronía) como módulos de primera clase, no como añadidos. Mantiene **LibreOffice residente** en lugar de arrancarlo por petición — justo la estrategia que recomiendan las mediciones de arranque en frío de `bench/results.md`.
+**Good:** each motor is an isolated module with its own life cycle; it includes `prometheus` (metrics) and `webhook` (asynchrony) as first class modules, not as added. It maintains **LibreOffice resident** instead of booting it on request — just the strategy that recommends cold-startup measurements `bench/results.md`.
 
-**Uso recomendado en FileX:** en lugar de pelearse con la instalación de LibreOffice en Windows, levantar Gotenberg en Docker y usarlo como motor de ofimática a PDF. Es MIT, así que no impone nada.
+**Recommended use in FileX:** instead of fighting with the LibreOffice installation on Windows, lifting Gotenberg on Docker and using it as an office engine to PDF. It’s MIT, so it doesn’t impose anything.
 
-**Nota de clonado:** falló con `--depth 1` por el límite de rutas de Windows (un fichero de prueba en sueco con nombre larguísimo). Se resolvió con `git -c core.longpaths=true clone`.
+**Clone note:** failed with `--depth 1` by the limit of Windows routes (a test file in Swedish with a very long name) `git -c core.longpaths=true clone`.

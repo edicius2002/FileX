@@ -1,793 +1,511 @@
-# Cabos de MCP y techos declarados — `C36`, `C28`, `C16`
+# MCP inventory and declared limits (C36, C28, C16)
 
-**worker2, carril CPU/Docker, ronda 14** · rama `cpu/mcp-cabos-y-techos` ·
-salidas en `bench/salidas-mcp-cabos-techos/`
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/mcp-cabos-y-techos.md)
 
-Dos encargos distintos en un informe, y conviene separarlos desde el título:
+**worker2, CPU/Docker lane, round 14** · branch `cpu/mcp-cabos-y-techos` · outputs in `bench/salidas-mcp-cabos-techos/`
 
-- **`C36`** son **cabos de MCP** que se cierran **midiendo**: tres de los cinco
-  pendientes vivos de `hito4-mcp.md` §13 (ítems 5, 6 y 2), más la
-  **instrumentación** del que no se puede forzar (ítem 3) y la declaración
-  expresa del que queda fuera (ítem 1).
-- **`C28`** y **`C16`** son **techos ya medidos por dos rutas independientes**.
-  Aquí no se vuelve a medir nada: se escribe **qué queda exactamente fuera,
-  cuánto costaría pasar del techo y con qué fuente de ficheros, y la afirmación
-  exacta que se puede publicar hoy**. La decisión de cerrar las filas es del
-  maestro.
+Two different orders in a report, and it is appropriate to separate them from the title:
 
-**Las cinco frases que resumen el informe:**
+- **`C36`** are **MCP strings** that close **measuring**: three of the five living open items `hito4-mcp.md` §13 (items 5, 6 and 2), more
+  **instrumentation** of which one cannot force (item 3) and the express statement of the one remaining (item 1).
+- **`C28`** and **`C16`** are **ceilings already measured by two independent routes**.
+  Here is no more measurement: it is written **what exactly is left out, how much it would cost to go from the ceiling and with what file source, and the exact statement that can be published today**. The decision to close the ranks is from the teacher.
 
-1. **`session.list_roots()` —la vía por la que FileX pregunta los roots— está
-   DEPRECADA en el protocolo 2026-07-28, y el servidor de FileX ya emite hoy el
-   aviso: 1 `MCPDeprecationWarning` al construirse, contra 0 del control sin el
-   manejador de roots — MEDIDO.**
-2. **Un fallo transitorio de `roots/list` dejaba la sesión denegada PARA
-   SIEMPRE: `sin_acceso = True` sellado con `_resuelto = True`, y el reintento
-   del cliente no volvía a preguntar (1 llamada, no 2) — MEDIDO y ARREGLADO.**
-   Es la trampa 43 —*separar «no se puede» de «no está»*— dentro de un módulo
-   que ya la citaba.
-3. **La regla de subsunción de `PLAN-ORQUESTADOR.md` §4.4 tiene dos conjuntos y
-   sólo uno es automatizable, y el precio está medido:** contra el único
-   catálogo con respuesta conocida —las 27 herramientas de `video-audio-mcp`, de
-   las que `RESULTADOS-MCP.md` §4 declara 13 casos particulares de 2— el
-   predicado estricto atrapa **2 de 13** y el relajado **13 de 13 con 1 falso
-   positivo irreducible**. FileX da **0 con las dos variantes**.
-4. **Mi propio arnés midió su doble en vez de a FileX, y la corrección invierte
-   la respuesta:** con un `roots/list` que no cede el bucle de eventos, dos
-   herramientas concurrentes daban **1** ida y vuelta; con un punto de
-   suspensión donde un `roots/list` real lo tendría, dan **2 de 2**. La caché de
-   roots **no es segura en la primera llamada concurrente**.
-5. **La partición de los 56 destinos inescribibles que publica la trampa 72 de
-   `CLAUDE.md` suma 42, no 56** — le faltan tres clases (8 sin clasificar, 4 de
-   vips, 2 `AVERROR_INVALIDDATA`). La partición completa, de ocho clases, está en
-   `firmas-cierre.md` §4.4 y sí suma 56. Es la trampa 48 sobre otro recuento.
+**The five sentences that summarize the report:**
+
+1. **`session.list_roots()` —the way FileX asks the roots—is DEPRECTED in the protocol 2026-07-28, and the FileX server is already issuing today the notice: 1 `MCPDeprecationWarning` when they were built, against 0 control without root handler — MEASURED.**
+2. **A transient failure of `roots/list` I was leaving the denied session for the first time: `sin_acceso = True` sealed with `_resuelto = True`, and the client's re-intent never asked again (1 call, no 2) — MEASURED AND ARMED.** This is pitfall 43 —*“You cannot” separate from “not»*— inside a module that already quoted it.
+3. **The rule of subsumption `PLAN-ORQUESTADOR.md` §4.4 has two sets and only one is automated, and the price is measured:** against the only known catalogue of the 27 tools for `video-audio-mcp`, of the `RESULTADOS-MCP.md` §4 declares 13 particular cases of 2— the strict preaching catch **2 of 13** and the relaxed **13 of 13 with 1 false positive**. FileX returns **0 with the two variants**.
+4. **My own harness measured his double instead of FileX, and the correction reverses the answer:** with a `roots/list` that does not yield the event loop, two concurrent tools gave **1** back and forth; with a suspension point where a `roots/list` I would have it, they give **2 of 2**. The root cache **is not sure in the first concurrent call**.
+5. **The partition of the 56 inscribed destinations that publish the pitfall 72 of
+   `CLAUDE.md` amount 42, no 56** — missing three classes (8 without classifying, 4 of vips, 2 `AVERROR_INVALIDDATA`). The entire partition, eight-class, is in
+   `firmas-cierre.md` §4.4 and yes, 56. This is pitfall 48 about another account.
 
 ---
 
-## 0. Cómo se midió, y con qué máquina
+## 0. How he measured himself, and with what machine
 
 | | |
 |---|---|
-| **Intérprete** | `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, **3.11.9, win32**. Es el único venv con `mcp>=2.0.0` (trampa 14) |
+| **Interpreter** | `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, **3.11.9, win32**. It's the only venv with `mcp>=2.0.0` (pitfall 14) |
 | **SDK** | `mcp 2.0.0`, `mcp-types 2.0.0` |
-| **Entorno** | Docker levantado (`docker info` → `29.4.3`) |
-| **Estado de la máquina** | **NO despejada**: hay otro worker en el carril GPU trabajando en paralelo. Ninguna cifra de este informe es un TIEMPO — son recuentos y veredictos deterministas, insensibles a la contención (trampa 101 declarada, no sorteada) |
-| **Corpus** | `git lfs checkout` hecho; `corpus/imagen/tipico.png` = **42 855 B**, no 130 (trampas 34 y 107: se comprueba el TAMAÑO, y la sonda lo publica en su JSON) |
-| **Lock de GPU** | **NO tomado**. Nada de esto usa la tarjeta |
+| **Environment** | Docker up (`docker info` → `29.4.3`) |
+| **Machine state** | **Don't clear**: there is another worker on the GPU lane working in parallel. No figure of this report is a TIEMPO — they are deterministic, insensitive, recounts and verdicts (trampas 101 declared, not drawn) |
+| **Corpus** | `git lfs checkout` done; `corpus/imagen/tipico.png` = **42 855 B**, no 130 (pitfalls 34 and 107: checks the TAMAÑO, and the probe publishes it in its JSON) |
+| **GPU Lock** | **NOT TAKE**. None of this uses the card |
 
 ---
 
-## 1. `C36` ítem 2 — qué le pasa a `roots` en el protocolo 2026-07-28
+## 1. `C36` I'm afraid of it 2 — what's wrong with him `roots` in the protocol 2026-07-28
 
-`hito4-mcp.md` §13 lo dejó escrito como *«R13 entera depende de ello. No lo he
-investigado»*. Se investiga **ejecutando el SDK instalado**, no leyendo la
-especificación: lo que sólo se lea queda `PENDIENTE` y se dice cuál es
-(trampa 111).
+`hito4-mcp.md` §13 he left it written as *«R13 I haven't investigated him»*. Investigations **running the SDK installed**, not reading the specification: what is only read `PENDIENTE` and it is said what is (pitfall) 111).
 
 **Sonda:** `bench/salidas-mcp-cabos-techos/sonda_protocolo.py` →
 `protocolo.json`.
 
-### 1.1 Lo MEDIDO
+### 1.1 Measured results
 
-| Celda | Resultado |
+| Cell | Result |
 |---|---|
 | `KNOWN_PROTOCOL_VERSIONS` | `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`, **`2026-07-28`** (5) |
 | `LATEST_PROTOCOL_VERSION` | **`2026-07-28`** |
-| `SUPPORTED_PROTOCOL_VERSIONS` | las cinco |
+| `SUPPORTED_PROTOCOL_VERSIONS` | five |
 | `ServerSession.list_roots.__deprecated__` | **`"The roots capability is deprecated as of 2026-07-28 (SEP-2577)."`** |
-| **Avisos al construir el servidor de FileX** | **1**, `MCPDeprecationWarning`, con ese texto exacto |
-| **Control negativo: `Server(...)` sin `on_roots_list_changed`** | **0 avisos** |
-| Capacidades que declara el servidor de FileX | `tools` (`list_changed: false`), `experimental`, `extensions`. Ni `resources` ni `prompts` — como estaba medido |
-| `ListRoots` (marcador de *resolver*) | **existe y NO está deprecado** |
-| Campos de `ClientCapabilities` | `elicitation`, `experimental`, `extensions`, **`roots`**, `sampling`, `tasks` |
+| **Notices when building the FileX server** | **1**, `MCPDeprecationWarning`, with that exact text |
+| **Negative control: `Server(...)` without `on_roots_list_changed`** | **0 warnings** |
+| Capabilities declaring FileX Server | `tools` (`list_changed: false`), `experimental`, `extensions`. Nor `resources` nor `prompts` — as measured |
+| `ListRoots` (marker *resolve*) | **exists and is NOT pre-deprecated** |
+| Campos `ClientCapabilities` | `elicitation`, `experimental`, `extensions`, **`roots`**, `sampling`, `tasks` |
 
-**La atribución es limpia porque la sonda lleva su refutación dentro**
-(trampa 111): el aviso lo dispara `on_roots_list_changed`, y se demuestra
-construyendo el mismo `Server` sin ese manejador, que emite **0**.
+**Attribution is clean because the probe carries its refutation inside** (pitfall 111): the warning shoots him `on_roots_list_changed`, and it is proved to be building the same `Server` without that handler, it emits **0**.
 
-**La respuesta a la pregunta del pendiente, con la traza delante:** a `roots`
-**no le sustituye una capacidad nueva — se le retira el canal**. Lo que cambia
-es el *transporte* de la pregunta, y lo dice el propio SDK en el docstring de
-`mcp/server/mcpserver/resolve.py`, que la sonda guarda entero en
+**The answer to the question of the slope, with the trace ahead:** to `roots`
+**does not replace a new capacity — the channel is removed**. What changes is the *transport* of the question, and the SDK itself says in the docstring of
+`mcp/server/mcpserver/resolve.py`, that the probe keeps whole in
 `protocolo.json`:
 
-> *«The transport follows the negotiated protocol: **>= 2026-07-28 batches the
-> requests into an `InputRequiredResult` and resumes when the client retries
-> with `input_responses`/`request_state`**; <= 2025-11-25 sends each standalone
-> server-to-client request mid-call. […] **Resolver bodies may re-run on every
-> round**»*
+> *«The transport follows the negotiated protocol: **>= 2026-07-28 batches the requests into an `InputRequiredResult` and resumes when the client retries with `input_responses`/`request_state`**; <= 2025-11-25 each standalone server-to-client request mid-call. […] **Solver bodies may re-run on every round**»*
 
-Es decir: la vía que FileX usa hoy —una petición `roots/list` del servidor al
-cliente **a media llamada**— es exactamente la que 2026-07-28 deja de tener. Lo
-que queda en su sitio es el *resolver* `Annotated[T, Resolve(fn)]` que devuelve
-`ListRoots()`, y cuyo cuerpo **puede volver a ejecutarse en cada ronda** — que
-es, literalmente, el ítem 6 de este mismo encargo. **Los dos pendientes de §13
-son el mismo mecanismo visto desde dos lados**, y ninguno de los dos lo decía.
+I mean, the way FileX uses today — a request `roots/list` from the server to the customer **half-call**— it's exactly the one that's 2026-07-28 what's left in his place is the one *resolve* `Annotated[T, Resolve(fn)]` which returns
+`ListRoots()`, and whose body **can be executed again in each round** — which is literally the item 6 of this same commission. **The two open items §13 are the same mechanism seen from two sides**, and neither of us said it.
 
-### 1.2 Lo PENDIENTE, dicho por su nombre
+### 1.2 The PENDING, said by his name
 
-- **Qué dice SEP-2577.** No lo he leído: no hay red en esta sesión y el texto de
-  la SEP no está en el árbol. Todo lo de arriba sale de **ejecutar el SDK**, que
-  es una implementación de la especificación, no la especificación.
-- **Cuándo dejará Claude Code de negociar `2025-11-25`.** `hito4-mcp.md` mide
-  que hoy negocia esa versión. No he vuelto a comprobarlo en esta sesión, así
-  que lo heredo marcado como heredado.
-- **Si `roots` se retira o sólo se deprecia.** Sigue siendo campo de
-  `ClientCapabilities` en `mcp-types 2.0.0` y `ListRoots` no está deprecado: eso
-  es compatible con «deprecado pero vivo» y con «vivo sólo para versiones
-  viejas». El SDK no lo distingue por sí solo.
+- **What's SEP saying-2577.** I haven't read it: there is no network in this session and the text of the SEP is not in the tree. Everything above comes out of the tree **run the SDK**, which is an implementation of the specification, not the specification.
+- **When Claude Code will leave to negotiate `2025-11-25`.** `hito4-mcp.md` I've never checked it again at this session, so I inherited it as an inherited.
+- **If `roots` withdrawn or only depreciated.** It's still a field of
+  `ClientCapabilities` in `mcp-types 2.0.0` and `ListRoots` is not pre-precated: this is compatible with "precated but alive" and with "live only for old versions". The SDK does not distinguish it alone.
 
-### 1.3 Hallazgo lateral, y no es pequeño: **Tasks**
+### 1.3 Side finder, and not small: **Tasks**
 
-`PLAN-ORQUESTADOR.md` §5.3 justifica construir el asa `job_id` entera con esta
-premisa: *«Tasks (SEP-1686) **fue eliminado de la especificación**, así que el
-asa hay que construirla entera»*. Contra el SDK instalado — MEDIDO:
+`PLAN-ORQUESTADOR.md` §5.3 justifies building the handle `job_id` whole with this premise: *«Tasks (SEP-1686) **was removed from the specification**, so the handle has to be built whole»*. Against the installed SDK — MEASURED:
 
-- **`ServerCapabilities` tiene el campo `tasks`**, y `ClientCapabilities`
-  también.
-- `mcp_types` exporta **30 tipos** de tarea: `Task`, `TaskStatus`,
+- **`ServerCapabilities` it's got the field `tasks`**, and `ClientCapabilities` also.
+- `mcp_types` export **30 types** task: `Task`, `TaskStatus`,
   `CreateTaskResult`, `GetTaskRequest`, `GetTaskResult`, `CancelTaskRequest`,
   `ListTasksRequest`, `TaskMetadata`, `TaskStatusNotification`…
 - **`TaskStatus` = `working | input_required | completed | failed | cancelled`** —
-  cuatro de los cinco estados son exactamente los que la herramienta `job` de
-  FileX inventó a mano.
-- **Ninguno de los cinco tipos sondeados está marcado deprecado** (`Task`,
+  four of the five states are exactly the ones that the tool `job` FileX invented by hand.
+- **None of the five probed types is marked as deprecated** (`Task`,
   `CreateTaskResult`, `GetTaskRequest`, `CancelTaskRequest`,
-  `ListTasksRequest`: los cinco `False`).
-- **Y el matiz que evita convertir esto en una refutación alegre:** los siete
-  docstrings sondeados dicen, uniformemente, **«(2025-11-25 only)»**.
+  `ListTasksRequest`: the five `False`).
+- **And the nuance that prevents this from turning into a joyful refutation:** the seven probe docstrings say, evenly, **«(2025-11-25 only)»**.
 
-**Lo que esto sí permite afirmar (MEDIDO):** en `mcp 2.0.0`, la superficie de
-Tasks existe entera, sin deprecar, y acotada por su propia documentación a
-`2025-11-25` — **que es justo la versión que Claude Code negocia hoy**. **Lo que
-NO permite afirmar:** que §5.3 se equivoque. Su frase es probablemente correcta
-**para 2026-07-28** y engañosa para el presente.
+**What this does allow to assert (MEASURED):** in `mcp 2.0.0`, the surface of Tasks exists entirely, without prepping, and attached by its own documentation to
+`2025-11-25` — **that is fair the version that Claude Code negotiates today**. **What does NOT allow to assert:** that §5.3 your sentence is probably correct
+**for 2026-07-28** and deceitful for the present.
 
-**PENDIENTE, y propongo fila nueva:** medir si un `convert` largo se puede
-entregar como `Task` nativo contra Claude Code 2.1.238 en vez de con el
-`job_id` propio, y qué costaría en catálogo. No cabía en este encargo y no lo he
-tocado.
+**PENDING, and I propose new row:** measure if `convert` long can be delivered as `Task` native against Claude Code 2.1.238 instead of with him
+`job_id` I couldn't get it on this job and I didn't touch it.
 
 ---
 
-## 2. `C36` ítem 6 — idempotencia real ante `Resolve(ListRoots)` doble
+## 2. `C36` I'm afraid of it 6 — actual idempotence `Resolve(ListRoots)` double
 
-El pendiente de §13: *«El cuerpo está escrito idempotente hasta la línea de
-roots, pero **no se ha ejercitado un cliente que lo dispare**: Claude Code usa
-hoy la vía clásica»*.
+The slope §13: *«The body is written idempotent to the root line, but **no customer has exercised that shoots him**: Claude Code uses classic track today»*.
 
-**Arnés:** `bench/salidas-mcp-cabos-techos/sonda_idempotencia.py` →
-`idempotencia.json` (y `idempotencia_antes.json`, la misma sonda antes del
-arreglo de M3). Recupera el manejador **real** que `filex.mcp.construir()`
-registró en `Server._request_handlers["tools/call"]` y lo invoca con el modelo
-de parámetros que el propio `HandlerEntry` declara: es el camino de producción,
-no una copia (trampa 109).
+**Test harness:** `bench/salidas-mcp-cabos-techos/sonda_idempotencia.py` →
+`idempotencia.json` (and `idempotencia_antes.json`, the same probe before the arrangement M3). Recovers the handler **actual** that `filex.mcp.construir()` registered `Server._request_handlers["tools/call"]` and invokes it with the model of parameters that the own `HandlerEntry` states: it is the way of production, not a copy (pitfall 109).
 
-### 2.1 M0 — el pendiente atribuye la causa a medias
+### 2.1 M0 — the slope attributes the cause to mean
 
-| Celda | Resultado |
+| Cell | Result |
 |---|---|
-| Maquinaria de `Resolve` en `mcp.server.lowlevel` | **ninguna**: `Resolve`, `ListRoots`, `Elicit`, `Sample` → **0 de 4** |
-| La misma en `mcp.server.mcpserver.resolve` | **4 de 4** |
-| ¿Puede FileX sufrir hoy la doble ejecución? | **NO** |
+| Machinery `Resolve` in `mcp.server.lowlevel` | **none**: `Resolve`, `ListRoots`, `Elicit`, `Sample` → **0 of 4** |
+| Same in `mcp.server.mcpserver.resolve` | **4 of 4** |
+| Can FileX suffer today double execution? | **NO** |
 
-**El hecho de §13 es cierto y la causa está incompleta.** No es sólo que *el
-cliente* use la vía clásica: **FileX construye su servidor con
-`mcp.server.lowlevel.Server`, y la maquinaria de `Resolve` vive en
-`mcp.server.mcpserver`**, que FileX no usa. Aunque mañana Claude Code negociara
-2026-07-28, el cuerpo de FileX **seguiría sin poder** re-ejecutarse por esta vía:
-lo que le pasaría es otra cosa —que `session.list_roots()` está deprecado (§1)—.
-Es la trampa 58: *el hecho no implica la causa*, y quien hubiera esperado a un
-cliente nuevo habría esperado a la mitad equivocada del sistema.
+**The fact of §13 is true and the cause is incomplete.** It's not just that *the client* use the classic pathway: **FileX builds your server with
+`mcp.server.lowlevel.Server`, and machinery `Resolve` lives in
+`mcp.server.mcpserver`**, that FileX doesn't use, even if tomorrow Claude Code will negotiate 2026-07-28, the body of FileX **I'd still be out of power** to be executed by this way:
+what would happen to him is another thing—that `session.list_roots()` it's pre-pre-trial (§1)—.
+This is pitfall 58: *the fact does not imply the cause*, and whoever would have waited for a new client would have waited half the wrong system.
 
-### 2.2 M1/M2 — la caché, y por qué el orden del cuerpo es la pieza que aguanta
+### 2.2 M1/M2 — I cache it, and why the order of the body is the piece that holds
 
-Dos llamadas idénticas a `convert`, misma sesión:
+Two calls identical to `convert`, same meeting:
 
-| Magnitud | Valor |
+| Magnitude | Value |
 |---|---|
-| `roots/list` pedidos | **1** |
-| `job_id` devueltos | **2, distintos** (`20ef99338f41`, `abee12ff3de3`) |
-| trabajos registrados | **2** |
+| `roots/list` orders | **1** |
+| `job_id` returned | **2, different** (`20ef99338f41`, `abee12ff3de3`) |
+| registered | **2** |
 
-**La caché de roots cumple** (1 pregunta por sesión, no una por herramienta): es
-la primera vez que R13 se comprueba por ejecución y no por lectura. **Y el cuerpo
-más allá de la línea de roots NO es idempotente**, ni pretende serlo: dos
-llamadas gastan dos `job_id` y lanzan dos conversiones al mismo destino. Eso es
-correcto para dos llamadas normales, y es exactamente por lo que **la posición
-de `asegurar()` como primera sentencia del manejador es carga estructural y no
-estilo**: bastaría moverla una línea por debajo de `Trabajos.nuevo()` para que
-una re-ejecución filtrara un `job_id` por ronda. Hoy está bien puesta —
-comprobado en el código que se ejecuta, no en el comentario que lo dice.
+**The root cache fulfills** (1 question per session, not one per tool): it is the first time that R13 is checked for execution and not for reading. **And the body beyond the root line is NOT idempotent**, and it's not like two calls are spending two `job_id` and they launch two conversions to the same destination. That's right for two normal calls, and that's exactly why **position
+of `asegurar()` as the first sentence of the handler is structural and non-style load**: it would be enough to move a line below it `Trabajos.nuevo()` for a re-execution to filter `job_id` today is well placed — checked in the code that is executed, not in the comment that says it.
 
-### 2.3 M3 — el fallo, y es un fallo de verdad
+### 2.3 M3 — the fault, and it's a real fault
 
-Se hace fallar **una** vez a `roots/list` (que es lo que haría un canal de vuelta
-caído, un `NoBackChannelError`, o el aborto que 2026-07-28 introduce), con el
-servidor arrancado **sin `--raiz`**:
+It's getting failed **a** time to `roots/list` (that is what would make a fallen back channel, a `NoBackChannelError`, or abortion 2026-07-28 enter), with the server torn **without `--raiz`**:
 
-| | **Antes** (`idempotencia_antes.json`) | **Después** |
+| | **Before** (`idempotencia_antes.json`) | **After** |
 |---|---|---|
-| `roots/list` tras el fallo | 1 | 1 |
+| `roots/list` after the failure | 1 | 1 |
 | `sin_acceso` | `true` | `true` |
 | `_resuelto` | **`true`** | **`false`** |
-| **`roots/list` en el reintento del cliente** | **1 — no vuelve a preguntar** | **2** |
-| Respuesta del reintento | `{"error": "ruta no accesible"}` | el `inspect` completo |
-| `sin_acceso` tras el reintento | **`true` — para siempre** | **`false`** |
+| **`roots/list` in the client’s re-entry** | **1 — don't ask again** | **2** |
+| Rearrest response | `{"error": "ruta no accesible"}` | the `inspect` complete |
+| `sin_acceso` after the re-entry | **`true` — forever** | **`false`** |
 
-**Un fallo transitorio quedaba sellado como una denegación permanente de toda la
-sesión.** El `except Exception` de `asegurar()` no distinguía *«el cliente no
-tiene roots»* —legítimo, es el caso de `--raiz` sola— de *«no se pudo
-preguntar»*, y detrás ponía `_resuelto = True`. Es la **trampa 43** —*toda
-detección por excepción necesita separar «no se puede» de «no está»*— reaparecida
-en un módulo cuyo propio comentario ya nombraba la primera mitad del problema.
+**A transitional failure was sealed as a permanent denial of the entire session.** The `except Exception` of `asegurar()` not distinguishing *«the client has no roots»* —legitimate, it's the case of `--raiz` alone— *«couldn't ask»*, and back `_resuelto = True`. Is the **pitfall 43** —*all detection by exception needs to separate “no can” from “no»*— reopened
+in a module whose own commentary no longer named the first half of the problem.
 
-**Y el modo de fallo es del peor tipo:** la respuesta es el mensaje opaco de R1/R4,
-que es *correcto de cara al usuario* y por eso **indistinguible de una
-denegación legítima** para quien depura. Nadie lo habría visto sin provocarlo.
+**And the fault mode is the worst kind:** the answer is the opaque message R1/R4, which is *correct from the user* and that's why **indistinguishable of a legitimate denial** no one would have seen him without provoking him.
 
-**El arreglo no clasifica excepciones, porque no son clasificables**: se limita a
-**no sellar el resultado en la única esquina donde volver a preguntar puede
-cambiar la respuesta** — falló la pregunta *y* no queda ninguna raíz efectiva:
+**The arrangement does not classify exceptions, because they are not categorized**: is limited to
+**not sealing the result in the only corner where to ask again can change the answer** — failed the question *and* there is no effective root left:
 
 ```python
 self._resuelto = not (fallo and not efectivas)
 ```
 
-Coste: una ida y vuelta más por llamada, y sólo en la sesión que ya estaba
-denegada. El contrapunto está medido y también es prueba: **con `--raiz` puesta,
-un fallo del cliente SÍ se sella** (1 llamada, no 2), porque la respuesta ya es
-buena y repreguntar no la cambiaría.
+Cost: one more round trip per call, and only in the session that was already denied. The counterpoint is measured and also test: **with `--raiz` set, a customer failure YES sella** (1 call, no 2), because the answer is already good and re-requiring would not change it.
 
-Tres pruebas nuevas en `pruebas/test_hito4.py` (`RootsCacheYFallo`):
+Three new tests on `pruebas/test_hito4.py` (`RootsCacheYFallo`):
 `test_los_roots_se_preguntan_UNA_vez_por_sesion`,
 `test_un_fallo_al_preguntar_NO_deja_la_sesion_denegada_para_siempre`,
 `test_un_fallo_CON_raiz_de_servidor_si_se_sella`.
 
-### 2.4 M4 — mi arnés midió a mi arnés, y la corrección invierte el signo
+### 2.4 M4 — my harness measured my harness, and the correction reverses the sign
 
-Primera versión, dos herramientas lanzadas a la vez con la caché fría:
-**1 `roots/list`**. Parecía un resultado — la caché aguanta la concurrencia.
+First version, two tools launched at once with the cold cache:
+**1 `roots/list`**. It seemed like a result — the cache held the concurrence.
 
-**Era falso, y lo delató la celda que registra si la condición se dio.** Mi
-`list_roots` falso era un `async def` **sin un solo `await` dentro**, así que no
-devuelve el control al bucle de eventos: las dos corrutinas se ejecutaron **en
-serie**, y el `entradas_simultaneas_en_roots_list` que añadí para comprobarlo
-valía **1**. Es la trampa 38: *registra si la condición que dices reproducir se
-dio, no sólo el resultado*.
+**It was false, and the cell that records it was delated if the condition was given.** My
+`list_roots` false was a `async def` **without a single `await` inside**, so it does not return control to the event loop: the two corrutins were executed **serial**, and the `entradas_simultaneas_en_roots_list` I added to check it was worth it **1**. This is pitfall 38: *register if the condition you say reproduce was given, not only the result*.
 
-Con un punto de suspensión donde un `roots/list` real —una ida y vuelta por el
-cable— lo tendría:
+With a suspension point where a `roots/list` real—a round-trip cable—would have it:
 
-| Variante del doble | `roots/list` | entradas simultáneas | las dos responden |
+| Double variable | `roots/list` | simultaneous entries | the two of them respond |
 |---|---|---|---|
-| **sin ceder el bucle** *(control negativo del arnés)* | 1 | **1** | sí |
-| **cediendo** | **2** | **2** | sí |
+| **without ceding the loop** *(negative control of harness)* | 1 | **1** | yes |
+| **yielding** | **2** | **2** | yes |
 
-**La caché de roots no es segura en la primera llamada concurrente:** el
-`threading.Lock` de `asegurar()` se suelta **antes** del `await`, así que N
-herramientas que entren a la vez con la caché fría hacen **N** idas y vuelta.
-No es un fallo de corrección —el cálculo es idempotente y las dos llamadas dan
-lo mismo— pero **contradice lo que «cacheada por sesión» hace creer**, y el
-coste es lineal en el número de herramientas que el modelo dispare en paralelo.
+**The root cache is not safe in the first concurrent call:** the
+`threading.Lock` of `asegurar()` let go **before** of the `await`, so N tools that enter at once with the cold cache make **N** back and forth.
+It is not a correctional fault—the calculation is idempotent and the two calls give the same—but **contradicts what "square by session" makes**, and the cost is linear in the number of tools that the model shoots in parallel.
 
-**No lo he arreglado, a propósito**: el arreglo natural es sostener el candado a
-través del `await`, y eso es cambiar un `threading.Lock` por uno de `anyio` en un
-módulo que ahora mismo no tiene esa dependencia importada, con el riesgo de
-convertir una ida y vuelta de más en un interbloqueo. **Lo dejo medido y
-propuesto como fila nueva**, que es más barato que un arreglo sin medir.
+**I haven't fixed it, by the way**: the natural arrangement is to hold the lock through the `await`, and that's changing a `threading.Lock` by one of the `anyio` in a module that does not have that imported unit right now, with the risk of turning one round of more into an interlocking. **I leave it measured and proposed as a new row**, which is cheaper than a unmeasured arrangement.
 
 ---
 
-## 3. `C36` ítem 5 — la prueba de subsunción automática
+## 3. `C36` I'm afraid of it 5 — automatic subsumption test
 
-`PLAN-ORQUESTADOR.md` §4.4: *«si el esquema de la herramienta A es un
-**subconjunto estricto** del de B **con la misma semántica**, A sobra»*.
+`PLAN-ORQUESTADOR.md` §4.4: *«if the A tool scheme is a
+**strict subset** of B **with the same semantics**, To spare»*.
 
-**La regla tiene dos conjuntos y sólo el primero es automatizable.** Todo lo que
-sigue mide **cuánto vale ese medio predicado**, porque un comprobador que sólo
-se ejecutara sobre el catálogo de FileX —cinco herramientas cuyos nombres de
-parámetro son **disjuntos salvo `formato_destino`**— devolvería **0 siempre**,
-con el comprobador puesto y con el comprobador roto (trampas 60 y 109).
+**The rule has two sets and only the first one is automated.** Everything that follows measures **how much is that means worth preaching**, because a verifier that only ran on FileX catalog — five tools whose parameter names are **safe `formato_destino`**— I'd return **0 always**, with the verifier and the broken verifier (pitfalls) 60 and 109).
 
-**Comprobador:** `bench/salidas-mcp-cabos-techos/subsuncion.py` →
+**Verifier:** `bench/salidas-mcp-cabos-techos/subsuncion.py` →
 `subsuncion.json`.
 
-### 3.1 El predicado, y la condición que nadie escribe
+### 3.1 The preached, and the condition that no one writes
 
-`A ⊑ B` si:
+`A ⊑ B` if:
 
-0. **`props(A) ≠ ∅`.** Una herramienta sin parámetros no es un caso particular
-   de nada. Sin esta línea, `health_check` sale subsumida **por las 26
-   restantes** de `video-audio-mcp` — MEDIDO.
-1. **`props(A) ⊆ props(B)`, con el mismo tipo.**
-2. **`req(B) ⊆ props(A)`.** Si `B` exige un parámetro que `A` ni siquiera tiene,
-   quien llamara a `A` no sabría con qué rellenarlo.
-3. **Estricto**: con esquemas idénticos no hay «A sobra», hay un empate.
+0. **`props(A) ≠ ∅`.** A tool without parameters is not a particular case of anything. Without this line, `health_check` it's subsumed **by the 26 remaining** of `video-audio-mcp` — MEASURED.
+1. **`props(A) ⊆ props(B)`, with the same guy.**
+2. **`req(B) ⊆ props(A)`.** If `B` requires a parameter `A` does not even have, whoever calls `A` I wouldn't know what to fill it with.
+3. **Stratum**: with identical schemes there is no "A leftover", there is a tie.
 
-### 3.2 El control positivo: las 27 de `video-audio-mcp`
+### 3.2 Positive control: las 27 of `video-audio-mcp`
 
-`RESULTADOS-MCP.md` §4 midió que **13 de las 27 son casos particulares de 2**
-(`convert_video_properties` y `convert_audio_properties`). El catálogo se
-reconstruye **por AST del fuente** —FastMCP deriva el esquema de las anotaciones
-de tipo— porque `.venv-mm-vamcp` se borró en la limpieza del 31/08 y el servidor
-ya no se puede arrancar.
+`RESULTADOS-MCP.md` §4 measured that **13 of the 27 are particular cases of 2** (`convert_video_properties` and `convert_audio_properties`). The catalogue is rebuilt **by AST of the source** —FastMCP derives the outline of the type annotations—because `.venv-mm-vamcp` it was erased in the cleaning of 31/08 and the server can no longer start.
 
-| Variante | parejas | herramientas que sobran | aciertos sobre las 13 | escapadas | no declaradas por el informe |
+| Variant | couples | tools that will be left | about the 13 | eslayerd | not declared by the report |
 |---|---:|---:|---:|---:|---|
-| **`req(B) ⊆ props(A)` exigido** | 2 | 2 | **2** | **11** | 0 |
-| **relajada** | 14 | 14 | **13** | **0** | **1** (`trim_video`) |
+| **`req(B) ⊆ props(A)` required** | 2 | 2 | **2** | **11** | 0 |
+| **relaxed** | 14 | 14 | **13** | **0** | **1** (`trim_video`) |
 
-**Por qué el estricto sólo atrapa 2:** las únicas dos que caen son
-`convert_video_format` y `convert_audio_format`, porque son las únicas que
-llevan `target_format` — **el parámetro obligatorio del subsumidor**. Las once
-`set_*` no lo tienen, así que llamar al subsumidor exigiría inventarse un
-formato de destino que nadie pidió. **El «son casos particulares» del informe es
-un juicio semántico, no una relación de esquemas**, y el 2/13 lo demuestra con
-número.
+**Why the strict only catches 2:** the only two that fall are
+`convert_video_format` and `convert_audio_format`, 'Cause they're the only ones they're wearing `target_format` — **the mandatory subsumer parameter**. Eleven
+`set_*` they don't have it, so calling the subsumitor would require inventing a target format that nobody asked for. **The “are particular cases” of the report is a semantic trial, not a relation of schemes**, and the 2/13 shows it with number.
 
-**Y el falso positivo del relajado no es un artefacto: es la demostración de que
-la mitad semántica no se puede quitar.** `trim_video(video_path,
-output_video_path, start_time, end_time)` sale subsumida por
-`add_image_overlay(video_path, output_video_path, image_path, position, opacity,
-start_time, end_time, width, height)`: **subconjunto estricto perfecto**. Y es
-absurdo — recortar un vídeo no es un caso particular de ponerle una marca de
-agua. Lo que ocurre es que **`start_time`/`end_time` significan cosas distintas
-en cada una**: en `trim_video`, dónde cortar; en `add_image_overlay`, cuándo
-aparece el logo. Es la forma de las trampas 70 y 73 sobre otro objeto: **el mismo
-nombre en dos sitios no es el mismo dato**, y ningún esquema lo distingue.
+**And the false positive of the relaxed is not an artifact: it is the demonstration that half semantics cannot be removed.** `trim_video(video_path, output_video_path, start_time, end_time)` it's subsumed by
+`add_image_overlay(video_path, output_video_path, image_path, position, opacity, start_time, end_time, width, height)`: **perfect strict subset**. And it's absurd — cutting a video is not a particular case of putting a watermark on it. What happens is that **`start_time`/`end_time` means different things in each**: in `trim_video`, where to cut; in `add_image_overlay`, when
+the logo appears. It's the way the pitfalls are 70 and 73 on another object: **same name in two places is not the same data**, and no scheme distinguishes it.
 
-### 3.3 El sujeto: el catálogo de FileX
+### 3.3 Subject: FileX catalogue
 
-**0 parejas subsumidas, con las dos variantes del predicado.** Los cinco
-esquemas:
+**0 couples subsumed, with the two variants of the preaching.** The five schemes:
 
-| Herramienta | propiedades | obligatorias |
+| Tool | properties | mandatory |
 |---|---|---|
 | `convert` | `entrada`, `salida`, `formato_destino`, `parametros` | `entrada`, `salida` |
 | `inspect` | `ruta` | `ruta` |
 | `list_targets` | `formato_origen`, `formato_destino` | `formato_origen` |
-| `batch` | `entradas`, `directorio_salida`, `formato_destino` | las tres |
+| `batch` | `entradas`, `directorio_salida`, `formato_destino` | all three |
 | `job` | `job_id`, `accion` | `job_id` |
 
-Que el 0 salga **también con el predicado relajado** es lo que lo hace decir
-algo: no es una propiedad del predicado más estricto que elegí.
+That the 0 get out **also with the relaxed preaching** is what makes him say something: it is not a property of the strictest preacher than I chose.
 
-### 3.4 Lo que se entrega, y lo que NO se puede entregar
+### 3.4 What is delivered, and what cannot be delivered
 
-**Se entrega una prueba en la suite** (`pruebas/test_hito4.py`, clase
-`Subsuncion`), con tres casos y **hermética** —su control positivo es sintético,
-porque `repos/` está en `.gitignore` y no existe en un clon ni en el runner
-(trampa 104: lo que se comprueba es lo que se versiona)—:
+**A test is delivered in the suite** (`pruebas/test_hito4.py`, class
+`Subsuncion`), with three cases and **hermetic** —their positive control is synthetic, because `repos/` is in `.gitignore` and does not exist in a clone or in the runner (pitfall 104: what is checked is what is versioned)—:
 
-- `test_el_comprobador_atrapa_una_subsuncion_de_verdad` (control positivo),
-- `test_el_comprobador_no_atrapa_lo_que_solo_se_PARECE` (control negativo),
+- `test_el_comprobador_atrapa_una_subsuncion_de_verdad` (positive control),
+- `test_el_comprobador_no_atrapa_lo_que_solo_se_PARECE` (negative control),
 - `test_el_catalogo_de_filex_no_tiene_ninguna_herramienta_que_sobre`.
 
-**No se entrega una PUERTA, y hay que decirlo con el número delante:** con
-recall 2/13 el predicado estricto deja pasar el 85 % de la redundancia real, y
-con el relajado —recall 13/13— **1 de cada 14 candidatas es falsa y no hay forma
-de saber cuál sin leer la semántica**. Lo defendible es **un generador de
-candidatas que un humano arbitra**, no un `assert` que bloquee un PR de un
-tercero. La prueba de la suite aprovecha que el catálogo de FileX da 0 en las dos
-variantes: ahí el generador y la puerta coinciden, y sólo ahí.
+**You don't give a PUERTAIN, and you have to say it with the number ahead:** with recall 2/13 the strict preaching lets pass 85 % of the actual redundancy, and with the relaxed — 13/13— **1 each 14 candidates are false and there is no way to know which without reading semantics**. The defending is **a female candidate who is a human**, not a `assert` that blocks a PR from a
+third. The suite test takes advantage of the FileX da 0 in the two variants: there the generator and the door match, and only there.
 
 ---
 
-## 4. `C36` ítem 3 — la emisión real de `roots/list_changed`: instrumentado, no forzado
+## 4. `C36` I'm afraid of it 3 — the actual emission of `roots/list_changed`: instrumented, not forced
 
-`hito4-mcp.md` §13 y `CLAUDE.md` §5 lo dicen igual: Claude Code 2.1.238 declara
-`roots.listChanged: true` —se compromete a avisar— y **observar una emisión real
-sigue PENDIENTE**, porque en *headless* no hay forma de cambiar los roots a
-media sesión.
+`hito4-mcp.md` §13 and `CLAUDE.md` §5 they say the same thing: Claude Code 2.1.238 declares
+`roots.listChanged: true` —commits to warning—and **observe a real emission follows PENDING**, because *headless* there is no way to change the roots at half a session.
 
-**No la he fabricado, y no la voy a declarar observada.** Lo entregable es
-dejar puesto el sitio donde se vería:
+**I have neither simulated it nor recorded it as observed.** The delivery is to leave the place where it would look:
 
-- `Raices.emisiones` — un contador, que hoy vale **0** y sube en cada
-  `notifications/roots/list_changed`. Coste: un entero.
-- `Raices.VAR_REGISTRO` = **`FILEX_MCP_REGISTRO_ROOTS`** — si nombra un fichero,
-  cada emisión se anota ahí con marca de tiempo y PID. **Opt-in**: sin la
-  variable no se escribe nada, y un destino imposible **no tumba el servidor**
-  (las dos cosas, con prueba).
+- `Raices.emisiones` — a counter, which today is worth **0** and climb in each
+  `notifications/roots/list_changed`. Coste: an integer.
+- `Raices.VAR_REGISTRO` = **`FILEX_MCP_REGISTRO_ROOTS`** — if you name a file, each issue is recorded there with time mark and PID. **Opt-in**: without the variable is not written anything, and an impossible fate **do not lie down the server** (both, with test).
 
-El contador vive y muere con el proceso del servidor, y una emisión real
-llegaría dentro de una sesión de Claude Code que nadie observa desde dentro: por
-eso el registro va a fichero y no sólo a memoria.
+The counter lives and dies with the server process, and a real issue would come within a Claude Code session that no one observes from within: that's why the log goes to file and not just memory.
 
-**Estado: `PENDIENTE`, y sigue siéndolo.** Lo que cambia es que el día que
-llegue habrá dónde verlo sin volver a instrumentar. Dos pruebas nuevas:
-`test_la_emision_de_roots_list_changed_queda_CONTADA` y
+**Status: `PENDIENTE`, and it's still.** What changes is that the day that comes will be where to see it without re-acting:
+`test_la_emision_de_roots_list_changed_queda_CONTADA` and
 `test_el_registro_de_emisiones_es_opt_in_y_no_revienta`.
 
 ---
 
-## 5. `C36` ítem 1 — queda FUERA, y se declara
+## 5. `C36` I'm afraid of it 1 — and declares
 
-**Repetir `hito4-mcp.md` §4 con otro modelo y n≥10.** No lo he intentado ni a
-medias. Motivo: son ≥10 sesiones reales de cliente con dos catálogos, y no cabe
-con lo demás de este encargo. **No hay ningún dato nuevo suyo en este informe**,
-y su fila sigue exactamente donde estaba.
+**Repeat `hito4-mcp.md` §4 with another model and n≥10.** I haven't tried it halfway ≥10 actual customer sessions with two catalogues, and it does not fit with the other thing about this order. **There is no new data from you in this report**, and his row follows exactly where he was.
 
-**Recuento de `C36` tras esta ronda:** de los nueve originales, dos ya estaban
-cerrados (`gotenberg-y-mcp.md`), dos los cerró worker10 (`suelo-y-mcp.md` §2),
-**tres los cierra este informe** (ítems 2, 5 y 6), **uno queda instrumentado y
-declarado `PENDIENTE`** (ítem 3, que no se puede forzar) y **uno queda fuera**
-(ítem 1).
+**Account `C36` behind this round:** of the nine originals, two were already closed (`gotenberg-y-mcp.md`), two workers' locks10 (`suelo-y-mcp.md` §2),
+**three closes them this report** (items 2, 5 and 6), **one is instrumented and declared `PENDIENTE`** (I'm afraid of it 3, that cannot be forced) and **one left out** (I'm afraid of it 1).
 
 ---
 
-## 6. `C28` — el techo, escrito con su coste
+## 6. `C28` — the ceiling, written with its cost
 
-**No he vuelto a medir nada de `C28`.** Esta sección es la lectura de lo ya
-medido por `firmas-cierre.md` §4.4 (el techo), `fate-y-aristas.md` §1 (worker2,
-ronda 11) y `fate-completo.md` §1 (worker11, ronda 13), puesta en la forma que
-pedía el encargo.
+**I haven't measured anything again `C28`.** This section is the reading of what has already been measured by `firmas-cierre.md` §4.4 (the ceiling), `fate-y-aristas.md` §1 (worker2, round 11) and `fate-completo.md` §1 (worker11, round 13), the way the order was requested.
 
-### 6.1 Qué son los 56, y una corrección de recuento
+### 6.1 What are the 56, and a counting correction
 
-Los **56** son los destinos que el censo de firmas marcó `0_indeterminado` con el
-motivo *«no se pudo escribir con ningún motor disponible»* — de ahí que no haya
-muestra con la que censar su marcador. Salen del reparto de los 86 indeterminados
-de `firmas-cierre.md` §4.1: **86 = 56 + 17 + 13**.
+The **56** are the destinations that the signature census marked `0_indeterminado` on the occasion *«could not be written with any available motor»* — from there that there is no sign of the one to make up their marker 86 indeterminate `firmas-cierre.md` §4.1: **86 = 56 + 17 + 13**.
 
-**Y aquí hay una corrección que hay que publicar.** La trampa 72 de `CLAUDE.md`
-resume el reparto de esos 56 por `rc` en **cinco** clases:
+**And here's a correction to be published.** Pitfall 72 of `CLAUDE.md` summarizes the distribution of those 56 by `rc` in **five** classes:
 
 > *«**11** `AVERROR_ENCODER_NOT_FOUND`, **3** `AVERROR_EXPERIMENTAL`, **18**
-> `EINVAL`, **8** que no son formatos sino volcados de metadatos, y **2** en los
-> que el motor escribe un directorio»*
+> `EINVAL`, **8** which are not formats but ambush, and **2** in which the engine writes a directory»*
 
-**11 + 3 + 18 + 8 + 2 = 42, no 56.** La partición completa está en
-`firmas-cierre.md` §4.4 y tiene **ocho** clases:
+**11 + 3 + 18 + 8 + 2 = 42, no 56.** The full partition is in
+`firmas-cierre.md` §4.4 and he has **eight** classes:
 
-| Clase por `rc` | n |
+| Class by `rc` | n |
 |---|---:|
-| `EINVAL (-22)` — el codificador está y la invocación no cumplía | **18** |
-| `AVERROR_ENCODER_NOT_FOUND` — esta build no lo trae | **11** |
-| «metadato, no formato» — volcado que sólo existe si la entrada lo trae | **8** |
-| **sin clasificar** (`rc=1` de ImageMagick, `stderr` truncado a 400 car.) | **8** |
-| **el motor no lo sabe escribir** (`dzi`, `nia`, `nii`, `pml`: vips) | **4** |
-| `AVERROR_EXPERIMENTAL` — basta `-strict -2` | **3** |
-| `rc=0` y sin fichero — el motor escribe un **directorio** | **2** |
+| `EINVAL (-22)` — the encoder is and the invocation did not fulfill | **18** |
+| `AVERROR_ENCODER_NOT_FOUND` — this build doesn't bring it | **11** |
+| «metadata, not format” — dump that only exists if the entry brings it | **8** |
+| **without classifying** (`rc=1` of ImageMagick, `stderr` truncated 400 car.) | **8** |
+| **the engine doesn't know how to write** (`dzi`, `nia`, `nii`, `pml`: vips) | **4** |
+| `AVERROR_EXPERIMENTAL` — sufficient `-strict -2` | **3** |
+| `rc=0` and without file — the engine writes **directory** | **2** |
 | **`AVERROR_INVALIDDATA`** (`dv`, `flm`) | **2** |
 | | **56** |
 
-Las tres que la trampa 72 omite son las **8 sin clasificar**, las **4 de vips** y
-las **2 `INVALIDDATA`**. Es la **trampa 48** otra vez —*un recuento correcto no
-prueba un contenido correcto*— con el agravante de que aquí el recuento **ni
-siquiera cuadra**, y nadie lo sumó en un mes. Propongo el texto corregido en §8.
+The three of them that cheated 72 omit are the **8 without classifying**, the **4 of vips** and the **2 `INVALIDDATA`**. Is the **pitfall 48** again —*a correct count does not prove a correct content*— with the aggravating that the count here **not even block**, and nobody added it in a month. I propose the corrected text in §8.
 
-### 6.2 (a) Qué queda exactamente fuera del techo
+### 6.2 ((a) What is exactly outside the ceiling
 
-**El techo son 15**, y `firmas-cierre.md` §4.4 dice cuáles y por qué sólo ésos:
+**The roof is 15**, and `firmas-cierre.md` §4.4 says which and why only those:
 
-> *«**FATE cerraría, como mucho, 15 de 56** (los 11 sin codificador + los 4 que
-> el motor dice que no sabe escribir) **y ni siquiera bien**: FATE es un corpus
-> de ficheros para **decodificar**, y lo que el censo necesita es una muestra
-> **escrita**»*
+> *«**FATE would close, at most, 15 of 56** (the 11 without encoder + 4 that the engine says he can't write) **and not even good**: FATE is a corpus of files for **decoding**, and what the census needs is a sample
+> **written**»*
 
-Los 15: `ac4 avs3 bit c2 cavs cvg dzi evc lbc nia nii oma pml rcv vc1`.
+The 15: `ac4 avs3 bit c2 cavs cvg dzi evc lbc nia nii oma pml rcv vc1`.
 
-**Los 41 restantes = 56 − 15**, y **no son un bloque homogéneo de trabajo sin
-tocar**: 18 `EINVAL` + 8 metadatos + 8 sin clasificar + 3 `EXPERIMENTAL` +
-2 directorio + 2 `INVALIDDATA`. Su estado real, tras la ronda 11:
+**The 41 remaining = 56 − 15**, and **are not a homogeneous block of work without touching**: 18 `EINVAL` + 8 metadata + 8 without classifying + 3 `EXPERIMENTAL` + 2 directory + 2 `INVALIDDATA`. His real state, after the round 11:
 
-| Sub-bloque | n | Estado |
+| Sub-block | n | Status |
 |---|---:|---|
-| Invocación (`EINVAL`+`EXPERIMENTAL`+`INVALIDDATA`) | 23 | **6 escritas** en `firmas-cierre.md` + **14 de 17** escritas por worker2 con dos semillas y prefijo estable = **20 cerradas**; **2** (`js`, `sup`) **reclasificadas** a «sin encoder en esta build» —o sea, **se mudan al bloque de los 15**—; **1** (`chk`) exige otro paradigma de invocación (fragmentar la salida), no una bandera |
-| «metadato, no formato» | 8 | **No son destinos de conversión.** Y worker2 movió **4** de los sin clasificar aquí: el bucket real es **12**, no 8 |
-| Sin clasificar | 8 | **Cerradas con `stderr` completo**: 4 al bucket de metadato, 1 delegado que no admite la variante (`jpt`), **3 con hallazgo nuevo** — GraphicsMagick falla en silencio total e ImageMagick devuelve `rc=0` sin escribir un byte |
-| Directorio | 2 | Un cambio de arnés, sin medir |
+| Invocation (`EINVAL`+`EXPERIMENTAL`+`INVALIDDATA`) | 23 | **6 written** in `firmas-cierre.md` + **14 of 17** written by worker2 with two seeds and stable prefix = **20 closed**; **2** (`js`, `sup`) **reclassified** a «no shrink in this build» — that is, **they move to the block of the 15**—; **1** (`chk`) demands another paradigm of invocation (fragmenting the output), not a flag |
+| «metadata, non-format» | 8 | **They are not conversion destinations.** And worker2 moved **4** of the Unclassified Here: The actual bucket is **12**, no 8 |
+| Without classifying | 8 | **Closed with `stderr` complete**: 4 to the metadata bucket, 1 delegate who does not admit the variant (`jpt`), **3 with new finding** — GraphicsMagick fails in total silence and ImageMagick returns `rc=0` without writing a byte |
+| Directory | 2 | A change of harness, without measuring |
 
-**Consecuencia incómoda, y es la que hay que llevar a la fila:** el techo
-publicado —15/56— **está desactualizado respecto a su propio refinamiento**, y lo
-declara el propio worker2 en `fate-y-aristas.md` §3: *«no se ha reconstruido la
-tabla de `firmas-cierre.md` §4.4 con ellos»*. Con `js` y `sup` mudados, el bloque
-«otro motor u otra build» es de **17**, no de 15. **Nadie ha recompuesto la
-partición, y por eso la fila sigue diciendo 15/56.**
+**Uneasy consequence, and it is the one that must be brought to the line:** the published ceiling —15/56— **is outdated regarding its own refinement**, and declares it the worker2 himself in `fate-y-aristas.md` §3: *«the table has not been rebuilt `firmas-cierre.md` §4.4 with them»*. With `js` and `sup` moved, the block “other engine or other build” is from **17**, of 15. **Nobody has recommended
+partition, and that's why the row keeps saying 15/56.**
 
-### 6.3 (b) Cuánto costaría pasar del techo, y con qué fuente
+### 6.3 ((b) How much it would cost to move from the ceiling, and to what source
 
-**Para los 15 (los que FATE podría tocar): FATE ya está bajado y no basta.**
-`fate-completo.md` §1.3 los cierra uno a uno: **5 con lectura real confirmada**
-(`oma`, `vc1` vivos y `evc` muerto de rebote de C16; `cavs` y `rcv` vivos) y
-**10 sin fichero real aprovechable** (5 no encontrados —`ac4`, `avs3`, `c2`,
-`cvg`, `lbc`—, 1 colisión de extensión declarada —`bit`, cuyos 231 `.bit` en
-FATE son HEVC/VVC/MP3 de conformidad—, 4 fuera del dominio de FATE —`dzi`, `nia`,
-`nii`, `pml`, que son formatos de vips y no códecs—).
+**For the 15 (the ones that FATE could touch: FATE is already down and it is not enough.**
+`fate-completo.md` §1.3 closes one to one: **5 with confirmed actual reading** (`oma`, `vc1` living and living `evc` dead bounce C16; `cavs` and `rcv` and living) and
+**10 without real file profitable** (5 not found —`ac4`, `avs3`, `c2`,
+`cvg`, `lbc`—, 1 declared extension collision —`bit`, whose 231 `.bit` in FATE are HEVC/VVC/MP3 in accordance with—, 4 outside of FATE domain —`dzi`, `nia`,
+`nii`, `pml`, which are vips and non-coded formats—).
 
-**Y el techo no se mueve ni con esas 5**, por la razón que ya estaba escrita:
-confirman que el códec de **LECTURA** existe, no que ffmpeg pueda **ESCRIBIR**
-ese destino. La única fuente que cerraría los 15 de verdad es la otra mitad de la
-frase de §4.4: **«compilar ffmpeg con más codificadores»** —o traer otra build—.
-**Coste: no medido, y no lo mido aquí.** Es la única deuda de `C28` que sigue
-pidiendo una descarga o una compilación.
+**And the roof doesn't move with those 5**, for the reason that it was already written:
+confirms that the codec **LECTURA** exists, not that FFmpeg can **ESCRIBIR** the only source that would close the 15 it's really the other half of the sentence §4.4: **«compile FFmpeg with more coders»** —or bring another build—.
+**Sad: I don't measure it, and I don't take it here.** It's the only debt `C28` that continues to ask for a download or a compilation.
 
-**Para los 41: ninguna fuente de ficheros los cierra, por construcción.** Sus
-precios están tasados en `firmas-cierre.md` §4.4 y son de máquina, no de red:
+**For the 41: no file source closes them, by construction.** Your prices are priced `firmas-cierre.md` §4.4 and are machine, not network:
 
-| Remedio | n | Precio escrito |
+| Remedies | n | Price written |
 |---|---:|---|
-| invocación correcta | 23 | **minutos de ffmpeg, 0 bytes de red** — 20 ya escritas |
-| entrada con el metadato dentro | 8 | construir una entrada con perfil ICC/IPTC/EXIF: **minutos** |
-| tratar el destino como directorio | 2 | **un cambio de arnés** |
-| mirar el `stderr` completo | 8 | **volver a correr esas 8** — ya hecho |
+| correct invocation | 23 | **minutes of FFmpeg, 0 network bytes** — 20 already written |
+| entry with metadata inside | 8 | build an entry with ICC/IPTC/EXIF profile: **minutes** |
+| treat fate as a directory | 2 | **a change of harness** |
+| look at the `stderr` complete | 8 | **run those again 8** — already |
 
-Lo que queda de verdad sin hacer en los 41 son **3 celdas**: `chk` (otro
-paradigma de invocación) y las **2** del bucket de directorio. Todo lo demás está
-cerrado o reclasificado.
+What's really left without doing in the 41 are **3 cells**: `chk` (another paradigm of invocation) and **2** of the directory bucket. Everything else is closed or reclassified.
 
-**Coste de FATE, para el registro:** `D:\Work\research\fate-suite`, **2 529
-ficheros, 1 345 840 190 B, 303 subdirectorios**, fuera del repositorio por §6.
-**El tiempo y el ancho de banda de la descarga NO están registrados en ningún
-sitio del repositorio** — lo he buscado en los 15 ficheros que citan
-`fate-suite`. Es un hueco de trazabilidad menor, pero conviene decirlo antes de
-que alguien cite un coste que nadie midió.
+**FATE COST, for registration:** `D:\Work\research\fate-suite`, **2 529 files, 1 345 840 190 B, 303 deputy Directories**, outside of the repository by §6.
+**The download time and bandwidth are NOT registered anywhere in the repository** — I've looked for it on the 15 files that quote
+`fate-suite`. It's a minor traceability gap, but it's worth saying before someone quotes a cost that nobody measured.
 
-### 6.4 (c) La afirmación que se puede publicar hoy, redactada para pegar
+### 6.4 ((c) The statement that can be published today, drafted to paste
 
-> **`C28` — techo declarado con su coste.** De los **56** destinos que el censo
-> de firmas dio por inescribibles, **FATE cierra como mucho 15, y de hecho
-> cierra 0**: el corpus aporta capacidad de **lectura** y lo que el censo
-> necesita es una muestra **escrita**. Con FATE ya en disco (2 529 ficheros,
-> 1 345 840 190 B) los 15 tienen dato directo uno a uno —**5 con lectura real,
-> 10 sin fichero aprovechable**— y **el techo no se mueve**. Los **41
-> restantes no son un problema de ficheros y no los cierra ninguna descarga**:
-> son 23 de invocación (**20 ya escritas**, 0 bytes de red), 8 volcados de
-> metadatos que **no son destinos de conversión**, 8 de `stderr` truncado (**ya
-> resueltas**) y 2 en las que el motor escribe un directorio. **Sin hacer quedan
-> tres celdas** —`chk` y las dos de directorio— y **una sola deuda que pide
-> recurso externo: una build de ffmpeg con más codificadores, cuyo coste no está
-> medido.** *(Y dos avisos de recuento: la partición de la trampa 72 suma 42, no
-> 56 —la completa, de ocho clases, está en `firmas-cierre.md` §4.4—; y el techo
-> «15» no incorpora el refinamiento de la ronda 11, que muda `js` y `sup` a esa
-> clase y la deja en 17.)*
+> **`C28` — roof declared with its cost.** Of the **56** destinations that the signature census gave for inscriptions, **FATE closes at a very close 15, and actually closes 0**: the corpus provides capacity for **read** and what the census needs is a sample **written**. With FATE already on disk (2 529 files, 1 345 840 190 B) the 15 have a direct data one to one —**5 with real reading, 10 without the profitable file**— and **the roof doesn't move**. The **41
+> the remaining files are not a file problem and do not close any downloads**:
+> are 23 of invocation (**20 already written**, 0 network bytes), 8 metadata dumps **are not conversion destinations**, 8 of `stderr` truncated (**already resolved**) and 2 in which the engine writes a directory. **No, three cells left** —`chk` and the two of them in the directory—and **a single debt that asks for external resources: a build of FFmpeg with more codifiers, whose cost is not
+> measured.** *(And two counting notices: the partition of the pitfall 72 amount 42, no 56 —the full eight-class, is in `firmas-cierre.md` §4.4—; and the roof «15» does not incorporate the refinement of the round 11, that moves `js` and `sup` to that class and leave it in 17.)*
 
 ---
 
-## 7. `C16` — el techo, escrito con su coste
+## 7. `C16` — the ceiling, written with its cost
 
-Tampoco he vuelto a medir nada. Fuentes: `aristas-nominales.md` §0/§4.2/§7 (los
-445 y los tres escenarios), `fate-y-aristas.md` §2 (n=69) y `fate-completo.md`
-§2 (n=95).
+I've never measured anything again: `aristas-nominales.md` §0/§4.2/§7 (the 445 and the three scenarios), `fate-y-aristas.md` §2 (n=69) and `fate-completo.md` §2 (n=95).
 
-### 7.1 De dónde salen el 54,78 % y los 445
+### 7.1 Where the hell they come from 54,78 % and the 445
 
-Las **75 874 aristas indeterminadas** son el **54,78 %** de las 138 501 del
-grafo, y lo son porque **su formato de ORIGEN es uno de los 445 que ningún motor
-local sabe ESCRIBIR** (`semi_entrada.json`, `estado == "no_materializable"`:
-**359 de ffmpeg + 86 de ImageMagick**). Sin poder fabricar un fichero de ese
-formato, la semiarista de entrada nunca se pudo probar.
+The **75 874 undetermined edges** it's the one **54,78 %** of the 138 501 of the graph, and they are because **its format of ORIGEN is one of the 445 that no local motor knows** (`semi_entrada.json`, `estado == "no_materializable"`:
+**359 of FFmpeg + 86 of ImageMagick**). Without being able to produce a file of that format, the input semiarist could never be tested.
 
-Los tres escenarios de `aristas-nominales.md` §0:
+The three scenarios of `aristas-nominales.md` §0:
 
-| Escenario | Supuesto | Nominales | % |
+| Scenario | Amount | Nominal | % |
 |---|---|---:|---:|
-| **A — cota inferior** | las 75 874 son **todas reales** | 31 530 | **22,8 %** |
-| **B — central** | se comportan como las verificadas **de su motor** | 67 345 | **48,6 %** |
-| **C — cota superior** | son todas nominales | 107 404 | **77,5 %** |
+| **A — lower** | the 75 874 are **all real** | 31 530 | **22,8 %** |
+| **B — central** | behave like the verified ones **of his engine** | 67 345 | **48,6 %** |
+| **C — upper** | they're all nominal | 107 404 | **77,5 %** |
 
-### 7.2 (a) Qué queda exactamente fuera
+### 7.2 ((a) What exactly is left out
 
-**350 formatos** (445 − 95) **sin un solo fichero real conocido en FATE.**
+**350 formats** (445 − 95) **without a single real file known in FATE.**
 
-Lo cubierto son **95 de 445 (21,3 %)**: 69 de worker2 —emparejados por
-subdirectorio de FATE con el mismo nombre— más 26 alias de worker11, cada uno
-verificado con `ffprobe` **sin forzar formato** antes de usarlo, para no repetir
-la colisión de nombre de las trampas 70/73. Por motor: **92 ffmpeg + 3
-ImageMagick** (`heif`, `heic`, `3gp`).
+The covered are **95 of 445 (21,3 %)**: 69 of worker2 — paired by FATE deputy director with the same name — more 26 aka of worker11, each verified with `ffprobe` **without forcing format** before using it, not to repeat the collision of the name of the pitfalls 70/73. Per engine: **92 ffmpeg + 3 ImageMagick** (`heif`, `heic`, `3gp`).
 
-| Nivel | n | criterio | resultado |
+| Level | n | criterion | result |
 |---|---:|---|---|
-| **Semiarista de entrada** | 95 orígenes | `rc==0 && bytes>0`, basta 1 destino vivo de `["mkv","wav","png"]` (`["png"]` en IM), tope 25 s | **91 VIVA = 95,8 %** |
-| **Arista** (origen × destino) | 546 pares | el mismo, **NO** el contrato de 5 puntos | **365 buenas = 66,85 %** |
+| **Semiarist of entry** | 95 origin | `rc==0 && bytes>0`, sufficient 1 living destiny of `["mkv","wav","png"]` (`["png"]` in IM), top 25 s | **91 VIVA = 95,8 %** |
+| **Edge** (origin × destination) | 546 pairs | the same, **NO** the contract 5 points | **365 good = 66,85 %** |
 
-Las 4 muertas: `evc` (MPEG-5 EVC), `imf` (emparejamiento dudoso, declarado),
-`asf_o` (falla en los tres destinos con *«Invalid data found»*) y `3gp` (sin
-pista de vídeo).
+The 4 dead: `evc` (MPEG-5 EVC), `imf` (dubious pairing, declared),
+`asf_o` (flaws in the three destinations with *«Invalid data found»*) and `3gp` (without video track).
 
-**El sesgo, textual y sin diluir** (`fate-y-aristas.md` §2.2): *«Es un sesgo de
-COBERTURA, no una muestra aleatoria: FATE organiza sus subdirectorios por
-decodificador, y los formatos que tienen nombre propio en FATE tienden a ser los
-que alguna vez motivaron un caso de prueba dedicado — es decir, formatos con
-implementación más madura y más probada»*. Al doblar la `n`, el sesgo **se
-confirma en vez de diluirse**: los 24 alias de ffmpeg son mayoritariamente
-formatos de videojuegos antiguos (Interplay, Delphine, Bethsoft, Westwood…), la
-misma categoría.
+**The bias, textual and without diluting** (`fate-y-aristas.md` §2.2): *«It is a bias of COBERTURA, not a random sample: FATE organizes its subdirectories by decoder, and the formats that have their own name in FATE tend to be those that once motivated a dedicated test case — that is, formats with more mature and more proven implementation»*. When folding the `n`, the bias **it
+confirms instead of diluting**: the 24 aliases of FFmpeg are mostly old video game formats (Interplay, Delphine, Bethsoft, Westwood...), same category.
 
-**Y el número se mueve al ampliar, y se publica movido**: 97,1 % (n=69) →
-**95,8 %** (n=95). Sigue muy por encima del 48,6 % de Escenario B.
+**And the number moves when it expands, and it publishes moved**: 97,1 % (n=69) →
+**95,8 %** (n=95). It's still way above the 48,6 % of Scenario B.
 
-### 7.3 (b) Cuánto costaría pasar del techo, y con qué fuente
+### 7.3 ((b) How much it would cost to move from the ceiling, and to what source
 
-**Vía 1 — más alias dentro de FATE.** El *fuzzy-match* de worker11 encontró 26
-alias sobre 376 candidatos: **tasa de acierto del método, 6,9 %**. Extrapolando
-—y `fate-completo.md` §2.5 lo declara **proyección, no medición**— saldrían
-**~24 alias más** con el mismo esfuerzo sobre los 350. Eso llevaría la cobertura
-de 95 a ~119 de 445 (**~27 %**) y **no cierra nada**: el resto de los 350 no
-tiene fichero en FATE porque FATE no los tiene, y para 4 de ellos está
-diagnosticado por qué (`dzi`, `nia`, `nii`, `pml` **no son códecs de
-audio/vídeo**: FATE es el corpus de conformidad de ffmpeg y no tiene ni un
-fichero de esos tipos entre sus 2 529).
+**Via 1 — more aliases within FATE.** The *fuzzy-match* de worker11 found 26 aliases about 376 candidates: **correct rate of method, 6,9 %**. Extrapolating — and `fate-completo.md` §2.5 he declares it **projection, non-measurement**— they'd come out
+**~24 aliases plus** with the same effort on the 350. That would lead to the coverage of 95 to ~119 of 445 (**~27 %**) and **it doesn't close**: the rest of the 350 it doesn't have a file in FATE because FATE doesn't have them, and it's not for 4 of them is diagnosed why (`dzi`, `nia`, `nii`, `pml` **are not audio/video codecs**: FATE is the corpus in accordance with FFmpeg and has no file of these types among its 2 529).
 
-**Vía 2 — bancos de muestras por formato, uno a uno.** Es la única nombrada en
-los tres sitios donde se ha escrito (`fate-y-aristas.md` §2.5,
-`aristas-nominales.md` §7, `HUECOS.md`), y **en ninguno tiene coste medido**.
-Sobre 350 formatos exóticos, cada uno con su fuente distinta, es trabajo lineal
-en el número de formatos sin economía de escala. **Ésa es la razón de fondo por
-la que `C16` es un techo y no una tarea.**
+**Via 2 — sample banks by format, one to one.** She's the only one named in the three places where she's written (`fate-y-aristas.md` §2.5,
+`aristas-nominales.md` §7, `HUECOS.md`), and **in none has a measured cost**.
+On 350 exotic formats, each with its different source, is linear work in the number of formats without scale economy. **That's the bottom line for which `C16` it's a roof and not a task.**
 
-**Vía 3 — aceptar el sesgo de cobertura como definitivo**, que es la que el
-propio informe pone al lado de la 2. No cuesta nada y es lo que la afirmación de
-§7.4 hace explícito.
+**Via 3 — accept the bias of coverage as definitive**, that is the one that the report itself puts next to the 2. It's not a cost and it's what the claim of §7.4 explicit.
 
-### 7.4 (c) La afirmación que se puede publicar hoy, redactada para pegar
+### 7.4 ((c) The statement that can be published today, drafted to paste
 
-> **`C16` — cota inferior con su sesgo declarado, no un 54,78 % pendiente de
-> medir.** De los **445** formatos que ningún motor local sabe escribir —y que
-> por eso dejan **75 874 aristas (54,78 %) sin veredicto**—, **95 (21,3 %)
-> tienen hoy dato con ficheros REALES de FATE**, no fabricados por el propio
-> motor. Sobre esos 95: **semiarista de entrada 91/95 VIVA (95,8 %)** y
-> **arista 365/546 (66,85 %)**, con criterio `rc==0 && bytes>0` — **más barato
-> que el contrato de cinco puntos, y se declara**. Las dos cifras están **muy
-> por encima del 48,6 % de Escenario B** y cerca del 77,5 % de Escenario C, lo
-> que permite afirmar que **el 54,78 % indeterminado NO se comporta
-> uniformemente como Escenario B supone**. **El sesgo es de cobertura y está
-> declarado**: FATE nombra por decodificador, así que la muestra favorece a los
-> formatos con soporte más maduro — y **al doblar la `n` de 69 a 95 el sesgo se
-> confirmó en vez de diluirse** (los 24 alias nuevos son la misma categoría:
-> videojuegos antiguos con caso de prueba dedicado). **Quedan 350 formatos sin
-> un solo fichero real conocido**, y **ninguna descarga los cierra**: el mismo
-> método daría ~24 alias más (proyección desde una tasa de acierto medida del
-> 6,9 %, no una medición), y el resto exige **bancos de muestras formato a
-> formato, cuyo coste no está medido en ningún sitio del repositorio**.
+> **`C16` — lower cot with its declared bias, not a 54,78 % slope of measurement.** Of the **445** formats that no local engine can write — and that's why they leave **75 874 edges (54,78 %) without verdict**—, **95 (21,3 %) today have data with REAL files of FATE**, not manufactured by the engine itself 95: **semi-edge entrance 91/95 VIVA (95,8 %)** and
+> **edge 365/546 (66,85 %)**, criteria `rc==0 && bytes>0` — **cheaper than the five-point contract, and declared**. The two figures are **far above 48,6 % of Scenario B** and near 77,5 % of Scenario C, which allows to assert that **the 54,78 % undetermined It does not behave uniformly as Scenario B assumes**. **The bias is covered and declared**: FATE names by decoder, so the sample favors the
+> formats with more mature support — and **by folding the `n` of 69 to 95 the bias was confirmed instead of diluting** (the 24 new aliases are the same category:
+> old video games with case of dedicated test). **They're left 350 formats without a single known real file**, and **no downloads closes them**: the same method would ~24 more alias (projecting from a successful measure rate of 6,9 %, not a measurement), and the rest requires **format to format sample banks, whose cost is not measured anywhere in the repository**.
 
 ---
 
-## 8. Lo que propongo al maestro — no lo he escrito yo en los ficheros que gobiernan
+## 8. What I propose to the teacher — I have not written it in the files that govern
 
-**No he tocado `ESTADO-Y-REPARTO.md` ni `CLAUDE.md`**, como pedía el encargo.
-Aquí va el texto para que el maestro consolide.
+**I haven't touched it `ESTADO-Y-REPARTO.md` nor `CLAUDE.md`**, as requested by the commission.
+Here goes the text for the teacher to consolidate.
 
-### 8.1 Fila `C36`
+### 8.1 Row `C36`
 
-> **TRES DE LOS CINCO RESTANTES, CERRADOS el 04/09/2026 por worker2**
-> (`bench/mcp-cabos-y-techos.md`, ronda 14). **Ítem 2 — qué le pasa a `roots` en
-> 2026-07-28**: MEDIDO ejecutando el SDK, no leyendo la especificación —
-> `ServerSession.list_roots` está `@deprecated` con *«The roots capability is
-> deprecated as of 2026-07-28 (SEP-2577)»* y **`filex.mcp.construir()` emite hoy
-> ese aviso**, 1 contra **0** del control sin `on_roots_list_changed`. No hay
-> capacidad sustituta: se retira el **canal** —la petición del servidor a media
-> llamada— y lo que queda es el *resolver* `Resolve(ListRoots)`, cuyo transporte
-> ≥2026-07-28 **batea en un `InputRequiredResult` y re-ejecuta el cuerpo en cada
-> ronda**, que es literalmente el ítem 6. **Ítem 6 — idempotencia**: la caché de
-> roots cumple (**1** `roots/list` por sesión, comprobado por ejecución sobre el
-> manejador real de `Server._request_handlers`), y **FileX no puede sufrir hoy la
-> doble ejecución por una razón que §13 no daba: el SERVIDOR** —`lowlevel` no
-> exporta ninguna de las 4 piezas de `Resolve`, `mcpserver` las cuatro—, no sólo
-> el cliente. Y aparece **un fallo real, ARREGLADO**: un fallo transitorio de
-> `roots/list` dejaba `sin_acceso=True` sellado con `_resuelto=True`, y el
-> reintento **no volvía a preguntar** (1 llamada, no 2) — sesión denegada para
-> siempre, con el mensaje opaco de R1/R4 disfrazándolo de denegación legítima
-> (trampa 43). **Ítem 5 — subsunción**: la regla de §4.4 tiene dos conjuntos y
-> sólo el del esquema es automatizable; contra las 27 de `video-audio-mcp` (13
-> casos particulares de 2) el predicado estricto atrapa **2/13** y el relajado
-> **13/13 con 1 falso positivo irreducible** (`trim_video`→`add_image_overlay`,
-> mismo `start_time`/`end_time` con significados distintos). **FileX: 0 parejas
-> con las dos variantes**, con prueba hermética y sus dos controles. **Ítem 3
-> queda instrumentado y PENDIENTE** (`Raices.emisiones` + `FILEX_MCP_REGISTRO_ROOTS`;
-> no se fabrica una emisión que no ocurre) y **el ítem 1 queda fuera y
-> declarado**. Quedan **dos**: repetir §4 con otro modelo y n≥10, y observar la
-> emisión real.
+> **THREE OF THE RESTING CINCO, 04/09/2026 by worker2** (`bench/mcp-cabos-y-techos.md`, round 14). **Ithom 2 — what's wrong with him `roots` in 2026-07-28**: MEASURED running the SDK, not reading the specification —
+> `ServerSession.list_roots` is `@deprecated` with *«The roots capability is deprecated as of 2026-07-28 (SEP-2577)»* and **`filex.mcp.construir()` today, that notice**, 1 against **0** control without `on_roots_list_changed`. No replacement capacity: the withdrawal **channel** —the server's request half-called—and what's left is the *resolve* `Resolve(ListRoots)`, transport
+> ≥2026-07-28 **batte in a `InputRequiredResult` and re-execute the body in each round**, that is literally the item 6. **Ithom 6 — idempotence**: the root cache fulfills (**1** `roots/list` per session, checked by execution on the real handler `Server._request_handlers`), and **FileX cannot suffer double execution today for a reason that §13 did not give: the SERVIDOR** —`lowlevel` no
+> exportes any of the 4 parts `Resolve`, `mcpserver` the four—not just the client **a real fault,**: a transient failure of
+> `roots/list` I'm leaving `sin_acceso=True` sealed with `_resuelto=True`, and the re-entry **I never asked again** (1 call, no 2) — session denied forever, with the opaque message R1/R4 disguised as legitimate denial (trapping) 43). **Ithom 5 — subsumption**: the rule of §4.4 has two sets and only the one in the scheme is automated; against the 27 of `video-audio-mcp` (13 particular cases of 2) the strict preaching catch **2/13** and the relaxed
+> **13/13 with 1 false positive** (`trim_video`→`add_image_overlay`, same `start_time`/`end_time` with different meanings). **FileX: 0 couples with the two variants**, with hermetic test and two controls. **Ithom 3 is instrumented and PENDING** (`Raices.emisiones` + `FILEX_MCP_REGISTRO_ROOTS`;
+> not manufacture an emission that does not occur) and **the item 1 remains out and declared**. They're left **two**: repeat §4 with another model and n≥10, and observe the actual emission.
 
-### 8.2 Fila `C28` — el texto de §6.4, tal cual
+### 8.2 Row `C28` — text §6.4, such as
 
-### 8.3 Fila `C16` — el texto de §7.4, tal cual
+### 8.3 Row `C16` — text §7.4, such as
 
-### 8.4 Dos filas NUEVAS que propongo abrir
+### 8.4 Two new rows I propose to open
 
-> **`Cxx` — la caché de roots no es segura en la primera llamada concurrente.**
-> MEDIDO (`bench/mcp-cabos-y-techos.md` §2.4): el `threading.Lock` de
-> `Raices.asegurar()` se suelta **antes** del `await`, así que N herramientas que
-> entren a la vez con la caché fría hacen **N** `roots/list` — **2 de 2**
-> medidas, con el control negativo del arnés a 1. No es un fallo de corrección;
-> es un coste lineal en el paralelismo del modelo. **No arreglado a propósito**:
-> el arreglo natural es sostener el candado a través del `await`, y eso cambia
-> el primitivo por uno de `anyio` con riesgo de interbloqueo.
+> **`Cxx` — root cache is not safe in the first concurrent call.** MEASURED (`bench/mcp-cabos-y-techos.md` §2.4): the `threading.Lock` of
+> `Raices.asegurar()` let go **before** of the `await`, so N tools that enter at once with the cold cache make **N** `roots/list` — **2 of 2** measures, with negative control of harness to 1. It's not a correctional fault;
+> is a linear cost in the parallelism of the model. **Not fixed on purpose**:
+> the natural arrangement is to hold the lock through the `await`, and that changes the primitive by one of the `anyio` with risk of interlocking.
 
-> **`Cxx` — Tasks (SEP-1686) existe entero en `mcp 2.0.0`, y `PLAN-ORQUESTADOR.md`
-> §5.3 lo da por eliminado.** MEDIDO: `tasks` es campo de `ClientCapabilities` y
-> de `ServerCapabilities`, `mcp_types` exporta **30** tipos de tarea, ninguno de
-> los cinco sondeados está deprecado, y **`TaskStatus` =
-> `working|input_required|completed|failed|cancelled`** — cuatro de los cinco
-> estados son los que `job` inventó a mano. **El matiz que impide llamarlo
-> refutación:** los siete docstrings sondeados dicen «(2025-11-25 only)», que es
-> justo la versión que Claude Code negocia. **PENDIENTE**: medir si un `convert`
-> largo se puede entregar como `Task` nativo, y qué costaría en catálogo.
+> **`Cxx` — Tasks (SEP-1686) exists integer in `mcp 2.0.0`, and `PLAN-ORQUESTADOR.md` §5.3 gives it by eliminated.** MEASURED: `tasks` it's field of `ClientCapabilities` and of `ServerCapabilities`, `mcp_types` export **30** task types, none of the five probes is prepped, and **`TaskStatus` =
+> `working|input_required|completed|failed|cancelled`** — four out of five
+> states are the ones who `job` invented by hand. **The nuance that prevents calling it refutation:** the seven probe docstrings say «(2025-11-25 only)”, which is just the version that Claude Code negotiates. **PENDING**: measure if `convert` long can be delivered as `Task` native, and what would cost in catalog.
 
-### 8.5 Corrección propuesta a la trampa 72 de `CLAUDE.md`
+### 8.5 Proposed correction to the pitfall 72 of `CLAUDE.md`
 
-No propongo una trampa nueva por esto: propongo **enmendar la 72**, que hoy
-publica una partición que no suma. Texto sugerido para el paréntesis final:
+I don't propose a new pitfall for this: I propose **amending 72**, that today publishes a partition that does not add. Suggested text for the final parenthesis:
 
-> *(**Y el recuento de esta trampa está incompleto: las cinco clases suman 42,
-> no 56.** La partición completa es de **ocho** y está en `firmas-cierre.md`
-> §4.4 — faltan **8 sin clasificar**, **4 que el motor no sabe escribir**
-> (vips) y **2 `AVERROR_INVALIDDATA`**. Es la trampa 48 sobre otro recuento, y
-> sobrevivió un mes porque nadie sumó los sumandos que la propia trampa
-> enumera.)*
+> *(**And the count of this pitfall is incomplete: the five classes add up 42, no 56.** The complete partition is of **eight** and it's in `firmas-cierre.md` §4.4 — missing **8 without classifying**, **4 that the engine does not know how to write** ((vips) and **2 `AVERROR_INVALIDDATA`**. This is pitfall 48 about another count, and survived a month because no one added the sums that the pitfall itself enumerates.)*
 
-### 8.6 Trampa nueva que propongo, si el maestro la quiere
+### 8.6 New pitfall I propose, if the master wants it
 
-> **112. Un `async def` sin un solo `await` dentro NO cede el bucle de eventos,
-> así que un arnés de concurrencia escrito con dobles mide su doble y sale
-> verde — MEDIDO el 04/09** (`bench/mcp-cabos-y-techos.md` §2.4). Dos
-> herramientas MCP lanzadas «a la vez» contra una caché de roots fría daban
-> **1** sola ida y vuelta, que es exactamente el resultado que confirmaba la
-> hipótesis cómoda —*la caché aguanta la concurrencia*—. Era del arnés: el
-> `list_roots` falso no tenía punto de suspensión, así que las dos corrutinas
-> corrieron **en serie**. Con un `await` donde un `roots/list` real —una ida y
-> vuelta por el cable— lo tendría, salen **2 de 2**, y la caché resulta **no ser
-> segura en la primera llamada concurrente**. **Lo único que lo destapó fue un
-> contador de entradas simultáneas dentro del propio doble**, que valía 1 donde
-> la prueba necesitaba 2: es la trampa 38 —*registra si la condición que dices
-> reproducir se dio*— trasladada de los procesos a las corrutinas, donde el
-> punto de suspensión es invisible y **la ausencia de `await` no da ningún
-> error**. **Todo arnés de concurrencia asíncrona necesita un control negativo
-> sin cesión al lado: si las dos celdas dan lo mismo, la de arriba no midió
-> concurrencia.**
+> **112. A `async def` without a single `await` inside DO NOT yield the event loop, so a contestant arne written with double measures its double and leaves green — MEASURE 04/09** (`bench/mcp-cabos-y-techos.md` §2.4). Two MCP tools released “at once” against a cold-rooted cache
+> **1** back and forth, which is exactly the result that confirmed the comfortable hypothesis —*the cache holds the concurrence*—. It was the harness: the
+> `list_roots` false didn't have a suspension point, so the two corrutins ran **serial**. With a `await` where a `roots/list` real—a round-trip cable—it would, they go out, they go out **2 of 2**, and the cache turns out **not be sure in the first concurrent call**. **The only thing that uncovered it was a simultaneous input counter inside the double itself**, that was worth 1 where
+> the test needed 2: this is pitfall 38 —*if the condition you say reproduce was given*— moved from the processes to the corrutins, where the suspension point is invisible and **the absence of `await` it's no mistake**. **All arne of asynchronous concurrence needs a negative control without cession next to it: if the two cells give the same, the one above did not measure concurrence.**
 
 ---
 
-## 8bis. El estado de la suite y de `ci/integridad.py`, con sus cuatro declaraciones
+## 8bis. The status of the suite and `ci/integridad.py`, with its four statements
 
-**`ci/integridad.py` sobre esta rama: 8 de 9 en verde.** La que falla es
-`informes-registrados`, y falla **a propósito**: exige que este informe esté
-citado en la tabla de §1 de `ESTADO-Y-REPARTO.md`, y el encargo prohíbe
-expresamente tocar ese fichero porque hay otro worker en paralelo. **Se cierra
-sola en cuanto el maestro pegue la fila de §8.1.** Las otras ocho —citas (49
-vivas, 0 muertas), inventario, un-emoji-por-fila, trampas, manifiestos, secretos,
-binarios, en-curso— pasan.
+**`ci/integridad.py` on this branch: 8 of 9 in green.** The one that fails is
+`informes-registrados`, and failure **intentionally**: demands that this report be quoted in the table §1 of `ESTADO-Y-REPARTO.md`, and the order expressly prohibits touching that file because there is another worker in parallel. **It closes itself as soon as the teacher hits the row §8.1.** The other eight — girls (49 living, 0 dead), inventory, un-emoji-per-fila, pitfalls, manifests, secrets,
+binary, en-curso—pass.
 
-**La suite**, con las cuatro declaraciones que exigen las trampas 94 y 101:
+**The suite**, with the four statements that require the pitfalls 94 and 101:
 
-| Declaración | Valor |
+| Declaration | Value |
 |---|---|
-| **Intérprete** | `.venv-mcp-filex\Scripts\python.exe`, **3.11.9, win32** |
-| **Entorno** | **Docker levantado** (`29.4.3`) |
-| **Resultado** | **489 pruebas, 299,4 s, 2 fallos, 3 saltadas** |
-| **Qué quedó fuera** | 3 saltadas, todas declaradas de antes: el ráster ausente de `salidas-hito6`, `FILEX_PRUEBAS_SIDECAR=1`, y una del catálogo sin `tiktoken` |
-| **Estado de la máquina** | **NO despejada.** Otro worker en el carril GPU |
+| **Interpreter** | `.venv-mcp-filex\Scripts\python.exe`, **3.11.9, win32** |
+| **Environment** | **Docker up** (`29.4.3`) |
+| **Result** | **489 tests, 299,4 s, 2 failures, 3 jumped** |
+| **What was left out of it** | 3 jumped, all declared before: the missing strester `salidas-hito6`, `FILEX_PRUEBAS_SIDECAR=1`, and one of the catalogue without `tiktoken` |
+| **Machine state** | **Don't clear.** Another worker on the GPU lane |
 
-**Los dos fallos no son míos, y hay traza para decirlo** (trampa 111: *un motivo
-se escribe con la traza del sujeto delante*):
+**The two mistakes are not mine, and there's a trace to say it** (pitfall 111: *a motive is written with the trace of the subject ahead*):
 
 1. **`test_bitrate_y_lock.test_la_guardia_no_se_repite_en_la_reentrada`** —
-   `gpu.Lock("lote").tomar(espera=5)` devuelve `False`. El fichero de lock dice
-   quién lo tiene: **`B3-sonda-vllm`, PID 20220, worktree
-   `agent-aba8566b66697c12b`**, que es el otro worker. Es la **trampa 101 (a)
-   literal**: *«No es un fallo: es C38 funcionando»*.
-2. **`test_watcher_n.test_proc_ve_al_escritor_y_replace_no`** — `rc=4294967295`
-   con *«Código de error: Wsl/Service/0x8007274c»*: **WSL2 no arrancó**. Estado
-   de máquina, no código.
+   `gpu.Lock("lote").tomar(espera=5)` returns `False`. Lock file says who has it: **`B3-sonda-vllm`, PID 20220, worktree
+   `agent-aba8566b66697c12b`**, that's the other worker **pitfall 101 ((a) Verbatim**: *«It's not a mistake: it's C38 working»*.
+2. **`test_watcher_n.test_proc_ve_al_escritor_y_replace_no`** — `rc=4294967295` with *«Error code: Wsl/Service/0x8007274c»*: **WSL2 he didn't start**. Machine status, no code.
 
-**Y el control que la trampa 101 exige antes de culpar a un cambio:** mi diff
-toca **exactamente dos ficheros**, `filex/mcp.py` y `pruebas/test_hito4.py`, y
-**ninguna de las dos pruebas caídas menciona `mcp` ni una vez** (`grep -c mcp` →
-**0** en los dos ficheros). `pruebas/test_hito4.py` corre en **39 pruebas, 1
-saltada, 0 fallos**, y `test_sondeo` pasa: **el arreglo de `filex/mcp.py` no
-caduca ninguna arista**, porque `mcp.py` no entra en la huella de ningún motor.
+**And control that pitfall 101 demands before blaming a change:** my diff touch **exactly two files**, `filex/mcp.py` and `pruebas/test_hito4.py`, and
+**none of the two fallen tests mentions `mcp` not once** (`grep -c mcp` →
+**0** in the two files). `pruebas/test_hito4.py` in the race **39 tests, 1 jumped, 0 failures**, and `test_sondeo` passes: **settlement `filex/mcp.py` no rigour**, because `mcp.py` does not enter the footprint of any engine.
 
 ---
 
-## 9. Índice de la evidencia
+## 9. Evidence Index
 
-| Fichero | Qué es |
+| File | Description |
 |---|---|
-| `salidas-mcp-cabos-techos/sonda_protocolo.py` → `protocolo.json` | §1. El SDK ejecutado: versiones, deprecaciones, avisos de FileX con su control negativo, capacidades, Tasks |
-| `salidas-mcp-cabos-techos/subsuncion.py` → `subsuncion.json` | §3. El comprobador, el catálogo de FileX y el control positivo de las 27 de `video-audio-mcp`, con las dos variantes del predicado |
-| `salidas-mcp-cabos-techos/sonda_idempotencia.py` → `idempotencia.json` | §2. M0–M4 sobre el manejador real, con el control negativo del arnés en M4 |
-| `salidas-mcp-cabos-techos/idempotencia_antes.json` | §2.3. La misma sonda **antes** del arreglo: la denegación permanente, medida |
-| `filex/mcp.py` | El arreglo de M3 y la instrumentación del ítem 3 |
-| `pruebas/test_hito4.py` | Clases `Subsuncion` (3) y `RootsCacheYFallo` (5) |
+| `salidas-mcp-cabos-techos/sonda_protocolo.py` → `protocolo.json` | §1. The SDK executed: versions, precations, FileX listings with its negative control, capabilities, Tasks |
+| `salidas-mcp-cabos-techos/subsuncion.py` → `subsuncion.json` | §3. The verifier, FileX catalogue and positive control of the 27 of `video-audio-mcp`, with the two variants of the preacher |
+| `salidas-mcp-cabos-techos/sonda_idempotencia.py` → `idempotencia.json` | §2. M0–M4 about the real handler, with negative control of harness in M4 |
+| `salidas-mcp-cabos-techos/idempotencia_antes.json` | §2.3. Same probe **before** of the settlement: permanent refusal, measure |
+| `filex/mcp.py` | The settlement M3 and the instrumentation of the item 3 |
+| `pruebas/test_hito4.py` | Classes `Subsuncion` (3) and `RootsCacheYFallo` (5) |

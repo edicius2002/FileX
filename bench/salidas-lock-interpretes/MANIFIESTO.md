@@ -1,50 +1,35 @@
 # MANIFIESTO — `bench/salidas-lock-interpretes/`
 
-Informe: **`bench/lock-entre-interpretes.md`** (encargo del cruce WSL2 ↔ Git Bash sobre el
-lock de GPU, trampas 90/91 de `CLAUDE.md`).
+Report: **`bench/lock-entre-interpretes.md`** (commission of the crossing WSL2 ↔ Git Bash over the GPU lock, pitfalls 90/91 of `CLAUDE.md`).
 
-**Todo son ficheros de texto** (`.sh` y `.py` de arnés, y un `.log` de salida); no hay
-binarios.
+**All text files** (`.sh` and `.py` of harness, and a `.log` output); no binary.
 
-**Reproducibilidad — parcial, y con la salvedad que el propio informe declara.** La sonda
-está pensada exactamente para correr **desde este entorno** (WSL2) y cruzar hacia Git Bash
-por ruta resuelta (trampa 77: `bash` a secas desde WSL no es el Git Bash), así que a
-diferencia de `bench/salidas-lock/` **sí se pudo intentar volver a ejecutarla** en este
-worktree.
+**Reproductibility — partial, and with the saving that the report itself declares.** The probe is exactly meant to run **from this environment** (WSL2) and cross to Git Bash by route resolute (pitfall 77: `bash` dry from WSL is not the Git Bash, so unlike `bench/salidas-lock/` **yes, he could try to run it again** in this worktree.
 
-## Ficheros
+## Files
 
-| Fichero | sha256 | bytes | Orden que lo reproduce |
+| File | sha256 | bytes | Reproduction command |
 |---|---|---:|---|
-| `sonda_lock.sh` | `8c30a66a51310998276fcec3d9fc8ba94ee1d7ca314aff04b004f5c1cae0d6ae` | 3213 | No se ejecuta sola: la invocan `cruzar.sh` (modos `retener`/`evaluar`) tanto en WSL como, vía `GITBASH -c`, en Git Bash |
-| `cruzar.sh` | `5ed824b7a1259ae8eb6fe0bc5dcc2278c0e986d6402cf26c5bac122a497b50fc` | 3748 | `cd bench/salidas-lock-interpretes && bash ./cruzar.sh` (lanzado desde WSL2; invoca `/mnt/c/Program Files/Git/bin/bash.exe` por ruta resuelta para la mitad de Git Bash) |
-| `cruce_interpretes.log` | `f351d4162af95c512df3ddff739379d4aa346e55f55998ad4787eb5dc7d562ff` | 1616 | salida de la orden anterior — las 4 celdas (A: control positivo Git Bash→Git Bash, B/C: reparto mixto, D: WSL→WSL) |
-| `sonda_pid_candado.py` | `71366c036df28d03ea504351d226087a175763fef40e0adaa3586ec87d6b1461` | 2823 | `.venv-mcp-filex/Scripts/python.exe bench/salidas-lock-interpretes/sonda_pid_candado.py` (orden que trae el propio docstring del fichero; es el arnés citado en `CLAUDE.md` trampa 93, "6 de 6 venvs") |
+| `sonda_lock.sh` | `8c30a66a51310998276fcec3d9fc8ba94ee1d7ca314aff04b004f5c1cae0d6ae` | 3213 | It does not run alone: it invokes `cruzar.sh` (mode `retener`/`evaluar`) both in WSL and via `GITBASH -c`, in Git Bash |
+| `cruzar.sh` | `5ed824b7a1259ae8eb6fe0bc5dcc2278c0e986d6402cf26c5bac122a497b50fc` | 3748 | `cd bench/salidas-lock-interpretes && bash ./cruzar.sh` (launched from WSL2; invocation `/mnt/c/Program Files/Git/bin/bash.exe` by route resolved for half of Git Bash) |
+| `cruce_interpretes.log` | `f351d4162af95c512df3ddff739379d4aa346e55f55998ad4787eb5dc7d562ff` | 1616 | output from the previous order — the 4 cells (A: positive control Git Bash→Git Bash, B/C: Mixed cast, D: WSL→WSL) |
+| `sonda_pid_candado.py` | `71366c036df28d03ea504351d226087a175763fef40e0adaa3586ec87d6b1461` | 2823 | `.venv-mcp-filex/Scripts/python.exe bench/salidas-lock-interpretes/sonda_pid_candado.py` (order that brings the file's own docstring; it is the arnés quoted in `CLAUDE.md` pitfall 93, "6 of 6 venvs") |
 
-## Verificación en esta máquina (WSL2, worker2, 01/09/2026) — REPRODUCIDO
+## Verification on this machine (WSL2, worker2, 01/09/2026) — REPRODUCIDO
 
-Se relanzó `bash ./cruzar.sh` desde este worktree, sin tocar los scripts. El Git Bash
-existe en la ruta que el script espera (`/mnt/c/Program Files/Git/bin/bash.exe`) y la
-corrida terminó sin timeouts, reproduciendo **exactamente el mismo patrón de veredictos**
-que el `cruce_interpretes.log` ya versionado:
+It's relaunched `bash ./cruzar.sh` from this worktree, without touching the scripts. Git Bash exists on the route that the script expects (`/mnt/c/Program Files/Git/bin/bash.exe`) and the cumshot ended without timeouts, reproducing **exactly the same pattern of verdicts** that the `cruce_interpretes.log` already versioned:
 
-| Celda | Retiene | Evalúa | Veredicto (log versionado) | Veredicto (esta corrida) |
+| Cell | Hold it | Evaluate | Veredicto (log versioned)) | Verdict (this cumshot)) |
 |---|---|---|---|---|
-| A (control positivo) | Git Bash | Git Bash | `DUENO_VIVO (rc=0)` | `DUENO_VIVO (rc=0)` |
+| A (positive control) | Git Bash | Git Bash | `DUENO_VIVO (rc=0)` | `DUENO_VIVO (rc=0)` |
 | B | Git Bash | WSL2 | `HUERFANO (rc=1)` | `HUERFANO (rc=1)` |
 | C | WSL2 | Git Bash | `HUERFANO (rc=1)` | `HUERFANO (rc=1)` |
 | D | WSL2 | WSL2 | `HUERFANO (rc=1)` | `HUERFANO (rc=1)` |
 
-Los detalles numéricos (PIDs, `winpid`, milisegundos hasta que aparece el lock) difieren
-entre corridas, como es de esperar de una sonda que lanza procesos reales — el propio
-`cruce_interpretes.log` no es reproducible al byte por eso, pero **el veredicto de cada
-celda sí lo es**, y es la evidencia que sostiene el hallazgo del informe (trampa 90: WSL no
-se excluye ni siquiera consigo mismo, celda D).
+Numerical details (PIDs), `winpid`, milliseconds until the lock appears) differ between runs, as it is to expect from a probe that launches real processes — the own
+`cruce_interpretes.log` it's not reproducible to the byte for that, but **the verdict of each cell is**, and it is the evidence that sustains the report's finding (pitfall 90: WSL is not even excluded with itself, cell D).
 
-## Nada declarado PENDIENTE por falta de recursos
+## Nothing declared PENDING for lack of resources
 
-A diferencia de `bench/salidas-lock/`, los tres scripts de este directorio (`sonda_lock.sh`,
-`cruzar.sh`, `sonda_pid_candado.py`) están diseñados para correr desde WSL2 — es la premisa
-del informe — así que no hay aquí una barrera de sistema operativo que declarar como
-bloqueo; solo la disponibilidad puntual del Git Bash de la máquina física, que no se ha
-vuelto a comprobar en esta pasada por no ser el objetivo del encargo.
+Unlike `bench/salidas-lock/`, the three scripts in this directory (`sonda_lock.sh`,
+`cruzar.sh`, `sonda_pid_candado.py`) are designed to run from WSL2 — is the premise of the report — so there is no operating system barrier here to declare as a blockage; only the Git Bash's timely availability of the physical machine, which has not been checked again in this past because it is not the goal of the commission.

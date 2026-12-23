@@ -1,45 +1,42 @@
-# Hito 2 — NVENC con sondeo y degradación · B6 (el lote) · N7 (el lock en `filex/`)
+# Milestone 2 · NVENC probing and fallback
 
-Agente **H2**, 28/08/2026. Worktree aislado, `main` en `1144a83`.
-Salidas y arneses en `bench/salidas-hito2/` (`MANIFIESTO.md` con las órdenes).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/hito2-nvenc.md)
 
-> **Estado del hito 2: CUMPLIDO en sus tres cláusulas, con la tercera
-> reformulada y dicha en voz alta.** El camino hasta ahí destapó **dos falsos
-> negativos** que habrían dejado el hito «hecho» y roto, y **la premisa de B6
-> queda REFUTADA**: el lote no concentra la ventaja de la GPU, la **diluye**.
+Agent **H2**, 28/08/2026. Worktree isolated, `main` in `1144a83`.
+Outputs and harnesses in `bench/salidas-hito2/` (`MANIFIESTO.md` with the commands).
+
+> **State of the milestone 2: FURTHER IN THEIR THREE PUBLICS, WITH THE THIRD REFORMED AND THEIRD.** The way up there uncovered **two false negatives** that would have left the hit "made" and broken, and **the premise B6 REFUTED**: the lot does not concentrate the advantage of the GPU, the **dilution**.
 
 ---
 
-## 0. Resumen ejecutable
+## 0. Executable summary
 
-| # | Afirmación | Marca |
+| # | Claim | Marks |
 |---|---|---|
-| 1 | `av1_nvenc` aparece listado **y con página de ayuda completa**; falla al **abrir el codificador**, con `rc = AVERROR_EXTERNAL (-542398533)` y **0 fotogramas** | MEDIDO |
-| 2 | **Una sonda de 64×64 declara averiados `hevc_nvenc` y `h264_nvenc`**, que sí funcionan. Mínimos exactos por bisección: **129×33** y **145×49** | MEDIDO |
-| 3 | El número de fotogramas de la sonda **no decide nada** (1→25 idéntico); el **tamaño** sí | MEDIDO |
-| 4 | Degradar el **códec** sin degradar su **control de tasa** produce `rc=-22` y **0 bytes**: `libsvtav1` no admite `-maxrate` | MEDIDO |
-| 5 | `hevc_nvenc` por defecto para HEVC; `av1_nvenc` → `libsvtav1` **sin intervención**, con su `rc` viajando dentro | MEDIDO |
-| 6 | El desvío de bitrate de NVENC va de **+9,82 % a +24,59 %** y **crece al bajar el bitrate**; el de `libx265`, de +2,10 % a +10,35 % | MEDIDO |
-| 7 | El contrato da **`ok` a las 8 celdas**, incluida la de +24,59 %: **no hay regla de bitrate de VÍDEO**, solo de audio | MEDIDO |
-| 8 | **B6: el lote da ×4,10, la conversión suelta ×7,68.** El lote DILUYE | MEDIDO |
-| 9 | El `bash` que Python encuentra por nombre es el de **WSL2**, no el Git Bash | MEDIDO |
-| 10 | `cerrojo.Candado` **NO** excluye al `noclobber` del arnés; `gpu.Lock` **SÍ**, en las dos direcciones y con los dos controles | MEDIDO |
-| 11 | NVENC cuesta **~211 MiB** de VRAM: el umbral de 6 000 MiB del `GPU_GUARD` está calibrado para otro régimen | MEDIDO |
-| 12 | El lock **dentro de la conversión** no se puede poner desde `motores.py`: hace falta una línea en `nucleo.py`, que no es mío | PENDIENTE, acotado |
+| 1 | `av1_nvenc` see list **and with full help page**; failure to **open the encoder**, with `rc = AVERROR_EXTERNAL (-542398533)` and **0 frames** | MEASURED |
+| 2 | **A probe of 64×64 declares to have been `hevc_nvenc` and `h264_nvenc`**, that they do work, we look exactly for bisection: **129×33** and **145×49** | MEASURED |
+| 3 | The number of probe frames **he decides nothing** (1→25 identical); the **size** yes | MEASURED |
+| 4 | Degradation of **co-coded** without degrading your **control of the rate** produces `rc=-22` and **0 bytes**: `libsvtav1` does not support `-maxrate` | MEASURED |
+| 5 | `hevc_nvenc` by default for HEVC; `av1_nvenc` → `libsvtav1` **without intervention**, with its `rc` traveling inside | MEASURED |
+| 6 | NVENC's bitrate deviation is coming from **+9,82 % to +24,59 %** and **grows when the bitrate is down**; of the `libx265`, of +2,10 % to +10,35 % | MEASURED |
+| 7 | The contract gives **`ok` at 8 cells**, including the +24,59 %: **there is no VIDEO bitrate rule**, only audio | MEASURED |
+| 8 | **B6: the lot gives ×4,10, the conversion loose ×7,68.** The lot DILUYE | MEASURED |
+| 9 | The `bash` Python finds by name is the one **WSL2**, not the Git Bash | MEASURED |
+| 10 | `cerrojo.Candado` **NO** excludes `noclobber` of the harness; `gpu.Lock` **YES**, in both directions and with the two controls | MEASURED |
+| 11 | NVENC costs **~211 MiB** VRAM: the threshold 6 000 MiB from `GPU_GUARD` is calibrated to another regimen | MEASURED |
+| 12 | The lock **inside the conversion** can't be put from `motores.py`: we need a line on `nucleo.py`, that's not mine | PENDING, Agreed |
 
-**Suite:** `333 passed, 6 skipped, 1 failed`. Base declarada: `298 passed, 6 skipped`.
-Los **36** nuevos son `pruebas/test_hito2.py`; el rojo es
-`test_sondeo.py::SelladoDelDisco::test_ningun_motor_disponible_tiene_el_sondeo_caducado`
-con `{'ffmpeg': ['motor']}`, **que es el rojo esperado y aceptado** (§7).
+**Suite:** `333 passed, 6 skipped, 1 failed`. Declared base: `298 passed, 6 skipped`.
+The **36** new ones `pruebas/test_hito2.py`; the red is
+`test_sondeo.py::SelladoDelDisco::test_ningun_motor_disponible_tiene_el_sondeo_caducado` with `{'ffmpeg': ['motor']}`, **that is the expected red and accepted** (§7).
 
 ---
 
-## 1. Dónde falla `av1_nvenc`, que es lo que decide dónde va la degradación
+## 1. Where it fails `av1_nvenc`, which is what decides where the degradation goes
 
-La regla del proyecto dice *«`av1_nvenc` aparece listado y no funciona»*. La
-pregunta operativa era **dónde**, y la respuesta cambia el diseño.
+The rule of the project says *«`av1_nvenc` listed and not working»*. The operative question was **where**, and the answer changes the design.
 
-**No hay nada que mirar antes de ejecutar — MEDIDO** (`sonda_nvenc.sh`):
+**There is nothing to look at before running — MEASURED** (`sonda_nvenc.sh`):
 
 ```
 Encoder av1_nvenc [NVIDIA NVENC av1 encoder]:
@@ -49,11 +46,9 @@ Encoder av1_nvenc [NVIDIA NVENC av1 encoder]:
     av1_nvenc AVOptions: ...
 ```
 
-`ffmpeg -encoders` lo lista y **`-h encoder=av1_nvenc` responde con la ficha
-entera**: dispositivos, formatos de píxel y opciones privadas. Un sondeo
-«estático» —que es lo que casi todo el mundo haría— **diría que sí**.
+`ffmpeg -encoders` I'll get it ready and **`-h encoder=av1_nvenc` responds with the entire tab**: devices, pixel formats and private options. A “static” probe — which is what almost everyone would do— **I'd say yes**.
 
-**Falla al abrir el codificador, antes del primer fotograma:**
+**Fails to open the encoder, before the first frame:**
 
 ```
 [av1_nvenc] Codec not supported
@@ -63,39 +58,31 @@ entera**: dispositivos, formatos de píxel y opciones privadas. Un sondeo
 frame=    0 ... Conversion failed!
 ```
 
-**Consecuencia de diseño:** como falla en `avcodec_open2` y no a mitad del
-flujo, la degradación puede vivir **antes** de la invocación real —una sonda
-barata y cacheada— en vez de tener que reintentar la conversión entera. Si
-hubiera fallado a mitad, el hito 2 habría necesitado reintento con
-`ffmpeg` ya arrancado, que es otro coste y otro contrato.
+**Consequences of design:** as a failure `avcodec_open2` and not halfway through the flow, degradation can live **before** of the real invocation—a cheap and cashed probe—instead of having to reinvent the entire conversion. If it had failed in half, the milestone 2 I would have needed reintento with
+`ffmpeg` already started, which is another cost and another contract.
 
-### 1.1 El `rc` es la respuesta (trampa 72), y aquí separa dos cosas
+### 1.1 The `rc` is the answer (pitfall 72), and here he separates two things
 
-| Códec | `rc` (con signo) | Bytes en disco | Mensaje |
+| Codecid | `rc` (sign) | Bytes on disk | Message |
 |---|---:|---:|---|
 | `av1_nvenc` | **−542 398 533** (`AVERROR_EXTERNAL`) | **0** | `No capable devices found` |
-| `hevc_nvenc` a 64×64 | **−22** (`EINVAL`) | **0** | `Error while opening encoder` |
+| `hevc_nvenc` to 64×64 | **−22** (`EINVAL`) | **0** | `Error while opening encoder` |
 
-**Los dos devuelven cero bytes y los dos «fallan al abrir».** Solo el `rc` los
-separa, y son cosas opuestas: uno es una tarjeta que no sabe, el otro es una
-sonda mal construida. Por eso `gpu.capacidad()` devuelve `(funciona, rc, motivo)`
-y no un booleano, y por eso la degradación se lleva el `rc` dentro.
+**The two return zero bytes and the two «fall when opening».** Just the `rc` he separates them, and they are opposite things: one is a card that he does not know, the other is a wrongly constructed probe `gpu.capacidad()` returns `(funciona, rc, motivo)` and not a boolean, and that's why degradation takes away `rc` inside.
 
-### 1.2 El destino de la sonda da igual — MEDIDO (`sonda_rc.json`, 20 celdas)
+### 1.2 The fate of the probe is equal — MEASURED (`sonda_rc.json`, 20 cells)
 
-`-f null -`, `-f null NUL`, `-f null <devnull>` y un fichero Matroska real dan
-**el mismo `rc` en los cinco códecs**. Lo que no da igual es el tamaño.
+`-f null -`, `-f null NUL`, `-f null <devnull>` and a real Matroska file
+**the same `rc` in the five codecs**. What doesn't matter is the size.
 
 ---
 
-## 2. ⚠ El falso negativo de la sonda: **el lienzo pequeño**
+## 2. ⚠ The false negative of the probe: **the small canvas**
 
-Este es el hallazgo que más cerca estuvo de dejar el hito «hecho» y roto.
+This is the closest finding of leaving the hit "made" and broken.
 
-El reflejo al escribir una sonda de capacidad es hacerla **lo más barata
-posible**: un lienzo diminuto, un fotograma. Y la trampa 52 del proyecto
-*obliga* a poner el tope dentro de la orden (`-frames:v N`), lo que refuerza
-ese reflejo. Con `testsrc=size=64x64 -frames:v 1`:
+The reflex when writing a capacity probe is to make it **as cheap as possible**: a tiny canvas, a frame, and the pitfall 52 of the project
+*oblige* to put the cap in the order (`-frames:v N`), which reinforces that reflection `testsrc=size=64x64 -frames:v 1`:
 
 ```
 hevc_nvenc  rc=-22   <- FALSO NEGATIVO: este codificador SÍ funciona
@@ -103,47 +90,34 @@ h264_nvenc  rc=-22   <- FALSO NEGATIVO
 av1_nvenc   rc=-542398533
 ```
 
-**Y no es el número de fotogramas.** Barrido de 1, 2, 3, 4, 5, 8, 16 y 25
-(`sonda_frames.json`, 24 celdas): **`rc` idéntico en los tres códecs a las ocho
-duraciones**. La primera hipótesis —«NVENC tiene retardo de tubería y con un
-fotograma no llega a emitir»— era plausible y **falsa**.
+**And it's not the number of frames.** Barrido de 1, 2, 3, 4, 5, 8, 16 and 25 (`sonda_frames.json`, 24 cells): **`rc` identical in the three codecs to the eight durations**. The first hypothesis — "NVENC has pipe delay and a frame does not come to issue"—was plausible and **false**.
 
-**Es la GEOMETRÍA.** Barrido de 12 tamaños (`sonda_geometria.json`, 36 celdas,
-deterministas):
+**It's GEOMETTERY.** Barrido de 12 sizes (`sonda_geometria.json`, 36 cells, determinists):
 
-| Códec | 16–128 px | 144×144 | 160×160 | 320×240 |
+| Codecid | 16–128 px | 144×144 | 160×160 | 320×240 |
 |---|---|---|---|---|
 | `hevc_nvenc` | `-22` | **`0`** | `0` | `0` |
 | `h264_nvenc` | `-22` | `-22` | **`0`** | `0` |
 | `av1_nvenc` | `-542398533` | `-542398533` | `-542398533` | `-542398533` |
 
-Frontera exacta por bisección independiente en cada eje (`sonda_frontera.json`),
-con el píxel de menos comprobado en los dos ejes:
+Exact border by independent bisection on each axis (`sonda_frontera.json`), with the pixel less checked in the two axes:
 
-| Códec | ancho mínimo | alto mínimo | `w-1` | `h-1` |
+| Codecid | minimum width | high | `w-1` | `h-1` |
 |---|---:|---:|---|---|
 | `hevc_nvenc` | **129** | **33** | `-22` | `-22` |
 | `h264_nvenc` | **145** | **49** | `-22` | `-22` |
 
-`SONDA_LIENZO = "256x256"` en `filex/gpu.py` sale de aquí, y
-`pruebas/test_hito2.py` comprueba las **dos** direcciones: que el lienzo supera
-los dos mínimos, **y que con 64×64 el falso negativo sigue reproduciéndose**.
-Una constante cuya trampa no se puede reproducir es una constante cosmética.
+`SONDA_LIENZO = "256x256"` in `filex/gpu.py` get out of here, and
+`pruebas/test_hito2.py` checks **two** addresses: that the canvas exceeds the two minimums, **and that with 64×64 the false negative continues to reproduce**.
+A constant whose pitfall cannot be reproduced is a cosmetic constant.
 
-> **La forma general, que es lo transferible:** una sonda de capacidad se
-> construye con la **entrada más pequeña posible**, y los aceleradores por
-> hardware tienen **mínimos de entrada**. La sonda barata y el codificador
-> capaz **no se solapan**. Y el modo de fallo es el peor posible: `EINVAL`,
-> «argumento inválido», que es exactamente lo que uno espera de un
-> codificador que no existe.
+> **The general form, which is the transferable:** a capacity probe is built with the **smallest possible entry**, and hardware accelerators have **minimum entry**. The cheap probe and the capable encoder **don't be alone**. And the fault mode is the worst possible: `EINVAL`, «invalid argument", which is exactly what one expects from a codifier that does not exist.
 
 ---
 
-## 3. ⚠ El segundo falso negativo: **degradar el códec no degrada sus banderas**
+## 3. ⚠ The second false negative: **degrading the codec does not degrade its flags**
 
-La primera versión de la degradación era correcta en el `argv` y **producía un
-fichero de 0 bytes**. `av1_nvenc` → `libsvtav1`, cambiando el nombre del códec y
-conservando el control de tasa:
+The first version of degradation was correct in the `argv` and **produced a file 0 bytes**. `av1_nvenc` → `libsvtav1`, changing the name of the codec and keeping the rate control:
 
 ```
 Svt[error]: Instance 1: Max Bitrate only supported with CRF mode
@@ -152,122 +126,90 @@ Svt[error]: Instance 1: Max Bitrate only supported with CRF mode
 rc = -22 ·  0 bytes
 ```
 
-`-maxrate`/`-bufsize` son válidos en `hevc_nvenc` y en `libx265`, y **SVT-AV1
-los rechaza fuera de modo CRF**. La degradación **sustituía un fallo por otro**,
-y con un `rc` (`-22`) idéntico al del falso negativo de §2.
+`-maxrate`/`-bufsize` are valid in `hevc_nvenc` and in `libx265`, and **SVT-AV1 reject them out of CRF mode**. Degradation **replaced a mistake by another**, and with a `rc` (`-22`) identical to that of the false negative §2.
 
-Se cerró con `motores._TASA` + `motores.FAMILIA_TASA`: el control de tasa es del
-**codificador real** —el que queda tras degradar—, no del que se pidió. La tabla
-está **sondeada en ejecución**, no deducida de cuatro manuales
-(`matriz_tasa.json`, 7 códecs × 2 modos):
+He closed with him `motores._TASA` + `motores.FAMILIA_TASA`: the rate control is of the
+**real encoder** —the one that remains after degradation—not the one that was asked for **performance**, not deducted from four manuals (`matriz_tasa.json`, 7 codecs × 2 mode):
 
-| | bitrate objetivo | calidad constante |
+| | target bitrate | constant quality |
 |---|---|---|
 | `hevc_nvenc`, `h264_nvenc` | `-b:v N -maxrate 1.5N -bufsize 2N -rc vbr` ✔ | `-rc vbr -cq Q -b:v 0` ✔ |
 | `libx265`, `libx264` | `-b:v N -maxrate -bufsize` ✔ | `-crf Q` ✔ |
-| `libsvtav1` | `-b:v N` **a secas** ✔ | `-crf Q` ✔ |
+| `libsvtav1` | `-b:v N` **dry** ✔ | `-crf Q` ✔ |
 | `libvpx-vp9` | `-b:v N` ✔ | `-crf Q -b:v 0 -row-mt 1` ✔ |
 | `av1_nvenc` | ✘ `-542398533` | ✘ `-542398533` |
 
-**12 de 14 celdas OK**, y las 2 que fallan son las dos de `av1_nvenc`, que es la
-premisa del hito. La celda se cuenta OK con `rc == 0 **y** bytes > 0`: con solo
-el `rc`, la versión rota habría pasado.
+**12 of 14 cells OK**, and the 2 that they fail is two of them `av1_nvenc`, which is the premise of the milestone. The cell counts OK with `rc == 0 **y** bytes > 0`: with only the `rc`, the broken version would have happened.
 
 ---
 
-## 4. El criterio del hito 2, cláusula por cláusula
+## 4. The Criteria of the Hittite 2, clause
 
-> «`hevc_nvenc` se usa por defecto cuando el destino es HEVC; `av1_nvenc` se
-> sondea, falla, y degrada a `libsvtav1` **sin intervención**. El desvío de
-> bitrate queda registrado en los metadatos de salida.»
+> «`hevc_nvenc` is used by default when the destination is HEVC; `av1_nvenc` it's probe, fault, and degrade to `libsvtav1` **without intervention**. The bitrate deviation is recorded in the output metadata.»
 
-### 4.1 «Cuando el destino es HEVC» — el criterio nombra algo que no es un destino
+### 4.1 «When destiny is HEVC” — the criterion names something that is not a destination
 
-**HEVC no es un destino en este grafo.** Las aristas son `(extensión origen,
-extensión destino)` y HEVC es un **códec dentro** de `mkv`/`mp4`/`mov`.
-`formatos.formato("hevc")` devuelve `None` y debe seguir devolviéndolo.
+**HEVC is not a destination in this graph.** The edges are `(extensión origen, extensión destino)` and HEVC is a **codec inside** of `mkv`/`mp4`/`mov`.
+`formatos.formato("hevc")` returns `None` and he must keep returning it.
 
-Resuelto **sin tocar el grafo**: `codec_video` es una **parametrización** de las
-aristas de vídeo que ya existen. El grafo sigue en **215 aristas** (§7).
-`pruebas/test_hito2.py::ElFormatoHevcNoEsUnaExtension` lo deja escrito para que
-nadie «cierre el hito» añadiendo un `Formato("hevc", …)`.
+Resolution **without touching the graph**: `codec_video` is a **parameterization** of the video edges that already exist. The graph is still in **215 edges** (§7).
+`pruebas/test_hito2.py::ElFormatoHevcNoEsUnaExtension` it leaves it written so that no one “closes the milestone” by adding a `Formato("hevc", …)`.
 
-**Cumplido — MEDIDO.** Con la capacidad sondeada en `True`:
+**Implemented — MEA.** With the probe capacity in `True`:
 
 ```
 elegir_codec("hevc") -> codec_video_real='hevc_nvenc', nvenc=True, degradado_de=''
 ```
 
-### 4.2 «Se sondea, falla, y degrada sin intervención» — CUMPLIDO
+### 4.2 «It is bludgeoned, faulted, and degraded without intervention" —
 
-Punta a punta por `FileX.convertir`, n=9, sobre `corpus/video/tipico.mp4`
-(1920×1080, 20 s), sin que nadie configure nada:
+Point by end `FileX.convertir`, n=9, on `corpus/video/tipico.mp4` (1920×1080, 20 s), without anyone configuring anything:
 
-| Petición | Códec real | Mediana | Bytes | Pistas | `comment` en el fichero |
+| Request | Royal codec | Median | Bytes | Tracks | `comment` in the file |
 |---|---|---:|---:|---:|---|
 | `codec_video: hevc` | `hevc_nvenc` | **1 899,7 ms** | 5 766 274 | 2 | `filex.codec=hevc_nvenc; filex.bitrate_pedido_bps=2000000` |
-| `codec_video: hevc` (GPU vetada) | `libx265` | 14 588,6 ms | 5 302 898 | 2 | `…; filex.degradado_de=hevc_nvenc rc=0` |
+| `codec_video: hevc` (GPU vetoed) | `libx265` | 14 588,6 ms | 5 302 898 | 2 | `…; filex.degradado_de=hevc_nvenc rc=0` |
 | **`codec_video: av1`** | **`libsvtav1`** | 8 697,8 ms | 5 452 547 | 2 | `filex.codec=libsvtav1; …; **filex.degradado_de=av1_nvenc rc=-542398533**` |
 
-La tercera fila **es el criterio**: se pidió AV1, nadie intervino, salió un
-fichero AV1 válido de 5,4 MB con sus dos pistas, y **el fichero lleva escrito
-por qué**.
+Third row **is the criterion**: requested AV1, nobody intervened, a file came out AV1 valid 5,4 MB with its two tracks, and **the file is written why**.
 
-La sonda cuesta **~250 ms** y se **cachea por proceso**, como pedía
-`PLAN-ORQUESTADOR.md` §4.3. No se cachea el caso «la tarjeta estaba ocupada»:
-eso no es una medida de la tarjeta, es una medida del reloj, y cachearlo dejaría
-a un proceso de vida larga degradando para siempre por una coincidencia de 30 s.
+The probe costs **~250 ms** and **cachea per process**, as I asked
+`PLAN-ORQUESTADOR.md` §4.3. The case is not cachea «the card was occupied»:
+that's not a card measure, it's a watch measure, and cachearlo would leave a long life process degrading forever by a coincidence of 30 s.
 
-### 4.3 «El desvío de bitrate queda registrado en los metadatos de salida» — REFORMULADO
+### 4.3 «Bitrate deviation is recorded in the output metadata» — REFORM
 
-**La cláusula, tal como está escrita, no es implementable en una pasada**: el
-desvío no existe cuando se construye el `argv`. Registrarlo *dentro del fichero*
-exigiría **remuxar** después de medir, es decir una segunda pasada sobre todo el
-contenido para escribir una cadena de 60 bytes.
+**The clause, as it is written, is not implemented in a past**: the deviation does not exist when the `argv`. Register *inside the file* I would demand **remuxar** after measuring, that is to say a second pass above all the content to write a string 60 bytes.
 
-**Lo que se hace, y es equivalente y gratis:** el fichero lleva escrito **lo
-pedido** (`-metadata comment=filex.bitrate_pedido_bps=…`, más el códec real y la
-degradación), y **lo obtenido se deriva del propio fichero** (`bytes·8/duración`
-menos el audio declarado). Con las dos mitades dentro, **el desvío es computable
-sin preguntarle nada a FileX** — que es lo que la cláusula persigue.
+**What is done, and is equivalent and free:** the file is written **I asked** (`-metadata comment=filex.bitrate_pedido_bps=…`, plus actual codec and degradation), and **the obtained is derived from the file itself** (`bytes·8/duración` less the audio declared). With the two halves inside, **the detour is computable without asking FileX anything** — that is what the clause pursues.
 
-Y una trampa de lectura que casi da un falso «no se escribió»: **el mismo
-`-metadata comment=…` sale como `comment` en MP4 y como `COMMENT` en Matroska.**
-Una sonda que busque la clave literal devuelve `None` en la mitad de los
-contenedores.
+And a reading pitfall that almost gives a false “not written»: **the same
+`-metadata comment=…` it's like it's coming out `comment` in MP4 and like `COMMENT` in Matroska.** A probe that searches for the literal key returns `None` in half of the container.
 
-**El desvío, MEDIDO** (`corpus/video/tipico.mp4`, HEVC, contrato ejecutado):
+**The deviation, MEASURE** (`corpus/video/tipico.mp4`, HEVC, contract executed):
 
-| Pedido | `hevc_nvenc` | desvío | `libx265` | desvío | Veredicto del contrato |
+| Order | `hevc_nvenc` | deviation | `libx265` | deviation | Contract verdict |
 |---:|---:|---:|---:|---:|---|
 | 1 000 000 | 1 245 937 | **+24,59 %** | 1 103 453 | +10,35 % | `ok` / `ok` |
 | 2 000 000 | 2 302 135 | **+15,11 %** | 2 118 408 | +5,92 % | `ok` / `ok` |
 | 4 000 000 | 4 422 089 | +10,55 % | 4 144 073 | +3,60 % | `ok` / `ok` |
 | 8 000 000 | 8 785 354 | +9,82 % | 8 167 678 | +2,10 % | `ok` / `ok` |
 
-Dos cosas que `HUECOS.md` §4 no decía:
+Two things than `HUECOS.md` §4 I didn't say:
 
-1. **El desvío no es una constante del codificador: crece al bajar el bitrate.**
-   El «8–11 %» publicado es el extremo **cómodo** del rango. A 1 Mbps son
-   **+24,59 %**, y NVENC ya lleva `-maxrate 1,5·N` y `-bufsize 2·N` puestos.
-   Es la trampa 68 otra vez: **un desvío sin el bitrate al que se midió no es un
-   número.**
-2. **El contrato aprueba las ocho celdas, incluida la de +24,59 %.** No es un
-   fallo del contrato: `verificador.py:3719` compara `bitrate_bps` **solo contra
-   pistas de AUDIO** (`x["tipo"] == "audio"`). **No existe regla de bitrate de
-   vídeo.** Queda como hueco declarado (§8) — no lo toco, porque
-   `filex/verificador.py` es de N3.
+1. **The deviation is not a coder constant: it grows when the bitrate is down.** The «8–11 %» published is the extreme **comfortable** A 1 Mbps are
+   **+24,59 %**, and NVENC's already in `-maxrate 1,5·N` and `-bufsize 2·N` post.
+   This is pitfall 68 again: **a detour without the bitrate to which it was measured is not a number.**
+2. **The contract approves the eight cells, including the +24,59 %.** It's not a contract failure: `verificador.py:3719` comparison `bitrate_bps` **only against AUDIO tracks** (`x["tipo"] == "audio"`). **No video bitrate rule.** It remains as a declared void (§8) — I don't touch it, because
+   `filex/verificador.py` is of N3.
 
-> **Y hay una razón para NO reutilizar la clave existente, que costó un `fallo`
-> evitado:** si el bitrate de vídeo se declarase como `bitrate_bps`, la regla del
-> contrato compararía los **2 000 kbps de vídeo** contra los **128 kbps de la
-> pista de audio** y devolvería `fallo` sobre una salida perfecta. Por eso
-> `decidido` usa `bitrate_video_bps`, y hay una prueba que lo vigila.
+> **And there's a reason to NOT reuse the existing key, which cost a `fallo` avoided:** if the video bitrate is declared as `bitrate_bps`, the contract rule would compare the **2 000 kbps video** against the **128 kbps of the audio track** and return `fallo` about a perfect output, that's why
+> `decidido` uses `bitrate_video_bps`, and there's a test that watches him.
 
-### 4.4 `-map 0` explícito — comprobado punta a punta
+### 4.4 `-map 0` explicit — proven tip to tip
 
-`corpus/video/patologico_2pistas.mkv` existe para esto. En el lote de B6, por
-`Servicio.batch`, **los dos clips que vienen de él conservan sus dos pistas**:
+`corpus/video/patologico_2pistas.mkv` it exists for this B6, by
+`Servicio.batch`, **the two clips coming from it retain their two tracks**:
 
 ```
 clip05.mkv  ['hevc,video', 'aac,audio', 'aac,audio']
@@ -276,35 +218,30 @@ clip06.mkv  ['hevc,video', 'aac,audio', 'aac,audio']
 
 ---
 
-## 5. B6 — el lote sobre una carpeta real, y la premisa **REFUTADA**
+## 5. B6 — the lot on a real folder, and the premise **REFUTED**
 
-`HUECOS.md` §4 declara el lote *«el único escenario donde el 8,39× de HEVC decide
-algo: para una conversión suelta, 16 s frente a 2 s no cambia el comportamiento
-de nadie»*.
+`HUECOS.md` §4 declares the lot *«the only stage where the 8,39× HEVC decides something: for a loose conversion, 16 compared with 2 s doesn't change anyone's behavior»*.
 
-**Carpeta real:** 8 clips de 5 s, 39 920 528 B, recodificados desde las cuatro
-fuentes del corpus (incluido el 4K y el de dos pistas de audio).
-**Vía real:** `Servicio.batch`, la que usan las cuatro superficies, con
-`job_id` y espera con tope.
+**Royal kit:** 8 clips 5 s, 39 920 528 B, recodified from the four sources of the corpus (including 4K and two audio tracks).
+**Real road:** `Servicio.batch`, the one that uses the four surfaces, with
+`job_id` and wait with a hump.
 
-| Vía | Mediana (n=3) | Tandas | Estado | Salidas |
+| Via | Midsize (n=3) | Tanks | Status | Outputs |
 |---|---:|---|---|---|
 | GPU (`hevc_nvenc`) | **7 645,6 ms** | 6 553 / 7 951 / 7 646 | `completed` | 8/8 |
 | CPU (`libx265`) | **31 330,0 ms** | 31 330 / 31 759 / 29 997 | `completed` | 8/8 |
 
-**Ganancia en lote: ×4,10.** (Un segundo arnés independiente, con
-`FileX.convertir` en bucle sobre la misma carpeta, dio **×4,43**: el orden de
-magnitud se reproduce entre arneses.)
+**Lot win: ×4,10.** (A second independent harness, with
+`FileX.convertir` in loop on the same folder, **×4,43**: the order of magnitude is reproduced between Arnes.)
 
-**Ganancia en conversión SUELTA, misma tanda: ×7,68** (14 588,6 / 1 899,7).
+**Winning in conversion SUELTA, same batch: ×7,68** (14 588,6 / 1 899,7).
 
-> ### El lote DILUYE la ventaja; no la concentra. La premisa de B6 está al revés.
+> ### The lot DILUYE the advantage; does not concentrate it. The premise B6 it's the other way around.
 
-**Y el mecanismo está medido, no supuesto.** La ganancia depende de la
-**duración de la entrada**, porque el arranque de `ffmpeg`, el staging, el
-desechable, el censo del punto 5 y el contrato son costes **fijos**:
+**And the mechanism is measured, not supposed.** The gain depends on the
+**length of entry**, because the start of `ffmpeg`, the staging, the disposable, the census of the point 5 and the contract are costs **fixed**:
 
-| Duración | `hevc_nvenc` | `libx265` | Ganancia (tanda A) | Ganancia (tanda B) |
+| Duration | `hevc_nvenc` | `libx265` | Winner (batch A) | Winner (batch B) |
 |---:|---:|---:|---:|---:|
 | 1 s | 660,4 ms | 3 871,5 ms | ×5,86 | ×2,44 |
 | 2 s | 753,1 ms | 2 158,6 ms | ×2,87 | ×3,39 |
@@ -312,179 +249,119 @@ desechable, el censo del punto 5 y el contrato son costes **fijos**:
 | 10 s | 1 184,9 ms | 8 347,4 ms | **×7,04** | **×6,38** |
 | 20 s | 1 932,5 ms | 15 202,3 ms | **×7,87** | **×6,83** |
 
-**Las celdas de 10 s y 20 s se reproducen entre tandas; las de 1 s y 2 s no**
-(×5,86 frente a ×2,44 sobre el mismo fichero). Por debajo de ~5 s la diferencia
-no es una medida: es el suelo del instrumento (trampa 36), y el ruido entra por
-el lado de la CPU, no por el de la GPU — ver §5.2.
+**Cells of 10 s and 20 s reproduced between tandas; those of 1 s and 2 s no** (×5,86 compared with ×2,44 on the same file). Below ~5 the difference is not a measure: it is the floor of the instrument (pitfall 36), and the noise enters on the side of the CPU, not on the side of GPU — see §5.2.
 
-El coste fijo de FileX sobre el motor, aislado (n=9, clip de 5 s):
+FileX's fixed cost on the engine, isolated (nn=9, clip 5 s):
 
-| Vía | `ffmpeg` crudo | `FileX.convertir` entero | Fijo |
+| Via | `ffmpeg` raw | `FileX.convertir` whole | Fixed |
 |---|---:|---:|---:|
 | `hevc_nvenc` | 753,5 ms | 780,7 ms | **+27,2 ms (+3,6 %)** |
 | `libx265` | 4 047,4 ms | 4 488,8 ms | +441,4 ms (+10,9 %) |
 
-**FileX no se come la ventaja: cuesta 27 ms sobre una conversión de GPU.** Lo
-que se la come es que un clip corto no da tiempo a la tarjeta a amortizar el
-arranque del proceso. **El lote no es el escenario donde la GPU decide: el
-escenario es el fichero LARGO, esté suelto o en lote.**
+**FileX does not eat the advantage: it costs 27 ms about a GPU conversion.** What is eaten is that a short clip does not give the card time to amortize the start of the process. **The lot is not the scenario where the GPU decides: the scenario is the LARGO file, is loose or in lot.**
 
-### 5.1 Salvedad obligatoria: el vecino de CPU
+### 5.1 Mandatory balance: the neighbor of CPU
 
-**N3 estaba trabajando en CPU en paralelo durante toda la campaña.** Se ve en
-los datos y hay que decirlo:
+**N3 I was working on CPU in parallel throughout the campaign.** It looks in the data and we have to say it:
 
-- Las celdas de **GPU** reproducen entre tandas dentro de **±2 %**
-  (1 899,7 / 1 889,7 / 1 932,5 ms para el mismo fichero de 20 s).
-- Las de **CPU**, dentro de **±9 %** (14 588,6 / 12 907,3 / 15 202,3 ms).
+- Cells of **GPU** reproduce between thighs inside **±2 %** (1 899,7 / 1 889,7 / 1 932,5 ms for the same file 20 s).
+- The ones **CPU**, inside **±9 %** (14 588,6 / 12 907,3 / 15 202,3 ms).
 
-Los dos testigos de ruido dieron `limpia` en la campaña principal, y **eso es
-justo el caso ya conocido**: el testigo monohilo cabe en un núcleo libre de los
-12 y no ve la contención. **Todos los ratios de este informe llevan la CPU en el
-denominador, así que son conservadores por el lado bueno de la GPU y ruidosos
-por el otro.** El orden de magnitud (×4 en lote, ×7–8 suelto y largo) se
-reproduce en tres arneses independientes; los decimales, no.
+The two noise witnesses gave `limpia` in the main campaign, and **that's just the case that's already known**: the monohile witness fits into a core free of the 12 and you don't see the containment. **All the ratios of this report carry the CPU in the denominator, so they are conservatives on the good side of the GPU and noisy on the other side.** The order of magnitude (×4 in lot, ×7–8 loose and long
+reproduces in three independent harnesses; decimals, not.
 
-### 5.2 Un hueco que el lote destapa y que no es mío
+### 5.2 A gap that the lot uncovers and is not mine
 
-Un lote mixto **no se puede transcodificar entero**: `nucleo.convertir` rechaza
-`origen y destino son el mismo formato` cuando la extensión coincide, y
-«convierte esta carpeta a HEVC» es exactamente el caso de un `.mkv` que ya está
-en el contenedor de destino. En la primera tanda, **3 de 8 ficheros** fallaron
-por esto (2) y por un artefacto de mi corpus (1). Recodificar dentro del mismo
-contenedor es una operación legítima y hoy no existe. Vive en `filex/nucleo.py`,
-que es de N3: **queda declarado, no arreglado**.
+A mixed lot **cannot transcode integer**: `nucleo.convertir` rejects
+`origen y destino son el mismo formato` when the extension matches, and “convert this folder to HEVC” is exactly the case of a `.mkv` that's already in the destination container, **3 of 8 files** they failed for this (2) and for an artifact of my corpus (1). Re-re-decoding inside the same container is a legitimate operation and today it does not exist `filex/nucleo.py`,
+which is N3: **it is declared, unresolved**.
 
-*(El tercer fallo era mío: cortar los clips con `-c copy` cae en el fotograma
-clave más cercano y deja una duración declarada que no es la real, con lo que la
-regla A1/V1 del contrato marca `fallo` en la conversión siguiente. Los clips
-definitivos se recodifican. El contrato tenía razón.)*
+*(The third fault was mine: cut the clips with `-c copy` falls into the nearest key frame and leaves a stated duration that is not the real one, so the rule A1/V1 of the contract brand `fallo` the following conversion. The final clips are recodified. The contract was right.)*
 
 ---
 
-## 6. N7 — el lock de GPU dentro de `filex/`
+## 6. N7 — GPU lock inside `filex/`
 
-### 6.1 La pregunta que había que responder con número
+### 6.1 The question to be answered in number
 
-`bench/cerrojo-unico.md` §6.6 y su pendiente 3 dicen que el `noclobber` del
-arnés *«es incompatible con un candado de rango de bytes»*. **Reproducido con
-los dos controles** (`medicion_n7.json`):
+`bench/cerrojo-unico.md` §6.6 and its slope 3 they say the `noclobber` of the harness *«is incompatible with a bytes range lock»*. **Reproduced with the two controls** (`medicion_n7.json`):
 
-| Primitivo | control − (`sh` con nadie) | control + (`sh` vs `sh`) | py dentro → `sh` | **`sh` VIVO dentro → py** | **¿Excluye?** |
+| Primitive | control − (`sh` with no one) | control + (`sh` vs `sh`) | py inside → `sh` | **`sh` LIVE IN → py** | **Excluding?** |
 |---|---|---|---|---|---|
-| `cerrojo.Candado` (rango de bytes) | ✔ toma | ✔ bloqueado | ✔ bloqueado | **✘ NO bloqueado** | **NO** |
-| `gpu.Lock` (`O_CREAT\|O_EXCL`) | ✔ toma | ✔ bloqueado | ✔ bloqueado | **✔ bloqueado** | **SÍ** |
+| `cerrojo.Candado` (range of bytes) | ✔ here | ✔ blocked | ✔ blocked | **✘ NO BLOOD** | **NO** |
+| `gpu.Lock` (`O_CREAT\|O_EXCL`) | ✔ here | ✔ blocked | ✔ blocked | **✔ blocked** | **YES** |
 
-**Y la asimetría es peor que la incompatibilidad limpia.** `cerrojo.Candado`
-*sí* bloquea al shell —de rebote, porque crea el fichero y `noclobber` se
-estrella con su mera existencia— **pero el shell no lo bloquea a él**, porque el
-candado mira rangos de bytes y no la existencia. Es media exclusión, y media
-exclusión es peor que ninguna: **desde el lado del `.py` todo parece funcionar.**
+**And asymmetry is worse than clean incompatibility.** `cerrojo.Candado`
+*yes* block the shell — from rebound, because it creates the file and `noclobber` stare at his mere existence— **but the shell doesn't block him**, because the lock looks at ranges of bytes and not existence. It is a half exclusion, and a half exclusion is worse than no: **from the side of the `.py` it seems to work.**
 
-**Respuesta a la pregunta del encargo: se usa el protocolo de `harness.sh`.**
-`filex/gpu.py` implementa `O_CREAT|O_EXCL` sobre **el mismo fichero**
-(`$GPU_LOCK` o `%TEMP%/filex-gpu.lock`) con **el mismo TSV de seis campos**
-(`etiqueta·pid_msys·winpid·imagen·epoch·raiz`) y **la misma recogida de
-huérfanos** (PID + nombre de imagen, robo bajo `mkdir` atómico). No se toca
-`bench/lib/harness.sh` ni `filex/cerrojo.py`.
+**Answer to the order question: the protocol is used `harness.sh`.**
+`filex/gpu.py` implementa `O_CREAT|O_EXCL` on **the same file** (`$GPU_LOCK` or `%TEMP%/filex-gpu.lock`) with **the same TSV of six fields** (`etiqueta·pid_msys·winpid·imagen·epoch·raiz`) and **the same collection of orphans** (PID + image name, robbery under `mkdir` atom). It is not touched
+`bench/lib/harness.sh` nor `filex/cerrojo.py`.
 
-**Contrapartida, declarada:** `O_CREAT|O_EXCL` **no lo suelta el sistema
-operativo** —que es justo por lo que `cerrojo.py` eligió el candado de bytes—.
-Por eso la recogida de huérfanos es obligatoria y está medida: un lock de un PID
-muerto se recupera en **122,3 ms**, y uno de dueño vivo **no** se roba.
+**Counterpart, declared:** `O_CREAT|O_EXCL` **the operating system doesn't let go** —which is fair for what `cerrojo.py` chose the bytes lock—.
+That's why the collection of orphans is mandatory and is measured: a lock of a dead PID recovers in **122,3 ms**, and one of the living owners **no** it's stolen.
 
-### 6.2 ⚠ El hallazgo que casi invalida esta sección: `bash` **es WSL2**
+### 6.2 ⚠ The finding that almost invalidates this section: `bash` **is WSL2**
 
-La primera tanda decía «el shell no puede tomar el lock **ni con nadie
-dentro**». Eso es un control negativo suspendido, y con él la tabla entera no
-valía nada — aunque el «control positivo» salía verde (falso: `sh_toma`
-devolvía siempre `BLOQUEADO`, así que «el segundo queda bloqueado» era cierto y
-vacío). Es la trampa 38 en el arnés de N7.
+The first batch said, "The shell can't take the lock **and nobody inside**». That is a negative suspended control, and with it the entire board was worth nothing — although the "positive control" was green (false): `sh_toma` I always returned `BLOQUEADO`, so “the second is blocked” was true and empty. It’s the pitfall 38 in the harness of N7.
 
-La explicación cómoda —«los argumentos posicionales de `bash -c` no funcionan
-aquí»— era **falsa**. Sondeado (`dbg_quebash.py`):
+The Comfortable Explanation—"The Positioning arguments of `bash -c` they don't work here"—it was **false**. Probed (`dbg_quebash.py`):
 
-| Invocación desde Python | `uname -a` | `$BASH_VERSION` | `/mnt` |
+| Invocation from Python | `uname -a` | `$BASH_VERSION` | `/mnt` |
 |---|---|---|---|
-| `subprocess.run(["bash", …])` | `Linux … 6.18.33.2-microsoft-standard-WSL2` | *(vacío)* | `c d wsl` |
-| `subprocess.run([shutil.which("bash"), …])` | `MINGW64_NT-10.0-19045 … Msys` | `5.3.9(1)-release` | *(vacío)* |
+| `subprocess.run(["bash", …])` | `Linux … 6.18.33.2-microsoft-standard-WSL2` | *(empty)* | `c d wsl` |
+| `subprocess.run([shutil.which("bash"), …])` | `MINGW64_NT-10.0-19045 … Msys` | `5.3.9(1)-release` | *(empty)* |
 
-**`bash` a secas resuelve a `C:\Windows\System32\bash.exe`, el lanzador de
-WSL2.** El arnés corría dentro de la VM, donde ni las rutas de `%TEMP%` ni el
-entorno cruzan — que es exactamente el límite que el proyecto ya tenía escrito
-(«`%TEMP%` es por usuario y no cruza a WSL2»), aparecido por accidente en vez de
-por diseño. Ahora está medido a propósito y como fila propia (`n7_wsl2`).
+**`bash` seca solves `C:\Windows\System32\bash.exe`, the launcher WSL2.** The harness ran inside the VM, where neither the routes `%TEMP%` nor the environment cross—which is exactly the limit that the project already had written («`%TEMP%` it's by user and not crosses WSL2»), appeared by accident instead of by design. Now it is measured by purpose and as its own row (`n7_wsl2`).
 
-**Consecuencia que va más allá de mi arnés:** cualquier código de `filex/` o de
-`bench/` que invoque `bash` **por nombre** desde Python en esta máquina está
-hablando con otra máquina.
+**Consequences that go beyond my harness:** any code of `filex/` or of
+`bench/` that invokes `bash` **by name** from Python on this machine is talking to another machine.
 
-### 6.3 Coste, y la reentrancia que la propia defensa necesitaba
+### 6.3 Coste, and the re-entance that the defense itself needed
 
-| Pieza | Mediana | n |
+| Piece | Median | n |
 |---|---:|---:|
-| `gpu.Lock` tomar+soltar | **1 403,6 µs** | 21 |
-| `cerrojo.Candado` tomar+soltar (comparación) | 625,3 µs | 21 |
-| Guardia (`nvidia-smi --query-gpu=memory.free`) | **46,3 ms** | 9 |
-| Recogida de un huérfano | 122,3 ms | 1 |
-| Sondeo de capacidad (una vez, cacheado) | ~250 ms | — |
+| `gpu.Lock` to take over | **1 403,6 µs** | 21 |
+| `cerrojo.Candado` to take over to sunrise (comparison)) | 625,3 µs | 21 |
+| Guard (`nvidia-smi --query-gpu=memory.free`) | **46,3 ms** | 9 |
+| Picking up an orphan | 122,3 ms | 1 |
+| Capacity probing (once, cacheado) | ~250 ms | — |
 
-**Los 46,3 ms de la guardia son la cifra que decide una arquitectura**: es el
-**6,1 %** de una conversión NVENC de un clip de 5 s (753,5 ms). Preguntar por la
-VRAM en cada conversión sería caro; por eso la guardia se aplica **al tomar el
-lock**, una vez por tanda, y no por fichero.
+**The 46,3 ms of the guard are the figure that decides an architecture**: is the
+**6,1 %** of a NVENC conversion of a clip 5 s (753,5 ms). Asking for the VRAM in each conversion would be expensive; therefore the guard is applied **when you take the lock**, once for a batch, and not for a file.
 
-**Y una trampa que la defensa se creaba a sí misma:** un lote que toma el lock
-para toda la tanda y luego llama a `capacidad()` **se bloquearía contra sí
-mismo**, agotaría el tope y **cachearía «esta tarjeta no sabe hacer esto»** —
-un falso negativo permanente producido por el propio lock. `gpu.poseido()` y la
-reentrancia por proceso lo cierran, con prueba propia.
+**And a pitfall that the defense created itself:** a lot that takes the lock for the whole batch and then calls `capacidad()` **it would block itself against itself**, I'd exhaust the cap and **"This card does not know how to do this"»** — a false permanent negative produced by the lock itself. `gpu.poseido()` and the re-entry by process closes it, with self-testing.
 
-*(Segunda trampa del mismo sitio: la recogida de huérfanos **no reintentaba**.
-Con `espera=0` —el caso de quien no quiere bloquearse— recogía el huérfano y
-salía por el tope en la misma vuelta, devolviendo `False` con el lock ya libre.
-La medida decía «el mecanismo no funciona» y funcionaba.)*
+*(Second pitfall of the same site: collecting orphans **I didn't try to**.
+With `espera=0` —the case of those who do not want to block—recovered the orphan and went out for the top in the same round, returning `False` with the lock already free.
+The measure said “the mechanism does not work” and it worked.)*
 
-### 6.4 La otra mitad: `GPU_GUARD`, y su umbral está calibrado para otro régimen
+### 6.4 The other half: `GPU_GUARD`, and its threshold is calibrated to another regimen
 
-`filex/gpu.py` aplica los **mismos umbrales** que el arnés (aviso 7 500 MiB,
-aborto 6 000) por VRAM libre **TOTAL**, nunca por PID (trampa 31). No hay censo
-de procesos: un censo que solo da sospechosos no puede decidir automáticamente.
+`filex/gpu.py` applies **thresholds** that the harness (flavored) 7 500 MiB, abortion 6 000) by VRAM free **TOTAL**, never by PID (pitfall 31). No process census: a census that only gives suspects cannot automatically decide.
 
-**Pero NVENC no es el régimen para el que se calibró ese umbral — MEDIDO:**
+**But NVENC is not the regime for which that threshold was warmed — MEASURED:**
 
 | | MiB |
 |---|---:|
-| Reposo (n=5, idénticas) | 1 473 |
-| Pico durante una conversión `hevc_nvenc` de 1080p/20 s (n=9 muestras a 0,2 s) | 1 684 |
-| **Coste propio de NVENC** | **~211** |
+| Repent (n=5, identical) | 1 473 |
+| I paint during a conversion `hevc_nvenc` 1080p/20 s (n)=9 samples to 0,2 s) | 1 684 |
+| **NVENC's own body** | **~211** |
 
-El umbral de aborto está **por encima del coste propio del motor más caro
-medido, EasyOCR +4 430 MiB**. NVENC cuesta **×21 menos**. Conservarlo es
-correcto —es un umbral de máquina compartido y no debe haber dos políticas—,
-pero **abortar una conversión NVENC porque quedan 5 999 MiB libres es abortar
-una tarea que necesita 211**. Queda declarado, no cambiado (§8).
+The abortion threshold is **above the cost of the most expensive engine measured, EasyOCR +4 430 MiB**. NVENC costs **×21 less**. Keeping it is correct—it is a shared machine threshold and there should be no two policies—but **abort a NVENC conversion because they remain 5 999 Free MiB is to abort a task you need 211**. It is declared, not changed (§8).
 
-*(Nota de entorno: el escritorio ocupaba **1 473 MiB** durante esta campaña, no
-los 3 292–3 448 MiB documentados el 23/08. El recorrido del escritorio depende
-de qué haya abierto; el número documentado no es una constante de la máquina.)*
+*(Environment note: the desk occupied **1 473 MiB** during this campaign, not the 3 292–3 448 MiB documented 23/08. The desktop tour depends on what you have opened; the documented number is not a constant of the machine.)*
 
-### 6.5 Lo que NO está cerrado, acotado con precisión
+### 6.5 What is NOT closed, accurately matched
 
-**El lock se toma alrededor del SONDEO, y no alrededor del CODIFICADO.**
+**Lock is taken around SONDEO, and not around CODIFICATE.**
 
-`Motor` tiene tres asas —`sondear()`, `orden()` y `parar()`— y **ninguna
-envuelve la ejecución**: quien lanza el proceso es `nucleo._un_salto`, que llama
-a `motor.orden(...)` y después a `invocacion.ejecutar(...)`. Desde `motores.py`
-no hay forma honesta de sostener un lock entre las dos llamadas: `orden()`
-retorna antes de que el motor arranque y `parar()` solo se invoca cuando la
-invocación se agotó.
+`Motor` she's got three handles —`sondear()`, `orden()` and `parar()`— and **no envelops the execution**: who launches the process is `nucleo._un_salto`, who calls `motor.orden(...)` and then to `invocacion.ejecutar(...)`. From `motores.py` there's no honest way to hold a lock between the two calls: `orden()` returns before the engine starts and `parar()` only invokes when the
+invocation is exhausted.
 
-**No lo he forzado**, porque un lock que se toma en `orden()` y se suelta «en
-algún sitio» es exactamente *«un lock que parezca funcionar y no excluya»*.
+**I didn't force him**, because a lock that is taken in `orden()` and let go “somewhere” is exactly *«a lock that seems to work and not exclude»*.
 
-**El parche es de una línea y está listo**, en `filex/nucleo.py:_un_salto`,
-justo antes de `invocacion.ejecutar`:
+**The patch is one line and is ready**, in `filex/nucleo.py:_un_salto`, right before `invocacion.ejecutar`:
 
 ```python
 import contextlib                    # nucleo.py NO lo importa hoy: comprobado
@@ -494,26 +371,19 @@ with ctx:
     r = invocacion.ejecutar(argv, timeout=timeout, cwd=t.ruta)
 ```
 
-`gpu.usa_gpu(argv)` ya existe y decide **léxicamente sobre el argv construido**,
-que es lo único que no depende de que cada punto de invocación se acuerde de
-declararlo. Coste medido si se aplica: **1 403,6 µs** por conversión que use la
-tarjeta —el **0,19 %** de una conversión NVENC de 5 s— y **0** para las que no.
-`filex/nucleo.py` es de **N3**: no lo toco.
+`gpu.usa_gpu(argv)` already exists and decides **lexicamente sobre el argv built**, that is the only thing that does not depend on each point of invocation agrees to declare it. It is measured if applied: **1 403,6 µs** by conversion using the card — the **0,19 %** of a NVENC conversion 5 s—and **0** for those who do not.
+`filex/nucleo.py` is of **N3**: I don't touch it.
 
-Mientras tanto, quien quiera la exclusión la tiene tomándola alrededor de la
-tanda, que es lo que hacen los tres arneses de este informe y lo que hará un
-lote. **La sonda —que es lo que hoy toca la tarjeta desde el paquete— sí toma el
-lock siempre.**
+Meanwhile, whoever wants exclusion has it around the batch, which is what the three harnesses of this report do and what a lot will do. **The probe — which is what the card is playing today from the package — does take the lock always.**
 
 ---
 
-## 7. Impacto sobre el sondeo — medido, **no resondeado**
+## 7. Impact on probing — measured, **not resonated**
 
-Tocar `FFmpeg` caduca el componente `motor` de su huella. **Lo he medido y no he
-resondeado nada**, ni he tocado `filex/huella.py`, `filex/sondeo.py` ni el campo
-`huella` de ningún `filex/sondeo/*.json`.
+Tocar `FFmpeg` cadits the component `motor` of his footprint. **I've measured it and I haven't resonated anything**, I've never touched `filex/huella.py`, `filex/sondeo.py` neither the field
+`huella` of any `filex/sondeo/*.json`.
 
-| Motor | Componentes caducados | Aristas en su fichero | Caducan |
+| Engine | Commodified components | Edges en su archivos | Caducan |
 |---|---|---:|---:|
 | `imagemagick` | — | 62 | **0** |
 | **`ffmpeg`** | **`['motor']`** | 70 | **70** |
@@ -521,24 +391,19 @@ resondeado nada**, ni he tocado `filex/huella.py`, `filex/sondeo.py` ni el campo
 | `doc_pandoc` | — | 16 | 0 |
 | `doc_calibre` | — | 8 | 0 |
 
-**70 aristas caducan; las 102 de los otros cuatro motores, ninguna.** La
-granularidad por motor que `huella.py` promete se cumple: hashea la clase y su
-MRO, y `ImageMagick` y `Ghostscript` no comparten nada con `FFmpeg` por debajo
-de `Motor`, que no he tocado.
+**70 edges expire; the 102 of the other four engines, none.** The granularity by motor `huella.py` promises to be fulfilled: hashea the class and its MRO, and `ImageMagick` and `Ghostscript` they don't share anything with you `FFmpeg` below `Motor`, I didn't touch.
 
-**El grafo sigue teniendo 215 aristas**; lo que cambia es su estado:
+**The graph's still having 215 edges**; what changes is your state:
 
-| | Antes (declarado) | Ahora |
+| | Before (declared)) | Now |
 |---|---:|---:|
 | `real` | 210 | **142** |
 | `nominal` | 5 | **3** |
 | `sin_sondear` | 0 | **70** |
 
-142 + 68 = 210 y 3 + 2 = 5: los 70 que pasan a `sin_sondear` son **exactamente**
-los de ffmpeg. `sondeo.aplicar` se niega a aplicar un fichero caducado, que es
-lo correcto. **Un resondeo de ffmpeg lo devuelve a 210 + 5.**
+142 + 68 = 210 and 3 + 2 = 5: the 70 that go to `sin_sondear` are **exactly** the ones of FFmpeg. `sondeo.aplicar` refuses to apply a expired file, which is correct. **A FFmpeg resonating returns it to 210 + 5.**
 
-Por motor, tras el cambio:
+By motor, after the change:
 
 ```
 imagemagick     {'real': 67}
@@ -549,122 +414,72 @@ doc_pandoc      {'real': 24}
 doc_calibre     {'real': 16, 'nominal': 1}
 ```
 
-Los 15 `real` que le quedan a ffmpeg son los que su propio código declara con
-evidencia de `referencia.json`, que no dependen del fichero de sondeo.
+The 15 `real` that they have left to FFmpeg are the ones that their own code declares with evidence of `referencia.json`, that does not depend on the probing file.
 
-Rojo esperado y aceptado:
-`pruebas/test_sondeo.py::SelladoDelDisco::test_ningun_motor_disponible_tiene_el_sondeo_caducado`
-→ `AssertionError: {'ffmpeg': ['motor']} != {}`.
+Expected and accepted red:
+`pruebas/test_sondeo.py::SelladoDelDisco::test_ningun_motor_disponible_tiene_el_sondeo_caducado` → `AssertionError: {'ffmpeg': ['motor']} != {}`.
 
 ---
 
-## 8. Lo que abre este informe
+## 8. What opens this report
 
-| # | Pendiente | Dónde vive | Por qué no lo cierro yo |
+| # | Pending | Where he lives | Why don't I close it up |
 |---|---|---|---|
-| 1 | **Resondear `ffmpeg`** (70 aristas) | `filex/sondeo/ffmpeg.json` | El encargo lo reserva explícitamente |
-| 2 | **El lock alrededor del codificado** (§6.5), parche de una línea listo | `filex/nucleo.py` | Es de N3 |
-| 3 | **No hay regla de bitrate de VÍDEO en el contrato** (§4.3): +24,59 % pasa como `ok` | `filex/verificador.py:3719` | Es de N3 |
-| 4 | **Un lote mixto no se transcodifica**: `origen y destino son el mismo formato` (§5.2) | `filex/nucleo.py` | Es de N3 |
-| 5 | **`GPU_GUARD` a 6 000 MiB para un motor que consume 211** (§6.4). ¿Umbral por tipo de tarea, o uno solo? | `harness.sh` + `gpu.py` | Cambiar uno solo crearía dos políticas |
-| 6 | **`h264_nvenc` funciona y no se usa por defecto**: `codec_video` hay que pedirlo. ¿Debería `mp4→mkv` elegir GPU sola? | `motores.py` | Es una decisión de producto, no una medida |
-| 7 | **El desvío de NVENC crece al bajar el bitrate** (§4.3). ¿Hay `-rc`/`-multipass` que lo acote por debajo de 2 Mbps? | — | No sondeado |
-| 8 | **Todo lo de aquí es de UNA tarjeta.** Los mínimos 129×33 y 145×49 son de NVENC de Ampere; otra generación puede tener otros | — | No hay segunda tarjeta |
+| 1 | **Resondear `ffmpeg`** (70 edges) | `filex/sondeo/ffmpeg.json` | The order explicitly reserves |
+| 2 | **Lock around the encoded** (§6.5), patch of a line ready | `filex/nucleo.py` | Is of N3 |
+| 3 | **There is no VIDEO bitrate rule in the contract** (§4.3): +24,59 % it's like `ok` | `filex/verificador.py:3719` | Is of N3 |
+| 4 | **A mixed lot is not transcoded**: `origen y destino son el mismo formato` (§5.2) | `filex/nucleo.py` | Is of N3 |
+| 5 | **`GPU_GUARD` to 6 000 MiB for a consuming engine 211** (§6.4). Umbral by type of task, or one? | `harness.sh` + `gpu.py` | Changing one would only create two policies |
+| 6 | **`h264_nvenc` works and is not used by default**: `codec_video` must be requested. Should `mp4→mkv` choose GPU alone? | `motores.py` | It's a product decision, not a measure |
+| 7 | **NVENC's detour grows when the bitrate is down** (§4.3). There are `-rc`/`-multipass` to hold him down 2 Mbps? | — | No probe |
+| 8 | **All here is from A card.** The minimums 129×33 and 145×49 are from Ampere NVENC; another generation may have other | — | No second card |
 
 ---
 
-## 9. Ficheros
+## 9. Files
 
-| Fichero | Qué es |
+| File | Description |
 |---|---|
-| `filex/gpu.py` | **Nuevo.** Lock compatible con `harness.sh`, guardia de VRAM y sondeo de capacidades NVENC cacheado |
+| `filex/gpu.py` | **New.** Lock compatible with `harness.sh`, VRAM guard and NVENC cacheado NVC capability probe |
 | `filex/motores.py` | `CODECS_VIDEO`, `_TASA`, `FAMILIA_TASA`, `FFmpeg.elegir_codec`, `_video_codec`, `_metadatos`, `_a_bps` |
-| `pruebas/test_hito2.py` | **Nuevo.** 36 pruebas; las de tarjeta y las de `ffmpeg` se saltan solas |
-| `bench/salidas-hito2/` | Arneses, JSON y logs. `MANIFIESTO.md` con las órdenes y los `sha256` de lo borrado |
+| `pruebas/test_hito2.py` | **New.** 36 tests; card and card `ffmpeg` they step on their own |
+| `bench/salidas-hito2/` | Arneses, JSON and logs. `MANIFIESTO.md` with orders and `sha256` of the erased |
 
-**Estado de la GPU al terminar:** lock **libre** (`/tmp/filex-gpu.lock` no
-existe), cero procesos propios vivos, VRAM en 1 578 MiB usados / 10 538 libres.
+**GPU State upon completion:** lock **free** (`/tmp/filex-gpu.lock` there is no), zero own living processes, VRAM in 1 578 Used MiB / 10 538 free.
 
 ---
 
-## NO APLICADAS — trampas propuestas para `CLAUDE.md`, 74 a 77
+## NOT APPLIED — proposed pitfalls for `CLAUDE.md`, 74 to 77
 
-*No las aplico yo. El rango está cerrado en 4; van agrupadas donde hacía falta.*
+*I don't apply them 4; they are grouped where needed.*
 
-**74. Una sonda de capacidad se escribe con la entrada más pequeña posible, y el
-acelerador que quieres sondear tiene un TAMAÑO MÍNIMO DE ENTRADA — MEDIDO**
-(`bench/hito2-nvenc.md` §2). Con `testsrc=size=64x64`, `hevc_nvenc` y
-`h264_nvenc` —que **sí** funcionan en esta tarjeta— devuelven `rc=-22`, y la
-sonda barata declara averiado justo lo que venía a validar. **No es el número de
-fotogramas**: el barrido de 1 a 25 da el mismo `rc` en los tres codificadores;
-es la geometría, y los mínimos exactos por bisección son **129×33 para
-`hevc_nvenc` y 145×49 para `h264_nvenc`** (el píxel de menos en cualquiera de
-los dos ejes basta). El destino de la sonda —`-f null -`, `NUL`, `os.devnull` o
-un fichero real— **da igual en 20 de 20 celdas**. Y el modo de fallo es el peor
-posible: `EINVAL`, «argumento inválido», que es exactamente lo que uno esperaría
-de un codificador inexistente. **La trampa 52 empuja hacia el error** —el tope
-va dentro de la orden, y de ahí a hacerla mínima hay un paso—: el tope se pone
-en la duración, **nunca en el tamaño**. Corolario: `av1_nvenc` falla con
-`AVERROR_EXTERNAL (-542398533)` y la sonda mal dimensionada con `-22`; **los dos
-dejan 0 bytes y los dos «fallan al abrir el codificador», y solo el `rc` los
-separa** (trampa 25 y 72 sobre un recurso nuevo). Y el otro lado: `av1_nvenc`
-aparece en `ffmpeg -encoders` **y `-h encoder=av1_nvenc` devuelve la ficha
-entera** —dispositivos, 14 formatos de píxel, AVOptions—, así que **no hay nada
-que sondear estáticamente**: falla en `avcodec_open2`, con `frame=0`.
+**74. A probe is written with the smallest possible entry, and the accelerator you want to sound has a MENIMOTE SIGN IN — MEASURED** (`bench/hito2-nvenc.md` §2). With `testsrc=size=64x64`, `hevc_nvenc` and
+`h264_nvenc` —that **yes** they work on this card—return `rc=-22`, and the cheap probe declares that it was wrong just what was coming to validate. **It's not the number of frames**: the sweep of 1 to 25 he's the same `rc` in the three encoders;
+is geometry, and the exact minimums by bisection are **129×33 for
+`hevc_nvenc` and 145×49 for `h264_nvenc`** (the pixel of less in any of the two axes is enough). The destination of the probe —`-f null -`, `NUL`, `os.devnull` or a real file— **it doesn't matter 20 of 20 cells**. And the fault mode is the worst possible: `EINVAL`, «invalid argument", which is exactly what one would expect from an existing coding. **Pitfall 52 pushes towards the mistake** —the top
+goes within the order, and from there to make it minimal there is a step—the cap is put in the duration, **never in size**. Corolary: `av1_nvenc` flaws with
+`AVERROR_EXTERNAL (-542398533)` and the probe missized with `-22`; **the two of them leave 0 bytes and the two “fall when opening the encoder”, and only the `rc` he separates them** (pitfall 25 and 72 about a new resource). And the other side: `av1_nvenc` appears in `ffmpeg -encoders` **and `-h encoder=av1_nvenc` returns the entire chip** —devices, 14 pixel formats, AVOptions—so that **there's nothing
+that sound statically**: flaws `avcodec_open2`, with `frame=0`.
 
-**75. Degradar a un motor de repuesto no es cambiarle el nombre: sus BANDERAS no
-se transfieren, y la degradación se convierte en el fallo nuevo — MEDIDO**
-(ídem §3). Degradar `av1_nvenc` a `libsvtav1` conservando el control de tasa da
-`Svt[error]: Max Bitrate only supported with CRF mode`, `rc=-22` y un fichero de
-**0 bytes**: SVT-AV1 rechaza `-maxrate`/`-bufsize` fuera de modo CRF, mientras
-`hevc_nvenc` y `libx265` los aceptan. El `argv` era impecable y la degradación
-funcionaba «en el papel». **La parametrización pertenece al motor que EJECUTA,
-no al que se pidió**, y la tabla que lo arregla no se puede deducir de la
-documentación de cuatro proyectos distintos: se ejecutan las celdas y se
-registra el `rc` de cada una (12 de 14 OK; las 2 que fallan son la premisa).
-**Y una celda se cuenta buena con `rc == 0` Y `bytes > 0`**: con solo el `rc`, la
-versión rota pasa. Es la trampa 23 en el eje del motor de repuesto.
+**75. Degrading a spare engine is not changing the name: your BANDERAS are not transferred, and degradation becomes the new failure — MEASURED** (same as above §3). Degradation `av1_nvenc` to `libsvtav1` keeping the rate control da
+`Svt[error]: Max Bitrate only supported with CRF mode`, `rc=-22` and a file
+**0 bytes**: SVT-AV1 rejects `-maxrate`/`-bufsize` out of CRF mode, while
+`hevc_nvenc` and `libx265` they accept them `argv` was impeccable and degradation worked “on paper». **Parameterization belongs to the motor that EXECUTE, not to which it was requested**, and the table that fixes it cannot be deducted from the documentation of four different projects: the cells are executed and the `rc` each (12 of 14 OK; the 2 that fail are the premise).
+**And a cell counts good with `rc == 0` AND `bytes > 0`**: with only the `rc`, the broken version passes 23 in the spare engine shaft.
 
-**76. La ventaja de un acelerador depende del TAMAÑO de la entrada, así que un
-lote de ficheros pequeños la DILUYE en vez de concentrarla — MEDIDO, y refuta
-`HUECOS.md` §4** (ídem §5). El hueco B6 declaraba el lote *«el único escenario
-donde el 8,39× de HEVC decide algo»*. Sobre una carpeta real de 8 clips por
-`Servicio.batch`, la GPU gana **×4,10**; sobre **una sola** conversión larga de
-la misma tanda, **×7,68**. El mecanismo está medido y es un coste fijo: el
-mismo fichero a 1, 2, 5, 10 y 20 s da ×2,4–5,9 / ×2,9 / ×4,7–5,1 / ×6,4–7,0 /
-**×6,8–7,9**, y FileX solo añade **27,2 ms (+3,6 %)** sobre el `ffmpeg` crudo,
-así que **no es el orquestador**: es que un clip corto no amortiza el arranque
-del proceso. **El escenario donde la GPU decide es el fichero LARGO, suelto o en
-lote.** Dos avisos que van con esto: por debajo de ~5 s la diferencia está en el
-suelo del instrumento y **no se reproduce entre tandas** (×5,86 y ×2,44 sobre el
-mismo fichero de 1 s); y con un agente vecino en CPU, **las celdas de GPU
-reproducen dentro de ±2 % y las de CPU dentro de ±9 %** — todo ratio GPU/CPU
-lleva el ruido en el denominador. Corolario, que es la trampa 68 otra vez:
-**un «×N» sin la duración de la entrada no es un número**, y el ×8,39 heredado
-no la declaraba. Lo mismo vale para el desvío de bitrate de NVENC, que **no es
-una constante**: el «8–11 %» publicado es el extremo cómodo, y a 1 Mbps son
+**76. The advantage of an accelerator depends on the input TAMAÑO, so a small file lot DILUYE instead of concentrating it — MEASURED, and refute
+`HUECOS.md` §4** (same as above §5). The gap B6 declared the lot *«the only stage where the 8,39× HEVC decides something»*. About a real folder 8 clips by
+`Servicio.batch`, GPU wins **×4,10**; on **one** long conversion of the same batch, **×7,68**. The mechanism is measured and is a fixed cost: the same file to 1, 2, 5, 10 and 20 S da ×2,4–5,9 / ×2,9 / ×4,7–5,1 / ×6,4–7,0 /
+**×6,8–7,9**, and FileX only adds **27,2 ms (+3,6 %)** on the `ffmpeg` raw, so **it's not the orchestrator**: is that a short clip does not amortize the start of the process. **The scenario where the GPU decides is the LARGO file, loose or in lot.** Two notices that go with this: below ~5 the difference is on the floor of the instrument and **it does not reproduce between the thongs** (×5,86 and ×2,44 on the
+same file 1 s); and with a neighboring agent on CPU, **GPU cells reproduce inside ±2 % and CPUs within ±9 %** — all ratio GPU/CPU takes the noise in the denominator. Corolario, which is the pitfall 68 again:
+**a «×N» without the length of the entry is not a number**, and the ×8,39 I didn't declare it **it's not a constant**: the «8–11 %» published is the comfortable end, and to 1 Mbps are
 **+24,59 %**.
 
-**77. `bash` a secas desde Python NO es el Git Bash: es el lanzador de WSL2, y un
-control cruza de máquina sin decirlo — MEDIDO** (ídem §6.2).
-`subprocess.run(["bash", …])` resuelve a `C:\Windows\System32\bash.exe`
-(`uname -a` → `Linux … microsoft-standard-WSL2`, `$BASH_VERSION` **vacío**,
-`/mnt` → `c d wsl`), mientras `shutil.which("bash")` da el de Git
-(`MINGW64_NT-10.0-19045`, bash 5.3.9), que es el que ejecuta
-`bench/lib/harness.sh`. Con el equivocado, el control **negativo** del arnés de
-locks daba «el shell no puede tomar el lock **ni con nadie dentro**» —cierto, y
-sobre otra máquina— y el control **positivo** salía verde por el motivo
-equivocado, porque una sonda que siempre responde «bloqueado» hace que «el
-segundo queda bloqueado» sea trivialmente cierto. **Invoca el intérprete por
-ruta resuelta, nunca por nombre**, y cuando un control negativo suspenda,
-sospecha del instrumento antes que del objeto. *(Y el segundo hallazgo del mismo
-sitio, que es de contenido: `filex/cerrojo.py` **no** excluye al `noclobber` del
-arnés, pero **sí lo bloquea a él** —de rebote, porque crea el fichero—, así que
-la exclusión es **asimétrica**: desde el lado del `.py` parece funcionar. Media
-exclusión es peor que ninguna. La respuesta es usar el primitivo del arnés,
-`O_CREAT|O_EXCL`, con su mismo fichero, su mismo TSV de seis campos y su misma
-recogida de huérfanos — y declarar que ese primitivo, a diferencia del candado
-de rango de bytes, **no lo suelta el sistema operativo**, por lo que la recogida
-de huérfanos deja de ser un lujo. Un lock reentrante DENTRO del proceso tampoco
-es un lujo: sin él, un lote que toma el lock para toda la tanda se bloquea
-contra sí mismo al sondear y **cachea un «no» falso**.)*
+**77. `bash` from Python is NOT the Git Bash: it is the launcher of WSL2, and a cross-check machine without saying it —** (same as above §6.2).
+`subprocess.run(["bash", …])` solves `C:\Windows\System32\bash.exe` (`uname -a` → `Linux … microsoft-standard-WSL2`, `$BASH_VERSION` **empty**,
+`/mnt` → `c d wsl`), while `shutil.which("bash")` Git's (`MINGW64_NT-10.0-19045`, bash 5.3.9), that is the one who executes
+`bench/lib/harness.sh`. With the wrong one, the control **negative** of the locks harness gave «the shell can't take the lock **and nobody inside**» —true, and on another machine—and control **positive** it came out green for the wrong reason, because a probe that always responds “blocked” makes “the second one is blocked” trivially true. **Invocates the interpreter by
+route solved, never by name**, and when negative control suspends, suspects the instrument before the object. *(And the second finding of the same site, which is content: `filex/cerrojo.py` **no** excludes `noclobber` of the harness, but **he's blocking him** —bounce, because it creates the file—so exclusion is **asymmetrical**: from the side of the `.py` it seems to work
+exclusion is worse than any. The answer is to use the primitive harness,
+`O_CREAT|O_EXCL`, with its same file, its same six-field TSV and its same orphan collection — and declare that this primitive, unlike the bytes range lock, **the operating system doesn't let go**, so the collection of orphans is no longer a luxury. A re-entry lock from the process is not a luxury either: without it, a lot that takes the lock for the whole batch is blocked
+against himself by sounding **a false «no»**.)*

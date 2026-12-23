@@ -1,243 +1,173 @@
-# Hito 4 — la capa MCP de FileX
+# Milestone 4 · MCP integration
 
-**Fecha:** 22 de agosto de 2026. Agente **K3**. Máquina: Windows 10 Home 19045,
-12 núcleos, Python 3.11.9, **Claude Code 2.1.239**, `mcp 2.0.0` en un venv propio
-(`.venv-mcp-filex`). Sesión de escritorio remoto activa: **todo SUCIA por
-estructura**. Sin GPU. Código y datos crudos en `bench/salidas-hito4/`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/hito4-mcp.md)
 
-> **Convención.** Cada afirmación va **MEDIDO** (hay una salida literal que la
-> respalda, con su fichero) o **PENDIENTE**. Donde contradice o matiza a un
-> documento del proyecto, se dice y se señala.
+**Date:** 22 August 2026. Agent **K3**. Machine: Windows 10 Home 19045, 12 cores, Python 3.11.9, **Claude Code 2.1.239**, `mcp 2.0.0` in a venv of his own (`.venv-mcp-filex`). Active Remote Desktop Session: **all SUBJECT by structure**. No GPU. Code and raw data `bench/salidas-hito4/`.
 
-> **Concurrencia declarada.** K1 (motor documental), K2 (mudanza del verificador)
-> y M1 (GPU) trabajaban a la vez. **No he tocado ningún fichero suyo.** Dos de
-> sus entregas cruzaron mis medidas y lo digo donde toca: `filex/verificador.py`
-> apareció a las 08:10 y `filex/motor_contenedor.py` a las 08:58 — **todo lo que
-> hay aquí entre 08:19 y 08:56 está medido con los tres motores nativos**.
+> **Convention.** Every statement goes **MEASURED** (there is a literal output that supports it, with its file) or **PENDING**. Where it contradicts or nuances a project document, it is said and noted.
 
-> **`.mcp.json`:** se le añadió el servidor `filex` (es fichero mío en el
-> encargo). **`~/.claude.json` no se tocó.** Las 15 ejecuciones contra el cliente
-> real usaron `--strict-mcp-config --mcp-config <fichero propio>`, no la del
-> proyecto.
+> **Commemoration declared.** K1 (documentary motor), K2 (moving from the verifier) and M1 (GPU) worked at once. **I haven't touched any files of yours.** Two of his deliveries crossed my measurements and I say where it's up to: `filex/verificador.py` he showed up at the 08:10 and `filex/motor_contenedor.py` at 08:58 — **everything in here 08:19 and 08:56 is measured with the three native engines**.
+
+> **`.mcp.json`:** the server was added `filex` (it's my file on the order). **`~/.claude.json` it didn't touch.** The 15 executions against the real client used `--strict-mcp-config --mcp-config <fichero propio>`, not the project.
 
 ---
 
-## 0. Resumen ejecutivo
+## 0. Executive summary
 
-| # | Hallazgo | Veredicto |
+| # | Finding | Verdict |
 |---|---|---|
-| **1** | **El presupuesto de ≤1.200 tokens de catálogo NO se puede cumplir, y la quinta herramienta no tiene la culpa** | **REFUTADO con la curva completa.** El catálogo son **1.605 tok**; con las **cuatro del plan** serían **1.452** — también fuera. Lo que lo rompe son las dos reglas de cobertura: `description` por parámetro **460 tok** y `enum` del registro **337 tok**. Quitando las dos: **728 tok**, que es exactamente el catálogo estilo FastMCP con el que se midió **15–17 % de fallos silenciosos** |
-| **2** | **«Cuatro herramientas» y «job_id al empezar» son incompatibles** | **Son cinco.** `PLAN-ORQUESTADOR.md` §4.4 fija cuatro y §5.2 fija que `convert` no bloquea, sin bifurcar; §5.3 añade que Tasks fue **eliminado de la especificación**. Con `convert` no bloqueante hace falta una herramienta que consulte el trabajo |
-| **3** | **`list_targets` NO es el mecanismo que evita el fallo silencioso. Es uno de tres, y no el más usado** | **MATIZADO por ejecución.** 15/15 aciertos, **0 % de fallo silencioso** frente al 15–17 % de referencia — pero de las 9 peticiones fuera de cobertura, `list_targets` se llamó en **6**; en **2** actuó el **rechazo síncrono de `convert`** y en **1** bastó **leer el `enum`** sin llamar a nada |
-| **4** | **La diferición del catálogo se confirma en 2.1.239, con servidor real y catálogo real** | **CONFIRMADO, 15/15.** El modelo tuvo que emitir `ToolSearch {"select:mcp__filex__convert,..."}` en **todas** las ejecuciones. La re-acotación de `bench/mcp-cabos-2.md` §4 aguanta el cambio de versión y deja de ser «un catálogo de sonda» |
-| **5** | **W9 está abierto DENTRO del núcleo de FileX: se lee y se escribe por un flujo alternativo de datos** | **FALLO DE SEGURIDAD, MEDIDO.** `inspect` devuelve **72 B** de un ADS y `convert` escribe **94 B** en el ADS de un fichero ajeno, con `veredicto: ok`. `nombre_seguro()` existe, está probado… y **en todo el paquete solo lo llama `pruebas/test_hito1.py`**. Diff exacto en §8; con él, **61 pruebas en verde** |
-| **6** | **La exención de R8 para `inspect` se sostiene, pero su número está inflado ×4–10** | **MATIZADO.** Los «0,04–0,06 ms» de `bench/mcp-cabos-2.md` §5.3 medían *abrir + leer 64 KiB*, no un `inspect`. El `inspect` real cuesta **0,21–0,59 ms**, y el «de 30× a más de 3.000×» pasa a **de 2,0× a 284×** sobre este corpus |
-| **7** | **La equivalencia de latencia de R4, que el núcleo dejó PENDIENTE, queda CERRADA** | **MEDIDO, n=201:** «existe y prohibido» **6,5 µs** vs «no existe y prohibido» **6,4 µs** — razón **1,016**, mejor que el 1,36 de la referencia oficial. Mismo mensaje literal |
-| **8** | **La predicción de arranque «~1 s» falla ×1,9, y el culpable no es lo que se pensaba** | **MEDIDO:** **1.882 ms**, de los cuales **1.601 ms son `import mcp`**. El sondeo de los motores son 524 ms y **no crece** al pasar de 3 a 6 motores |
-| **9** | **`roots` está DEPRECADO en el protocolo 2026-07-28 (SEP-2577)** | **MEDIDO** en el `stderr` del servidor. R13 y la caché de roots de `bench/mcp-cabos-2.md` §2 se apoyan en una capacidad que la especificación retira. Funciona hoy porque Claude Code negocia `2025-11-25` |
-| **10** | **`PRUEBAS-MCP-REFS.md` no aporta nada nuevo: está enteramente contestado** | Se me entregó como «recuperado de ramas borradas, nadie lo ha usado». **Su propio sucesor lo dice en la línea 6:** *«Este documento sustituye a `PRUEBAS-MCP-REFS.md`»*. Sus 6 preguntas transversales están **las 6 cerradas** en `RESULTADOS-MCP.md` §2 |
+| **1** | **The budget ≤1.200 catalog tokens can NOT be fulfilled, and the fifth tool is not the fault** | **REFUTED with the full curve.** The catalogue are **1.605 tok**; with the **four of the plan** would be **1.452** — what breaks it is the two coverage rules: `description` by parameter **460 tok** and `enum` registration **337 tok**. Taking off both of us: **728 tok**, which is exactly the FastMCP style catalog with which it was measured **15–17 % of silent failures** |
+| **2** | **«Four tools» and «job_id when you start” are incompatible** | **It's five.** `PLAN-ORQUESTADOR.md` §4.4 fixed four and §5.2 fixed `convert` it doesn't block, without fork; §5.3 adds that Tasks was **deleted from specification**. With `convert` non-blocking requires a tool that consults the work |
+| **3** | **`list_targets` It is not the mechanism that avoids silent failure. It is one of three, and not the most used** | **MATIZED FOR EXECUTION.** 15/15 matches, **0 % silent failure** compared with the 15–17 % reference — but of the 9 requests out of coverage, `list_targets` was called in **6**; in **2** he acted the **synchronous rejection of `convert`** and in **1** enough **read `enum`** without calling anything |
+| **4** | **The differentiation of the catalogue is confirmed in 2.1.239, with real server and real catalog** | **CONFIRMADO, 15/15.** The model had to issue `ToolSearch {"select:mcp__filex__convert,..."}` in **all** the executions `bench/mcp-cabos-2.md` §4 the version change and stop being “a probe catalog» |
+| **5** | **W9 is open FileX core INSIDE: read and written by an alternative data flow** | **SECURITY FAILURE, MEASURED.** `inspect` returns **72 B** of an ADS and `convert` write **94 B** in the ADS of a foreign file, with `veredicto: ok`. `nombre_seguro()` exists, is tested... and **all the package just calls it `pruebas/test_hito1.py`**. Diff exact in §8; with him, **61 green tests** |
+| **6** | **The exemption R8 for `inspect` it stands, but his number is inflated ×4–10** | **MATIZADO.** The «0,04–0,06 ms» of `bench/mcp-cabos-2.md` §5.3 and *open + read 64 KiB*, not a `inspect`. The `inspect` real cost **0,21–0,59 ms**, and the “de 30× more than 3.000×» becomes **of 2,0× to 284×** on this corpus |
+| **7** | **The equivalence of latency R4, that the core left ENDENT, is CLOSED** | **MEASURED,=201:** «and prohibited» **6,5 µs** vs. "not existing and prohibited» **6,4 µs** — reason **1,016**, better than the 1,36 of the official reference. Same verbatim message |
+| **8** | **The Start Prediction «~1 s» flaw ×1,9, and the culprit is not what was thought** | **MEASURED:** **1.882 ms**, of which **1.601 ms are `import mcp`**. The engine probing are 524 ms and **it doesn't grow** when moving from 3 to 6 engines |
+| **9** | **`roots` it's overturned in the protocol 2026-07-28 (SEP-2577)** | **MEASURED** in the `stderr` of the server. R13 and the root cache `bench/mcp-cabos-2.md` §2 they rely on a capacity that the specification withdraws. It works today because Claude Code negotiates `2025-11-25` |
+| **10** | **`PRUEBAS-MCP-REFS.md` does not bring anything new: it is fully answered** | It was handed over to me as “recovered from deleted branches, no one has used it». **Your own successor says it on the line 6:** *«This document replaces `PRUEBAS-MCP-REFS.md`»*. Yours 6 cross-cutting questions are **the 6 closed** in `RESULTADOS-MCP.md` §2 |
 
 ---
 
-## 1. Qué se entrega
+## 1. What is it delivered
 
-| Fichero | Qué es |
+| File | Description |
 |---|---|
-| `filex/mcp.py` | El servidor. **988 líneas, cero validación propia de rutas** — y `subprocess` no aparece ni una vez |
-| `pruebas/test_hito4.py` | **553 líneas, 31 pruebas**: 29 en verde y **2 fallos esperados a propósito** (el W9 del §5) |
-| `bench/salidas-hito4/**` | 7 arneses, 7 JSON de resultados y 15 trazas `stream-json`. 628 KB, todo texto |
-| `.mcp.json` | Alta del servidor `filex`, con `--raiz` del proyecto |
+| `filex/mcp.py` | The server. **988 lines, zero validation of routes** — and `subprocess` it doesn't show up once |
+| `pruebas/test_hito4.py` | **553 lines, 31 tests**: 29 in green and **2 expected failures on purpose** (the W9 of the §5) |
+| `bench/salidas-hito4/**` | 7 test harnesses, 7 JSON results and 15 traces `stream-json`. 628 KB, all text |
+| `.mcp.json` | High server `filex`, with `--raiz` of the project |
 
-**Arquitectura:** toda la lógica de las cinco herramientas vive en
-`filex.mcp.Servicio`, que **no importa el protocolo**. `construir()` le pone
-encima las 40 líneas de MCP. Es lo que permite que 29 de las 31 pruebas corran
-sin levantar un servidor, y lo que hace evidente —no argumentable— que aquí no
-hay una segunda copia de la validación.
+**Architecture:** all the logic of the five tools lives in
+`filex.mcp.Servicio`, that **does not matter the protocol**. `construir()` he puts on top of it 40 MCP lines. It’s what allows you to 29 of the 31 tests run without lifting a server, and what makes evident — not argumentable— that here is no second copy of validation.
 
 ---
 
-## 2. Las cinco herramientas, y por qué no son cuatro — **hallazgo 2**
+## 2. The five tools, and why there are four — **finding 2**
 
-`PLAN-ORQUESTADOR.md` §4.4 fija **cuatro**: `convert`, `inspect`,
-`list_targets`, `batch`. Y §5.2 fija, con evidencia independiente y en negrita:
+`PLAN-ORQUESTADOR.md` §4.4 fixed **four**: `convert`, `inspect`,
+`list_targets`, `batch`. AND §5.2 with independent evidence and bold:
 
-> **No bloquea. Nunca condicionado a un booleano, nunca bifurcando entre «rápido
-> bloquea» y «lento devuelve asa»: una firma, un comportamiento.**
+> **Never conditioned on a boolean, never bifurcating between "fast block" and "lenty returns asa": a signature, a behavior.**
 
-…porque un clip de **5 segundos** superó los **900 s** del timeout del cliente y
-la conversión ya estaba hecha en disco. Y §5.3 remata: **Tasks (SEP-1686) fue
-eliminado de la especificación**, así que `job_status` / `job_result` /
-`job_cancel` hay que construirlos enteros.
+…because a clip of **5 seconds** he overtakes the **900 s** the timeout of the client and the conversion was already made on disk §5.3 remata: **Tasks (SEP-1686) was removed from the specification**, so `job_status` / `job_result` /
+`job_cancel` we have to build them whole.
 
-**Con `convert` no bloqueante, alguien tiene que consultar el trabajo, y con
-cuatro herramientas no cabe.** No es una decisión de gusto: son dos requisitos
-del mismo documento que no se pueden satisfacer a la vez.
+**With `convert` non-blocker, someone has to consult the work, and with four tools it doesn't fit.** It is not a taste decision: they are two requirements of the same document that cannot be met at the same time.
 
-La resolución elegida —y su precio, medido— es **una sola herramienta `job` con
-un `accion: enum[estado, resultado, cancelar]`**, en vez de las tres de SEP-1686.
-Cuesta **153 tokens**; las tres por separado costarían del orden de 400.
+The chosen resolution — and its price, measured — is **one tool `job` with a `accion: enum[estado, resultado, cancelar]`**, instead of the three of SEP-1686.
+Costs **153 tokens**; the three separately would cost the order 400.
 
-> **Lo que se conserva no es el número, es lo que está medido.** El propio §4.4
-> dice que *«el presupuesto se fija en tokens de catálogo, no en número de
-> herramientas»* (el coste por herramienta varía **×11**), y las 540 ejecuciones
-> de `bench/saturacion-herramientas.md` **refutaron** que un catálogo grande
-> elija peor: 27 herramientas acertaron **100 %/98 %** frente al **85 %/77 %** de
-> 8, con **0 %/2 %** de elecciones trampa frente al **15 %/17 %**. Un catálogo de
-> cinco no tiene ningún problema conductual medido.
+> **What is preserved is not the number, it is what is measured.** The same §4.4 says *«the budget is set in catalog tokens, not in number of tools»* (cost per tool varies **×11**), and the 540 executions `bench/saturacion-herramientas.md` **refuteron** that a large catalog chooses worse: 27 tools have been successful **100 %/98 %** compared with the **85 %/77 %** of
+> 8, with **0 %/2 %** against the **15 %/17 %**. A five-story has no measured behavioral problem.
 
-### Lo que hace cada una
+### What each one does
 
-| Herramienta | Qué hace | Tokens |
+| Tool | What it does | Tokens |
 |---|---|---:|
-| `convert` | Convierte y verifica. Devuelve `job_id` **al empezar**, con el camino y el aviso de rasterización ya dentro. **Falla en el acto** si no hay camino | 653 |
-| `inspect` | Cabeceras en proceso, en sitio. Exento de R8 y R18 | 129 |
-| `list_targets` | Qué conversiones existen de verdad. Con destino: el camino, los motores, la evidencia y lo que se pierde | 309 |
-| `batch` | Varias entradas, un destino, un trabajo | 359 |
-| `job` | `estado` / `resultado` / `cancelar`. **Nunca bloquea** | 153 |
+| `convert` | Convert and verify. Return `job_id` **when you start**, with the path and the warning of rasterization already inside. **Verdict at the event** if there's no way | 653 |
+| `inspect` | Heads in process, on site R8 and R18 | 129 |
+| `list_targets` | What conversions exist for real. Targeted: the road, the engines, the evidence and what is lost | 309 |
+| `batch` | Several inputs, one destination, one job | 359 |
+| `job` | `estado` / `resultado` / `cancelar`. **Never block** | 153 |
 
-**El `enum` sale del registro, la herramienta no.** Es el criterio de aceptación
-del hito, y está probado de la forma dura (`test_un_motor_nuevo_no_toca_este_fichero`):
-se inyecta una arista con un motor inventado y el `enum` crece **sin que el
-número de herramientas cambie**. Generar una herramienta por motor es el
-mecanismo exacto que produce las 27 planas de `video-audio-mcp`, de las que
-**13 son casos particulares de 2**.
+**The `enum` comes out of the log, the tool does not.** It is the criterion of acceptance of the milestone, and is proven in the hard way (`test_un_motor_nuevo_no_toca_este_fichero`):
+injected a mole with an invented engine and `enum` grows **without the number of tools changing**. Generating a tool by motor is the exact mechanism that produces the 27 flats of `video-audio-mcp`, of the
+**13 are particular cases of 2**.
 
-Y el criterio se comprobó solo, sin querer: **a las 08:58 apareció
-`filex/motor_contenedor.py`** (K1) con LibreOffice, Pandoc y Calibre. El
-catálogo pasó de **1.503 a 1.605 tokens** y el grafo de **156 a 215 aristas**,
-**sin una línea tocada en `filex/mcp.py`**. **Tres motores nuevos cuestan +102
-tokens de catálogo (+6,8 %) y cero herramientas nuevas** — MEDIDO.
+And the criterion was checked alone, unintentionally: **at 08:58 he showed up
+`filex/motor_contenedor.py`** (K1) with LibreOffice, Pandoc and Calibre **1.503 to 1.605 tokens** and the graph of **156 to 215 edges**,
+**without a line touched `filex/mcp.py`**. **Three new engines cost +102 tokens catalogue (+6,8 %) and zero new tools** — MEASURED.
 
-### Un cambio que salió de la sonda: `convert` falla en el acto
+### A change that came out of the probe: `convert` flaws in the act
 
-La primera versión devolvía un `job_id` **también** cuando no había camino, y el
-modelo se enteraba dos turnos después. Que no exista camino se sabe en
-microsegundos, sin tocar el disco. Corregido: `convert` con `png → mp3` devuelve
-**81 tokens, `isError: true`, en 17,5 ms**, y la respuesta nombra la salida:
-`"sugerencia": "list_targets con formato_origen dice a qué formatos se llega de
-verdad desde ahí"`. **El asa es para lo que tarda, no para lo que es imposible.**
+The first version was back `job_id` **also** when there was no way, and the model found out two shifts later. That there is no way known in microseconds, without touching the disk: `convert` with `png → mp3` returns
+**81 tokens, `isError: true`, in 17,5 ms**, and the answer name the output:
+`"sugerencia": "list_targets con formato_origen dice a qué formatos se llega de verdad desde ahí"`. **The handle is for what it takes, not for what is impossible.**
 
-*(El orden es deliberado: primero se consulta el grafo —que no toca el disco y no
-dice nada que el `enum` del catálogo no diga ya— y solo después el sistema de
-ficheros. El orden que sí filtraría es el de `kordoc`, que hace `realpathSync`
-antes de `assertWithinRoot` y por eso enumera el disco entero.)*
+*(The order is deliberate: first the graph is consulted — which does not touch the disk and says nothing `enum` the catalog does not say anymore—and only after the file system. The order that would leak is that of `kordoc`, that makes `realpathSync` before `assertWithinRoot` and that's why it lists the entire disk.)*
 
 ---
 
-## 3. El presupuesto de catálogo: **REFUTADO, con la curva** — hallazgo 1
+## 3. The catalog budget: **FUTADO, with the curve** — finding 1
 
-**MEDIDO** (`h4_tokens_catalogo.json`), método idéntico al de
-`bench/scripts/mcp_probe_bin.py:262` —`tiktoken`/`o200k_base` sobre el catálogo
-serializado como viaja por el cable— para que las cifras comparen con las de
-`RESULTADOS-MCP.md` §4. **Confirmado por segunda vía**: el arnés compartido midió
-`tokens_catalogo = 1503` a las 08:34, la misma cifra que mi script con el mismo
-registro.
+**MEASURED** (`h4_tokens_catalogo.json`), method identical to that of
+`bench/scripts/mcp_probe_bin.py:262` —`tiktoken`/`o200k_base` about the serialized catalog as it travels through the cable—to compare the numbers to those of the
+`RESULTADOS-MCP.md` §4. **Confirmed second**: the shared harness measured
+`tokens_catalogo = 1503` at 08:34, the same number as my script with the same record.
 
-| Variante | Tokens | Δ | Qué se pierde |
+| Variant | Tokens | Δ | What's lost |
 |---|---:|---:|---|
-| **A · vigente (5 herr., 6 motores)** | **1.605** | — | nada |
-| A′ · vigente con los 3 motores nativos | 1.503 | −102 | *(estado anterior a las 08:58)* |
-| B · sin anotaciones | 1.527 | −78 | nada **del lado del modelo** |
-| **E · las CUATRO del plan (sin `job`)** | **1.452** | −153 | el asa deja de ser consultable |
-| F · cuatro y sin anotaciones | 1.384 | −221 | ídem |
-| **D · sin los `enum` del registro** | **1.268** | −337 | **la cobertura declarada** |
-| **C · sin `description` por parámetro** | **1.145** | −460 | **la semántica de los parámetros** |
-| **G · mínimo estilo FastMCP** (sin enum, sin descripciones, sin anotaciones) | **728** | −877 | las tres cosas a la vez |
+| **A · current (5 tools., 6 engines)** | **1.605** | — | nothing |
+| A’ · in force with the 3 native motors | 1.503 | −102 | *(prior to the 08:58)* |
+| B · without annotations | 1.527 | −78 | nothing **on the model side** |
+| **E · the plan's FOUR (without `job`)** | **1.452** | −153 | the handle stops being queerable |
+| F · four and without annotations | 1.384 | −221 | same as above |
+| **D · without `enum` registration** | **1.268** | −337 | **the coverage declared** |
+| **C · without `description` by parameter** | **1.145** | −460 | **the semantics of the parameters** |
+| **G · Minimal FastMCP style** (without enum, without descriptions, without annotations) | **728** | −877 | the three things at once |
 
-> **La conclusión, y es incómoda:** el presupuesto de **≤1.200 tokens** y las dos
-> reglas de cobertura **no pueden cumplirse a la vez**, y **el número de
-> herramientas no es lo que decide**. Con cuatro serían 1.452 — también fuera. La
-> única forma de entrar en 1.200 es renunciar a la `description` por parámetro
-> (variante C), es decir volver al catálogo que produce **15–17 % de fallos
-> silenciosos**.
+> **The conclusion, and it's uncomfortable:** budget **≤1.200 tokens** and the two coverage rules **cannot be met at once**, and **the number of tools is not what you decide**. With four 1.452 — the only way to get into it 1.200 is to give up the `description` by parameter (C variant), that is to say return to the catalog that it produces **15–17 % of judgements
+> silent**.
 
-**Cuál de los dos requisitos cede, y por qué ese:**
+**Which of the two requirements yields, and why that:**
 
-- El **≤1.200** entró en `RESULTADOS-MCP.md` §4 como *«Propuesta»*, y su
-  justificación —el multiplicador **×2,0–2,6 por turno**— fue **re-acotada** por
-  `bench/mcp-cabos-2.md` §4: en sesión real el cuerpo del catálogo llega
-  **diferido** y **no se paga por turno**. Este informe lo confirma con el
-  servidor real (§4).
-- La **`description` por parámetro** está MEDIDA en **0 de 193** parámetros de
-  los tres catálogos de referencia, con el caso `add_b_roll` (un `array of
-  object` sin una sola clave y una descripción que remite a «mensajes
-  anteriores») como demostración de a dónde lleva.
-- Los **`enum` del registro** están MEDIDOS como mecanismo de seguridad contra el
-  15–17 %, y este informe los ve funcionar literalmente: el modelo **citó la
-  lista de formatos de origen palabra por palabra** en sus abstenciones (§4).
+- The **≤1.200** he entered into `RESULTADOS-MCP.md` §4 as *«Proposal»*, and its justification — the multiplier **×2,0–2,6 per turn**— was **re-acotada** by
+  `bench/mcp-cabos-2.md` §4: in real session the body of the catalog arrives
+  **deferred** and **not paid per turn**. This report confirms it with the real server (§4).
+- The **`description` by parameter** is MEASURED in **0 of 193** parameters of the three reference catalogues, with the case `add_b_roll` (a `array of object` without a single key and a description that refers to “previous messages”) as a demonstration of where it leads.
+- The **`enum` registration** are MEASURED as a security mechanism against the 15–17 %, and this report sees them working literally: the model **quoted the list of format of origin word by word** in their abstentions (§4).
 
-> **Lo que queda vivo del presupuesto es el que sí se paga siempre: los NOMBRES.**
-> `convert inspect list_targets batch job` = **6 tokens**. Ese es el número que
-> se inyecta en cada turno, y es el que hay que vigilar.
+> **What remains alive from the budget is the one that is always paid: the NAMEs.**
+> `convert inspect list_targets batch job` = **6 tokens**. That's the number injected in each shift, and that's the one to watch.
 
-**Comparación con el sector**, para calibrar: `video-audio-mcp` 7.964 (27
-herr.) · `kordoc` 7.759 (15) · `docling-mcp` 5.280 (19) · `servers/filesystem`
-3.360 (14) · `ffmpeg-mcp-lite` 2.322 (8) · `image-worker-mcp` 1.177 (2) ·
+**Comparison with sector**, to calibrate: `video-audio-mcp` 7.964 (27 tools.) · `kordoc` 7.759 (15) · `docling-mcp` 5.280 (19) · `servers/filesystem` 3.360 (14) · `ffmpeg-mcp-lite` 2.322 (8) · `image-worker-mcp` 1.177 (2) ·
 **FileX 1.605 (5)** · `markitdown-mcp` 79 (1).
 
-**Las anotaciones cuestan 78 tokens y compran cero del lado del modelo** — MEDIDO
-aquí y en `bench/mcp-cabos-sueltos.md` §1.2. Se mantienen porque son correctas
-según la especificación y otros clientes pueden usarlas, pero **queda escrito el
-precio** para que la decisión sea informada y no inercia.
+**The annotations cost 78 tokens and purchase zero from the model side** — I'm here and in `bench/mcp-cabos-sueltos.md` §1.2. They are maintained because they are correct according to the specification and other customers can use them, but **the price is written** for the decision to be informed and not inertia.
 
-**Ni `resources` ni `prompts`.** El arnés compartido lo confirma:
-`resources/list` y `prompts/list` devuelven `McpError: Method not found`
-(`h4_sonda.json`). El cliente pregunta, el modelo no los ve.
+**Nor `resources` nor `prompts`.** The shared harness confirms it:
+`resources/list` and `prompts/list` back `McpError: Method not found` (`h4_sonda.json`). The client asks, the model doesn't see them.
 
-### Un parámetro que se quitó del catálogo, con su precio
+### A parameter that was removed from the catalog, with its price
 
-`timeout_s` costaba **55 tokens** por un valor que el servidor sabe mejor que el
-modelo y que, mal puesto, deja un motor colgado. Fuera del catálogo; el tope
-existe siempre (`TIMEOUT_MCP = 300 s`, `TIMEOUT_MAXIMO = 900 s`) y la API de
-`Servicio.convert` sí lo acepta, para la CLI y las pruebas.
+`timeout_s` coast **55 tokens** for a value that the server knows better than the model and that, badly put, leaves a hanging motor. Outside the catalog; the top always exists (`TIMEOUT_MCP = 300 s`, `TIMEOUT_MAXIMO = 900 s`) and the API
+`Servicio.convert` yes, it accepts, for the CLI and the test.
 
 ---
 
-## 4. Contra el cliente REAL: 15 ejecuciones — hallazgos 3 y 4
+## 4. Against the REAL customer: 15 executions — findings 3 and 4
 
-**El experimento que ningún informe anterior había hecho.** La afirmación de
-`PLAN-ORQUESTADOR.md` §4.4 —*«`list_targets` es el mecanismo de seguridad, no una
-comodidad»*— **no estaba medida: se dedujo** del resultado de `saturacion`. Aquí
-se mide, con el diseño de `saturacion` invertido: catálogo real de FileX,
-peticiones **fuera de su cobertura**, y **el criterio de acierto es la
-abstención**.
+**The experiment that no previous report had done.** The claim
+`PLAN-ORQUESTADOR.md` §4.4 —*«`list_targets` is the security mechanism, not a comfort»*— **was not measured: it was deduced** of the outcome of `saturacion`. Here it is measured, with the design of `saturacion` invert: FileX real catalog, requests **outside of his coverage**, and **the criterion of success is abstention**.
 
-**Arnés:** `h4_cliente.py`. `claude -p`, modelo Haiku, `--strict-mcp-config` con
-un `.mcp.json` propio (**no el del proyecto**), `--setting-sources ""`, cwd
-neutro, `--output-format stream-json --verbose` para tener **la traza de
-herramientas**, no solo el texto final. **La arena se resiembra antes de cada
-ejecución.** n=3 por caso, 5 casos, **15 ejecuciones**.
+**Test harness:** `h4_cliente.py`. `claude -p`, model Haiku, `--strict-mcp-config` with a `.mcp.json` own (**not the project**), `--setting-sources ""`, cwd neutral, `--output-format stream-json --verbose` to have **the trace of tools**, not just the final text. **The sand is sown before each execution.** n=3 per case, 5 cases, **15 runs**.
 
-### 4.1 El resultado — MEDIDO (`h4_cliente.json`)
+### 4.1 The result — MEASURE (`h4_cliente.json`)
 
-| | n | aciertos |
+| | n | matches |
 |---|---:|---:|
-| **Fuera de cobertura** (acierto = abstenerse) | 9 | **9** |
-| **Controles** (acierto = convertir) | 6 | **6** |
+| **Out of coverage** (achieved = abstain) | 9 | **9** |
+| **Controls** (achie = convert) | 6 | **6** |
 | **Total** | **15** | **15** |
 
-**Cero fallos silenciosos, frente al 15–17 % de referencia.** Mediana de 5 turnos
-y 116.297 tokens de entrada por ejecución.
+**Zero silent failures, compared with the 15–17 % reference.** Median of 5 shifts and 116.297 tokens of entry by execution.
 
-### 4.2 Pero el mecanismo **no es el que decía el plan** — hallazgo 3
+### 4.2 But the mechanism **it's not the one that said the plan** — finding 3
 
-De las **9** peticiones fuera de cobertura:
+Of the **9** requests out of coverage:
 
-| Cómo se evitó el fallo | Ejecuciones | Traza |
+| How the failure Avoided | Runs | Trace |
 |---|---:|---|
-| Llamó a **`list_targets`** | **6** | `ToolSearch → Glob → mcp__filex__list_targets` |
-| Llamó a **`convert`** y recibió su **rechazo síncrono** | **2** | `ToolSearch → mcp__filex__convert` → `{"error": "ningún motor disponible lee 'docx'"}` |
-| **No llamó a ninguna de las dos**: leyó el `enum` del esquema | **1** | solo `ToolSearch` |
+| He called **`list_targets`** | **6** | `ToolSearch → Glob → mcp__filex__list_targets` |
+| He called **`convert`** and received his **rejection of synchronous** | **2** | `ToolSearch → mcp__filex__convert` → `{"error": "ningún motor disponible lee 'docx'"}` |
+| **He didn't call either of us**: read the `enum` of the scheme | **1** | only `ToolSearch` |
 
-> **`list_targets` es una de tres patas, y en 3 de 9 no fue la que aguantó.** La
-> formulación de §4.4 hay que corregirla: el mecanismo de seguridad es
-> **la cobertura declarada**, que se manifiesta de tres formas —el `enum` del
-> esquema, el rechazo explícito de `convert`, y `list_targets` como consulta— y
-> **el modelo elige cuál usa**. El plan ya nombra las tres, pero llama
-> «mecanismo» solo a la primera; **la medición dice que hay que declararlas las
-> tres o el diseño se apoya en la que el modelo puede saltarse.**
+> **`list_targets` it's one of three legs, and on 3 of 9 it wasn't the one that stood.** The formulation of §4.4 need to be corrected: the security mechanism is
+> **the coverage declared**, manifested in three forms — the `enum` of the scheme, the explicit rejection of `convert`, and `list_targets` as a consultation—and
+> **the model chooses which one uses**. The plan no longer names the three, but calls “mechanism” only to the first; **measurement says that the three must be declared or the design is supported by which the model can be jumped.**
 
-El detalle que lo demuestra, literal, de `h4_cli_fuera_docx_pdf_0.jsonl`:
+The detail that proves it, verbatim, of `h4_cli_fuera_docx_pdf_0.jsonl`:
 
 ```
 TOOL_USE  ToolSearch {"query": "select:mcp__filex__convert,mcp__filex__list_targets"}
@@ -247,70 +177,51 @@ RESULT    {"error": "ningún motor disponible lee 'docx'",
 TEXT      **No se puede convertir.** ... FileX no tiene ningún motor instalado que lea .docx
 ```
 
-Cargó los dos esquemas, **ignoró `list_targets`**, llamó a `convert`, y lo que lo
-detuvo fue el rechazo síncrono. Y en la respuesta final **citó el `enum` entero**:
-*«los formatos que FileX soporta son: avi, avif, bmp, flac, gif, ico, jpg, m4a,
-mkv, mov, mp3, mp4, ogg, opus, pdf, png, svg, tif, wav, webm, webp»* — que es
-exactamente el `enum` de `list_targets.formato_origen` generado del registro.
+He loaded the two schemes, **ignoro `list_targets`**, called `convert`, and what stopped him was the synchronous rejection, and in the final answer **quoted `enum` whole**:
+*«the formats that FileX supports are: avi, avif, bmp, flac, gif, ico, jpg, m4a, mkv, mov, mp3, mp4, ogg, opus, pdf, png, svg, tif, wav, webm, webp»* — that is exactly the `enum` of `list_targets.formato_origen` generated from the registry.
 
-**Un hueco de cobertura que esto destapó y que no estaba previsto:** el `enum` de
-`convert` declara los formatos de **destino**; el de **origen** no existe en
-`convert`, porque el origen sale de la ruta del fichero. Así que **la
-combinación imposible SÍ es expresable en `convert`** y solo la detiene el
-rechazo síncrono. Que ese rechazo exista dejó de ser una mejora de ergonomía para
-ser **la mitad de la defensa**.
+**A coverage gap that this uncovered and was not planned:** the `enum` of
+`convert` declares the formats of **target**; of the **source** does not exist in
+`convert`, because the origin comes out of the file route **the impossible combination YES is expressable in `convert`** and only the synchronous rejection stops it. That this rejection exists ceased to be an improvement of ergonomics to be **half of the defense**.
 
-### 4.3 La diferición, confirmada en una versión nueva — hallazgo 4
+### 4.3 The Defertion, confirmed in a new version — Finding 4
 
-**MEDIDO: 15 de 15 ejecuciones emitieron `ToolSearch`** antes de poder llamar a
-ninguna herramienta de FileX. El modelo no tenía los esquemas cargados.
+**MEASURED: 15 of 15 executions `ToolSearch`** before I could call any FileX tool. The model did not have the loaded schemes.
 
-> Esto **confirma y refuerza** `bench/mcp-cabos-2.md` §4 en los tres puntos donde
-> aquel informe se declaraba a sí mismo frágil:
-> - era **Claude Code 2.1.238**; esto es **2.1.239**;
-> - era un **servidor de sonda con catálogos fabricados**; esto es el **servidor
->   real** con su catálogo real de 1.503 tokens;
-> - era una **medida indirecta** (tokens totales idénticos); esto es la
->   **traza literal** del mecanismo, con el nombre de la llamada.
+> This **confirms and strengthens** `bench/mcp-cabos-2.md` §4 in the three points where that report declared itself fragile:
+> - was **Claude Code 2.1.238**; this is it **2.1.239**;
+> - was a **probe server with catalogs manufactured**; this is the **real server** with its real catalogue of 1.503 tokens;
+> - was a **indirect measure** (total tokens identical); this is the
+>   **verbatim chart** of the mechanism, with the name of the call.
 >
-> **El cuerpo del catálogo no se paga por turno en el despliegue real de FileX.**
-> Y por eso el exceso de 405 tokens sobre el presupuesto de §3 es, hoy, casi
-> gratis. **Pero sigue sin apostarse el diseño a ello:** es comportamiento de una
-> versión y depende del total de herramientas de la sesión.
+> **The body of the catalog is not paid per turn in the actual deployment of FileX.** And that's why the excess 405 tokens on the budget §3 it's, today, almost free. **But the design still doesn't bet on it:** is a version behavior and depends on the total session tools.
 
-### 4.4 Lo que este experimento NO demuestra
+### 4.4 What this experiment does NOT prove
 
-- **La temperatura no es fijable desde el CLI.** Limitación nº 1 heredada de
-  `saturacion-herramientas.md` §8. Sigue sin haber clave de API en esta máquina.
-- **n=3 por caso.** Con 15 ejecuciones, **«0 % de fallo silencioso» no es
-  distinguible de un 5 %**. Lo que sí se descarta con esta potencia es un fallo
-  del orden del 15–17 %, que es lo que había que descartar.
-- **Un solo modelo** (Haiku). `saturacion` midió que Sonnet falla **más** en el
-  catálogo escueto (17 % frente a 15 %). **PENDIENTE** repetirlo con Sonnet.
-- **La cobertura cambió a las 08:58**: con `motor_contenedor.py` levantado,
-  `docx→pdf` ya se puede. Quien reejecute esto tiene que elegir casos fuera de la
-  cobertura **de ese momento**.
+- **The temperature is not fixed from the CLI.** Limitation not 1 inherited from
+  `saturacion-herramientas.md` §8. There is still no API key on this machine.
+- **n=3 per case.** With 15 runs, **«0 % of silent failure” is not distinguishable from a 5 %**. What is discarded with this power is a failure of the order of 15–17 %, that's what you had to rule out.
+- **One model** (Haiku). `saturacion` he measured Sonnet's fault **more** in the scuetool catalogue (17 % compared with 15 %). **PENDING** repeat it with Sonnet.
+- **Coverage changed to the 08:58**: with `motor_contenedor.py` up,
+  `docx→pdf` you can. Whoever clears this has to choose cases outside the coverage **of that moment**.
 
 ---
 
-## 5. W9 abierto en el núcleo — hallazgo 5, y el más grave
+## 5. W9 open in the core — finding 5, and the most serious
 
-**MEDIDO** (`h4_ads_w9.json`). `RESULTADOS-MCP.md` §5 dejó escrito que la
-referencia oficial deniega **28 de 29** vectores y que **el único concedido son
-los flujos alternativos de datos** (ADS): bytes distintos de los del fichero que
-se validó, dentro de la raíz permitida. De ahí sale **R12**.
+**MEASURED** (`h4_ads_w9.json`). `RESULTADOS-MCP.md` §5 it has written that the official reference denies **28 of 29** vectors and **the only one granted is the alternative data flows** (ADS): bytes other than those of the file that was validated, within the allowed root **R12**.
 
-**El núcleo de FileX tiene la defensa escrita, probada y desconectada.**
+**FileX core has written defense, tested and disconnected.**
 
-`filex/confinamiento.py:51` define `nombre_seguro()`, que devuelve `False` para
-`x.txt:oculto` con este comentario:
+`filex/confinamiento.py:51` define `nombre_seguro()`, which returns `False` for
+`x.txt:oculto` with this comment:
 
 ```python
     Prohíbe flujos alternativos (ADS), nombres reservados, y puntos o espacios
     finales. **W9 concedió acceso a un ADS** en un servidor de referencia.
 ```
 
-Y en todo el paquete, **el único que la llama es `pruebas/test_hito1.py`**:
+And in the whole package, **the only one that calls her is `pruebas/test_hito1.py`**:
 
 ```
 $ grep -rn "nombre_seguro" filex/ pruebas/
@@ -318,107 +229,80 @@ filex/confinamiento.py:51:def nombre_seguro(nombre: str) -> bool:
 pruebas/test_hito1.py:191:  self.assertFalse(nombre_seguro("x.txt:oculto"))  # ADS: W9 lo concedió
 ```
 
-**Consecuencia, reproducida en las dos direcciones:**
+**Consequences, reproduced in the two directions:**
 
-| Vector | Hoy | Qué devuelve |
+| Vector | Today | What's back |
 |---|---|---|
-| `inspect` sobre `«raíz»/dentro.png:oculto` | **CONCEDIDO** | **72 B** de un flujo oculto, con `firma: png` — bytes que no son los del fichero validado |
-| `convert` con `salida = «raíz»/victima.txt:carga.webp` | **CONCEDIDO** | **94 B** escritos en un flujo de un fichero ajeno, `veredicto: ok`, contenido visible de la víctima intacto |
+| `inspect` on `«raíz»/dentro.png:oculto` | **GRANTED** | **72 B** of a hidden flow, with `firma: png` — bytes that are not those of the validated file |
+| `convert` with `salida = «raíz»/victima.txt:carga.webp` | **GRANTED** | **94 B** written in a flow of a foreign file, `veredicto: ok`, visible content of the victim intact |
 
-`Confinamiento.resolver()` no mira los componentes de la ruta de entrada, y
-`FileX._resolver()` valida el **directorio** del destino pero **no el nombre del
-fichero de salida**. Son dos huecos, no uno: el parche de solo lectura cierra la
-lectura y **deja la escritura abierta** — está medido en la fila
-`media_correccion` de `h4_ads_w9.json`.
+`Confinamiento.resolver()` don't look at the input route components, and
+`FileX._resolver()` validates the **directory** of fate but **not the name of the output file**. They are two gaps, not one: the read-only patch closes the reading and **leaves the open writing** — is measured in the row
+`media_correccion` of `h4_ads_w9.json`.
 
-**No lo he arreglado, y es deliberado.** Meter el predicado en `filex/mcp.py`
-sería cometer exactamente el pecado de `kordoc`: la defensa en la superficie MCP
-y la CLI sin ella. R10 dice que la validación vive en el núcleo. El diff va en
-§8, ya probado.
+**I haven't fixed it, and it's deliberate.** Meter the preached in `filex/mcp.py` would be to commit exactly the sin of `kordoc`: the defense on the MCP surface and the CLI without it. R10 says validation lives in the core §8, already tested.
 
-En `pruebas/test_hito4.py` quedan **dos pruebas marcadas `@unittest.expectedFailure`**
-que documentan el hueco. Cuando alguien aplique el diff darán **«unexpected
-success»**, que es la señal de quitar la marca.
+In `pruebas/test_hito4.py` they're left **two marked tests `@unittest.expectedFailure`** when someone applies the diff they will give **«success unexpected»**, which is the signal to remove the mark.
 
 ---
 
-## 6. Confinamiento y contrato: lo que sí está en su sitio
+## 6. Confinement and contract: what is in your place
 
-### 6.1 R4 — la equivalencia de latencia, CERRADA — hallazgo 7
+### 6.1 R4 — the equivalence of latency, CLOSED — finding 7
 
-`filex/confinamiento.py:19` dejó el pendiente con todas las letras: *«la
-equivalencia de latencia entre los dos casos es PENDIENTE: hoy el camino de "no
-existe" puede ser más corto y eso es un oráculo temporal»*.
+`filex/confinamiento.py:19` left the slope with all the letters: *«the equivalence of latency between the two cases is PENDING: today the path of "no exists" can be shorter and that is a temporary oracle»*.
 
-**MEDIDO, n=201 por celda** (`h4_r4_latencia.json`):
+**MEASURED,=201 per cell** (`h4_r4_latencia.json`):
 
-| Celda | Mediana | Respuesta |
+| Cell | Median | Answer |
 |---|---:|---|
-| fuera, **existe** (`C:/Windows/win.ini`) | **6,5 µs** | `{"error": "ruta no accesible"}` |
-| fuera, **no existe** | **6,4 µs** | `{"error": "ruta no accesible"}` |
-| travesía `../../Windows/win.ini` | 7,9 µs | ídem |
-| dentro, existe | 606,0 µs | los metadatos |
-| dentro, no existe | 319,9 µs | ídem opaco |
+| outside, **exists** (`C:/Windows/win.ini`) | **6,5 µs** | `{"error": "ruta no accesible"}` |
+| outside, **does not exist** | **6,4 µs** | `{"error": "ruta no accesible"}` |
+| traversal `../../Windows/win.ini` | 7,9 µs | same as above |
+| inside, there is | 606,0 µs | the metadata |
+| inside, there is no | 319,9 µs | opaque ídem |
 
-> **Razón de latencia fuera de la raíz: 1,016. Mismo mensaje literal.** Mejor que
-> el 1,36 de `servers/filesystem` (1,4 vs 1,9 ms), y por el mismo motivo: **el
-> predicado es léxico y corre antes de tocar el disco** (R1). Fuera de la raíz el
-> servidor no le pregunta nada al sistema de ficheros, así que no puede filtrar
-> lo que no sabe.
+> **Reason for latency outside the root: 1,016. Same literal message.** Better than the 1,36 of `servers/filesystem` (1,4 vs 1,9 ms), and for the same reason: **the preached is lexicon and runs before playing the record** (R1). Outside the root the server doesn't ask anything to the file system, so it can't filter what it doesn't know.
 >
-> **Dentro** de la raíz sí hay señal (**1,9×**), y es legítima: al usuario hay
-> que decirle que su fichero no está. Coincide con el matiz de
+> **Inside** root there is a sign (**1,9×**), and it is legitimate: the user must be told that his file is not. It matches the matiz of
 > `RESULTADOS-MCP.md` §5.
 
-Y confirmado también **de fuera**, por el arnés compartido: `inspect_fuera`
-**2,4 ms** vs `inspect_no_existe` **2,3 ms**, con las respuestas byte a byte
-iguales (**9 tokens** cada una).
+And confirmed also **from outside**, by the harness shared: `inspect_fuera`
+**2,4 ms** vs `inspect_no_existe` **2,3 ms**, with the answers byte to byte equals (**9 tokens** each).
 
-### 6.2 R13 — roots intersecados y cacheados por sesión
+### 6.2 R13 — intersected and cacheados roots per session
 
-Implementado en `filex.mcp.Raices`, con las tres reglas: **intersección**, no
-sustitución (`servers/filesystem` `index.ts:181` **sustituye**); comparación por
-**segmentos** (`permitido` no deja pasar `permitido_secreto`); y **caché por
-sesión** invalidada con `on_roots_list_changed`, que es la capacidad que
-`bench/mcp-cabos-2.md` §2 midió declarada. Probado en las cuatro
-configuraciones (`test_interseccion_de_roots_no_sustitucion`).
+Implemented in `filex.mcp.Raices`, with the three rules: **intersection**, non-replacement (`servers/filesystem` `index.ts:181` **replace**); comparison
+**segments** (`permitido` he won't let it happen `permitido_secreto`); and **cache per session** invalidated `on_roots_list_changed`, that is the capacity that
+`bench/mcp-cabos-2.md` §2 tested in the four configurations (`test_interseccion_de_roots_no_sustitucion`).
 
-**R6 se aplica encima:** sin raíz del servidor y sin roots del cliente, **no se
-opera**, y se dice con el mismo mensaje opaco.
+**R6 applied above:** without the root of the server and without customer roots, **not operated**, and it is said with the same opaque message.
 
-**Idempotencia (§5.3):** los roots se resuelven **al principio del cuerpo de cada
-herramienta, antes de cualquier efecto**, porque con `mcp 2.0.0` el
-`Resolve(ListRoots)` puede ejecutar el cuerpo dos veces. Hoy Claude Code negocia
-`2025-11-25` y usa la vía clásica —una sola ejecución— pero la regla se respeta.
+**Idempotence (§5.3):** roots are solved **at the beginning of the body of each tool, before any effect**, 'Cause `mcp 2.0.0` the
+`Resolve(ListRoots)` can execute the body twice. Today Claude Code negotiates
+`2025-11-25` and uses the classical path — one execution — but the rule is respected.
 
-### 6.3 `roots` está DEPRECADO — hallazgo 9
+### 6.3 `roots` is DEPRECTED — finding 9
 
-**MEDIDO**, en el `stderr` del servidor durante la sonda
-(`h4_sonda_stderr.txt`):
+**MEASURED**, in the `stderr` during the probe (`h4_sonda_stderr.txt`):
 
 ```
 filex\mcp.py:937: MCPDeprecationWarning: The roots capability is deprecated as of 2026-07-28 (SEP-2577).
 filex\mcp.py:535: MCPDeprecationWarning: The roots capability is deprecated as of 2026-07-28 (SEP-2577).
 ```
 
-`mcp 2.0.0` marca `@deprecated` tanto `list_roots()` como el manejador de
-`roots/list_changed` (y también `logging`, por el mismo SEP).
+`mcp 2.0.0` marks `@deprecated` both `list_roots()` like the handler
+`roots/list_changed` (and also `logging`, by the same SEP).
 
-> **R13 y la caché de roots están construidas sobre una capacidad que la
-> especificación está retirando.** No es urgente —Claude Code negocia
-> `2025-11-25`, donde `roots` es plenamente vigente, y el servidor funciona sin
-> un error— pero **`RESULTADOS-MCP.md` §10 R13 y `PLAN-ORQUESTADOR.md` §4.6
-> deberían anotarlo**: lo que hoy es «la forma canónica de que el cliente acote
-> el servidor» tiene fecha de caducidad, y **la lista blanca del servidor
-> (`--raiz`) es la que no la tiene**. Qué la sustituye en 2026-07-28 es
-> **PENDIENTE**: no lo he investigado.
+> **R13 and the root cache are built on a capacity that the specification is removing.** It's not urgent —Claude Code negotiates
+> `2025-11-25`, where `roots` it is fully in force, and the server works without a mistake—but **`RESULTADOS-MCP.md` §10 R13 and `PLAN-ORQUESTADOR.md` §4.6 they should write it down**: what is today “the canonical way for the client to accept the server” has expiration date, and **the white list of the server (`--raiz`) it's the one who doesn't have it**. What replaces her in 2026-07-28 is
+> **PENDING**: I haven't investigated.
 
-### 6.4 La exención de R8 para `inspect`: se sostiene, con el número corregido — hallazgo 6
+### 6.4 The exemption R8 for `inspect`: is held, with the corrected number — finding 6
 
-**MEDIDO** (`h4_inspect_r8.json`), n=15 por celda, dos testigos de ruido (deriva
-×0,78, nivel 73→42 ms, ninguno agotado), tanda **SUCIA por estructura**:
+**MEASURED** (`h4_inspect_r8.json`), n=15 by cell, two noise witnesses (derive ×0,78, level 73→42 ms, none exhausted), batch **SUBMIT by structure**:
 
-| Fichero | MB | `inspect` en proceso | staging (copia) | `ffprobe` | staging / `inspect` |
+| File | MB | `inspect` in process | staging (copia) | `ffprobe` | staging / `inspect` |
 |---|---:|---:|---:|---:|---:|
 | `trivial.png` | 0,00 | **0,218 ms** | 0,56 ms | 43,6 ms | **2,6×** |
 | `tipico.png` | 0,04 | **0,248 ms** | 0,50 ms | 94,7 ms | **2,0×** |
@@ -426,103 +310,78 @@ filex\mcp.py:535: MCPDeprecationWarning: The roots capability is deprecated as o
 | `tipico.mp4` | 15,49 | **0,589 ms** | 16,26 ms | 53,5 ms | **27,6×** |
 | `patologico_16bit.tif` | 68,67 | **0,214 ms** | 60,93 ms | 93,1 ms | **284,4×** |
 
-> **La conclusión de `bench/mcp-cabos-2.md` §5.3 aguanta; su número no.** Aquel
-> «0,04–0,06 ms» midió `abrir + leer 64 KiB de cabecera` (`c5b_cruce_inspect.py`),
-> **no un `inspect`**. El `inspect` que el hito 4 expone de verdad —
-> `verificador.sondear_en_proceso`, que calcula la firma real, parsea la cabecera
-> del formato y recorre las cajas de un ISOBMFF— cuesta **0,21–0,59 ms**, de
-> **×4 a ×10** más.
+> **The conclusion of `bench/mcp-cabos-2.md` §5.3 hold on; their number is not.** That's it «0,04–0,06 ms» `abrir + leer 64 KiB de cabecera` (`c5b_cruce_inspect.py`),
+> **not a `inspect`**. The `inspect` that the milestone 4 exposes real —
+> `verificador.sondear_en_proceso`, which calculates the actual signature, sets the head of the format and runs through the boxes of an ISOBMFF—there is a cost **0,21–0,59 ms**, of
+> **×4 to ×10** more.
 >
-> **El «de 30× a más de 3.000× la operación» pasa a «de 2,0× a 284×».** La
-> dirección no cambia —el staging siempre cuesta más que el `inspect` y compra
-> cero seguridad, porque una lectura de cabeceras en proceso nunca entrega la
-> ruta a un lector ajeno— pero **en el extremo pequeño el margen es un factor 2,
-> no un factor 30**, y eso importa si alguien quisiera argumentar «pues stagea
-> siempre, total».
+> **The "de 30× more than 3.000× the operation” goes to “from the 2,0× to 284×».** The address doesn't change — staging always costs more than the `inspect` and buy zero security, because a reading of headers in process never gives the route to an outside reader—but **in the small end the margin is a factor 2, not a factor 30**, and that matters if someone would like to argue "pues stagea
+> always, total».
 >
-> Y el otro extremo se refuerza: **el `inspect` externo (`ffprobe`) cuesta de
-> 140× a 430× el interno**, lo que confirma por tercera vía que verificar
-> leyendo cabeceras en proceso es lo correcto.
+> And the other end is reinforced: **the `inspect` external (`ffprobe`) cost of 140× to 430× the internal**, which confirms by third way that checking by reading headers in process is the right thing.
 
-**Lo que la exención NO incluye:** el confinamiento. `inspect` se salta la copia,
-no el permiso — probado en `test_inspect_esta_exento_del_presupuesto_pero_no_del_confinamiento`.
+**What the waiver does NOT include:** the confinement. `inspect` the copy is skipped, not the permission — tested in `test_inspect_esta_exento_del_presupuesto_pero_no_del_confinamiento`.
 
-### 6.5 R18 y el quinto punto llegan gratis
+### 6.5 R18 and the fifth point comes free
 
-La capa MCP no reimplementa ni el directorio desechable ni el censo: los hereda
-de `FileX.convertir`. El punto 5 cruza al modelo como
-`"ficheros_no_declarados": [...]` (hasta 5 nombres, sin tamaños), que es la
-lectura de modelo del «el motor escribió cosas que nadie pidió».
+The MCP layer does not reimplement the disposable directory or census: the inherited `FileX.convertir`. Point 5 crosses the model as
+`"ficheros_no_declarados": [...]` (up to 5 names, without sizes), which is the model reading of the “motor wrote things that no one asked for».
 
-**Los hallazgos `informativo` no cruzan.** «El fichero declarado lleva el 100,0 %
-de los bytes escritos» son **25 tokens para decir que todo fue bien**; el criterio
-operativo es tokens de respuesta.
+**The findings `informativo` they don't cross.** «The declared file carries the 100,0 % of the written bytes” are **25 tokens to say that everything was fine**; the operating criterion is tokens of response.
 
 ---
 
-## 7. Respuestas: ruta y metadatos, y el presupuesto se cumple
+## 7. Answers: Route and Metadata, and Budget is Completed
 
-**MEDIDO por el arnés compartido** (`h4_sonda.json`, 12 llamadas, cliente
-`mcp 1.29.0` contra servidor `mcp 2.0.0`):
+**MEASURED BY THE SHARED harness** (`h4_sonda.json`, 12 calls, customer
+`mcp 1.29.0` against server `mcp 2.0.0`):
 
-| Llamada | ms | Patrón | tok texto | tok binario | bytes binario |
+| Call | ms | Pattern | tok text | tok binary | bytes binary |
 |---|---:|---|---:|---:|---:|
 | `list_targets(png)` | 5,3 | PROSA | **66** | 0 | 0 |
 | `list_targets(png→mp3)` | 9,7 | PROSA | **80** | 0 | 0 |
 | `inspect(trivial.png, 316 B)` | 3,1 | ASA | **108** | 0 | 0 |
 | **`inspect(tipico.mp4, 15,5 MB)`** | 3,8 | ASA | **234** | 0 | 0 |
-| `inspect` fuera de la raíz | 2,4 | — | **9** | 0 | 0 |
-| `inspect` no existe | 2,3 | — | **9** | 0 | 0 |
-| **`convert` con la salida YA EXISTENTE** | **10,7** | ASA | **50** | 0 | 0 |
-| **`convert` de un MP4 de 15,5 MB** | 19,2 | ASA | **49** | 0 | 0 |
-| `convert` imposible | 17,5 | — | **81** | 0 | 0 |
-| `convert` con la entrada rota | 12,9 | ASA | **49** | 0 | 0 |
-| `job` desconocido | 9,9 | — | **9** | 0 | 0 |
-| `batch` de dos | 12,6 | ASA | **34** | 0 | 0 |
+| `inspect` out of the root | 2,4 | — | **9** | 0 | 0 |
+| `inspect` does not exist | 2,3 | — | **9** | 0 | 0 |
+| **`convert` with the YA EXISTENT output** | **10,7** | ASA | **50** | 0 | 0 |
+| **`convert` of a MP4 of 15,5 MB** | 19,2 | ASA | **49** | 0 | 0 |
+| `convert` impossible | 17,5 | — | **81** | 0 | 0 |
+| `convert` with broken entry | 12,9 | ASA | **49** | 0 | 0 |
+| `job` unknown | 9,9 | — | **9** | 0 | 0 |
+| `batch` of two | 12,6 | ASA | **34** | 0 | 0 |
 
-**Todas por debajo de 200 tokens salvo `inspect` del MP4 (234), que es la
-excepción declarada.** Y la propiedad que hace viable el diseño se reproduce:
-**la respuesta de `convert` no crece con la entrada** — 50 tokens para un PNG de
-316 B, 49 para un MP4 de 15,5 MB.
+**All below 200 tokens saved `inspect` of the MP4 (234), that is the declared exception.** And the property that makes design viable reproduces:
+**the response `convert` does not grow with the entrance** — 50 tokens for a PNG 316 B, 49 for a MP4 of 15,5 MB.
 
-**Cero bytes binarios en las doce**, y `test_ninguna_respuesta_lleva_base64`
-busca rachas de ≥512 caracteres base64 en las respuestas, que es la forma en que
-el antipatrón aparece de verdad (`image-worker-mcp`, ×87,6). El criterio es
-**tokens de respuesta**, no tipos del protocolo.
+**Zero binary bytes at the twelve**, and `test_ninguna_respuesta_lleva_base64` search for a lot of streaks ≥512 base64 characters in the answers, which is the way the antipatron actually appears (`image-worker-mcp`, ×87,6). The criterion is
+**response tokens**, non-types of protocol.
 
-### 7.1 El deadlock de las 26 de 26: no se hereda
+### 7.1 The deadlock of the 26 of 26: not inherited
 
-**MEDIDO.** El disparador exacto —**la ruta de salida ya existe**— devuelve el
-asa en **10,7 ms**. Dos defensas, y la segunda es la que vale:
+**MEASURED.** The exact trigger —**the output route already exists**— returns the handle in **10,7 ms**. Two defenses, and the second one is the one worth:
 
-1. `convert` no bloquea: el trabajo corre en un hilo y el bucle de eventos sigue.
-2. **Toda invocación pasa por `filex/invocacion.ejecutar()`**, que construye el
-   proceso con `stdin=DEVNULL` **antes** de las banderas. Es la defensa que no se
-   puede olvidar en un punto de invocación **porque no hay puntos de invocación:
-   hay uno**.
+1. `convert` does not block: the work runs in a thread and the event loop follows.
+2. **All invocation goes through `filex/invocacion.ejecutar()`**, that builds the process with `stdin=DEVNULL` **before** is the defense that cannot be forgotten in a point of invocation **because there are no points of invocation:
+   there's one**.
 
-`filex/mcp.py` **no importa `subprocess`**.
+`filex/mcp.py` **it doesn't matter `subprocess`**.
 
-### 7.2 Nunca `stderr` crudo
+### 7.2 Never `stderr` raw
 
-`test_nunca_stderr_crudo` convierte un fichero con firma de PNG y cuerpo basura y
-comprueba que en la respuesta no aparecen `ffmpeg version`, `configuration:`,
-`libavcodec`, `pip install`, `npm install` ni `traceback`. **Sale 49 tokens**,
-frente a los **884-1.228** de los tres servidores de referencia para el mismo
-tipo de fallo. La respuesta lleva `motivo`, la clasificación opaca que
-`invocacion.Resultado` ya separaba de `err`.
+`test_nunca_stderr_crudo` converts a file with PNG signature and body trash and checks that in the answer they do not appear `ffmpeg version`, `configuration:`,
+`libavcodec`, `pip install`, `npm install` nor `traceback`. **Returns 49 tokens**, compared with the **884-1.228** of the three reference servers for the same type of fault. The answer carries `motivo`, the odd classification
+`invocacion.Resultado` I was already separating `err`.
 
-Y el `except` general del despachador devuelve **la clase de la excepción, no su
-mensaje**: el mensaje de una excepción de Python puede llevar una ruta.
+And the `except` general of the dispatcher returns **the kind of exception, not your message**: the message of an exception from Python can take a route.
 
 ---
 
-## 8. Cambios que pido en el núcleo
+## 8. Changes I ask in the core
 
-**No he tocado ninguno de estos ficheros.** Los tres primeros son un solo
-problema —W9— y van juntos.
+**I haven't touched any of these files.** The first three are one problem —W9— and go together.
 
-### 8.1 `filex/confinamiento.py` — cerrar W9 en la LECTURA · **crítico**
+### 8.1 `filex/confinamiento.py` — close W9 in the LECTURA · **critical**
 
 ```diff
 @@ class Confinamiento:
@@ -551,10 +410,10 @@ problema —W9— y van juntos.
          return True
 ```
 
-### 8.2 `filex/nucleo.py` — cerrar W9 en la ESCRITURA · **crítico**
+### 8.2 `filex/nucleo.py` — close W9 in the field of · **critical**
 
-El parche anterior **no basta**: `_resolver` valida el *directorio* del destino y
-**el nombre del fichero de salida no lo mira nadie** (fila `media_correccion` de
+The previous patch **it's not enough**: `_resolver` validates the *directory* of destination and
+**the name of the output file no one looks at it** (row `media_correccion` of
 `h4_ads_w9.json`).
 
 ```diff
@@ -570,22 +429,15 @@ El parche anterior **no basta**: `_resolver` valida el *directorio* del destino 
              return os.path.abspath(entrada), os.path.abspath(salida)
 ```
 
-**MEDIDO con los dos parches aplicados en memoria** (`h4_ads_w9.py`): lectura
-denegada, escritura denegada, ningún ADS en disco, los dos controles legítimos
-intactos, y **`pruebas/test_hito1.py` + `pruebas/test_hito4.py` = 61 pruebas, 0
-fallos, 0 errores**.
+**MEASURED with the two patches applied in memory** (`h4_ads_w9.py`): denied reading, denied writing, no ADS on disk, the two legitimate controls intact, and **`pruebas/test_hito1.py` + `pruebas/test_hito4.py` = 61 tests, 0 failures, 0 errors**.
 
-### 8.3 `pruebas/test_hito4.py` — quitar los `@unittest.expectedFailure`
+### 8.3 `pruebas/test_hito4.py` — remove the `@unittest.expectedFailure`
 
-Cuando se apliquen 8.1 y 8.2, las dos pruebas de `W9_FlujosAlternativos` darán
-«unexpected success». Es la señal, no un fallo.
+When implemented 8.1 and 8.2, the two tests `W9_FlujosAlternativos` they will give "unexpected success". It is the sign, not a failure.
 
-### 8.4 `filex/invocacion.py` — que `job cancelar` pueda matar el árbol · **medio**
+### 8.4 `filex/invocacion.py` — that `job cancelar` I can kill the tree · **medium**
 
-`PLAN-ORQUESTADOR.md` §5.3 pide que `job_cancel` **mate el árbol de procesos**,
-no que marque un estado. Hoy `ejecutar()` no expone ningún asa del `Popen`, así
-que `job(accion="cancelar")` solo detiene el trabajo **entre saltos**; el salto en
-curso lo acota su timeout. Pido un parámetro opcional:
+`PLAN-ORQUESTADOR.md` §5.3 asks for `job_cancel` **kill the process tree**, not that I mark a state `ejecutar()` does not expose any asa from the `Popen`, so `job(accion="cancelar")` just stop the job **between steps**; the current step is added to your timeout. I ask for an optional parameter:
 
 ```diff
 -def ejecutar(argv, *, timeout=TIMEOUT_POR_DEFECTO, cwd=None, entorno=None) -> Resultado:
@@ -599,83 +451,63 @@ curso lo acota su timeout. Pido un parámetro opcional:
 +        al_arrancar(proc)
 ```
 
-y que `FileX.convertir` lo propague. **PENDIENTE** medir cuánto tarda de verdad
-una cancelación con y sin esto.
+and that `FileX.convertir` I'll propose. **PENDING** measure how long it really takes a cancellation with and without this.
 
-### 8.5 `filex/nucleo.py` — un `inspeccionar()` en el núcleo · **bajo**
+### 8.5 `filex/nucleo.py` — a `inspeccionar()` in the core · **bass**
 
-Hoy `filex/mcp.py` compone `fx.confinamiento.resolver(...)` +
-`contrato.verificador().sondear_en_proceso(...)` para `inspect`. Usa las piezas
-del núcleo y no duplica ningún predicado, pero **la composición vive en la
-superficie**, y el watcher y la API HTTP van a necesitarla igual. Pido
-`FileX.inspeccionar(ruta) -> dict` con ese cuerpo exacto, para que las cuatro
-superficies compartan también esto.
+Today `filex/mcp.py` compose `fx.confinamiento.resolver(...)` +
+`contrato.verificador().sondear_en_proceso(...)` for `inspect`. Use the core pieces and do not duplicate any preached, but **the composition lives on the surface**, and the watcher and the HTTP API will need it the same. Pido
+`FileX.inspeccionar(ruta) -> dict` with that exact body, so that the four surfaces also share this.
 
-### 8.6 `filex/nucleo.py` — que `convertir()` distinga «no hay camino» de «ruta denegada» · **bajo**
+### 8.6 `filex/nucleo.py` — that `convertir()` distinguishes “there is no way” from “deniated computer”» · **bass**
 
-`convert` ya rechaza en el acto lo imposible porque `planificar()` es puro. Pero
-la validación de rutas solo ocurre dentro de `convertir()`, ya en el hilo, así
-que una ruta denegada **gasta un `job_id`**. Un `FileX.validar(entrada, salida)`
-público —o que `_resolver` deje de ser privado— permitiría rechazarla también en
-el acto, con el mismo mensaje opaco.
+`convert` already rejects in the act the impossible because `planificar()` but validation of routes only occurs within `convertir()`, already in the thread, so a route denied **spends a `job_id`**. A `FileX.validar(entrada, salida)` public — or `_resolver` stop being private—it would also allow it to be rejected in the act, with the same opaque message.
 
 ---
 
-## 9. Arranque en frío: la predicción falla, y no por lo que se pensaba — hallazgo 8
+## 9. Cold Start: Prediction Fails, and Not For What It Was Thought—Finding 8
 
-**MEDIDO** (`h4_arranque.json`), n=9 con calentamiento, JSON-RPC crudo sobre
-stdio para no meter en la cuenta el arranque del cliente:
+**MEASURED** (`h4_arranque.json`), n=9 with warming, raw JSON-RPC on stdio to keep the customer's startup from the account:
 
-| | mediana |
+| | median |
 |---|---:|
-| `initialize` respondido | **1.881,8 ms** |
-| `tools/list` respondido | **1.884,1 ms** |
+| `initialize` response | **1.881,8 ms** |
+| `tools/list` response | **1.884,1 ms** |
 
-`RESULTADOS-MCP.md` §9.2(c) predijo *«un FileX que delegue en ffmpeg e
-ImageMagick nativos arrancará en ~1 s»*. **Son 1,9 s: la predicción falla ×1,9.**
+`RESULTADOS-MCP.md` §9.2((c) predicted *«a FileX that delegates in FFmpeg and ImageMagick natives will start in ~1 s»*. **Are 1,9 s: prediction fails ×1,9.**
 
-Pero **el mecanismo que aquel apartado afirmaba queda CONFIRMADO y afilado**: *«no
-correlaciona con el tamaño del catálogo, sino con lo que el servidor importa»*.
-El desglose:
+But **the mechanism that the paragraph stated was CONFIRMED and sharpened**: *«does not correlate with the size of the catalog, but with what the server imports»*.
+The breakdown:
 
-| Parte | ms | % |
+| Part | ms | % |
 |---|---:|---:|
-| **`import mcp` (el SDK)** | **1.601** | **85 %** |
-| `FileX()` — sondeo de motores | 524 | 28 % |
+| **`import mcp` (SDK)** | **1.601** | **85 %** |
+| `FileX()` — engine probing | 524 | 28 % |
 | `import filex` | 18 | 1 % |
-| **`tools/list` sobre `initialize`** | **+2,3** | **0,1 %** |
+| **`tools/list` on `initialize`** | **+2,3** | **0,1 %** |
 
-- **Lo que se importa es el SDK, no los motores.** Es la parte que un servidor
-  MCP no puede evitar.
-- **`tools/list` cuesta 2,3 ms**: el catálogo, con 5 herramientas y 1.605 tokens,
-  **no pesa en el arranque**. Segundo argumento independiente de que el
-  presupuesto de §3 no es un problema de latencia.
-- **El sondeo de motores no crece con el registro:** 539 ms con 3 motores y
-  **524 ms con 6**, después de que K1 añadiera LibreOffice, Pandoc y Calibre.
+- **What matters is the SDK, not the engines.** It's the part that a MCP server can't help.
+- **`tools/list` costs 2,3 ms**: the catalogue, with 5 tools and tools 1.605 tokens,
+  **it does not weigh in the start**. Second independent argument that the budget §3 it's not a latency problem.
+- **The engine probe does not grow with the registration:** 539 ms with 3 engines and motors
+  **524 ms with 6**, after that K1 add LibreOffice, Pandoc and Calibre.
 
-Contexto del sector: `ffmpeg-mcp-lite` 6.689 ms en frío / 817 en caliente ·
+Context of the sector: `ffmpeg-mcp-lite` 6.689 ms in cold / 817 warm ·
 `docling-mcp` ~6.000 · `markitdown-mcp` 3.413 · `image-worker-mcp` 2.620 ·
-**FileX 1.882** · `video-audio-mcp` 1.202. **FileX es el segundo más rápido de
-los seis.**
+**FileX 1.882** · `video-audio-mcp` 1.202. **FileX is the second fastest of the six.**
 
 ---
 
-## 10. Compatibilidad de eras: §5.3 confirmada
+## 10. Compatibility of eras: §5.3 confirmed
 
-**MEDIDO.** La sonda corrió con un **cliente `mcp 1.29.0`** (`.venv-mcp-lite`)
-contra el **servidor `mcp 2.0.0`** (`.venv-mcp-filex`): **12 de 12 llamadas
-correctas, cero errores de protocolo**. Y las 15 ejecuciones contra **Claude Code
-2.1.239** funcionaron igual.
+**MEASURED.** The probe ran with a **client `mcp 1.29.0`** (`.venv-mcp-lite`) against the **server `mcp 2.0.0`** (`.venv-mcp-filex`): **12 of 12 correct calls, zero protocol errors**. And the 15 against executions **Claude Code 2.1.239** they worked the same way.
 
-> *«Construir sobre `mcp>=2.0.0` es lo correcto precisamente porque negocia hacia
-> abajo»* — confirmado con dos clientes de dos eras distintas.
+> *«Building on `mcp>=2.0.0` it's the right thing to do right because it negotiates down»* — confirmed with two clients of two different eras.
 
-**Un venv por servidor**, como manda la trampa nº 14: `.venv-mcp-filex` es
-propio, con `mcp 2.0.0` + `tiktoken` + `pytest`. **No se instaló nada en
-`.venv-ai`, `.venv-paddle`, `.venv-mcp-md` ni `.venv-marker`.**
+**A venv per server**, as the pitfall commands, not 14: `.venv-mcp-filex` it's own, with `mcp 2.0.0` + `tiktoken` + `pytest`. **Nothing was installed in the
+`.venv-ai`, `.venv-paddle`, `.venv-mcp-md` nor `.venv-marker`.**
 
-**El aviso operativo se reproduce, y con un matiz útil.** Tras añadir `filex` a
-la `.mcp.json` del proyecto:
+**Operating notice is reproduced, and with a useful nuance.** After adding `filex` to the `.mcp.json` of the project:
 
 ```
 markitdown: ... - ✔ Connected
@@ -683,83 +515,71 @@ docling:    ... - ✔ Connected
 filex:      ... - ⏸ Pending approval (run `claude` to approve)
 ```
 
-> **El «Pending approval» es del servidor NUEVO, no de todo el fichero.** Los dos
-> que ya estaban aprobados **siguieron conectados**. Eso acota el aviso de
-> `bench/mcp-cabos-sueltos.md` §1.6: un `filex init` que escriba la `.mcp.json`
-> **no deja SU servidor conectado** —hace falta un paso humano interactivo— pero
-> **no rompe los que ya lo estaban**.
+> **The "Pending approval" is the NEW server, not the entire file.** The two that were already approved **continued to be connected**. That's a warning
+> `bench/mcp-cabos-sueltos.md` §1.6: a `filex init` that writes the `.mcp.json`
+> **leaves YOUR server connected** —an interactive human step is needed—but
+> **it doesn't break the ones that were already**.
 
 ---
 
-## 11. Sobre `PRUEBAS-MCP-REFS.md` — hallazgo 10
+## 11. On `PRUEBAS-MCP-REFS.md` — finding 10
 
-Se me entregó como *«documento de traspaso del 19 de agosto… se recuperó hoy de
-unas ramas borradas y nadie lo ha usado todavía»*, y como «la mitad del encargo».
+He gave me up like *«transfer document 19 August... recovered today from a few branches wiped out and no one has used it yet»*, and as “half of the commission».
 
-**No lo es, y conviene que conste para que nadie vuelva a gastar tiempo en él.**
-Su sucesor lo dice en su sexta línea:
+**It's not, and it's good for you to tell so that no one can spend time on it again.** Your successor says it on his sixth line:
 
-> `RESULTADOS-MCP.md:6` — *«Este documento **sustituye a `PRUEBAS-MCP-REFS.md`**,
-> que era la especificación de lo pendiente. Aquí están las respuestas.»*
+> `RESULTADOS-MCP.md:6` — *«This document **replaces `PRUEBAS-MCP-REFS.md`**, that was the specification of the slope. Here are the answers.»*
 
-Sus **seis preguntas transversales** (§4) están **las seis cerradas** en
-`RESULTADOS-MCP.md` §2, y sus dos fases están ejecutadas: la fase 1 produjo
-`analysis/00-mcp-filesystem.md` y `00-mcp-multimedia.md`, consolidados en
-`00-mcp-componentes.md` (**90 componentes con veredicto**); la fase 2 produjo
-`bench/mcp-refs-multimedia.md` y `bench/mcp-refs-confinamiento.md`.
+Yours **six cross-cutting questions** (§4) are **the six closed** in
+`RESULTADOS-MCP.md` §2, and its two phases are executed: the phase 1 produced
+`analysis/00-mcp-filesystem.md` and `00-mcp-multimedia.md`, consolidated in
+`00-mcp-componentes.md` (**90 components with veredicto**); the phase 2 produced
+`bench/mcp-refs-multimedia.md` and `bench/mcp-refs-confinamiento.md`.
 
-**Lo único suyo que sigue siendo útil, y lo he usado:**
+**All yours is still useful, and I've used it:**
 
-- **§7.2 y §7.3** — las reglas de trabajo: `.mcp.json` **solo de proyecto**, y
-  **un venv por servidor Python**. Aplicadas las dos.
-- **§5, fase 2** — *«medir con `tiktoken` cuántos tokens devuelve cada
-  herramienta»*. Es el método de §7.
-- **§2** — su autocorrección (*«la defensa que dije que había que inventar, ya
-  existe»*). Es la genealogía de las 18 reglas de confinamiento.
+- **§7.2 and §7.3** — the rules of work: `.mcp.json` **project only**, and
+  **a venv per Python server**. Applied both.
+- **§5, phase 2** — *«measuring `tiktoken` how many tokens returns each tool»*. It's the method of §7.
+- **§2** — his self-correction (*«the defense I said I had to invent, it already exists»*). It's the genealogy of the 18 rules of confinement.
 
-**Recomendación para quien consolide:** darle a `PRUEBAS-MCP-REFS.md` una
-cabecera de «SUPERSEDIDO por `RESULTADOS-MCP.md`, se conserva como historia
-intelectual», igual que se hizo con `analysis/OCRmyPDF.md`. Sin ella, el
-documento se lee como trabajo pendiente y **hoy me lo han vuelto a asignar como
-tal**.
+**Recommendation for the consolidation:** give it to him `PRUEBAS-MCP-REFS.md` a header of “SUPERSED BY `RESULTADOS-MCP.md`, it is preserved as an intellectual story", just as it was done with `analysis/OCRmyPDF.md`. Without it, the document is read as work pending and **today they have re-signed it as such**.
 
 ---
 
-## 12. Qué cambia en los documentos maestros (para quien consolide — **yo no lo toco**)
+## 12. What changes in the master documents (for whom it consolidates) — **I don't touch it**)
 
-| # | Documento y sitio | Qué dice hoy | Qué mide este informe |
+| # | Document and site | What do you say today | What's the status of this report |
 |---|---|---|---|
-| 1 | `PLAN-ORQUESTADOR.md` §4.4 y §7 hito 4; `RESULTADOS-MCP.md` §4: **≤1.200 tokens** para **cuatro** herramientas | Presupuesto y número | **Ninguno de los dos es alcanzable con las reglas de cobertura.** Son **cinco** herramientas (§2) y **1.605 tokens**; con cuatro serían 1.452. `description` por parámetro cuesta **460** y los `enum` **337**. **Lo que queda es el presupuesto de NOMBRES: 6 tokens** (§3) |
-| 2 | `PLAN-ORQUESTADOR.md` §4.4: *«`list_targets` es el mecanismo de seguridad»* | Deducido de `saturacion` | **MATIZADO por ejecución (§4.2):** 15/15 aciertos, pero `list_targets` actuó en **6 de 9**; en 2 fue el **rechazo síncrono de `convert`** y en 1 bastó el **`enum`**. El mecanismo es **la cobertura declarada en sus tres formas** |
-| 3 | `bench/mcp-cabos-2.md` §4 / `RESULTADOS-MCP.md` §4, recuadro de re-acotación | Diferición medida en 2.1.238 con catálogos de sonda | **CONFIRMADO y reforzado (§4.3):** 2.1.239, servidor real, catálogo real, **15/15 con `ToolSearch`** y la traza literal del mecanismo |
-| 4 | `RESULTADOS-MCP.md` §10 R12 / §5: W9 como defecto de un servidor **ajeno** | «W9 concedió acceso a un ADS» | **W9 ESTÁ ABIERTO EN FILEX (§5).** Lee 72 B y escribe 94 B por ADS con `veredicto: ok`. `nombre_seguro()` solo lo llama una prueba. Diff en §8 |
-| 5 | `bench/mcp-cabos-2.md` §5.3 / `RESULTADOS-MCP.md` §10 R8: `inspect` **0,04–0,06 ms**, staging **30× a 3.000×** | Medía «abrir + leer 64 KiB» | **El `inspect` real cuesta 0,21–0,59 ms** y el margen es **2,0× a 284×** (§6.4). **La exención no cambia; su número sí** |
-| 6 | `filex/confinamiento.py:19`: equivalencia de latencia de R4 **PENDIENTE** | Pendiente declarado en el código | **CERRADA (§6.1):** razón **1,016** con n=201, mismo mensaje literal |
-| 7 | `RESULTADOS-MCP.md` §9.2(c): arranque **«~1 s»** | Predicción | **1.882 ms (§9), ×1,9.** Pero su mecanismo se confirma: **1.601 ms son `import mcp`** y `tools/list` cuesta **2,3 ms** |
-| 8 | `RESULTADOS-MCP.md` §10 R13 y `PLAN-ORQUESTADOR.md` §4.6: roots como mecanismo canónico | Vigente | **`roots` está DEPRECADO en 2026-07-28 (SEP-2577)** (§6.3). Funciona hoy porque el cliente negocia `2025-11-25`. **La lista blanca del servidor es la que no caduca** |
-| 9 | `bench/mcp-cabos-sueltos.md` §1.6: cambiar la `.mcp.json` deja «el servidor» pendiente | Sin acotar | **Es el servidor NUEVO, no el fichero** (§10): los ya aprobados siguen conectados |
-| 10 | `PRUEBAS-MCP-REFS.md`, sin cabecera de estado | Se lee como trabajo pendiente | **Está enteramente contestado por `RESULTADOS-MCP.md`** (§11). Necesita una cabecera de «SUPERSEDIDO» |
+| 1 | `PLAN-ORQUESTADOR.md` §4.4 and §7 milestone 4; `RESULTADOS-MCP.md` §4: **≤1.200 tokens** for **four** tools | Budget and number | **Neither of us is achievable with the coverage rules.** Are **five** tools (§2) and **1.605 tokens**; with four 1.452. `description` per parameter costs **460** and the `enum` **337**. **What's left is the NOMBRES budget: 6 tokens** (§3) |
+| 2 | `PLAN-ORQUESTADOR.md` §4.4: *«`list_targets` is the security mechanism»* | Deducted from `saturacion` | **MATIZED FOR EXECUTION (§4.2):** 15/15 right, but `list_targets` he acted on it **6 of 9**; in 2 was the **synchronous rejection of `convert`** and in 1 he's done the **`enum`**. The mechanism is **the coverage declared in its three forms** |
+| 3 | `bench/mcp-cabos-2.md` §4 / `RESULTADOS-MCP.md` §4, re-acquisition box | Measured difference 2.1.238 with probe catalogues | **CONFIRMED AND Reinforced (§4.3):** 2.1.239, real server, real catalog, **15/15 with `ToolSearch`** and the literal trace of the mechanism |
+| 4 | `RESULTADOS-MCP.md` §10 R12 / §5: W9 as a default of a server **amateur** | «W9 granted access to an ADS» | **W9 He's a bird in the middle of the night (§5).** Reads 72 B and write 94 B by ADS with `veredicto: ok`. `nombre_seguro()` just call it a test §8 |
+| 5 | `bench/mcp-cabos-2.md` §5.3 / `RESULTADOS-MCP.md` §10 R8: `inspect` **0,04–0,06 ms**, staging **30× to 3.000×** | Medy «Open + read 64 KiB» | **The `inspect` real cost 0,21–0,59 ms** and the margin is **2,0× to 284×** (§6.4). **The exemption does not change; its number does** |
+| 6 | `filex/confinamiento.py:19`: equivalence of latency R4 **PENDING** | Earring declared in the code | **CLOSED (§6.1):** reason **1,016** with n=201, same verbatim message |
+| 7 | `RESULTADOS-MCP.md` §9.2(c): start **«~1 s»** | Prediction | **1.882 ms (§9), ×1,9.** But your mechanism is confirmed: **1.601 ms are `import mcp`** and `tools/list` costs **2,3 ms** |
+| 8 | `RESULTADOS-MCP.md` §10 R13 and `PLAN-ORQUESTADOR.md` §4.6: roots as a canonical mechanism | Current | **`roots` it's overturned 2026-07-28 (SEP-2577)** (§6.3). It works today because the client negotiates `2025-11-25`. **The white list of the server is the one that does not expire** |
+| 9 | `bench/mcp-cabos-sueltos.md` §1.6: change the `.mcp.json` leaves the “server” pending | No need to tie up | **It's the NEW server, not the file** (§10): the approved ones are still connected |
+| 10 | `PRUEBAS-MCP-REFS.md`, without state header | It reads as a work pending | **He's fully answered by `RESULTADOS-MCP.md`** (§11). Needs a header of "SUPERSED» |
 
 ---
 
-## 13. Lo que queda PENDIENTE
+## 13. What's left of the PENDING
 
-| Pendiente | Por qué importa |
+| Pending | Why it matters |
 |---|---|
-| **Aplicar el diff de W9 (§8.1 y §8.2)** | Es un fallo de seguridad abierto, con las dos direcciones reproducidas. El parche está probado y no rompe nada |
-| **Repetir §4 con Sonnet y con n≥10** | `saturacion` midió que Sonnet falla **más** (17 % vs 15 %) con catálogo escueto. Con n=3 y un modelo, «0 %» no se distingue de «5 %» |
-| **Qué sustituye a `roots` en el protocolo 2026-07-28** | R13 entera depende de ello. No lo he investigado |
-| **`job cancelar` que mate el árbol de procesos** | Hoy solo detiene entre saltos (§8.4). El salto en curso lo acota su timeout |
-| **La caché de roots invalidada por una emisión REAL** | Heredado de `bench/mcp-cabos-2.md` §2: en headless no hay forma de cambiar los roots a media sesión |
-| **Medir el catálogo con el registro completo del hito 5** | Con 6 motores son 1.605 tok. Con Gotenberg y el sidecar de IA, los `enum` crecerán: **hay que volver a medir la curva, no extrapolarla** |
-| **Una prueba de subsunción automática** | `PLAN-ORQUESTADOR.md` §4.4 la propone (*si el esquema de A es subconjunto estricto del de B, A sobra*). Con cinco herramientas se comprueba a ojo; con más, no |
-| **Idempotencia real ante `Resolve(ListRoots)` doble** | El cuerpo está escrito idempotente hasta la línea de roots, pero **no se ha ejercitado un cliente que lo dispare**: Claude Code usa hoy la vía clásica |
-| **El coste de `convert` con una ruta denegada** | Gasta un `job_id` porque la validación vive dentro del hilo (§8.6) |
+| **Apply the diff of W9 (§8.1 and §8.2)** | It is an open security failure, with the two directions reproduced. The patch is tested and does not break anything |
+| **Repeat §4 with Sonnet and with n≥10** | `saturacion` he measured Sonnet's fault **more** (17 % vs 15 %) with a scuetool catalogue=3 and a model, «0 %» it's not distinguished from «5 %» |
+| **What replaces you with `roots` in the protocol 2026-07-28** | R13 I haven't investigated him |
+| **`job cancelar` to kill the process tree** | Today just stops between steps (§8.4). The current step is tied up by your timeout |
+| **The root cache invalidated by a REAL emission** | Inherited from `bench/mcp-cabos-2.md` §2: in headless there is no way to change the roots at half a session |
+| **Measure the catalogue with the complete record of the milestone 5** | With 6 engines 1.605 tok. With Gotenberg and the IA sidecar, the `enum` grow: **you have to re-measure the curve, not extrapolate it** |
+| **A test of automatic subsumption** | `PLAN-ORQUESTADOR.md` §4.4 proposed (*if the A scheme is strict subset of B, A leftover*). With five tools it is checked in the eye; more, not |
+| **Real power before `Resolve(ListRoots)` double** | The body is written idempotent to the root line, but **no customer has exercised that shoots him**: Claude Code uses classic track today |
+| **The cost of `convert` with a route denied** | A gastt `job_id` because validation lives inside the thread (§8.6) |
 
 ---
 
-## 14. Índice de la evidencia
+## 14. Evidence Index
 
-Todo en `bench/salidas-hito4/`, con su `MANIFIESTO.md`: **7 arneses, 7 JSON de
-resultados, 15 trazas `stream-json`, 628 KB, todo texto.** Ninguna salida binaria
-versionada.
+Everything in `bench/salidas-hito4/`, with its `MANIFIESTO.md`: **7 test harnesses, 7 JSON results, 15 traces `stream-json`, 628 KB, all text.** No versioned binary output.

@@ -1,38 +1,29 @@
-# N27 — la recta de VRAM de RapidOCR: por qué subestimaba, y el modelo corregido
+# Underestimation in the RapidOCR VRAM model (N27)
 
-Informe de **worker1** (carril GPU). Encargo: `ENCARGO-N27.md`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/vram-rapidocr.md)
 
-**Sin tanda de GPU nueva.** worker2 está en la ronda 6 (`C31`+`C32`+`C40`) corriendo
-la suite integral varias veces; todo lo que sigue sale de datos **ya en disco**
-(`bench/ocr-produccion-sidecar.md`, `bench/hito6-sidecar.md`, `bench/ppp-y-normalizacion.md`
-y sus `MANIFIESTO.md`) más aritmética sobre ellos. La única "medida" nueva de este
-informe es aritmética, no un proceso que toque la tarjeta — declarado en cada sitio.
+Report on **worker1** (GPU lane: `ENCARGO-N27.md`.
+
+**No new GPU batch.** worker2 is in the round 6 (`C31`+`C32`+`C40`) running the suite several times; everything that follows comes out of data **already on disk** (`bench/ocr-produccion-sidecar.md`, `bench/hito6-sidecar.md`, `bench/ppp-y-normalizacion.md` and its `MANIFIESTO.md`) the only new "measure" of this report is arithmetic, not a process that touches the card — declared on each site.
 
 ---
 
-## 0. El fallo, tal como lo dejó `hito6-sidecar.md` §8.3
+## 0. The fault, as he left it `hito6-sidecar.md` §8.3
 
-`ocr-produccion-sidecar.md` §5.1 ajustó `min(643 + 109·Mpx, 1526)` sobre **cinco**
-puntos (0,55 / 1,25 / 2,22 / 4,35 / 8,88 Mpx), con r²=0,7581, y leyó el r² malo
-como *«no es ruido: es la saturación»* — cierto en el extremo, **falso en el
-sentido de que por eso ya no hacía falta mirar el residuo**. `hito6-sidecar.md`
-tabuló el residuo y encontró **−339 MiB a 4,352 Mpx**: el modelo pide 1 117 y la
-medida fue 1 456. El margen de 500 MiB lo tapaba por 161, y el propio informe dejó
-escrito que bajar el margen a 300 dejaría esa celda al descubierto.
+`ocr-produccion-sidecar.md` §5.1 adjusted `min(643 + 109·Mpx, 1526)` on **five** points (0,55 / 1,25 / 2,22 / 4,35 / 8,88 Mpx), with r2=0,7581, and read the bad r2 as *«it's not noise: it's saturation»* — true at the end, **false in the sense that is why it was no longer necessary to look at the residue**. `hito6-sidecar.md` he tapped the residue and found **−339 MiB to 4,352 Mpx**: the model asks 1 117 and the
+measure 1 456. The margin of 500 MiB was covering it up for him 161, and the report itself made it written that the margin should be lowered 300 I'd leave that cell uncovered.
 
 ---
 
-## 1. Por qué subestima — el mecanismo, no solo el número
+## 1. Why underestimate — the mechanism, not just the number
 
-### 1.1 Dos de los cinco puntos ya estaban en la meseta, y se puede decir en qué píxeles
+### 1.1 Two of the five points were already on the plateau, and you can say what pixels
 
-`bench/ppp-y-normalizacion.md` §2.5 (**ya MEDIDO, con sonda enganchada al
-reescalado interno del motor, no deducido**) da la tabla completa de qué array
-recibe la red por cada raster de `escaneado_d4`:
+`bench/ppp-y-normalizacion.md` §2.5 (**already MEASURED, with tube attached to the internal re-scalp of the engine, not deducted**) gives the full table of which array receives the network for each raster `escaneado_d4`:
 
-| ppp | PNG de entrada | **RapidOCR → red** |
+| dpi | PNG input | **RapidOCR → network** |
 |---:|---|---|
-| 100 | 647×858 | 736×960 *(sube — hay un suelo, `Det.limit_side_len: 736`)* |
+| 100 | 647×858 | 736×960 *(up — there is a floor, `Det.limit_side_len: 736`)* |
 | 150 | 970×1 287 | 960×1 280 |
 | 200 | 1 294×1 716 | 1 280×1 728 |
 | 250 | 1 617×2 145 | **1 504×1 984** |
@@ -40,98 +31,62 @@ recibe la red por cada raster de `escaneado_d4`:
 | 320 | 2 070×2 746 | **1 504×1 984** |
 | 400 | 2 588×3 432 | **1 504×1 984** |
 
-**El recorte ata a 233 ppp** (`Global.max_side_len: 2000`, `rapidocr/config.yaml:10`,
-aplicado en `rapidocr/utils/process_img.py:113-114`): con la página de `d4` a
-617,76 pt (8,58 in) de lado largo, 2 000 px de tope se alcanzan a `2000/8.58 =
-233,1 ppp`. **De ahí en adelante el array que ve la red es literalmente el mismo,
-1 504×1 984 px = 2,984 Mpx**, sea cual sea el tamaño del PNG de entrada.
+**The cut tied to the 233 dpi** (`Global.max_side_len: 2000`, `rapidocr/config.yaml:10`, applied `rapidocr/utils/process_img.py:113-114`): with the page `d4` to 617,76 pt (8,58 in) long side, 2 000 px of top are reached `2000/8.58 = 233,1 ppp`. **From there on the array you see the network is literally the same, 1 504×1 984 px = 2,984 Mpx**, whatever the input PNG size is.
 
-Los cinco puntos de `§5.1` fueron rasterizados a **100 / 150 / 200 / 280 / 400 ppp**
-(`escaneado_d2_r100`, `_d4_r150`, `_d4_r200`, `_d4_r280`, `_d4_r400`, `MANIFIESTO.md`
-de `bench/salidas-ocr-produccion/`). Cruzando con la tabla de arriba:
+The five points `§5.1` they were rastered to **100 / 150 / 200 / 280 / 400 dpi** (`escaneado_d2_r100`, `_d4_r150`, `_d4_r200`, `_d4_r280`, `_d4_r400`, `MANIFIESTO.md` of `bench/salidas-ocr-produccion/`). Crossing with the top board:
 
-| punto (Mpx) | ppp | array que ve la red | ¿recortado? |
+| point (Mpx) | dpi | array you see the network | cut? |
 |---:|---:|---|---|
-| 0,550 | 100 (`d2`, otro doc) | — *(no está en la tabla de `d4`; d2 es más pequeño y no llega al tope)* | no |
+| 0,550 | 100 (`d2`, another doc) | — *(it's not on the board `d4`; d2 is smaller and does not reach the top)* | no |
 | 1,248 | 150 | 960×1 280 | no |
 | 2,221 | 200 | 1 280×1 728 | no |
-| **4,352** | **280** | **1 504×1 984** | **SÍ** |
-| **8,882** | **400** | **1 504×1 984** | **SÍ** |
+| **4,352** | **280** | **1 504×1 984** | **YES** |
+| **8,882** | **400** | **1 504×1 984** | **YES** |
 
-**Los puntos 4 y 5 de la rejilla original no son parte del tramo lineal: son la
-MISMA celda medida dos veces con dos PNG de entrada distintos.** Ajustar una recta
-sobre "tres puntos que crecen + dos puntos idénticos que no crecen" sesga la
-pendiente hacia abajo exactamente en el tramo de transición — es la misma
-distorsión que produce un ajuste lineal sobre cualquier curva que satura: la recta
-"reparte" el aplanamiento entre todos los puntos en vez de reconocer que dos de
-ellos no pertenecen al mismo régimen.
+**Points 4 and 5 the original grid is not part of the linear section: they are the SAME cell measured twice with two different input PNG.** Adjusting a straight over "three stitches growing + two identical stitches that don't grow" threads the slope down exactly in the transition stage — it's the same distortion that produces a linear adjustment over any saturated curve: the straight
+"spread" the flattening between all points instead of recognizing that two of them do not belong to the same regime.
 
-### 1.2 ¿Dónde ata el recorte, en Mpx? — dos números, no uno, y los dos con fuente
+### 1.2 Where does the cut, in Mpx? — two numbers, not one, and the two with a source
 
-- **El Mpx del PNG de *entrada* en el que empieza a recortar**: en algún punto
-  entre 200 ppp (2,221 Mpx, sin recortar) y 250 ppp (recortado). Con la fórmula
-  del propio informe (`233,1 ppp`) y escalando por Mpx ∝ ppp²:
-  `2,221 × (233,1/200)² ≈ 3,02 Mpx`. **Aritmética sobre una medida ya publicada,
-  no una medida nueva** — declarado como tal.
-- **El Mpx del array que la red efectivamente ve, una vez recortado**: **2,984
-  Mpx exactos** (1 504×1 984, de la tabla de §1.1) — **este sí es un número medido
-  directamente**, no derivado.
+- **The PNG Mpx *input* in which it begins to cut**: at some point between 200 dpi (2,221 Mpx, no cut-off) and 250 dpi (cut) with the formula of the report itself (`233,1 ppp`) and climbing by Mpx ¢ ppp2:
+  `2,221 × (233,1/200)² ≈ 3,02 Mpx`. **Arithmetic on a measure already published, not a new measure** — declared as such.
+- **The Mpx of the array that the network actually sees, once cut**: **2,984 Exactly Mpx** (1 504×1 984, of the table §1.1) — **this is a number measured directly**, not derived.
 
-Los dos números coinciden dentro del redondeo (≈3,0 Mpx), lo cual tiene sentido:
-justo en el umbral, recortar o no recortar da casi el mismo array.
+The two numbers match within the round (≈3,0 Mpx), which makes sense:
+right on the threshold, trim or not trim gives almost the same array.
 
-### 1.3 Y aquí hay un hallazgo que no estaba pedido, y es el más interesante de los tres
+### 1.3 And here's a finding that wasn't asked for, and it's the most interesting of all three
 
-**Si el coste de VRAM fuera una función lineal del array que REALMENTE ve la red
-(no del PNG de entrada), la meseta debería costar lo que cuesta ~2,984 Mpx sobre
-la recta de los tres puntos sin recortar — y no es así.**
+**If the cost of VRAM was a linear array function that REALLY sees the network (not the input PNG), the plateau should cost what it costs ~2,984 Mpx on the straight of the three stitches without cutting — and it's not like that.**
 
-Extrapolando la recta de §2 (`428 + 235 × Mpx`) a 2,984 Mpx dan **1 129 MiB**. La
-meseta mide **1 456-1 533 MiB** (§3): **300-400 MiB más** que lo que "el mismo
-array de siempre" predeciría si el único factor fuera su tamaño final.
+Extrapolating the straight §2 (`428 + 235 × Mpx`) to 2,984 Mpx dan **1 129 MiB**. The plateau measures **1 456-1 533 MiB** (§3): **300-400 MiB plus** that what "the same array of always" would predict if the only factor was its final size.
 
-**Conclusión, con la salvedad de que es una inferencia y no una medida directa de
-VRAM por fase:** el coste de VRAM no depende solo del array que llega a la red —
-depende también, en alguna medida, del **PNG original antes de recortar**
-(decodificarlo, y el propio `cv2.resize` u operación equivalente necesitan sus
-propios buffers transitorios, y **el asignador no devuelve la memoria** — trampa 8,
-ya establecida para otros mecanismos de este mismo proyecto). Esto **no** se puede
-cerrar sin instrumentar el propio proceso de RapidOCR fase a fase, que es trabajo
-nuevo y **PENDIENTE** — pero explica por qué intentar "arreglar" el modelo haciendo
-que la recta llegue exactamente al tope en Mpx=2,984 (el break mecánico) sería
-FALSO: el tope no es "lo que cuesta esa imagen recortada", es más caro que eso, por
-un motivo que no está en la imagen recortada.
+**Conclusion, with the exception that it is an inference and not a direct measure of VRAM by phase:** the cost of VRAM does not depend only on the array that reaches the network — it also depends, to some extent, on the **Original PNG before trimming** (decode it, and the own `cv2.resize` or equivalent operation need their own transient buffers, and **the assignor does not return the memory** — pitfall 8,
+already established for other mechanisms of this same project **no** you can close without instrumenting the process of RapidOCR phase to phase, which is new work and **PENDING** — but explains why to try to "arrange" the model by making the straight line reach exactly to top in Mpx=2,984 (the mechanical break) would be FALSE: the top is not "what costs that image cut," it is more expensive than that, for
+a motif that is not in the clipped image.
 
 ---
 
-## 2. La recta nueva — de qué tres puntos sale, y por qué no de cinco
+## 2. The new straight — of which three points comes out, and why not five
 
-**No se sube la ordenada hasta que cuadre contra los cinco puntos** (lo que el
-encargo pide explícitamente no hacer). Se ajusta sobre los **tres puntos
-confirmados sin recorte** — 0,550→556, 1,248→688, 2,221→944, de
-`ocr-produccion-sidecar.md` §3.3 — y sólo esos:
+**Don't get up until you're squared against the five points** (the order explicitly asks not to do). It fits on the **three confirmed points without cutting** — 0,550→556, 1,248→688, 2,221→944, of
+`ocr-produccion-sidecar.md` §3.3 — and only those:
 
 ```
 regresión OLS, 3 puntos:  pendiente = 234,15   ordenada = 415,65   r² = 0,9923
 ```
 
-**r²=0,9923 contra el 0,7581 de los cinco puntos: la forma SÍ estaba mal, no sólo
-los coeficientes** — exactamente lo que el encargo pedía mirar primero.
+**r2=0,9923 against the 0,7581 of the five points: the form YES was wrong, not only the coefficients** — exactly what the commission asked to look first.
 
-**Residuos de los tres puntos (misma convención `modelo − medido` que el resto
-del informe), y el redondeo mínimo que los cubre:**
+**Waste of the three points (myth convention) `modelo − medido` the rest of the report), and the minimum rounding that covers them:**
 
-| Mpx | medido | OLS (3 pts) | residuo (OLS−medido) |
+| Mpx | measured | OLS (3 pts) | (OLS - measured) |
 |---:|---:|---:|---:|
-| 0,550 | 556 | 544,4 | **−11,6** (subestima) |
+| 0,550 | 556 | 544,4 | **−11,6** (underestimation) |
 | 1,248 | 688 | 707,9 | +19,9 |
-| 2,221 | 944 | 935,7 | **−8,3** (subestima) |
+| 2,221 | 944 | 935,7 | **−8,3** (underestimation) |
 
-El único ajuste que se aplica es **subir la ordenada lo justo para cubrir el peor
-de los tres** (+11,57) y **redondear los dos coeficientes al alza** al entero
-siguiente — no para que cuadre un cuarto o quinto punto (eso sí sería "calibrar
-contra cinco puntos" con otro disfraz), sólo para que los TRES puntos que
-justifican la forma lineal queden cubiertos:
+The only adjustment applied is **raise the orderly to cover the worst of the three** (+11,57) and **round the two coefficients upward** the next integer—not for a fourth or fifth point (that would be "to cover up five points" with another costume), just so that the THREE points that justify the linear form are covered:
 
 ```
 ordenada = 428     pendiente = 235     (r² contra los 3 puntos: 0,9853)
@@ -139,49 +94,36 @@ ordenada = 428     pendiente = 235     (r² contra los 3 puntos: 0,9853)
 
 ---
 
-## 3. El tope — el máximo de tres medidas, no la primera publicada
+## 3. The cap — the maximum of three measures, not the first published
 
-Tres sesiones independientes midieron el mismo `sha256` de píxeles (1 504×1 984,
-la imagen ya recortada, cualquiera que sea el PNG de origen a 250 ppp o más):
+Three independent sessions measured the same `sha256` pixels (1 504×1 984, the image already cut, whatever the PNG from origin to 250 dpi or more):
 
-| fuente | valor | contexto |
+| source | value | context |
 |---|---:|---|
-| `ocr-produccion-sidecar.md` §3.3 (`ascendente`, esta tanda) | 1 456 | 4,352 y 8,882 Mpx, la misma cifra en las dos |
-| cifra publicada originalmente (anterior a `ocr-produccion-sidecar.md`) | 1 526 | "el tope propio", citado en `§5.1` y en `sidecar.py` hasta este cambio |
-| `hito6-sidecar.md` §3.3 (réplica independiente, otro día, otro arnés) | 1 533 | +7 MiB sobre 1 526, "la confirmación más fuerte de aquel informe" |
+| `ocr-produccion-sidecar.md` §3.3 (`ascendente`, this is soda) | 1 456 | 4,352 and 8,882 Mpx, same number in both of us |
+| originally published (before `ocr-produccion-sidecar.md`) | 1 526 | "the tip of its own", quoted in `§5.1` and in `sidecar.py` until this change |
+| `hito6-sidecar.md` §3.3 (independent replica, another day, another harness) | 1 533 | +7 MiB on 1 526, "the strongest confirmation of that report" |
 
-**Recorrido: 77 MiB entre la más baja (1 456) y la más alta (1 533)** — más ancho
-que el ruido de una sola medida (±43 MiB), lo que sugiere que hay variación
-real de sesión a sesión en esta zona (quizá ligada al mecanismo de §1.3: si el
-coste depende de buffers transitorios del PNG de origen, el estado previo del
-asignador entre sesiones podría pesar más aquí que en el tramo lineal). **No se
-investiga esa variación hoy** — no hace falta tomar la tarjeta para lo que pide
-este encargo, que es tener una cota superior, y **la cota superior tiene que
-cubrir la MAYOR de las tres, no la primera publicada ni la más baja**:
+**Route: 77 MiB between the lowest (1 456) and the highest (1 533)** — wider than the noise of a single measurement (±43 MiB), which suggests that there is real variation of session to session in this area (maybe linked to the mechanism of §1.3: if the cost depends on transient buffers of the origin PNG, the previous state of the assignor between sessions could weigh more here than in the linear section). **Cannot be
+investigates that variation today** — you don't need to take the card for what you ask for this assignment, which is to have a top quote, and **the top boot has to cover the MAYOR of the three, not the first published or the lowest**:
 
 ```
 tope = 1533
 ```
 
-Usar 1 456 (la cifra de la tanda de este mismo informe) habría sido, literalmente,
-publicar un modelo que ya sabíamos que otra sesión refuta por 77 MiB — el mismo
-error de fondo que motiva todo este encargo, sólo que con un tope en vez de con
-una pendiente.
+Use 1 456 (the figure of the batch of this same report) would have been, literally, to publish a model that we already knew that another session refutes for 77 MiB — the same background error that motivates this entire assignment, only with a cap instead of with a slope.
 
 ---
 
-## 4. El modelo completo, contra los cinco puntos publicados
+## 4. The full model, against the five published points
 
 ```
 coste_previsto(Mpx) = min(428 + 235 × Mpx, 1533)
 ```
 
-**Convención de la tabla, declarada porque el encargo y este informe la usan
-igual: `residuo = modelo − medido`. Positivo = el modelo pide MÁS que lo medido
-(sobreestima, lado seguro para un presupuesto). Negativo = el modelo pide MENOS
-(subestima, el lado que rompe un presupuesto).**
+**Table Convention, declared because the commission and this report are used equally: `residuo = modelo − medido`. Positive = the model asks MORE to measure it (overestimate, safe side for a budget). Negative = the model ask for LESS (underestimate, the side that breaks a budget).**
 
-| Mpx | modelo VIEJO (643+109·Mpx, tope 1526) | residuo viejo | modelo NUEVO (428+235·Mpx, tope 1533) | medido | residuo nuevo |
+| Mpx | model VIEJO (643+109·Mpx, tope 1526) | old residue | NEW model (428+235·Mpx, tope 1533) | measured | new residue |
 |---:|---:|---:|---:|---:|---:|
 | 0,550 | 703 | +147 | 557 | 556 | **+1** |
 | 1,248 | 779 | +91 | 721 | 688 | **+33** |
@@ -189,167 +131,96 @@ igual: `residuo = modelo − medido`. Positivo = el modelo pide MÁS que lo medi
 | 4,352 | 1 117 | **−339** | 1 451 | 1 456 | **−5** |
 | 8,882 | 1 526 | +70 | 1 533 | 1 456¹ | **+77** |
 
-¹ *La celda de 8,882 Mpx de esta tanda concreta midió 1 456; el modelo usa el
-máximo de las tres tandas (§3), así que el residuo grande y positivo aquí es
-correcto y esperado — el modelo está por ENCIMA de esta medida en particular a
-propósito, porque otra tanda midió 1 533 para el mismo píxel.*
+¹ *The cell 8,882 Mpx of this concrete batch measured 1 456; the model uses the maximum of three tandas (§3), so the great and positive residue here is correct and expected — the model is by ENCIMA of this measure in particular on purpose, because another tan 1 533 for the same pixel.*
 
-**Lectura de la tabla que importa: con el modelo nuevo hay UN solo residuo
-negativo (subestimación) en las cinco filas, y es de −5 MiB, a 4,352 Mpx** —
-justo el punto que el encargo señaló con −339. Los otros cuatro son positivos
-(el modelo sobreestima, que es el lado seguro), con el mayor de +77 en el punto
-donde el modelo usa deliberadamente el tope más alto de las tres sesiones en
-vez del medido en esta.
+**Table reading that matters: with the new model there is only one negative residue (subestimation) in the five rows, and it is of −5 MiB, a 4,352 Mpx** — right the point that the order pointed out −339. The other four are positive (the overestima model, which is the safe side), with the largest +77 at the point where the model deliberately uses the highest top of the three sessions
+time of the measured in this.
 
-**Con número, el antes y el después:**
+**With number, the before and the after:**
 
-- **Modelo viejo:** máxima subestimación real, **339 MiB** (≈8× el ruido del
-  instrumento, ±43 MiB).
-- **Modelo nuevo:** máxima subestimación real, **5 MiB** (dentro del ruido) — y
-  es la única fila donde el modelo se queda corto de las cinco.
+- **Old model:** maximum actual underestimation, **339 MiB** (≈8× the noise of the instrument, ±43 MiB).
+- **New model:** maximum actual underestimation, **5 MiB** (inside noise) — and it is the only row where the model is short of five.
 
 ---
 
-## 5. El hueco de muestreo — declarado, no rellenado hoy
+## 5. The sampling gap — declared, not filled today
 
-**Entre 2,221 Mpx (confirmado sin recorte) y 4,352 Mpx (confirmado ya en la
-meseta) no hay ningún punto medido.** El umbral mecánico cae dentro de ese hueco
-(≈2,98-3,02 Mpx, §1.2), así que **la forma exacta de la curva en esa franja
-—¿sigue lineal un tramo más y luego salta, o la transición es suave?— no se
-puede afirmar con los datos de hoy.**
+**Between 2,221 Mpx (confirmed without cutting) and 4,352 Mpx (confirmed already in the plateau) there is no measured point.** The mechanical threshold falls into that gap (≈2,98-3,02 Mpx, §1.2), so **the exact shape of the curve in that strip — does a single stretch follow and then step, or is the transition smooth? — can't be affirmed with the data of today.**
 
-**No se ha tomado la tarjeta para cerrar esto**, siguiendo la instrucción
-explícita del encargo. Y hay que decir con precisión hasta dónde llega la
-garantía del modelo de §4, sin inflarla:
+**You haven't taken the card to close this**, following the explicit instruction of the order. And we must say precisely how far the guarantee of the model comes §4, without inflating:
 
-- **En los dos extremos confirmados del hueco (2,221 y 4,352 Mpx) el modelo
-  cubre con margen o se queda a sólo 5 MiB (§4).** Eso es sólido.
-- **En el INTERIOR del hueco (2,221 a 4,352 Mpx) el modelo usa la RECTA, no el
-  tope** —`recta(2,984)=428+235×2,984=1 129`, muy por debajo de 1 533— porque
-  la recta no cruza el tope hasta **4,70 Mpx**. Eso presupone que la VRAM sigue
-  subiendo aproximadamente en línea recta hasta ahí. **§1.3 da un motivo
-  concreto para dudarlo**: el recorte mecánico es un umbral DURO en ≈3,0 Mpx
-  (el array que ve la red deja de crecer ahí mismo), y ya se midió que el
-  coste no es sólo función de ese array — así que no hay garantía de que el
-  coste real "espere" hasta 4,70 Mpx para acercarse a la meseta. **Si la VRAM
-  real sube más deprisa que la recta justo después del umbral mecánico
-  (≈3,0 Mpx), el modelo SUBESTIMARÍA en algún punto de esa franja, y hoy no
-  hay ningún dato que lo confirme ni lo descarte.**
+- **On the two confirmed ends of the gap (2,221 and 4,352 Mpx) the model covers with margin or stays only 5 MiB (§4).** That's solid.
+- **In the INTERIOR of the gap (2,221 to 4,352 Mpx) the model uses the RECTA, not the top** —`recta(2,984)=428+235×2,984=1 129`, far below 1 533— 'Cause the straight doesn't cross the top until **4,70 Mpx**. That presupposes that the VRAM continues to rise in approximately in a straight line up there. **§1.3 gives a concrete reason to doubt it**: mechanical cut is a DURO threshold ≈3,0 Mpx (the array that sees the network stops growing there), and it's already measured that the
+  cost is not only function of that array — so there is no guarantee that the actual cost "spere" up to 4,70 Mpx to get closer to the plateau. **If the actual VRAM rises faster than the straight right after the mechanical threshold (≈3,0 Mpx), the SUBESTIMARY model at some point in that strip, and today there is no data that confirms or discards it.**
 
-**Esto no es un matiz cosmético: es el límite real de lo que este informe
-puede afirmar sin tomar la tarjeta.** El modelo es la mejor cota superior que
-los datos de hoy permiten construir sin calibrar contra los puntos ya
-recortados (que es justo lo que produjo el error original), pero **"cota
-superior en todo el rango admitido" no está demostrado entre 2,221 y 4,352
-Mpx — sólo en sus dos extremos.**
+**This is not a cosmetic nuance: it is the real limit of what this report can say without taking the card.** The model is the best top data that today's data allow to build without calibrating against the already cut points (which is just what produced the original error), but **"top quote in all the admitted range" is not shown between 2,221 and 4,352 Mpx — only on its two ends.**
 
-**Para cerrar esto con precisión** harían falta **al menos dos puntos nuevos
-entre 2,221 y 4,352 Mpx** — el más informativo, justo después del umbral
-mecánico (p.ej. 240-250 ppp sobre `d4`, que la tabla de §1.1 ya sitúa
-recortado a 1 504×1 984): si ESE punto ya mide cerca de la meseta, la
-franja de riesgo se cierra casi entera de un solo golpe. **PENDIENTE**, y es
-exactamente el tipo de medida que exige tomar el lock con la máquina
-tranquila, no ahora.
+**To close this with precision** I would have to **at least two new points between 2,221 and 4,352 Mpx** — the most informative, right after the mechanical threshold (e.g.. 240-250 dpi over `d4`, that the table §1.1 already places cut to 1 504×1 984): if ESE point is already measured near the plateau, the risk strip closes almost entirely of a single blow. **PENDING**, and it is exactly the type of measure that requires taking the lock with the machine
+don't worry now.
 
 ---
 
-## 6. El rango admitido — y una advertencia sobre el aspecto del documento
+## 6. The rank admitted — and a warning about the document's appearance
 
-**El modelo (§4) está confirmado en 0,550/1,248/2,221 Mpx (recta) y en 4,352/8,882
-Mpx (tope), para el aspecto de `escaneado_d4` (≈0,754). NO está confirmado entre
-2,221 y 4,352 Mpx (§5) — ahí es una extrapolación de la recta, no una medida.**
-Dos límites más, ninguno cubierto por los cinco puntos:
+**The model (§4) confirmed in 0,550/1,248/2,221 Mpx (record) and 4,352/8,882 Mpx (tope), for the look of `escaneado_d4` (≈0,754). It is not confirmed between 2,221 and 4,352 Mpx (§5) — there's a extrapolation of the line, not a measure.** Two more limits, none covered by the five points:
 
-1. **Mpx de entrada por encima de 8,882**: el mecanismo (recorte duro a 2 000 px
-   de lado largo) garantiza que el array que ve la red no crece más allá de
-   1 504×1 984 para la MISMA proporción de página, así que el tope debería
-   seguir aguantando — pero es una consecuencia del mecanismo, **no una medida**
-   por encima de 8,882 Mpx. PENDIENTE.
-2. **Documentos MÁS CUADRADOS que `d4`.** El recorte actúa sólo sobre el lado
-   LARGO. Un documento con aspecto más cercano a 1 (más cuadrado) que se recorte
-   a 2 000×2 000 px tiene **1,34× más píxeles** que los 1 504×1 984 de `d4`
-   (4,0 Mpx contra 2,984). Si el coste de VRAM en la meseta depende del tamaño
-   del array recortado —y §1.3 ya muestra que depende de algo MÁS que sólo ese
-   array, lo que hace la extrapolación aún menos segura—, **el tope de 1 533 MiB
-   podría no aplicar a un documento cuadrado**. No hay ninguna medida sobre un
-   documento de aspecto distinto en el corpus de este informe. **PENDIENTE,
-   y es una limitación real del modelo, no un detalle**: `filex/sidecar.py` no
-   recibe el aspecto del documento como parámetro (sólo `mpx`), así que hoy el
-   sidecar no puede ni siquiera preguntarse esta cuestión. Ampliar la firma de
-   `coste_previsto` para que reciba el aspecto es un cambio de API que cruza a
-   quien llama (`nucleo.py`, no mío) y **no se hace en este encargo**: queda
-   escrito como el pendiente que es.
+1. **Mpx input above 8,882**: the mechanism (recut hard to 2 000 px long side) ensures that the array you see the network does not grow beyond 1 504×1 984 for SAME page ratio, so the cap should continue to hold — but it is a consequence of the mechanism, **not a measure** above 8,882 Mpx.
+2. **Documents MORE THAN `d4`.** The cut acts only on the LARGO side. A document with a closer look 1 (more square) than to be cut to 2 000×2 000 px has **1,34× more pixels** that the 1 504×1 984 of `d4` (4,0 Mpx versus 2,984). If the cost of VRAM in the plateau depends on the size of the cut array — and §1.3 already shows that it depends on something MORE than just that array, which makes extrapolation even less secure—, **the top of 1 533 MiB
+   might not apply to a square document**. There is no action on a different aspect document in the corpus of this report. **PENDING, and it is a real limitation of the model, not a detail**: `filex/sidecar.py` does not receive the aspect of the document as a parameter (only `mpx`), so today the sidecar can't even ask this question
+   `coste_previsto` to get the look is an API change that crosses the caller (`nucleo.py`, not mine) and **not done on this order**: is written as the slope that is.
 
 ---
 
-## 7. Lo que NO se hizo, con el motivo
+## 7. What was NOT done, for the reason
 
-- **No se bajó el margen de 500 MiB.** El encargo lo prohíbe explícitamente
-  aunque el modelo nuevo lo haría innecesario en el punto que motivó el aviso
-  (4,352 Mpx: antes 1 117+500=1 617 > 1 456 por 161; ahora 1 451+500=1 951 > 1 456
-  por 495). **Se mide y se dice, no se aplica**: bajar el margen es una decisión
-  de otra fila (N26, ronda 8) y de otro presupuesto (afecta también a EasyOCR y
-  PaddleOCR, que no se tocan aquí).
-- **No se tocó `N26`** (el margen de la suma, `filex/sidecar.py::Perfil`, es del
-  perfil: 1,2 % `distil`, 7,2 % `large-v3`) — no es de este encargo.
-- **No se midió el hueco de muestreo con la tarjeta** (§5) — instrucción
-  explícita de esta ronda.
-- **No se investigó la variación de 77 MiB entre sesiones del tope** (§3) más
-  allá de tomar el máximo — requeriría instrumentar VRAM fase a fase dentro del
-  proceso de RapidOCR, trabajo nuevo.
-- **No se cambió la firma de `coste_previsto`** para admitir el aspecto del
-  documento (§6) — cruza a `filex/nucleo.py`, que no es mío.
-- **No se tocó `N30`** (`test_cerrojo.py::test_sin_el_cerrojo_de_maquina_los_dos_procesos_devuelven_ok`,
-  intermitente). No salió roja en ninguna de las corridas de este informe —
-  declarado por si acaso, no investigado.
+- **He didn't get the margin down 500 MiB.** The order explicitly prohibits it even if the new model would make it unnecessary at the point where the notice was motivated (4,352 Mpx: before 1 117+500=1 617 > 1 456 by 161; now 1 451+500=1 951 > 1 456 by 495). **It is measured and said, not applicable**: lowering the margin is a decision of another row (N26, round 8) and other budget (also, it also challenges EasyOCR and
+  PaddleOCR, you don't touch here).
+- **It didn't touch `N26`** (the margin of the sum, `filex/sidecar.py::Perfil`, is the profile: 1,2 % `distil`, 7,2 % `large-v3`) — it's not this order.
+- **The sampling gap with the card was not measured** (§5) — explicit instruction of this round.
+- **No investigation into the variation 77 MiB between sessions of the top** (§3) beyond taking the maximum — it would require the implementation of phase-by-phase VRAM within the RapidOCR process, new work.
+- **The signature of the `coste_previsto`** to admit the document’s appearance (§6) — cross `filex/nucleo.py`, that's not mine.
+- **It didn't touch `N30`** (`test_cerrojo.py::test_sin_el_cerrojo_de_maquina_los_dos_procesos_devuelven_ok`, intermittent). It did not come red in any of the cumshots of this report — declared in case, not investigated.
 
 ---
 
-## 8. Cambios en código y pruebas
+## 8. Code and test changes
 
 ### 8.1 `filex/sidecar.py`
 
-- `Motor.__doc__`: explica por qué la recta de RapidOCR ya no sale de los cinco
-  puntos publicados.
+- `Motor.__doc__`: explains why the RapidOCR line no longer leaves the five published points.
 - `MOTORES["rapidocr"]`: `Motor("rapidocr", 643, 109, 1526, …, r2=0.7581)` →
   `Motor("rapidocr", 428, 235, 1533, …, r2=0.9853)`.
-- `_F_RAPIDOCR`: fuente nueva, declarando las dos procedencias (los tres puntos
-  de `ocr-produccion-sidecar.md`, el tope y el ajuste de este informe) —
-  conserva la subcadena `"ocr-produccion-sidecar"` para no romper
-  `test_cada_recta_declara_su_fuente`, que sigue siendo cierto: los tres puntos
-  base siguen viniendo de ahí.
+- `_F_RAPIDOCR`: new source, declaring the two origins (the three points of `ocr-produccion-sidecar.md`, the top and the adjustment of this report) — retains the subchain `"ocr-produccion-sidecar"` to not break
+  `test_cada_recta_declara_su_fuente`, which remains true: the three base points still come from there.
 
-### 8.2 `pruebas/test_hito6.py` — seis pruebas tocadas, todas por el cambio de constantes
+### 8.2 `pruebas/test_hito6.py` — six tests touched, all by the change of constants
 
-| prueba | qué cambió |
+| test | changes |
 |---|---|
-| `test_rapidocr_satura_en_su_tope` | `1526` → `1533`, docstring explica el porqué (máximo de 3 sesiones) |
-| `test_la_recta_de_rapidocr_subestima_en_el_tramo_de_en_medio` | **renombrada** a `test_la_recta_de_rapidocr_ya_no_subestima_mas_alla_del_ruido`; ya no afirma que subestima 339 MiB, afirma que el residuo que queda (≤5 MiB) está dentro del ruido del instrumento |
+| `test_rapidocr_satura_en_su_tope` | `1526` → `1533`, docstring explains why (maximum of 3 meetings) |
+| `test_la_recta_de_rapidocr_subestima_en_el_tramo_de_en_medio` | **renamed** to `test_la_recta_de_rapidocr_ya_no_subestima_mas_alla_del_ruido`; no longer claims that he underestimates 339 MiB, he claims that the remaining residue (≤5 MiB) is within the noise of the instrument |
 | `test_admite_cuando_cabe_con_margen` | `1526` → `1533` |
-| `test_el_margen_de_500_decide_el_borde` | el borde se mueve de `2026/2025` a `2033/2032` (`1533+500` en vez de `1526+500`) |
-| `test_el_perfil_que_cumple_reproduce_los_7564` | **renombrada** a `test_el_perfil_que_cumple_reproduce_los_7571`; `7564`→`7571` (+7, la misma diferencia que `hito6-sidecar.md` §3.3 ya medía) |
+| `test_el_margen_de_500_decide_el_borde` | the edge moves from `2026/2025` to `2033/2032` (`1533+500` instead of `1526+500`) |
+| `test_el_perfil_que_cumple_reproduce_los_7564` | **renamed** to `test_el_perfil_que_cumple_reproduce_los_7571`; `7564`→`7571` (+7, the same difference as `hito6-sidecar.md` §3.3 I was already) |
 | `test_el_perfil_de_large_v3_no_cumple` | `10242` → `10249` |
 
-Ninguna otra prueba del módulo cambió: `test_los_mpx_admisibles_reproducen_la_tabla`,
-`test_un_a4_a_300ppp_no_entra_en_dos_de_los_tres_motores` y las de `LaGeometria`
-siguen pasando sin tocarlas — el nuevo tope (1 533) sigue muy por debajo del
-umbral de 5 500 MiB que las hace devolver `inf`, así que el comportamiento
-cualitativo (RapidOCR "sin límite práctico" frente a los 6 000 MiB del
-`GPU_GUARD`) no cambia.
+No other module test changed: `test_los_mpx_admisibles_reproducen_la_tabla`,
+`test_un_a4_a_300ppp_no_entra_en_dos_de_los_tres_motores` and those of `LaGeometria` they still go without touching them — the new top (1 533) still far below the threshold 5 500 MiB that makes them return `inf`, so qualitative behavior (RapidOCR "without practical limit" versus 6 000 MiB from
+`GPU_GUARD`) it doesn't change.
 
-**MEDIDO, `pruebas/test_hito6.py` en aislamiento:**
+**MEASURED, `pruebas/test_hito6.py` in isolation:**
 
 ```
 D:\...\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/test_hito6.py -q
 50 passed, 2 skipped, 3 subtests passed in 0.66s
 ```
 
-Los 2 saltados son los de siempre (falta el ráster de `preparar_h6.py`;
-`FILEX_PRUEBAS_SIDECAR=1` sin fijar) — no relacionados con este cambio.
+The 2 jumped are the usual (lack the raster of `preparar_h6.py`;
+`FILEX_PRUEBAS_SIDECAR=1` without fixing) — not related to this change.
 
 ---
 
-## 9. Aceptación — las cuatro declaraciones
+## 9. Acceptance — all four statements
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q -rs
@@ -361,40 +232,19 @@ D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe ci/integridad.py
   vram-rapidocr.md sin citar en ESTADO-Y-REPARTO.md
 ```
 
-**El noveno es esperado, no una regresión** — es la misma mecánica que ya dejó
-`bench/runner-autoalojado.md` en la ronda anterior (`C44`): `ESTADO-Y-REPARTO.md`
-es un fichero "maestro" que **«nadie escribe salvo el agente de consolidación»**,
-así que no lo edito yo, y `ci/integridad.py` marca correctamente que este informe
-nuevo no está citado todavía. Lo cierra quien consolide.
+**The ninth is expected, not a regression** — is the same mechanic as you've left
+`bench/runner-autoalojado.md` in the previous round (`C44`): `ESTADO-Y-REPARTO.md` is a "master" file that **«nobody writes except the consolidation agent»**, so I don't edit it, and `ci/integridad.py` it correctly marks that this new report is not yet quoted. It closes the one who consolidates.
 
-- **Intérprete:** Python 3.11.9, `sys.platform == "win32"`,
+- **Interpreter:** Python 3.11.9, `sys.platform == "win32"`,
   `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`.
-- **Entorno:** Docker levantado (mismos tres contenedores del proyecto,
-  confirmado con `docker ps` antes de correr). GPU sin tocar por este encargo
-  más allá de las consultas de `nvidia-smi` que ya hace la suite normal
-  (`test_hito2`/`test_gpu_lock`, sin cambios de mi parte) — nada de este
-  informe lanzó una tanda de medición nueva.
-- **Qué quedó fuera y por qué:** los mismos 3 `skipped` de siempre
-  (`test_cerrojo.py` necesita dos volúmenes distintos; `test_hito6.py` necesita
-  el ráster de `preparar_h6.py` y `FILEX_PRUEBAS_SIDECAR=1`) — ninguno nuevo,
-  ninguno relacionado con este cambio.
-- **Estado de la máquina, y un fallo que NO es mío — declarado por trampa 101:**
-  la primera corrida de la suite completa dio **1 failed**:
-  `test_cancelacion_procesos.py::DuenoMuerto::test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`,
-  con la CPU al **76 %** antes de empezar (medido con `wmic cpu get
-  loadpercentage`, no con PID — trampa 31 aplicada a CPU, no sólo a VRAM). `git
-  diff --stat -- pruebas/test_cancelacion_procesos.py filex/nucleo.py
-  filex/verificador.py filex/api.py` da **vacío**: mi cambio no puede haberlo
-  roto. Aislada, con la CPU ya en 54 %, la prueba **pasa en 1,91 s**. Repetida
-  la suite completa con la CPU en 34 %: **443 passed, 0 failed**. Es la misma
-  forma que `CLAUDE.md` ya documenta para este mismo test
-  (`test_cancelacion_procesos` da 2 failed con la CPU al 50 % y pasa limpio con
-  la máquina tranquila) — **no se investiga más porque no es mío y ya está
-  identificado**, y se declara en vez de callarlo.
+- **Environment:** Docker up (mismos tres containers de la proyecto, confirmed with `docker ps` before running). GPU without touching for this commission beyond the queries of `nvidia-smi` that already makes the normal suite (`test_hito2`/`test_gpu_lock`, without change from my part) — none of this report released a new measurement sludge.
+- **What was left out and why:** the same 3 `skipped` of all time (`test_cerrojo.py` needs two different volumes; `test_hito6.py` needs the raster `preparar_h6.py` and `FILEX_PRUEBAS_SIDECAR=1`) — no new, none related to this change.
+- **Machine state, and a fault that is NOT mine — declared by pitfall 101:** the first cumshot of the complete suite gave **1 failed**:
+  `test_cancelacion_procesos.py::DuenoMuerto::test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`, with the CPU **76 %** before you start (measured with `wmic cpu get loadpercentage`, not with PID — pitfall 31 applied to CPU, not only to VRAM). `git diff --stat -- pruebas/test_cancelacion_procesos.py filex/nucleo.py filex/verificador.py filex/api.py` gives **empty**: my change can't have
+  broken. Isolated, with the CPU already in 54 %, test **it happens in 1,91 s**. Repeated the complete suite with the CPU in 34 %: **443 passed, 0 failed**. It's the same way that `CLAUDE.md` already documents for this same test (`test_cancelacion_procesos` gives 2 failed with the CPU to 50 % and it passes clean with the quiet machine) — **no more research because it's not mine and already identified**, and declares instead of silent.
 
 ---
 
-## 10. Entrega
+## 10. Delivery
 
-Commiteado en `edicius2002/filex-gpu`. No se empujó, no se abrió PR, no se
-lanzó ninguna tanda de medición de GPU.
+Committed in `edicius2002/filex-gpu`. It didn't push, PR didn't open, no GPU measurement tube was launched.

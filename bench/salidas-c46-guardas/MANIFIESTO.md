@@ -1,44 +1,37 @@
 # MANIFIESTO — `bench/salidas-c46-guardas/`
 
-worker9, carril CPU/Docker. Datos crudos de `bench/cierre-watcher-y-acuerdo.md` §1 (`C46`):
-remedición del acuerdo `spa`/`eng` (`bench/acuerdo-y-cruce.md` §2) con las dos guardas que el
-informe original dejó pendientes. Regla §6 de `CLAUDE.md`: nombre, tamaño, sha256, orden exacta.
+worker9, CPU/Docker lane. Raw data `bench/cierre-watcher-y-acuerdo.md` §1 (`C46`):
+remediation of the agreement `spa`/`eng` (`bench/acuerdo-y-cruce.md` §2) with the two guards that the original report left unfinished §6 of `CLAUDE.md`: name, size, sha256, exact order.
 
-Los rásteres PNG (11 MB, regenerables, deterministas) se han borrado tras medir; queda su orden
-en `_c46_guardas.py::rasterizar()`. Los `.txt` de salida de Tesseract **sí se versionan**: son
-texto barato (CLAUDE.md §6) y permiten releer el error exacto (reordenamiento en `d2`,
-alucinación en `d4`) sin volver a lanzar Docker.
+PNG Rasters (11 MB, regenerable, deterministic) have been erased after measurement; its order remains in `_c46_guardas.py::rasterizar()`. The `.txt` Tesseract output **yes, they do**: cheap text (CLAUDE.md §6) and allow to reread the exact error (reordering in `d2`, hallucination in `d4`) without releasing Docker.
 
-Orden completa (Docker levantado, imagen `filex-c13:latest` ya presente,
-`magick.exe` de ImageMagick 7.1.2-21 en el PATH del sistema):
+Complete order (Docker up, image `filex-c13:latest` already present,
+`magick.exe` of ImageMagick 7.1.2-21 in the PATH system):
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe bench/salidas-c46-guardas/_c46_guardas.py
 ```
 
-## Ficheros
+## Files
 
-| Fichero | Bytes | SHA-256 (primeros/últimos 8) |
+| File | Bytes | SHA-256 (first/last 8) |
 |---|---:|---|
 | `_c46_guardas.py` | 10179 | `4dd5536f…d027` |
 | `acuerdo_c46.json` | 3066 | `3e2ae8c6…4ef5` |
-| `patologico_escaneado_200ppp_spa.txt` / `_eng.txt` | 83 / 83 | `b7c05f48…6cf9` (idénticos entre sí, e idénticos byte a byte a los de `bench/salidas-acuerdo-y-cruce/` — Tesseract 5.5.0 standalone es determinista sobre el mismo ráster) |
-| `escaneado_d1_150ppp_spa.txt` / `_eng.txt` | 84 / 84 | `f5593ee4…9139` (idénticos entre sí y con la ronda 7) |
+| `patologico_escaneado_200ppp_spa.txt` / `_eng.txt` | 83 / 83 | `b7c05f48…6cf9` (identical to each other, and identical byte to byte to those of `bench/salidas-acuerdo-y-cruce/` — Tesseract 5.5.0 standalone is determinist about the same raster) |
+| `escaneado_d1_150ppp_spa.txt` / `_eng.txt` | 84 / 84 | `f5593ee4…9139` (identical with each other and with the round 7) |
 | `escaneado_d2_100ppp_spa.txt` | 90 | `515748f3…d560` |
 | `escaneado_d2_100ppp_eng.txt` | 88 | `7b042398…6a25` |
-| `escaneado_d3_100ppp_spa.txt` / `_eng.txt` | 0 / 0 | `e3b0c442…8558` (sha del vacío — silencio, guarda 1 lo atrapa ahora) |
+| `escaneado_d3_100ppp_spa.txt` / `_eng.txt` | 0 / 0 | `e3b0c442…8558` (sha of the void — silence, guard 1 he catches it now) |
 | `escaneado_d4a_200ppp_spa.txt` | 615 | `26503416…d91` |
 | `escaneado_d4a_200ppp_eng.txt` | 621 | `95f5ff17…ec6` |
 | `escaneado_d4c_200ppp_spa.txt` | 611 | `92de9e84…0a2` |
 | `escaneado_d4c_200ppp_eng.txt` | 615 | `b083d56c…91` |
 | `escaneado_d4_200ppp_spa.txt` | 358 | `605778d4…18b` |
 | `escaneado_d4_200ppp_eng.txt` | 347 | `e7fb155d…5c5` |
-| `escaneado_d4e_200ppp_spa.txt` / `_eng.txt` | 0 / 0 | `e3b0c442…8558` (vacío otra vez — guarda 1) |
+| `escaneado_d4e_200ppp_spa.txt` / `_eng.txt` | 0 / 0 | `e3b0c442…8558` (empty again — save 1) |
 
-Rásteres (borrados, se reproducen así, mismos ppp nativos que la ronda 7): `magick -density
+Rasters (bottled, reproduced like this, same native ppps as the round 7): `magick -density
 <ppp> corpus/pdf/<doc>.pdf[0] -units PixelsPerInch -flatten <doc>_<ppp>ppp.png`.
 
-**Verificación de determinismo, de propina**: los `sha256` de las cinco salidas que se solapan
-con `bench/salidas-acuerdo-y-cruce/` (ronda 7) son **idénticos byte a byte**, en una máquina
-distinta ejecución y con Docker recién arrancado — confirma que Tesseract 5.5.0 standalone
-dentro de `filex-c13` es determinista sobre el mismo ráster, tal como asumía el método original.
+**Determinism verification, propina**: the `sha256` of the five outputs that overlap with `bench/salidas-acuerdo-y-cruce/` (round 7) are **identical byte to byte**, in a different machine execution and with Docker newly booted — confirms Tesseract 5.5.0 standalone inside `filex-c13` is deterministic about the same ray, as the original method was assumed.

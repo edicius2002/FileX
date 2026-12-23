@@ -11,10 +11,7 @@ on:
     inputs:
       medir:
         description: >-
-          Medir por separado los módulos de windows-latest en lugar de
-          ejecutar el descubrimiento completo. Escribe un JSON y lo sube
-          como artefacto -- NO sobreescribe ci/windows-hosted-apto.json (eso
-          se congela a mano, tras revisar la medida real). Por defecto NO.
+          Measure modules individually on windows-latest and upload a JSON artifact. The checked-in inventory is updated manually after review. Disabled by default.
         type: boolean
         default: false
 
@@ -36,7 +33,7 @@ jobs:
           # ancho de banda AL MES (misma regla que suite.yml/integridad.yml).
           lfs: false
 
-      - name: Obtener solo las tres imágenes de integración de Git LFS
+      - name: Fetch the three integration images from Git LFS
         shell: pwsh
         run: |
           git lfs pull --include="corpus/imagen/trivial.png,corpus/imagen/tipico.png,corpus/imagen/tipico.jpg"
@@ -55,10 +52,10 @@ jobs:
           # intérprete, no sólo del código.
           python-version: '3.11'
 
-      - name: Dependencia opcional para las pruebas de sesiones MCP
+      - name: Install the optional MCP session test dependency
         run: python -m pip install "anyio>=4,<5"
 
-      - name: Declarar el intérprete y el entorno
+      - name: Record the interpreter and environment
         shell: pwsh
         run: |
           python -VV
@@ -66,7 +63,7 @@ jobs:
           Write-Host "docker:     $(if (Get-Command docker -ErrorAction SilentlyContinue) {'presente'} else {'AUSENTE'})"
           Write-Host "nvidia-smi: $(if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {'presente'} else {'AUSENTE'})"
 
-      - name: El paquete importa y la CLI arranca
+      - name: Check package imports and CLI startup
         shell: pwsh
         run: |
           python -c "import filex; print('filex', filex.__file__)"
@@ -76,8 +73,7 @@ jobs:
       # abajo dice QUÉ falla; ésta dice POR QUÉ, con control positivo y negativo
       # -- una traza es una pista, no un mecanismo (trampa 36).
       - name: >-
-          Sondear la CAUSA en ESTE windows-latest (sólo con
-          workflow_dispatch, medir=true)
+          Diagnose failures on this Windows runner when manual measurement is enabled
         if: github.event_name == 'workflow_dispatch' && inputs.medir
         shell: pwsh
         run: >-
@@ -85,8 +81,7 @@ jobs:
           --json sonda-causa-windows.json
 
       - name: >-
-          Medir módulo a módulo en ESTE windows-latest (sólo si se pide
-          explícitamente con workflow_dispatch, medir=true)
+          Measure each module on this Windows runner when requested
         if: github.event_name == 'workflow_dispatch' && inputs.medir
         shell: pwsh
         run: >-
@@ -107,10 +102,10 @@ jobs:
             ci-windows-hosted-logs/
             sonda-causa-windows.json
 
-      - name: Ejecutar todos los modulos
+      - name: Run the full test suite
         if: "!inputs.medir"
         run: python -X utf8 -m unittest discover -s pruebas -v
 
-      - name: Instalar y probar el paquete fuera del clon
+      - name: Install and test the package outside the checkout
         if: "!inputs.medir"
         run: python ci/paquete.py

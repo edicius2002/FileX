@@ -1,210 +1,141 @@
-# B23, cierre — las 4 configuraciones que faltaban (ya cerradas por otro agente) y la rejilla 2×2 de pHYs/corpus en el `k` de Tesseract
+# Four additional Tesseract configurations (B23)
 
-**worker8, carril GPU nuevo** (`edicius2002/filex-ocr-k`). Encargo: cerrar `B23`
-en sus dos pendientes declarados por `k-oem-acantilados.md` — las 4
-configuraciones que faltaban del racimo de 9, y separar el efecto del `pHYs`
-del efecto del corpus en el `k` de Tesseract con una rejilla 2×2.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/k-tesseract-y-configs-faltantes.md)
 
-## 0. Lo primero: la mitad 1 del encargo YA ESTABA CERRADA
+**worker8, new GPU lane** (`edicius2002/filex-ocr-k`). Incargo: Close `B23` on its two outstanding `k-oem-acantilados.md` — the 4 configurations missing from the cluster 9, and separate the effect from `pHYs` of the effect of the corpus on the `k` from Tesseract with a grid 2×2.
 
-Antes de tocar nada se comprobó `git log` sobre `bench/salidas-k-oem-acantilados/`:
-**las 4 configuraciones que faltaban (Docling defecto, Docling+R6, RapidOCR v6
-small defecto, RapidOCR v5 mobile defecto) ya están medidas**, por worker1, en
-`bench/vivo-y-residuos.md` (commit `58eeca4`, 02/09), **ya integrado en esta
-rama** — `git merge-base --is-ancestor 58eeca4 HEAD` confirma que es ancestro
-del `HEAD` de este *worktree*. Los cuatro `k` publicados allí:
+## 0. First, half 1 I was on the job
 
-| Configuración | `k` por mínimo arrepentimiento | Arrepentimiento máx. |
+Before you touch anything, it was checked `git log` on `bench/salidas-k-oem-acantilados/`:
+**the 4 configurations missing (Docling defect, Docling+R6, RapidOCR v6 small defect, RapidOCR v5 mobile defect) are already measures**, per worker1, en
+`bench/vivo-y-residuos.md` (commit `58eeca4`, 02/09), **already integrated into this branch** — `git merge-base --is-ancestor 58eeca4 HEAD` confirms that it is ancestor of `HEAD` of this *worktree*. The four `k` published there:
+
+| Configuration | `k` for minimum repentance | Repentance of the Max. |
 |---|---:|---:|
-| Docling defecto | 1,125¹ | 8,4 pt |
+| Docling defect | 1,125¹ | 8,4 pt |
 | Docling + R6 | 1,60 | 8,8 pt |
-| RapidOCR v6 small defecto | 1,25 | 1,2 pt |
-| RapidOCR v5 mobile defecto | 1,00 | 4,0 pt |
+| RapidOCR v6 small defect | 1,25 | 1,2 pt |
+| RapidOCR v5 mobile defect | 1,00 | 4,0 pt |
 
-¹ curva plana en ese tramo, no un único mínimo.
+1 flat curve in that section, not a single minimum.
 
-Los cuatro caen **dentro** del rango ×0,875–×1,60 que `ENCARGO.md` cita como ya
-publicado — no hay hallazgo de rango que reportar ahí. **No se repite esta
-medición**: repetirla habría sido la trampa 69 al revés (medir de nuevo lo que
-ya está medido no añade nada; lo que sí se hace es la mitad 2, que es la que de
-verdad faltaba). Esta sección existe solo para que quien lea `ENCARGO.md`
-entienda por qué este informe no trae una rejilla nueva para esas 4
-configuraciones.
+The four fall **inside** range ×0,875–×1,60 that `ENCARGO.md` quote as already published — there is no rank finding to report there. **This measurement is not repeated**: repeating it would have been the pitfall 69 back up (measure again what is already measured adds nothing; what is done is half 2, this section exists only for those who read `ENCARGO.md`
+understand why this report does not bring a new grid for those 4 settings.
 
-Lo único que este informe **añade** sobre la mitad 1: el resto del documento se
-dedica entero a la mitad 2, que es la que seguía `PENDIENTE` de verdad tras
+The only thing this report has to do **add** over half 1: the rest of the document is devoted whole to half 2, that's the one that followed `PENDIENTE` I really do after
 `bench/vivo-y-residuos.md`.
 
 ---
 
-## 1. La rejilla 2×2 de pHYs y corpus en el `k` de Tesseract
+## 1. The grid 2×2 pHYS and corpus in the `k` of Tesseract
 
-### 1.1 El problema, tal como estaba declarado
+### 1.1 The problem, as it was declared
 
-`k-oem-acantilados.md` §B23 midió el `k` de Tesseract sobre la familia `d5` **con
-pHYs declarado** (×1,40 `psm 3` / ×1,60 `psm 11`) y lo declaró **no comparable**
-con el `k` publicado en `CLAUDE.md` (×0,875 / ×0,75, medido **sin** declarar pHYs
-sobre el corpus viejo — `escaneado_d3`, `escaneado_d4`, `escaneado_d4c`,
-`patologico_escaneado`), porque mezclaba dos variables a la vez: **corpus** y
-**pHYs**. Faltaban las dos celdas cruzadas para separarlas.
+`k-oem-acantilados.md` §B23 measured the `k` of Tesseract on the family `d5` **with pHYs declared** (×1,40 `psm 3` / ×1,60 `psm 11`) and declared it **non-expecting** with the `k` published in `CLAUDE.md` (×0,875 / ×0,75, measured **without** pHYs declares about the old corpus — `escaneado_d3`, `escaneado_d4`, `escaneado_d4c`,
+`patologico_escaneado`), because I mixed two variables at once: **corpus** and
+**pHYs**. The two cells were missing to separate them.
 
-### 1.2 Método: el mismo ya usado, sin inventar uno nuevo
+### 1.2 Method: the same one already used, without inventing a new one
 
-- **`k` por mínimo arrepentimiento**, la misma fórmula de `tablas_km.py` y
-  `CLAUDE.md` trampa 8: `regret(k) = media_documentos[CER(doc,k) − min_f
-  CER(doc,f)]`, nunca el óptimo de un solo documento.
-- **Rejilla de 7 factores**, la de `k-oem-acantilados.md`/B23
-  (×0,75/×0,875/×1,00/×1,125/×1,25/×1,40/×1,60) — **no** los 11 factores del
-  `k-por-motor.md` original. Se eligió ésta, y no la más ancha, para que **las
-  cuatro celdas del 2×2 compartan exactamente la misma rejilla**: comparar un
-  óptimo hallado en 11 puntos con uno hallado en 7 mezclaría rejilla con pHYs y
-  corpus, una tercera variable no controlada que el propio encargo advierte
-  evitar (ahí lo advierte para el `--psm`; aplica igual de bien aquí).
-- **`--psm` fijado por celda** (3 y 11 por separado, nunca mezclados), como pide
-  el encargo citando `CLAUDE.md` trampa 8 (el `--psm` no es separable del `k`).
-- **Documentos**: los mismos cuatro de cada corpus que ya usaban las celdas
-  publicadas — `escaneado_d3`/`escaneado_d4c`/`patologico_escaneado`/`escaneado_d4`
-  (corpus viejo) y `escaneado_d5a`/`escaneado_d5c`/`escaneado_d5`/`escaneado_d5b`
-  (familia `d5`).
-- **Evaluador**: `ocr_eval_d4.py` (copia byte a byte de
-  `bench/salidas-k-motor/`, `sha256` verificado antes de usarla) para el corpus
-  viejo — el mismo que produjo las cifras ya publicadas de `d3`/`d4`/`d4c`/`patológico` —
-  y `bench/scripts/ocr_eval.py` con `REF = d4_texto.BLOQUES` aplanado para la
-  familia `d5` — el mismo que usó `b23_k_d5.py`. Verificado que las dos vías dan
-  el **mismo cálculo** (Levenshtein global sobre la referencia aplanada,
-  normalización `norm_acentos` idéntica) antes de mezclarlas en una tabla.
+- **`k` for minimum repentance**, the same formula `tablas_km.py` and
+  `CLAUDE.md` pitfall 8: `regret(k) = media_documentos[CER(doc,k) − min_f CER(doc,f)]`, never the optimal one document.
+- **Grid 7 factors**, of the `k-oem-acantilados.md`/B23 (×0,75/×0,875/×1,00/×1,125/×1,25/×1,40/×1,60) — **no** the 11 factors
+  `k-por-motor.md` this was chosen, and not the broadest, so that **the four cells of the 2×2 share exactly the same grid**: compare an optimal found in 11 points with one found in 7 mixing grid with pHYs and corpus, a third uncontrolled variable that the commission itself warns to avoid (he warns it for the `--psm`; applies equally well here).
+- **`--psm` fixed by cell** (3 and 11 separately, never mixed), as requested by the order `CLAUDE.md` pitfall 8 (the `--psm` it's not separable from the `k`).
+- **Documents**: the same four of each corpus that already used the published cells — `escaneado_d3`/`escaneado_d4c`/`patologico_escaneado`/`escaneado_d4` (and old corpus) and `escaneado_d5a`/`escaneado_d5c`/`escaneado_d5`/`escaneado_d5b` (family `d5`).
+- **Assessor**: `ocr_eval_d4.py` (copy byte a byte
+  `bench/salidas-k-motor/`, `sha256` verified before using it) for the old corpus — the same one that produced the already published figures of `d3`/`d4`/`d4c`/`patológico` — and `bench/scripts/ocr_eval.py` with `REF = d4_texto.BLOQUES` flat for the family `d5` — the same one he used `b23_k_d5.py`. Verified that the two tracks give the **same calculation** (Global Levenshtein on Plant Reference,
+  normalization `norm_acentos` before mixing them in a table.
 
-### 1.3 Las CUATRO celdas: dos ya medidas (no se repiten), dos nuevas
+### 1.3 The FOUR cells: two already measures (not repeated), two new ones
 
-| | **sin pHYs** | **con pHYs** |
+| | **without pHYs** | **with pHYs** |
 |---|---|---|
-| **corpus viejo** | ya medida — `bench/salidas-k-motor/json/tesseract_cpu_*` | **NUEVA** — `b25_phys_corpus.py viejo-phys` |
-| **corpus `d5`** | **NUEVA** — `b25_phys_corpus.py d5-nophys` | ya medida — `bench/salidas-k-oem-acantilados/json/b23_tess{3,11}.json` |
+| **old Corpus** | already — `bench/salidas-k-motor/json/tesseract_cpu_*` | **NUEVA** — `b25_phys_corpus.py viejo-phys` |
+| **corpus `d5`** | **NUEVA** — `b25_phys_corpus.py d5-nophys` | already — `bench/salidas-k-oem-acantilados/json/b23_tess{3,11}.json` |
 
-**Receta de ráster, declarada para que cada comparación diga qué aísla:**
+**Raster recipe, declared for each comparison to say what isolates:**
 
-- Fila **corpus viejo**: las dos celdas usan `-colorspace Gray` (la que ya
-  usaba `preparar_km.py`); la nueva celda (con pHYs) le añade **solo**
-  `-units PixelsPerInch -density N`. La comparación sin-pHYs↔con-pHYs de esta
-  fila aísla el pHYs solo.
-- Fila **`d5`**: las dos celdas usan `-colorspace sRGB` (la que ya usaba
-  `b23_k_d5.py:raster_declarado` para Tesseract); la nueva celda (sin pHYs) le
-  **quita solo** `-units PixelsPerInch`. Misma propiedad: aísla el pHYs solo.
-- Las dos filas no comparten colorspace entre sí (Gray el corpus viejo, sRGB
-  la familia `d5`) porque cada una hereda la receta que su celda ya publicada
-  tenía — no se cambia una convención ya usada solo para este informe.
+- Row **old Corpus**: the two cells use `-colorspace Gray` (the one that used `preparar_km.py`); the new cell (with pHYs) adds **only**
+  `-units PixelsPerInch -density N`. The comparison without-pHYs↔with-pHYs of this row isolates the pHYs only.
+- Row **`d5`**: the two cells use `-colorspace sRGB` (the one that used
+  `b23_k_d5.py:raster_declarado` for Tesseract; the new cell (without pHYs)
+  **take it off** `-units PixelsPerInch`. Same property: isolates pHYs only.
+- The two rows do not share colorspace with each other (Gray the old corpus, sRGB the family `d5`) because each one inherits the recipe that his cell already published had — no change is made a convention already used only for this report.
 
-**Control, porque ese colorspace distinto entre filas podría ser una cuarta
-variable sin comprobar — MEDIDO, 4 de 4 celdas idénticas.** Se rasterizó
-`escaneado_d5a`×1,00 en Gray+pHYs-declarado y `escaneado_d4c`×1,00 en
-sRGB+sin-declarar, y se comparó contra la celda ya existente con el colorspace
-contrario y el mismo tratamiento de pHYs:
+**Control, because that colorspace different between rows could be a fourth variable without checking — MEASURED, 4 of 4 identical cells.** It rastered
+`escaneado_d5a`×1,00 in Gray+pHYs-declared and `escaneado_d4c`×1,00 in sRGB+un-declaring, and was compared against the existing cell with the opposite colorspace and the same treatment of pHYs:
 
-| documento | pHYs | Gray | sRGB | ¿coincide? |
+| document | pHYs | Gray | sRGB | match? |
 |---|---|---:|---:|---|
-| `escaneado_d5a` ×1,00, `psm 3` | declarado | 1,2 % | 1,2 %publicado | **sí** |
-| `escaneado_d5a` ×1,00, `psm 11` | declarado | 1,2 % | 1,2 % publicado | **sí** |
-| `escaneado_d4c` ×1,00, `psm 3` | sin declarar | 1,85 % publicado | 1,85 % | **sí** |
-| `escaneado_d4c` ×1,00, `psm 11` | sin declarar | 2,68 % publicado | 2,68 % | **sí** |
+| `escaneado_d5a` ×1,00, `psm 3` | declared | 1,2 % | 1,2 %published | **yes** |
+| `escaneado_d5a` ×1,00, `psm 11` | declared | 1,2 % | 1,2 % published | **yes** |
+| `escaneado_d4c` ×1,00, `psm 3` | without declaring | 1,85 % published | 1,85 % | **yes** |
+| `escaneado_d4c` ×1,00, `psm 11` | without declaring | 2,68 % published | 2,68 % | **yes** |
 
-**El colorspace no mueve el CER de Tesseract en ninguna de las 4 celdas
-comprobadas**: el 2×2 aísla el pHYs, no un pHYs+colorspace confundidos.
+**Colorspace doesn't move Tesseract CER in any of the 4 cells checked**: the 2×2 isolates pHYs, not a confused pHYs+colorspace.
 
-### 1.4 Medición: 112 celdas nuevas, deterministas salvo una, `rc=0` en todas
+### 1.4 Measurement: 112 new cells, determinists except one, `rc=0` in all
 
-`b25_phys_corpus.py viejo-phys --reps 3` (56 celdas: 4 docs × 7 factores × 2
-`psm`) y `b25_phys_corpus.py d5-nophys --reps 3` (56 celdas) — CPU pura
-(Tesseract nativo, no toca la GPU; **no se tomó el lock**, no hace falta
-declarar VRAM para esto). Las dos tandas salieron `limpia` por los dos testigos
-de ruido (deriva 0,97/0,66, nivel 1,29×/1,69× sobre el reposo, ningún testigo
-topado). **56/56 y 55/56 deterministas** (3 repeticiones idénticas), **112/112
-con `rc=0`** en el proceso de Tesseract.
+`b25_phys_corpus.py viejo-phys --reps 3` (56 cells: 4 docs × 7 factors × 2
+`psm`) and `b25_phys_corpus.py d5-nophys --reps 3` (56 cells) — Pure CPU (Native Tesseract, does not touch the GPU; **he didn't take the lock**, there is no need to declare VRAM for this. The two rounds came out `limpia` by the two witnesses of noise (defeat 0,97/0,66, level 1,29×/1,69× on the rest, no top witness). **56/56 and 55/56 determinists** (3 identical repetitions), **112/112
+with `rc=0`** in the Tesseract process.
 
-**La única celda no determinista, investigada, no reproducida (ronda de 9
-repeticiones): `escaneado_d5a` ×1,60 `psm 3`, sin pHYs — `[0,5, 0,5, 2,0]` en
-las 3 repeticiones originales.** Repetida con 9 repeticiones más: **9 de 9 dan
-0,5 %**. El 2,0 % de la primera tanda fue un evento raro y no reproducido de
-Tesseract (posible condición de carrera interna del motor LSTM, no
-investigada más allá — dos intentos, y el segundo la resuelve). El valor que
-se usa en el análisis de abajo es **0,5 %**, que además coincide exacto con la
-celda con-pHYs de ese mismo punto — **de haber quedado el 2,0 % sin repetir, se
-habría contado como un efecto de pHYs de 1,5 puntos que en realidad era ruido
-de medición del motor**, no de la variable que se está midiendo.
+**The only non-determinist cell, investigated, not reproduced (sand of 9 repetitions): `escaneado_d5a` ×1,60 `psm 3`, without pHYs — `[0,5, 0,5, 2,0]` in the 3 original repetitions.** Repeated with 9 repetitions more: **9 of 9 give 0,5 %**. The 2,0 % of the first batch was a rare and unreproduced event of Tesseract (possible internal race condition of the LSTM engine, not investigated beyond — two attempts, and the second solves it)
+used in the analysis below is **0,5 %**, which also matches the exact cell with-pHYs of that same point — **if the 2,0 % without repeating, it would have been counted as a pHYs effect 1,5 points that was actually motor measurement noise**, not the variable that is being measured.
 
-### 1.5 El 2×2, con el `k` por mínimo arrepentimiento y su arrepentimiento
+### 1.5 The 2×2, with the `k` for minimum repentance and repentance
 
-**MEDIDO.**
+**MEASURED.**
 
 **`--psm 3`**
 
-| | sin pHYs | con pHYs |
+| | without pHYs | with pHYs |
 |---|---|---|
-| **corpus viejo** | **×0,875** (regret 0,34/1,34) — ya publicado | **×1,00** (regret 0,25/0,84) — nueva |
-| **corpus `d5`** | **×1,40** (regret 0,30/0,70) — nueva | **×1,40** (regret 0,30/0,70) — ya publicado |
+| **old Corpus** | **×0,875** (regret 0,34/1,34) — already published | **×1,00** (regret 0,25/0,84) — new |
+| **corpus `d5`** | **×1,40** (regret 0,30/0,70) — new | **×1,40** (regret 0,30/0,70) — already published |
 
 **`--psm 11`**
 
-| | sin pHYs | con pHYs |
+| | without pHYs | with pHYs |
 |---|---|---|
-| **corpus viejo** | **×0,75** (regret 2,51/7,88) — ya publicado | **×0,75** (regret 3,65/12,41) — nueva |
-| **corpus `d5`** | **×1,60** (regret 0,08/0,20) — nueva | **×1,60** (regret 0,08/0,20) — ya publicado |
+| **old Corpus** | **×0,75** (regret 2,51/7,88) — already published | **×0,75** (regret 3,65/12,41) — new |
+| **corpus `d5`** | **×1,60** (regret 0,08/0,20) — new | **×1,60** (regret 0,08/0,20) — already published |
 
-(`regret medio/regret máx.`, en puntos de CER, sobre los 7 factores comunes.)
+(`regret medio/regret máx.`, in CER points, on 7 common factors.)
 
-**El resultado central: en la familia `d5`, con pHYs y sin pHYs dan EL MISMO
-`k` óptimo y EL MISMO arrepentimiento, en los dos `--psm`.** Con `psm 11` el
-arrepentimiento coincide a la centésima (0,08/0,20 en las dos celdas) porque
-**las 28 celdas son idénticas byte a byte** entre con-pHYs y sin-pHYs — 0,00
-puntos de diferencia media, 0,00 de diferencia máxima. Con `psm 3` casi
-idénticas: 25 de 28 celdas exactas, y las 3 que difieren mueven como mucho 8,2
-puntos en una sola celda (ver §1.7).
+**The central result: in the family `d5`, with pHYs and without pHYs give
+`k` optimal and Same repentance, both `--psm`.** With `psm 11` repentance coincides with the hundredth (0,08/0,20 in the two cells) because
+**the 28 cells are identical byte to byte** between with-pHYs and without-pHYS — 0,00 average difference points, 0,00 with maximum difference `psm 3` almost identical: 25 of 28 exact cells, and 3 that differ they move as much 8,2 points in one cell (see §1.7).
 
-**En el corpus viejo, pHYs sí mueve el óptimo — pero solo en `psm 3`, y
-poco: de ×0,875 a ×1,00 (un paso de rejilla), con el arrepentimiento BAJANDO de
-0,34 a 0,25.** En `psm 11` el óptimo no se mueve (×0,75 en las dos), aunque el
-arrepentimiento sí sube (2,51 → 3,65), por un mecanismo que §1.7 aísla: no es
-degradación real del documento informativo, es una zona de alucinación de
-`escaneado_d3` que ya estaba documentada.
+**In the old corpus, pHYs does move the optimal — but only in `psm 3`, and little: ×0,875 to ×1,00 (a step of grid), with the BJANDO repentance of 0,34 to 0,25.** In `psm 11` the optimal does not move (×0,75 in the two), although repentance does rise (2,51 → 3,65), for a mechanism §1.7 isola: it is not real degradation of the information document, it is an area of hallucination
+`escaneado_d3` that was already documented.
 
-### 1.6 Refutación parcial del enunciado de `B23`
+### 1.6 Partial rebuttal of the statement `B23`
 
-El enunciado decía que el `k` con pHYs y el `k` sin pHYs **no eran
-comparables** porque mezclaban corpus y pHYs sin una celda que los separara.
-Con las celdas que faltaban medidas: **la parte de "mezclan dos variables" era
-cierta, pero el peso de las dos NO es simétrico.** El corpus explica casi toda
-la diferencia entre ×0,875/×0,75 y ×1,40/×1,60; el pHYs, aislado, mueve el
-óptimo **como mucho un paso de rejilla (×0,875→×1,00) y en una sola de las
-cuatro combinaciones (corpus viejo, `psm 3`)** — en las otras tres el óptimo no
-se mueve un solo factor.
+The statement said that the `k` with pHYs and the `k` without pHYs **they were not comparable** because they mixed corpus and pHYs without a cell that separated them.
+With cells missing: **the "mix variables mix" part was true, but the weight of the two is NOT symmetrical.** The corpus explains almost the difference between ×0,875/×0,75 and ×1,40/×1,60; pHYs, isolated, moves the optimal **like a lot of a strawberry step (×0,875→×1,00) and in one of the four combinations (old bouus), `psm 3`)** — in the other three the optimal not
+moves a single factor.
 
-**Descomposición del salto ×0,875→×1,40 (`psm 3`):**
+**Breakdown of the leap ×0,875→×1,40 (`psm 3`):**
 
-| paso | de | a | tamaño |
+| step | of | to | size |
 |---|---:|---:|---:|
-| corpus, sin pHYs (C→B) | ×0,875 | ×1,40 | ×1,60 |
-| corpus, con pHYs (A→D) | ×1,00 | ×1,40 | ×1,40 |
-| pHYs, corpus viejo (C→A) | ×0,875 | ×1,00 | ×1,14 |
-| pHYs, corpus `d5` (B→D) | ×1,40 | ×1,40 | ×1,00 (sin cambio) |
+| corpus, without pHYs (C→B) | ×0,875 | ×1,40 | ×1,60 |
+| pHYS (A corpus)→D) | ×1,00 | ×1,40 | ×1,40 |
+| pHYs, old corpus (C→A) | ×0,875 | ×1,00 | ×1,14 |
+| pHYs, corpus `d5` (B→D) | ×1,40 | ×1,40 | ×1,00 (unchanged) |
 
-El corpus mueve el óptimo ×1,40–1,60; el pHYs, aislado, ×1,00–1,14. **No es un
-reparto a medias: es abrumadoramente el corpus.**
+The corpus moves the optimal ×1,40–1,60; pHYs, isolated, ×1,00–1,14. **It is not a half-share: it is overwhelmingly the corpus.**
 
-Y para `psm 11` el reparto es aún más desequilibrado: el corpus mueve el
-óptimo ×2,13 (×0,75→×1,60) en las dos filas por igual, y el pHYs no lo mueve
-en absoluto en ninguna de las dos (×0,75→×0,75 en el corpus viejo, ×1,60→×1,60
-en `d5`).
+And stop `psm 11` the cast is even more unbalanced: the corpus moves the optimal ×2,13 (×0,75→×1,60) in both rows alike, and pHYs does not move at all in either of the two rows (×0,75→×0,75 in the old corpus, ×1,60→×1,60 in `d5`).
 
-### 1.7 Por qué el pHYs parecía valer «hasta 47 puntos», y sigue siendo cierto — el mecanismo es DE UN DOCUMENTO, no del corpus
+### 1.7 Why the pHYs seemed to be worth «until 47 points”, and remains true — the mechanism is from a DOCUMENT, not from the corpus
 
-Esto no contradice `CLAUDE.md` trampa 8/29 (el pHYs mueve Tesseract hasta 33-47
-puntos): **ese efecto es real, sigue siendo real, y este informe lo reproduce
-exacto** (`escaneado_d4` ×1,00 `psm 3`: 84,56 % sin pHYs, 51,34 % con pHYs —
-33,22 puntos, el mismo número publicado). Lo que cambia es la **atribución**:
-ese efecto grande **no es del corpus viejo en general — es de UN documento
-dentro de él, `escaneado_d4`**, con un patrón caótico y no monótono a lo largo
-de la rejilla:
+This doesn't contradict `CLAUDE.md` pitfall 8/29 (the pHYs moves Tesseract to 33-47 points): **that effect is real, it remains real, and this report reproduces it accurately** (`escaneado_d4` ×1,00 `psm 3`: 84,56 % without pHYs, 51,34 % with pHYs — 33,22 points, the same published number). What changes is the **attribution**:
+that big effect **is not of the old corpus in general — it is of A document within it, `escaneado_d4`**, with a chaotic pattern and not monotonous along the grid:
 
-| factor | sin pHYs | con pHYs | diferencia |
+| factor | without pHYs | with pHYs | difference |
 |---:|---:|---:|---:|
 | ×0,75 | 87,25 % | 81,88 % | −5,37 |
 | ×0,875 | 72,48 % | 50,50 % | **−21,98** |
@@ -214,111 +145,57 @@ de la rejilla:
 | ×1,40 | 89,26 % | 91,61 % | +2,35 |
 | ×1,60 | 86,58 % | 71,14 % | −15,44 |
 
-Los otros tres documentos del corpus viejo **casi no se mueven**:
-`escaneado_d4c` (misma familia de generador que `d4`, geometría distinta) se
-mueve como mucho 0,17 puntos en las 7 celdas; `escaneado_d3` y
-`patologico_escaneado` no discriminan en absoluto en `psm 3` (siempre 100,00 %
-y 0,00 % respectivamente, ya lo decía `k-por-motor.md` §2.1). **El «hasta 33-47
-puntos» del pHYs es la huella de un documento (`escaneado_d4`), no la huella
-del corpus** — y ese documento pertenece solo al corpus viejo: en la familia
-`d5` no hay ningún documento con este comportamiento, y por eso el efecto
-desaparece casi entero al cambiar de corpus.
+The other three documents of the old corpus **they're almost not moving**:
+`escaneado_d4c` (same family of generators `d4`, different geometry) moves as much 0,17 points on 7 cells; `escaneado_d3` and
+`patologico_escaneado` do not discriminate at all `psm 3` (always 100,00 % and 0,00 % I'm telling you, respectively `k-por-motor.md` §2.1). **The "up to 33-47 points» of pHYs is the mark of a document (`escaneado_d4`), not the imprint of the corpus** — and that document belongs only to the old corpus: in the family
+`d5` there is no document with this behavior, and therefore the effect disappears almost entirely when changing the corpus.
 
-Para `psm 11`, la celda que más se mueve con pHYs no es `d4` (que se mueve
-como mucho 8,4 puntos) sino `escaneado_d3`, y ahí el mecanismo es otro ya
-documentado: la zona es de **alucinación** (CER de 68 % a 887 %, `CLAUDE.md`
-"la curva de Tesseract en `d3` no tiene un óptimo: tiene una pendiente"), así
-que una diferencia de 32,91 puntos entre dos números ya sin sentido (541,77 %
-frente a 574,68 %) no es una señal real de degradación — es ruido dentro de
-una zona ya marcada como no informativa (‡ en `k-por-motor.md` §2.1).
+For `psm 11`, the cell that moves most with pHYs is not `d4` (that moves like a lot 8,4 points) but `escaneado_d3`, and there the mechanism is another already documented: the area is of **hallucination** (CER 68 % to 887 %, `CLAUDE.md` "the curve of Tesseract in `d3` does not have an optimal: it has a slope"), so a difference 32,91 points between two numbers already meaningless (541,77 %
+compared with 574,68 %) is not a real sign of degradation — it is noise within an area already marked as non-information (after in `k-por-motor.md` §2.1).
 
-**En la familia `d5`, las 3 celdas de 28 que sí difieren con `psm 3` (excluida
-la no determinista de §1.4, que resultó ser ruido)** están en `escaneado_d5`
-×1,25 (2,30 %→2,20 %, 0,10 pt) y `escaneado_d5b` ×1,25 (25,50 %→17,30 %, **8,20
-pt, la mayor diferencia real medida en toda la familia `d5`**). Ninguna se
-acerca a la magnitud de `escaneado_d4`.
+**In the family `d5`, the 3 cells of 28 they differ with `psm 3` (excluded the non-determinist §1.4, it turned out to be noise)** they're in `escaneado_d5` ×1,25 (2,30 %→2,20 %, 0,10 (pt) and `escaneado_d5b` ×1,25 (25,50 %→17,30 %, **8,20 pt, the greatest real difference measured in the whole family `d5`**). None approach the magnitude of `escaneado_d4`.
 
-### 1.8 Respuesta a la pregunta del encargo
+### 1.8 Answer to the question of the order
 
-**«Cuánto de la diferencia ×1,40/×1,60 → ×0,875/×0,75 es pHYs y cuánto es
-corpus»: con la rejilla de 7 factores compartida y las cuatro celdas medidas,
-el reparto es abrumadoramente de CORPUS.** El pHYs, aislado del corpus, mueve
-el óptimo como mucho un paso de rejilla en una sola de las cuatro
-combinaciones (corpus viejo × `psm 3`: ×0,875→×1,00) y no lo mueve en absoluto
-en las otras tres. **No se puede separar del todo con un solo número porque el
-efecto de pHYs no es aditivo ni uniforme — es la huella de UN documento
-(`escaneado_d4`) que solo existe en el corpus viejo**, así que la pregunta
-"cuánto pesa el pHYs" tiene una respuesta distinta según si `escaneado_d4`
-está en la muestra o no. Con él dentro (que es como se midió el `k` publicado
-en `CLAUDE.md`), el pHYs sube el arrepentimiento del `psm 11` un 45 % (2,51→3,65)
-y baja el del `psm 3` un 26 % (0,34→0,25); sin él —la familia `d5` entera— el
-pHYs no mueve el arrepentimiento ni un centésimo en ninguno de los dos `--psm`.
+**«How much of the difference ×1,40/×1,60 → ×0,875/×0,75 is pHYs and how much is corpus": with the grid 7 shared factors and the four cells measurements, the distribution is overwhelmingly CORPUS.** The pHYs, isolated from the corpus, moves the optimal as much a step of the grid in one of the four combinations (old corus) × `psm 3`: ×0,875→×1,00) and doesn't move it at all on the other three. **You can't completely separate with a single number because
+pHYs effect is not additive or even — it is the footprint of UN document (`escaneado_d4`) that exists only in the old corpus**, so the question "How much pHYs weighs" has a different answer to whether `escaneado_d4` it's in the sample or not. With it inside (which is how the `k` published in `CLAUDE.md`), pHYs raises the repentance of `psm 11` a 45 % (2,51→3,65)
+and lower the `psm 3` a 26 % (0,34→0,25); without him — the family `d5` the pHYs does not move repentance or a hundredth in either of the two `--psm`.
 
-**El `k` con pHYs declarado y el `k` sin declarar SÍ son comparables** —el
-enunciado original de `B23` queda refutado en la parte que importa para el
-adaptador: fijar `--psm` y usar mínimo arrepentimiento sobre ≥4 documentos
-(la disciplina que ya exige `CLAUDE.md` trampa 8) absorbe casi toda la
-diferencia. Lo que NO es comparable, y sigue sin serlo, es el **CER de un
-documento suelto** (`escaneado_d4`) medido con y sin declarar: eso sigue
-moviendo hasta 33 puntos, y **esa cifra —no el `k` fijo— es la que exige
-declarar el pHYs con el que se midió**, como ya decía la trampa 29.
+**The `k` with declared pHYs and `k` without declaration YES are comparable** —the original statement `B23` is refuted in the part that matters for the adapter: fix `--psm` and use minimal repentance on ≥4 documents (the discipline that already requires `CLAUDE.md` pitfall 8) it absorbs almost the whole difference. What is NOT comparable, and still is not, is the **CER of a loose document** (`escaneado_d4`) measured with and without declaring: that continues
+moving up 33 points, and **that figure—not the `k` fixed—it is the one that demands to declare the pHYs with which he was measured**, as the pitfall already said 29.
 
 ---
 
-## 2. Declaraciones
+## 2. Statements
 
-- **Intérprete**: `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`
-  (Windows, no WSL) para todo lo de este informe — mediciones nuevas y
-  `pytest`/`ci/integridad.py`. No hace falta `.venv-ai` ni `.venv-paddle`:
-  Tesseract se invoca como proceso externo, sin dependencias de GPU/torch.
-- **Entorno**: sin Docker levantado (no hace falta para Tesseract nativo ni
-  para la suite de este *worktree*); ImageMagick 7.1.2-21 nativo; Tesseract
-  5.5.0.20241111 nativo con `TESSDATA_PREFIX` apuntando a
+- **Interpreter**: `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe` (Windows, not WSL) for all of this report — new measurements and
+  `pytest`/`ci/integridad.py`. No need `.venv-ai` nor `.venv-paddle`:
+  Tesseract is invoked as an external process, without GPU/torch dependencies.
+- **Environment**: without Docker raised (it is not necessary for Tesseract native or for the suite of this *worktree*); ImageMagick 7.1.2-21 native; Tesseract 5.5.0.20241111 native with `TESSDATA_PREFIX` pointing to
   `C:\Program Files\PDFgear\tessdata`.
-- **Qué quedó fuera y por qué**: la rejilla de factores por encima de ×1,60
-  para EasyOCR y `psm 11` (pendiente ya declarado en `k-oem-acantilados.md`,
-  no forma parte de este encargo). `ci/integridad.py` corre `2 skipped` en la
-  suite general por motivos ya conocidos y no relacionados con este trabajo
-  (falta el ráster de `preparar_h6.py` y `FILEX_PRUEBAS_SIDECAR=1`).
-- **Estado de la máquina**: VRAM libre 10 907 de 12 288 MiB al momento de
-  escribir esto (`nvidia-smi`), muy por encima del guardián de 6 000 — **no se
-  usó ni se tomó el lock de GPU**, porque las cuatro celdas de este informe son
-  Tesseract puro (CPU); tomarlo habría sido ceremonia sin función. Sesión
-  remota activa (no verificado si lo estaba durante esta sesión concreta, y es
-  irrelevante: sin GPU, sin contención de VRAM que declarar).
+- **What was left out and why**: the grid of factors above ×1,60 for EasyOCR and `psm 11` (already declared in `k-oem-acantilados.md`, is not part of this commission). `ci/integridad.py` run `2 skipped` in the general suite for reasons already known and not related to this work (lack the raster of `preparar_h6.py` and `FILEX_PRUEBAS_SIDECAR=1`).
+- **Machine state**: Free VRAM 10 907 of 12 288 MiB at the time of writing this (`nvidia-smi`), far above the guardian of 6 000 — **was not used or taken the GPU lock**, because the four cells of this report are pure Tesseract (CPU); taking it would have been a functionless ceremony. Active remote session (not verified if it was during this specific session, and it is irrelevant: without GPU, without VRAM containment to declare).
 
-**Suite de pruebas** (`.venv-mcp-filex`, Windows, con Docker no levantado):
+**Test suite** (`.venv-mcp-filex`, Windows, with Docker not lifted):
 
 ```
 pytest pruebas/ -q
 ```
 
-**460 passed · 3 skipped · 130 subtests passed** (`207,09 s`), con **1 fallo
-transitorio** en la primera pasada:
-`DuenoMuerto::test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra` —
-exactamente el que `ENCARGO.md` anticipa como el residuo conocido de `N30`
-bajo carga (worker2 ya lo documentó como falso positivo intermitente,
-`bench/pruebas-de-carrera-y-acciones.md`). **Repetido aislado: pasa** (`1
-passed in 3,18s`). No se investigó más porque ya está diagnosticado y no toca
-ningún fichero de este informe.
+**460 passed · 3 skipped · 130 subtests passed** (`207,09 s`), with **1 transitional failure** in the first past:
+`DuenoMuerto::test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra` — exactly what `ENCARGO.md` anticipates as the known residue of `N30` under load (worker2 already documented it as false positive intermittent,
+`bench/pruebas-de-carrera-y-acciones.md`). **Insulated repeat: it passes** (`1 passed in 3,18s`). No further research was done because it is already diagnosed and does not touch any files in this report.
 
 ```
 python ci/integridad.py
 ```
 
-Las 9 comprobaciones en **OK** tras registrar este informe y sus dos ficheros
-nuevos en `ESTADO-Y-REPARTO.md` (`informes-registrados`, `manifiestos`).
+The 9 checks **OK** after registering this report and its two new files in `ESTADO-Y-REPARTO.md` (`informes-registrados`, `manifiestos`).
 
-## 3. Ficheros de este informe
+## 3. Files from this report
 
-- `bench/salidas-k-tesseract-configs/b25_phys_corpus.py` — mide las dos celdas
-  nuevas del 2×2.
-- `bench/salidas-k-tesseract-configs/analisis_2x2.py` — carga las cuatro
-  celdas (dos ya medidas, dos nuevas) y calcula el `k` por mínimo
-  arrepentimiento sobre la rejilla común de 7 factores.
-- `bench/salidas-k-tesseract-configs/ocr_eval_d4.py`, `d4_texto.py` — copias
-  byte a byte, `sha256` verificado.
-- `bench/salidas-k-tesseract-configs/{json,texto,logs}/` — celdas crudas,
-  texto de cada lectura de Tesseract y logs de las dos tandas.
-- `bench/salidas-k-tesseract-configs/MANIFIESTO.md` — los 58 rásteres PNG
-  (no versionados), con `sha256` y la orden exacta que los reproduce.
+- `bench/salidas-k-tesseract-configs/b25_phys_corpus.py` — measures the two new cells of the 2×2.
+- `bench/salidas-k-tesseract-configs/analisis_2x2.py` — load the four cells (two already measures, two new ones) and calculate the `k` for minimum repentance on the common grid 7 factors.
+- `bench/salidas-k-tesseract-configs/ocr_eval_d4.py`, `d4_texto.py` — copies byte a byte, `sha256` verified.
+- `bench/salidas-k-tesseract-configs/{json,texto,logs}/` — raw cells, text of each reading of Tesseract and logs of the two tandas.
+- `bench/salidas-k-tesseract-configs/MANIFIESTO.md` — the 58 PNG (not versioned) sterling `sha256` and the exact order that reproduces them.

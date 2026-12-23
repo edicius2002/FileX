@@ -1,92 +1,90 @@
-# FileX · Ronda 11
+# Round 11 · Conversion coverage and OCR verification
 
-**MEDIDO · 23/12/2026 · Windows x64 y Python 3.11.** La rama local
-`nucleo/r11-p1` parte del cierre de R10. La certificación usa una muestra
-por conversión directa y los parámetros predeterminados de la instalación.
+**Measured on 23 December 2026 · Windows x64 · Python 3.11.** The local branch
+`nucleo/r11-p1` started from the end of Round 10. Certification used one sample
+per direct conversion and the installation's default parameters.
 
-| Evaluación | Total | Completas | Parciales | Avisos | Omitidas | Fallos |
-|---|---:|---:|---:|---:|---:|---:|
-| Directas, seis motores | 233 | 228 | 0 | 0 | 5 | 0 |
-| A3, cadenas documentales | 203 | 177 | 0 | 26 | 0 | 0 |
-| B3, cadenas nativas | 40 | 29 | 0 | 11 | 0 | 0 |
-| A3 y B3 | 243 | 206 | 0 | 37 | 0 | 0 |
+| Evaluation | Total | Passed | Partial | Warnings | Skipped | Failed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct conversions across six engines | 233 | 228 | 0 | 0 | 5 | 0 |
+| A3 document routes | 203 | 177 | 0 | 26 | 0 | 0 |
+| B3 native routes | 40 | 29 | 0 | 11 | 0 | 0 |
+| A3 and B3 combined | 243 | 206 | 0 | 37 | 0 | 0 |
 
-Las 233 entradas conservaron su veredicto y cobertura respecto de R10.
-Se renovaron 173 sondeos con la huella `451e47d50544e67c` y se reutilizaron
-las 233 entradas en otra caché sin diferencias. El plan local eligió
-216 rutas directas y 243 encadenadas. La cifra de 233 incluye adaptadores
-que pueden conectar el mismo par de formatos y operaciones excluidas.
+All 233 entries retained their Round 10 verdict and coverage. The 173 probes
+were refreshed with contract fingerprint `451e47d50544e67c`. Reusing the 233
+entries in another cache produced identical results. The local planner chose
+216 direct and 243 multi-step routes. The 233 certification entries include
+overlapping engine capabilities and excluded operations.
 
-## Qué cambió
+## Changes since Round 10
 
-Los 243 pares coinciden con los de R10. Cambiaron 15 recorridos elegidos
-por el planificador, dos desde PPTX, once desde TeX y dos desde TXT.
-Se conservaron los 166 resultados completos, los 19 avisos de reducción
-de ICO y los 13 avisos de página. De los 45 parciales, 40 pasaron a completos
-y cinco a aviso. El contraste final registró 231 coincidencias, siete salidas
-de página única y cinco de cuadro único. Todos los controles de las muestras
-coincidieron con el resultado esperado para ese tipo de salida.
+The same 243 format pairs were tested. The planner changed 15 routes, two
+from PPTX, eleven from TeX, and two from TXT. The original 166 passes, 19 ICO
+reduction warnings, and 13 page warnings remained. Of 45 partial results, 40
+passed and five received warnings. The final cross-check found 231 matches,
+seven single-page outputs, and five single-frame outputs, consistent with
+the expected result for each output type.
 
-### Libros
+### E-books
 
-Se guardaron los EPUB intermedios y sus salidas de diez orígenes a AZW3
-y MOBI. El lector admite el paquete `EPUB/content.opf` de Pandoc con
-portada, un capítulo y guía externa. Comprueba anclas, cuerpo, título,
-autores y navegación. Para PalmDOC distingue la variante sin índice de
-la que incluye un tráiler por registro. El perfil de Calibre sigue acotado.
+The evaluation retained intermediate EPUB files and the AZW3 and MOBI outputs
+for ten source formats. The reader supports Pandoc's `EPUB/content.opf` package
+with a cover, one chapter, and an external guide. It checks anchors, body text,
+title, authors, and navigation. For PalmDOC it distinguishes the variant without
+an index from the variant with a trailer on each record. Calibre coverage
+remains limited to the supported profile.
 
-Las 20 muestras coincidieron. Al cambiar una cifra visible del cuerpo del
-EPUB sin alterar el índice ni los atributos de la tabla, las 20 dieron D9.
-Las [pruebas de libros](../pruebas/test_libros_r11.py) incluyen un ancla
-ausente y controles con y sin título de capítulo. Los perfiles desconocidos
-y el contenido visual de las ilustraciones requieren comprobación aparte.
+All 20 samples matched. Changing a visible digit in the EPUB body while keeping
+the index and table attributes unchanged triggered D9 in all 20. The
+[e-book tests](../pruebas/test_libros_r11.py) cover a missing anchor and cases
+with and without a chapter title. Other profiles and the visual content of
+illustrations need separate checks.
 
-### Vídeo e imágenes
+### Video and images
 
-El GIF intermedio empezaba con un cuadro opaco a lienzo completo y después
-usaba transparencia para conservar píxeles anteriores. La sonda mantiene
-la cobertura de alfa sólo cuando los controles y rectángulos permiten esa
-composición. WebP cuenta los bloques ANMF sin sumar el lienzo. Para una
-pista de imágenes AVIF se cotejan las tablas de muestras y tiempos.
+The intermediate GIF began with an opaque full-canvas frame and used transparency
+to retain pixels from earlier frames. The probe retains alpha coverage only
+when the control fields and rectangles support this composition. WebP counts
+ANMF blocks without adding the canvas. AVIF image tracks use sample and timing
+tables for comparison.
 
-La regla `I-SEQ` contrasta el número de imágenes o páginas. El ensayo
-independiente de miniaturas cotejó 24 cuadros en 16 salidas y 25 en cuatro
-salidas a AVIF, PDF, TIFF y WebP. En los cinco JPG la única imagen se
-parecía más al último cuadro. Se avisa de la pérdida de secuencia.
-Para elegir un cuadro en el original se puede usar `--fotograma N`.
-El recuento y las miniaturas no prueban audio, temporización ni igualdad
-píxel a píxel. Véanse las [pruebas del verificador](../pruebas/test_secuencias_r11.py).
+`I-SEQ` checks the number of images or pages. An independent thumbnail comparison
+covered 24 frames in 16 outputs and 25 frames in four outputs across AVIF, PDF,
+TIFF, and WebP. In the five JPEG outputs, the single image most closely resembled
+the last frame. FileX warns when it loses a sequence. Use `--fotograma N` to
+choose a source frame. These comparisons cannot establish audio preservation,
+timing, or pixel equality. See the [sequence tests](../pruebas/test_secuencias_r11.py).
 
-## OCR y portabilidad
+## OCR and portability
 
-La suite final de Windows ejecutó 851 pruebas en 536,17 s. Pasaron 844 y
-se omitieron siete. Tres requieren NVENC, una requiere CUDA, una depende
-de una ruta de rasterizado ausente, una necesita un ráster local y Windows
-impidió sustituir un archivo abierto en la última. Tras regenerar el ráster
-a 400 ppp, pasaron aparte las cinco pruebas de geometría. Estos conjuntos
-se solapan. Pasaron los nueve controles de integridad y la instalación
-aislada sin red del paquete con los cinco archivos de sondeos intactos.
+The final Windows suite ran 851 tests in 536.17 seconds. Of these, 844 passed
+and seven were skipped. Three required NVENC, one required CUDA, one depended
+on an unavailable rendering route, one needed a local raster, and Windows
+prevented replacement of an open file in the last case. After regenerating the
+raster at 400 dpi, all five geometry tests passed separately. The suites overlap.
+All nine integrity checks and offline package installation passed. The five
+probe files were intact.
 
-Las [mediciones de CPU](../PLAN-OCR-GPU.md#ronda-11--ocr-en-cpu) incluyen
-RapidOCR, EasyOCR y PaddleOCR, además del PDF buscable generado con
-Tesseract. El orden por filas es experimental y sólo se activa por petición.
-La primera página del inventario tuvo 2 de 13 importes exactos en su celda
-a 200 ppp, 11 a 300 y 13 a 400. Se evaluó una sola página.
-Un PDF sintético en blanco produjo cero caracteres y aviso. En la página
-del escaneo d2 con una línea nativa añadida, la lectura combinada conservó
-esa línea una sola vez. Quedan por evaluar hojas escaneadas en blanco con
-ruido, marcas y transparencias del reverso.
+The [CPU measurements](../PLAN-OCR-GPU.md#round-11--ocr-on-cpu) cover RapidOCR,
+EasyOCR, PaddleOCR, and searchable PDF output from Tesseract. Row ordering is
+experimental and opt-in. On one inventory page, the number of exact amounts
+in the correct cell was 2 of 13 at 200 dpi, 11 at 300 dpi, and 13 at 400 dpi.
 
-En el contenedor local `filex-native:r5-receta` con Python 3.13.14, sin red
-y con la fuente en solo lectura, pasaron 155 entradas de ImageMagick,
-Ghostscript y FFmpeg. PDF → PDF se omitió. De 75 pruebas dirigidas, 74
-pasaron y una se omitió por falta de Docker dentro del contenedor.
-La prueba de modificación durante la copia usa un motor simulado.
+A blank synthetic PDF produced zero characters and a warning. On a D2 scan with
+an added native text line, combined recognition retained that line exactly once.
+Blank scanned sheets with noise, markings, and bleed-through still need evaluation.
 
-## Reproducción
+In the offline `filex-native:r5-receta` container with Python 3.13.14 and
+read-only source, 155 ImageMagick, Ghostscript, and FFmpeg entries passed.
+PDF to PDF was skipped. Of 75 targeted tests, 74 passed and one was skipped
+because Docker was unavailable inside the container. The test for changes
+during copying uses a simulated engine.
 
-Con los seis motores disponibles y `FILEX_CACHE_DIR` en una carpeta nueva,
-ejecutar desde la raíz con Python 3.11. Elegir nombres de informe nuevos.
+## Reproduction
+
+Run from the repository root with Python 3.11, all six engines, and a new
+`FILEX_CACHE_DIR`. Choose unused report filenames.
 
 ```powershell
 python -X utf8 -m filex certificar --repetir --timeout 120 --exportar cert.json
@@ -98,14 +96,12 @@ python -X utf8 ci/integridad.py
 python -X utf8 ci/paquete.py --sin-red
 ```
 
-La evidencia local de R11 está en `.filex-cache/r11/` fuera de Git.
-Los informes de matriz registran el HEAD de inicio, anterior al commit
-de los cambios que se estaban midiendo. La huella de contrato identifica
-el verificador probado. La [guía](../GUIA-DE-USO.md) describe cuándo
-renovar los sondeos.
+Local Round 11 evidence lives in `.filex-cache/r11/` outside Git. Matrix reports
+record the initial HEAD, which predates the commit for the changes being
+measured. The contract fingerprint identifies the verifier under test.
+The [user guide](../GUIA-DE-USO.md) explains when to refresh probes.
 
-**PENDIENTE.** Validación en otro equipo físico, Linux nativo con todos
-los motores, instalación completa sin red, CUDA y NVENC compatibles en
-Windows, lotes largos de OCR sin carga concurrente y verificación de la
-selección en visor. La VRAM disponible en dos consultas fue 5.734 y
-5.714 MiB, por debajo de los 6.000 MiB requeridos.
+**Pending.** Repeat validation on a second physical computer and on native Linux
+with all engines. Test full offline installation, compatible CUDA and NVENC on
+Windows, long OCR batches without competing workloads, and text selection in a
+viewer. Free VRAM measured 5,734 and 5,714 MiB, below the 6,000 MiB minimum.

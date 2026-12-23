@@ -1,370 +1,276 @@
-# N15 — la huella y las TABLAS de datos
+# Fingerprinting data tables (N15)
 
-**Agente X · 2026-08-28 · rama de worktree aislado**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/huella-y-tablas.md)
 
-Encargo: cerrar la **trampa 49** —*«el cierre de llamadas de la huella hashea el
-CÓDIGO que decide, no los DATOS que ese código lee»*—, entendiendo primero **por
-qué** el autor de `filex/huella.py` creía que las constantes entraban y el agente
-V midió que `EXT_FAMILIA` no entraba.
+**Agent X · 2026-08-28 · branch of worktree isolated**
 
-Ficheros tocados: `filex/huella.py`, `pruebas/test_sondeo.py`, el campo `huella`
-de los cinco `filex/sondeo/*.json`, y `bench/salidas-huella/` (arneses y
-resultados). **No se ha tocado `filex/verificador.py`** — ni ha hecho falta.
+Incargo: Close the **pitfall 49** —*«the closure of the hashea fingerprints the CODE you decide, not the DATA that code reads»*—, understanding first **why** the author of `filex/huella.py` I thought the constants were coming in and Agent V measured that `EXT_FAMILIA` I didn't come in.
+
+Fridges tocquered: `filex/huella.py`, `pruebas/test_sondeo.py`, the field `huella` of the five `filex/sondeo/*.json`, and `bench/salidas-huella/` (arneses and results). **It's not touched `filex/verificador.py`** — and it's not necessary.
 
 ---
 
-## 0. Lo que sale de aquí, en ocho líneas
+## 0. What comes out of here, in eight lines
 
-1. **La trampa 49 EXAGERA, y el docstring de `huella.py` también se equivocaba:
-   ninguno de los dos tenía la frontera bien.** Las cinco tablas que la trampa
-   nombra **sí estaban en el cierre**; de las cinco, **`FIRMAS` y `MARCAS_FTYP`
-   ya caducaban** el sondeo. El agujero era de **3 de 5**, no de 5 de 5 (§2).
-2. **La frontera real es el SITIO DEL VALOR, no su tipo.** Una tabla declarada
-   vacía (`EXT_FAMILIA = set()`) y poblada por un `for` de nivel superior se
-   hasheaba **vacía**: `_tabla()` solo miraba `FunctionDef`, `ClassDef` y
+1. **Pitfall 49 EXAGERA, and the docstring of `huella.py` was wrong too:
+   neither of us had the border well.** The five tables that the pitfall names **yes, they were in the close**; of the five, **`FIRMAS` and `MARCAS_FTYP` they're already expired** the probing **3 of 5**, of 5 of 5 (§2).
+2. **The real border is the SITE OF VALUE, not its type.** A table declared empty (`EXT_FAMILIA = set()`) and populated by a `for` of higher level hasheba **empty**: `_tabla()` I just looked `FunctionDef`, `ClassDef` and
    `Assign` (§2.2).
-3. **Y había un SEGUNDO agujero que nadie había mirado, en el componente
-   `motor`:** `HILOS`, `MARGEN_TOPE`, `TIMEOUT_DENTRO`, `_HILO` y la función
-   `entorno()` no movían nada — y `TIMEOUT_DENTRO` es el tope que corre DENTRO
-   del contenedor, que decide el `rc` de toda arista documental (§3).
-4. **Un solo arreglo cierra los dos**, y es el mismo cierre de nombres con otra
-   entrada. **+196 líneas de cobertura sobre `verificador.py` y cero falsos
-   positivos nuevos** (§4).
-5. **Coste: ×1,25 en frío dentro de la misma tanda**, ×1,13 la primera huella,
-   sin cambio medible en caliente. **Y el ×1,59 contra las cifras de D1 es
-   falso**: esta tanda entera va ×1,59 más lenta (§6).
-6. **Validado contra la historia: `2f2fba0` —el commit que arregló
-   `EXT_FAMILIA`— mueve la huella nueva y NO movía la vieja.** Es la trampa 49
-   reproducida sobre el commit real que la produjo (§5.1).
-7. **REFUTACIÓN de mi propia ganancia: en el componente `motor`, sobre las 9
-   filas de la historia real, viejo y nuevo dan EL MISMO veredicto.** Ese
-   agujero es real y **nunca se ha disparado**: la ganancia ahí es preventiva,
-   no retrospectiva, y hay que decirlo así (§5.2).
-8. **NO hay que resondear.** Se resella —el código medido es el mismo y se
-   demuestra antes de tocar nada—; el grafo sigue en **210 `real`, 5 `nominal`,
+3. **And there was a SECOND hole that no one had ever looked at in the component
+   `motor`:** `HILOS`, `MARGEN_TOPE`, `TIMEOUT_DENTRO`, `_HILO` and function
+   `entorno()` they didn't move anything — and `TIMEOUT_DENTRO` is the top running INSIDE of the container, which decides the `rc` of all documentary edge (§3).
+4. **One single arrangement closes the two**, and it's the same name lock with another entry. **+196 coverage lines on `verificador.py` and zero new false positives** (§4).
+5. **Cost: ×1,25 cold inside the same batch**, ×1,13 the first footprint, no change in hot measurable. **And the ×1,59 against figures D1 it's fake**: this whole batch is going ×1,59 slower (§6).
+6. **Validation against history: `2f2fba0` —the commit that fixed
+   `EXT_FAMILIA`— moves the new print and NOT moves the old.** This is pitfall 49 reproduced on the actual commit that produced it (§5.1).
+7. **REFUTATION OF MY own gain: in the component `motor`, on the 9 rows of real history, old and new give THE SAME veredicto.** That hole is real and **he's never shot himself**: the gain there is preventive, not retrospective, and we have to say so (§5.2).
+8. **No need to resonate.** It is slipped — the code measured is the same and it is demonstrated before touching anything; the graph is still in **210 `real`, 5 `nominal`,
    `caducados: {}`** (§7).
 
 ---
 
-## 1. Método y confinamiento
+## 1. Method and confinement
 
-Todo lo de aquí se calcula **sobre texto y AST**: ni un motor externo, ni la GPU,
-ni el corpus. Los dos únicos arneses que tocan el disco del proyecto
-(`resellar.py`, `sin_arreglo.py`) escriben en `filex/sondeo/` y en
-`filex/huella.py`, y el segundo **restaura comparando `sha256`** en un `finally`.
-Los dos que miden tiempo trabajan en **directorio desechable**, listado antes y
-después (R21); no apareció ningún fichero no pedido en la raíz.
+Everything here is calculated **on text and AST**: not an external motor, nor the GPU, nor the corpus. The only two harnesses that touch the project disk (`resellar.py`, `sin_arreglo.py`) write in `filex/sondeo/` and in
+`filex/huella.py`, and the second **restoring comparing `sha256`** in a `finally`.
+The two of you who measure time work on **disposable directory**, before and after (R21); no file not asked in the root.
 
-**El corpus del worktree venía en punteros de LFS** (`tipico.png` a 130 B en vez
-de 42 855). `git lfs checkout` lo arregló *antes* de creerse ningún rojo — es la
-trampa 34, y sigue pasando en cada worktree nuevo.
+**The worktree's corpus came in LFS pointers** (`tipico.png` to 130 B instead 42 855). `git lfs checkout` he fixed it *before* to believe any red — it's the pitfall 34, and it continues to happen in every new worktree.
 
-Las pruebas de forma van **sobre el AST**, nunca sobre texto (trampa 42).
+The test goes on **on the AST**, never on text (tramp 42).
 
 ---
 
-## 2. El mecanismo, sondeado en ejecución — MEDIDO
+## 2. The mechanism, probed in execution — MEASURED
 
-El encargo pedía entender **por qué**, no arreglar a ciegas. El sondeo es
-`bench/salidas-huella/censo_alcance.py`: para cada tabla, **muta un elemento
-real de su contenido en el fuente y mira si `de_alcance()` se mueve**. No se
-deduce nada de leer `_tabla()`.
+The order asked to understand **why**, not to fix blind
+`bench/salidas-huella/censo_alcance.py`: for each table, **mutates a real element of its content in the source and sees if `de_alcance()` it moves**. Nothing to read is deduced `_tabla()`.
 
-### 2.1 Las cinco tablas SÍ estaban en el cierre — la trampa 49 exagera
+### 2.1 The five YES tables were on the close — the pitfall 49 exaggerate
 
-`nombres_alcanzados()` sobre el `verificador.py` de HEAD devuelve **114
-nombres**, de los cuales **40 son constantes de módulo**. Las cinco de la
-trampa 49 están las cinco dentro. Lo que decide no es estar, sino qué se hashea
-al estar:
+`nombres_alcanzados()` on the `verificador.py` HEAD returns **114 names**, of which **40 are module constants**. Five of the pitfall 49 what he decides is not to be, but what he has done to be:
 
-| Tabla | ¿en el cierre? | Cómo se define | **¿caduca el sondeo?** |
+| Table | on the closing? | How to define | **the probing?** |
 |---|:--:|---|:--:|
-| `FIRMAS` | sí | literal (`FIRMAS = [ … ]`) | **SÍ** |
-| `MARCAS_FTYP` | sí | literal (`MARCAS_FTYP = { … }`) | **SÍ** |
-| `EXT_TABULARES` | sí | literal | **SÍ** |
-| `EXT_A_FIRMAS` | sí | `= {}` + `for` (líneas 398-556) | **NO** |
-| `EXT_FAMILIA` | sí | `= set()` + `for` (líneas 570-574) | **NO** |
-| `EXT_SIN_FIRMA` | sí | `= {}` + `for` (589-615, 617-619) | **NO** |
+| `FIRMAS` | yes | verbatim (`FIRMAS = [ … ]`) | **YES** |
+| `MARCAS_FTYP` | yes | verbatim (`MARCAS_FTYP = { … }`) | **YES** |
+| `EXT_TABULARES` | yes | verbatim | **YES** |
+| `EXT_A_FIRMAS` | yes | `= {}` + `for` (lines 398-556) | **NO** |
+| `EXT_FAMILIA` | yes | `= set()` + `for` (lines 570-574) | **NO** |
+| `EXT_SIN_FIRMA` | yes | `= {}` + `for` (589-615, 617-619) | **NO** |
 
-Control positivo en la misma tanda: mutar `verificar` o `punto1_estado` **sí**
-caduca. Control de ruido: **un comentario nuevo no caduca** (huella
-`6af6b556299be217` antes y después, con el `sha256` crudo moviéndose de
-`d1b63439d74a` a `c17d1df1990e`), y **tocar `fidelidad_audio` tampoco**.
+Positive control in the same batch: mutar `verificar` or `punto1_estado` **yes** caduca. Noise control: **a new non-deciduous comment** (print
+`6af6b556299be217` before and after, with the `sha256` crude moving from
+`d1b63439d74a` to `c17d1df1990e`), and **play `fidelidad_audio` neither either**.
 
-**Así que la formulación de la trampa 49 —*«son tablas de módulo, no llamadas»*—
-no es el mecanismo.** `_tabla()` registra los `Assign` de nivel superior desde
-el primer commit; el ejemplo del docstring (`EXT_TABULARES`) era correcto. Lo
-que la trampa acertó es el HECHO —arreglar `EXT_FAMILIA` no caducó nada— y lo
-que erró es la CAUSA, y con ella el alcance del arreglo.
+**So the formulation of the pitfall 49 —*«are module tables, not called»*— it's not the mechanism.** `_tabla()` records `Assign` top level from the first commit; the example of the docstring (`EXT_TABULARES`) what the pitfall got right is the HOW—to fix `EXT_FAMILIA` nothing fell—and what was wrong is the CAUSA, and with it the scope of the settlement.
 
-### 2.2 La frontera real: el sitio del valor
+### 2.2 The Royal Border: the Site of Value
 
-`_tabla()` recorría `arbol.body` y solo reconocía `FunctionDef`, `AsyncFunctionDef`,
-`ClassDef`, `Assign` y `AnnAssign`. **Toda sentencia ejecutable de nivel superior
-quedaba fuera de la tabla, y por tanto fuera de cualquier cierre.** En
-`verificador.py` son cinco, **196 líneas**:
+`_tabla()` I'd like to go back to the hospital `arbol.body` and I only recognized `FunctionDef`, `AsyncFunctionDef`,
+`ClassDef`, `Assign` and `AnnAssign`. **Any executable upper-level judgment was outside the table, and therefore outside any closure.** In
+`verificador.py` it's five, **196 lines**:
 
-| Sentencia | Líneas | Puebla | ¿la ve el cierre nuevo? |
+| Judgment | Lines | Puebla | see the new closure? |
 |---|---:|---|:--:|
-| `for` 398-556 | 159 | `EXT_A_FIRMAS` (338 extensiones) | sí |
-| `for` 570-574 | 5 | `EXT_FAMILIA` (42 extensiones) | sí |
-| `for` 589-615 | 27 | `EXT_SIN_FIRMA` | sí |
-| `for` 617-619 | 3 | poda de `EXT_SIN_FIRMA` | sí |
-| `if __name__ …` | 2 | *(nada de módulo)* | **no, a propósito** |
+| `for` 398-556 | 159 | `EXT_A_FIRMAS` (338 extensions) | yes |
+| `for` 570-574 | 5 | `EXT_FAMILIA` (42 extensions) | yes |
+| `for` 589-615 | 27 | `EXT_SIN_FIRMA` | yes |
+| `for` 617-619 | 3 | pruning `EXT_SIN_FIRMA` | yes |
+| `if __name__ …` | 2 | *(no module)* | **no, by the way** |
 
-El `Assign` que sí se hasheaba era literalmente `EXT_FAMILIA = set()`: idéntico
-antes y después del arreglo de V, porque **su contenido nunca vivió ahí**.
+The `Assign` that it was literally done `EXT_FAMILIA = set()`: identical before and after the V arrangement, because **his content never lived there**.
 
-`invocacion.py` **no tiene el problema** —se hashea el fichero entero— y tampoco
-tiene ni una sentencia ejecutable de nivel superior. Es coherente.
+`invocacion.py` **it doesn't have the problem** —the entire file is overwhelmed—and it does not have a superior executable sentence. It is coherent.
 
 ---
 
-## 3. El SEGUNDO agujero, que la trampa 49 no vio — MEDIDO
+## 3. The SECOND hole, that the pitfall 49 did not see — MEASURED
 
-La trampa 49 miró solo el componente `contrato`. `cadena_de_clase()` hashea las
-`ClassDef` y sus bases por MRO, así que **las constantes y funciones de módulo
-que esas clases leen tenían el mismo agujero, y peor**: aquí no hacía falta un
-bucle, bastaba con ser una constante.
+Pitfall 49 he looked only at the component `contrato`. `cadena_de_clase()` you have done the
+`ClassDef` and their bases for MRO, so **the constants and module functions that those classes read had the same hole, and worse**: there was no need for a loop here, it was enough to be a constant.
 
-Censo (`bench/salidas-huella/censo_motor.py`): nombres de nivel superior
-**referenciados por alguna clase de motor y no hasheados**:
+Census (`bench/salidas-huella/censo_motor.py`): top-level names
+**referenced by some kind of engine and not hastened**:
 
-| Fichero | Invisibles a la huella |
+| File | Invisible to the footprint |
 |---|---|
 | `filex/motores.py` | `HILOS` |
 | `filex/motor_contenedor.py` | `MARGEN_TOPE`, `TIMEOUT_DENTRO`, `_HILO`, **`entorno()`** |
 
-`TIMEOUT_DENTRO` y `MARGEN_TOPE` fijan el `timeout -k` que corre **dentro** del
-contenedor —la defensa de la §3 de `CLAUDE.md`, *«el tope tiene que estar DENTRO
-del contenedor»*—, y decide el `rc` de las 3 aristas documentales de cada motor.
-`entorno()` es una **función**, no una constante: el agujero no era ni siquiera
-específico de los datos.
+`TIMEOUT_DENTRO` and `MARGEN_TOPE` fixed the `timeout -k` that runs **inside** of the container — the defense of the §3 of `CLAUDE.md`, *«the top must be INSIDE of the container»*—, and decide `rc` of the 3 documentary edges of each motor.
+`entorno()` is a **function**, not a constant: the hole was not even specific to the data.
 
-Control positivo, con la huella de **producción** reproducida
-(`bench/salidas-huella/control_motor.py`):
+Positive control, with the footprint **production** reproduced (`bench/salidas-huella/control_motor.py`):
 
-| Constante mutada | fichero | viejo caduca | **nuevo caduca** |
+| Mutual Constant | file | old caduca | **new caduca** |
 |---|---|:--:|:--:|
-| `HILOS` | `motores.py` | **no** | **sí** |
-| `MARGEN_TOPE` | `motor_contenedor.py` | **no** | **sí** |
-| `TIMEOUT_DENTRO` | `motor_contenedor.py` | **no** | **sí** |
-| *(control de ruido)* un comentario en `motores.py` | | no | **no** |
+| `HILOS` | `motores.py` | **no** | **yes** |
+| `MARGEN_TOPE` | `motor_contenedor.py` | **no** | **yes** |
+| `TIMEOUT_DENTRO` | `motor_contenedor.py` | **no** | **yes** |
+| *(noise control)* a comment on `motores.py` | | no | **no** |
 
-### 3.2 La granularidad por motor sobrevive — y hay que enseñarlo, no afirmarlo
+### 3.2 The granularity by motor survives — and we must teach it, not affirm it
 
-El riesgo del arreglo es evidente: si el cierre de cada clase se traga el
-fichero, tocar ffmpeg caducaría ImageMagick, que es justo el defecto que la
-huella por clase venía a evitar. **MEDIDO**
-(`bench/salidas-huella/alcance_por_clase.py`):
+The risk of the arrangement is evident: if the closure of each class swallows the file, touching FFmpeg would expire ImageMagick, which is just the defect that the print by class came to avoid. **MEASURED** (`bench/salidas-huella/alcance_por_clase.py`):
 
-| Fichero | nombres de nivel superior | cierre de cada motor |
+| File | top-level names | closing of each engine |
 |---|---:|---|
-| `motores.py` | 8 | **3** (`Motor`, `HILOS`, la propia clase) |
+| `motores.py` | 8 | **3** (`Motor`, `HILOS`, the class itself) |
 | `motor_contenedor.py` | 17 | **15** |
 
-En `motores.py` **ImageMagick no alcanza a Ghostscript ni a FFmpeg**: la
-granularidad queda intacta. En `motor_contenedor.py` los tres documentales
-alcanzan casi todo, **pero ahí no había granularidad que perder**: los tres
-comparten `_EnContenedor` entera por MRO desde el hito 5, y los dos nombres que
-sobran son las clases hermanas.
+In `motores.py` **ImageMagick doesn't reach Ghostscript or FFmpeg**: the granularity is intact `motor_contenedor.py` the three documentaries reach almost everything, **but there was no granularity to lose**: all three share `_EnContenedor` all by MRO from the milestone 5, and the two names that are left are the sister classes.
 
 ---
 
-## 4. El arreglo, y su granularidad justificada
+## 4. The arrangement, and its justified granularity
 
-Dos cambios en `filex/huella.py`, ninguno en `verificador.py`:
+Two changes in `filex/huella.py`, none `verificador.py`:
 
-1. **`_tabla()` devuelve una LISTA de nodos por nombre**, y adjunta cada
-   sentencia ejecutable de nivel superior a **los nombres de módulo que MUTA**.
-   `_mutados()` es conservador con la misma filosofía que `_referidos()`: todo
-   `Name` en contexto `Store`/`Del`, y todo `X` que reciba un método o un
-   subíndice. Un nombre de más solo añade sensibilidad; uno de menos deja pasar
-   un cambio que decide.
-2. **`_clases_de_fichero()` hashea el cierre desde el nombre de la clase**, no
-   la `ClassDef` suelta. Misma maquinaria, otra entrada.
+1. **`_tabla()` returns a STAFF of nodes by name**, and enclose each executable verdict of higher than **the module names that MUTA**.
+   `_mutados()` is conservative with the same philosophy as `_referidos()`: all
+   `Name` context `Store`/`Del`, and everything `X` that receives a method or a subscript. A name of more only adds sensitivity; one of less lets pass a change that decides.
+2. **`_clases_de_fichero()` has made the closing from the class name**, not her `ClassDef` misma machinery, another entry.
 
-Y una tercera pieza pequeña que no es cosmética: `_sello()` concatena los nodos
-de un nombre **en su orden de aparición**, porque `EXT_SIN_FIRMA` se llena en un
-bucle y se poda en el siguiente y **permutarlos cambia la tabla**. Hay prueba.
+And a third small piece that is not cosmetic: `_sello()` concatens the nodes of a name **in his order of apparition**, because `EXT_SIN_FIRMA` fills in a loop and rots in the next and **switching the table**. There's test.
 
-### 4.1 Por qué no el fichero entero — con número
+### 4.1 Why not the entire file — with number
 
-*Hashear el fichero entero es la respuesta fácil y es la mala.* El número
-(`bench/salidas-huella/granularidad.py`), sobre `verificador.py`, 5.421 líneas:
+*Hashear the entire file is the easy answer and it is the bad.* Number (`bench/salidas-huella/granularidad.py`), on `verificador.py`, 5.421 lines:
 
-| Opción | nombres | líneas cubiertas | un comentario caduca |
+| Option | names | lines covered | a comment caduca |
 |---|---:|---:|---|
-| **Fichero entero** | 179 | 5.421 (100 %) | **las 215 aristas** |
-| Cierre **viejo** | 114 | 3.181 (58,7 %) | 0 |
-| **Cierre nuevo** | **119** | **3.377 (62,3 %)** | **0** |
+| **Fichero entero** | 179 | 5.421 (100 %) | **the 215 edges** |
+| Findings **old** | 114 | 3.181 (58,7 %) | 0 |
+| **New lock** | **119** | **3.377 (62,3 %)** | **0** |
 
-El arreglo **añade 196 líneas de cobertura (+6,2 % sobre el viejo) y no añade un
-solo falso positivo**. Es la mitad buena del equilibrio de §2.8: más sensibilidad
-donde decide, cero donde es ruido.
+The settlement **add 196 coverage lines (+6,2 % about the old) and does not add a single false positive**. It's the good half of the balance §2.8: more sensitivity where you decide, zero where it is noise.
 
-### 4.2 Lo que se dejó fuera a propósito
+### 4.2 What was left out on purpose
 
-Una sentencia ejecutable de nivel superior que **no muta ningún nombre de
-módulo** sigue sin entrar. El único caso en `verificador.py` es
-`if __name__ == "__main__": main()`; meterlo **caducaría las 215 aristas cada vez
-que se toque el CLI**, que es ruido puro. Queda declarado como el nuevo límite 6.
+A higher-level executable sentence **no module name mutated** the only case in the case is `verificador.py` is
+`if __name__ == "__main__": main()`; get him in **I'd like to see the 215 every time the CLI is touched**, it is pure noise. It is declared as the new limit 6.
 
 ---
 
-## 5. Validación contra la HISTORIA del repositorio — MEDIDO
+## 5. Validation against the repository's HISTORY — MEASURED
 
-Como validó D1: recorriendo commits reales con `git show` y calculando la huella
-de cada versión con **los dos algoritmos** (`bench/salidas-huella/historia.py`).
+How it validated D1: by going through real commits with `git show` and calculating the print of each version with **the two algorithms** (`bench/salidas-huella/historia.py`).
 
-### 5.1 Componente `contrato`: el commit que la trampa 49 denunció
+### 5.1 Component `contrato`: the commit that the pitfall 49 denounced
 
-| commit | `sha256` crudo | huella **vieja** | huella **NUEVA** | asunto |
+| commit | `sha256` raw | print **old** | print **NUEVA** | matter |
 |---|---|---|---|---|
-| `c2f6a59` | `97323bd07ec9` | `7e3e6c6fe4140d26` | `43dede629fe3d884` | Hitos 3 y 4 |
-| `67320b6` | cambia | `c18aef206f16668d` ← cambia | `f91f6866fa876905` ← cambia | Sondeo completo |
-| `9f99cae` | cambia | `6af6b556299be217` ← cambia | `2e704b65856e9147` ← cambia | Arregla la sonda, mueve 8 aristas |
-| **`2f2fba0`** | cambia | **`6af6b556299be217` = NO SE MUEVE** | **`5761de1dcf0ab811` ← CAMBIA** | **El commit de V que arregló `EXT_FAMILIA`** |
+| `c2f6a59` | `97323bd07ec9` | `7e3e6c6fe4140d26` | `43dede629fe3d884` | Hints 3 and 4 |
+| `67320b6` | change | `c18aef206f16668d` ← change | `f91f6866fa876905` ← change | Full sound |
+| `9f99cae` | change | `6af6b556299be217` ← change | `2e704b65856e9147` ← change | Fix the probe, move 8 edges |
+| **`2f2fba0`** | change | **`6af6b556299be217` = It's not like** | **`5761de1dcf0ab811` ← CAMBIA** | **The V commit that fixed `EXT_FAMILIA`** |
 
-**La fila `2f2fba0` es el encargo entero en una línea.** Es el commit real que
-movió el `punto1` de 3 de las 53 salidas del patrón oro, y el algoritmo viejo
-devolvía el mismo `6af6b556299b` antes y después. El nuevo se mueve.
+**The row `2f2fba0` is the whole order in a line.** It's the real commit that moved the `punto1` of 3 of the 53 gold standard outputs, and the old algorithm returned the same `6af6b556299b` before and after, the new one moves.
 
-Y el control de ruido no se ha perdido: en las cuatro filas el `sha256` crudo se
-mueve más veces que la huella, y un comentario nuevo sigue sin caducar nada
-(§2.1).
+And the noise control has not been lost: in the four rows the `sha256` crude moves more times than the print, and a new comment remains without any loss (§2.1).
 
-### 5.2 REFUTACIÓN de mi propia ganancia en el componente `motor`
+### 5.2 REFUTATION OF MY own gain in the component `motor`
 
-La primera tabla que saqué del componente `motor` decía que el algoritmo nuevo
-detectaba cambios que el viejo no veía en **`2450766`** y en tres commits de
-`motor_contenedor.py`. **Es falso, y el error era mío:** esa tabla usa
-`de_clase_en_fuente()`, que **no recorre el MRO**, mientras que la huella de
-producción (`cadena_de_clase()`) sí. Reproduciendo la huella de producción sobre
-el fuente histórico (`bench/salidas-huella/historia_motor.py`):
+The first table I pulled from the component `motor` I said the new algorithm detected changes the old man didn't see in **`2450766`** and in three commits
+`motor_contenedor.py`. **It's fake, and the mistake was mine:** that table uses
+`de_clase_en_fuente()`, that **does not run through the MRO**, while the production footprint (`cadena_de_clase()`) yes. Reproducing the production footprint on the historical source (`bench/salidas-huella/historia_motor.py`):
 
-| Fichero | filas de historia | commits donde **solo el nuevo** se mueve |
+| File | history rows | commits where **just the new one** it moves |
 |---|---:|---:|
 | `filex/motores.py` | 5 | **0** |
 | `filex/motor_contenedor.py` | 4 | **0** |
 
-**En las 9 filas los dos algoritmos dan el mismo veredicto.** `2450766` cambió
-`Motor.sondear`, que es una clase base: el viejo ya lo cogía por MRO.
+**In the 9 rows the two algorithms give the same verdict.** `2450766` changed
+`Motor.sondear`, that is a base class: the old man already took it for MRO.
 
-**Conclusión honesta: el agujero del componente `motor` es real —está demostrado
-con la mutación de §3— pero NUNCA se ha disparado en esta historia.** Cada vez
-que cambió una constante de módulo, cambió también alguna clase del MRO. La
-ganancia ahí es **preventiva**, y publicarla como retrospectiva habría sido
-exactamente lo que la trampa 38 llama medir la carrera equivocada y salir verde.
-La ganancia **retrospectiva y demostrada** es la del componente `contrato`, fila
+**Honest conclusion: the component hole `motor` is real — it is demonstrated with mutation §3— but never shot in this story.** Every time you changed a module constant, you also changed some kind of MRO. The gain there is **preventive**, and post it as retrospective would have been exactly what the pitfall 38 call to measure the wrong race and go green.
+The gain **retrospective and demonstrated** is the component `contrato`, row
 `2f2fba0`.
 
 ---
 
-## 6. El coste — MEDIDO, y con una corrección metodológica
+## 6. Cost — MEASURED, and with a methodological correction
 
-Primera medida, contra las cifras que D1 publicó en `deuda-sondeo.md` §2.7
-(`bench/salidas-huella/coste.py`, n=9, testigos `limpia`):
+First step, against the figures D1 published `deuda-sondeo.md` §2.7 (`bench/salidas-huella/coste.py`, n=9, witnesses `limpia`):
 
-| | D1 | esta tanda, huella nueva | ratio |
+| | D1 | this is a new print | ratio |
 |---|---:|---:|---:|
-| Primera huella del proceso | 168,93 ms | 222,61 ms | ×1,32 |
-| Los 6 motores en frío | 162,04 ms | 257,27 ms | **×1,59** |
-| Los 6 motores en caliente | 0,0028 ms | 0,0028 ms | ×1,00 |
+| First footprint of the process | 168,93 ms | 222,61 ms | ×1,32 |
+| The 6 engines in cold | 162,04 ms | 257,27 ms | **×1,59** |
+| The 6 hot motors | 0,0028 ms | 0,0028 ms | ×1,00 |
 
-**Ese ×1,59 es falso y no mide el arreglo.** *Las cifras absolutas de tandas
-distintas no son comparables* (`CLAUDE.md` §3), y con un agente más en la
-máquina la mía va más lenta. La medida correcta es **pareada dentro de la misma
-tanda**, alternando las dos versiones —con el `huella.py` de HEAD montado en un
-paquete `filex` desechable— (`bench/salidas-huella/coste_pareado.py`, n=9,
-testigos `limpia`):
+**That's him ×1,59 it's fake and it doesn't measure the arrangement.** *Absolute numbers of different tandas are not comparable* (`CLAUDE.md` §3), and with one more agent on the machine mine goes slower **paired inside the same batch**, alternating the two versions — with the `huella.py` HEAD mounted on a package `filex` disposable— (`bench/salidas-huella/coste_pareado.py`, n=9,
+witnesses `limpia`):
 
-| | **viejo** | **nuevo** | ratio |
+| | **old** | **new** | ratio |
 |---|---:|---:|---:|
-| Primera huella del proceso | 245,82 ms | 277,99 ms | **×1,131** |
-| Los 6 motores en frío | 257,59 ms | 321,91 ms | **×1,250** (+64,3 ms) |
-| Los 6 motores en caliente | 0,0031 ms | 0,0035 ms | ×1,129 |
+| First footprint of the process | 245,82 ms | 277,99 ms | **×1,131** |
+| The 6 engines in cold | 257,59 ms | 321,91 ms | **×1,250** (+64,3 ms) |
+| The 6 hot motors | 0,0031 ms | 0,0035 ms | ×1,129 |
 
-Los **257,59 ms** del algoritmo viejo frente a los **162,04** de D1 son la prueba
-de que la tanda entera va ×1,59: **casi todo el «coste» de la primera tabla era
-la máquina, no el código.**
+The **257,59 ms** of the old algorithm compared with the **162,04** of D1 they're test that the whole batch is going ×1,59: **almost all the "cost" of the first table was the machine, not the code.**
 
-Dos salvedades:
+Two caveats:
 
-* **El +0,4 µs del caliente está por debajo del suelo de la tanda** y no debe
-  publicarse como una diferencia (trampa 36). Lo que sí se sostiene: sigue
-  siendo del orden del microsegundo y se paga **una vez por proceso**.
-* Los **+64,3 ms de frío** son un **0,27 %** de un `FileX()` en frío (~23,6 s) y
-  un **8,6 %** de uno en caliente (~750 ms), una sola vez.
+* **The +0,4 μs of the hot is below the floor of the batch** and should not be published as a difference (pitfall 36). What is held: it remains in the order of the microsecond and is paid **once a process**.
+* The **+64,3 ms cold** they're a **0,27 %** of a `FileX()` cold (~23,6 (s) and one **8,6 %** from one in hot (~750 ms), once only.
 
 ---
 
-## 7. ¿Hay que resondear? **NO** — y la prueba va antes del cambio
+## 7. We have to resonate? **NO** — and the test goes before the change
 
-Cambiar el ALGORITMO cambia el valor de la huella aunque el código medido no
-haya cambiado ni una letra, así que **los cinco ficheros de sondeo quedaron
-caducados por construcción** y hubo que resellarlos. Eso sería indulgencia si el
-código hubiera cambiado; aquí no, y **se demuestra antes de tocar nada**:
+Changing the ALGORITMO changes the value of the print even if the code measured has not changed a letter, so **the five probing files were expired by construction** and they had to be re-selled. That would be indulgence if the code had changed; here, no, and **it is demonstrated before touching anything**:
 
 | | `diagnostico()` |
 |---|---|
-| **Antes de mi cambio** | `{"sin_huella": [], "caducados": {}, "build_distinto": []}` |
-| Con el algoritmo viejo, huella guardada vs. calculada | **`diferencias()` vacía en los cinco ficheros** |
-| **Después del resellado** | `{"sin_huella": [], "caducados": {}, "build_distinto": []}` |
+| **Before my change** | `{"sin_huella": [], "caducados": {}, "build_distinto": []}` |
+| With the old algorithm, footprint vs. calculated | **`diferencias()` empty in the five files** |
+| **After the re-mark** | `{"sin_huella": [], "caducados": {}, "build_distinto": []}` |
 
-Es el argumento de `deuda-sondeo.md` §3.3: **las medidas se tomaron con ESTE
-código, así que se SELLAN, no se tiran.** El script
-(`bench/salidas-huella/resellar.py`) **comprueba esa coincidencia por fichero y
-se niega a resellar el que no la cumpla**, diciendo que hay que resondearlo.
+It's the argument `deuda-sondeo.md` §3.3: **the measurements were taken with THIS code, so they're SELLAN, they're not thrown.** The script (`bench/salidas-huella/resellar.py`) **checks that file match and refuses to resell the one who does not comply with it**, saying that we have to resonate.
 
-Resellado por script, con `sha256` de antes y después
-(`bench/salidas-huella/resellado.json`); sustitución **textual** de cada valor
-para no reformatear 210 aristas:
+Resellated by script, with `sha256` before and after (`bench/salidas-huella/resellado.json`); replacement **textual** of each value not to reform 210 edges:
 
-| fichero | `sha256` antes | `sha256` después | `contrato` | `motor` |
+| file | `sha256` before | `sha256` after | `contrato` | `motor` |
 |---|---|---|---|---|
 | `doc_calibre.json` | `6ddaf432968df306…` | `9b90f564bce5a80f…` | `6af6b556299be217` → `5761de1dcf0ab811` | `3da2baca1ac6a142` → `5ccb326907e06e1e` |
-| `doc_libreoffice.json` | `3665baef1ee6c8fb…` | `33bc2c00aa77d3c8…` | ídem | `1bff3e5f4b6bb247` → `ffe3c41451f77538` |
-| `doc_pandoc.json` | `bae8f1fe1513e700…` | `7b11eab77a4dd49d…` | ídem | `a456af70d46d7aac` → `f750a96c5bcb196a` |
-| `ffmpeg.json` | `918d9722601939b0…` | `d6dae33a8793e55f…` | ídem | `8f6a26c1b2ac3a5f` → `7ae39d39a9f5b509` |
-| `imagemagick.json` | `cd6a0d4691f69076…` | `78d8fc7d996c8a48…` | ídem | `9021aa532cdfdc5a` → `277736c49b765989` |
+| `doc_libreoffice.json` | `3665baef1ee6c8fb…` | `33bc2c00aa77d3c8…` | same as above | `1bff3e5f4b6bb247` → `ffe3c41451f77538` |
+| `doc_pandoc.json` | `bae8f1fe1513e700…` | `7b11eab77a4dd49d…` | same as above | `a456af70d46d7aac` → `f750a96c5bcb196a` |
+| `ffmpeg.json` | `918d9722601939b0…` | `d6dae33a8793e55f…` | same as above | `8f6a26c1b2ac3a5f` → `7ae39d39a9f5b509` |
+| `imagemagick.json` | `cd6a0d4691f69076…` | `78d8fc7d996c8a48…` | same as above | `9021aa532cdfdc5a` → `277736c49b765989` |
 
-*(Ese `sha256` de después es el del resellado. Los ficheros llevan además una
-`nota_resellado` añadida en un segundo paso, así que el del árbol final es otro:*
+*(That's him `sha256` the files also carry a
+`nota_resellado` added in a second step, so the one with the final tree is another:*
 `doc_calibre` `8aa31ecc2182225a…`, `doc_libreoffice` `ad857071e6440a21…`,
 `doc_pandoc` `4ee7cee92031081f…`, `ffmpeg` `c5c38aa82500bddc…`, `imagemagick`
 `7fc148ee95b673d8…`.*)*
 
-**`invocacion` no se movió** (`3a2c16603bb46673` en los diez casos): ese
-componente hashea el fichero entero con `normalizar()` y el arreglo no lo toca.
+**`invocacion` he didn't move** (`3a2c16603bb46673` in the ten cases): this component has the entire file with `normalizar()` and the arrangement doesn't touch.
 
-Cada fichero lleva ahora una `nota_resellado` que dice **que fue por cambio de
-algoritmo y no por resondeo**. Es la trampa 44: la `nota_huella` que traían
-seguía siendo cierta y ya no explicaba los valores escritos, y quien la leyera
-habría deducido un resondeo que no existió.
+Each file now carries one `nota_resellado` he says **that was by changing algorithm and not by resonating**. This is pitfall 44: the `nota_huella` which they brought was still true and no longer explained the written values, and who the lawmaker would have deduced a resonance that did not exist.
 
-**El grafo, después de todo:**
+**The graph, after all:**
 
 ```
 {"por_estado": {"real": 210, "nominal": 5}, "total": 215,
  "diagnostico": {"sin_huella": [], "caducados": {}, "build_distinto": []}}
 ```
 
-**Cero minutos de máquina. No hay que resondear.**
+**Zero minutes of machine.**
 
 ---
 
-## 8. Las pruebas: 6 fallan sin el arreglo, 38 pasan con él — MEDIDO
+## 8. The test: 6 fail without the arrangement, 38 pass with him — MEASURED
 
-Clase nueva `TablasDeDatos` en `pruebas/test_sondeo.py`, 10 pruebas. Ejecutadas
-con el `huella.py` de HEAD puesto en el disco y restaurado por `sha256` en un
+New class `TablasDeDatos` in `pruebas/test_sondeo.py`, 10 executed with the `huella.py` HEAD placed on the disk and restored by `sha256` in a
 `finally` (`bench/salidas-huella/sin_arreglo.py`):
 
-| | con el arreglo | **sin el arreglo** |
+| | under the | **without the settlement** |
 |---|---|---|
 | `pruebas/test_sondeo.py` | **38 passed** | 32 passed, **6 failed** |
 
-Las seis que caen sin el arreglo:
+The six that fall without the arrangement:
 
 * `test_tocar_el_BUCLE_que_puebla_la_tabla_SI_caduca_el_sondeo`
 * `test_tocar_el_bucle_de_un_DICCIONARIO_tambien_caduca`
@@ -373,148 +279,81 @@ Las seis que caen sin el arreglo:
 * `test_el_componente_MOTOR_ve_las_constantes_de_MODULO`
 * `test_las_constantes_reales_de_los_motores_caducan_su_huella`
 
-Las cuatro que pasan en los dos son controles de **no regresión** —granularidad
-por motor, el bucle de lo no alcanzado, el contenido de las tablas—, y tienen
-que pasar en los dos: son la mitad del equilibrio.
+The four that pass in both are controls **non-regression** —granularity by motor, the loop of the unsuccessful, the contents of the boards—and they have to pass in the two: they are half the balance.
 
-**Un fallo propio que hay que reportar.** `test_el_ORDEN_de_los_bucles_importa`
-pasaba en la primera versión **por la razón equivocada**: mi permutación cortaba
-un bucle por la mitad, la fuente no compilaba, `de_alcance()` devolvía
-`nocompila:…` y el `assertNotEqual` salía verde. Es la trampa 38 exacta —dos
-causas distintas con la misma pinta de éxito— y por eso no aparecía en la lista
-de fallos sin el arreglo. Corregida: la prueba **compila las dos fuentes con
-`ast.parse` antes de comparar**.
+**A mistake of your own that you have to report.** `test_el_ORDEN_de_los_bucles_importa` I was in the first version **for the wrong reason**: my permutation cut a loop in half, the source didn't compile, `de_alcance()` back
+`nocompila:…` and the `assertNotEqual` was the pitfall 38 exactly — two different causes with the same success pin — and that's why it didn't appear on the list of bugs without the arrangement **compiles the two sources with
+`ast.parse` before comparison**.
 
-Y el requisito de la trampa 48 —*cuando publiques el tamaño de una tabla,
-publica dos elementos de ella*— está como prueba, no como frase:
-`test_las_seis_tablas_llevan_su_CONTENIDO_no_solo_su_tamano` comprueba dos
-elementos reales de cada una de las seis (`.csv`/`.gltf` en `EXT_FAMILIA`,
-`.png`/`.mp4` en `EXT_A_FIRMAS`, `.rgb`/`.g4` en `EXT_SIN_FIRMA`,
-`.csv`/`.ndjson` en `EXT_TABULARES`, `b"isom"`/`b"avif"` en `MARCAS_FTYP`).
+And the requirement of the pitfall 48 —*when you post the size of a table, publish two elements of it*— it's like test, not like phrase:
+`test_las_seis_tablas_llevan_su_CONTENIDO_no_solo_su_tamano` checks out two actual elements of each of the six (`.csv`/`.gltf` in `EXT_FAMILIA`,
+`.png`/`.mp4` in `EXT_A_FIRMAS`, `.rgb`/`.g4` in `EXT_SIN_FIRMA`,
+`.csv`/`.ndjson` in `EXT_TABULARES`, `b"isom"`/`b"avif"` in `MARCAS_FTYP`).
 
-### Suite completa
+### Complete Suite
 
-**`260 passed, 1 failed, 6 skipped`** en 224 s. Partíamos de `251 passed,
-6 skipped` y añadí 10 pruebas: **261 − 1**.
+**`260 passed, 1 failed, 6 skipped`** in 224 s. We were leaving `251 passed, 6 skipped` and add 10 tests: **261 − 1**.
 
-El fallo es `test_hito7.py::ApiDefensas::test_el_asa_llega_al_empezar`, un
-**umbral de tiempo** (`assertLess(ms, 250)`, midió 417,2). **No es mío y es
-ruido de máquina**: `test_hito7.py` no se ha tocado y no consulta la huella;
-reejecutada aislada, **pasa**. Es la trampa 36 con otro traje: hay otro agente
-en la máquina y esa prueba tiene el umbral pegado al suelo de ruido. Lo dejo
-anotado como pendiente ajeno, no lo arreglo (no es mi fichero).
+The bug is `test_hito7.py::ApiDefensas::test_el_asa_llega_al_empezar`, a
+**time threshold** (`assertLess(ms, 250)`, myself 417,2). **It's not mine and it's machine noise**: `test_hito7.py` it has not been touched and does not consult the footprint;
+isolated, **passes**. This is pitfall 36 with another suit: there is another agent on the machine and that test has the threshold glued to the noise floor. I leave it scored as a foreign slope, not fix it (it is not my file).
 
 ---
 
-## 9. Qué sigue sin ver esta huella
+## 9. What's still missing this print
 
-Los seis límites de `huella.py` §2.8, con los cambios marcados:
+The six limits of `huella.py` §2.8, with the changes marked:
 
-1. **No es por CATEGORÍA.** Sin cambios: tocar la sonda de audio sigue caducando
-   las aristas de imagen. Sigue siendo la concesión consciente.
-2. **El cierre es ESTÁTICO.** Sin cambios en la naturaleza, **mejor en el
-   alcance**: ahora también entra lo que un bucle de nivel superior escribe. Un
-   `getattr`, una tabla de despacho construida en ejecución o un `importlib`
-   siguen invisibles.
-3. **No ve fuera de `filex`.** Sin cambios. Sigue **PENDIENTE** que el `build`
-   cubra el intérprete y las bibliotecas.
-4. **No ve los DATOS.** **Sin cambios, y conviene subrayarlo porque es justo la
-   confusión que este encargo podía crear:** una tabla escrita **en el código**
-   entra desde hoy; `bench/salidas-referencia/referencia.json` y el `corpus/`
-   siguen fuera y **eso no cambia**. La huella es del código, no de los datos de
-   entrada.
-5. **Un fichero sin `huella` se aplica igual.** Sin cambios (regla de legado).
-6. **NUEVO: una sentencia ejecutable de nivel superior que no muta ningún nombre
-   de módulo sigue fuera**, y es deliberado (§4.2). Si algún día una de ellas
-   muta un objeto **importado**, cae en el límite 3 y no la ve nadie.
+1. **It's not about CATEGORY.** No change: touching the audio probe continues to expire the image edges. Conscious concession remains.
+2. **The closure is STATISTIC.** No changes in nature, **better in scope**: now also enters what a higher-level loop writes
+   `getattr`, a work desk built in execution or a `importlib` they're still invisible.
+3. **He doesn't see out of it `filex`.** No change **PENDING** that the `build` cover the interpreter and libraries.
+4. **He doesn't see the DATA.** **Without change, and it is worth underlining because it is just the confusion that this commission could create:** a written table **in the code** enters from today; `bench/salidas-referencia/referencia.json` and the `corpus/` they're still out and **that doesn't change**. The print is from the code, not from the input data.
+5. **A file without a file `huella` applies equally.** No change (Legacy rule)).
+6. **NEW: a higher-level executable sentence that does not mutate any module name is still out**, and is deliberate (§4.2). If one of them ever mutates an object **imported**, falls on the limit 3 and no one sees it.
 
-Y uno que no estaba escrito y ahora sí: **la huella editada a mano la sigue
-anulando entera** (límite 6 de D1, renumerado aquí como parte del 5). El
-resellado por script con `sha256` de antes y después es la defensa de
-procedimiento, no de código.
+And one that wasn't written and now yes: **the hand-published print keeps it completely overturning** (limit 6 of D1, renumbered here as part of the 5). Remarked by script with `sha256` before and after it is the defense of procedure, not code.
 
 ---
 
-## 10. Pendientes que dejo abiertos
+## 10. Open items that I leave open
 
-1. **`test_hito7.py::test_el_asa_llega_al_empezar` tiene el umbral pegado al
-   suelo de ruido** (250 ms declarados; 417 medidos con otro agente en la
-   máquina, 3,4 s aislada). No es mi fichero. **PENDIENTE de otro reparto.**
-2. **`_mutados()` no distingue un método mutador de uno de consulta.** `X.get(k)`
-   hace entrar la sentencia igual que `X.add(k)`. Es deliberado —conservador—
-   pero significa que un `for` de nivel superior que solo LEE una tabla la
-   arrastra al cierre. En `verificador.py` no ocurre; en un fichero futuro sí
-   podría, y sería un falso positivo. **PENDIENTE de medir si alguna vez
-   molesta.**
-3. **El componente `contrato` sigue teniendo una sola entrada, `verificar()`.**
-   El punto 5 vive dentro de la conversión, no de `verificar()`; si algún día
-   `nucleo.py` decide parte del veredicto, la huella no lo verá. **PENDIENTE**,
-   y no es mío (`nucleo.py` es del agente Y).
+1. **`test_hito7.py::test_el_asa_llega_al_empezar` has the threshold attached to the noise floor** (250 ms declared; 417 measured with another agent on the machine, 3,4 is isolated). It is not my file. **PENDING de otra cast.**
+2. **`_mutados()` does not distinguish a mutating method from a consultation.** `X.get(k)` makes the sentence go in just like `X.add(k)`. It is deliberate —conservative — but it means a `for` higher than only LEE one board drags it to the close `verificador.py` it doesn't happen; in a future file it could, and it would be a false positive. **PENDING to measure if you ever bother.**
+3. **The component `contrato` still having a single entrance, `verificar()`.** Point 5 lives within conversion, not of `verificar()`; if at some point
+   `nucleo.py` decides part of the verdict, the print will not see. **PENDING**, and it's not mine (`nucleo.py` it's Agent Y's).
 
 ---
 
-## 11. Propuestas de trampa para `CLAUDE.md` — **NO APLICADAS**
+## 11. Propositions of pitfalls `CLAUDE.md` — **NOT APPLIED**
 
-Rango 58-61, agrupadas para caber.
+Rank 58-61, groupings to fit.
 
-> **58. Una trampa puede acertar el HECHO y errar la CAUSA, y entonces su
-> arreglo se queda corto — MEDIDO** (`bench/huella-y-tablas.md` §2). La trampa
-> 49 denunció que *«`EXT_A_FIRMAS`, `EXT_FAMILIA`, `EXT_SIN_FIRMA`, `FIRMAS` y
-> `MARCAS_FTYP` son tablas de módulo, no llamadas»*, y el hecho era cierto:
-> arreglar `EXT_FAMILIA` movió 3 de las 53 salidas sin caducar una arista. Pero
-> **las cinco estaban en el cierre**, y **`FIRMAS`, `MARCAS_FTYP` y
-> `EXT_TABULARES` sí caducaban**: el agujero era de **3 de 5**. La frontera no
-> era «tabla contra llamada» sino **el SITIO DEL VALOR**: una tabla declarada
-> vacía y poblada por un `for` de nivel superior se hashea vacía. Quien hubiera
-> arreglado *«que las tablas entren»* habría escrito código para un problema que
-> no existía y **habría dejado el que sí**. **Antes de arreglar una trampa
-> ajena, reproduce su medida y sondea su mecanismo: el hecho no implica la
-> causa.** Corolario del mismo sitio: **el arreglo correcto apareció en un
-> SEGUNDO componente que la trampa no miraba** —`HILOS`, `MARGEN_TOPE`,
-> `TIMEOUT_DENTRO` y `entorno()` tenían el mismo agujero en la huella de motor,
-> y `TIMEOUT_DENTRO` es el tope que corre dentro del contenedor.
+> **58. A pitfall can close the HOW and err the CAUS, and then its arrangement is short — MEASURED** (`bench/huella-y-tablas.md` §2). Pitfall 49 reported that *«`EXT_A_FIRMAS`, `EXT_FAMILIA`, `EXT_SIN_FIRMA`, `FIRMAS` and
+> `MARCAS_FTYP` are module tables, not called»*, and the fact was true:
+> fixed `EXT_FAMILIA` moved 3 of the 53 without a rim of a rim
+> **the five were at the close**, and **`FIRMAS`, `MARCAS_FTYP` and
+> `EXT_TABULARES` yes, they did**: the hole was **3 of 5**. The border was not "tabla contra llamada" but rather "tabla contra llamamiento" **the SITE OF VALUE**: a table declared empty and populated by a `for` he'd have been empty, whoever'd arranged *«that the tables enter»* I would have written code for a problem that did not exist and **I would have left the one who did**. **Before I set a pitfall
+> others, reproduces its measure and probes its mechanism: the fact does not imply the cause.** Choral of the same site: **the correct arrangement appeared in a SECOND component that the pitfall did not look** —`HILOS`, `MARGEN_TOPE`,
+> `TIMEOUT_DENTRO` and `entorno()` they had the same hole in the engine print, and `TIMEOUT_DENTRO` it's the top that runs inside the container.
 >
-> **59. Un ratio contra una cifra publicada en otro informe mide dos máquinas,
-> no dos códigos — MEDIDO** (ídem §6). La huella nueva dio **257,27 ms** frente
-> a los **162,04** que publicó D1: **×1,59**, y parecía el coste del arreglo.
-> Medido **pareado dentro de la misma tanda**, el algoritmo **viejo** dio
-> **257,59 ms** en esta máquina: el coste real es **×1,25**, y el resto era la
-> tanda. Es la regla de §3 —*las cifras absolutas de tandas distintas no son
-> comparables*— aplicada al caso que más invita a saltársela: **cuando compares
-> tu versión con una cifra histórica, mide TAMBIÉN la versión histórica en tu
-> tanda, o no publiques el ratio.**
+> **59. A ratio against a figure published in another report measures two machines, not two codes — MEASURED** (same as above §6). The new print gave **257,27 ms** compared with the **162,04** published D1: **×1,59**, and seemed to be the cost of the arrangement.
+> Measured **paired inside the same batch**, the algorithm **old** returned
+> **257,59 ms** in this machine: the actual cost is **×1,25**, and the rest was the batch §3 —*absolute figures of different tandas are not comparable*— applied to the case that most invites to step: **when you compare your version with a historical figure, measure the historical version in your batch, or don't post the ratio.**
 >
-> **60. Una prueba de AST puede pasar porque la fuente NO COMPILA — MEDIDO**
-> (ídem §8). `test_el_ORDEN_de_los_bucles_importa` permutaba dos bucles cortando
-> uno por la mitad; la fuente no compilaba, `de_alcance()` devolvía su valor de
-> degradación `nocompila:<sha>` —distinto de cualquier huella válida por
-> diseño— y el `assertNotEqual` **salía verde con el arreglo y sin él**. Se
-> descubrió solo porque no aparecía en la lista de fallos esperados. Es la
-> trampa 38 en el arnés de la huella y la 42 un nivel más abajo: **toda prueba
-> que compare huellas de dos fuentes tiene que comprobar que las dos COMPILAN
-> antes de compararlas** — el camino de degradación de un módulo bien escrito es
-> también un camino de falso verde.
+> **60. A STD test can happen because the source DO NOT COMPILATE — MEASURED** (same as above §8). `test_el_ORDEN_de_los_bucles_importa` I was commuting two loops cutting one in half; the source was not compiling, `de_alcance()` returned its degradation value `nocompila:<sha>` —different from any print valid by design—and the `assertNotEqual` **it was green with the arrangement and without it**. It was discovered just because it didn't appear on the list of expected failures
+> pitfall 38 on the harness of the footprint and the 42 a level below: **any test that compares prints from two sources has to check that the two COMPILANs before comparing them** — the path of degradation of a well-written module is also a path of false pass.
 >
-> **61. Un cambio de ALGORITMO de huella caduca todo lo sellado sin que el
-> código medido haya cambiado, y la diferencia se demuestra ANTES de tocar
-> nada — MEDIDO** (ídem §7). Resellar los cinco ficheros de sondeo es legítimo
-> aquí y sería indulgencia en el caso contrario, y lo único que separa las dos
-> cosas es una comprobación que hay que hacer **con el algoritmo viejo, antes de
-> escribir**: si la huella guardada coincide con la que el algoritmo anterior
-> calcula sobre el árbol de ahora, el código medido es el mismo y se **sella**;
-> si no, ese fichero ya estaba caducado y hay que **resondearlo**. El script lo
-> comprueba por fichero y se niega a resellar el que no cumpla. Con eso, cambiar
-> el algoritmo costó **0 minutos de máquina** y el grafo siguió en **210 `real`,
-> 5 `nominal`**. Y va acompañado, porque si no la trampa 44 muerde: **una
-> `nota_huella` que sigue siendo cierta puede dejar de explicar los valores que
-> tiene al lado**, así que el resellado deja escrito que fue por algoritmo y no
-> por resondeo.
+> **61. A change of trace ALGORITMO decodes everything sealed without the measured code changed, and the difference is shown BEFORE touching anything — MEASURED** (same as above §7). Rechecking the five probing files is legitimate here and would be indulgence in the opposite case, and the only thing that separates the two things is a check that needs to be done **with the old algorithm, before writing**: if the saved print matches the previous algorithm
+> calculates on the tree now, the code measured is the same and is calculated **sella**;
+> if not, that file was already expired and you have to **resonate**. The script checks it by file and refuses to re-check the one that does not comply. With that, changing the algorithm cost **0 minutes machine** and the graph continued **210 `real`, 5 `nominal`**. And he's accompanied, because if he doesn't cheat 44 bite: **a
+> `nota_huella` that is still true can stop explaining the values that you have next to**, so the reprint leaves written that it was by algorithm and not by resonating.
 
 ---
 
-## 12. Reproducir
+## 12. Reproduce
 
-Todo desde la raíz del repositorio, sin GPU y sin motores externos:
+All from the root of the repository, without GPU and without external motors:
 
 ```
 python bench/salidas-huella/censo_alcance.py      # el mecanismo (sec.2)
@@ -532,6 +371,5 @@ python bench/salidas-huella/sin_arreglo.py        # las 6 que fallan (sec.8)
 python -m pytest pruebas/test_sondeo.py -q        # 38 passed
 ```
 
-`censo_alcance.py`, `historia*.py`, `granularidad.py`, `control_motor.py` y
-`resellar.py` cargan `HEAD:filex/huella.py` en `_huella_head.py`, que es un
-temporal regenerable y no se versiona.
+`censo_alcance.py`, `historia*.py`, `granularidad.py`, `control_motor.py` and
+`resellar.py` load `HEAD:filex/huella.py` in `_huella_head.py`, which is a regenerable time and is not versioned.
