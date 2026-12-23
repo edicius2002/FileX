@@ -199,7 +199,8 @@ def main() -> int:
         "c4_motores": c4_motores(),
         "c5_segunda_capa": c5_segunda_capa(),
     }
-    print(json.dumps(datos, indent=2, ensure_ascii=False))
+    # Las cabeceras binarias de LFS pueden contener caracteres ajenos a CP1252.
+    print(json.dumps(datos, indent=2))
     args.json.write_text(json.dumps(datos, indent=2, ensure_ascii=False) + "\n",
                          encoding="utf-8")
     print("\nescrito %s" % args.json)

@@ -82,10 +82,12 @@ class Libros(documentos.Cobertura):
     def test_cinco_pares_importes_autores_alternativas_y_guia(self):
         libros = {"epub": _capitulos(self.base)}
         for origen, destino in r5.PARES:
+            # Las salidas son entradas de pares posteriores. Si falta Calibre,
+            # la omisión debe detener toda la prueba, no solo un subcaso.
+            salida = self.convertir(motor_contenedor.CalibreEnContenedor(),
+                                    libros[origen], destino)
+            libros.setdefault(destino, salida)
             with self.subTest(origen=origen, destino=destino):
-                salida = self.convertir(motor_contenedor.CalibreEnContenedor(),
-                                        libros[origen], destino)
-                libros.setdefault(destino, salida)
                 datos = salida.read_bytes()
                 esperado = replace(ORIGINAL, indice=INDICE)
                 if "mobi" in (origen, destino):
