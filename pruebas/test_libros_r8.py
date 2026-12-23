@@ -2,6 +2,7 @@
 from dataclasses import replace
 import shutil
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -54,7 +55,8 @@ class Libros(documentos.Cobertura):
                 alterado.write_bytes(_cambiar_epub(libro.read_bytes(), b"Sierra 257",
                                                      b"Sierra 250", "dos.xhtml"))
                 self.comprobar(str(alterado), str(salida), "aviso", "D9")
-                vuelta = self.convertir(motor_contenedor.CalibreEnContenedor(), salida, "epub")
+                with patch.object(self, "base", salida.parent):
+                    vuelta = self.convertir(motor_contenedor.CalibreEnContenedor(), salida, "epub")
                 epub = vuelta.read_bytes()
                 self.assertEqual(desglosar_muestra(epub, "epub"), esperado)
                 # Sin declaración explícita, conservar también el último capítulo.

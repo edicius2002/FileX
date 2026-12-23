@@ -6,427 +6,427 @@
   "huella": {
     "motor": "448148bfc913accb",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "01d5fa00c5a96239"
+    "contrato": "9804c11b617a0c69"
   },
   "interprete": "3.11",
   "aristas": {
     "avi>flac": {
       "estado": "real",
-      "ms": 107.38,
+      "ms": 225.66,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>gif": {
       "estado": "real",
-      "ms": 531.46,
+      "ms": 1719.17,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>m4a": {
       "estado": "real",
-      "ms": 213.34,
+      "ms": 657.36,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>mkv": {
       "estado": "real",
-      "ms": 421.74,
+      "ms": 1080.05,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>mov": {
       "estado": "real",
-      "ms": 547.26,
+      "ms": 806.49,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>mp3": {
       "estado": "real",
-      "ms": 144.93,
+      "ms": 384.09,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>mp4": {
       "estado": "real",
-      "ms": 390.81,
+      "ms": 1184.2,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>ogg": {
       "estado": "real",
-      "ms": 261.89,
+      "ms": 469.57,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>opus": {
       "estado": "real",
-      "ms": 168.85,
+      "ms": 441.54,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>wav": {
       "estado": "real",
-      "ms": 110.22,
+      "ms": 330.2,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avi>webm": {
       "estado": "real",
-      "ms": 1233.67,
+      "ms": 2827.09,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "flac>m4a": {
       "estado": "real",
-      "ms": 305.61,
+      "ms": 549.21,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "flac>ogg": {
       "estado": "real",
-      "ms": 256.95,
+      "ms": 568.25,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "m4a>flac": {
       "estado": "real",
-      "ms": 108.39,
+      "ms": 390.91,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "m4a>mp3": {
       "estado": "real",
-      "ms": 153.83,
+      "ms": 539.14,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "m4a>ogg": {
       "estado": "real",
-      "ms": 203.38,
+      "ms": 809.81,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "m4a>opus": {
       "estado": "real",
-      "ms": 148.09,
+      "ms": 532.85,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "m4a>wav": {
       "estado": "real",
-      "ms": 107.3,
+      "ms": 412.85,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>avi": {
       "estado": "real",
-      "ms": 358.33,
+      "ms": 945.84,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>flac": {
       "estado": "real",
-      "ms": 123.16,
+      "ms": 499.33,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>gif": {
       "estado": "real",
-      "ms": 447.14,
+      "ms": 1477.58,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>m4a": {
       "estado": "real",
-      "ms": 583.39,
+      "ms": 1376.84,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>mov": {
       "estado": "real",
-      "ms": 377.86,
+      "ms": 1013.2,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>mp3": {
       "estado": "real",
-      "ms": 149.56,
+      "ms": 431.84,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>ogg": {
       "estado": "real",
-      "ms": 214.97,
+      "ms": 704.7,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>opus": {
       "estado": "real",
-      "ms": 142.98,
+      "ms": 627.45,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>wav": {
       "estado": "real",
-      "ms": 98.26,
+      "ms": 520.61,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mkv>webm": {
       "estado": "real",
-      "ms": 1273.14,
+      "ms": 2857.8,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>avi": {
       "estado": "real",
-      "ms": 464.87,
+      "ms": 1101.59,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>flac": {
       "estado": "real",
-      "ms": 146.03,
+      "ms": 405.9,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>gif": {
       "estado": "real",
-      "ms": 620.95,
+      "ms": 1459.38,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>m4a": {
       "estado": "real",
-      "ms": 522.31,
+      "ms": 717.68,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>mkv": {
       "estado": "real",
-      "ms": 689.29,
+      "ms": 956.82,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>mp3": {
       "estado": "real",
-      "ms": 315.28,
+      "ms": 439.76,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>mp4": {
       "estado": "real",
-      "ms": 485.2,
+      "ms": 1088.61,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>ogg": {
       "estado": "real",
-      "ms": 250.49,
+      "ms": 578.84,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>opus": {
       "estado": "real",
-      "ms": 185.54,
+      "ms": 547.11,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>wav": {
       "estado": "real",
-      "ms": 144.46,
+      "ms": 530.52,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mov>webm": {
       "estado": "real",
-      "ms": 1283.13,
+      "ms": 3409.68,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp3>m4a": {
       "estado": "real",
-      "ms": 378.98,
+      "ms": 861.24,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp3>ogg": {
       "estado": "real",
-      "ms": 277.39,
+      "ms": 1140.38,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp3>opus": {
       "estado": "real",
-      "ms": 189.29,
+      "ms": 795.23,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp4>avi": {
       "estado": "real",
-      "ms": 463.46,
+      "ms": 1349.9,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp4>flac": {
       "estado": "real",
-      "ms": 129.16,
+      "ms": 442.62,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp4>mov": {
       "estado": "real",
-      "ms": 398.66,
+      "ms": 1422.73,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp4>ogg": {
       "estado": "real",
-      "ms": 304.45,
+      "ms": 767.1,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp4>opus": {
       "estado": "real",
-      "ms": 194.31,
+      "ms": 400.19,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mp4>wav": {
       "estado": "real",
-      "ms": 134.86,
+      "ms": 340.07,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ogg>flac": {
       "estado": "real",
-      "ms": 116.33,
+      "ms": 461.56,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ogg>m4a": {
       "estado": "real",
-      "ms": 583.17,
+      "ms": 1304.95,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ogg>mp3": {
       "estado": "real",
-      "ms": 159.26,
+      "ms": 433.64,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ogg>opus": {
       "estado": "real",
-      "ms": 180.16,
+      "ms": 368.74,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ogg>wav": {
       "estado": "real",
-      "ms": 159.78,
+      "ms": 260.78,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "opus>flac": {
       "estado": "real",
-      "ms": 127.16,
+      "ms": 426.76,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "opus>m4a": {
       "estado": "real",
-      "ms": 384.29,
+      "ms": 1005.98,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "opus>mp3": {
       "estado": "real",
-      "ms": 253.33,
+      "ms": 642.77,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "opus>ogg": {
       "estado": "real",
-      "ms": 364.74,
+      "ms": 750.52,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "opus>wav": {
       "estado": "real",
-      "ms": 140.56,
+      "ms": 630.23,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "wav>ogg": {
       "estado": "real",
-      "ms": 273.82,
+      "ms": 559.12,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>avi": {
       "estado": "real",
-      "ms": 417.75,
+      "ms": 1269.32,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>flac": {
       "estado": "real",
-      "ms": 124.34,
+      "ms": 523.16,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>gif": {
       "estado": "real",
-      "ms": 384.67,
+      "ms": 1559.36,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>m4a": {
       "estado": "real",
-      "ms": 228.73,
+      "ms": 801.58,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>mkv": {
       "estado": "real",
-      "ms": 361.76,
+      "ms": 1129.64,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>mov": {
       "estado": "real",
-      "ms": 370.36,
+      "ms": 1421.89,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>mp3": {
       "estado": "real",
-      "ms": 184.28,
+      "ms": 646.26,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>mp4": {
       "estado": "real",
-      "ms": 398.57,
+      "ms": 1491.3,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>ogg": {
       "estado": "real",
-      "ms": 153.39,
+      "ms": 774.79,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>opus": {
       "estado": "real",
-      "ms": 116.6,
+      "ms": 529.8,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webm>wav": {
       "estado": "real",
-      "ms": 106.97,
+      "ms": 494.9,
       "veredicto": "ok",
       "motivo": "contrato ok"
     }
