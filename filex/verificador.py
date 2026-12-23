@@ -1267,9 +1267,11 @@ def _isobmff(fh, tam_fichero: str) -> dict:
                     ts, dur = _u32(c, 12), _u32(c, 16)
                 if ts:
                     d["duracion_s"] = round(dur / ts, 4)
+                    estado["timescale"] = ts
             elif tipo == b"trak":
                 estado["handler"] = None
                 estado["pista"] = {}
+                estado["edicion"] = None
                 recorre(di, df, prof + 1)
                 p = estado.get("pista") or {}
                 h = estado["handler"]
@@ -1279,6 +1281,19 @@ def _isobmff(fh, tam_fichero: str) -> dict:
                 elif h == b"soun":
                     p["tipo"] = "audio"
                     d["n_audio"] += 1
+                    # Una edición AAC a velocidad normal puede omitir las
+                    # muestras de preparación que mdhd incluye en el medio.
+                    edicion = estado["edicion"]
+                    if edicion and p.get("codec") == "mp4a" and d.get("duracion_s"):
+                        duracion, inicio = edicion
+                        ts = estado["timescale"]
+                        sr = p.get("sample_rate_mdhd")
+                        if (sr and sr == p.get("sample_rate") and 0 < inicio <= 1024
+                                and duracion > 0 and ts >= 1000
+                                and abs(duracion / ts - d["duracion_s"]) <= 1 / ts + 0.00005
+                                and abs(duracion / ts + inicio / sr - p["duracion_s"])
+                                <= 1 / ts + 0.00005):
+                            p["duracion_editada_s"] = round(duracion / ts, 4)
                 elif h in (b"subt", b"sbtl", b"text"):
                     p["tipo"] = "subtitulo"
                     d["n_subtitulo"] += 1
@@ -1286,6 +1301,12 @@ def _isobmff(fh, tam_fichero: str) -> dict:
                     p["tipo"] = "otro"
                 if p.get("tipo") != "otro":
                     d["pistas"].append(p)
+            elif tipo == b"elst":
+                fh.seek(di)
+                c = fh.read(min(df - di, 28))
+                if (len(c) in (20, 28) and c[0] in (0, 1) and df - di == 20 + 8 * c[0]
+                        and _u32(c, 4) == 1 and _u32(c, len(c) - 4) == 65536):
+                    estado["edicion"] = struct.unpack_from(">Qq" if c[0] else ">Ii", c, 8)
             elif tipo == b"tkhd":
                 fh.seek(di)
                 c = fh.read(min(df - di, 92))
@@ -4835,14 +4856,16 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
         # pista de audio 20,0232 s. Comparar con el contenedor daba un falso
         # fallo de 15,6 ms; comparar contenedor de salida contra pista de
         # entrada daba otro de 23 ms en sentido contrario.
-        for s_, clave in ((sonda_ent, "e"), (sonda, "s")):
-            for x in s_.get("pistas", []):
-                if x.get("tipo") == "audio" and x.get("duracion_s"):
-                    if clave == "e":
-                        due = x["duracion_s"]
-                    else:
-                        du = x["duracion_s"]
-                    break
+        def audio(s):
+            return next((x for x in s.get("pistas", []) if x.get("tipo") == "audio"), {})
+
+        entrada, salida = audio(sonda_ent), audio(sonda)
+        due = entrada.get("duracion_s") or due
+        du = salida.get("duracion_s") or du
+        # Si el origen solo declara la duración del contenedor (p. ej. MKV),
+        # comparar contra el intervalo reproducible, sin sumar el retardo AAC.
+        if not entrada.get("duracion_s") and dest == "m4a":
+            du = salida.get("duracion_editada_s") or du
     if du and due and not p.get("recortar") and not p.get("fps"):
         solo_v = sonda.get("n_video", 0) > 0
         tol = TOL_DURACION_VIDEO if solo_v else _tolerancia_audio(
