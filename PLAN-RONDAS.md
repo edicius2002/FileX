@@ -6,15 +6,97 @@ Este plan indica quién puede empezar, qué debe entregar y qué depende de ello
 
 ## Resultados de las rondas locales
 
-### Próxima ronda 8 · Trabajo en paralelo
+### Próxima ronda 9 · Trabajo en paralelo
 
 | Frente | Tarea | Criterio de cierre |
 |---|---|---|
-| Imagen de una página | Priorizar el caso PPTX → PDF → JPG con varias diapositivas y comprobar PNG | Evitar publicar varias imágenes concatenadas como un único JPG con `ok`. Conservar la selección explícita y la salida previa ante errores. |
-| OCR | Reservar un inventario escaneado de otro organismo y páginas de prosa | Medir por separado orden, códigos, importes, celdas partidas y huecos. Evitar cambiar el orden de la prosa al detectar tablas. |
-| Libros | Distinguir guía y cuerpo, pérdida de texto alternativo y orden de autores en las salidas | Mantener revisión para toda pérdida real. Aplicar las comprobaciones al verificador general solo en diseños que reconozca con certeza. |
-| Contenedores | Verificar los índices OpenDML y los PDF mixtos o con revisiones incrementales | Contrastar recuentos con la decodificación real, incluidas muestras truncadas y hojas fuera del árbol. |
-| Portabilidad | Probar la misma revisión en otro equipo y Linux nativo, con un controlador compatible con NVENC | Contrastar veredictos y puntos de cobertura, primera pista PCM, copia documental y codificador real de las cuatro muestras. |
+| Imagen | Dar prioridad al PNG directo de LibreOffice cuando la presentación tiene varias diapositivas | Contrastar una y varias diapositivas, también ocultas. Advertir de las omitidas. Comprobar la selección explícita y el destino previo. |
+| OCR | Buscar tablas escaneadas con celdas partidas, texto multilínea y huecos entre valores | Separar orden y exactitud de las cifras. Conservar el orden de la prosa a dos columnas. |
+| Libros | Revisar los cinco parciales de Calibre, la pérdida de alternativas en MOBI y el pie visible de las presentaciones | Contrastar texto, recursos y guía con lectores independientes. Conservar avisos ante pérdidas. |
+| Contenedores | Extender OpenDML a varias pistas y PDF a revisiones comprimidas | Comparar cuadro por cuadro y página por página. Conservar controles truncados y de referencias obsoletas. |
+| Portabilidad | Repetir en otro equipo y Linux nativo, con memoria disponible y controlador compatible con NVENC | Comparar las 233 entradas, primera pista PCM, copia documental y codificador real de cuatro muestras. |
+
+### Ronda 8 local · Resultados del 23/12/2026
+
+**Imágenes.** Por Ghostscript, PPTX → PDF → JPG y PPTX → PDF → PNG
+entregaron una sola imagen. La primera por defecto produjo P1. Al indicar
+`--pagina 1` o `--pagina 2`, los píxeles coincidieron con la referencia
+correspondiente y el resultado fue `ok`. Pedir la página 3 mantuvo intacto
+el archivo anterior. En PDF de tres páginas también se verificaron los
+índices, la CLI y el servicio. TIFF conserva la secuencia. Véanse las
+[pruebas de contenido](pruebas/test_rutas_contenido.py).
+
+**Ruta directa pendiente.** En la instalación medida, PPTX → PNG usa
+LibreOffice y entregó una imagen con `ok` para dos diapositivas. Para elegir
+una concreta se puede usar `--pagina N`, que pasa por PDF. ODP se pudo
+generar, pero el catálogo instalado carecía de lector para volver a imagen.
+Los intentos con ODP preservaron la salida.
+
+**Densidad.** En Debian, el PNG intermedio de SVG → PNG → PDF heredó
+píxeles por centímetro. Al leer el PDF a 150 ppp, una imagen de 80 × 40
+quedó en 31 × 16. Indicando pulgadas antes de aplicar la densidad se
+recuperaron 80 × 40. También se comprobó la escala de un PNG de 300 × 150
+al escribir el PDF a 75 y 150 ppp en los tres entornos.
+
+**Matriz y certificación.** Con el código `b686d84` y los 173 sondeos de
+`d7547b9`, se planificaron 1.225 pares en Windows. Hubo 216 directas, 243
+cadenas, 35 identidades y 731 pares sin ruta. Solo cambió la ruta de
+TEX → ODT, que pasó por DOCX en lugar de HTML. De las 243 cadenas ejecutadas,
+147 dieron `ok`, 64 quedaron parciales y 32 dieron aviso. Sin fallos.
+Los avisos fueron 19 ICO por tamaño y 13 selecciones de primera página.
+Estas incluyen los dos BMP anteriores, cinco rutas de AZW3 y otras cinco de
+MOBI hacia AVIF, GIF, JPG, PNG o WebP y una de EPUB a JPG. Las once últimas
+figuraban como completas en la ronda 7. El control por salto deja pendiente
+la comparación del contenido final de cada cadena.
+
+En Windows y Ubuntu 26.04 en WSL2 coincidieron los veredictos y la cobertura
+de las 233 entradas directas por motor. En cada entorno hubo 223 completas,
+cinco parciales de Calibre y cinco omitidas, sin fallos ni avisos. Se
+reutilizaron las 233 entradas en otra caché por entorno. En Debian sin red
+coincidieron las 156 entradas comunes, 155 completas y una omitida.
+Los seis motores compartieron equipo y los tres documentales compartieron
+Docker Desktop. Siguen pendientes Linux nativo y un segundo equipo físico.
+
+**Pruebas.** En Windows se ejecutaron 793 casos con siete omisiones y cero
+fallos. Pasaron aparte el ráster de 8,882 Mpx y el trabajador RapidOCR CUDA.
+En total, 788 aprobados y cinco omitidos. Tres dependen de la combinación
+histórica de GPU, una de una ruta ausente y una de sustituir una entrada
+abierta, que Windows impidió. Pasaron 64 pruebas dirigidas en Ubuntu,
+incluida la sustitución de ruta, y 43 en Debian. También pasó la instalación
+aislada del paquete en Windows sin red.
+
+**Vídeo.** Las cuatro muestras en cada sistema conservaron códec, formato
+de píxel y 24 cuadros decodificables, incluido AV1 a diez bits. En Windows
+había 5.508 MiB libres y en la primera ejecución de Ubuntu 4.988 MiB, por
+debajo de los 6.000 MiB de reserva exigidos para la sonda. Se usó CPU en
+ambos, también al repetir en Ubuntu. La comprobación NVENC de Ubuntu
+corresponde a la ronda 7.
+
+**PDF y AVI.** En [cuatro PDF mixtos o incrementales](pruebas/test_pdf_r8.py)
+los recuentos cambiaron de 6, 6, 2 y 3 a 2, 4, 4 y 4, en el orden leído
+por Ghostscript. Nueve controles de daños o límites dieron P1. Se admiten
+hasta 16 revisiones clásicas de generación cero con 4.096 filas acumuladas
+o una revisión con XRef completa comprimida. Se validaron 23 árboles entre
+24 PDF del corpus. El escaneo superior a 8 MiB requirió estimación.
+El lector acepta el campo adicional `DocChecksum` de LibreOffice.
+El [control de índices OpenDML](scripts/verificar_opendml.py) rechazó los
+844 truncados, 15 daños internos y un segmento sobrante. Se cotejaron
+píxeles con FFmpeg incluso al sustituir un color sin cambiar la longitud,
+caso que los índices por sí solos aceptan. El ensayo se limita a una pista
+DIB24 a dos cuadros por segundo y queda fuera del verificador general.
+
+**Libros.** En Pandoc 3.9.0.2 se corrigió el orden de tres autores de EPUB
+a PPTX y ODP. Se mantuvieron tres textos alternativos en las descripciones
+accesibles y el título adicional. El pie visible sigue dando D9. En
+[el ensayo de libros](pruebas/test_libros_r8.py) AZW3 conservó las tres
+alternativas y MOBI6 perdió las tres. Al retirar la guía explícita del índice
+se conservó la página final en el cuerpo.
+
+**OCR.** En [las 13 filas de Ganadería](PLAN-OCR-GPU.md#ronda-8--inventario-escaneado-y-orden-de-prosa)
+RapidOCR en CPU conservó 117 posiciones, los 91 valores cotejados y 13
+huecos. Las descripciones y unidades se evaluaron por posición. El ensayo
+por filas bajó el acierto de orden de 16 a 9 posiciones en prosa a dos
+columnas y conservó 13 de 13 a una columna. Se mantiene el orden habitual.
 
 ### Ronda 7 local · Resultados del 23/12/2026
 

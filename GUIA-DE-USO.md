@@ -299,33 +299,36 @@ secuencia, la conversión falla y se conserva la salida anterior. Estos planes
 requieren un índice explícito y se miden aparte del catálogo predeterminado.
 
 Para GIF → PDF o TIFF se recompone cada cuadro antes de escribir la página.
-Si el origen es un PDF de varias páginas, el paso por PNG puede conservar
-solo la primera. Por eso, hacia ICO o BMP, FileX prioriza TIFF cuando está
-disponible. Un BMP admite una sola imagen. Si la ruta rasteriza un PDF con
-Ghostscript, FileX guarda la primera página en el BMP y avisa cuando el PDF
-tiene varias páginas o no puede confirmar que sea una sola. Para conservar
-todas las páginas usa TIFF.
 
-Puedes elegir una página al rasterizar un PDF con Ghostscript, también cuando
-el PDF es intermedio. Con una instancia de FileX en Python puedes pedir la
-segunda página de un libro que pase por PDF.
+**Elegir una página o diapositiva.** Cuando Ghostscript convierte un PDF
+a JPG o PNG, FileX guarda una sola imagen. También lo hace al generar un BMP
+mediante un PDF. Sin índice, usa la primera página y avisa si hay varias
+o si no pudo confirmar que sea una sola. Para conservar todas las páginas,
+convierte el PDF a TIFF. Hacia ICO o BMP se prefiere TIFF como intermedio.
 
-```python
-fx.convertir("libro.mobi", "pagina.bmp", {"pagina": 2})
+Usa `--pagina N` desde 1. En PPTX hacia JPG o PNG, el índice pide una ruta
+por PDF aunque LibreOffice pueda generar directamente un PNG. La ruta
+directa PPTX → PNG puede guardar solo la primera diapositiva sin aviso.
+El catálogo actual admite ODP como destino y carece de ruta de ODP a imagen.
+
+```powershell
+filex plan diapositivas.pptx segunda.jpg --pagina 2
+filex convertir diapositivas.pptx segunda.jpg --pagina 2
+filex convertir informe.pdf portada.png --pagina 1
 ```
 
-**JPG de una presentación con varias diapositivas.** Si `filex plan`
-indica PPTX → PDF → JPG, especifica la página. Sin índice, Ghostscript
-puede escribir varios JPEG consecutivos en el mismo archivo y FileX puede
-devolver `ok` aunque el visor solo muestre el primero. Para guardar la
-segunda diapositiva con esa ruta, usa la misma opción en Python.
+En Python usa el parámetro `pagina`. También se admite en `parametros`
+del servicio y de MCP, o en `--params` de la CLI.
 
 ```python
 fx.convertir("diapositivas.pptx", "segunda.jpg", {"pagina": 2})
+fx.convertir("libro.mobi", "pagina.bmp", {"pagina": 2})
 ```
 
-En la CLI pasa el mismo objeto JSON a `--params`. La numeración empieza en 1.
-Si la página no existe o la ruta no rasteriza un PDF, la salida anterior se conserva.
+Si la página no existe o la ruta no rasteriza un PDF con Ghostscript, se
+conserva la salida anterior. Elige solo una opción entre `--pagina` y
+`--fotograma`. Al convertir imágenes a PDF, `dpi` siempre se interpreta en
+puntos por pulgada, aunque el PNG original indique píxeles por centímetro.
 
 Al escribir un ICO, FileX limita cada imagen a 256 × 256 píxeles, conserva
 la proporción y avisa si tuvo que reducirla. Las imágenes pequeñas mantienen
