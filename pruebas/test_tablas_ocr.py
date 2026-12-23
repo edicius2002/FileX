@@ -6,6 +6,7 @@ import tempfile
 from unittest import TestCase
 from unittest.mock import patch
 
+from filex import sidecar
 from scripts import evaluar_tablas_ocr as tablas
 from scripts.ensayar_filas_ocr import ordenar
 
@@ -21,10 +22,17 @@ class TablasOCR(TestCase):
                 textos.append(str(fila) if columna else "Fila " + str(fila))
         esperado = [dato for i in range(3) for dato in ["Fila " + str(i)] + [str(i)] * 8]
         self.assertEqual(ordenar(textos, cajas).splitlines(), esperado)
+        self.assertEqual(sidecar._leer_filas(textos, cajas).splitlines(), esperado)
 
     def test_sin_geometria_completa_conserva_las_lineas(self):
         for cajas in (None, [], [[(0, 0)] * 4]):
             self.assertEqual(ordenar(["A", "B"], cajas), "A\nB")
+            self.assertEqual(sidecar._leer_filas(["A", "B"], cajas), "A\nB")
+
+    def test_cajas_invalidas_no_descartan_celdas(self):
+        for x in (None, float("nan"), float("inf")):
+            cajas = [[(0, 0), (x, 0), (x, 10), (0, 10)]] * 3
+            self.assertEqual(sidecar._leer_filas(["A", "B", "A"], cajas), "A\nB\nA")
 
     def test_subtotales_por_decada_y_tamano_de_referencias(self):
         poblacion = list(tablas.referencia(11).values())

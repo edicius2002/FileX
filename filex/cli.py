@@ -125,7 +125,8 @@ def _ocr(fx: FileX, args) -> int:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
                               dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp,
                               paginas=args.paginas, forzar_ocr=args.forzar_ocr,
-                              perfil_local=args.perfil_local)
+                              perfil_local=args.perfil_local, por_filas=args.por_filas,
+                              completar_texto=args.completar_texto)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -293,7 +294,7 @@ def construir_parser() -> argparse.ArgumentParser:
     from .ocr import DISPOSITIVOS, ENTORNOS
     o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
-    o.add_argument("salida", help="archivo TXT nuevo, codificado en UTF-8")
+    o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
     o.add_argument("--dispositivo", choices=DISPOSITIVOS, default="auto",
                    help="auto intenta CUDA con RapidOCR. CUDA explícita también admite PaddleOCR y EasyOCR.")
@@ -302,6 +303,10 @@ def construir_parser() -> argparse.ArgumentParser:
                    help="página o intervalo inclusivo de un PDF (ej. 3 o 2-4, máximo 100 páginas)")
     o.add_argument("--forzar-ocr", action="store_true",
                    help="ignorar la capa de texto del PDF y reconocer todas las páginas elegidas")
+    o.add_argument("--por-filas", action="store_true",
+                   help="orden experimental para tablas escaneadas, no para prosa en columnas")
+    o.add_argument("--completar-texto", action="store_true",
+                   help="PDF a TXT, leer también las imágenes y añadir líneas nativas ausentes")
     o.add_argument("--perfil-local", action="store_true",
                    help="validar el motor con Ghostscript y pesos locales antes del OCR, "
                         "con conexiones de Python bloqueadas en el trabajador")

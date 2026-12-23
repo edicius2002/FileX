@@ -5,6 +5,13 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
 ## Sin publicar
 
+- Las cadenas por EPUB de Pandoc cotejan texto e índice de libros compatibles
+  en MOBI6 y AZW3. El verificador contrasta los recuentos al salir de un GIF
+  animado y avisa si el JPG sólo entrega una imagen.
+- La CLI de OCR crea PDF buscables con Tesseract en CPU. Para TXT se puede
+  combinar una capa nativa con el OCR de la misma página mediante `--completar-texto`
+  o solicitar el orden experimental de tablas con `--por-filas`.
+
 - Las conversiones entre EPUB, MOBI6 y AZW3 cotejan el cuerpo, los autores,
   el título y las alternativas de las imágenes en libros pequeños compatibles.
   El escritor MOBI6 conserva las descripciones por aparición. Los libros ilustrados

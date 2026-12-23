@@ -759,7 +759,7 @@ class Registro:
 
     def procesar(self, motor: str, ruta: str, *, dispositivo: str = "cuda",
                  mpx: float | None = None,
-                 timeout: float = TIMEOUT_PETICION_S) -> dict:
+                 timeout: float = TIMEOUT_PETICION_S, por_filas: bool = False) -> dict:
         """Una pagina, con la admision **por delante** y el reciclado dentro."""
         if mpx is None:
             mpx = megapixeles(ruta)
@@ -782,8 +782,10 @@ class Registro:
                         "motor": motor, "dispositivo": dispositivo,
                         "via_entrada": "ruta"}
             d = d2
-        r = t.pedir({"orden": "ocr", "ruta": os.path.abspath(ruta),
-                     "timeout": timeout}, timeout=timeout)
+        peticion = {"orden": "ocr", "ruta": os.path.abspath(ruta), "timeout": timeout}
+        if por_filas:
+            peticion["por_filas"] = True
+        r = t.pedir(peticion, timeout=timeout)
         t.paginas += 1
         t.mpx_max_visto = max(t.mpx_max_visto, mpx)
         r["decision"] = d.como_dict()
@@ -833,6 +835,42 @@ class Registro:
 # ==========================================================================
 # MODO TRABAJADOR — este mismo fichero, bajo el interprete del venv
 # ==========================================================================
+def _leer_filas(textos, cajas):
+    """Agrupar cajas por altura corregida. Sólo para tablas elegidas por el usuario."""
+    import math
+    from statistics import median
+
+    original = "\n".join(textos)
+    if not textos or cajas is None or len(cajas) != len(textos):
+        return original
+    centros = []
+    alturas = []
+    for i, caja in enumerate(cajas):
+        try:
+            if len(caja) != 4:
+                return original
+            xs, ys = zip(*[(float(x), float(y)) for x, y in caja])
+        except (ValueError, TypeError, OverflowError):
+            return original
+        if (not all(math.isfinite(v) for v in (*xs, *ys))
+                or min(xs) == max(xs) or min(ys) == max(ys)):
+            return original
+        centros.append((sum(xs) / 4, sum(ys) / 4, i))
+        alturas.append(max(ys) - min(ys))
+    alto = median(alturas)
+    # Acotar el coste cuadrático del ajuste sin excluir celdas de la lectura.
+    muestra = centros[::math.ceil(len(centros) / 256)]
+    pendientes = [(v-y) / (u-x) for x, y, _ in muestra for u, v, _ in muestra
+                  if 10*alto < u-x <= 30*alto and abs(v-y) < 0.6*alto]
+    pendiente = median(pendientes) if len(pendientes) >= 5 else 0
+    filas = []
+    for y, x, i in sorted((y - pendiente*x, x, i) for x, y, i in centros):
+        if not filas or y - filas[-1][0][0] > 0.6*alto:
+            filas.append([])
+        filas[-1].append((y, x, i))
+    return "\n".join(textos[i] for fila in filas for _, _, i in sorted(fila, key=lambda v: v[1]))
+
+
 def _leer_columnas(textos, cajas):
     """Lee dos columnas de izquierda a derecha si hay dos márgenes estables.
 
@@ -993,7 +1031,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
 
         def leer(ruta):
             r = lector(ruta)
-            return _leer_columnas(r.txts, getattr(r, "boxes", None)) if r and r.txts else ""
+            return ordenar(r.txts, getattr(r, "boxes", None)) if r and r.txts else ""
 
     elif motor == "tesseract":
         import shutil
@@ -1058,7 +1096,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
 
         def leer(ruta):
             lineas = lector.readtext(ruta, detail=1, paragraph=False)
-            return _leer_columnas([l[1] for l in lineas], [l[0] for l in lineas])
+            return ordenar([l[1] for l in lineas], [l[0] for l in lineas])
 
     elif motor == "paddleocr":
         from pathlib import Path
@@ -1113,7 +1151,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
             out = []
             for p in lector.predict(ruta):
                 d = p if isinstance(p, dict) else getattr(p, "json", {}).get("res", {})
-                out.append(_leer_columnas(d.get("rec_texts", []), d.get("rec_polys")))
+                out.append(ordenar(d.get("rec_texts", []), d.get("rec_polys")))
             return "\n".join(out)
 
     else:
@@ -1140,6 +1178,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         if orden.get("orden") == "ocr":
             t = time.perf_counter()
             try:
+                ordenar = _leer_filas if orden.get("por_filas") else _leer_columnas
                 texto = leer(orden["ruta"])
                 r = {"ok": True, "chars": len(texto), "texto": texto,
                      "ms": round((time.perf_counter() - t) * 1000, 1)}

@@ -795,6 +795,55 @@ if ($LASTEXITCODE) { throw "Ensayo R9 incompleto" }
 & $py -X utf8 -m unittest pruebas.test_ocr_r9 pruebas.test_ocr_r8 pruebas.test_ocr_r7 pruebas.test_tablas_ocr
 ```
 
+## Ronda 11 · OCR en CPU
+
+**MEDIDO · 23/12/2026.** El banco ejecutó un arranque, una primera lectura
+y dos lecturas en caliente por motor y documento. Las celdas muestran la mediana
+en caliente en segundos y la RSS máxima muestreada en MiB, incluidos los hijos.
+Se usaron los pesos locales. Las 27 lecturas de las nueve series completas
+devolvieron texto. Hubo otras conversiones en el equipo durante las pruebas.
+
+| Motor | escaneado_d2 | escaneado_d1 | escaneado_d4f |
+|---|---:|---:|---:|
+| RapidOCR | 3,68 / 230 | 6,67 / 362 | 21,97 / 680 |
+| PaddleOCR | 7,51 / 526 | 12,71 / 731 | 37,25 / 1337 |
+| EasyOCR | 6,03 / 1185 | 14,32 / 1797 | 89,67 / 4366 |
+
+El intento inicial agotó el plazo conjunto de 480 s en EasyOCR con d4f.
+La celda recoge la repetición de ese documento con plazo propio de 360 s.
+Los informes están en `.filex-cache/r11/prueba-ocr.json` y `easy-d4f.json`.
+Para repetir, usar `scripts/medir_rendimiento_ocr.py` con `--lotes 1 --lecturas 2`
+y un `--motor nombre=python` por entorno. El intérprete del banco requiere psutil.
+
+**PENDIENTE.** Medir sin carga los lotes de 1, 10 y 50 páginas y veinte
+lecturas en caliente de cada tamaño. La muestra corta sólo confirma que los
+tres motores procesan los documentos. No permite comparar percentiles con R10.
+
+**CLI.** La prueba de dos páginas comprueba el orden de las cifras al extraer
+la nueva capa de texto y la protección de una salida ya existente. Con el
+escaneo d2 del corpus a 100 ppp se releyeron 297 caracteres. Falta validar
+selección manual y geometría en documentos de otras fuentes. Los modos
+`--por-filas` y `--completar-texto` se activan a petición. Los ejemplos y
+límites se detallan en [la guía](GUIA-DE-USO.md#6-ocr-experimental).
+
+**MEDIDO · Inventario de R8.** Con `--motor tesseract --paginas 1 --forzar-ocr`
+se generaron tres PDF buscables del mismo original. Ghostscript extrajo la
+capa de texto completa. Se buscaron los 13 totales de la referencia de
+[Ganadería](scripts/evaluar_r8_ocr.py) como cadenas completas, sin otros
+dígitos, comas ni puntos contiguos.
+
+| Resolución | Caracteres extraídos | Importes presentes |
+|---|---:|---:|
+| 200 ppp | 8.724 | 5/13 |
+| 300 ppp | 9.503 | 11/13 |
+| 400 ppp | 7.837 | 13/13 |
+
+El resultado indica presencia en la página. Quedan por comprobar la fila y la
+posición de cada importe. En el recorte reservado de 13 filas a 400 ppp,
+RapidOCR conservó el orden de las 117 cajas y las 26 cifras de precio e
+importe tanto en el modo habitual como con el algoritmo de `--por-filas`.
+Las 13 celdas vacías quedaron sin caja. La prueba se limita a un inventario.
+
 ## Ronda 10 · OCR en CPU
 
 El 23/12/2026 se compararon los giros de la portada `Moreno_078_1` con el

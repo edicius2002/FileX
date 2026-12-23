@@ -55,6 +55,23 @@ class ComandoOCR(TestCase):
         self.assertNotIn("privada", salida.getvalue())
         return json.loads(salida.getvalue())
 
+    def test_filas_es_explicito_y_solo_para_motores_con_cajas(self):
+        datos = self.ejecutar("--por-filas")
+        self.assertTrue(self.reg.procesar.call_args.kwargs["por_filas"])
+        self.assertIn("filas", datos["aviso"])
+        self.salida.unlink()
+        self.ejecutar("--motor", "tesseract", "--por-filas", rc=2)
+        self.assertFalse(self.salida.exists())
+
+    def test_pdf_buscable_no_descarta_texto_nativo_sin_permiso(self):
+        self.entrada = self.raiz / "mixto.pdf"
+        self.entrada.write_bytes(b"%PDF-1.4")
+        self.salida = self.raiz / "buscable.pdf"
+        with patch("filex.ocr_pdf.preparar", return_value=[ocr_pdf.Pagina(1, None, "Texto nativo")]):
+            datos = self.ejecutar("--motor", "tesseract", rc=1)
+        self.assertIn("--forzar-ocr", datos["motivo"])
+        self.assertFalse(self.salida.exists())
+
     def test_imagen_usa_copia_privada_y_entrega_solo_metadatos(self):
         def procesar(motor, ruta, **kw):
             self.assertEqual(motor, "rapidocr")
@@ -427,6 +444,16 @@ sys.exit(1)
         self.salida.unlink()
         self.ejecutar("--paginas", "2", "--ppp", "72", "--forzar-ocr")
         self.assertEqual(self.salida.read_text("utf-8"), "200")
+        self.salida.unlink()
+        datos = self.ejecutar("--paginas", "2", "--ppp", "72", "--completar-texto")
+        self.assertEqual(datos["paginas"][0]["origen"], "mixto")
+        self.assertEqual(self.salida.read_text("utf-8"), "Linea privada exacta\n200")
+        self.salida.unlink()
+        self.reg.procesar.side_effect = [lectura("Linea privada exacta\nImagen 45")]
+        self.ejecutar("--paginas", "2", "--ppp", "72", "--completar-texto")
+        self.assertEqual(self.salida.read_text("utf-8"), "Linea privada exacta\nImagen 45")
+        self.salida.unlink()
+        self.ejecutar("--forzar-ocr", "--completar-texto", rc=2)
 
     def test_capa_corta_no_oculta_el_escaneo_y_no_hay_salida_parcial(self):
         self.ejecutar("--forzar-ocr", rc=2)

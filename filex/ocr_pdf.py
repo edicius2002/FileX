@@ -143,7 +143,8 @@ def _extraer(orden, entrada, carpeta, timeout, numeros):
 
 
 def preparar(entrada: Path, carpeta: Path, *, timeout: float, ppp: int,
-             limites: tuple[int, int] | None = None, forzar_ocr=False) -> list[Pagina]:
+             limites: tuple[int, int] | None = None, forzar_ocr=False,
+             completar_texto=False) -> list[Pagina]:
     """Admite el intervalo entero antes de extraer texto o dibujar páginas."""
     if type(ppp) is not int or not 72 <= ppp <= 400:
         raise ValueError("la resolución debe estar entre 72 y 400 ppp")
@@ -163,7 +164,7 @@ def preparar(entrada: Path, carpeta: Path, *, timeout: float, ppp: int,
     textos = {} if forzar_ocr else _extraer(orden, entrada, carpeta / "texto", timeout, numeros)
     # Un folio, una marca o los caracteres espurios de txtwrite (P6) no
     # bastan para descartar el resto de una página escaneada.
-    escaneos = [n for n in numeros if sum(c.isalnum() for c in textos.get(n, ""))
+    escaneos = [n for n in numeros if completar_texto or sum(c.isalnum() for c in textos.get(n, ""))
                 < verificador.TEXTO_MIN_CHARS]
     imagenes = {}
     if escaneos:
@@ -179,6 +180,15 @@ def preparar(entrada: Path, carpeta: Path, *, timeout: float, ppp: int,
                 raise ValueError(f"página {n} inválida o de más de {MAX_MPX} Mpx")
             imagenes[n] = imagen
     return [Pagina(n, imagenes.get(n), textos.get(n, "")) for n in numeros]
+
+
+def texto_buscable(entrada: Path, numeros, timeout: float):
+    """Releer el PDF entero, sin recortar las páginas sobrantes."""
+    gs = _ghostscript()
+    if not gs:
+        raise ValueError("la comprobación del PDF buscable necesita Ghostscript")
+    orden = [gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE", "-dPDFSTOPONERROR"]
+    return _extraer(orden, entrada, entrada.parent / "capa", timeout, numeros)
 
 
 def rasterizar(entrada: Path, carpeta: Path, *, timeout: float, ppp: int,

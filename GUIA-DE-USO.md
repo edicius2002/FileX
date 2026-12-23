@@ -434,7 +434,7 @@ instalación descarga paquetes y modelos. El script verifica los tres pesos.
 ```
 
 El ejemplo requiere el PDF del corpus descargado con Git LFS y Ghostscript
-en el entorno de motores o en PATH. Para una imagen basta con el motor de OCR.
+en el entorno de motores o en PATH. Para una imagen a TXT basta con el motor de OCR.
 Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
 
 ```powershell
@@ -442,6 +442,9 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
 .\filex.ps1 --raiz . ocr pagina.png pagina.txt --dispositivo cuda
 .\filex.ps1 --raiz . ocr informe.pdf informe.txt --ppp 200 --timeout 120 --json
 .\filex.ps1 --raiz . ocr informe.pdf extracto.txt --paginas 2-4 --json
+.\filex.ps1 --raiz . ocr mixto.pdf combinado.txt --completar-texto
+.\filex.ps1 --raiz . ocr inventario.png tabla.txt --por-filas --dispositivo cpu
+.\filex.ps1 --raiz . ocr escaneo.pdf buscable.pdf --motor tesseract --ppp 200
 ```
 
 - `auto` intenta CUDA con RapidOCR si hay memoria y la tarjeta está libre.
@@ -450,13 +453,13 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
   Una cancelación o un plazo agotado interrumpen el trabajo.
 - El TXT está en UTF-8. El separador entre páginas es `\n\f\n`. El JSON indica
   el dispositivo, el proveedor, el modelo, los tiempos y los caracteres por
-  página. La transcripción queda solo en el TXT. Un aviso de página sin texto
+  página para la salida TXT. El JSON omite la transcripción. Un aviso de página sin texto
   puede significar que el reconocimiento falló. Incluso con `ok`, revisa cifras,
   tildes y el orden de lectura.
 - Para PDF, `--paginas 3` selecciona una sola página y `--paginas 2-4` incluye
   la segunda, la tercera y la cuarta. La numeración comienza en 1. El JSON
   conserva los números originales. Si falta alguna página solicitada no se
-  publica el TXT. Sin esta opción se procesa el PDF completo.
+  publica la salida. Sin esta opción se procesa el PDF completo.
 - El límite de entrada es 256 MiB. Se admiten hasta 100 páginas por operación a 72–400 ppp
   (200 por defecto). Antes de rasterizar un PDF se comprueban los límites de
   50 Mpx por página, 32.768 píxeles por lado y 500 Mpx por selección.
@@ -467,7 +470,22 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
   conserva esa capa y se avisa del riesgo de que falte texto de una imagen.
   Las páginas con menos texto pasan por OCR y se conservan las líneas nativas
   ausentes de la lectura. Usa `--forzar-ocr` si necesitas releer todas las
-  páginas seleccionadas. El TXT pierde la maquetación. La CLI aún no crea PDF buscables.
+  páginas seleccionadas. El TXT pierde la maquetación.
+- Para PDF a TXT, `--completar-texto` pasa todas las páginas seleccionadas por OCR
+  y antepone las líneas nativas que faltan. Compara líneas completas sin distinguir
+  mayúsculas y conserva las repeticiones. Revisa el orden y posibles duplicados si
+  el OCR cambió una palabra. Es incompatible con `--forzar-ocr`.
+- Para tablas escaneadas, `--por-filas` agrupa las cajas de RapidOCR, PaddleOCR
+  o EasyOCR por altura y las lee de izquierda a derecha. Es experimental y avisa.
+  Conserva una línea por caja, sin reconstruir celdas vacías. Evítalo en prosa
+  a dos columnas. El texto nativo de PDF mantiene el orden de Ghostscript.
+- La salida `.pdf` requiere `--motor tesseract`, CPU, los idiomas `spa` y `eng`,
+  `pdf.ttf` y Ghostscript. No admite `--perfil-local`. El plazo se aplica al lote
+  completo de Tesseract. La salida tiene un máximo de 256 MiB. Ghostscript relee
+  cada página antes de publicar y se avisa si no hay texto. Comprueba las cifras
+  y la selección en un visor. El PDF de entrada se rasteriza en gris y pierde
+  elementos como enlaces, formularios y firmas. Si tiene texto nativo, se exige
+  `--forzar-ocr` para reemplazarlo. Conserva siempre el original.
 - Con `--perfil-local`, el trabajador debe reconocer un control de Ghostscript
   antes del documento. Se cotejan los pesos, el motor, el dispositivo, las
   versiones y el código del adaptador. El JSON informa de creación o reutilización
