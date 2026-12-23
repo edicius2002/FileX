@@ -16,35 +16,50 @@ CUADROS = [bytes(color) * 8 for color in ((0, 0, 255), (0, 255, 0),
                                          (255, 0, 0), (255, 255, 255))]
 
 
-def opendml(segmentos):
+def opendml(segmentos, pistas=(CUADROS,)):
     n = 2 * segmentos
-    avih = struct.pack("<14I", 500000, 48, 0, 0x10, 2, 0, 1, 24, 4, 2, 0, 0, 0, 0)
+    ids = [f"{j:02d}db".encode() for j in range(len(pistas))]
+    avih = struct.pack("<14I", 500000, 48 * len(pistas), 0, 0x10, 2, 0,
+                       len(pistas), 24, 4, 2, 0, 0, 0, 0)
     strh = struct.pack("<4s4sIHH8I4H", b"vids", b"DIB ", 0, 0, 0, 0, 1, 2,
                        0, n, 24, 0, 0, 0, 0, 4, 2)
     strf = struct.pack("<IiiHHII16x", 40, 4, 2, 1, 24, 0, 24)
 
     def cabecera(entradas):
-        indice = struct.pack("<HBBI4s12x", 4, 0, 0, segmentos, b"00db") + entradas
-        pista = bloque(b"LIST", b"strl" + bloque(b"strh", strh) + bloque(b"strf", strf)
-                       + bloque(b"indx", indice))
+        listas = bytearray()
+        for nombre, tabla in zip(ids, entradas, strict=True):
+            indice = struct.pack("<HBBI4s12x", 4, 0, 0, segmentos, nombre) + tabla
+            listas.extend(bloque(b"LIST", b"strl" + bloque(b"strh", strh)
+                                 + bloque(b"strf", strf) + bloque(b"indx", indice)))
         odml = bloque(b"LIST", b"odml" + bloque(b"dmlh", struct.pack("<I244x", n)))
-        return bloque(b"LIST", b"hdrl" + bloque(b"avih", avih) + pista + odml)
+        return bloque(b"LIST", b"hdrl" + bloque(b"avih", avih) + listas + odml)
 
-    # Reservar las entradas del superíndice hasta saber dónde empieza cada ix00.
-    cab = cabecera(bytes(16 * segmentos))
+    # Reservar los superíndices hasta conocer la posición de los ixNN.
+    cab = cabecera([bytes(16 * segmentos) for _ in pistas])
     datos = bytearray()
-    entradas = bytearray()
+    entradas = [bytearray() for _ in pistas]
     for i in range(segmentos):
         prefijo = b"AVIX" if i else b"AVI " + cab
-        movi = bloque(b"LIST", b"movi" + b"".join(
-            bloque(b"00db", c) for c in CUADROS[2*i:2*i+2]))
+        contenido = bytearray(b"movi")
+        idx1 = bytearray()
+        posiciones = [bytearray() for _ in pistas]
+        for k in range(2*i, 2*i+2):
+            for j, pista in enumerate(pistas):
+                cuadro = pista[k]
+                # idx1 apunta a la cabecera desde movi, ixNN a la carga desde LIST.
+                idx1.extend(struct.pack("<4sIII", ids[j], 16, len(contenido), len(cuadro)))
+                posiciones[j].extend(struct.pack("<II", len(contenido) + 16, len(cuadro)))
+                contenido.extend(bloque(ids[j], cuadro))
+        movi = bloque(b"LIST", contenido)
         base = len(datos) + 8 + len(prefijo)
-        ix = bloque(b"ix00", struct.pack("<HBBI4sQ4x4I", 2, 0, 1, 2, b"00db",
-                                          base, 20, 24, 52, 24))
-        entradas.extend(struct.pack("<QII", base + len(movi), len(ix), 2))
-        antiguo = bloque(b"idx1", b"".join(struct.pack("<4sIII", b"00db", 16, p, 24)
-                                           for p in (4, 36))) if not i else b""
-        datos.extend(bloque(b"RIFF", prefijo + movi + ix + antiguo))
+        indices = bytearray()
+        for j, nombre in enumerate(ids):
+            cab_ix = struct.pack("<HBBI4sQ4x", 2, 0, 1, 2, nombre, base)
+            ix = bloque(f"ix{j:02d}".encode(), cab_ix + posiciones[j])
+            entradas[j].extend(struct.pack("<QII", base + len(movi) + len(indices), len(ix), 2))
+            indices.extend(ix)
+        antiguo = bloque(b"idx1", idx1) if not i else b""
+        datos.extend(bloque(b"RIFF", prefijo + movi + indices + antiguo))
     datos[12:12 + len(cab)] = cabecera(entradas)
     return bytes(datos)
 
