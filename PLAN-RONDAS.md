@@ -6,7 +6,118 @@ Este plan indica quién puede empezar, qué debe entregar y qué depende de ello
 
 ## Resultados de las rondas locales
 
-### Próxima ronda 9 · Trabajo en paralelo
+### Ronda 9 local · Resultados del 23/12/2026
+
+**Corte de las rondas 1–8.** El [PR #38](https://github.com/edicius2002/FileX/pull/38)
+está en borrador contra `main` en `f6ed2ab`. Pasaron integridad, Linux con
+Python 3.11, 3.12 y 3.13, Windows con 3.11 y la [comparación manual de
+Linux](https://github.com/edicius2002/FileX/actions/runs/51303703778).
+Se midieron 53 módulos aptos en ambos ejecutores. En ausencia de Calibre se
+omite el ensayo que necesita libros intermedios. La sonda de Windows escapa
+los bytes de las cabeceras al imprimirlos en la consola. El trabajo siguiente
+está en `nucleo/r9-fidelidad` y queda fuera de ese PR.
+
+**Imagen.** Antes del cambio se reprodujo el `ok` incorrecto de LibreOffice
+con dos diapositivas, tanto visibles como con la segunda oculta. En
+`7f4b13d`, PPTX → PNG directo dio P1 en ambos casos y `ok` con una sola.
+El recuento usa las diapositivas de la presentación. Una parte huérfana
+del ZIP no lo incrementó y una referencia rota dio aviso. En la prueba de
+dos diapositivas visibles, las páginas 1 y 2 por PDF produjeron PNG distintos
+y el índice 3 conservó la salida anterior. La numeración del PDF puede
+excluir las diapositivas ocultas.
+
+**PDF.** Se ampliaron las [pruebas de revisiones](pruebas/test_pdf_r8.py)
+con dos actualizaciones sucesivas de un PDF con objetos comprimidos. Se
+contrastaron las posiciones físicas con cada flujo XRef y su enlace
+`/Prev`. Ghostscript a 72 ppp confirmó dos páginas de 104 y 106 píxeles
+de ancho tras la primera actualización, y de 104 y 107 tras la segunda.
+Siete controles con referencias obsoletas, rangos inválidos, tamaño
+incoherente, truncado o exceso de revisiones quedaron sin recuento fiable.
+El lector limita el conjunto a 16 revisiones, 4.096 filas y 2 MiB de
+datos inflados. No admite cadenas híbridas ni cambios de generación.
+
+**OpenDML.** En [dos pistas DIB24 intercaladas](pruebas/test_avi_r9.py)
+coincidieron 24 cuadros decodificados por FFmpeg en cuatro variantes.
+Al retirar el segundo segmento, FFprobe anunció cuatro cuadros por pista y
+leyó dos. El control independiente rechazó 1.288 truncados, un segmento
+extra y 14 daños, incluidos índices cruzados. Sustituir un cuadro sin
+cambiar su longitud conservó índices válidos. El perfil de laboratorio
+admite hasta 16 pistas DIB24 de igual geometría a dos cuadros por segundo.
+El verificador general sigue sin acreditar esta estructura.
+
+**Libros.** El [lector de las muestras](scripts/verificar_libros.py)
+confirmó título, autores, texto, índice y cuatro recursos en los cinco
+pares parciales. Los dos sin MOBI conservaron los PNG byte por byte.
+Los tres con MOBI6 perdieron las tres alternativas y guardaron JPEG
+con diferencias de hasta 2 sobre 255 por canal. Los controles detectaron
+recursos sustituidos y daños en la portada y la guía. En PPTX y ODP
+se conservaron los avisos D9. Quitar solo los pies visibles en copias de
+control mantuvo las descripciones y dio `ok`. Cambiar un importe devolvió D9.
+
+**OCR.** En [tres recortes nuevos](PLAN-OCR-GPU.md#ronda-9--cifras-partidas-etiquetas-multilínea-y-huecos-entre-códigos)
+se separaron el orden y el valor. RapidOCR en CPU respetó siete huecos y
+acertó 26 de 28 importes del inventario. En el censo acertó 25 de 28 cifras
+de población y ninguno de doce totales de superficie en una sola caja.
+Se mantiene el orden habitual, con 16 de 16 posiciones en la prosa de control
+frente a nueve al ordenar por filas.
+
+**Arranque concurrente.** Al repartir la matriz entre cuatro hilos, uno
+inició FileX sin ImageMagick. Se descartaron sus 40 resultados y las 40
+cadenas pasaron en un proceso independiente. La [prueba de regresión](pruebas/test_sondeo.py)
+aisló dos lecturas posibles durante el arranque, una sin la clave
+`contrato` y otra sin la clase del motor. Desde `ca60fcf` cada estructura
+se publica completa. Se vació la caché de huellas antes de cada una de
+tres tandas de cuatro hilos. Los doce arranques encontraron los mismos
+seis motores y los mismos pasos en los 1.225 pares.
+
+**Certificación.** En Windows x64 con Python 3.11.18, corpus LFS y Docker
+Desktop con `filex-c13@3def4d4b4071`, las dos certificaciones de la ronda
+coincidieron en veredicto y cobertura con las 233 entradas de la ronda 8.
+Hubo 223 completas, cinco parciales de Calibre y cinco omisiones. Se
+renovaron 173 sondeos en `5a8f6e9`. La corrección de concurrencia mantuvo
+sus firmas y el informe final se reutilizó íntegro en una caché nueva.
+Debian en contenedor sin red coincidió en las 156 entradas comunes.
+
+**Matriz final en `ca60fcf`.** Se planificaron 35 identidades, 731 pares
+sin ruta, 216 directas y 243 cadenas. Volvieron a ejecutarse las 243 en
+cuatro hilos con los seis motores disponibles en cada uno. En las 203
+documentales hubo 138 `ok`, 39 parciales y 26 avisos. En las 40 nativas,
+nueve `ok`, 25 parciales y seis avisos. El total fue de 147 completas,
+64 parciales, 32 avisos y cero fallos. Los 19 avisos hacia ICO y los 13
+de primera página se conservan. Cambiaron siete rutas desde TEX, hacia
+AVIF, BMP, GIF, ICO, ODT, PNG y WebP. Ninguna cambió de veredicto.
+El control por salto deja abierta la fidelidad del contenido final.
+
+**Pruebas y límites.** Con la matriz y pruebas dirigidas en paralelo,
+Windows ejecutó 805 casos en 461,021 s con siete omisiones y cero fallos.
+La ejecución empezó antes de integrar las tres pruebas OCR y la de arranque
+simultáneo. Esos cuatro casos pasaron aparte, al igual que la geometría
+del ráster de 8,882 Mpx. Entre 809 casos únicos pasaron 803. Quedaron fuera
+tres pruebas de NVENC de referencia, el trabajador CUDA, una ruta de
+rasterizado ausente y la sustitución de una entrada abierta en Windows.
+En WSL2 pasaron cinco pruebas con el cliente Docker de Windows y el
+adaptador temporal de rutas, incluida esa sustitución. En Debian pasaron
+26 pruebas dirigidas. El paquete se instaló sin red y conservó los cinco JSON.
+Las cuatro muestras de vídeo se decodificaron por completo, 24 cuadros
+por muestra. Con 4.353 MiB libres se usó CPU en H.264, HEVC y AV1 a ocho
+y diez bits. Siguen pendientes Linux nativo, otro equipo físico y NVENC
+compatible en Windows. Los tres módulos de prueba nuevos de esta rama
+esperan medición en los ejecutores de GitHub.
+
+Además de la [matriz de rutas](#reproducción), ejecutar con los
+seis motores disponibles y una caché nueva por entorno. Para el OCR,
+seguir el [procedimiento de CPU](PLAN-OCR-GPU.md#repetir-la-medición-r9).
+
+```powershell
+python -X utf8 -m filex certificar --repetir --exportar .filex-cache/r9-certificacion.json
+python -X utf8 -m unittest discover -s pruebas -v
+python -X utf8 -m unittest pruebas.test_sondeo.ArranqueSimultaneo pruebas.test_pdf_r8 pruebas.test_avi_r9 pruebas.test_libros_r9 pruebas.test_ocr_r9 pruebas.test_rutas_contenido.Documentos
+python -X utf8 -m scripts.medir_nvenc .filex-cache/r9-video.json
+python -X utf8 ci/paquete.py --sin-red
+python -X utf8 ci/integridad.py
+```
+
+### Reparto original de la ronda 9
 
 | Frente | Tarea | Criterio de cierre |
 |---|---|---|

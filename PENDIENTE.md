@@ -17,9 +17,12 @@ se midieron 233 entradas tras incorporar EPUB → PPTX.
 El EPUB de certificación ya no añade una diapositiva de metadatos.
 Se renovaron 173 sondeos y se reutilizaron las 233 entradas en otra caché
 del mismo equipo, sin diferencias de veredicto.
-La ejecución completa de Windows abarcó 793 pruebas con siete omisiones y
-cero fallos. Pasaron aparte dos de las omitidas con el ráster y RapidOCR CUDA.
-Balance combinado de 788 aprobadas y cinco omitidas sobre 793 casos únicos.
+El [borrador de las rondas 1–8](https://github.com/edicius2002/FileX/pull/38)
+pasó la CI en `f6ed2ab`. La ronda 9 sigue en la rama local
+`nucleo/r9-fidelidad`. En Windows se ejecutaron 805 pruebas con siete omisiones
+y sin fallos. Pasaron aparte la geometría del ráster y cuatro pruebas nuevas
+de OCR y arranque concurrente. Balance combinado de 803 aprobadas y seis
+omitidas entre 809 casos únicos.
 La matriz de rutas y el OCR se evalúan por separado.
 
 ## Lista de trabajo
@@ -30,9 +33,9 @@ La matriz de rutas y el OCR se evalúan por separado.
   se entrega una sola imagen. La primera por defecto da aviso y las dos
   seleccionadas con `--pagina` coinciden en RGB con su referencia. El índice
   3 dejó intacta la salida. TIFF sigue admitiendo varias páginas.
-- [ ] **PNG directo de LibreOffice.** Con dos diapositivas, PPTX → PNG
-  entregó una imagen con `ok`. Avisar cuando se omitan diapositivas.
-  Hoy se puede seleccionar cada una con `--pagina N` por PDF.
+- [x] **PNG directo de LibreOffice.** Una diapositiva dio `ok` y dos
+  produjeron P1, también con la segunda oculta. La selección explícita
+  por PDF conservó la segunda página al rechazarse el índice 3.
 
 - [ ] **N40 · Entrada documental en Docker.** Repetir en Linux nativo. FileX
   rechazó las seis modificaciones durante la copia en Windows y WSL2, antes
@@ -61,7 +64,10 @@ La matriz de rutas y el OCR se evalúan por separado.
   15 cambios de importe y 43 daños. En [el ensayo de tres capítulos](pruebas/test_libros_r7.py)
   se separó el índice del cuerpo y se detectaron otras 33 alteraciones. Los
   tres pares con MOBI perdieron el texto alternativo de las tres imágenes.
-  Faltan corregir esa pérdida y ampliar la cobertura del verificador general.
+  En [la ronda 9](pruebas/test_libros_r9.py) se contrastaron la portada,
+  las tres ilustraciones y sus referencias en los cinco pares. Se reprodujo
+  la pérdida de alternativas al pasar por MOBI6. Faltan corregir esa pérdida
+  y ampliar la cobertura del verificador general.
 - [x] **FLAC · Cuatro avisos A6.** M4A, MOV, MP4 y WebM → FLAC coincidieron con
   el PCM24 directo de la primera pista. Se detectó la eliminación intencional de
   los ocho bits inferiores en las cuatro muestras. A6 sigue avisando al ampliar
@@ -101,7 +107,10 @@ La matriz de rutas y el OCR se evalúan por separado.
 - [x] **PDF mixtos y revisiones clásicas acotadas.** En las
   [cuatro muestras](pruebas/test_pdf_r8.py) se contaron las hojas vigentes
   y alcanzables. Nueve daños o excesos de límites produjeron P1.
-  Quedan fuera las revisiones con XRef comprimida y los objetos de otras generaciones.
+- [x] **Revisiones con XRef comprimida.** Coincidieron el número y orden
+  de páginas con Ghostscript tras una y dos actualizaciones. Siete controles
+  inválidos conservaron el aviso P1. Quedan fuera las cadenas híbridas de
+  tablas clásicas y comprimidas y las generaciones distintas de cero.
 - [x] **Imágenes con densidad en centímetros.** Al generar un PDF se interpreta
   `dpi` en puntos por pulgada. SVG → PNG → PDF mantuvo 80 × 40 píxeles
   a 150 ppp en Debian, Ubuntu y Windows.
@@ -111,8 +120,9 @@ La matriz de rutas y el OCR se evalúan por separado.
 - [ ] **AVI OpenDML.** Los [dos AVI de prueba](pruebas/test_avi_r7.py)
   se decodificaron con los píxeles esperados. Sin el segundo segmento, FFprobe
   anuncia cuatro cuadros y lee dos. El [control independiente](scripts/verificar_opendml.py)
-  rechazó 844 truncados y 15 daños internos para una pista DIB24. Ampliar
-  a varias pistas y probar qué casos se pueden verificar desde FileX.
+  rechazó 844 truncados y 15 daños internos para una pista DIB24. Con dos
+  pistas se rechazaron [1.288 truncados y 14 daños](pruebas/test_avi_r9.py).
+  Queda definir qué perfiles pueden pasar al verificador general.
 - [x] **ICO y páginas de GIF.** Las 19 rutas a ICO que fallaban entregan
   archivos legibles con aviso. En la ronda 5 se comprobaron las 137 imágenes
   de las 19 salidas contra los intermedios reducidos. En las muestras de vídeo,
@@ -167,6 +177,11 @@ Las 48 páginas de desarrollo y las 192 de evaluación comparten plantillas.
   RapidOCR conservó 117/117 posiciones, 91/91 campos cotejados y 13 huecos.
   En prosa a dos columnas, ordenar por filas bajó de 16 a 9 posiciones correctas.
   Mantener el orden habitual. Las descripciones y unidades se midieron solo por posición.
+- [x] **Celdas partidas, multilínea y huecos intercalados.** En los
+  [tres recortes adicionales](PLAN-OCR-GPU.md#ronda-9--cifras-partidas-etiquetas-multilínea-y-huecos-entre-códigos)
+  se conservaron siete huecos y 26 de 28 importes del inventario. En el
+  censo, ninguno de los doce totales se leyó correctamente en una sola caja.
+  Se mantiene el orden habitual de la prosa.
 - [ ] **Documentos reales.** Ampliar el banco con inventarios escaneados
   de otras entidades, renglones partidos, celdas vacías y páginas
   escaneadas sin texto. Los cuatro motores devolvieron cero caracteres con

@@ -5,6 +5,12 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
 ## Sin publicar
 
+- Al convertir PPTX directamente a PNG, FileX avisa si hay varias
+  diapositivas, incluso ocultas, o si no se puede confirmar el recuento.
+- El lector de PDF admite revisiones incrementales con flujos XRef
+  comprimidos de generación cero. Comprueba las referencias de cada revisión.
+- Los sondeos simultáneos comparten la huella del contrato y el registro de
+  motores solo cuando cada uno está completo.
 - Receta de prueba de los motores nativos en Linux con complementos de
   lectura de SVG y escritura de AVIF para ImageMagick.
 - Las entradas documentales confinadas se cotejan con la copia privada
@@ -55,8 +61,8 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 - A6 compara la profundidad de la primera pista de audio entre códecs sin
   pérdida. Se corrigieron cuatro falsos avisos al convertir AAC y Opus a FLAC.
 - Renovados los 173 sondeos del paquete. La certificación local pasó de 167 a
-  222 resultados completos de 233 entradas. Quedan cinco parciales de Calibre,
-  un aviso D9 en EPUB → PPTX y cinco exclusiones.
+  223 resultados completos de 233 entradas. Quedan cinco parciales de Calibre
+  y cinco exclusiones. EPUB → PPTX sigue avisando si aparecen pies visibles.
 
 ## [0.1.0] · 22/12/2026
 
