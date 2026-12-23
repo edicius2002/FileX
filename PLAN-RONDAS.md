@@ -1,12 +1,136 @@
 # FileX · Plan de trabajo por rondas
 
-**En ejecución · 22/12/2026.** Base de planificación
+**En ejecución · 23/12/2026.** Base de planificación
 `30a5627`. El seguimiento de cada problema vive en [PENDIENTE.md](PENDIENTE.md).
 Este plan indica quién puede empezar, qué debe entregar y qué depende de ello.
 
 ## Resultados de las rondas locales
 
-### Próxima ronda 7 · Trabajo en paralelo
+### Próxima ronda 8 · Trabajo en paralelo
+
+| Frente | Tarea | Criterio de cierre |
+|---|---|---|
+| Imagen de una página | Priorizar el caso PPTX → PDF → JPG con varias diapositivas y comprobar PNG | Evitar publicar varias imágenes concatenadas como un único JPG con `ok`. Conservar la selección explícita y la salida previa ante errores. |
+| OCR | Reservar un inventario escaneado de otro organismo y páginas de prosa | Medir por separado orden, códigos, importes, celdas partidas y huecos. Evitar cambiar el orden de la prosa al detectar tablas. |
+| Libros | Distinguir guía y cuerpo, pérdida de texto alternativo y orden de autores en las salidas | Mantener revisión para toda pérdida real. Aplicar las comprobaciones al verificador general solo en diseños que reconozca con certeza. |
+| Contenedores | Verificar los índices OpenDML y los PDF mixtos o con revisiones incrementales | Contrastar recuentos con la decodificación real, incluidas muestras truncadas y hojas fuera del árbol. |
+| Portabilidad | Probar la misma revisión en otro equipo y Linux nativo, con un controlador compatible con NVENC | Contrastar veredictos y puntos de cobertura, primera pista PCM, copia documental y codificador real de las cuatro muestras. |
+
+### Ronda 7 local · Resultados del 23/12/2026
+
+**Pruebas en Windows.** Con la última revisión se ejecutaron 773 casos,
+766 aprobados, siete omitidos y cero fallos. Pasaron por separado las
+pruebas de geometría y del trabajador RapidOCR CUDA con el ráster de
+8,882 Mpx. Balance de 768 aprobados y cinco omitidos en Windows. Quedan
+tres pruebas de la combinación histórica de GPU y controlador, una de
+rasterizado sin ruta aplicable y la sustitución del archivo abierto que
+Windows impidió. Esta última pasó en Ubuntu. Los nueve controles de
+integridad pasaron.
+
+**Certificación de la revisión `a5a470c`.** En Windows y en Ubuntu bajo
+WSL2 coincidieron los veredictos y la cobertura de las 233 entradas de los
+seis motores. Hubo 223 completas, cinco parciales, cinco omitidas y cero
+avisos o fallos por entorno. En cada uno se importaron las 233 entradas en
+una caché nueva y se comprobó que solo cambió la marca de importación.
+Los 173 sondeos de referencia se renovaron en Windows. En el contenedor
+Debian sin red coincidió la parte nativa, con 155 completas y una omitida.
+Pasaron 26 pruebas dirigidas en Debian, 38 en Ubuntu y la instalación
+aislada del paquete en Windows sin usar la red.
+
+**Matriz predeterminada.** Se recalcularon los 1.225 pares tras renovar
+los sondeos. Hubo 216 rutas directas, 243 cadenas, 35 identidades y 731
+pares sin ruta. Se volvieron a ejecutar todas las cadenas. Las 158 completas,
+64 parciales y 21 con aviso conservaron el veredicto de la ronda 6. No
+hubo fallos en las muestras de la matriz. Los avisos correspondieron a
+19 ICO y a dos BMP derivados de la primera página de PDF.
+
+**Caso adicional fuera de la matriz.** Solo cambió el recorrido de
+PPTX → JPG, que antes pasaba por PNG y ahora por PDF. En una presentación
+de dos diapositivas, sin `pagina`, se obtuvieron dos JPEG consecutivos
+con veredicto `ok`. Los 65.738 bytes coincidieron exactamente con la
+concatenación de las dos salidas de 32.154 y 33.584 bytes. ImageMagick
+leyó el primero. Con `pagina` 1 y 2,
+cada resultado coincidió en RGB con la página respectiva del PDF. Pedir
+la página 3 falló y conservó el archivo anterior. El veredicto de la
+muestra de una diapositiva no cubre el comportamiento multipágina.
+
+**Alcance de Ubuntu.** Se ejecutó Python 3.14.4 en Ubuntu 26.04 bajo WSL2,
+con FFmpeg 8.0.1, ImageMagick 7.1.2-18 y Ghostscript 10.06.0. Se extrajeron
+los paquetes de Ubuntu en una carpeta temporal, incluidos los complementos
+de AVIF y SVG. Los tres motores documentales compartieron con Windows la
+imagen `filex-c13@3def4d4b4071`. Un adaptador temporal convirtió con
+`wslpath` los orígenes de montaje para `docker.exe`. Los temporales de
+conversión se ubicaron en DrvFs. El cerrojo de Linux es por usuario.
+Pasaron los controles de copia y sustitución de ruta y los cotejos PCM de
+la primera pista a WAV y FLAC con y sin certificación. Queda la repetición
+en un segundo equipo y en Linux nativo con su propio cliente Docker.
+
+**PDF.** El lector de árboles admite una revisión con tabla de referencias
+clásica completa, objetos de generación cero y longitudes de flujo directas
+o indirectas. Dejó de contar menciones de `/Type /Page` en un literal, un
+comentario y un flujo. En esa muestra el recuento bajó de siete a cuatro.
+Una hoja fuera del árbol tampoco cuenta. Ghostscript confirmó las cuatro
+hojas de cada uno de los cuatro documentos sintéticos en el orden previsto.
+Ocho daños internos produjeron P1. En los 24 PDF del corpus, FileX y
+Ghostscript contaron una página. El lector validó el árbol en 22. Para
+`patologico_escaneado.pdf` (más de 8 MiB) y `tipico_texto.pdf` (mixto)
+se utilizó la estimación anterior.
+
+**Vídeo.** Las capturas PNG de los seis cuadros de la primera pista de un
+MP4 coincidieron con la decodificación secuencial en RGB. Los tiempos fueron
+0, 0,2, 0,6, 1,2, 2 y 3 segundos. Otra pista de mayor tamaño figuraba como
+predeterminada. Ni esa pista ni la carátula se usaron para la captura.
+Se mantuvo el destino al pedir el cuadro siete o un cuadro de un audio con
+carátula. En [OpenDML](pruebas/test_avi_r7.py) coincidieron los píxeles de
+los dos AVI de prueba con uno y dos segmentos. Al suprimir el segundo
+segmento, FFprobe seguía anunciando cuatro cuadros y solo decodificaba dos.
+FileX sigue sin verificar los índices OpenDML.
+
+**NVENC.** En la RTX 5060 Laptop con controlador 592.27, el primer intento
+se aplazó al quedar 5.020 MiB libres. Con 6.296 MiB disponibles, FFmpeg
+8.1.2 de Windows informó que requería API NVENC 13.1 y encontraba 13.0.
+Las tres familias completaron la conversión por CPU y se reintentó la
+inicialización. No se cambió el controlador. En Ubuntu 26.04 bajo WSL2,
+FFmpeg 8.0.1 abrió H.264 y HEVC. La prueba RGB de AV1 escogía YUV444P y
+devolvía «No capable devices found» aun cuando YUV420P y NV12 sí funcionaban.
+La sonda y el codificador AV1 ahora negocian juntos 4:2:0 a 8 o 10 bits.
+El [control de codificadores](scripts/medir_nvenc.py) leyó la etiqueta de
+FileX y usó FFprobe para decodificar y contar los cuadros. Las cuatro
+salidas de cada entorno conservaron los 24 cuadros y la profundidad pedida.
+
+| Entrada 4:2:0 | Windows | Ubuntu en WSL2 |
+|---|---|---|
+| 8 bits a H.264 | libx264 | h264_nvenc |
+| 8 bits a HEVC | libx265 | hevc_nvenc |
+| 8 y 10 bits a AV1 | libsvtav1 | av1_nvenc |
+
+**Duración de audio.** La primera certificación de Ubuntu falló en
+MKV → M4A. El MKV declaraba 2,003 s sin duración individual de pista. En
+el M4A, el medio AAC duraba 2,0387 s y la lista de edición indicaba 2,020 s
+reproducibles tras omitir 880 muestras a 48 kHz. FFprobe confirmó los
+2,020 s. Se usa ese intervalo para M4A si falta la duración de la pista de
+origen, hay una sola edición a velocidad normal y los relojes concuerdan.
+La tolerancia sigue siendo una trama. Se probaron versiones 0 y 1 de la
+lista y cinco controles de duración, velocidad o retardo incoherentes.
+
+**Libros.** Las cinco conversiones de [tres capítulos](pruebas/test_libros_r7.py)
+conservaron cuerpo, título y los tres autores en orden. Dos añadieron un
+índice y las otras tres lo heredaron. El lector distinguió la guía de dos
+frases idénticas dentro del cuerpo y detectó las 33 alteraciones. Los tres
+pares que pasan por MOBI perdieron los textos alternativos de las tres
+imágenes. Siguen los cinco parciales de Calibre. En PPTX y ODP los autores
+aparecieron en orden inverso. D9 avisó al hacer visible el texto alternativo
+y ante el cambio de un importe.
+
+**OCR.** En [dos inventarios en castellano](PLAN-OCR-GPU.md#ronda-7--inventarios-en-castellano-y-prosa-a-dos-columnas),
+RapidOCR en CPU acertó las 202 fechas, los 101 códigos, las 101 cantidades
+y los 202 importes. Ambos órdenes lograron 89/101 filas y 796/808 celdas
+exactas en orden. Las doce diferencias afectaron a las descripciones.
+Son dos PDF digitales del mismo organismo. En los controles sintéticos no
+apareció texto en los cinco huecos. La variante por filas alteró la prosa
+a dos columnas, por lo que se mantuvo el orden habitual en producción.
+
+#### Reparto original de la ronda 7
 
 | Frente | Trabajo | Comprobación para cerrar |
 |---|---|---|

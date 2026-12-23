@@ -314,6 +314,16 @@ segunda página de un libro que pase por PDF.
 fx.convertir("libro.mobi", "pagina.bmp", {"pagina": 2})
 ```
 
+**JPG de una presentación con varias diapositivas.** Si `filex plan`
+indica PPTX → PDF → JPG, especifica la página. Sin índice, Ghostscript
+puede escribir varios JPEG consecutivos en el mismo archivo y FileX puede
+devolver `ok` aunque el visor solo muestre el primero. Para guardar la
+segunda diapositiva con esa ruta, usa la misma opción en Python.
+
+```python
+fx.convertir("diapositivas.pptx", "segunda.jpg", {"pagina": 2})
+```
+
 En la CLI pasa el mismo objeto JSON a `--params`. La numeración empieza en 1.
 Si la página no existe o la ruta no rasteriza un PDF, la salida anterior se conserva.
 
