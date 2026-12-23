@@ -19,7 +19,7 @@ from zipfile import ZipFile, BadZipFile
 
 from filex.nucleo import FileX
 from scripts import validar_ico
-from scripts.verificar_libros import _entero, _palmdoc, _texto_palmdoc
+from filex.libros import _entero, _palmdoc, _texto_palmdoc
 
 
 class _Texto(HTMLParser):

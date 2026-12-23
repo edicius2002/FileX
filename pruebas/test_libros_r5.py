@@ -13,6 +13,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from filex.grafo import Grafo
+from pruebas.test_verificacion_cobertura import Cobertura
 from filex.nucleo import FileX
 from scripts.verificar_libros import _palmdoc, _texto_palmdoc, leer_muestra
 
@@ -249,6 +250,20 @@ class LibrosSinteticos(unittest.TestCase):
                 # Distinguir el añadido real de MOBI del texto del inventario.
                 esperado = FRASE + (" Table of Contents Start" if "mobi" in (origen, destino) else "")
                 self.assertEqual(leer_muestra(datos, destino), ("Inventario", esperado))
+                entrada = str(libros[origen])
+                Cobertura.comprobar(self, entrada, str(salida))
+                alterado = self.base / ("alterado." + destino)
+                if destino == "epub":
+                    cambio = _cambiar_epub(datos, b"12345", b"12346", ".html")
+                else:
+                    pos = datos.index(b"12345", _registro(datos, 1))
+                    cambio = datos[:pos] + b"12346" + datos[pos + 5:]
+                    alterado.write_bytes(datos[:-1])
+                    Cobertura.comprobar(self, entrada, str(alterado), "fallo", "G2")
+                    alterado.write_bytes(_alterar(datos, _registro(datos, 0) + 13))
+                    Cobertura.comprobar(self, entrada, str(alterado), "ok_parcial")
+                alterado.write_bytes(cambio)
+                Cobertura.comprobar(self, entrada, str(alterado), "aviso", "D9")
                 if destino == "epub":
                     self.comprobar_epub(datos, esperado)
                 else:

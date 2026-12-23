@@ -4846,7 +4846,10 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
     dest = pedido.get("destino", "").lower().lstrip(".")
     cat, cat_e = sonda.get("categoria"), sonda_ent.get("categoria")
 
-    if sonda.get("texto_conservado") is False:
+    if sonda.get("diferencias_libro"):
+        h.append(_hallazgo(4, "D9", "aviso", "diferencias en el libro (" +
+                           ", ".join(sonda["diferencias_libro"]) + ")"))
+    elif sonda.get("texto_conservado") is False:
         h.append(_hallazgo(4, "D9", "fallo" if sonda["contenido_vacio"] else "aviso",
                            "el texto o las celdas del documento difieren de la entrada"))
     elif "texto_conservado" in sonda and sonda["texto_conservado"] is None:
@@ -5342,6 +5345,17 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
         sonda_sal = dict(sonda_sal)
         _cotejar_paquete(salida, entrada, sonda_sal, sonda_ent)
         ms["cotejo_documental"] = (time.perf_counter() - t0) * 1000
+    if motor == "proceso" and entrada and not sonda_sal.get("error"):
+        origen = os.path.splitext(entrada)[1].lower().lstrip(".")
+        destino = os.path.splitext(salida)[1].lower().lstrip(".")
+        if (origen, destino) in {("epub", "mobi"), ("epub", "azw3"), ("mobi", "azw3"),
+                                 ("mobi", "epub"), ("azw3", "epub")}:
+            if __package__:
+                from . import libros
+            else:
+                import libros
+            sonda_sal = dict(sonda_sal)
+            libros.cotejar(salida, destino, entrada, origen, sonda_sal)
     if (entrada and sonda_ent and sonda_ent.get("firma") == "pptx"
             and sonda_sal.get("firma") == "png"):
         t0 = time.perf_counter()

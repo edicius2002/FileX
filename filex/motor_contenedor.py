@@ -777,8 +777,44 @@ class CalibreEnContenedor(_EnContenedor, Motor):
         self.imagen = ""
         self.motivo_ausencia = ""
 
+    # El escritor MOBI6 descarta alt al construir el marcado. Copiarlo por
+    # aparición antes de serializar permite que Calibre escape el texto y
+    # calcule los índices y la compresión. Solo afecta al proceso de este
+    # contenedor. Las rutas se pasan en argv, siempre fuera del programa.
+    _MOBI_CON_ALT = """\
+import sys
+from calibre.ebooks.conversion.cli import main
+from calibre.ebooks.mobi.mobiml import MobiMLizer
+
+def instalar(clase):
+    elemento = clase.mobimlize_elem
+    contenido = clase.mobimlize_content
+
+    def con_alternativa(self, nodo, *args, **kwargs):
+        anterior = getattr(self, '_filex_alt', None)
+        self._filex_alt = nodo.get('alt')
+        try:
+            return elemento(self, nodo, *args, **kwargs)
+        finally:
+            self._filex_alt = anterior
+
+    def escribir(self, tag, texto, bloque, estados):
+        if tag == 'img' and self._filex_alt is not None:
+            estados[-1].attrib['alt'] = self._filex_alt
+        return contenido(self, tag, texto, bloque, estados)
+
+    clase.mobimlize_elem = con_alternativa
+    clase.mobimlize_content = escribir
+
+instalar(MobiMLizer)
+sys.argv.pop(0)
+sys.exit(main())
+"""
+
     def _cmd(self, ent: str, sal: str, d: str, pedido: dict) -> list[str]:
         cmd = ["ebook-convert", ent, sal]
+        if d == "mobi":
+            return ["calibre-debug", "-c", self._MOBI_CON_ALT, "--", *cmd]
         if ent.endswith(".html") and d == "epub":
             # No insertar una imagen de portada generada a partir del título.
             cmd.append("--no-default-epub-cover")

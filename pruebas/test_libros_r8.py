@@ -9,7 +9,7 @@ from filex import motor_contenedor
 from pruebas import test_libros_r7 as r7
 from pruebas import test_presentaciones_r6 as r6
 from pruebas import test_verificacion_cobertura as documentos
-from pruebas.test_libros_r5 import _cambiar_epub, _registro
+from pruebas.test_libros_r5 import _cambiar_epub
 from pruebas.test_recursos_r4 import INTERIOR, PORTADA
 from scripts.verificar_libros import desglosar_muestra
 
@@ -48,25 +48,20 @@ class Libros(documentos.Cobertura):
                 salida = self.convertir(motor_contenedor.CalibreEnContenedor(), libro, formato)
                 datos = salida.read_bytes()
                 muestra = desglosar_muestra(datos, formato)
-                if formato == "mobi":
-                    self.assertEqual(muestra, replace(esperado, alternativas=(None,) * 3))
-                else:
-                    self.assertEqual(muestra, esperado)
-                    # Modificar en el primer registro de texto, sin tocar metadatos.
-                    inicio, fin = _registro(datos, 1), _registro(datos, 2)
-                    self.assertEqual(datos.count(b"257", inicio, fin), 1)
-                    pos = datos.index(b"257", inicio, fin)
-                    cambio = datos[:pos] + b"250" + datos[pos + 3:]
-                    self.assertEqual(desglosar_muestra(cambio, formato),
-                                     replace(esperado, alternativas=(ALT[0], "Sierra 250", ALT[2])))
-                    vuelta = self.convertir(motor_contenedor.CalibreEnContenedor(), salida, "epub")
-                    epub = vuelta.read_bytes()
-                    self.assertEqual(desglosar_muestra(epub, "epub"), esperado)
-                    # Sin declaración explícita, conservar también el último capítulo.
-                    sin_guia = _cambiar_epub(epub, b'type="toc"', b'type="text"', ".opf")
-                    completo = r7.CUERPO + " " + r7.INDICE
-                    self.assertEqual(desglosar_muestra(sin_guia, "epub"),
-                                     replace(esperado, texto=completo, indice=""))
+                self.assertEqual(muestra, esperado)
+                # Cambiar solo la fuente, sin depender de literales comprimidos.
+                alterado = self.base / "alterado.epub"
+                alterado.write_bytes(_cambiar_epub(libro.read_bytes(), b"Sierra 257",
+                                                     b"Sierra 250", "dos.xhtml"))
+                self.comprobar(str(alterado), str(salida), "aviso", "D9")
+                vuelta = self.convertir(motor_contenedor.CalibreEnContenedor(), salida, "epub")
+                epub = vuelta.read_bytes()
+                self.assertEqual(desglosar_muestra(epub, "epub"), esperado)
+                # Sin declaración explícita, conservar también el último capítulo.
+                sin_guia = _cambiar_epub(epub, b'type="toc"', b'type="text"', ".opf")
+                completo = r7.CUERPO + " " + r7.INDICE
+                self.assertEqual(desglosar_muestra(sin_guia, "epub"),
+                                 replace(esperado, texto=completo, indice=""))
 
     def test_descripciones_por_imagen_y_autores_sin_ordenar_alfabeticamente(self):
         libro = _ilustrado(self.base)

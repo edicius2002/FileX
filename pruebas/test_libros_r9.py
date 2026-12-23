@@ -138,12 +138,11 @@ class Libros(documentos.Cobertura):
             with self.subTest(origen=origen, destino=destino):
                 informe = self.comprobar(str(entrada), str(salida), "ok_parcial")
                 self.assertFalse(informe["cobertura"]["4_pedido"])
-                self.assertEqual(informe["cobertura"]["3_propiedades"], destino == "epub")
+                self.assertTrue(informe["cobertura"]["3_propiedades"])
                 datos = salida.read_bytes()
                 muestra, imagenes = desglosar_muestra(datos, destino, con_imagenes=True)
                 esperado = replace(ORIGINAL, indice=r7.INDICE)
                 if "mobi" in (origen, destino):
-                    esperado = replace(esperado, alternativas=(None,) * 3)
                     self.comprobar_jpeg(imagenes)
                 else:
                     self.assertEqual(imagenes, IMAGENES)

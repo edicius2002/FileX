@@ -469,8 +469,9 @@ def _sello(tabla: dict, nombres) -> str:
 
 
 def de_contrato() -> str:
-    return de_alcance(_leer(os.path.join(_PAQUETE, "verificador.py")),
+    base = de_alcance(_leer(os.path.join(_PAQUETE, "verificador.py")),
                       ENTRADAS_CONTRATO)
+    return _sha(base + "|" + de_fichero(os.path.join(_PAQUETE, "libros.py")))
 
 
 def _leer(ruta: str) -> str:

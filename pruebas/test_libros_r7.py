@@ -90,9 +90,6 @@ class Libros(documentos.Cobertura):
             with self.subTest(origen=origen, destino=destino):
                 datos = salida.read_bytes()
                 esperado = replace(ORIGINAL, indice=INDICE)
-                if "mobi" in (origen, destino):
-                    # El perfil MOBI6 medido pierde los tres atributos alt.
-                    esperado = replace(esperado, alternativas=(None,) * 3)
                 self.assertEqual(desglosar_muestra(datos, destino), esperado)
                 for valor in (*IMPORTES, AUTORES[0]):
                     with self.subTest(valor=valor):
