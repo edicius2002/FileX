@@ -58,10 +58,36 @@ class OpenDMLVariasPistas(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "entrada ix"):
             cargas_por_pista(cruzado)
 
-    def test_filex_mantiene_sin_cobertura_el_perfil_de_laboratorio(self):
+    def test_filex_coteja_todos_los_indices_y_segmentos(self):
         ruta = Path(self.enterContext(tempfile.TemporaryDirectory())) / "pistas.avi"
         datos = opendml(2, PISTAS)
-        for muestra in (datos, datos[:datos.index(b"AVIX") - 8]):
+        ruta.write_bytes(datos)
+        s = v.sondear_en_proceso(str(ruta))
+        self.assertEqual((s["n_pistas"], s["n_video"], s["n_audio"]), (2, 2, 0))
+        self.assertEqual(s["duracion_s"], 2)
+        self.assertEqual(s["pistas"], [dict(tipo="video", codec="rawvideo", ancho=4,
+                                             alto=2, duracion_s=2.0)] * 2)
+        self.assertEqual(v.punto3_propiedades(s, None, {}), [])
+        corte = datos.index(b"AVIX") - 8
+        for muestra in (datos[:corte], datos + datos[corte:],
+                        cambiar(datos, datos.rindex(b"indx") + 48, datos.rindex(b"ix00")),
+                        cambiar(datos, datos.index(b"idx1") + 32, 4),
+                        cambiar(datos, datos.rindex(b"ix01") + 32, 20)):
+            ruta.write_bytes(muestra)
+            s = v.sondear_en_proceso(str(ruta))
+            self.assertEqual(s["categoria"], "ilegible")
+            self.assertNotIn("n_video", s)
+            self.assertEqual(v.punto3_propiedades(s, None, {})[0]["severidad"], "fallo")
+
+    def test_variantes_de_opendml_siguen_sin_cobertura(self):
+        ruta = Path(self.enterContext(tempfile.TemporaryDirectory())) / "pistas.avi"
+        datos = opendml(2, PISTAS)
+        for muestra in (opendml(2, PISTAS * 9), datos.replace(b"DIB ", b"MJPG"),
+                        cambiar(datos, datos.index(b"avih") + 8, 250000),
+                        cambiar(datos, datos.rindex(b"strh") + 32, 25),
+                        cambiar(datos, datos.rindex(b"strh") + 16, 1),
+                        cambiar(datos, datos.rindex(b"strf") + 24, 1),
+                        datos + bytes(8 << 20)):
             ruta.write_bytes(muestra)
             s = v.sondear_en_proceso(str(ruta))
             self.assertEqual(s["categoria"], "desconocida")

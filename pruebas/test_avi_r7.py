@@ -68,13 +68,19 @@ class OpenDML(unittest.TestCase):
     def setUp(self):
         self.ruta = Path(self.enterContext(tempfile.TemporaryDirectory())) / "colores.avi"
 
-    def test_no_certifica_open_dml_ni_un_segundo_segmento_incompleto(self):
+    def test_solo_acredita_segmentos_completos(self):
+        for n in (1, 2):
+            self.ruta.write_bytes(opendml(n))
+            s = v.sondear_en_proceso(str(self.ruta))
+            self.assertEqual((s["n_video"], s["n_audio"], s["duracion_s"]), (1, 0, n))
+            self.assertEqual(v.punto3_propiedades(s, None, {}), [])
         doble = opendml(2)
-        for datos in (opendml(1), doble, doble[:-50], doble[:doble.index(b"AVIX") - 8]):
+        for datos in (doble[:-50], doble[:doble.index(b"AVIX") - 8]):
             with self.subTest(tamano=len(datos)):
                 self.ruta.write_bytes(datos)
                 s = v.sondear_en_proceso(str(self.ruta))
-                self.assertEqual(s["categoria"], "desconocida")
+                self.assertEqual(s["categoria"], "ilegible")
+                self.assertEqual(v.punto3_propiedades(s, None, {})[0]["severidad"], "fallo")
                 self.assertNotIn("n_video", s)
                 self.assertNotIn("duracion_s", s)
 

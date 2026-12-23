@@ -1669,7 +1669,7 @@ def _mp3(fh, ruta) -> dict:
 # ---- PDF ------------------------------------------------------------------
 
 def _pdf_paginas_arbol(datos: bytes) -> int | None:
-    """Cuenta hojas con revisiones de tablas xref clásicas o flujos XRef.
+    """Cuenta hojas con tablas clásicas, híbridas o flujos XRef.
 
     Solo generación 0 y tabla inicial completa. None indica que
     no se pudo leer este perfil. Cero indica un árbol no verificable que
@@ -1679,7 +1679,8 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
     import zlib
 
     # Una cuenta de menciones incluye objetos obsoletos y omite los comprimidos.
-    sin_estimacion = b"/ObjStm" in datos or re.search(rb"/Prev\b", datos) is not None
+    sin_estimacion = (b"/ObjStm" in datos or b"/XRef" in datos
+                      or re.search(rb"/Prev\b", datos) is not None)
     if len(datos) > 8 * 1024 * 1024:
         return 0 if sin_estimacion else None
     max_objetos = 4096
@@ -1697,6 +1698,7 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
     indice = {0: (0, 0, 65535)}
     objetos = {}
     no_reemplazables = set()
+    longitudes = set()
 
     def exigir(condicion):
         if not condicion:
@@ -1770,18 +1772,30 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
             exigir(blanco.fullmatch(buf, fin))
             objetos[(num,)] = valor
 
-    def tabla(dic, bloque, anterior, vigentes):
-        # El índice de esta revisión debe describir exactamente los objetos
-        # recién leídos. No aceptar rangos solapados ni posiciones heredadas.
+    def inflar(dic, ini, fin):
+        nonlocal presupuesto
+        exigir(dic[b"/Filter"] == b"/FlateDecode")
+        dec = zlib.decompressobj()
+        bloque = dec.decompress(datos[ini:fin], presupuesto + 1)
+        presupuesto -= len(bloque)
+        exigir(presupuesto >= 0 and dec.eof and not dec.unused_data)
+        return bloque
+
+    def tabla_comprimida(pos, limite):
+        obj = cabecera.match(datos, pos, limite)
+        exigir(obj)
+        dic, fin = leer(datos, obj.end())
+        exigir(isinstance(dic, dict) and dic[b"/Type"] == b"/XRef")
         exigir(dic.keys() <= {b"/Type", b"/Length", b"/Filter", b"/Size", b"/Root",
                               b"/Info", b"/ID", b"/Index", b"/W", b"/Prev"})
-        if anterior is None:
-            exigir(b"/Prev" not in dic)
-        else:
-            exigir(dic[b"/Prev"] == anterior)
+        ini = inicio.match(datos, blanco.match(datos, fin).end(), limite)
+        exigir(ini and 0 < dic[b"/Length"] <= limite - ini.end())
+        fin = ini.end() + dic[b"/Length"]
+        final = cierre.match(datos, fin, limite)
+        exigir(final)
+        bloque = inflar(dic, ini.end(), fin)
         n, anchos = dic[b"/Size"], dic[b"/W"]
-        vigentes.update(indice)
-        exigir(n == len(vigentes) == max(vigentes) + 1)
+        exigir(0 < n <= max_objetos)
         rangos = dic.get(b"/Index", [0, n])
         exigir(isinstance(rangos, list) and len(rangos) % 2 == 0)
         filas = []
@@ -1789,14 +1803,17 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
             exigir(cantidad > 0 and primero + cantidad <= n)
             exigir(not filas or primero > filas[-1])
             filas.extend(range(primero, primero + cantidad))
-        exigir(len(filas) == len(indice))
         exigir(isinstance(anchos, list) and len(anchos) == 3 and all(1 <= a <= 4 for a in anchos))
         exigir(len(bloque) == len(filas) * sum(anchos))
-        pos = 0
+        tabla = {}
+        p = 0
         for numero in filas:
-            for ancho, esperado in zip(anchos, indice[numero]):
-                exigir(int.from_bytes(bloque[pos:pos + ancho], "big") == esperado)
-                pos += ancho
+            fila = []
+            for ancho in anchos:
+                fila.append(int.from_bytes(bloque[p:p + ancho], "big"))
+                p += ancho
+            tabla[numero] = tuple(fila)
+        return dic, tabla, final.end(), int(obj[1])
 
     def tabla_clasica(pos, limite):
         cab = re.compile(rb"xref\s+").match(datos, pos, limite)
@@ -1820,10 +1837,8 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
         # LibreOffice añade DocChecksum al tráiler incluso cuando /Prev solo
         # enlaza marcadores del documento. No interviene en el árbol de páginas.
         exigir(isinstance(dic, dict) and dic.keys() <=
-               {b"/Root", b"/Size", b"/Info", b"/ID", b"/Prev", b"/DocChecksum"})
-        cola = re.compile(rb"\s*startxref\s+(\d{1,8})\s+%%EOF\s*").match(datos, fin, limite)
-        exigir(cola and int(cola[1]) == pos)
-        return dic, tabla, cola.end()
+               {b"/Root", b"/Size", b"/Info", b"/ID", b"/Prev", b"/DocChecksum", b"/XRefStm"})
+        return dic, tabla, fin, None
 
     def revisiones(pos):
         # Seguir /Prev hacia atrás. Después se comprueba en orden físico que
@@ -1831,15 +1846,36 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
         limite = len(datos)
         historial = []
         filas = 0
+        clasica = datos.startswith(b"xref", pos)
         while True:
             exigir(len(historial) < 16 and 0 < pos < limite)
-            dic, tabla, fin = tabla_clasica(pos, limite)
+            # Ghostscript puede reparar un /Prev entre clases distintas
+            # recuperando páginas obsoletas. Admitir un solo tipo de cadena.
+            lector = tabla_clasica if clasica else tabla_comprimida
+            dic, tabla, fin, numero = lector(pos, limite)
+            cola = re.compile(rb"\s*startxref\s+(\d{1,8})\s+%%EOF\s*").match(datos, fin, limite)
+            exigir(cola and int(cola[1]) == pos)
+            fin = cola.end()
+            inicio = pos
+            if b"/XRefStm" in dic:
+                # El suplemento inmediatamente anterior solo describe miembros
+                # comprimidos, sin sustituir filas ni abrir otra cadena /Prev.
+                inicio = dic[b"/XRefStm"]
+                exigir(0 < inicio < pos)
+                extra, miembros, cierre, numero = tabla_comprimida(inicio, pos)
+                exigir(cierre == pos and tabla[numero] == (1, inicio, 0))
+                exigir(not extra.keys() & {b"/Prev", b"/Info", b"/ID"})
+                exigir(extra[b"/Size"] == dic[b"/Size"]
+                       and extra.get(b"/Root", dic[b"/Root"]) == dic[b"/Root"])
+                exigir(miembros and not miembros.keys() & tabla.keys())
+                exigir(all(fila[0] == 2 for fila in miembros.values()))
+                tabla.update(miembros)
             filas += len(tabla)
             exigir(filas <= max_objetos and (historial or fin == limite))
-            historial.append((pos, dic, tabla, fin))
+            historial.append((inicio, dic, tabla, fin, numero))
             if b"/Prev" not in dic:
                 return historial
-            limite, pos = pos, dic[b"/Prev"]
+            limite, pos = inicio, dic[b"/Prev"]
 
     def longitud(valor):
         # ImageMagick guarda el tamaño en un objeto separado. Usar su posición
@@ -1872,23 +1908,27 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
 
     verificada = False
     ordinarios = False
-    anterior = None
-    vigentes = set()
-    filas_xref = revisiones_xref = 0
     try:
         cab = re.match(rb"%PDF-1\.[0-7]\r?\n", datos)
         exigir(cab)
         pos = blanco.match(datos, cab.end()).end()
         referencias = {}
-        historial = []
         cola = re.search(rb"startxref\s+(\d{1,8})\s+%%EOF\s*\Z", datos[-128:])
-        if cola and datos.startswith(b"xref", int(cola[1])):
-            historial = revisiones(int(cola[1]))
-            referencias.update(historial[-1][2])
+        exigir(cola)
+        historial = revisiones(int(cola[1]))
+        varias = len(historial) > 1
+        referencias.update(historial[-1][2])
         while True:
-            if historial and pos == historial[-1][0]:
-                _, dic, cambios, pos = historial.pop()
+            if pos == historial[-1][0]:
+                _, dic, cambios, fin, num_xref = historial.pop()
+                if num_xref is not None:
+                    registrar(num_xref, (1, pos, 0))
+                    objetos.pop((num_xref,), None)
+                # Las filas deben corresponder a esta revisión exactamente,
+                # incluidos los miembros de ObjStm y el propio flujo XRef.
                 exigir(indice == cambios)
+                exigir(all((clave,) in objetos for clave in longitudes))
+                no_reemplazables.update(longitudes)
                 exigir(dic[b"/Size"] == len(referencias) == max(referencias) + 1)
                 if not historial:
                     raiz = dic[b"/Root"]
@@ -1896,7 +1936,7 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
                     break
                 referencias.update(historial[-1][2])
                 indice = {}
-                pos = blanco.match(datos, pos).end()
+                pos = blanco.match(datos, fin).end()
                 continue
             obj = cabecera.match(datos, pos)
             exigir(obj)
@@ -1915,7 +1955,10 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
             exigir(ini)
             tipo = dic.get(b"/Type")
             largo = dic[b"/Length"]
-            if not referencias and isinstance(largo, tuple):
+            # Reemplazar una longitud podría cambiar los límites de un flujo previo.
+            if isinstance(largo, tuple):
+                longitudes.add(largo[0])
+            if isinstance(largo, tuple) and referencias[largo[0]][0] == 2:
                 # Ghostscript puede guardar la longitud en un ObjStm posterior.
                 # El cierre provisional debe coincidir luego con ese valor y
                 # todas las posiciones deben coincidir con la XRef completa.
@@ -1928,36 +1971,14 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
                 exigir(ini.end() < fin <= len(datos))
                 final = cierre.match(datos, fin)
                 exigir(final)
-            if tipo in (b"/ObjStm", b"/XRef"):
-                exigir(not referencias)
-                exigir(dic[b"/Filter"] == b"/FlateDecode")
-                dec = zlib.decompressobj()
-                bloque = dec.decompress(datos[ini.end():fin], presupuesto + 1)
-                presupuesto -= len(bloque)
-                exigir(presupuesto >= 0 and dec.eof and not dec.unused_data)
-                if tipo == b"/XRef":
-                    cola = re.compile(rb"startxref\s+(\d{1,8})\s+%%EOF\s*").match(datos, final.end())
-                    exigir(cola and int(cola[1]) == pos)
-                    filas_xref += len(indice)
-                    revisiones_xref += 1
-                    exigir(filas_xref <= max_objetos and revisiones_xref <= 16)
-                    tabla(dic, bloque, anterior, vigentes)
-                    if cola.end() == len(datos):
-                        raiz = dic[b"/Root"]
-                        verificada = True
-                        break
-                    # No se puede reinterpretar la longitud de un flujo previo
-                    # con un objeto reemplazado por una revisión posterior.
-                    exigir(all(clave in objetos for clave, _, _ in diferidos))
-                    no_reemplazables.update(clave[0] for clave, _, _ in diferidos)
-                    anterior, pos = pos, cola.end()
-                    indice = {}
-                    continue
+            if tipo == b"/ObjStm":
+                exigir(isinstance(largo, int))
                 # Un ObjStm sustituido dejaría miembros obsoletos en objetos.
                 no_reemplazables.add(numero)
-                miembros(dic, bloque, numero)
+                miembros(dic, inflar(dic, ini.end(), fin), numero)
             else:
-                exigir(tipo not in (b"/Catalog", b"/Pages", b"/Page"))
+                # Un flujo XRef fuera de la cadena /Prev no es un contenido.
+                exigir(tipo not in (b"/Catalog", b"/Pages", b"/Page", b"/XRef"))
             pos = final.end()
 
         for clave, inicio_flujo, fin_flujo in diferidos:
@@ -1967,7 +1988,7 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
         catalogo = objetos[raiz]
         exigir(isinstance(catalogo, dict) and catalogo[b"/Type"] == b"/Catalog")
         n = contar(catalogo[b"/Pages"])
-        if referencias or ordinarios or anterior is not None:
+        if num_xref is None or ordinarios or varias:
             # Solo cuentan las hojas alcanzables desde el catálogo vigente.
             return n
         for clave, valor in objetos.items():
@@ -4079,8 +4100,139 @@ def _cotejar_paquete(salida, entrada, sal, ent):
 
 # ---- despachador en proceso ----------------------------------------------
 
+def _avi_opendml(datos: bytes, cargas=None) -> dict:
+    """DIB24 a 2 fps, hasta 16 pistas de igual geometría y 256 segmentos.
+
+    Contrasta indx, ixNN e idx1 con cada carga física. En producción solo
+    guarda recuentos. El contraste de píxeles puede solicitar las cargas.
+    """
+    from itertools import islice
+
+    def perfil(condicion, motivo):
+        if not condicion:
+            raise _SinCobertura(motivo)
+
+    def exigir(condicion, motivo):
+        if not condicion:
+            raise ValueError(motivo)
+
+    def bloques(pos, fin):
+        # Los desplazamientos son absolutos y señalan el primer byte de carga.
+        while pos < fin:
+            exigir(pos + 8 <= fin, "cabecera truncada")
+            clave, largo = struct.unpack_from("<4sI", datos, pos)
+            pos += 8
+            exigir(pos + largo + (largo & 1) <= fin, "bloque truncado")
+            yield clave, pos, largo
+            pos += largo + (largo & 1)
+
+    def lista(bloque, tipo):
+        clave, pos, largo = bloque
+        perfil(clave == b"LIST" and largo >= 4 and datos[pos:pos+4] == tipo, "lista incorrecta")
+        return bloques(pos + 4, pos + largo)
+
+    def leer(bloque, tipo, formato):
+        clave, pos, largo = bloque
+        perfil(clave == tipo and largo == struct.calcsize(formato), "estructura inesperada")
+        return struct.unpack_from(formato, datos, pos)
+
+    def superindice(strl, nombre, total, ancho, alto, tam):
+        strh, strf, indx = lista(strl, b"strl")
+        pista = leer(strh, b"strh", "<4s4sIHH8I4H")
+        perfil(pista[:9] == (b"vids", b"DIB ", 0, 0, 0, 0, 1, 2, 0)
+               and pista[12:] == (0, 0, 0, ancho, alto), "variante de pista DIB")
+        exigir(pista[9] == total, "duración DIB incoherente")
+        fmt = leer(strf, b"strf", "<IiiHHII16x")
+        perfil(fmt[0] == 40 and fmt[3:6] == (1, 24, 0), "formato DIB")
+        exigir(fmt[1:3] == (ancho, alto) and fmt[6] == tam, "geometría DIB incoherente")
+        clave, raiz, largo = indx
+        perfil(clave == b"indx" and largo >= 24, "falta superíndice")
+        a, b, c, segmentos, id_video = struct.unpack_from("<HBBI4s", datos, raiz)
+        perfil((a, b, c) == (4, 0, 0) and 1 <= segmentos <= 256,
+               "variante de superíndice")
+        exigir(id_video == nombre and largo == 24 + 16 * segmentos, "superíndice")
+        return raiz, segmentos
+
+    def indice_segmento(ix, raiz, i, nombre, pendientes):
+        offset, longitud, duracion = struct.unpack_from("<QII", datos, raiz + 24 + 16 * i)
+        exigir(ix == (b"ix" + nombre[:2], offset + 8, longitud - 8) and
+               0 < duracion <= pendientes and longitud == 32 + 8 * duracion,
+               "referencia al índice de segmento")
+        a, b, c, n, id_video, base = struct.unpack_from("<HBBI4sQ", datos, ix[1])
+        exigir((a, b, c, n, id_video) == (2, 0, 1, duracion, nombre), "cabecera ixNN")
+        return base, n
+
+    perfil(0 < len(datos) <= 8 << 20, "tamaño fuera del perfil")
+    for i, (clave, pos, largo) in enumerate(bloques(0, len(datos))):
+        tipo = b"AVIX" if i else b"AVI "
+        exigir(clave == b"RIFF" and largo >= 4 and datos[pos:pos+4] == tipo, "segmento inválido")
+        hijos = bloques(pos + 4, pos + largo)
+        if not i:
+            hdrl, = islice(hijos, 1)
+            cabeceras = lista(hdrl, b"hdrl")
+            avih, = islice(cabeceras, 1)
+            cab = leer(avih, b"avih", "<14I")
+            iniciales, cantidad, ancho, alto = cab[4], cab[6], cab[8], cab[9]
+            perfil(cab[0] == 500000 and cab[3] == 0x10 and not cab[5]
+                   and 1 <= cantidad <= 16, "variante de cabecera OpenDML")
+            exigir(ancho and alto, "dimensiones OpenDML")
+            pistas = list(islice(cabeceras, cantidad))
+            odml, = cabeceras
+            dmlh, = lista(odml, b"odml")
+            total, = leer(dmlh, b"dmlh", "<I244x")
+            perfil(total <= 65536, "demasiados cuadros OpenDML")
+            exigir(0 < iniciales <= total, "total de cuadros")
+            tam = ((ancho * 3 + 3) & ~3) * alto
+            ids = {f"{j:02d}db".encode(): j for j in range(cantidad)}
+            cuadros = [0] * cantidad
+            if cargas is not None:
+                cargas.extend([] for _ in pistas)
+            raices = [superindice(pista, nombre, total, ancho, alto, tam)
+                      for pista, nombre in zip(pistas, ids, strict=True)]
+            segmentos = raices[0][1]
+            exigir(all(n == segmentos for _, n in raices), "segmentos por pista")
+
+        exigir(i < segmentos, "segmento extra")
+        movi, = islice(hijos, 1)
+        indices = list(islice(hijos, cantidad))
+        tablas = [indice_segmento(ix, raices[j][0], i, nombre, total - cuadros[j])
+                  for ix, (nombre, j) in zip(indices, ids.items(), strict=True)]
+        cantidad_segmento = sum(n for _, n in tablas)
+        if not i:
+            idx1, = hijos
+            exigir(all(n == iniciales for _, n in tablas) and idx1[0] == b"idx1"
+                   and idx1[2] == cantidad_segmento * 16, "índice idx1")
+        else:
+            exigir(next(hijos, None) is None, "bloque extra")
+        # Comparar con los límites físicos de cada bloque, incluso si ambas
+        # tablas coinciden entre sí pero apuntan a otra carga del mismo tamaño.
+        vistos = [0] * cantidad
+        for k, (nombre, inicio, largo) in enumerate(lista(movi, b"movi")):
+            exigir(nombre in ids and largo == tam, "carga DIB")
+            j = ids[nombre]
+            base, n = tablas[j]
+            exigir(vistos[j] < n, "cuadro extra en la pista")
+            rel, medida = struct.unpack_from("<II", datos, indices[j][1] + 24 + 8 * vistos[j])
+            exigir((base + rel, medida) == (inicio, largo), "entrada ixNN")
+            if not i:
+                entrada = struct.unpack_from("<4sIII", datos, idx1[1] + 16 * k)
+                exigir(entrada == (nombre, 16, inicio - 8 - movi[1], largo), "entrada idx1")
+            cuadros[j] += 1
+            if cargas is not None:
+                cargas[j].append(datos[inicio:inicio + largo])
+            vistos[j] += 1
+        exigir(sum(vistos) == cantidad_segmento, "faltan cuadros en el segmento")
+    exigir(i + 1 == segmentos and all(n == total for n in cuadros), "faltan segmentos")
+    duracion = total / 2
+    videos = [dict(tipo="video", codec="rawvideo", ancho=ancho, alto=alto,
+                   duracion_s=duracion) for _ in cuadros]
+    return dict(formato="avi", categoria="av", pistas=videos, n_pistas=cantidad,
+                n_video=cantidad, n_audio=0, n_subtitulo=0, duracion_s=duracion,
+                bitrate_bps=int(len(datos) * 8 / duracion))
+
+
 def _avi(fh, ruta) -> dict:
-    """AVI RIFF simple de FFmpeg. Se inspeccionan cabeceras, no se decodifica.
+    """AVI RIFF simple de FFmpeg u OpenDML DIB24 de hasta 8 MiB.
 
     Un RIFF, un vídeo, hasta 15 audios y movi sin listas anidadas. El límite
     global de 65.536 bloques acota las lecturas de cabeceras a 512 KiB más
@@ -4169,10 +4321,15 @@ def _avi(fh, ruta) -> dict:
     if cab[:4] != b"RIFF" or cab[8:] != b"AVI ":
         raise _SinCobertura("variante RIFF")
     fin = 8 + _u32(cab, 4, False)
-    if fin < tam:
-        raise _SinCobertura("RIFF múltiple o datos anexos")
     if fin > tam:
         raise ValueError("AVI truncado")
+    # En el perfil acotado LIST hdrl, avih y LIST strl con strh y strf
+    # tienen tamaños fijos. Solo el candidato con indx requiere leer cargas.
+    if (220 <= fin and tam <= 8 << 20 and leer(108, 8) == b"vidsDIB "
+            and leer(212, 4) == b"indx"):
+        return _avi_opendml(leer(0, tam))
+    if fin < tam:
+        raise _SinCobertura("RIFF múltiple o datos anexos")
     principal = movi = indice = None
     pistas, longitudes, unidades = [], [], []
     for tipo, pos, n in bloques(12, fin):

@@ -7,10 +7,10 @@ import unittest
 import zlib
 
 from filex import ocr_pdf, verificador as v
-from pruebas.test_pdf_r7 import arbol, clasico
+from pruebas.test_pdf_r7 import arbol, clasico, con_senuelos
 
 
-def actualizar(base, cambios):
+def actualizar(base, cambios, *, tamano=10):
     anterior = int(base.splitlines()[-2])
     datos = bytearray(base)
     tabla = bytearray(b"xref\n")
@@ -18,7 +18,7 @@ def actualizar(base, cambios):
         tabla.extend(b"%d 1\n%010d 00000 n \n" % (num, len(datos)))
         datos.extend(b"%d 0 obj\n%s\nendobj\n" % (num, valor))
     pos = len(datos)
-    datos.extend(tabla + b"trailer\n<</Root 1 0 R/Size 10/Prev %d>>\n" % anterior)
+    datos.extend(tabla + b"trailer\n<</Root 1 0 R/Size %d/Prev %d>>\n" % (tamano, anterior))
     datos.extend(b"startxref\n%d\n%%%%EOF\n" % pos)
     return bytes(datos)
 
@@ -83,7 +83,55 @@ def revision_comprimida(base, *, anterior=None, desfase=0, indice=b"2 2 14 1", a
     return bytes(datos)
 
 
+def hibrido(base, *, desfase=0, extra=b""):
+    # La nueva hoja 9 vive en ObjStm 10. La tabla clásica describe los tres
+    # objetos visibles, el flujo suplementario solo la entrada comprimida.
+    prev = int(base.splitlines()[-2])
+    datos = bytearray(base)
+    tabla = bytearray(b"xref\n")
+
+    def objeto(n, valor):
+        tabla.extend(b"%d 1\n%010d 00000 n \n" % (n, len(datos)))
+        datos.extend(b"%d 0 obj\n%s\nendobj\n" % (n, valor))
+
+    objeto(2, b"<</Type/Pages/Count 2/Kids[9 0 R 3 0 R]/Resources<<>>>>")
+    bloque = zlib.compress(b"9 0 " + arbol()[2].replace(b"104", b"105"))
+    objeto(10, b"<</Type/ObjStm/N 1/First 4/Filter/FlateDecode/Length %d>>"
+           b"\nstream\n%s\nendstream" % (len(bloque), bloque))
+    posicion = len(datos)
+    filas = zlib.compress(struct.pack(">BHH", 2, 10, desfase))
+    objeto(11, b"<</Type/XRef/Size 12/Index[9 1]/W[1 2 2]%s"
+           b"/Filter/FlateDecode/Length %d>>\nstream\n%s\nendstream"
+           % (extra, len(filas), filas))
+    inicio = len(datos)
+    datos.extend(tabla + b"trailer\n<</Root 1 0 R/Size 12/Prev %d/XRefStm %d>>\n"
+                 % (prev, posicion))
+    datos.extend(b"startxref\n%d\n%%%%EOF\n" % inicio)
+    return bytes(datos)
+
+
+def alternadas():
+    # El mismo número de objetos inicial en las dos bases permite reutilizar
+    # la actualización que añade el flujo XRef 14 y retira una rama entera.
+    base = clasico(*arbol(), arbol()[2], *([b"null"] * 4))
+    comprimida = revision_comprimida(base)
+    yield comprimida, [104, 106]
+    yield actualizar(comprimida, {2: arbol()[1]}, tamano=15), [101, 102, 103, 106]
+
+    base = mixto({1, 9})
+    clasica = actualizar(base, {
+        2: b"<</Type/Pages/Count 1/Kids[3 0 R]/Resources<<>>>>",
+        3: arbol()[2].replace(b"104", b"108"),
+    }, tamano=14)
+    yield clasica, [108]
+    yield revision_comprimida(clasica, ancho=109), [104, 109]
+
+
 def muestras():
+    doble = hibrido(clasico(*arbol()))
+    yield doble, [105, 104]
+    yield actualizar(doble, {2: arbol()[1]}, tamano=12), [101, 102, 103, 104]
+    yield hibrido(clasico(*arbol()), extra=b"/Root 1 0 R"), [105, 104]
     yield segunda(), [105, 106]
     yield actualizar(segunda(), {2: arbol()[1]}), [101, 102, 103, 106]
     yield mixto({1, 3, 9}), [101, 102, 103, 104]
@@ -94,6 +142,49 @@ def muestras():
 
 
 class RevisionesPDF(unittest.TestCase):
+    def test_rechaza_suplemento_ambiguo_o_desfasado(self):
+        base = clasico(*arbol())
+        d = hibrido(base)
+        for caso, datos in (
+            ("posición del suplemento", d.replace(b"/XRefStm ", b"/XRefStm 1")),
+            ("miembro equivocado", hibrido(base, desfase=1)),
+            ("tamaño distinto", d.replace(b"/Size 12", b"/Size 13", 1)),
+            ("fila duplicada", d.replace(b"/Index[9", b"/Index[2")),
+            ("catálogo distinto", hibrido(base, extra=b"/Root 2 0 R")),
+            ("segunda cadena", hibrido(base, extra=b"/Prev " + base.splitlines()[-2])),
+            ("miembro inexistente", d.replace(b"/Index[9", b"/Index[8")),
+            ("truncado", d[:-6]),
+        ):
+            with self.subTest(caso=caso):
+                self.assertEqual(v._pdf_paginas_arbol(datos), 0)
+
+    def test_cadenas_alternadas_descartan_ambiguedades(self):
+        # Ghostscript estricto rechaza estos /Prev entre clases distintas.
+        # En modo reparación llegó a recuperar cuatro hojas en lugar de una.
+        for datos, _ in alternadas():
+            self.assertEqual(v._pdf_paginas_arbol(datos), 0)
+
+    def test_revisiones_hibridas_conservan_limites_y_referencias(self):
+        base = hibrido(clasico(*arbol()))
+        exceso = base
+        for _ in range(15):
+            exceso = actualizar(exceso, {2: arbol()[1]}, tamano=12)
+        for caso, datos in (
+            ("sin enlace", base.replace(b"/Prev ", b"/Otra ")),
+            ("posición desplazada", base.replace(b"0000000009 00000 n", b"0000000010 00000 n")),
+            ("generación", base.replace(b"00000 n", b"00001 n")),
+            ("objeto equivocado", base.replace(b"2 1\n", b"4 1\n")),
+            ("longitud reemplazada", actualizar(con_senuelos(indirecta=True), {10: b"2"}, tamano=11)),
+            ("contenedor reemplazado", actualizar(base, {10: b"null"}, tamano=12)),
+            ("más de 16 revisiones", exceso),
+        ):
+            with self.subTest(caso=caso):
+                s = v._pdf(BytesIO(datos), "r.pdf")
+                self.assertEqual(s["n_paginas"], 0)
+                self.assertTrue(s["arbol_no_verificable"])
+                self.assertEqual([(h["regla"], h["severidad"])
+                                  for h in v.punto3_propiedades(s, None, {})], [("P1", "aviso")])
+
     def test_xref_comprimida_rechaza_referencias_obsoletas_y_limites(self):
         base = mixto({1, 9})
         segunda = revision_comprimida(base)
