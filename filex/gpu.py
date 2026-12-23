@@ -485,13 +485,23 @@ def _ffmpeg() -> str:
     return os.environ.get("FILEX_FFMPEG", "ffmpeg")
 
 
+def formato_nvenc(codec: str) -> list[str]:
+    """Mantiene la misma negociación de píxeles en sonda y conversión."""
+    # El testsrc RGB negocia YUV444P en algunas versiones de FFmpeg. NVENC
+    # puede rechazar ese formato y anunciar que no hay dispositivo para AV1.
+    # P010 mantiene los diez bits cuando la entrada los contiene.
+    if codec == "av1_nvenc":
+        return ["-vf", "format=yuv420p|p010le"]
+    return []
+
+
 def _sondear(codec: str) -> tuple[bool, int, str]:
     argv = [_ffmpeg(), "-hide_banner", "-nostdin", "-y",
             "-f", "lavfi", "-i", f"testsrc=size={SONDA_LIENZO}:rate=25",
             # El tope DENTRO de la orden. `lavfi` no termina solo, y un tope que
             # solo mata al cliente deja un `ffmpeg` vivo 9 minutos (trampa 52).
             "-frames:v", str(SONDA_FRAMES),
-            "-c:v", codec, "-f", "null", os.devnull]
+            "-c:v", codec, *formato_nvenc(codec), "-f", "null", os.devnull]
     try:
         r = subprocess.run(argv, stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

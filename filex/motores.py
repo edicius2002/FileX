@@ -442,7 +442,7 @@ class FFmpeg(Motor):
         info = self.elegir_codec(pedido["codec_video"])
         decidido.update(info)
         cv = info["codec_video_real"]
-        argv = ["-c:v", cv]
+        argv = ["-c:v", cv, *gpu.formato_nvenc(cv)]
 
         # Las banderas de tasa son del CODIFICADOR REAL, el que se va a usar
         # tras la degradación — no del que se pidió. Cogerlas del pedido es lo

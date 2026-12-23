@@ -63,6 +63,27 @@ def _ffmpeg():
 class TablaDeCodecs(unittest.TestCase):
     """Lo que se puede comprobar sin tocar la tarjeta."""
 
+    def test_av1_nvenc_sondea_y_codifica_en_420_sin_forzar_ocho_bits(self):
+        # El testsrc RGB puede negociar YUV444P, que la RTX 5060 Laptop
+        # rechaza con AV1 incluso cuando codifica 4:2:0 a 8 y 10 bits.
+        with mock.patch.object(gpu.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 0, stdout=b"")
+            self.assertTrue(gpu._sondear("av1_nvenc")[0])
+            sonda = run.call_args.args[0]
+        with mock.patch.object(gpu, "capacidad", return_value=(True, 0, "")):
+            orden, _ = motores.FFmpeg().orden("e.mkv", "s.mp4", {"codec_video": "av1"})
+        for argv in (sonda, orden):
+            self.assertIn("av1_nvenc", argv)
+            self.assertIn("-vf", argv)
+            self.assertEqual(argv[argv.index("-vf") + 1], "format=yuv420p|p010le")
+
+    def test_el_filtro_av1_nvenc_no_se_aplica_a_otros_codificadores(self):
+        for codec, admite in (("av1", False), ("h264", True), ("hevc", True)):
+            with self.subTest(codec=codec), mock.patch.object(
+                    gpu, "capacidad", return_value=(admite, 0, "")):
+                orden, _ = motores.FFmpeg().orden("e.mkv", "s.mp4", {"codec_video": codec})
+                self.assertNotIn("-vf", orden)
+
     def test_toda_familia_tiene_una_salida_de_cpu(self):
         """**El criterio del hito es «degrada sin intervención», y eso exige que
         haya adónde degradar.** Una familia cuyos candidatos sean todos de NVENC
