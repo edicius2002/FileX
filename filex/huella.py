@@ -491,12 +491,14 @@ def de_motor(motor_o_cls) -> dict:
     """Los tres componentes. Se cachea lo GLOBAL: el fichero no cambia a mitad
     de una ejecución, y parsear 5.241 líneas por motor sí se nota."""
     cls = motor_o_cls if isinstance(motor_o_cls, type) else type(motor_o_cls)
-    if "invocacion" not in _CACHE:
-        _CACHE["invocacion"] = de_fichero(os.path.join(_PAQUETE, "invocacion.py"))
-        _CACHE["contrato"] = de_contrato()
-    return {"motor": de_clase(cls),
-            "invocacion": _CACHE["invocacion"],
-            "contrato": _CACHE["contrato"]}
+    # Dos sondeos pueden arrancar a la vez. Publicar juntas las componentes
+    # comunes para que ningún lector vea la invocación sin el contrato.
+    if "comunes" not in _CACHE:
+        _CACHE["comunes"] = {
+            "invocacion": de_fichero(os.path.join(_PAQUETE, "invocacion.py")),
+            "contrato": de_contrato(),
+        }
+    return {"motor": de_clase(cls), **_CACHE["comunes"]}
 
 
 def de_motor_por_nombre(nombre: str) -> dict:
@@ -513,12 +515,13 @@ def de_motor_por_nombre(nombre: str) -> dict:
     """
     if "clases" not in _CACHE:
         from . import motores
-        _CACHE["clases"] = {}
+        clases = {}
         for cls in list(motores.MOTORES) + motores._descubrir():
             try:
-                _CACHE["clases"][cls().nombre] = cls
+                clases[cls().nombre] = cls
             except Exception:
                 continue
+        _CACHE["clases"] = clases
     cls = _CACHE["clases"].get(nombre)
     if cls is None:
         h = de_motor(_Vacia)
