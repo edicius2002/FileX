@@ -1,8 +1,10 @@
 """Extracción por índice de presentación, sin pasar por la paleta de GIF."""
 from contextlib import redirect_stderr, redirect_stdout
 import io
+import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -35,6 +37,65 @@ class Fotograma(unittest.TestCase):
                         "-pix_fmt", "rgb24", "-r", "30", "-i", "-", "-c:v", "ffv1",
                         "-pix_fmt", "bgr0", str(entrada)], input=datos, timeout=30, check=True)
         return entrada
+
+    def portada(self):
+        cubierta = self.base / "cubierta.jpg"
+        subprocess.run([self.ff, "-v", "error", "-f", "lavfi", "-i", "color=red:s=64x64",
+                        "-frames:v", "1", "-update", "1", str(cubierta)], timeout=30, check=True)
+        return str(cubierta)
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "falta ffprobe")
+    def test_intervalos_variables_con_segunda_pista_preferida_y_caratula(self):
+        entrada = str(self.base / "variable.mp4")
+        # La segunda pista es más grande, predeterminada y contiene más cuadros.
+        # La primera usa cuadros B y marcas de presentación no equidistantes.
+        subprocess.run([
+            self.ff, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x96:r=10:d=0.6",
+            "-f", "lavfi", "-i", "color=blue:s=320x240:r=10:d=1", "-i", self.portada(),
+            "-map", "0:v", "-map", "1:v", "-map", "2:v", "-filter:v:0", "setpts=N*N+N",
+            "-fps_mode:v:0", "vfr", "-c:v", "mpeg4", "-bf:v:0", "2", "-c:v:2", "copy",
+            "-disposition:v:0", "0", "-disposition:v:1", "default",
+            "-disposition:v:2", "attached_pic", entrada,
+        ], timeout=30, check=True)
+        info = json.loads(subprocess.check_output([
+            "ffprobe", "-v", "error", "-of", "json", "-show_entries",
+            "stream=index:stream_disposition=default,attached_pic:frame=pts_time,stream_index",
+            entrada], timeout=30))
+        pistas = info["streams"]
+        self.assertEqual([p["disposition"]["default"] for p in pistas[:2]], [0, 1])
+        self.assertEqual(pistas[2]["disposition"]["attached_pic"], 1)
+        tiempos = [float(f["pts_time"]) for f in info["frames"] if f["stream_index"] == 0]
+        self.assertEqual(tiempos, [0, 0.2, 0.6, 1.2, 2, 3])
+        # Referencia secuencial por índice absoluto sin filtro select.
+        ref = subprocess.check_output([
+            self.ff, "-v", "error", "-i", entrada, "-map", "0:0", "-fps_mode", "passthrough",
+            "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], timeout=30)
+        tam = 160 * 96 * 3
+        self.assertEqual(len(ref), tam * len(tiempos))
+        self.assertEqual(len(set(ref[i:i + tam] for i in range(0, len(ref), tam))), 6)
+        salida = self.base / "variable.png"
+        for n in range(1, 7):
+            with self.subTest(n=n):
+                c = self.fx.convertir(entrada, str(salida), {"fotograma": n})
+                self.assertTrue(c.ok, c.motivo)
+                rgb = subprocess.check_output([self.im, str(salida), "-depth", "8", "rgb:-"],
+                                              timeout=15)
+                self.assertTrue(rgb == ref[(n - 1) * tam:n * tam])
+        anterior = salida.read_bytes()
+        self.assertFalse(self.fx.convertir(entrada, str(salida), {"fotograma": 7}).ok)
+        self.assertEqual(salida.read_bytes(), anterior)
+
+    def test_audio_con_caratula_no_es_pista_de_video(self):
+        entrada = str(self.base / "audio.mp4")
+        subprocess.run([self.ff, "-v", "error", "-f", "lavfi", "-i", "sine=duration=0.2",
+                        "-i", self.portada(), "-map", "0:a", "-map", "1:v", "-c:v", "copy",
+                        "-disposition:v", "attached_pic", entrada], timeout=30, check=True)
+        salida = self.base / "anterior.png"
+        salida.write_bytes(b"anterior")
+        c = self.fx.convertir(entrada, str(salida), {"fotograma": 1})
+        self.assertFalse(c.ok)
+        self.assertIn("fotograma", c.motivo)
+        self.assertEqual(salida.read_bytes(), b"anterior")
 
     def test_selecciona_en_el_original_sin_cambiar_la_ruta_predeterminada(self):
         entrada = str(self.video())

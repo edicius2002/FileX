@@ -1647,12 +1647,12 @@ def _mp3(fh, ruta) -> dict:
 
 # ---- PDF ------------------------------------------------------------------
 
-def _pdf_paginas_objstm(datos: bytes) -> int | None:
-    """Cuenta hojas de un árbol PDF simple, como el de Pandoc con XeLaTeX.
+def _pdf_paginas_arbol(datos: bytes) -> int | None:
+    """Cuenta hojas de una revisión con tabla xref clásica o con ObjStm y XRef.
 
-    Perfil deliberadamente acotado: una revisión, objetos de generación 0,
-    diccionarios de página en ObjStm y tabla XRef completa. No interpreta
-    contenidos, texto ni fuentes. None mantiene el aviso P1.
+    Solo generación 0 y tabla completa. None indica que
+    no se pudo leer este perfil. Cero indica un árbol no verificable después
+    de leer la tabla. No interpreta contenidos, texto ni fuentes.
     """
     import re
     import zlib
@@ -1662,7 +1662,7 @@ def _pdf_paginas_objstm(datos: bytes) -> int | None:
     max_objetos = 4096
     presupuesto = 2 * 1024 * 1024
     tokens = 100_000
-    blanco = re.compile(rb"[ \t\r\n]*")
+    blanco = re.compile(rb"(?:[ \t\r\n]|%[^\r\n]*)*+")
     nombre = re.compile(rb"/[^#\x00\t\r\n\f ()<>\[\]{}/%]+")
     ref = re.compile(rb"(\d{1,6})[ \r\n\t]+0[ \r\n\t]+R")
     atomo = re.compile(rb"-?\d{1,16}(?:\.\d{1,16})?|null|true|false|<[0-9a-fA-F]*>")
@@ -1757,6 +1757,37 @@ def _pdf_paginas_objstm(datos: bytes) -> int | None:
                 exigir(int.from_bytes(bloque[pos:pos + ancho], "big") == esperado)
                 pos += ancho
 
+    def tabla_clasica(pos):
+        cab = re.compile(rb"xref\s+0\s+(\d{1,6})\s+").match(datos, pos)
+        exigir(cab and 1 < int(cab[1]) <= max_objetos)
+        fila = re.compile(rb"(\d{10}) (\d{5}) ([nf])(?: \r| \n|\r\n)")
+        p = cab.end()
+        tabla = {}
+        for numero in range(int(cab[1])):
+            m = fila.match(datos, p)
+            exigir(m)
+            tabla[numero] = (int(m[3] == b"n"), int(m[1]), int(m[2]))
+            p = m.end()
+        exigir(datos.startswith(b"trailer", p))
+        dic, fin = leer(datos, p + 7)
+        exigir(isinstance(dic, dict) and dic.keys() <= {b"/Root", b"/Size", b"/Info", b"/ID"})
+        exigir(dic[b"/Size"] == len(tabla))
+        cola = re.fullmatch(rb"\s*startxref\s+(\d{1,8})\s+%%EOF\s*", datos[fin:])
+        exigir(cola and int(cola[1]) == pos)
+        return dic[b"/Root"], tabla
+
+    def longitud(valor):
+        # ImageMagick guarda el tamaño en un objeto separado. Usar su posición
+        # en xref evita confundir bytes de una imagen con el fin del flujo.
+        if isinstance(valor, tuple):
+            num, = valor
+            pos = referencias[num][1]
+            m = re.compile(rb"(\d{1,6}) 0 obj\s+(\d{1,8})\s+endobj\b").match(
+                datos, pos, pos + 64)
+            exigir(m and int(m[1]) == num)
+            return int(m[2])
+        return valor
+
     vistos = set()
 
     def contar(clave, padre=None, nivel=0):
@@ -1774,27 +1805,41 @@ def _pdf_paginas_objstm(datos: bytes) -> int | None:
         exigir(total == nodo[b"/Count"])
         return total
 
+    clasica = False
     try:
-        cab = re.match(rb"%PDF-1\.[567]\r?\n(?:%[^\r\n]*\r?\n)?", datos)
+        cab = re.match(rb"%PDF-1\.[0-7]\r?\n", datos)
         exigir(cab)
-        pos = cab.end()
+        pos = blanco.match(datos, cab.end()).end()
+        referencias = {}
+        cola = re.search(rb"startxref\s+(\d{1,8})\s+%%EOF\s*\Z", datos[-128:])
+        if cola and datos.startswith(b"xref", int(cola[1])):
+            raiz, referencias = tabla_clasica(int(cola[1]))
         while True:
-            # Solo flujos físicos con longitud directa. Se salta la carga por
-            # su tamaño, sin buscar marcadores dentro de bytes arbitrarios.
+            if referencias and pos == int(cola[1]):
+                exigir(indice == referencias)
+                clasica = True
+                break
+            # Se salta la carga por su tamaño, sin buscar marcadores entre sus bytes.
             obj = cabecera.match(datos, pos)
             exigir(obj)
             numero = int(obj[1])
             registrar(numero, (1, pos, 0))
             dic, fin = leer(datos, obj.end())
+            fin = blanco.match(datos, fin).end()
+            if referencias and datos.startswith(b"endobj", fin):
+                objetos[(numero,)] = dic
+                pos = blanco.match(datos, fin + 6).end()
+                continue
             exigir(isinstance(dic, dict))
-            ini = inicio.match(datos, blanco.match(datos, fin).end())
+            ini = inicio.match(datos, fin)
             exigir(ini)
-            fin = ini.end() + dic[b"/Length"]
+            fin = ini.end() + longitud(dic[b"/Length"])
             exigir(ini.end() < fin <= len(datos))
             final = cierre.match(datos, fin)
             exigir(final)
             tipo = dic.get(b"/Type")
             if tipo in (b"/ObjStm", b"/XRef"):
+                exigir(not referencias)
                 exigir(dic[b"/Filter"] == b"/FlateDecode")
                 dec = zlib.decompressobj()
                 bloque = dec.decompress(datos[ini.end():fin], presupuesto + 1)
@@ -1814,6 +1859,9 @@ def _pdf_paginas_objstm(datos: bytes) -> int | None:
         catalogo = objetos[raiz]
         exigir(isinstance(catalogo, dict) and catalogo[b"/Type"] == b"/Catalog")
         n = contar(catalogo[b"/Pages"])
+        if clasica:
+            # Una hoja no referenciada en la tabla clásica no pertenece al árbol.
+            return n
         for clave, valor in objetos.items():
             if isinstance(valor, dict):
                 if valor.get(b"/Type") in (b"/Pages", b"/Page"):
@@ -1822,20 +1870,21 @@ def _pdf_paginas_objstm(datos: bytes) -> int | None:
                     exigir(clave == raiz)
         return n
     except (ValueError, TypeError, KeyError, IndexError, zlib.error):
-        return None
+        return 0 if clasica else None
 
 
 def _pdf(fh, ruta) -> dict:
     """Cuenta paginas y lee el MediaBox sin Ghostscript.
 
-    Cuenta objetos '/Type /Page' visibles. Para páginas en ObjStm intenta
-    validar el árbol comprimido antes de aceptar una cifra.
+    Para perfiles fuera del lector de árboles conserva la estimación anterior
+    con los objetos visibles, incluidos los PDF mixtos de Ghostscript.
     """
     datos = fh.read()
     d = {"formato": "pdf", "categoria": "pdf"}
-    n = 0
+    arbol = _pdf_paginas_arbol(datos)
+    n = arbol or 0
     i = 0
-    while True:
+    while arbol is None:
         i = datos.find(b"/Type", i)
         if i < 0:
             break
@@ -1845,8 +1894,9 @@ def _pdf(fh, ruta) -> dict:
         if datos[j:j + 5] == b"/Page" and datos[j + 5:j + 6] not in (b"s",):
             n += 1
         i += 5
-    if n == 0 and b"/ObjStm" in datos:
-        n = _pdf_paginas_objstm(datos) or 0
+    if arbol == 0:
+        d["arbol_no_verificable"] = True
+    elif b"/ObjStm" in datos and (arbol or not n):
         d["paginas_por_flujo_comprimido"] = True
     elif n == 0:
         k = datos.rfind(b"/Count")
@@ -4565,7 +4615,10 @@ def punto3_propiedades(sonda: dict, sonda_ent: dict | None, pedido: dict) -> lis
             h.append(_hallazgo(3, "G4", "aviso", "bitrate no positivo", ">0", br))
     elif cat == "pdf":
         n = sonda.get("n_paginas")
-        if not n and sonda.get("objetos_en_flujo_comprimido"):
+        if not n and sonda.get("arbol_no_verificable"):
+            h.append(_hallazgo(3, "P1", "aviso",
+                               "no se pudo validar el arbol de paginas", ">=1", n))
+        elif not n and sonda.get("objetos_en_flujo_comprimido"):
             # Un árbol fuera del perfil admitido puede pertenecer a un PDF válido.
             h.append(_hallazgo(3, "P1", "aviso",
                                "no se pudo validar el numero de paginas en el flujo comprimido",
