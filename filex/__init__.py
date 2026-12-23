@@ -7,4 +7,4 @@ medición de `bench/`, y las que no están medidas se declaran PENDIENTE en el
 sitio donde importan.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

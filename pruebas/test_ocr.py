@@ -4,13 +4,16 @@ import io
 import json
 import os
 import subprocess
+import threading
+import time
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from filex import cli, gpu, invocacion, ocr, ocr_pdf, ocr_perfil, sidecar
+from filex import cli, gpu, invocacion, mcp, ocr, ocr_pdf, ocr_perfil, servicio, sidecar, watcher
+from filex.nucleo import FileX
 
 
 def png(ancho=320, alto=200):
@@ -23,6 +26,117 @@ def lectura(texto="Línea privada", dispositivo="cpu"):
     return dict(ok=True, texto=texto, chars=len(texto), dispositivo=dispositivo,
                 proveedor="CUDAExecutionProvider" if dispositivo == "cuda" else "simulado",
                 modelo="prueba", version="1.0", idioma="es", ms=4.4)
+
+
+class SuperficiesOCR(TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(TemporaryDirectory()))
+        self.raiz = self.base / "permitida"
+        self.raiz.mkdir()
+        self.entrada = self.raiz / "pagina.png"
+        self.entrada.write_bytes(png())
+        self.salida = self.raiz / "salida.txt"
+        self.enterContext(patch("filex.nucleo._motores.sondear_todos", return_value=[]))
+        self.enterContext(patch("filex.nucleo.barrer_huerfanos"))
+        self.fx = FileX(raices_lectura=[str(self.raiz)])
+        self.trabajos = servicio.Trabajos(str(self.base / "trabajos"))
+        self.sv = servicio.Servicio(self.fx, self.trabajos)
+        self.reg = self.enterContext(patch.object(sidecar, "Registro")).return_value.__enter__.return_value
+        self.reg.residentes = {}
+        self.reg.procesar.return_value = lectura("privada 99012")
+
+    def solicitar(self, **kw):
+        campos = dict(entrada=str(self.entrada), salida=str(self.salida), dispositivo="cpu")
+        return self.sv.despachar("ocr", campos | kw)
+
+    def resultado(self, inicio):
+        self.assertIn("job_id", inicio)
+        for _ in range(200):
+            dato = self.sv.despachar("job", dict(job_id=inicio["job_id"], accion="resultado"))
+            if dato["estado"] != servicio.TRABAJANDO:
+                return dato
+            time.sleep(0.025)
+        self.fail("no terminó el trabajo")
+
+    def test_mcp_ocr_es_un_trabajo_sin_transcripcion_en_el_registro(self):
+        catalogo = json.loads(mcp.catalogo_serializado(self.fx))
+        herramienta, = [h for h in catalogo if h["name"] == "ocr"]
+        self.assertEqual(herramienta["inputSchema"]["required"], ["entrada", "salida"])
+        dato = self.resultado(self.solicitar(por_filas=True))
+        self.assertEqual(dato["estado"], servicio.COMPLETADO)
+        self.assertEqual(dato["veredicto"], "aviso")
+        self.assertEqual(dato["paginas"], 1)
+        self.assertEqual(dato["caracteres"], 13)
+        self.assertEqual(self.salida.read_text("utf8"), "privada 99012")
+        self.assertNotIn("privada", json.dumps(dato))
+        for registro in (self.base / "trabajos").glob("*.json"):
+            self.assertNotIn("privada", registro.read_text("utf8"))
+
+    def test_opciones_y_raices_se_rechazan_antes_de_arrancar(self):
+        with patch.object(self.trabajos, "nuevo") as alta:
+            for kw in (dict(salida=str(self.base / "fuera.txt")), dict(motor="otro"),
+                       dict(ppp=True), dict(por_filas="false"), dict(paginas="1"),
+                       dict(salida=str(self.raiz / "salida.pdf")), dict(python="otro")):
+                with self.subTest(kw=kw):
+                    self.assertIn("error", self.solicitar(**kw))
+            alta.assert_not_called()
+        self.assertFalse(self.salida.exists())
+
+    def test_fallo_opaco_y_destino_existente(self):
+        for excepcion in (ValueError, RuntimeError):
+            self.reg.procesar.side_effect = excepcion("privada")
+            dato = self.resultado(self.solicitar())
+            self.assertEqual(dato["estado"], servicio.FALLIDO)
+            self.assertNotIn("privada", json.dumps(dato))
+        self.assertFalse(self.salida.exists())
+        self.salida.write_text("anterior")
+        self.assertEqual(self.resultado(self.solicitar())["estado"], servicio.FALLIDO)
+        self.assertEqual(self.salida.read_text(), "anterior")
+
+    def test_cancelacion_durante_el_reconocimiento_impide_publicar(self):
+        leyendo, continuar = threading.Event(), threading.Event()
+
+        def leer(*args, **kwargs):
+            leyendo.set()
+            continuar.wait(10)
+            return lectura()
+
+        self.reg.procesar.side_effect = leer
+        inicio = self.solicitar()
+        try:
+            self.assertTrue(leyendo.wait(5))
+            self.sv.job(inicio["job_id"], "cancelar")
+        finally:
+            continuar.set()
+        self.assertEqual(self.resultado(inicio)["estado"], servicio.CANCELADO)
+        self.assertFalse(self.salida.exists())
+
+    def test_tesseract_no_busca_en_rutas_relativas(self):
+        exe = self.base / ("tesseract.exe" if os.name == "nt" else "tesseract")
+        exe.touch(mode=0o755)
+        with patch.dict(os.environ, {"PATH": os.pathsep.join(["", ".", str(self.base)])}):
+            self.assertEqual(sidecar.buscar_tesseract(), exe)
+        with patch.dict(os.environ, {"PATH": ".", "ProgramFiles": ""}):
+            self.assertIsNone(sidecar.buscar_tesseract())
+
+    def test_vigilante_ocr_filtra_y_no_reprocesa_sus_salidas(self):
+        carpeta = self.raiz / "salidas"
+        carpeta.mkdir()
+        (self.raiz / "ignorar.docx").write_bytes(b"no es una imagen")
+        v = watcher.Vigilante(self.fx, [self.raiz], carpeta, "txt", motor_ocr="rapidocr",
+                              parametros={"dispositivo": "cpu"}, trabajos=self.trabajos,
+                              estables=1, cerrojo=False, coherencia=False, recursivo=True)
+        atendido, = v.paso()
+        self.assertEqual(atendido.estado, "convertido")
+        self.assertEqual((carpeta / "pagina.txt").read_text("utf8"), "privada 99012")
+        self.assertEqual(v.paso(), [])
+        self.assertNotIn("privada", json.dumps(self.sv.job(atendido.job_id, "resultado")))
+        (carpeta / "generado.pdf").write_bytes(b"%PDF-1.4")
+        v = watcher.Vigilante(self.fx, [self.raiz], carpeta, "pdf", motor_ocr="tesseract",
+                              estables=1, cerrojo=False, coherencia=False, recursivo=True)
+        self.assertEqual([h.ruta for h in v.maduros()], [str(self.entrada)])
+        with self.assertRaises(ValueError):
+            watcher.Vigilante(self.fx, [self.raiz], self.raiz, "pdf", motor_ocr="tesseract")
 
 
 class ComandoOCR(TestCase):

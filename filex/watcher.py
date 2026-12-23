@@ -62,7 +62,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 
-from . import formatos
+from . import formatos, ocr
 from .confinamiento import Denegado
 from .servicio import COMPLETADO, FALLIDO, Trabajos
 from .nucleo import FileX
@@ -145,6 +145,7 @@ class Atendido:
     #: solo puede valer `True` porque el censo se tomó DENTRO de la conversión.
     cobertura: dict = field(default_factory=dict)
     sobrantes: dict = field(default_factory=dict)
+    ocr: dict = field(default_factory=dict)
 
 
 class Memoria:
@@ -386,7 +387,7 @@ class Vigilante:
                  trabajos: Trabajos | None = None,
                  memoria: Memoria | None = None,
                  recursivo: bool = False,
-                 conservar_extension: bool = False) -> None:
+                 conservar_extension: bool = False, motor_ocr: str | None = None) -> None:
         self.fx = fx
         self.vigilados = [os.path.abspath(v) for v in vigilados]
         self.salida = os.path.abspath(salida)
@@ -397,6 +398,15 @@ class Vigilante:
         self.coherencia = coherencia
         self.paciencia = max(1, int(paciencia))
         self.parametros = dict(parametros or {})
+        self.motor_ocr = motor_ocr
+        if motor_ocr is not None:
+            if sobrescribir or set(self.parametros) - (set(ocr.OPCIONES) - {"motor"}):
+                raise ValueError("OCR exige una salida nueva y sólo acepta opciones OCR")
+            self.parametros["motor"] = motor_ocr
+            ocr.validar("entrada.pdf", "salida." + self.destino, timeout=timeout, **self.parametros)
+            salida_real = os.path.normcase(os.path.realpath(self.salida))
+            if any(os.path.normcase(os.path.realpath(v)) == salida_real for v in self.vigilados):
+                raise ValueError("OCR requiere una carpeta de salida distinta")
         self.timeout = timeout
         self.sobrescribir = sobrescribir
         self.trabajos = trabajos or Trabajos()
@@ -447,12 +457,21 @@ class Vigilante:
         out: list[Huella] = []
         for base in self.vigilados:
             for raiz, _dirs, ficheros in os.walk(base):
+                if self.motor_ocr:
+                    _dirs[:] = [d for d in _dirs if os.path.normcase(os.path.realpath(
+                        os.path.join(raiz, d))) != os.path.normcase(os.path.realpath(self.salida))]
                 for nombre in ficheros:
                     ruta = os.path.join(raiz, nombre)
                     ext = formatos.normaliza(os.path.splitext(nombre)[1])
-                    if not ext or ext == self.destino:
-                        continue
-                    if not self.fx.grafo.camino(ext, self.destino).hay:
+                    if self.motor_ocr:
+                        if ext not in ("png", "jpg", "pdf"):
+                            continue
+                        if ext != "pdf" and any(self.parametros.get(k) for k in
+                                                ("paginas", "forzar_ocr", "completar_texto")):
+                            continue
+                        if not self.fx.validar(ruta, self.ruta_de_salida(ruta)):
+                            continue
+                    elif not ext or ext == self.destino or not self.fx.grafo.camino(ext, self.destino).hay:
                         continue
                     try:
                         st = os.stat(ruta)
@@ -563,6 +582,17 @@ class Vigilante:
             return r
 
         try:
+            if self.motor_ocr:
+                info = ocr.ejecutar_trabajo(self.fx, huella.ruta, sal, self.parametros, self.timeout)
+                r.ms = (time.perf_counter() - t0) * 1000
+                r.estado = "convertido" if info["ok"] else "fallido"
+                r.veredicto = info.get("veredicto", "fallo")
+                r.motivo = info.get("motivo") or info.get("aviso", "")
+                r.ocr = {k: info[k] for k in ("motor", "dispositivo", "paginas", "caracteres") if k in info}
+                self.contadores["atendidos" if info["ok"] else "fallidos"] += 1
+                self.trabajos.terminar(t, COMPLETADO if info["ok"] else FALLIDO, info)
+                self.memoria.marcar(huella)
+                return r
             conv = self.fx.convertir(huella.ruta, sal, self.parametros,
                                      timeout=self.timeout)
         except Denegado:
@@ -630,6 +660,8 @@ class Vigilante:
 
 
 def _linea(r: Atendido) -> str:
+    if r.ocr:
+        return f"[{r.estado}] {r.salida}  [{r.veredicto}]  OCR {r.ocr['motor']} {r.motivo}".rstrip()
     if r.estado == "convertido":
         p5 = "sí" if r.cobertura.get("5_escritura") else "NO"
         extra = f"  punto5={p5}"
@@ -648,6 +680,7 @@ def main(argv=None) -> int:
                    help="directorio a vigilar. Repetible.")
     p.add_argument("--salida", required=True, help="directorio de destino")
     p.add_argument("--destino", required=True, help="formato de salida (webp, pdf...)")
+    p.add_argument("--ocr", choices=tuple(ocr.ENTORNOS), help="reconocer imágenes y PDF a TXT o PDF buscable")
     p.add_argument("--raiz", action="append", default=None,
                    help="raíz permitida (lista blanca). Repetible. Sin ninguna "
                         "no hay confinamiento y se avisa.")
@@ -694,17 +727,20 @@ def main(argv=None) -> int:
         print("aviso: sin --raiz no hay lista blanca (denegar por defecto está "
               "desactivado)", file=sys.stderr)
 
-    v = Vigilante(fx, args.vigilar, args.salida, args.destino,
-                  intervalo=args.intervalo, estables=args.estables,
-                  cerrojo=not args.sin_cerrojo,
-                  coherencia=not args.sin_coherencia, paciencia=args.paciencia,
-                  parametros=parametros,
-                  timeout=args.timeout, sobrescribir=args.sobrescribir,
-                  memoria=Memoria(args.memoria), recursivo=args.recursivo,
-                  conservar_extension=args.conservar_extension)
+    if not isinstance(parametros, dict):
+        print("--params requiere un objeto JSON", file=sys.stderr)
+        return 2
     try:
+        v = Vigilante(fx, args.vigilar, args.salida, args.destino,
+                      intervalo=args.intervalo, estables=args.estables,
+                      cerrojo=not args.sin_cerrojo,
+                      coherencia=not args.sin_coherencia, paciencia=args.paciencia,
+                      parametros=parametros, motor_ocr=args.ocr,
+                      timeout=args.timeout, sobrescribir=args.sobrescribir,
+                      memoria=Memoria(args.memoria), recursivo=args.recursivo,
+                      conservar_extension=args.conservar_extension)
         v.comprobar_raices()
-    except Denegado as e:
+    except (Denegado, ValueError) as e:
         # R4: el mismo mensaje opaco que para «no existe». Un watcher que
         # dijera «esa carpeta no existe» sería un mapa del disco ajeno.
         print(str(e), file=sys.stderr)
@@ -719,6 +755,7 @@ def main(argv=None) -> int:
                 "veredicto": r.veredicto, "motivo": r.motivo,
                 "ms": round(r.ms, 1), "job_id": r.job_id,
                 "cobertura": r.cobertura, "sobrantes": r.sobrantes,
+                **({"ocr": r.ocr} if r.ocr else {}),
             }, ensure_ascii=False), flush=True)
         else:
             print(_linea(r), flush=True)

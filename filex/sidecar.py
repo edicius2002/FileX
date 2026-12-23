@@ -835,6 +835,17 @@ class Registro:
 # ==========================================================================
 # MODO TRABAJADOR — este mismo fichero, bajo el interprete del venv
 # ==========================================================================
+def buscar_tesseract():
+    """No resolver ejecutables relativos al directorio de trabajo del cliente."""
+    from pathlib import Path
+    nombre = "tesseract.exe" if os.name == "nt" else "tesseract"
+    rutas = [Path(d) / nombre for d in os.get_exec_path() if Path(d).is_absolute()]
+    programas = Path(os.environ.get("ProgramFiles", ""))
+    if os.name == "nt" and programas.is_absolute():
+        rutas.append(programas / "Tesseract-OCR" / nombre)
+    return next((p for p in rutas if p.is_file() and os.access(p, os.X_OK)), None)
+
+
 def _leer_filas(textos, cajas):
     """Agrupar cajas por altura corregida. Sólo para tablas elegidas por el usuario."""
     import math
@@ -1034,13 +1045,10 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
             return ordenar(r.txts, getattr(r, "boxes", None)) if r and r.txts else ""
 
     elif motor == "tesseract":
-        import shutil
         from pathlib import Path
         if gpu:
             raise ValueError("Tesseract requiere CPU")
-        exe = shutil.which("tesseract")
-        if not exe and os.name == "nt":
-            exe = str(Path(os.environ["ProgramFiles"]) / "Tesseract-OCR" / "tesseract.exe")
+        exe = buscar_tesseract()
         if not exe:
             raise FileNotFoundError("Tesseract")
         datos = Path(sys.prefix) / "tessdata"

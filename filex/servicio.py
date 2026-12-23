@@ -701,6 +701,34 @@ class Servicio:
             r["aviso_cerrojo"] = aviso
         return r
 
+    def ocr(self, entrada: str, salida: str, **opciones) -> dict:
+        from . import ocr
+        if not isinstance(entrada, str) or not isinstance(salida, str):
+            return {"error": "OCR requiere rutas de entrada y salida"}
+        if set(opciones) - set(ocr.OPCIONES):
+            return {"error": "opción OCR desconocida"}
+        if not self.fx.validar(entrada, salida):
+            return self._denegado()
+        try:
+            ocr.validar(entrada, salida, **opciones)
+        except ValueError as exc:
+            return {"error": str(exc)}
+        t = self.trabajos.nuevo("ocr")
+
+        def corre():
+            try:
+                info = ocr.ejecutar_trabajo(self.fx, entrada, salida, opciones, TIMEOUT_MCP)
+            except _conf.Denegado:
+                info = {"ok": False, "motivo": _conf.MENSAJE_OPACO}
+            estado = COMPLETADO if info["ok"] else CANCELADO if t.cancelar.is_set() else FALLIDO
+            self.trabajos.terminar(t, estado, info)
+
+        aviso = self._arrancar(t, corre)
+        r = {"job_id": t.id, "estado": TRABAJANDO, "sondeo_ms": SONDEO_MS}
+        if aviso:
+            r["aviso_cerrojo"] = aviso
+        return r
+
     def batch(self, entradas: list[str], directorio_salida: str,
               formato_destino: str, parametros: dict | None = None) -> dict:
         d = formatos.normaliza(formato_destino)
@@ -862,6 +890,7 @@ class Servicio:
     #: Nombre → (método, obligatorios). Un `enum` mal puesto no debe llegar al
     #: núcleo como un `TypeError`.
     _RUTAS = {
+        "ocr": ("ocr", ("entrada", "salida")),
         "convert": ("convert", ("entrada", "salida")),
         "inspect": ("inspect", ("ruta",)),
         "list_targets": ("list_targets", ("formato_origen",)),
@@ -879,12 +908,13 @@ class Servicio:
             return {"error": f"faltan parámetros obligatorios: {', '.join(faltan)}"}
         permitidos = {"convert": ("entrada", "salida", "formato_destino",
                                   "parametros", "timeout_s"),
+                      "ocr": args.keys(),  # ocr rechaza opciones desconocidas, incluso nulas
                       "inspect": ("ruta",),
                       "list_targets": ("formato_origen", "formato_destino"),
                       "batch": ("entradas", "directorio_salida", "formato_destino",
                                 "parametros"),
                       "job": ("job_id", "accion")}[nombre]
-        kw = {k: v for k, v in args.items() if k in permitidos and v is not None}
+        kw = {k: v for k, v in args.items() if k in permitidos and (nombre == "ocr" or v is not None)}
         try:
             return getattr(self, metodo)(**kw)
         except _conf.Denegado:

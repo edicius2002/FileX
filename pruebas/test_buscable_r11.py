@@ -7,10 +7,23 @@ import subprocess
 import tempfile
 from unittest import TestCase
 
-from filex import cli, ocr_pdf
+from filex import cli, ocr, ocr_pdf
 
 
 class Buscable(TestCase):
+    def test_cotejo_por_pagina_incluso_con_blancos_y_rango(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tsv = Path(tmp) / "capa.tsv"
+            tsv.write_text("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\t"
+                           "left\ttop\twidth\theight\tconf\ttext\n"
+                           "1\t1\t0\t0\t0\t0\t0\t0\t120\t90\t-1\t\n"
+                           "1\t2\t0\t0\t0\t0\t0\t0\t120\t90\t-1\t\n"
+                           "5\t2\t1\t1\t1\t1\t0\t0\t120\t90\t94\tA-123\n", encoding="utf8")
+            self.assertEqual(ocr._cotejar_capa(tsv, {7: "", 8: "A- 123"}), {7: 0, 8: 1})
+            for capa in ({7: ""}, {7: "", 8: ""}, {7: "A-123", 8: ""}, {7: "", 8: "A-125"}):
+                with self.subTest(capa=capa), self.assertRaises(ocr.ErrorOCR):
+                    ocr._cotejar_capa(tsv, capa)
+
     def test_dos_paginas_y_publicacion_sin_sobrescribir(self):
         gs = ocr_pdf._ghostscript()
         if not gs:

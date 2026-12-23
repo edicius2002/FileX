@@ -200,15 +200,47 @@ def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False)
     return (*_leer(paginas, motor, "cpu", timeout, perfil_ppp, por_filas), aviso)
 
 
+def _cotejar_capa(tsv, capa):
+    """Contrastar los caracteres de cada página sin depender del orden de lectura."""
+    from unicodedata import normalize
+
+    def caracteres(texto):
+        return Counter(c for c in normalize("NFKC", texto) if not c.isspace())
+
+    if not tsv.is_file() or tsv.stat().st_size > _MAX_BYTES:
+        raise ErrorOCR("falta el registro de palabras del PDF buscable o excede el límite")
+    numeros = list(capa)
+    palabras = {}
+    cuentas = {}
+    with tsv.open(encoding="utf-8-sig") as datos:
+        if not datos.readline().startswith("level\tpage_num\t"):
+            raise ErrorOCR("registro de palabras no válido")
+        for linea in datos:
+            campos = linea.rstrip("\r\n").split("\t", 11)
+            if len(campos) != 12 or not campos[1].isdecimal() or len(campos[1]) > 4:
+                raise ErrorOCR("registro de palabras incompleto")
+            indice = int(campos[1]) - 1
+            if campos[0] == "1" and indice == len(palabras) and indice < len(numeros):
+                numero = numeros[indice]
+                palabras[numero] = 0
+                cuentas[numero] = Counter()
+            elif indice < 0 or indice != len(palabras) - 1 or campos[0] not in ("2", "3", "4", "5"):
+                raise ErrorOCR("paginación de palabras no válida")
+            elif campos[0] == "5" and campos[-1].strip():
+                numero = numeros[indice]
+                palabras[numero] += 1
+                cuentas[numero].update(caracteres(campos[-1]))
+    for numero, texto in capa.items():
+        if cuentas.get(numero) != caracteres(texto):
+            raise ErrorOCR(f"la capa buscable no coincide con el OCR en la página {numero}")
+    return palabras
+
+
 def _buscable(paginas, carpeta, ppp, timeout):
     """Tesseract genera el PDF completo en privado. Ghostscript relee cada página."""
     if any(p.imagen is None or p.nativo for p in paginas):
         raise ErrorOCR("el PDF contiene texto nativo. Usa --forzar-ocr para rasterizarlo")
-    nombre = "tesseract.exe" if os.name == "nt" else "tesseract"
-    rutas = [Path(d) / nombre for d in os.get_exec_path() if os.path.isabs(d)]
-    if os.name == "nt" and os.environ.get("ProgramFiles"):
-        rutas.append(Path(os.environ["ProgramFiles"]) / "Tesseract-OCR" / nombre)
-    exe = next((p for p in rutas if p.is_file()), None)
+    exe = sidecar.buscar_tesseract()
     if not exe:
         raise ErrorOCR("falta Tesseract para crear el PDF buscable")
     # Los pesos del entorno OCR pueden estar separados de la fuente PDF.
@@ -233,7 +265,8 @@ def _buscable(paginas, carpeta, ppp, timeout):
         raise ErrorOCR("no se pudo identificar Tesseract")
     resultado = invocacion.ejecutar(
         [str(exe), "lista.txt", "buscable", "--tessdata-dir", "tessdata", "--dpi", str(ppp),
-         "-l", "spa+eng", "--psm", "3", "-c", "tessedit_create_pdf=1"],
+         "-l", "spa+eng", "--psm", "3", "-c", "tessedit_create_pdf=1",
+         "-c", "tessedit_create_tsv=1"],
         cwd=str(carpeta), timeout=timeout)
     _comprobar_cancelacion()
     pdf = carpeta / "buscable.pdf"
@@ -242,10 +275,12 @@ def _buscable(paginas, carpeta, ppp, timeout):
     if not resultado.ok or not pdf.is_file() or pdf.stat().st_size > _MAX_BYTES:
         raise ErrorOCR("Tesseract no produjo un PDF válido de hasta 256 MiB")
     capa = ocr_pdf.texto_buscable(pdf, [p.numero for p in paginas], timeout)
+    palabras = _cotejar_capa(carpeta / "buscable.tsv", capa)
     filas = []
     for numero, texto in capa.items():
         aviso = "" if texto.strip() else "página sin texto reconocido"
-        filas.append(dict(pagina=numero, caracteres=len(texto), motor="tesseract", origen="ocr",
+        filas.append(dict(pagina=numero, caracteres=len(texto), palabras=palabras[numero],
+                          motor="tesseract", origen="ocr",
                           dispositivo="cpu", proveedor="CPU", modelo="tesseract", idioma="spa+eng",
                           version=version.salida_txt.splitlines()[0], aviso=aviso,
                           veredicto="aviso" if aviso else "ok"))
@@ -272,10 +307,18 @@ def _publicar(destino: Path, texto: str | Path):
         Path(temporal.name).unlink(missing_ok=True)
 
 
-def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
-              dispositivo="auto", timeout=120.0, ppp=200, paginas: str | None = None,
-              forzar_ocr=False, perfil_local=False, por_filas=False, completar_texto=False) -> dict:
-    """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
+OPCIONES = ("motor", "dispositivo", "ppp", "paginas", "forzar_ocr",
+            "perfil_local", "por_filas", "completar_texto")
+
+
+def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=120.0,
+            ppp=200, paginas=None, forzar_ocr=False, perfil_local=False,
+            por_filas=False, completar_texto=False):
+    """Validación previa de CLI, MCP y vigilancia, sin acceso al disco."""
+    if (not isinstance(motor, str) or not isinstance(dispositivo, str)
+            or type(ppp) is not int or (paginas is not None and not isinstance(paginas, str))
+            or any(type(v) is not bool for v in (forzar_ocr, perfil_local, por_filas, completar_texto))):
+        raise ValueError("tipo de opción OCR no válido")
     ext = formatos.normaliza(Path(entrada).suffix)
     formato = Path(salida).suffix.lower()
     if ext not in _FIRMAS or formato not in (".txt", ".pdf"):
@@ -295,6 +338,41 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
         raise ValueError("motor o dispositivo OCR desconocido")
     if not 0 < timeout <= threading.TIMEOUT_MAX or not 72 <= ppp <= 400:
         raise ValueError("se requiere un tiempo positivo y una resolución de 72 a 400 ppp")
+    return ext, formato, limites
+
+
+def ejecutar_trabajo(fx, entrada, salida, opciones, timeout):
+    """Resumen limitado para bitácoras. No propagar texto ni errores del motor."""
+    try:
+        info = reconocer(fx, entrada, salida, timeout=timeout, **opciones)
+    except Denegado:
+        raise
+    except FileExistsError:
+        return dict(ok=False, motivo="el destino ya existe")
+    except InterruptedError:
+        return dict(ok=False, motivo="OCR cancelado")
+    except (ValueError, ErrorOCR):
+        return dict(ok=False, motivo="no se pudo validar la entrada o la salida OCR")
+    except (sidecar.ErrorTrabajador, gpu.GpuOcupada):
+        return dict(ok=False, motivo="OCR no disponible, revisa el motor y el dispositivo")
+    except Exception:
+        return dict(ok=False, motivo="no se pudo completar el OCR")
+    aviso = info["aviso"]
+    if info["motivo_alternativa"]:
+        aviso = "Se usó CPU como alternativa. " + aviso.removeprefix(info["motivo_alternativa"]).strip()
+    return dict(ok=True, ruta_salida=salida, paginas=len(info["paginas"]),
+                aviso=aviso.strip(),
+                **{k: info[k] for k in ("motor", "dispositivo", "veredicto", "caracteres")})
+
+
+def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
+              dispositivo="auto", timeout=120.0, ppp=200, paginas: str | None = None,
+              forzar_ocr=False, perfil_local=False, por_filas=False, completar_texto=False) -> dict:
+    """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
+    ext, formato, limites = validar(
+        entrada, salida, motor=motor, dispositivo=dispositivo, timeout=timeout,
+        ppp=ppp, paginas=paginas, forzar_ocr=forzar_ocr, perfil_local=perfil_local,
+        por_filas=por_filas, completar_texto=completar_texto)
     _comprobar_cancelacion()
     origen, destino = fx._resolver(entrada, salida)
     if not os.path.isfile(origen) or not os.path.isdir(os.path.dirname(destino)):

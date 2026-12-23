@@ -52,7 +52,7 @@ import json
 import os
 import threading
 
-from . import confinamiento as _conf
+from . import __version__, confinamiento as _conf
 from .nucleo import FileX
 # El servicio vive en `filex/servicio.py` desde N6: lo comparten las CUATRO
 # superficies y quedarse dentro del módulo del protocolo era la forma inversa de
@@ -167,8 +167,8 @@ def catalogo(fx: FileX) -> list:
 
     ---
 
-    **Son CINCO herramientas, y las cuatro del plan no eran alcanzables.** Es el
-    hallazgo de este hito y va aquí, donde se toma la decisión:
+    R12 añade OCR explícito a las cinco herramientas originales. El coste
+    de aquellas cinco se documentó al evaluar el plan inicial.
 
     `PLAN-ORQUESTADOR.md` §4.4 fija **cuatro** (`convert`, `inspect`,
     `list_targets`, `batch`) y §5.2 fija, con evidencia independiente, que **toda
@@ -187,6 +187,7 @@ def catalogo(fx: FileX) -> list:
     elija peor: 27 herramientas acertaron 100 %/98 % frente al 85 %/77 % de 8.
     La quinta se paga en tokens, y el precio está medido en `bench/hito4-mcp.md`.
     """
+    from .ocr import DISPOSITIVOS, ENTORNOS
     orig = _enum_origen(fx)
     dest = _enum_destino(fx)
     par = _esquema_parametros()
@@ -201,11 +202,8 @@ def catalogo(fx: FileX) -> list:
             # La descripción declara LO QUE NO HACE. MEDIDO: ninguno de los tres
             # servidores de referencia describe sus límites, y el modo de fallo
             # peligroso es el silencio, no el error.
-            "Convierte un fichero y VERIFICA la salida. Devuelve un job_id al "
-            "empezar (no bloquea): recoge el resultado con job. Devuelve rutas y "
-            "metadatos, nunca contenido. Si no hay camino entre los dos formatos "
-            "falla diciendo por qué; no convierte a algo parecido. Si dudas de "
-            "que la conversión exista, pregunta antes a list_targets.",
+            "Convierte y verifica. Consulta job con el job_id para obtener rutas y metadatos. "
+            "Si el formato no es viable falla. Comprueba rutas con list_targets.",
             {
                 "type": "object",
                 "properties": {
@@ -222,10 +220,7 @@ def catalogo(fx: FileX) -> list:
                     },
                     "formato_destino": {
                         "type": "string", "enum": dest,
-                        "description": "Formato de salida. La lista es exhaustiva: "
-                                       "la generan los motores presentes en esta "
-                                       "máquina. Lo que no está aquí no se puede "
-                                       "hacer, y nada parecido sirve.",
+                        "description": "Formato de salida admitido por los motores presentes.",
                     },
                     # `timeout_s` NO se declara, y es una decisión medida: costaba
                     # **55 tokens de catálogo** (3,5 %) por un valor que el
@@ -261,10 +256,7 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "list_targets",
-            "Qué conversiones existen DE VERDAD en esta máquina, con los motores "
-            "instalados. Úsala antes de convert cuando no estés seguro. Con solo "
-            "el origen enumera los destinos; con los dos devuelve el camino, los "
-            "motores y lo que se perdería, o el motivo de que no haya camino.",
+            "Enumera destinos de convert. Con destino indica camino, motores y pérdidas o el motivo del rechazo.",
             {
                 "type": "object",
                 "properties": {
@@ -287,10 +279,7 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "batch",
-            "Convierte varios ficheros al mismo formato en un único trabajo. "
-            "Devuelve un job_id al empezar; el resultado agregado se recoge con "
-            "job. Devuelve rutas y contadores, nunca contenido. Los ajustes finos "
-            "de convert no se aplican aquí: usa convert si los necesitas.",
+            "Convierte varios archivos al mismo formato sin ajustes. Usa el job_id en job para rutas y contadores.",
             {
                 "type": "object",
                 "properties": {
@@ -319,14 +308,13 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "job",
-            "Consulta o cancela un trabajo de convert o batch. Nunca bloquea: si "
-            "sigue en curso lo dice y sugiere cuándo volver a preguntar.",
+            "Consulta o cancela un trabajo sin bloquear.",
             {
                 "type": "object",
                 "properties": {
                     "job_id": {
                         "type": "string",
-                        "description": "Identificador devuelto por convert o batch.",
+                        "description": "Identificador de convert, batch u ocr.",
                     },
                     "accion": {
                         "type": "string",
@@ -341,6 +329,20 @@ def catalogo(fx: FileX) -> list:
             },
             openWorldHint=False,
         ),
+        h("ocr", "Reconoce PNG, JPEG o PDF. Devuelve job_id para job. No sobrescribe ni devuelve texto.",
+          {"type": "object", "required": ["entrada", "salida"], "additionalProperties": False,
+           "properties": {
+               "entrada": {"type": "string", "description": "Ruta del original."},
+               "salida": {"type": "string", "description": "TXT nuevo o PDF buscable con Tesseract en CPU."},
+               "motor": {"type": "string", "enum": list(ENTORNOS), "description": "Predeterminado rapidocr."},
+               "dispositivo": {"type": "string", "enum": list(DISPOSITIVOS), "description": "Predeterminado auto."},
+               "ppp": {"type": "integer", "minimum": 72, "maximum": 400, "description": "Resolución PDF."},
+               "paginas": {"type": "string", "description": "Página o rango PDF, p. ej. 2-4."},
+               "forzar_ocr": {"type": "boolean", "description": "Reemplazar texto nativo de PDF."},
+               "completar_texto": {"type": "boolean", "description": "Combinar texto nativo y OCR en TXT."},
+               "por_filas": {"type": "boolean", "description": "Tablas escaneadas, experimental."},
+               "perfil_local": {"type": "boolean", "description": "Validar pesos antes de extraer TXT."},
+           }}, destructiveHint=False, openWorldHint=False),
     ]
 
     try:
@@ -777,7 +779,7 @@ def construir(fx: FileX, raices: list[str] | None, trabajos: Trabajos | None = N
         try:
             await gestor.asegurar(ctx.session)
         except Exception:
-            pass
+            return t.CallToolResult(content=[_texto(Servicio._denegado())], is_error=True)
         if getattr(gestor, "sin_acceso", False):
             # R6: sin lista blanca no se opera, y se dice con el mismo mensaje
             # opaco que todo lo demás.
@@ -792,7 +794,7 @@ def construir(fx: FileX, raices: list[str] | None, trabajos: Trabajos | None = N
 
     srv = Server(
         "filex",
-        version="0.1.0",
+        version=__version__,
         # Las `instructions` sí cruzan como texto del servidor. No se gastan en
         # repetir el catálogo: solo en lo que ninguna herramienta puede decir.
         instructions="FileX convierte ficheros y VERIFICA la salida. Devuelve "
