@@ -41,9 +41,9 @@ jobs:
           # intérprete no dice qué se ejecutó.
           python-version: '3.11'
 
-      - name: Comprobaciones de integridad
+      - name: Run documentation integrity checks
         run: python3 ci/integridad.py
 
-      - name: Qué comprueba y por qué
+      - name: Explain each check
         if: always()
         run: python3 ci/integridad.py --lista

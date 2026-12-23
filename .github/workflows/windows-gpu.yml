@@ -65,8 +65,7 @@ on:
     inputs:
       correr_gpu:
         description: >-
-          Ejecutar TAMBIÉN los módulos que tocan la tarjeta y el lock real
-          (test_gpu_lock, test_hito2). Por defecto NO.
+          Include tests that access the physical GPU and lock (test_gpu_lock and test_hito2). Disabled by default.
         type: boolean
         default: false
   # ─────────────────────────────────────────────────────────────────────────
@@ -128,7 +127,7 @@ jobs:
         with:
           lfs: false
 
-      - name: Declarar el intérprete y el entorno
+      - name: Record the interpreter and environment
         shell: pwsh
         run: |
           & "$env:FILEX_PY" -VV
@@ -142,7 +141,7 @@ jobs:
           # es más seguro que adivinar mal una ruta de otra máquina.
           FILEX_PY: ${{ vars.FILEX_PY }}
 
-      - name: El paquete importa y la CLI arranca
+      - name: Check package imports and CLI startup
         shell: pwsh
         run: |
           & "$env:FILEX_PY" -c "import filex; print('filex', filex.__file__)"
@@ -150,7 +149,7 @@ jobs:
         env:
           FILEX_PY: ${{ vars.FILEX_PY }}
 
-      - name: Preflight del lock -- ¿hay hueco para los módulos de GPU?
+      - name: Check GPU lock availability before running GPU modules
         id: lock
         if: inputs.correr_gpu
         shell: pwsh
@@ -160,7 +159,7 @@ jobs:
         env:
           FILEX_PY: ${{ vars.FILEX_PY }}
 
-      - name: Medir qué módulos son aptos en ESTE Windows (sonda, no deduce)
+      - name: Measure module eligibility on this Windows runner
         shell: pwsh
         run: |
           $excluir = @("--excluir", "test_gpu_lock", "--excluir", "test_hito2")
@@ -182,8 +181,7 @@ jobs:
           path: ci-windows-medido.json
 
       - name: >-
-          Correr la lista YA CONGELADA (ci/windows-apto.json), si existe --
-          NO se escribe desde aquí (ver bench/runner-autoalojado.md §3)
+          Run the existing Windows module inventory if available
         if: hashFiles('ci/windows-apto.json') != ''
         shell: pwsh
         run: |
@@ -210,7 +208,7 @@ jobs:
         with:
           lfs: false
 
-      - name: El paquete importa y la CLI arranca
+      - name: Check package imports and CLI startup
         shell: pwsh
         run: |
           & "$env:FILEX_PY" -c "import filex; print('filex', filex.__file__)"
@@ -219,8 +217,7 @@ jobs:
           FILEX_PY: ${{ vars.FILEX_PY }}
 
       - name: >-
-          Medir módulos APTOS -- SIEMPRE sin GPU en PR de fuera, sea cual sea
-          la aprobación (tercera capa, ver cabecera de este fichero)
+          Measure eligible modules without GPU access for external pull requests
         shell: pwsh
         run: |
           & "$env:FILEX_PY" ci/sonda_windows.py --tope 90 --excluir test_gpu_lock --excluir test_hito2 --json ci-windows-pr-medido.json
