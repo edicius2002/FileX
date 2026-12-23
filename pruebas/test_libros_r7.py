@@ -135,8 +135,7 @@ class Libros(documentos.Cobertura):
             with self.subTest(formato=salida.suffix):
                 with ZipFile(salida) as archivo:
                     autor = ET.fromstring(archivo.read(meta)).findtext(".//{*}" + campo)
-                    # Orden observado en Pandoc y heredado por LibreOffice.
-                    self.assertEqual(autor, "; ".join(reversed(AUTORES)))
+                    self.assertEqual(autor, "; ".join(AUTORES))
                 texto = verificador._texto_paquete(salida, salida.suffix[1:])
                 self.assertEqual(texto.count("Ilustración"), 3 if alt else 0)
                 self.assertEqual(texto.count("Table of Contents Start"), 2)

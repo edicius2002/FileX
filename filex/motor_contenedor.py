@@ -659,6 +659,13 @@ local function exigir_interna(src)
 end
 function Image(imagen)
     exigir_interna(imagen.src)
+    -- PPTX muestra el alt como pie y toma la descripción de title.
+    -- Conservar también el pie visible para que D9 detecte la diferencia.
+    local alt = pandoc.utils.stringify(imagen.caption)
+    if alt ~= '' and alt ~= imagen.title then
+        imagen.title = imagen.title == '' and alt or alt .. ' / ' .. imagen.title
+        return imagen
+    end
 end
 function Header(titulo)
     exigir_interna(titulo.attributes['background-image'])
@@ -667,6 +674,15 @@ function Div(bloque)
     exigir_interna(bloque.attributes['background-image'])
 end
 function Meta(meta)
+    -- El lector EPUB de esta versión antepone cada dc:creator a la lista.
+    -- Respetar cada nombre completo, incluso si contiene un separador.
+    if tostring(PANDOC_VERSION) == '3.9.0.2' and pandoc.utils.type(meta.author) == 'List' then
+        local autores = meta.author
+        for i = 1, #autores // 2 do
+            local j = #autores + 1 - i
+            autores[i], autores[j] = autores[j], autores[i]
+        end
+    end
     if meta.date then
         local descripcion = meta.description and pandoc.utils.stringify(meta.description) or ''
         local fecha = 'Fecha del EPUB: ' .. pandoc.utils.stringify(meta.date)
