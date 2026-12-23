@@ -1,12 +1,14 @@
-"""Control experimental para las muestras de pruebas.test_libros_r5.
+"""Control experimental para las muestras de pruebas.test_libros_r5 y R7.
 
 Sólo libros sintéticos pequeños y sin cifrar. Lee el perfil de Calibre medido
 en filex-c13 con la biblioteca estándar. Máximo de 64 registros PalmDB en
 total, compresión PalmDOC, UTF-8 y un tráiler de tamaño codificado en un byte.
-En KF8 admite dos páginas y 32 fragmentos consecutivos en un bloque INDX.
+En KF8 admite ocho páginas y 32 fragmentos consecutivos en un bloque INDX.
 No certifica libros arbitrarios ni comprueba la presentación visual.
 """
+from dataclasses import dataclass
 from io import BytesIO
+import posixpath
 import re
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -111,15 +113,51 @@ def _indice(registros, pos, mascara, campos, maximo):
     return entradas
 
 
+@dataclass(frozen=True)
+class Muestra:
+    titulo: str
+    autores: tuple[str, ...]
+    texto: str
+    indice: str
+    alternativas: tuple[str | None, ...]
+
+
+def _texto(nodo):
+    return " ".join(" ".join(nodo.itertext()).split())
+
+
+def _muestra(titulo, autores, paginas, destinos=None):
+    """Separar sólo la última página declarada como índice por la guía.
+
+    En estas muestras contiene exclusivamente el título y un enlace por
+    capítulo, en orden. Un párrafo con las mismas palabras sigue en el cuerpo.
+    """
+    indice = ""
+    if destinos is not None:
+        tabla = paginas[-1]
+        paginas = paginas[:-1]
+        enlaces = tabla.findall(".//{*}a[@href]")
+        _exigir(destinos and [a.get("href") for a in enlaces] == destinos,
+                "destinos del índice")
+        etiquetas = [_texto(a) for a in enlaces]
+        indice = _texto(tabla)
+        _exigir(all(etiquetas) and indice == "Table of Contents " + " ".join(etiquetas)
+                and tabla.find(".//{*}img") is None, "contenido del índice")
+    texto = " ".join(filter(None, map(_texto, paginas)))
+    _exigir(titulo and texto, "libro vacío")
+    alternativas = tuple(img.get("alt") for p in paginas for img in p.findall(".//{*}img"))
+    return Muestra(titulo, tuple(autores), texto, indice, alternativas)
+
+
 def _xhtml(datos):
     raiz = ET.fromstring(datos.decode("utf-8"))
     cuerpo = raiz.find("{http://www.w3.org/1999/xhtml}body")
     _exigir(cuerpo is not None, "cuerpo XHTML")
-    return " ".join(cuerpo.itertext())
+    return cuerpo
 
 
 def _kf8(registros, texto):
-    """Hasta dos páginas con fragmentos consecutivos en el cuerpo del XHTML."""
+    """Hasta ocho páginas con fragmentos consecutivos en el cuerpo del XHTML."""
     cab = registros[0]
     pos = _entero(cab, 192)
     _exigir(2 <= pos < len(registros), "posición FDST")
@@ -136,16 +174,18 @@ def _kf8(registros, texto):
         _exigir(inicio < fin <= len(texto), "fin de flujo FDST")
     _exigir(fin == len(texto), "tamaño FDST")
     html = texto[:_entero(fdst, 16)]
-    esqueletos = _indice(registros, _entero(cab, 252), 10, 6, 2)
+    esqueletos = _indice(registros, _entero(cab, 252), 10, 6, 8)
     pos_frag = _entero(cab, 248)
     fragmentos = _indice(registros, pos_frag, 15, 5, 32)
     _exigir(pos_frag + 2 < len(registros), "posición CNCX")
     referencias = registros[pos_frag + 2]
     _exigir(sum(e[0] for _, e in esqueletos) == len(fragmentos), "número de fragmentos")
     paginas = []
+    primeros = []
     cursor = 0
     numero = 0
     for i, (nombre, e) in enumerate(esqueletos):
+        primeros.append(numero)
         cantidad, largo = e[0], e[3]
         _exigir(nombre == f"SKEL{i:010d}".encode() and cantidad > 0
                 and e == [cantidad, cantidad, cursor, largo, cursor, largo], "esqueleto KF8")
@@ -169,7 +209,31 @@ def _kf8(registros, texto):
         paginas.append(_xhtml(html[cursor:insertar] + html[corte:fin] + html[insertar:corte]))
         cursor = fin
     _exigir(cursor == len(html), "texto KF8 sin asignar")
-    return " ".join(paginas)
+    guia = _entero(cab, 260)
+    if guia == 0xffffffff:
+        return paginas, None
+    _exigir(_indice(registros, guia, 3, 3, 1) == [(b"toc", [0, primeros[-1], 0])]
+            and guia + 2 < len(registros)
+            and registros[guia + 2].startswith(b"\x91Table of Contents"), "guía KF8")
+    # El perfil admite 32 fragmentos, numerados en base 32 de 0 a V.
+    destinos = ["kindle:pos:fid:000" + "0123456789ABCDEFGHIJKLMNOPQRSTUV"[fid]
+                + ":off:0000000000" for fid in primeros[:-1]]
+    return paginas, destinos
+
+
+def _autores(cab, exth):
+    fin = exth + _entero(cab, exth + 4)
+    pos = exth + 12
+    autores = []
+    for _ in range(_entero(cab, exth + 8)):
+        tipo = _entero(cab, pos)
+        siguiente = pos + _entero(cab, pos + 4)
+        _exigir(pos + 8 <= siguiente <= fin, "tamaño de campo EXTH")
+        if tipo == 100:
+            autores.append(cab[pos + 8:siguiente].decode("utf-8"))
+        pos = siguiente
+    _exigir(0 <= fin - pos <= 4 and not any(cab[pos:fin]), "relleno EXTH")
+    return autores
 
 
 def _mobi(datos, version):
@@ -207,20 +271,29 @@ def _mobi(datos, version):
     _exigir(registros[-1] == b"\xe9\x8e\r\n", "fin MOBI")
     _exigir(_entero(cab, 240) == 3, "banderas PalmDOC")
     texto = _texto_palmdoc(registros[1:cantidad + 1], longitud)
+    autores = _autores(cab, exth)
     if version == 8:
-        return titulo, _kf8(registros, texto)
+        return _muestra(titulo, autores, *_kf8(registros, texto))
 
     # El HTML MOBI6 de estas muestras usa filepos sin comillas y saltos mbp.
     posiciones = re.findall(rb' filepos=(\d{10})\b', texto)
     inicio = texto.index(b"<body>") + len(b"<body>")
-    indice = texto.index(b"<mbp:pagebreak/>") + len(b"<mbp:pagebreak/>")
-    _exigir(inicio < indice and texto.startswith(b"<p ", inicio) and texto.startswith(b"<p ", indice)
-            and list(map(int, posiciones)) == [indice, inicio], "referencias filepos MOBI")
-    html = re.sub(rb' filepos=(\d+)', rb' filepos="\1"', texto)
-    raiz = ET.fromstring(html.replace(b"<mbp:pagebreak/>", b"<br/>").decode("utf-8"))
-    cuerpo = raiz.find("body")
-    _exigir(cuerpo is not None, "cuerpo MOBI")
-    return titulo, " ".join(cuerpo.itertext())
+    salto = b"<mbp:pagebreak/>"
+    cortes = [inicio] + [m.end() for m in re.finditer(salto, texto)]
+    _exigir(3 <= len(cortes) <= 10 and all(texto.startswith(b"<p ", i) for i in cortes[:-1])
+            and list(map(int, posiciones)) == [cortes[-2], *cortes[:-2]]
+            and b'<reference type="toc"' in texto[:inicio], "referencias filepos MOBI")
+    html = re.sub(rb' filepos=(\d+)', rb' href="\1"', texto.replace(salto, b"<salto/>"))
+    cuerpo = ET.fromstring(html.decode("utf-8")).find("body")
+    _exigir(cuerpo is not None and not (cuerpo.text or "").strip(), "cuerpo MOBI")
+    paginas = [ET.Element("div")]
+    for nodo in cuerpo:
+        if nodo.tag == "salto" and len(paginas) < len(cortes) - 1:
+            _exigir(not (nodo.tail or "").strip(), "salto MOBI")
+            paginas.append(ET.Element("div"))
+        else:
+            paginas[-1].append(nodo)
+    return _muestra(titulo, autores, paginas, [f"{i:010d}" for i in cortes[:-2]])
 
 
 def _epub(datos):
@@ -235,6 +308,7 @@ def _epub(datos):
         _exigir(len(opf) == 1 and opf[0].get("full-path") == "content.opf", "paquete EPUB")
         paquete = ET.fromstring(z.read("content.opf"))
         titulo = paquete.findtext("{*}metadata/{*}title")
+        autores = [a.text for a in paquete.findall("{*}metadata/{*}creator")]
         items = paquete.findall("{*}manifest/{*}item")
         recursos = {i.get("id"): i for i in items}
         _exigir(len(recursos) == len(items) and all(i.get("href") in nombres for i in items),
@@ -243,22 +317,40 @@ def _epub(datos):
         lomos = paquete.findall("{*}spine")
         _exigir(len(lomos) == 1, "orden EPUB")
         orden = lomos[0].findall("{*}itemref")
-        _exigir(1 <= len(orden) <= 3, "orden EPUB")
+        _exigir(1 <= len(orden) <= 9, "orden EPUB")
+        rutas = []
         for ref in orden:
             item = recursos.get(ref.get("idref"))
             _exigir(item is not None and item.get("media-type") == "application/xhtml+xml",
                     "referencia EPUB")
             paginas.append(_xhtml(z.read(item.get("href"))))
-        return titulo, " ".join(paginas)
+            rutas.append(item.get("href"))
+        guia = paquete.findall("{*}guide/{*}reference[@type='toc']")
+        destinos = None
+        if guia:
+            ruta, _, ancla = guia[0].get("href", "").partition("#")
+            _exigir(len(guia) == 1 and ruta == rutas[-1] and ancla and len(paginas[-1])
+                    and paginas[-1][0].get("id") == ancla, "guía EPUB")
+            destinos = []
+            for nombre, cuerpo in zip(rutas[:-1], paginas[:-1]):
+                if nombre == "titlepage.xhtml" and not _texto(cuerpo):
+                    continue
+                _exigir(len(cuerpo) and cuerpo[0].get("id"), "ancla EPUB")
+                relativo = posixpath.relpath(nombre, posixpath.dirname(ruta) or ".")
+                destinos.append(relativo + "#" + cuerpo[0].get("id"))
+        return _muestra(titulo, autores, paginas, destinos)
+
+
+def desglosar_muestra(datos, formato):
+    """Devuelve por separado contenido, índice, autores y alternativas de imagen."""
+    _exigir(0 < len(datos) <= 1_000_000, "tamaño del libro")
+    if formato == "epub":
+        return _epub(datos)
+    _exigir(formato in ("mobi", "azw3"), "formato desconocido")
+    return _mobi(datos, 6 if formato == "mobi" else 8)
 
 
 def leer_muestra(datos, formato):
     """Devuelve título y texto del cuerpo, incluida la tabla de contenidos."""
-    _exigir(0 < len(datos) <= 1_000_000, "tamaño del libro")
-    if formato == "epub":
-        titulo, texto = _epub(datos)
-    else:
-        _exigir(formato in ("mobi", "azw3"), "formato desconocido")
-        titulo, texto = _mobi(datos, 6 if formato == "mobi" else 8)
-    _exigir(titulo and texto.strip(), "libro vacío")
-    return titulo, " ".join(texto.split())
+    libro = desglosar_muestra(datos, formato)
+    return libro.titulo, (libro.texto + " " + libro.indice).rstrip()
