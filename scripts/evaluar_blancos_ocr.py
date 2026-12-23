@@ -12,7 +12,7 @@ from pathlib import Path
 import tempfile
 from xml.etree import ElementTree
 
-from filex import ocr
+from filex import ocr, ocr_pdf
 from scripts.evaluar_ocr_real import HUELLA, PLIEGOS, corpus, transcripcion
 
 
@@ -66,8 +66,8 @@ def ejecutar(carpeta, motor):
     with tempfile.TemporaryDirectory(prefix="filex-margenes-") as tmp:
         base = Path(tmp)
         muestras = preparar(carpeta, base)
-        paginas = [(i, base / f"{m['doc']}.png") for i, m in enumerate(muestras, 1)]
-        _, filas = ocr._leer(paginas, motor, "cpu", timeout=120)
+        paginas = [ocr_pdf.Pagina(i, base / f"{m['doc']}.png") for i, m in enumerate(muestras, 1)]
+        _, filas, _ = ocr._leer(paginas, motor, "cpu", timeout=120, perfil_ppp=None)
         return dict(corpus_sha256=HUELLA, muestras=muestras, motor=motor,
                     lecturas=contrastar(muestras, filas))
 

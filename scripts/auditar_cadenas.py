@@ -11,7 +11,9 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from pathlib import Path
 import posixpath
+import os
 import re
+import shutil
 import subprocess
 import tempfile
 from xml.etree import ElementTree as ET
@@ -162,11 +164,14 @@ def _rasterizar(gs, pdf, carpeta):
     return paginas
 
 
-def _miniaturas(magick, rutas):
+def _miniaturas(magick, rutas, *, normalizar=False):
     """Forzar lienzos completos antes de reducir, incluidos GIF y WebP optimizados."""
     opciones = ["-coalesce"] if rutas[0].suffix in (".gif", ".webp") else []
+    # En PNG sRGB frente a JPEG gris, igualar espacio, alfa y filtro antes
+    # de reducir. Los valores predeterminados dependen del tipo de imagen.
+    filtro = ["-alpha", "off", "-colorspace", "sRGB", "-filter", "Lanczos"] if normalizar else []
     bruto = _ejecutar(magick, "-limit", "thread", "2", *map(str, rutas), *opciones,
-                      "-background", "white", "-alpha", "remove", "-resize", "96x96!",
+                      "-background", "white", "-alpha", "remove", *filtro, "-resize", "96x96!",
                       "-depth", "8", "rgb:-")
     tam = 96 * 96 * 3
     if not bruto or len(bruto) % tam:
@@ -204,6 +209,19 @@ def comparar(antes, despues, *, primera=False, jpg_video=False):
     return r
 
 
+def _leer_raster(origen, salida):
+    """Para salidas de Writer o Impress sin PDF o ráster de referencia."""
+    exe = shutil.which("tesseract")
+    if not exe and os.name == "nt" and os.environ.get("ProgramFiles"):
+        exe = Path(os.environ["ProgramFiles"]) / "Tesseract-OCR" / "tesseract.exe"
+    if not exe or not Path(exe).is_file():
+        raise ValueError("sin imagen de referencia y sin Tesseract")
+    texto = _ejecutar(str(exe), str(salida), "stdout", "-l", "eng", "--psm", "11")
+    detalle = marcadores(origen, texto.decode("utf-8"))
+    detalle["prueba"] = "marcadores por OCR"
+    return detalle
+
+
 def auditar(origen, salida, intermedios, magick, gs, p1):
     ext = salida.suffix
     if ext == ".ico":
@@ -216,6 +234,8 @@ def auditar(origen, salida, intermedios, magick, gs, p1):
         return dict(prueba="DIB32 y RGBA", coincide=True, **detalle)
     if ext not in (".jpg", ".png", ".avif", ".webp", ".gif", ".tif", ".bmp", ".pdf"):
         return marcadores(origen, _documento(salida))
+    if not intermedios:
+        return _leer_raster(origen, salida)
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
         referencia = intermedios[-1]
@@ -224,9 +244,18 @@ def auditar(origen, salida, intermedios, magick, gs, p1):
         fuente = _rasterizar(gs, referencia, carpeta) if referencia.suffix == ".pdf" else [referencia]
         final = _rasterizar(gs, salida, carpeta) if ext == ".pdf" else [salida]
         jpg_video = referencia.suffix == ".gif" and ext == ".jpg"
-        datos = comparar(_miniaturas(magick, fuente), _miniaturas(magick, final),
+        normalizar = ext == ".jpg" and referencia.suffix == ".png"
+        datos = comparar(_miniaturas(magick, fuente, normalizar=normalizar),
+                         _miniaturas(magick, final, normalizar=normalizar),
                          primera=p1, jpg_video=jpg_video)
         datos.update(referencia=referencia.suffix, primera_pagina=p1, jpg_video=jpg_video)
+        if normalizar:
+            datos["normalizacion"] = "sRGB y Lanczos"
+            # Un OCR positivo no anula la diferencia medida en el ráster.
+            try:
+                datos["texto"] = _leer_raster(origen, salida)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                datos["texto"] = None
         return datos
 
 

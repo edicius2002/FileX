@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from scripts.auditar_cadenas import auditar, comparar, marcadores, _palm
@@ -37,6 +38,15 @@ class Contenido(unittest.TestCase):
     def test_palm_no_basta_con_encontrar_una_frase_en_los_bytes(self):
         with self.assertRaises(ValueError):
             _palm(b"FileX 2026 Texto de prueba" * 10, 8)
+
+    def test_png_sin_referencia_necesita_lectura_independiente(self):
+        with patch("scripts.auditar_cadenas.shutil.which", return_value=__file__), \
+                patch("scripts.auditar_cadenas._ejecutar") as leer:
+            for cifra in ("2026", "20260"):
+                leer.return_value = f"FileX {cifra} Texto de prueba".encode()
+                d = auditar("md", self.base / "salida.png", [], None, None, False)
+                self.assertEqual(d["coincide"], cifra == "2026")
+                self.assertEqual(d["prueba"], "marcadores por OCR")
 
     def test_pagina_equivocada_blanca_o_ambigua(self):
         a, b = b"\xff"*99 + b"\x00", b"\x00" + b"\xff"*99
