@@ -63,7 +63,7 @@ import time
 from dataclasses import dataclass, field
 
 from . import formatos, ocr
-from .confinamiento import Denegado
+from .confinamiento import Denegado, mismo_directorio
 from .servicio import COMPLETADO, FALLIDO, Trabajos
 from .nucleo import FileX
 
@@ -404,8 +404,8 @@ class Vigilante:
                 raise ValueError("OCR exige una salida nueva y sólo acepta opciones OCR")
             self.parametros["motor"] = motor_ocr
             ocr.validar("entrada.pdf", "salida." + self.destino, timeout=timeout, **self.parametros)
-            salida_real = os.path.normcase(os.path.realpath(self.salida))
-            if any(os.path.normcase(os.path.realpath(v)) == salida_real for v in self.vigilados):
+            self.comprobar_raices()
+            if any(mismo_directorio(v, self.salida) for v in self.vigilados):
                 raise ValueError("OCR requiere una carpeta de salida distinta")
         self.timeout = timeout
         self.sobrescribir = sobrescribir
@@ -458,8 +458,8 @@ class Vigilante:
         for base in self.vigilados:
             for raiz, _dirs, ficheros in os.walk(base):
                 if self.motor_ocr:
-                    _dirs[:] = [d for d in _dirs if os.path.normcase(os.path.realpath(
-                        os.path.join(raiz, d))) != os.path.normcase(os.path.realpath(self.salida))]
+                    _dirs[:] = [d for d in _dirs if not mismo_directorio(
+                        os.path.join(raiz, d), self.salida)]
                 for nombre in ficheros:
                     ruta = os.path.join(raiz, nombre)
                     ext = formatos.normaliza(os.path.splitext(nombre)[1])
@@ -583,7 +583,7 @@ class Vigilante:
 
         try:
             if self.motor_ocr:
-                info = ocr.ejecutar_trabajo(self.fx, huella.ruta, sal, self.parametros, self.timeout)
+                info = ocr.reconocer_trabajo(self.fx, huella.ruta, sal, self.parametros, self.timeout)
                 r.ms = (time.perf_counter() - t0) * 1000
                 r.estado = "convertido" if info["ok"] else "fallido"
                 r.veredicto = info.get("veredicto", "fallo")

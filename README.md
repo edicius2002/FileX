@@ -10,15 +10,16 @@
 elige una ruta y comprueba cada paso. Por ejemplo, al pasar un MKV a MP4 compara las pistas de
 entrada y salida para detectar si se perdió una pista de audio.
 
-**FileX 0.1.0** está orientado al uso local con archivos de
+**FileX 0.2.0** está orientado al uso local con archivos de
 confianza. La cobertura depende de los motores disponibles, sus versiones y el contenido del
 archivo. Revisa los [límites conocidos](PENDIENTE.md) antes de automatizar un servicio.
 
 **OCR experimental desde el clon.** El comando `ocr` extrae texto de PNG, JPEG y PDF
 escaneados. Admite RapidOCR, PaddleOCR y EasyOCR en CPU o NVIDIA CUDA y Tesseract en CPU.
 Consulta la [instalación opcional](GUIA-DE-USO.md#6-ocr-experimental) y la
-[comparación de calidad](PLAN-OCR-GPU.md). La certificación de 0.1.0 cubre las
-conversiones tradicionales. El OCR se valida por separado.
+[comparación de calidad](PLAN-OCR-GPU.md). También puedes solicitarlo por
+[MCP y el monitor de carpetas](GUIA-DE-USO.md#ocr-en-mcp-y-en-carpetas).
+La certificación cubre las conversiones tradicionales. El OCR se valida por separado.
 
 ## Primera conversión
 

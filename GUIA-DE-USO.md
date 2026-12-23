@@ -514,6 +514,38 @@ paquete, indica la ruta al Python del motor con `FILEX_PY_OCR`. Esta variable
 tiene prioridad sobre la detección automática para **todos** los motores.
 Consulta las [pruebas y los límites medidos](PLAN-OCR-GPU.md) antes de elegir.
 
+### OCR en MCP y en carpetas
+
+Prepara el motor OCR en el equipo que ejecuta FileX. En MCP llama a `ocr`
+con rutas permitidas por las raíces de la sesión. Por ejemplo, para una página
+escaneada usa estos argumentos con las rutas de tu instalación.
+
+```json
+{"entrada":"D:/datos/factura.png","salida":"D:/datos/factura.pdf","motor":"tesseract","dispositivo":"cpu"}
+```
+
+Consulta `job` con el `job_id` recibido y `accion` igual a `resultado` o
+`cancelar`. El trabajo guarda metadatos y el archivo de salida contiene el
+texto. Al cancelar durante una lectura puede tardar hasta que termine esa
+lectura. Los trabajos OCR requieren un destino nuevo.
+
+Para procesar una carpeta desde la raíz del clon, crea antes las carpetas
+de entrada y salida. Usa el mismo intérprete con el que ejecutas FileX.
+
+```powershell
+python -m filex.watcher --raiz . --vigilar .\entrada --salida .\leidos --destino txt --ocr tesseract --json
+```
+
+El monitor acepta PNG, JPEG y PDF. Usa `--destino pdf` con Tesseract para
+crear PDF buscables. Las opciones exclusivas de PDF en `--params`, como
+`{"forzar_ocr":true}`, restringen la entrada a PDF. El monitor omite la
+carpeta de salida al recorrer subdirectorios. Para documentos con el mismo
+nombre y extensiones distintas usa `--conservar-extension`.
+
+La comprobación del PDF compara los caracteres por página con el registro
+de Tesseract. Revisa visualmente el orden de selección y las cifras. Una
+página sin palabras se señala con un aviso.
+
 ### PaddleOCR y EasyOCR con NVIDIA CUDA
 
 Con los modelos de CPU ya preparados, instala las variantes GPU en entornos

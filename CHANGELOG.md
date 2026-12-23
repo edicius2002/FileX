@@ -3,7 +3,14 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
-## Sin publicar
+## [0.2.0] · 23/12/2026
+
+- La herramienta MCP `ocr` devuelve un identificador de trabajo. El monitor de
+  carpetas admite `--ocr`. Ambos guardan el texto en el destino y devuelven
+  sólo metadatos. La búsqueda de Tesseract descarta las rutas relativas.
+- Antes de publicar un PDF buscable se cotejan por página los caracteres
+  de las palabras de Tesseract con el texto que recupera Ghostscript.
+  Consulta el [alcance del cotejo](bench/ronda-12.md).
 
 - Las cadenas por EPUB de Pandoc cotejan texto e índice de libros compatibles
   en MOBI6 y AZW3. El verificador contrasta los recuentos al salir de un GIF

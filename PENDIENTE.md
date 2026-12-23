@@ -5,9 +5,12 @@ La [guía de uso](GUIA-DE-USO.md) explica cómo certificarla y reutilizar los re
 El [inventario de investigación](ESTADO-Y-REPARTO.md) conserva las decisiones y las
 mediciones históricas.
 
-**Punto de partida** · `main` en `30a5627`, tras integrar [OCR y CUDA](https://github.com/edicius2002/FileX/pull/36)
-y [fiabilidad y sondeos](https://github.com/edicius2002/FileX/pull/37). La última
-etiqueta publicada es `v0.1.0`. La certificación local de 232 entradas dio **218
+**Versión 0.2.0** · [Rondas 1 a 12](https://github.com/edicius2002/FileX/pull/38).
+La [ronda 12](bench/ronda-12.md) incorpora OCR por MCP y vigilancia.
+
+**Punto de partida histórico** · `main` en `30a5627`, tras integrar [OCR y CUDA](https://github.com/edicius2002/FileX/pull/36)
+y [fiabilidad y sondeos](https://github.com/edicius2002/FileX/pull/37).
+En `v0.1.0` la certificación local de 232 entradas dio **218
 completas, 5 parciales, 4 avisos, 5 omisiones y 0 fallos**. La suite de Windows
 registró 650 pruebas aprobadas, seis omitidas y ningún fallo.
 
@@ -222,13 +225,10 @@ Las 48 páginas de desarrollo y las 192 de evaluación comparten plantillas.
 
 ### Publicación y trabajo posterior
 
-- [ ] **Próxima versión.** Elegir la versión, actualizar `pyproject.toml` y
-  [CHANGELOG.md](CHANGELOG.md), ejecutar los controles de la sección 1 sobre
-  la revisión candidata, instalar el paquete en limpio y publicar la etiqueta
-  con sus limitaciones conocidas.
-- [ ] **Integraciones OCR.** Tras validar el contrato, añadir OCR a MCP y al
-  monitor de carpetas. Revisar la resolución de ejecutables en Windows antes
-  de admitir directorios sin confianza.
+- [x] **Preparación de 0.2.0.** Versión unificada en paquete, CLI y servidor MCP.
+  Instalación sin red comprobada en un entorno temporal. Ver [cambios](CHANGELOG.md).
+- [x] **Integraciones OCR.** MCP y monitor de carpetas con destino nuevo.
+  La búsqueda de Tesseract descarta rutas relativas. Usar archivos de confianza.
 - [ ] **Seguimiento histórico.** Revisar C28, C36 y C7 en la
   [sección 3](#3-seguimiento-del-inventario-histórico) y la comprobación
   externa de la [sección 4](#4-fuera-del-código).
@@ -371,8 +371,8 @@ Las prioridades de producto de la sección 1 incluyen pruebas adicionales.
 |---|---|---|
 | N40 | Parcial | Se probaron cambios durante y después de la copia en Windows y WSL2. Falta repetir en Linux nativo. |
 | C51 | Cerrado en R10 | Se mantiene la [receta con base fijada](docker/Dockerfile.c13) y certificación por identificador local. No se publica una imagen binaria en este corte. |
-| C28 | Parcial | Revisar la dependencia rota de `msgconvert` y el coste de otra compilación de FFmpeg para los diez codificadores pendientes. Ver [resultados](bench/aristas-escribibles.md). |
-| C36 | Parcial | Quedan dos de siete casos de MCP, una repetición con otro modelo y la observación real de `roots/list_changed`. Ver [informe](bench/mcp-cabos-y-techos.md). |
+| C28 | Parcial | La receta añade la dependencia comprobada de `msgconvert`. Falta ensayar un MSG real y medir otra compilación de FFmpeg para los diez codificadores pendientes. Ver [resultados](bench/aristas-escribibles.md). |
+| C36 | Parcial | [R12](bench/ronda-12.md) observó `roots/list_changed` por stdio con el SDK. Falta repetir con otro modelo y contrastar la notificación en el cliente interactivo original. |
 | C7 | Aplazada | Medir la demanda con uso real en producción, según la decisión registrada. |
 
 La lista anterior a diciembre seguía presentando B3, C5, C6 y C16 como tareas vivas.

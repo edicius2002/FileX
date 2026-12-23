@@ -76,5 +76,6 @@ FROM ghcr.io/c4illin/convertx@sha256:b515b04bfd25298a5cdc775b2fcd48b9399bab658ce
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      qpdf tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng \
+      qpdf tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng libemail-address-perl \
+ && perl -c /usr/bin/msgconvert \
  && rm -rf /var/lib/apt/lists/*

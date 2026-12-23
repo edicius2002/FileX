@@ -717,7 +717,7 @@ class Servicio:
 
         def corre():
             try:
-                info = ocr.ejecutar_trabajo(self.fx, entrada, salida, opciones, TIMEOUT_MCP)
+                info = ocr.reconocer_trabajo(self.fx, entrada, salida, opciones, TIMEOUT_MCP)
             except _conf.Denegado:
                 info = {"ok": False, "motivo": _conf.MENSAJE_OPACO}
             estado = COMPLETADO if info["ok"] else CANCELADO if t.cancelar.is_set() else FALLIDO

@@ -341,7 +341,7 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
     return ext, formato, limites
 
 
-def ejecutar_trabajo(fx, entrada, salida, opciones, timeout):
+def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
     """Resumen limitado para bitácoras. No propagar texto ni errores del motor."""
     try:
         info = reconocer(fx, entrada, salida, timeout=timeout, **opciones)

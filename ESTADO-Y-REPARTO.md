@@ -67,6 +67,8 @@
 
 ## 1. Estado material del repositorio
 
+Actualización del 23/12/2026 · [Ronda 12, OCR en MCP y vigilancia, versión 0.2.0](bench/ronda-12.md).
+
 Actualización del 23/12/2026 · [Ronda 11, cadenas y controles OCR](bench/ronda-11.md).
 Las cifras que siguen corresponden al inventario histórico.
 
