@@ -1,47 +1,49 @@
-# Fase 3 — Decisión de arquitectura de FileX
+# Phase 3 — FileX architecture decision
 
-## La pregunta central: ¿desde 0 o sobre una base?
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/00-decision-filex.md)
 
-**Respuesta: híbrido asimétrico. Desde cero el núcleo (grafo + registro + MCP), reutilizando todo lo demás.**
+## The central question: from 0 or on a basis?
 
-El razonamiento sale de los datos, no de la preferencia:
+**Answer: Asymmetric Hybrid. From zero the kernel (graph + record + MCP), reusing everything else.**
 
-| Candidato | Por qué NO como base |
+Reasoning comes out of the data, not from the preference:
+
+| Candidate | Why NOT as a base |
 |---|---|
-| SnapOtter | AGPL + CLA + `packages/enterprise` propietario. 100+ commits/mes hacen insostenible un fork en solitario. Es UI-first; FileX es agent-first. |
-| ConvertX | AGPL. Y su despacho es justo lo que hay que rehacer (un salto, con bug de prioridad). |
-| Stirling-PDF | Solo PDF, Java, y su MCP está bajo licencia de pago. |
-| VERT / morphos | Parados o abandonados. |
-| gotenberg | No es un conversor universal; es una dependencia excelente. |
-| **transmute** | **El único viable (MIT), pero es una API web sin CLI, sin MCP, sin watcher y sin GPU.** |
+| SnapOtter | AGPL + CLA + `packages/enterprise` owner. 100+ commits/month make unsustainable a solo fork. It is UI-first; FileX is agent-first. |
+| ConvertX | AGPL. And your dispatch is just what needs to be done (a step, with priority bug). |
+| Stirling-PDF | Only PDF, Java, and your MCP is under payment license. |
+| VERT / morphos | Parados or abandoned. |
+| gotenberg | It is not a universal converter; it is an excellent dependency. |
+| **transmute** | **The only viable (MIT), but it is a CLI-free web API, without MCP, without watcher and without GPU.** |
 
-Adoptar transmute completo obligaría a arrastrar su frontend, su capa k8s y su modelo de colas orientado a web, cuando FileX es local-first. **Lo que sí se toma de transmute es su núcleo conceptual**, que es MIT y está probado: el registro por reflexión con `can_register()`, la `ConverterInterface`, y adaptadores de nicho concretos (`fonttools`, `pysubs2`, `pandas`, `email`).
+Adopting full transmute would force you to drag your frontend, your k8s layer and your web-oriented queue model, when FileX is local-first. **What is taken from transmute is its conceptual core**, which is MIT and is tested: the record for reflection with `can_register()`, the `ConverterInterface`, and specific niche adapters (`fonttools`, `pysubs2`, `pandas`, `email`).
 
-Lo que hay que escribir de cero es precisamente lo que **nadie tiene**: el grafo de conversión, la capa MCP y la ruta GPU.
+What we have to write from scratch is precisely what **nobody has**: the conversion graph, the MCP layer and the GPU route.
 
-## Los cuatro diferenciadores, ordenados por relación valor/coste
+## The four differentiators, sorted by value/cost ratio
 
-| # | Diferenciador | Evidencia | Coste |
+| # | Difference | Evidence | Cost |
 |---|---|---|---|
-| 1 | **Grafo multi-salto** | 2,89× cobertura (152 112 → 439 672 pares) con los mismos motores | Bajo: puramente algorítmico |
-| 2 | **NVENC en vídeo** | 3,3× medido; ningún orquestador lo usa | Muy bajo: parámetros de invocación |
-| 3 | **MCP agent-first** | El techo del sector en conversión invocable son 84 estrellas (`video-audio-mcp`); los 86 de `markitdown_mcp_server` son un servidor de prompts, no de herramientas | Medio: comparable a la CLI |
-| 4 | **OCR en GPU** | SnapOtter lo bloquea en CPU por diseño; tu 3060 es cc 8.6 (bfloat16) | Medio-alto: sidecar Python + modelos |
+| 1 | **Multi-salt graph** | 2,89× coverage (152 112 → 439 672 pairs) with the same engines | Under: purely algorithmic |
+| 2 | **NVENC in video** | 3,3× measured; no orchestrator uses it | Very low: invocation parameters |
+| 3 | **MCP agent-first** | The roof of the sector in unrevocable conversion are 84 stars (`video-audio-mcp`); the 86 of `markitdown_mcp_server` are a prompt server, not tools | Medium: comparable to CLI |
+| 4 | **OCR on GPU** | SnapOtter locks it on CPU by design; your 3060 it's cc 8.6 (bfloat16) | Medium-high: sidecar Python + models |
 
-## Lenguaje del núcleo: la medición cambia la respuesta
+## Core language: measurement changes response
 
-El plan planteaba tres opciones. Las mediciones de `bench/results.md` reordenan el argumento:
+The plan proposed three options `bench/results.md` reorder the argument:
 
-- El suelo de creación de proceso en Windows es **~49 ms**, independiente del lenguaje.
-- Go ahorra **~44 ms** por invocación frente a Python con imports.
-- Pero **cualquier conversión arranca además un motor externo**: ffmpeg cuesta 61 ms solo en existir, magick 73 ms para un PNG de 64×64.
-- Y **para el servidor MCP el arranque en frío es irrelevante**: el proceso vive.
+- The process creation floor in Windows is **~49 ms**, independent language.
+- Go saves **~44 ms** by invocation compared with Python with imports.
+- But **any conversion also starts an external motor**: FFmpeg costs 61 just in existence, magick 73 ms for a PNG 64×64.
+- AND **for the MCP server cold start is irrelevant**: the process lives.
 
-Es decir: el lenguaje del núcleo controla ~40 ms de una invocación de 100-160 ms, y solo en la CLI. **El argumento "Rust por el arranque" queda muy debilitado.** A cambio, Rust cuesta la curva más dura y ninguno de los siete orquestadores analizados está escrito en él (dos Go, dos TypeScript, uno Python, uno Java, uno Svelte): no hay nada que reutilizar.
+I mean, the core language controls ~40 ms of an invocation 100-160 ms, and only in the CLI. **The Rust argument for booting is very weakened.** In return, Rust is the hardest curve and none of the seven orchestrators analyzed is written in it (two Go, two TypeScript, one Python, one Java, one Svelte): there is nothing to reuse.
 
-### Recomendación: Python primero, con el sidecar desde el día 1
+### Recommendation: Python first, with sidecar from day 1
 
-No es "todo Python y ya veremos". Es Python **con la frontera de proceso correcta desde el principio**:
+It's not "all Python and we'll see." It's Python **with the correct process border from the beginning**:
 
 ```
 filex (CLI / MCP / watcher / API)      <- Python, proceso único y persistente
@@ -54,31 +56,31 @@ filex (CLI / MCP / watcher / API)      <- Python, proceso único y persistente
         docling / surya / faster-whisper
 ```
 
-Por qué:
-1. **El ecosistema que importa es Python.** Docling, Marker, Surya, faster-whisper, PyMuPDF, Pillow, DuckDB. Todo el diferenciador 4 vive ahí; en Go o Rust se accede por IPC, con coste y sin ganancia.
-2. **La base reutilizable (transmute) ya es Python** y MIT.
-3. **El sidecar separado no es opcional en ningún lenguaje**: SnapOtter lo aisla porque *"torch/CUDA reserve huge virtual space"* (`apps/api/src/lib/env.ts:70`). Ese problema existe igual con un núcleo en Go.
-4. **La deuda es acotada y localizada.** Si algún día molesta el arranque de la CLI, se reescribe el despachador —unos cientos de líneas— en Go, dejando intactos el sidecar y los adaptadores.
+Why:
+1. **The ecosystem that matters is Python.** Docling, Marker, Surya, faster-whisper, PyMuPDF, Pillow, DuckDB. All the differentiation 4 live there; in Go or Rust you access by IPC, with cost and without gain.
+2. **The reusable base (transmute) is already Python** and MIT.
+3. **Separate sidecar is not optional in any language**: SnapOtter isolates it because *"torch/CUDA reserve huge virtual space"* (`apps/api/src/lib/env.ts:70`). That problem exists with a core in Go.
+4. **Debt is sheltered and localized.** If one day the CLI boots are disturbed, the dispatcher — a few hundred lines — is rewrite in Go, leaving the sidecar and adapters intact.
 
-Go sigue siendo defendible si la prioridad real fuese distribuir un binario único sin dependencias. Pero eso choca con el sidecar Python, que hay que instalar de todos modos para OCR y transcripción.
+Go is still defendable if the real priority was to distribute a single binary without dependencies. But that clashes with the Python sidecar, which must be installed anyway for OCR and transcription.
 
-## Diseño del núcleo
+## Core design
 
-**Grafo de conversión.** Nodos = formatos, aristas = (motor, coste). El coste combina tiempo estimado, pérdida de fidelidad y si preserva texto. Dijkstra elige el camino. Resuelve de una vez el multi-salto, la prioridad correcta entre motores solapados (el bug de ConvertX) y el mensaje de "por qué no se puede", valioso cuando quien pregunta es un agente.
+**Conversion rate.** Nodes = formats, edges = (motor, cost). Cost combines estimated time, loss of fidelity and if you preserve text. Dijkstra chooses the path. Solve once the multi-high, the correct priority between overlapping engines (the ConvertX bug) and the message "why you can't", valuable when the questioner is an agent.
 
-**Registro por reflexión con `can_register()`** (patrón de transmute). Con solo 4 de los ~12 motores instalados en tu máquina, arrancar con capacidades reducidas en vez de fallar no es un detalle: es requisito.
+**Record for reflection with `can_register()`** (transmute pattern). With only 4 of the ~12 engines installed on your machine, booting with reduced capabilities instead of failing is not a detail: it is a requirement.
 
-**Sondeo de capacidades en ejecución.** `av1_nvenc` aparece listado y no funciona. Las capacidades se detectan probando y se cachean, no se deducen.
+**Execution of capacities.** `av1_nvenc` the abilities are detected by testing and caching, not deducted.
 
-**Capa MCP generada desde el registro**, como hace `McpToolCatalog` de Stirling-PDF: un motor nuevo se convierte en herramienta sin tocar la capa MCP. Herramientas devolviendo **ruta + metadatos, nunca contenido**, con `readOnlyHint`/`destructiveHint` y caché idempotente por hash.
+**MCP Capa generated from the registry**, as he does `McpToolCatalog` stirling-PDF: a new engine becomes a tool without touching the MCP layer. Tools returning **route + metadata, never content**, with `readOnlyHint`/`destructiveHint` and I fell off the hah.
 
-## Orden de construcción sugerido
+## Suggested building order
 
-1. Registro + grafo + CLI con ffmpeg e ImageMagick (**76% de la cobertura de formatos con dos motores**).
-2. NVENC con sondeo y degradación a CPU (3,3× medido, coste casi nulo).
-3. Capa MCP generada desde el registro.
-4. Gotenberg en Docker para ofimática a PDF (evita instalar LibreOffice en Windows).
-5. Sidecar IA: faster-whisper `large-v3`, luego Docling, luego Surya para OCR en GPU.
-6. Watcher y API HTTP local, que a esas alturas son superficies delgadas sobre el mismo núcleo.
+1. Registration + graph + CLI with FFmpeg and ImageMagick (**76% of the coverage of formats with two engines**).
+2. NVENC with probing and degradation to CPU (3,3× measured, almost zero cost).
+3. MCP Capa generated from the registry.
+4. Gotenberg in Docker for office to PDF (evives to install LibreOffice in Windows)).
+5. Sidecar IA: faster-whisper `large-v3`, then Docling, then Surya for OCR on GPU.
+6. Local HTTP API and Watcher, which at those heights are thin surfaces on the same core.
 
-Los pasos 1 y 2 ya superan en cobertura y velocidad a todo lo analizado, salvo en OCR y ofimática.
+The steps 1 and 2 they already exceed in coverage and speed at all analysed except in OCR and ophthalmatic.

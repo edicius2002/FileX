@@ -1,18 +1,16 @@
-# `bench/salidas-aristas-reclasificacion/` — C49, worker9, ronda 19
+# `bench/salidas-aristas-reclasificacion/` — C49, worker9, round 19
 
-Salidas de `bench/aristas-reclasificacion.md`: reclasificación de los **445**
-`no_materializable` de `bench/salidas-aristas/semi_entrada.json`.
+Outputs of `bench/aristas-reclasificacion.md`: reclassification **445**
+`no_materializable` of `bench/salidas-aristas/semi_entrada.json`.
 
-**Este directorio no escribe nada en `bench/salidas-aristas/`**, que es la salida medida
-de otro agente (`CLAUDE.md` §1: un fichero de salida por agente). Todo lo de aquí es
-derivado y de sólo lectura sobre aquello.
+**This directory does not write anything in `bench/salidas-aristas/`**, that is the measure output of another agent (`CLAUDE.md` §1: an output file by agent). Everything here is derived and read only about that.
 
 ---
 
-## 1. Cómo se reproduce, en orden
+## 1. How it reproduces, in order
 
 ```sh
-# (0) los siete listados de metadatos -- instantáneos, sólo lectura, sin conversión
+# (0) the seven metadata listings -- instant, read only, without conversion
 magick -list format                > crudo/im-format.txt
 magick -list delegate              > crudo/im-delegate.txt
 ffmpeg -hide_banner -protocols     > crudo/ff-protocols.txt
@@ -21,51 +19,46 @@ ffmpeg -hide_banner -demuxers      > crudo/ff-demuxers.txt
 ffmpeg -hide_banner -muxers        > crudo/ff-muxers.txt
 ffmpeg -hide_banner -formats       > crudo/ff-formats.txt
 
-# (1) cruce de los 445 contra esos listados      -> cruce.json
+# (1) cross-section 445 against those listings      -> cruce.json
 python bench/salidas-aristas-reclasificacion/reclasifica.py
 
-# (2) detalle de los cubos y control contra censo.json
+# (2) detail of the cubes and control against censo.json
 python bench/salidas-aristas-reclasificacion/buckets.py
 
-# (3) por qué 73 tokens que ffmpeg declara muxer salieron no_materializables
+# (3) why 73 tokens declaring muxer came out no_materializables
 python bench/salidas-aristas-reclasificacion/gate.py
 
-# (4) reconstruye el grafo A (138 501) SIN ejecutar motores -> aristas_A.json
+# (4) reconstruct the A graph (138 501) SIN run engines -> aristas_A.json
 python bench/salidas-aristas-reclasificacion/rehace_aristas.py
 
-# (5) clasificación + recuento del 54,78 %       -> clasificacion.json, recuento.json
+# (5) sorting + counting 54,78 %       -> clasificacion.json, recuento.json
 python bench/salidas-aristas-reclasificacion/recuento.py
 
-# (6) cuántas aristas cuelgan de cada clase
+# (6) how many edges hang from each class
 python bench/salidas-aristas-reclasificacion/premio.py
 ```
 
-El paso **(4) es obligatorio antes del (5) y del (6)**: los dos leen `aristas_A.json`.
+The step **(4) is mandatory before (5) and the (6)**: the two read `aristas_A.json`.
 
 ---
 
-## 2. Lo que se borró al terminar, y qué lo regenera
+## 2. What was erased when it was finished, and what regenerates it
 
-| Fichero | Bytes | Orden que lo reproduce |
+| File | Bytes | Reproduction command |
 |---|---:|---|
 | `aristas_A.json` | 2 914 041 | `python bench/salidas-aristas-reclasificacion/rehace_aristas.py` |
 
-Es el producto cartesiano de los conjuntos declarados, texto regenerable en **~2 s y sin
-tocar un solo motor** (regla §6). No se ha podado nada más.
+It is the Cartesian product of declared assemblies, regenerable text in **~2 and without touching a single motor** (rule §6). Nothing else has been rotten.
 
-> **Por qué existe `rehace_aristas.py` en vez de usar `bench/salidas-aristas/aristas.json`:**
-> aquel está podado con su orden (`_censo.py`) y esa orden relanza **~590 sondas
-> `ffmpeg -h demuxer=…/muxer=…`**, que es justo el gasto de máquina que esta ronda tenía
-> prohibido. El grafo A es un producto cartesiano de conjuntos **declarados**, así que se
-> reconstruye desde ficheros (`ConvertX/src/converters/ffmpeg.ts`), desde
-> `crudo/im-format.txt` y desde los conjuntos que `censo.json` ya publica
-> (`ghostscript.salidas_mapeadas`, `gotenberg_lo_ext`). Reproduce **138 501 exactas**.
+> **Why it exists `rehace_aristas.py` instead of using `bench/salidas-aristas/aristas.json`:** that's rotten with your order (`_censo.py`) and that restraining order **~590 probes
+> `ffmpeg -h demuxer=…/muxer=…`**, which is fair the machine expense that this round was forbidden. Graph A is a cartesian product of sets **declared**, so it's rebuilt from files (`ConvertX/src/converters/ffmpeg.ts`), from
+> `crudo/im-format.txt` and from the sets that `censo.json` already public (`ghostscript.salidas_mapeadas`, `gotenberg_lo_ext`). Reproduces **138 501 exact**.
 
 ---
 
-## 3. Inventario
+## 3. Inventory
 
-| Fichero | Bytes | `sha256` |
+| File | Bytes | `sha256` |
 |---|---:|---|
 | `_hashes.py` | 468 | `0e40eb60cbfc246c…` |
 | `buckets.py` | 1496 | `094d28e9c8ded3d4…` |
@@ -91,28 +84,24 @@ tocar un solo motor** (regla §6). No se ha podado nada más.
 | `crudo/im-delegate.txt` | 3086 | `e0e75af15089b102…` |
 | `crudo/im-format.txt` | 18469 | `e0043b8d2ecdd390…` |
 
-Las filas las emite `python bench/salidas-aristas-reclasificacion/_hashes.py`, que se
-ejecuta a mano y se pega aquí. Los hashes de esta tabla son los de **antes** de podar
-`aristas_A.json`, que ya no está en el inventario.
+The rows emit them `python bench/salidas-aristas-reclasificacion/_hashes.py`, which runs by hand and sticks here. The hashes of this table are those of **before** of rot
+`aristas_A.json`, that is no longer in the inventory.
 
 ---
 
-## 4. Controles que tienen que salir verdes
+## 4. Controls that have to go green
 
-Están en los logs y son la condición para creerse el resto:
+They're in logs and they're the condition to believe the rest:
 
-| Control | Dónde | Qué exige |
+| Control | Where | What it demands |
 |---|---|---|
-| Sonda de ImageMagick reproduce la del censo | `log-reclasifica.txt` | `246` formatos, `difieren NINGUNA` |
-| Control positivo de sonda (trampa 66) | `log-reclasifica.txt` | `png` ≠ `xc` en módulo, modo y descripción |
-| Grafo A reconstruido | `log-rehace.txt` | `138501`, `COINCIDE` |
-| Agregación reproducida (trampa 58) | `log-recuento.txt` | `138501 / 40252 / 22235 / 75874 / 140`, `COINCIDE` |
+| ImageMagick's probe reproduces the census | `log-reclasifica.txt` | `246` formats, `difieren NINGUNA` |
+| Positive probe control (pitfall 66) | `log-reclasifica.txt` | `png` ≠ `xc` in module, mode and description |
+| Graph A reconstructed | `log-rehace.txt` | `138501`, `COINCIDE` |
+| Aggregation reproduced (tramp 58) | `log-recuento.txt` | `138501 / 40252 / 22235 / 75874 / 140`, `COINCIDE` |
 
 ---
 
-## 5. Máquina consumida
+## 5. Machine consumed
 
-Siete listados de metadatos (`magick -list ×2`, `ffmpeg -hide_banner ×5`), instantáneos y
-de sólo lectura, **una vez cada uno**. Ninguna conversión, ningún contenedor, ninguna
-suite, ninguna GPU, ningún fichero del `corpus/` leído. El resto es Python sobre JSON y
-texto ya en disco.
+Seven metadata listings (`magick -list ×2`, `ffmpeg -hide_banner ×5`), instant and read only, **once each**. No conversion, no container, no suite, no GPU, no file from the `corpus/` read. The rest is Python about JSON and text already on disk.

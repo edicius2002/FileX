@@ -1,15 +1,18 @@
-# Docling — `docling-project/docling` (más `-mcp` y `-serve`)
-65.2k estrellas · **MIT** · Python · 121k líneas · IBM · 37 ficheros con CUDA
+# Docling — `docling-project/docling` (more `-mcp` and `-serve`)
 
-**Veredicto: el motor de IA documental recomendado para FileX. El mejor equilibrio calidad/licencia/ergonomía del conjunto.**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/docling.md)
 
-Convierte documentos a Markdown y JSON con modelos de análisis de maquetación, no con heurísticas. Detecta tablas, orden de lectura y estructura.
+65.2k stars · **MIT** · Python · 121k lines · IBM · 37 files with CUDA
 
-**GPU bien resuelta.** `docling/datamodel/accelerator_options.py` expone un enum `AcceleratorDevice` con `AUTO`, `CPU`, `CUDA`, `cuda:N`, `MPS` y `XPU`, más `cuda_use_flash_attention2` y control de `num_threads`. Es la abstracción de dispositivo más limpia de todos los motores analizados: **copiar este modelo en FileX**.
+**Veredicto: the recommended IA documentary engine for FileX. The best quality/licence/ergonomía balance of the whole.**
 
-**Ecosistema completo bajo MIT**, cosa rara:
-- `docling-serve` (1.7k estrellas): el motor como servicio HTTP, el patrón exacto del sidecar persistente.
-- `docling-mcp` (709 estrellas): **la mejor referencia MCP del sector** (ver `00-mcp-patrones.md`). Devuelve claves de caché en vez de contenido, anota las herramientas con `readOnlyHint` y `destructiveHint`, y libera memoria con `cleanup_memory()`.
-- Además `docling-core`, `docling-parse`, `docling-eval` y `docling.rs` (port a Rust, 39 estrellas: inmaduro, pero señal de por dónde va el proyecto).
+Convert documents to Markdown and JSON with machetation analysis models, not with heuristics. Detect tables, reading order and structure.
 
-**Para la 3060:** cabe de sobra en 12 GB, y `cuda_use_flash_attention2` es aprovechable en Ampere.
+**GPU well-resolved.** `docling/datamodel/accelerator_options.py` exposes an enum `AcceleratorDevice` with `AUTO`, `CPU`, `CUDA`, `cuda:N`, `MPS` and `XPU`, more `cuda_use_flash_attention2` and control `num_threads`. It is the cleaner device abstraction of all the engines analyzed: **copy this model to FileX**.
+
+**Complete Ecosystem Under MIT**, strange thing:
+- `docling-serve` (1.7k stars): the engine as HTTP service, the exact pattern of the persistent sidecar.
+- `docling-mcp` (709 stars): **the best MCP reference in the sector** (see `00-mcp-patrones.md`). Returns cache keys instead of content, writes tools with `readOnlyHint` and `destructiveHint`, and frees memory with `cleanup_memory()`.
+- Plus `docling-core`, `docling-parse`, `docling-eval` and `docling.rs` (port to Rust, 39 stars: immature, but sign of where the project goes).
+
+**For the 3060:** leftover head in 12 GB, and `cuda_use_flash_attention2` is profitable in Ampere.

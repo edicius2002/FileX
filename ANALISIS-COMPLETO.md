@@ -1,293 +1,282 @@
-# FileX — Análisis completo del ecosistema de conversión de archivos
+# File conversion ecosystem analysis
 
-> ### Qué es este documento, si llegas de fuera
->
-> **El estudio de campo del que salió FileX.** 22 proyectos de conversión de ficheros
-> clonados, **leídos a nivel de código y ejecutados** contra un corpus de casos patológicos,
-> con el veredicto por repositorio: licencia, arquitectura, seguridad, qué se le puede
-> copiar y qué no. La conclusión —dónde está el hueco y si merece la pena construir— vive en
-> [`HUECOS.md`](HUECOS.md); qué es FileX, en [`README.md`](README.md).
->
-> Sirve a quien quiera **decidir si construir, adoptar o descartar** en este espacio, y a
-> quien quiera evaluar esos 22 proyectos sin repetir el trabajo.
->
-> **Convención:** el repositorio marca cada afirmación **MEDIDO** o **PENDIENTE**. **Este
-> documento es anterior a que esa disciplina se aplicara de forma sistemática**, así que
-> muchas de sus cifras van sin marca; lo que las respalda es la regla de la nota de abajo
-> —nada sale de un README ni de metadatos de GitHub—. **Para las cifras vigentes y marcadas,
-> con su `n` y su informe de origen, ve a [`BENCHMARKS.md`](BENCHMARKS.md).**
->
-> **Dos cosas que este documento nombra y que NO están en el repositorio publicado:**
-> `repos/` (los 22 clones de terceros, en `.gitignore`: conservan sus propias licencias y no
-> se redistribuyen) y los entornos virtuales `.venv-*` de la máquina de referencia.
->
-> **No se ha actualizado con las mediciones posteriores al 21/08/2026.** Donde una cifra de
-> aquí y una de `bench/` no coincidan, **manda la de `bench/`**.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/ANALISIS-COMPLETO.md)
 
-**Fecha:** 19 de agosto de 2026
-**Alcance:** 22 repositorios clonados y auditados a nivel de código, ejecutados en la máquina real
-**Hardware:** RTX 3060 12 GB (compute capability 8.6, driver 572.61) · Windows 10 · 12 núcleos · Docker 29.4.3 + WSL2 · Python 3.11.9
-
-> Todas las cifras proceden de código clonado o de comandos ejecutados en esta máquina. **Ninguna procede de README ni de metadatos de GitHub.** Donde ambos discrepaban, se indica explícitamente.
+> ### Scope
 >
-> **Revisado el 21 de agosto de 2026.** Cinco afirmaciones de este documento quedaron desmentidas por mediciones posteriores y **están corregidas en su sitio, diciendo qué se creía y qué se midió**: el multiplicador del grafo (§1, §3.4), las marcas de OCR de dificultad 2 y 3 (§5.5), OCRmyPDF como preprocesador (§2.2, §4.2), la licencia de `modelcontextprotocol/servers` (§3.2, §4.3) y «la lista blanca hay que diseñarla desde cero» (§6.3). **Ninguna cifra original se ha borrado.**
+> This study informed the design of [FileX](README.md). The team reviewed the source code of 22 file conversion projects and ran tests against challenging inputs. The findings help maintainers decide which components to adopt, build or rule out.
+
+> **Convention:** the repository marks each statement **MEASURED** or **PENDING**. **This document is prior to the systematic application of this discipline**, so many of their numbers go unmarked; what supports them is the rule of the note below — nothing comes from a README or GitHub metadata—. **For the current and marked figures, with their `n` and his report of origin, go to [`BENCHMARKS.md`](BENCHMARKS.md).**
+>
+> **Two things this document names and are NOT in the published repository:**
+> `repos/` (the 22 third-party clones, in `.gitignore`: retain their own licenses and do not redistribute) and virtual environments `.venv-*` of the reference machine.
+>
+> **Not updated with post-reporting measurements 21/08/2026.** Where a number of here and one of `bench/` don't match, **send the one `bench/`**.
+
+**Date:** 19 August 2026
+**Scope:** 22 cloned and audited repositories at code level, executed in the real machine
+**Hardware:** RTX 3060 12 GB (compute capability 8.6, driver 572.61) · Windows 10 · 12 cores · Docker 29.4.3 + WSL2 · Python 3.11.9
+
+> All figures come from cloned code or commands executed in this machine. **No origins from README or GitHub metadata.** Where both disagreed, it is explicitly stated.
+>
+> **Checked the 21 August 2026.** Five statements of this document were demented by subsequent measurements and **they're corrected in their place, saying what they believed and what they've been measured**: the multiplier of the graph (§1, §3.4), the brands of difficulty OCR 2 and 3 (§5.5), OCRmyPDF as a preprocessor (§2.2, §4.2), the license `modelcontextprotocol/servers` (§3.2, §4.3) and “the white list must be designed from scratch» (§6.3). **No original number has been deleted.**
 
 ---
 
-## 1. Resumen ejecutivo
+## 1. Executive summary
 
-El ecosistema está **partido en dos mitades que nadie ha unido**:
+The ecosystem is **matched in two halves that no one has joined**:
 
-- Los **orquestadores de conversión** con tracción (Stirling-PDF 89,9k ⭐, ConvertX 18,5k, VERT 15,4k) **no usan la GPU, no exponen MCP y no encadenan conversiones**.
-- Los **motores de IA documental** (Docling, MinerU, Surya, Marker, faster-whisper) **son GPU-nativos pero no convierten un MP4 ni redimensionan un PNG**.
+- The **conversion orchestrators** with traction (Stirling-PDF) 89,9k ¢, ConvertX 18,5k, VERT 15,4k) **do not use the GPU, do not expose MCP and do not chain conversions**.
+- The **IA motors documentary** (Docling, MinerU, Surya, Marker, faster-whisper) **they are GPU-native but they do not convert MP4 or redimension of a PNG**.
 
-### Los cinco diferenciadores, reevaluados tras ejecutar
+### The five differentiators, re-evaluated after running
 
-> La lista original de cuatro huecos se formó con **metadatos de GitHub y lectura de código**. La fase de ejecución la desmintió parcialmente: **dos se debilitaron, uno hubo que reformularlo, y el más fuerte no estaba en la lista**. El detalle completo, con la separación entre lo medido y lo pendiente, está en **`HUECOS.md`**.
+> The original list of four gaps was formed with **GitHub metadata and code reading**. The execution phase partially demined it: **two were weakened, one had to reformulate it, and the strongest one was not on the list**. The complete detail, with the separation between the measured and the slope, is in **`HUECOS.md`**.
 
-| # | Diferenciador | Evidencia | Estado |
+| # | Difference | Evidence | Status |
 |---:|---|---|---|
-| **1** | **Verificación obligatoria de la salida** | **8 fallos independientes en 7 proyectos**: un `.avif` que es PNG entregado con estado "Done"; pérdida silenciosa de pista de audio en **los dos** competidores; degradación 16→8 bits sin avisar; cadena vacía con `isError: false`; **y un PNG perfecto sin una sola letra** (`resvg`) | ✅ **Medido. El más fuerte** · ⚠️ **con su frontera medida: el octavo NO lo atrapa el contrato de cuatro puntos** (§5.5) · ✅ **la regla I9 sí lo atrapa, 6/6** · ⚠️ **pero `resvg` era una FAMILIA de cinco miembros y uno sigue descubierto** (§5.5) |
-| **2** | Grafo con **coste por arista** | 0 de 7 orquestadores hacen búsqueda de camino. ConvertX elige mal el motor (`png→jpg` acaba en ffmpeg teniendo vips disponible) | ✅ Medido en su parte de **selección** · ❌ **el multi-salto, REFUTADO al ejecutarlo** (ver abajo) · ✅ **la tasa de aristas nominales, MEDIDA: 50,5 % global, pero 3,0 % en el estrato PDF** (§3.4) · ✅ **y acotada: el 18,8 % de ese 50,5 % era invocación → 41,0 % real, con 3 226 aristas de ganancia automática** (§3.4) |
-| **3** | MCP **multi-modal en un solo servidor** | Los servidores no coexisten (`mcp~=1.8.0` frente a `mcp>=2.0.0`). ~2 400× de diferencia en tokens entre patrones | ✅ Medido · ✅ **caso binario resuelto (20/08)** · ✅ **saturación del catálogo resuelta (21/08) y REFUTADA: 27 herramientas eligieron mejor que 8** |
-| **4** | NVENC en vídeo | Ningún orquestador lo usa. **8,39× en HEVC**, n=9. Pero se pasa un 8–11 % del bitrate pedido | ✅ Medido · ⏳ **rendimiento en lote sin probar** |
-| **5** | OCR en GPU | Todos lo hacen en CPU. Resuelto con Docling + RapidOCR `backend="torch"`, **coste de infraestructura cero** | ⚠️ **Degradado: ya no es foso** · 🔁 **reabierto: las marcas de d2/d3 eran un artefacto del arnés** (§5.5) |
+| **1** | **Mandatory verification of output** | **8 independent judgements 7 projects**: a `.avif` which is PNG delivered with "Done" status; silent loss of audio track in **both** competitors; degradation 16→8 uninformed bits; empty string `isError: false`; **and a perfect PNG without a single letter** (`resvg`) | ✅ **The strongest** · ⚠️ **with its border measure: the eighth is NOT caught by the four-point contract** (§5.5) · ✅ **the rule I9 yes, he catches it, 6/6** · ⚠️ **but `resvg` was a five-member family and one still discovered** (§5.5) |
+| **2** | Graph with **cost per glass** | 0 of 7 orchestrators make a search for the road. ConvertX misc chooses the engine (`png→jpg` ends in FFmpeg having vips available) | ✅ Measured in its part of **selection** · ❌ **the multi-step, REFUTED when running it** (see below) · ✅ **the nominal edges rate, MEASURED: 50,5 % global, but 3,0 % in the PDF stratum** (§3.4) · ✅ **and shelter: the 18,8 % of that 50,5 % was invocation → 41,0 % real, with 3 226 automatic win edges** (§3.4) |
+| **3** | MCP **multi-modal on one server** | The servers do not coexist (`mcp~=1.8.0` compared with `mcp>=2.0.0`). ~2 400× difference in tokens between patterns | ✅ Measured · ✅ **binary case solved (20/08)** · ✅ **saturation of the catalogue resolved (21/08) and REFUTED: 27 tools chose better than 8** |
+| **4** | NVENC in video | No orchestrator uses it. **8,39× in HEVC**, n=9. But you pass a 8–11 % of the requested bitrate | ✅ Measured · ⏳ **performance in batch without testing** |
+| **5** | OCR on GPU | They all do it on CPU. Solved with Docling + RapidOCR `backend="torch"`, **infrastructure cost zero** | ⚠️ **Degraded: no longer a pit** · 🔁 **reopened: d2/d3 marks were an artifact of the harness** (§5.5) |
 
-**Los tres criterios de juicio:** ¿nadie lo hace? ¿es barato? ¿lo nota el usuario? **Solo el nº 1 cumple los tres.** El OCR es replicable en una tarde, el patrón MCP ya lo implementa bien IBM, NVENC solo importa en lote, y el grafo amplía alcance sin garantizar corrección.
+**The three trial criteria:** is it cheap? Does the user notice it?? **Just not 1 meets the three of us.** The OCR is replicable in one afternoon, the MCP pattern already implements it well IBM, NVENC only matters in lot, and the graph expands scope without guaranteeing correction.
 
-> **Corrección al diferenciador nº 2 — MEDIDA el 21/08/2026 (`bench/fidelidad-caminos.md`, 69 caminos ejecutados).** Se daba por «real, pero reformulado». **Los datos refutan el multi-salto:**
+> **Correction to the differentiation 2 — MEASURED 21/08/2026 (`bench/fidelidad-caminos.md`, 69 roads executed).** It was given for “real, but reformulated». **Data refutes multi-step:**
 >
-> | Categoría | Multi-salto (n=47) | 1 salto (n=22) |
+> | Category | Multi-salt (n=47) | 1 jumping (n=22) |
 > |---|---:|---:|
-> | ÍNTEGRO | 10,6 % | 50,0 % |
-> | PÉRDIDA INEVITABLE | 21,3 % | 4,5 % |
-> | DEGRADADO | 38,3 % | 22,7 % |
-> | **DESTRUIDO** | **17,0 %** | 9,1 % |
-> | FALLO | 12,8 % | 13,6 % |
+> | Complete | 10,6 % | 50,0 % |
+> | Unavoidable loss | 21,3 % | 4,5 % |
+> | DEGRADED | 38,3 % | 22,7 % |
+> | **DESTROYED** | **17,0 %** | 9,1 % |
+> | FAILURE | 12,8 % | 13,6 % |
 >
-> **Aceptable: 31,9 % en multi-salto frente a 54,5 % en un salto.** Y el 2,93× se deshace en cuatro pasos: **(1)** con los motores instalados aquí cae a **1,93×**; **(2)** de los 128 426 pares nuevos solo **610 (0,48 %)** son plausibles → la ganancia honesta es **+32,7 %, no +193 %**; **(3)** **820 de los 1 599 pares «pedidos» tienen PDF como único intermedio** —el multi-salto aquí es «pásalo por PDF»—; **(4)** `epub→png`, `epub→docx` y `tex→docx` **no se pueden ejecutar**. El estrato que mejor puntúa (documento→imagen, 7/8) **aprueba solo porque el destino es una imagen y perder el texto es «inevitable» por definición**: funciona mejor donde menos sirve.
+> **Acceptable: 31,9 % in multi-high jumping 54,5 % in a step.** And the 2,93× undoing in four steps: **(1)** with the engines installed here falls to **1,93×**; **(2)** of the 128 426 new pairs only **610 (0,48 %)** are plausible → the honest gain is **+32,7 %, no +193 %**; **(3)** **820 of the 1 599 pairs “ordered” have PDF as the only intermediate** —the multi-judge here is “pass it for PDF»—; **(4)** `epub→png`, `epub→docx` and `tex→docx` **cannot be executed**. The stratum that best scores (document→image, 7/8) **approves only because fate is an image and losing the text is "inevitable" by definition**: works better where the least serves.
 >
-> **Lo que se sostiene es la selección correcta con coste explícito**, que arregla por construcción el bug de despacho de ConvertX y se cobra en el primer salto. El multi-salto era la propina; ahora sabemos que la propina es **pequeña y arriesgada**. *(`HUECOS.md` §2 ya lo sospechaba sin datos —«el número lo sobrevende»—: la sospecha era correcta y ahora está medida.)*
+> **What is held is the correct selection at explicit cost**, which fixes by construction the dispatch bug of ConvertX and is charged in the first step. The multi-step was the tip; now we know that the tip is **small and risky**. *(`HUECOS.md` §2 I already suspected it without data — "the number is over" — the suspicion was correct and now it is measured.)*
 
-**El argumento de FileX**, en consecuencia, no es *"convierte más cosas más rápido"* —discutible y en parte replicable— sino:
+**The FileX argument**, consequently, it is not *"makes things faster"* —and in part replicable—but rather:
 
-> **Es el único que garantiza que lo que te entrega es lo que pediste.**
+> **It's the only one that guarantees that what you give is what you asked for.**
 
-### Qué queda pendiente de medir
+### What remains to be measured
 
-| Pendiente | Afecta a | Especificado en |
+| Pending | Affects | Specificated in |
 |---|---|---|
-| ~~Fracción de los 447 398 caminos con fidelidad aceptable~~ · **RESUELTO 21/08: 31,9 % en multi-salto** | Difer. 2 | `bench/fidelidad-caminos.md` |
-| ~~Cuántas de las 138 501 aristas del grafo son **nominales**~~ · **RESUELTO 21/08: el 50,5 % de las verificables NO existe**, IC 95 % [48,2–53,0]. **Pero la tasa no es uniforme (factor 18) y el estrato PDF —el que usa el multi-salto— sale al 3,0 %** | Difer. 2 | **`bench/aristas-nominales.md`** |
-| **El 54,78 % de aristas indeterminadas**: exige un corpus de 445 formatos que ningún motor local escribe (corpus FATE de ffmpeg). Es lo único que convierte el escenario central (48,6 %) en un número medido | Difer. 2 | ídem §7, §11 |
-| ~~**Cuánto de ese 50,5 % se recupera con una invocación mejor**~~ · **RESUELTO 21/08 (14:00): el 18,8 %** [16,8–21,3]. **La tasa baja a 41,0 % con los mismos motores y el mismo build**, y **3 226 aristas (10,2 %) son ganancia automática sin pedirle nada al usuario**. Lo que **no** se puede prometer es el 81,2 % irrecuperable | Difer. 2 | **`bench/invocacion-aristas.md`** |
-| ~~**Las 140 aristas de Ghostscript y Gotenberg**~~ · **RESUELTO: 3,1 % nominal** [0,9–10,7], con **censo completo** de Ghostscript (9/9 reales) y Gotenberg/Chromium (25/25). **Coincide con el 3,0 % del estrato PDF por un camino independiente** | Difer. 2 | ídem §8 |
-| ~~**`qpdf` y `tesseract`, los dos `no_evaluable` que quedaban**~~ · **RESUELTO: 8 líneas de Dockerfile, 28,1 s, +50 MB.** qpdf 12.4.0 resuelve 7 de 7 operaciones; Tesseract 5.5.0 **trae `spa`** | Difer. 1 | ídem §9 |
-| **La profundidad de los crudos de terceros.** Lo medido son ficheros que escribió el propio ImageMagick a 16 bits; uno de 8 bits **daría basura con la misma bandera**. La categoría «recuperable con un parámetro» exige **cuatro** datos, no uno | Difer. 2 | ídem §11 |
-| ~~Qué devuelve un MCP tras convertir un **binario**~~ · **RESUELTO 20/08** | Difer. 3 | `RESULTADOS-MCP.md` §3 |
-| ~~Si 27 herramientas saturan la **elección** del modelo~~ · **RESUELTO 21/08, y EN CONTRA de la hipótesis: 540 ejecuciones, 27 herramientas acertaron 100 %/98 % y 8 acertaron 85 %/77 %.** El objetivo de 4 se sostiene **solo por coste** | Difer. 3 | `bench/saturacion-herramientas.md` |
-| **Riesgo nuevo, en dirección contraria: un catálogo escueto produce fallos silenciosos (15–17 %)** — la cobertura declarada de `convert` pasa a ser requisito de seguridad | Difer. 3 | ídem §3.5 y §7.2 |
-| Rendimiento NVENC en lote sobre una carpeta real | Difer. 4 | — |
-| ~~**OCRmyPDF como preprocesador**~~ · **RESUELTO 20/08: descartado, y destapó un artefacto del arnés** | Difer. 5 | `bench/ocrmypdf.md` |
-| ~~**Repetir la fase 2 de OCR rasterizando a los ppp nativos**~~ · **RESUELTO 21/08: tabla canónica, 296 celdas, 4 motores** | Difer. 5 | **`bench/ocr-ppp-nativos.md`** |
-| ~~**Construir un `escaneado_d4`**~~ · **RESUELTO 21/08: existe, cumple los cuatro criterios y el de éxito declarado antes de medir** (19,30 / 36,91 / 41,78 / 61,41 %). Y **la laguna de las tildes queda medida**: 155 caracteres de error ocultos en 28 celdas | Difer. 5 | **`bench/corpus-d4.md`** |
-| ~~**Aislar la asimetría de PaddleOCR**~~ · **RESUELTO 21/08, y no era ninguna de las tres candidatas: era que RapidOCR normaliza el PP-OCRv6 con `mean=std=0,5` cuando el modelo declara ImageNet.** 72,2 puntos de CER por seis números | Difer. 5 | ídem §7 |
-| ~~**Validar esa corrección fuera del corpus `d4`**~~ · **RESUELTO 21/08 (14:00): 0 regresiones en 15 documentos sobre `PP-OCRv6 small` — y 12 de 42 celdas PEORES si se aplica a la familia entera**, con +42,50 puntos en `PP-OCRv4 mobile` sobre un documento limpio del patrón oro. **Entra como tabla por checkpoint, no como ajuste global** | Difer. 5 | **`bench/ppp-y-normalizacion.md`** §3 |
-| ~~**Barrer la curva de ppp sobre `d4`**~~ · **RESUELTO 21/08 (14:00), y el techo absoluto queda REFUTADO igual que el relativo: NO HAY UNA REGLA GLOBAL DE ppp, hay una por motor.** Los ppp **no son la unidad** (24 celdas), y la elección **baja al adaptador de cada motor** | Difer. 5 | ídem §2 |
-| **Caracterizar el `k` de cada motor sobre más de un documento.** Que *haya* un `k` por motor está apoyado por tres documentos; **el VALOR de cada `k` es una estimación de un punto** (todos salen de `escaneado_d4`) | Difer. 5 | ídem §8 |
-| ~~**Validar la regla `P9`**~~ · **RESUELTO 21/08 (14:00) y REFUTADA:** 8,3 % de sensibilidad sobre 32 capas OCR reales y 36 % de falsos positivos. **Sustituto medido, 16/16: el acuerdo entre dos pasadas de OCR con idiomas distintos** | Difer. 1 | **`bench/contrato-quinto-punto.md`** §6 |
-| ~~**Implementar el quinto punto del contrato y la regla de fidelidad de `resvg`**~~ · **RESUELTOS los dos.** Punto 5: **+11,0 % del contrato con R18, ×8,6 sin él, 0 falsos positivos**. I9: **6/6**, con coste real **32–2 454 ms** en vez de los 26 estimados | Difer. 1 | ídem §2, §4 |
-| **El miembro de la familia que sigue descubierto**: audio con un canal silenciado hacia un destino **con pérdida**. La cobertura depende del destino, no del fallo | Difer. 1 | ídem §5 |
-| Reintento de Surya por `llamacpp` o VRAM configurable | Difer. 5 | `ESTADO-Y-REPARTO.md` §3.B |
-| MinerU con el extra `[vlm]` | Difer. 5 | `ESTADO-Y-REPARTO.md` §3.B |
-| ~~Coste real de implementar el contrato de verificación~~ · **RESUELTO 21/08: 1.503 líneas, 0,032 % del tiempo de convertir** | Difer. 1 | `bench/coste-verificacion.md` |
-| ~~El mínimo del canal alfa en proceso~~ · **RESUELTO 21/08: 66,0 ms en el peor caso, y en 7 de 12 casos no lee un píxel.** La **fidelidad** cuesta ×1.100 el contrato y va **fuera del camino caliente** | Difer. 1 | **`bench/verificador-fidelidad.md`** |
-| ~~`min(alfa)` de TIFF comprimido, GIF y PNG entrelazado; reglas V2 y V5~~ · **RESUELTO 21/08: cubiertos, 36 de 36 contra `magick`, 0 falsos positivos.** Coste real ×2,9 y ×3,6 sobre lo estimado. **Y V2 no era barata: sube la suite de fidelidad un +60,6 %** | Difer. 1 | **`bench/verificador-ghostscript.md`** |
+| ~~Fraction of the 447 398 paths with acceptable fidelity~~ · **RESOLVED 21/08: 31,9 % in multi-step** | Diff. 2 | `bench/fidelidad-caminos.md` |
+| ~~How many of the 138 501 graph edges are **nominal**~~ · **RESOLVED 21/08: the 50,5 % of verifiable**, IC 95 % [48,2–53,0]. **But the rate is not uniform (factory) 18) and the PDF stratum — the one using the multi-high — goes to the 3,0 %** | Diff. 2 | **`bench/aristas-nominales.md`** |
+| **The 54,78 % of undetermined edges**: demands a corpus de 445 formats that no local motor writes (corpus FATE de FFmpeg). It is the only thing that converts the central stage (48,6 %) in a measured number | Diff. 2 | same as above §7, §11 |
+| ~~**How much of that 50,5 % recovers with a better invocation**~~ · **RESOLVED 21/08 (14:00): the 18,8 %** [16,8–21,3]. **The rate is low to 41,0 % with the same engines and the same build**, and **3 226 edges (10,2 %) are automatic gain without asking the user**. What **no** can promise is the 81,2 % irrecoverable | Diff. 2 | **`bench/invocacion-aristas.md`** |
+| ~~**The 140 Ghostscript and Gotenberg**~~ · **RESOLVED: 3,1 % nominal** [0,9–10,7], with **complete census** by Ghostscript (9/9 and Gotenberg/Chromium (25/25). **Match with the 3,0 % of the PDF stratum by an independent path** | Diff. 2 | same as above §8 |
+| ~~**`qpdf` and `tesseract`, both `no_evaluable` that were left**~~ · **RESOLVED: 8 Dockerfile lines, 28,1 s, +50 MB.** qpdf 12.4.0 resolves 7 of 7 operations; Tesseract 5.5.0 **bring it in `spa`** | Diff. 1 | same as above §9 |
+| **The depth of third-party crudes.** The measured are files that ImageMagick himself wrote to 16 bits; one of 8 bits **I'd give garbage with the same flag**. The “recoverable” category requires a parameter **four** data, not one | Diff. 2 | same as above §11 |
+| ~~What returns a MCP after converting a **binary**~~ · **RESOLVED 20/08** | Diff. 3 | `RESULTADOS-MCP.md` §3 |
+| ~~If 27 tools saturate the **election** model~~ · **RESOLVED 21/08, and AGAINST THE SYSTEM: 540 runs, 27 tools have been successful 100 %/98 % and 8 right 85 %/77 %.** The objective of 4 it is maintained **only for cost** | Diff. 3 | `bench/saturacion-herramientas.md` |
+| **New risk, in the opposite direction: a scueto catalog produces silent failures (15–17 %)** — the reported coverage `convert` becomes a security requirement | Diff. 3 | same as above §3.5 and §7.2 |
+| NVENC performance on a lot on a real folder | Diff. 4 | — |
+| ~~**OCRmyPDF as a preprocessor**~~ · **RESOLVED 20/08: discarded, and uncovered an artifact from the harness** | Diff. 5 | `bench/ocrmypdf.md` |
+| ~~**Repeat the phase 2 OCR rasterization Native Ppps**~~ · **RESOLVED 21/08: canonical table, 296 cells, 4 engines** | Diff. 5 | **`bench/ocr-ppp-nativos.md`** |
+| ~~**Build a `escaneado_d4`**~~ · **RESOLVED 21/08: exists, meets the four criteria and the declared success before measuring** (19,30 / 36,91 / 41,78 / 61,41 %). AND **the lagoon of the tilds is measured**: 155 hidden error characters 28 cells | Diff. 5 | **`bench/corpus-d4.md`** |
+| ~~**Isolate the Asymmetry of PaddleOCR**~~ · **RESOLVED 21/08, and it was none of the three candidates: it was that RapidOCR normalizes PP-OCRv6 with `mean=std=0,5` when the model declares ImageNet.** 72,2 CER points by six numbers | Diff. 5 | same as above §7 |
+| ~~**Validate that correction outside the corpus `d4`**~~ · **RESOLVED 21/08 (14:00): 0 regressions in 15 documents `PP-OCRv6 small` — and 12 of 42 PEORES cells if applicable to the entire family**, with +42,50 points `PP-OCRv4 mobile` on a clean gold standard document. **It enters as a table by checkpoint, not as a global fit** | Diff. 5 | **`bench/ppp-y-normalizacion.md`** §3 |
+| ~~**Sweep the dpi curve over `d4`**~~ · **RESOLVED 21/08 (14:00), and the absolute ceiling is REFUTED as the relative: there is NO GLOBAL dpi REGLA, there is one by motor.** The dpi **they're not the unit** (24 cells), and the election **down to the adapter of each motor** | Diff. 5 | same as above §2 |
+| **Characterize the `k` of each engine on more than one document.** That *there's no* a `k` by motor is supported by three documents; **the VALUE of each `k` is an estimate of a point** (everybody comes out of here `escaneado_d4`) | Diff. 5 | same as above §8 |
+| ~~**Validate the rule `P9`**~~ · **RESOLVED 21/08 (14:00) and REFUTED:** 8,3 % of sensitivity over 32 actual and actual OCR layers 36 % of false positives. **Memorandum substitute, 16/16: the agreement between two OCR passes with different languages** | Diff. 1 | **`bench/contrato-quinto-punto.md`** §6 |
+| ~~**Implement the fifth point of the contract and the fidelity rule `resvg`**~~ · **RESULTS THE TWO.** Point 5: **+11,0 % contract with R18, ×8,6 without him, 0 false positives**. I9: **6/6**, with real cost **32–2 454 ms** instead of the 26 estimated | Diff. 1 | same as above §2, §4 |
+| **The family member who is still discovered**: audio with a silenced channel to a destination **with loss**. Coverage depends on destination, not failure | Diff. 1 | same as above §5 |
+| Surya Reintento by `llamacpp` or configurable VRAM | Diff. 5 | `ESTADO-Y-REPARTO.md` §3.B |
+| MinerU with the extra `[vlm]` | Diff. 5 | `ESTADO-Y-REPARTO.md` §3.B |
+| ~~Actual Cost of Implementing the Verification Contract~~ · **RESOLVED 21/08: 1.503 lines, 0,032 % of time to convert** | Diff. 1 | `bench/coste-verificacion.md` |
+| ~~The minimum of the alpha channel in process~~ · **RESOLVED 21/08: 66,0 in the worst case, and in 7 of 12 cases don't read a pixel.** The **fidelity** costs ×1.100 the contract and goes **out of the hot road** | Diff. 1 | **`bench/verificador-fidelidad.md`** |
+| ~~`min(alfa)` TIF compressed, GIF and PNG intertwined; rules V2 and V5~~ · **RESOLVED 21/08: covered, 36 of 36 against `magick`, 0 false positives.** Real stuff ×2,9 and ×3,6 estimated. **AND V2 it was not cheap: climb the suite of fidelity a +60,6 %** | Diff. 1 | **`bench/verificador-ghostscript.md`** |
 
-**Cobertura de la ejecución:** de los 9 motores de IA clonados, **6 se ejecutaron y 3 no** (surya no arranca; marker y MinerU nunca se intentaron). ~~De los 6 repos de referencias MCP, ninguno se ejecutó.~~ **Actualizado el 20/08: los 6 se ejecutaron por el protocolo** — 90 componentes catalogados con veredicto y `fichero:línea` en `analysis/00-mcp-componentes.md`, resultados en `RESULTADOS-MCP.md`.
+**Scope of execution:** of the 9 IA cloned engines, **6 executed and 3 no** (surya does not start; marker and MinerU never tried). ~~Of the 6 MCP reference reposs, none were executed.~~ **Updated 20/08: the 6 implemented by the protocol** — 90 components catalogued with verdict and `fichero:línea` in `analysis/00-mcp-componentes.md`, results `RESULTADOS-MCP.md`.
 
-**Decisión de arquitectura:** híbrido asimétrico. Núcleo propio (grafo + registro + **verificación** + MCP) desde cero, reutilizando todo lo demás. Python con sidecar separado desde el día 1.
+**Decision of architecture:** asymmetrical hybrid. Own core (graph + record + **verification** + MCP) from scratch, reusing everything else. Python with separate sidecar from day 1.
 
 ---
 
-## 2. Tabla maestra de los 22 repositorios
+## 2. Master table of the 22 repositories
 
-### 2.1 Orquestadores — candidatos a base
+### 2.1 Orchestrators — candidates
 
-| Repo | ⭐ | Licencia | Lenguaje | Líneas | GPU | MCP | Multi-salto | Commits/30d | Veredicto |
+| Repo | ⭐ | License | Language | Lines | GPU | MCP | Multi-salt | Commits/30d | Verdict |
 |---|---:|---|---|---:|---|---|---|---:|---|
-| Stirling-PDF | 89 900 | MIT con 10 exclusiones | Java | 570 828 | ❌ | 💰 de pago | ❌ | 100+ | No (solo PDF, Java) |
-| ConvertX | 18 517 | AGPL-3.0 | TS | 5 960 | ❌ | ❌ | ❌ | 8 | No (AGPL + despacho roto) |
-| VERT | 15 380 | AGPL-3.0 | Svelte | 10 614 | ❌ imposible | ❌ | ❌ | 1 | No (moribundo) |
-| gotenberg | 12 886 | **MIT** | Go | 38 436 | ❌ | ❌ | ❌ | activo | **Dependencia**, no base |
-| SnapOtter | 2 226 | AGPL + comercial + CLA | TS | 522 719 | ✅ parcial | ❌ | ❌ | 100+ | No (licencia + ritmo) |
-| transmute | 1 298 | **MIT** | Python | 50 682 | ❌ | ❌ | ❌ | 15 | ✅ **Única base viable** |
-| morphos | 1 300 | MIT | Go | 4 025 | ❌ | ❌ | ❌ | 0 | No (abandonado + RCE) |
+| Stirling-PDF | 89 900 | MIT with 10 exclusions | Java | 570 828 | ❌ | 💰 payment | ❌ | 100+ | No (only PDF, Java) |
+| ConvertX | 18 517 | AGPL-3.0 | TS | 5 960 | ❌ | ❌ | ❌ | 8 | No (AGPL + broken dispatch)) |
+| VERT | 15 380 | AGPL-3.0 | Svelte | 10 614 | ❌ impossible | ❌ | ❌ | 1 | No (moothing)) |
+| gotenberg | 12 886 | **MIT** | Go | 38 436 | ❌ | ❌ | ❌ | active | **Dependency**, non-base |
+| SnapOtter | 2 226 | AGPL + commercial + CLA | TS | 522 719 | ✅ partial | ❌ | ❌ | 100+ | No (click + rhythm)) |
+| transmute | 1 298 | **MIT** | Python | 50 682 | ❌ | ❌ | ❌ | 15 | ✅ **Unique viable base** |
+| morphos | 1 300 | MIT | Go | 4 025 | ❌ | ❌ | ❌ | 0 | No (sweet + CER)) |
 
-### 2.2 Motores de IA
+### 2.2 IA motors
 
-| Repo | ⭐ | Licencia | Líneas | Ficheros CUDA | VRAM medida | Rol en FileX |
+| Repo | ⭐ | License | Lines | CUDA Fichers | VRAM measure | Rol in FileX |
 |---|---:|---|---:|---:|---:|---|
-| markitdown | 174 667 | MIT | 12 807 | 0 | — | Ruta rápida doc→Markdown |
-| MinerU | 77 989 | Apache + términos | 71 556 | 15 | sin probar | Aplazar a v2 |
-| docling | 65 198 | **MIT** | 121 131 | 37 | **910 MiB** | ✅ **Motor documental** |
-| marker | 38 861 | Apache-2.0 | 16 467 | 7 | sin probar | ⏳ **el bloqueo era diagnóstico erróneo**: su backend es parámetro público |
-| OCRmyPDF | 34 500 | MPL-2.0 | 41 102 | 0 | — | ❌ **Descartado como preprocesador (MEDIDO)**; quizá como empaquetador de PDF/A |
-| faster-whisper | 24 992 | **MIT** | 4 027 | 5 | **4 525 MiB** (large-v3) | ✅ **Adoptar tal cual** |
-| surya | 21 294 | Apache-2.0 | 13 541 | 15 | ❌ sin dato | ⏳ solo se probó su backend por defecto; **tiene 4** |
-| docling-serve | 1 745 | MIT | 11 032 | 0 | — | Patrón de sidecar |
-| docling-mcp | 709 | MIT | 6 976 | 2 | — | ✅ Referencia MCP |
+| markitdown | 174 667 | MIT | 12 807 | 0 | — | Quick route doc→Markdown |
+| MinerU | 77 989 | Apache + terms | 71 556 | 15 | without trying | Postpone to v2 |
+| docling | 65 198 | **MIT** | 121 131 | 37 | **910 MiB** | ✅ **Motor documentary** |
+| marker | 38 861 | Apache-2.0 | 16 467 | 7 | without trying | ⏳ **the blockade was misdiagnosis**: your backend is a public parameter |
+| OCRmyPDF | 34 500 | MPL-2.0 | 41 102 | 0 | — | ❌ **Discarded as a preprocessor (MEASURED)**; maybe as a PDF/A packager |
+| faster-whisper | 24 992 | **MIT** | 4 027 | 5 | **4 525 MiB** (large-v3) | ✅ **Adopt such a** |
+| southya | 21 294 | Apache-2.0 | 13 541 | 15 | ❌ no data | ⏳ only proved its default backend; **has 4** |
+| docling-serve | 1 745 | MIT | 11 032 | 0 | — | Steel pattern |
+| docling-mcp | 709 | MIT | 6 976 | 2 | — | ✅ MCP reference |
 
-### 2.3 Referencias MCP
+### 2.3 MCP references
 
-| Repo | ⭐ | Líneas | Herramientas | GPU | Aporte |
+| Repo | ⭐ | Lines | Tools | GPU | ASSPORT |
 |---|---:|---:|---:|---|---|
-| servers (oficial) | 89 685 | 14 957 | — | ❌ | **Confinamiento de rutas listo para portar** (28/29 vectores denegados). Ningún conversor entre ellas. Licencia: **MIT/Apache-2.0 en transición**, ver §3.2 |
-| kordoc | 1 748 | 65 463 | 16 | ❌ | ✅ **CLI + MCP en un binario** |
-| markitdown_mcp_server | 86 | 162 | **0** | ❌ | ⚠️ **No es un servidor de herramientas**: solo expone 2 prompts. `tools/list` responde `-32601 Method not found` |
-| video-audio-mcp | 84 | 2 494 | — | ❌ | FFmpeg vía MCP |
-| ffmpeg-mcp-lite | 26 | 1 204 | — | ❌ | Convertir, comprimir, recortar |
+| servers (official) | 89 685 | 14 957 | — | ❌ | **Confinement of routes ready to carry** (28/29 vectors denied). No converter between them. License: **MIT/Apache-2.0 transition**, see §3.2 |
+| kordoc | 1 748 | 65 463 | 16 | ❌ | ✅ **CLI + MCP in a binary** |
+| markitdown_mcp_server | 86 | 162 | **0** | ❌ | ⚠️ **It's not a tool server**: solo exposes 2 prompts. `tools/list` returns `-32601 Method not found` |
+| video-audio-mcp | 84 | 2 494 | — | ❌ | FFmpeg via MCP |
+| ffmpeg-mcp-lite | 26 | 1 204 | — | ❌ | Convert, compress, cut |
 | image-worker-mcp | 18 | 3 400 | — | ❌ | sharp |
 
-**Techo del sector MCP en conversión invocable: 84 estrellas** (`video-audio-mcp`), frente a los 174 667 de MarkItDown.
+**MCP sector roof in unrevocable conversion: 84 stars** (`video-audio-mcp`), compared with the 174 667 by MarkItDown.
 
-> **Corrección validada empíricamente.** `markitdown_mcp_server` (86 ⭐) figuraba antes como "el MCP de conversión más popular del mundo" con 1 herramienta. Ejecutándolo por el protocolo, declara solo la capacidad `prompts` y **`tools/list` devuelve `-32601 Method not found`**: no es comparable con servidores de herramientas. Además se identifica como `"example" v0.1.0` (el nombre real nunca llega al cliente) y lanza `os.system("notify-send ...")` al arrancar, que falla en Windows.
+> **Empirically validated correction.** `markitdown_mcp_server` (86 ⭐) was previously the "most popular conversion MCP in the world" with 1 tool. Running it by the protocol, declares only the capacity `prompts` and **`tools/list` returns `-32601 Method not found`**: is not comparable with tool servers. It is also identified as `"example" v0.1.0` (the real name never comes to the customer) and launches `os.system("notify-send ...")` when booting, it fails in Windows.
 
 ---
 
-## 3. Comparativas transversales
+## 3. Cross-cutting comparisons
 
-### 3.1 GPU: quién acelera y quién no
+### 3.1 GPU: who speeds up and who doesn't
 
-| Repo | Ficheros con CUDA/NVENC | ¿Acelera de verdad? |
+| Repo | CUDA/NVENC lighters | Accelerating real? |
 |---|---:|---|
-| Stirling-PDF | 0 | ❌ 571k líneas de Java sin una llamada |
+| Stirling-PDF | 0 | ❌ 571k Java lines without a call |
 | ConvertX, transmute, gotenberg, morphos | 0 | ❌ |
-| VERT | 0 | ❌ imposible por diseño (WASM) |
-| markitdown | 0 | ❌ no lo necesita |
-| OCRmyPDF | 0 | ❌ Tesseract es CPU |
-| SnapOtter | 46 | ⚠️ sí, **salvo OCR, bloqueado en CPU adrede** |
-| docling | 37 | ✅ maquetación y tablas (su OCR venía en CPU) |
-| MinerU / surya | 15 / 15 | ✅ (surya inutilizable en la práctica) |
-| marker | 7 | ✅ (bloqueado) |
+| VERT | 0 | ❌ impossible for design (WASM) |
+| markitdown | 0 | ❌ he doesn't need it |
+| OCRmyPDF | 0 | ❌ Tesseract is CPU |
+| SnapOtter | 46 | ⚠️ yes, **except OCR, blocked on CPU adrede** |
+| docling | 37 | ✅ macheting and boarding (your OCR came on CPU) |
+| MinerU / south | 15 / 15 | ✅ (unusable assortment in practice) |
+| marker | 7 | ✅ (blocked) |
 | faster-whisper | 5 | ✅ |
 
-### 3.2 Licencias: qué se puede reutilizar
+### 3.2 Licenses: what can be reused
 
-| Repo | Licencia | ¿Copiar su código? |
+| Repo | License | Copy your code? |
 |---|---|---|
-| transmute, gotenberg, morphos, markitdown, docling (+mcp/serve), faster-whisper, kordoc | MIT | ✅ Sin restricciones |
-| **modelcontextprotocol/servers** | **MIT/Apache-2.0 (transición)** | ✅ Sin restricciones de fondo · ⚠️ **obligaciones de Apache-2.0** — ver nota |
-| marker, surya | Apache-2.0 | ✅ Con atribución. ⚠️ Los *pesos* se licencian aparte |
-| MinerU | Apache + términos | ✅ Umbrales de 100 M usuarios / 20 M USD irrelevantes; atribuir si es servicio online |
-| OCRmyPDF | MPL-2.0 | ⚠️ Copyleft por fichero |
-| ConvertX, VERT | AGPL-3.0 | ❌ Contamina incluso ofreciéndolo por red |
-| SnapOtter | AGPL + `packages/enterprise` propietario + CLA irrevocable | ❌ Y alimentaría a un competidor comercial |
-| Stirling-PDF | MIT con 10 directorios excluidos | ⚠️ El núcleo sí; **su MCP requiere suscripción** |
+| transmute, gotenberg, morphos, markitdown, docling (+mcp/serve), faster-whisper, kordoc | MIT | ✅ No restrictions |
+| **modelcontextprotocol/servers** | **MIT/Apache-2.0 (transition)** | ✅ No substantive restrictions · ⚠️ **apache obligations-2.0** — note |
+| marker, surya | Apache-2.0 | ✅ Attribution. ⚠️ The *weights* are licensed separately |
+| MinerU | Apache + terms | ✅ Umbrales of 100 M users / 20 M USD irrelevant; attribute if it is online service |
+| OCRmyPDF | MPL-2.0 | ⚠️ Copyleft by file |
+| ConvertX, VERT | AGPL-3.0 | ❌ Contamine even offering it by network |
+| SnapOtter | AGPL + `packages/enterprise` owner + irrevocable CLA | ❌ And feed a commercial competitor |
+| Stirling-PDF | MIT with 10 directories excluded | ⚠️ The core is; **your MCP requires subscription** |
 
-> **Corrección MEDIDA (21/08/2026): `modelcontextprotocol/servers` NO es MIT.** Todo el proyecto lo daba por MIT, y es el repo del que más piezas se propone copiar (el confinamiento completo de `src/filesystem`). Su `LICENSE` empieza: *«The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0»* — el código nuevo es Apache-2.0 y **las contribuciones cuyo autor no consintió el relicenciamiento siguen bajo MIT**. Sus `package.json` dicen `"license": "SEE LICENSE IN LICENSE"`.
+> **MEDIA Corrigendum (21/08/2026): `modelcontextprotocol/servers` It's not MIT.** The whole project gave it for MIT, and it is the repo of which more pieces are proposed to copy (the complete confinement of `src/filesystem`). Your `LICENSE` start: *«The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0»* — the new code is Apache-2.0 and **contributions not consented to by the author remain under MIT**. Yours `package.json` they say `"license": "SEE LICENSE IN LICENSE"`.
 >
-> **No invalida ningún veredicto de reutilización.** Pero **Apache-2.0 obliga a preservar los avisos, marcar los ficheros modificados y adjuntar el `NOTICE`**, cosa que MIT no exige igual. Como la licencia efectiva por fichero es ambigua, **lo seguro es tratar todo lo tomado de `servers/` como Apache-2.0**, cuyas obligaciones son un superconjunto de las de MIT. Detalle en `analysis/00-licencias.md` y `analysis/00-mcp-componentes.md` §3.1.
+> **Does not invalidate any reuse verdict.** But **Apache-2.0 oblige to preserve the notices, mark the modified files and attach the `NOTICE`**, MIT does not require the same. As the actual license per file is ambiguous, **I'm sure it's all about it `servers/` like Apache-2.0**, whose obligations are a superset of MIT. Details in `analysis/00-licencias.md` and `analysis/00-mcp-componentes.md` §3.1.
 
-**Principio que sostiene la arquitectura:** invocar un binario como proceso separado **no contamina**; enlazar una librería GPL sí. Por eso todos los conversores serios son orquestadores de procesos, y por eso FileX debe serlo: preserva todas las opciones de negocio sin coste técnico.
+**Principle that sustains architecture:** invoke a binary as a separate process **contaminated**; linking a GPL library yes. That’s why all serious converters are process orchestrators, and that’s why FileX should be: it preserves all business options without technical cost.
 
-Motores externos: FFmpeg-GPL, Pandoc y Calibre son GPL, sin efecto como proceso separado. **Ghostscript (AGPL) es el más agresivo: seguro como proceso, pero conviene no redistribuirlo.**
+External motors: FFmpeg-GPL, Pandoc and Calibre are GPL, without effect as a separate process. **Ghostscript (AGPL) is the most aggressive: safe as a process, but it is not appropriate to redistribute it.**
 
-### 3.3 Matriz de formatos, extraída del código
+### 3.3 Format matrix, extracted from the code
 
-| Motor | Entradas | Salidas | Exclusivas | Sin él se pierde |
+| Engine | Inputs | Outputs | Exclusive | Without him he loses himself |
 |---|---:|---:|---:|---|
-| ffmpeg | 473 | 202 | **422** | todo el audio y el vídeo |
-| imagemagick | 245 | 183 | 78 | formatos de imagen heredados |
-| graphicsmagick | 167 | 130 | 29 | metadatos y variantes TIFF |
-| vips | 45 | 23 | 17 | imagen científica y microscopía |
-| libreoffice | 41 | 22 | 29 | ofimática heredada (doc, abw, cwk) |
-| pandoc | 40 | 58 | 31 | markup académico y bibliografías |
-| calibre | 26 | 20 | 16 | ebooks y cómic (azw4, cbr, djvu) |
+| ffmpeg | 473 | 202 | **422** | all the audio and video |
+| imagemagick | 245 | 183 | 78 | image formats inherited |
+| graphicsmagick | 167 | 130 | 29 | TIF metadata and variants |
+| vips | 45 | 23 | 17 | scientific image and microscopy |
+| libreoffice | 41 | 22 | 29 | inherited ophthalm (doc, abw, cwk) |
+| pandoc | 40 | 58 | 31 | academic markup and bibliographies |
+| calibre | 26 | 20 | 16 | ebooks and comics (azw4, cbr, djvu) |
 
-**Totales canónicos: 896 formatos de entrada, 503 de salida.**
-**ffmpeg + ImageMagick cubren 675 de 896 entradas: el 75 %.** El "1000+ formatos" del marketing son, en esencia, dos binarios.
+**Canonical totals: 896 input formats, 503 output.**
+**FFmpeg + ImageMagick cover 675 of 896 inputs: the 75 %.** The "1000+ formats" of marketing are, in essence, two binary.
 
-Ampliando a las cuatro fuentes (ConvertX, transmute, SnapOtter, gotenberg): **1 002 entradas, 528 salidas, 1 118 formatos distintos**.
+Expanding to the four sources (ConvertX, transmute, SnapOtter, gotenberg): **1 002 inputs, 528 outputs, 1 118 different formats**.
 
-> **Nota metodológica.** Una primera extracción dio 893/496 porque la expresión regular limitaba los identificadores a 12 caracteres y descartaba 7 dialectos largos de pandoc (`markdown_strict`, `jats_articleauthoring`…). Las cifras de este documento son las de la extracción sin límite, confirmadas por una segunda extracción independiente vía AST.
+> **Methodological note.** A first extraction gave 893/496 because the regular expression limited the identifiers to 12 characters and discarded 7 long dialects of Pandoc (`markdown_strict`, `jats_articleauthoring`…). The figures in this document are those of the unlimited extraction, confirmed by a second independent extraction via AST.
 
-> **Y estas cifras ya tienen su factor de descuento MEDIDO (21/08/2026, `bench/aristas-nominales.md`).** Son **cobertura declarada**, no capacidad. Al ejecutarla: **el 16,3 % de las salidas que ffmpeg declara escribir no las escribe** (33 de 202) y **el 2,2 % de las de ImageMagick** (4 de 183); **el 16,2 % de los formatos que ImageMagick declara leer no los lee** (26 de 160 materializables) **y son ficheros que acaba de escribir él mismo** — autoinconsistencia del mismo binario, en la misma sesión y el mismo directorio. **De los 473 formatos de entrada declarados por ffmpeg, 17 el binario ni los reconoce por nombre, y diez de esos diecisiete son dispositivos de captura de Linux** (`alsa`, `pulse`, `x11grab`, `v4l2`…): ConvertX los declara como «formatos de entrada» porque copió la salida de `ffmpeg -formats` sin filtrar. **Detalle y la cifra global en §3.4.**
+> **And these figures already have their discount factor (21/08/2026, `bench/aristas-nominales.md`).** Are **reported coverage**, when running it: **the 16,3 % of the outputs that FFmpeg declares to write** (33 of 202) and **the 2,2 % of the ImageMagick** (4 of 183); **the 16,2 % of the formats that ImageMagick declares to read** (26 of 160 materializable) **and are files that just typed it out** — self-inconsistency of the same binary, in the same session and the same directory. **Of the 473 input formats declared by FFmpeg, 17 the binary neither recognizes them by name, and ten of those seventeen are Linux capture devices** (`alsa`, `pulse`, `x11grab`, `v4l2`…): ConvertX declares them as "input formattings" because it copied the output `ffmpeg -formats` without filtering. **Details and the global figure §3.4.**
 
-### 3.4 El cálculo que justifica el grafo
+### 3.4 The calculation that justifies the graph
 
-| Estrategia | Pares alcanzables |
+| Strategy | Achievable pairs |
 |---|---:|
-| **Un salto** — ConvertX, transmute, SnapOtter, todos | 152 584 |
-| **Grafo dirigido, hasta 3 saltos** | **447 398** |
-| **Conversiones nuevas que hoy no puede hacer nadie** | **294 814** |
+| **A step** — ConvertX, transmute, SnapOtter, all | 152 584 |
+| **Targeted graph, up to 3 steps** | **447 398** |
+| **New conversions that cannot be made today** | **294 814** |
 
-**Multiplicador: 2,93× con exactamente los mismos motores.**
+**Multiplicator: 2,93× with exactly the same engines.**
 
-| Conversión | Hoy | Con grafo | **Ejecutado (21/08)** |
+| Conversion | Today | With graph | **Executed (21/08)** |
 |---|---|---|---|
-| `epub → png` | ❌ imposible | ✅ 2 saltos | ⚠️ **con LibreOffice no** (HTTP 500 con tres EPUB) · **con Calibre SÍ (21/08, 10:00)**: `ebook-convert epub → pdf` da `rc=0`, 26 817 B, centinela y tabla intactos. **No es una arista muerta: es un fallo de selección de motor** |
-| `docx → webp` | ❌ imposible | ✅ 2 saltos | ✅ **funciona** |
-| `tex → docx` | ❌ imposible | ✅ 2 saltos | ❌ **inalcanzable en Windows**: no hay Pandoc ni XeLaTeX. **Dentro del contenedor sí**: Pandoc dio 8/8 `rc=0` |
-| `cbz → pdf` | ✅ ya directo | igual | — |
+| `epub → png` | ❌ impossible | ✅ 2 steps | ⚠️ **with LibreOffice not** (HTTP 500 with three EPUB) · **with the YES (21/08, 10:00)**: `ebook-convert epub → pdf` gives `rc=0`, 26 817 B, sentinel and board intact. **It's not a dead edge: it's a motor selection failure** |
+| `docx → webp` | ❌ impossible | ✅ 2 steps | ✅ **works** |
+| `tex → docx` | ❌ impossible | ✅ 2 steps | ❌ **untouchable in Windows**: there's no Pandoc or XeLaTeX. **Inside the container yes**: Pandoc gave 8/8 `rc=0` |
+| `cbz → pdf` | ✅ already direct | equal | — |
 
-> **Salvedad honesta:** 447 398 es un límite superior de *alcanzabilidad*, no una promesa de fidelidad. Encadenar degrada: pasar por un formato rasterizado destruye el texto seleccionable, y algunos pares declarados son nominales. Por eso el grafo necesita **coste por arista** (velocidad, pérdida de calidad, si preserva texto), no solo conectividad.
+> **Honestly saving:** 447 398 is a higher limit *attainability*, not a promise of fidelity. Chain degraded: passing through a rasterized format destroys the selectable text, and some declared pairs are nominal. That's why the graph needs **cost per glass** (speed, loss of quality, if you save text), not only connectivity.
 >
-> **La salvedad se quedó corta — MEDIDO el 21/08/2026** (`bench/fidelidad-caminos.md`). La cifra de este apartado es **correcta y reproducible** (recalculada: 152 478 → 446 006, desvío −0,3 %), pero al ejecutarla se cae por tres sitios: **con los motores instalados aquí el multiplicador es 1,93×**; de los 128 426 pares nuevos solo **610 (0,48 %)** son plausibles (**+32,7 %, no +193 %**); y **solo el 31,9 % de los caminos multi-salto ejecutados da una salida aceptable**. Además, **cuatro aristas declaradas quedaron refutadas por ejecución**: `epub→pdf`, `txt→png`, `pdf→txt` (152 MB de píxeles enumerados desde un PDF de 3 KB) y `mp4→pdf` (no terminó en 240 s y dejó un hijo `ffmpeg` colgando al supervisor). **Una arista declarada por el catálogo de un motor no es una arista.**
+> **The caveat was short — IMMEDIATELY 21/08/2026** (`bench/fidelidad-caminos.md`). The figure of this section is **correct and reproducible** (recalculate: 152 478 → 446 006, deviation −0,3 %), but when you run it, you fall for three places: **with the engines installed here the multiplier is 1,93×**; of the 128 426 new pairs only **610 (0,48 %)** are plausible (**+32,7 %, no +193 %**); and **just the 31,9 % of the multi-high roads executed gives an acceptable output**. Plus, **four declared edges were refuted by execution**: `epub→pdf`, `txt→png`, `pdf→txt` (152 MB of pixels listed from a PDF 3 KB) and `mp4→pdf` (it didn't end in 240 and left a son `ffmpeg` hanging the supervisor). **A motif declared by a motor's catalog is not a motif.**
 >
-> ### Y esa frase ya tiene su cifra — MEDIDO el 21/08/2026 (`bench/aristas-nominales.md`)
+> ### And that phrase already has its number — 21/08/2026 (`bench/aristas-nominales.md`)
 >
-> **El 50,5 % de las aristas declaradas que se han podido verificar NO EXISTE**, IC 95 % **[48,2 % – 53,0 %]**, sobre las **62 487 aristas (45,1 % de la población de 138 501)** con veredicto de ejecución. **Declarado explícitamente como cota inferior**, por tres sesgos que su propio informe escribe. Sobre la población entera: **cota inferior 22,8 %, central 48,6 %, superior 77,5 %**.
+> **The 50,5 % of the declared edges that have been able to verify**, IC 95 % **[48,2 % – 53,0 %]**, on the **62 487 edges (45,1 % of the population 138 501)** with execution verdict. **Explicitly declared as a lower cot**, for three biases his own report writes about the entire population: **lower 22,8 %, central 48,6 %, superior 77,5 %**.
 >
-> **No hizo falta sondear las 138 501, y ese es el resultado metodológico:** las aristas son cuadráticas (`entradas × salidas`) y las **semiaristas** lineales (`entradas + salidas`). **El censo de 1 104 semiaristas cuesta 9 min 35 s y decide el 45 % de la población** — **22 235 aristas (16,05 %) quedan refutadas sin ejecutar ni una de ellas.**
+> **No need to sound the 138 501, and that's the methodological result:** the edges are quadratic (`entradas × salidas`) and the **semi-edge** linear (`entradas + salidas`). **The census 1 104 semi-edges costs 9 min 35 and decide 45 % of the population** — **22 235 edges (16,05 %) are reflux without executing one of them.**
 >
-> **Pero la tasa no es uniforme, y los dos hechos hay que citarlos juntos o la cifra engaña:**
+> **But the rate is not uniform, and the two facts must be quoted together or the figure deceives them:**
 >
-> | Estrato | Nominal | IC 95 % |
+> | Group | Nominal | IC 95 % |
 > |---|---:|---|
-> | `ffmpeg` **cruzando** familias | **76,9 %** | [67,3 – 84,4] |
-> | `ffmpeg` misma familia | 28,8 % | [21,2 – 37,9] |
-> | `imagemagick` distinta familia | 5,1 % | [1,7 – 13,9] |
-> | `imagemagick` **misma** familia | **4,2 %** | [2,3 – 7,6] |
-> | **aristas que tocan PDF** (n=100) | **3,0 %** | **[1,0 – 8,5]** |
+> | `ffmpeg` **crossing** families | **76,9 %** | [67,3 – 84,4] |
+> | `ffmpeg` same family | 28,8 % | [21,2 – 37,9] |
+> | `imagemagick` different family | 5,1 % | [1,7 – 13,9] |
+> | `imagemagick` **same** family | **4,2 %** | [2,3 – 7,6] |
+> | **edges playing PDF** (n=100) | **3,0 %** | **[1,0 – 8,5]** |
 >
-> **Factor 18 entre el peor estrato y el mejor**, y **no es que ffmpeg sea peor**: es que su producto cartesiano cruza modalidades y el de ImageMagick no. Declarar `473 × 202` es declarar que un `.aptx` se convierte en `.gif`.
+> **Factor 18 between the worst stratum and the best**, and **it's not that FFmpeg is worse**: is that your cartesian product crosses modalities and that of ImageMagick no `473 × 202` is to declare that a `.aptx` becomes `.gif`.
 >
-> **Y el estrato prioritario —PDF como intermedio, el que sostiene el multi-salto— sale al 3,0 %.** `bench/fidelidad-caminos.md` midió que 820 de los 1 599 pares «pedidos» tienen PDF como único intermedio: **si una arista hacia PDF fuera nominal se caería media tesis, y no lo son.** **Las aristas que el multi-salto usa de verdad sí existen** — eso **refuerza** aquel informe en vez de contradecirlo.
+> **And the priority stratum —PDF as an intermediate, the one holding the multi-high — goes to the 3,0 %.** `bench/fidelidad-caminos.md` measured that 820 of the 1 599 pairs “ordered” have PDF as the only intermediate: **if a ridge to PDF was nominal, half the thesis would fall, and they're not.** **The edges that the multi-step really uses do exist** — that **reinforcement** that report instead of contradicting it.
 >
-> **Tres hallazgos laterales que cambian la unidad del grafo:** `epub→pdf` es **real con Calibre y nominal con LibreOffice**; `png→ico` es **real por ffmpeg y nominal por ImageMagick**; `svg→png` es **real en Windows y nominal en Debian**. **La arista mínima viable es `(origen, destino, motor, parametrización, build)`.** Y **20 de los 26 formatos que ImageMagick declara leer y no lee son crudos sin cabecera** (`rgb`, `yuv`, `cmyk`…): la geometría **no está en el fichero** y ConvertX invoca sin `-size`. **O se guarda la geometría fuera del fichero, o esos 20 se borran del catálogo declarado.**
+> **Three lateral findings that change the unit of the graph:** `epub→pdf` is **with Calibre and nominal with LibreOffice**; `png→ico` is **real by FFmpeg and nominal by ImageMagick**; `svg→png` is **real in Windows and nominal in Debian**. **The minimum viable edge is `(origen, destino, motor, parametrización, build)`.** AND **20 of the 26 formats that ImageMagick declares to read and does not read are raw without header** (`rgb`, `yuv`, `cmyk`…): geometry **it's not in the file** and ConvertX invokes without `-size`. **Either the geometry is saved outside the file, or those 20 deleted from declared catalogue.**
 
-> ### Y el 50,5 % tiene ahora su cota por arriba: **el 18,8 % era invocación, no capacidad** — MEDIDO el 21/08 a las 14:00 (`bench/invocacion-aristas.md`)
+> ### And the 50,5 % now has his boots up: **the 18,8 % was invocation, not capacity** — MEASURED on 21/08 at 14:00 (`bench/invocacion-aristas.md`)
 >
-> Se reintentaron **las 34 + 37 semiaristas muertas y las 118 aristas nominales** de la muestra —un **censo de los fallos**, no una muestra nueva— con una política de invocación declarada **antes** de medir y **con el mismo juez**, para no medir el juez en vez de la invocación.
+> They reinvented **the 34 + 37 dead semi-edges and 118 nominal edges** of the sample — one **census of judgements**, not a new sample—with a declared invocation policy **before** of measurement and **with the same judge**, not to measure the judge instead of the invocation.
 >
-> **Con los mismos motores, el mismo build y el mismo corpus, la tasa nominal baja de 50,5 % a 41,0 %.** IC 95 % [16,8 – 21,3].
+> **With the same engines, the same build and the same corpus, the low nominal rate 50,5 % to 41,0 %.** IC 95 % [16,8 – 21,3].
 >
-> | Categoría | Aristas | % del 50,5 % |
+> | Category | Edges | % of the 50,5 % |
 > |---|---:|---:|
-> | **Recuperable con bandera — ganancia automática** | **3 226** | **10,2 %** |
-> | Recuperable con un parámetro del usuario | 2 704 | 8,6 % |
-> | **Irrecuperable** | **25 603** | **81,2 %** |
+> | **Recoverable with flag — automatic win** | **3 226** | **10,2 %** |
+> | Recoverable with a user parameter | 2 704 | 8,6 % |
+> | **Irrecoverable** | **25 603** | **81,2 %** |
 >
-> > **La afirmación de producto que sale de aquí, con su acotamiento pegado: FileX puede ofrecer un 10,2 % más de aristas que ConvertX con exactamente los mismos motores y sin pedirle nada al usuario. Lo que no se puede prometer es el otro 81,2 %.**
+> > **The product statement that comes out of here, with its glued binding: FileX can offer a 10,2 % more than ConvertX with exactly the same engines and without asking for anything from the user. What you can’t promise is the other 81,2 %.**
 >
-> **Y lo que impide inflar la cifra pesa tanto como la cifra:** **69 de las 118 aristas nominales (58,5 %) son «el muxer no admite ninguna pista que la entrada tenga»** —declaraciones sin sentido, no órdenes mal escritas—, y **19 de las 33 semiaristas de salida muertas de ffmpeg son codificadores no compilados**, que es **build**. Eso último **confirma la quinta dimensión de la arista desde otro lado**: el `build` decide 19 casos y la `parametrización` otros 8.
+> **And what prevents inflation is as much as the figure:** **69 of the 118 nominal edges (58,5 %) are “the muxer does not admit any track that the entrance has»** —meaningless statements, not miswritten orders—and **19 of the 33 dead FFmpeg output semiarists are non-compiled encoders**, which is **build**. That's the last one **confirms the fifth dimension of the edge from another side**: the `build` decide 19 cases and `parametrización` others 8.
 >
-> **El gradiente se invierte respecto al de la tasa nominal, y es informativo:** donde ConvertX fallaba **poco** fallaba **por invocación** (ImageMagick misma familia: **80,0 % recuperable**) y donde fallaba **mucho** fallaba **por capacidad** (ffmpeg cruzando familias: **17,1 %**). **Leer mal es un problema de invocación; escribir lo que el binario no sabe codificar es un problema de build.**
+> **The gradient is invested with the nominal rate, and is informative:** where ConvertX failed **little** I was wrong **by invocation** (ImageMagick same family: **80,0 % recoverable**) and where he failed **a lot** I was wrong **capacity** (FFmpeg crossing families: **17,1 %**). **Read bad is a problem of invocation; writing what the binary does not know how to encode is a build problem.**
 >
-> **Lo que más rinde:** `-frames:v 1 -update 1` recupera **13 de las 27** aristas del residuo; **17 de los 20 crudos reviven** —pero exigen **cuatro** datos externos, no uno—; y **`imagen → pdf` con la densidad ajustada a la página hace desaparecer las 6 de 6 degradaciones P7**, entregando un A4 exacto en vez de los 677 × 381 mm de ConvertX.
+> **What gives up the most:** `-frames:v 1 -update 1` recovers **13 of the 27** edges of residue; **17 of the 20 raw revives** —but they demand **four** external data, not one; and **`imagen → pdf` with the density adjusted to the page makes the 6 of 6 degradations P7**, delivering a A4 exact instead of the 677 × 381 mm ConvertX.
 >
-> **Y la superficie documental sale reforzada por un camino independiente: censo COMPLETO de Ghostscript (9 de 9 reales) y de Gotenberg/Chromium (25 de 25 reales), con 3,1 % nominal [0,9 – 10,7] sobre 136 aristas — que coincide con el 3,0 % del estrato PDF medido con otros motores y otro protocolo. Dos medidas independientes que dan lo mismo. Si FileX tiene que elegir dónde prometer, es aquí.**
+> **And the documentary surface is reinforced by an independent path: Ghostscript's COMPLETE Census (9 of 9 and Gotenberg/Chromium (25 of 25 with real 3,1 % nominal [0,9 – 10,7] on 136 edges — which matches the 3,0 % the PDF stratum measured with other engines and other protocol. Two independent measures that give the same. If FileX has to choose where to promise, it is here.**
 
 ---
 
-## 4. Hallazgos por repositorio
+## 4. Findings by Repository
 
-## 4.1 Orquestadores
+## 4.1 Orchestrators
 
-### ConvertX · 18,5k ⭐ · AGPL-3.0 · TypeScript/Bun
+### ConvertX · 18,5k ¢ · AGPL-3.0 · TypeScript/Bun
 
-**Defecto de despacho confirmado** (`src/converters/main.ts:213-229`):
+**Defect of confirmed dispatch** (`src/converters/main.ts:213-229`):
 
 ```js
 for (converterName in properties) {          // bucle EXTERNO
@@ -300,82 +289,82 @@ for (converterName in properties) {          // bucle EXTERNO
 }                                             // el externo nunca se corta
 ```
 
-- Gana el **último** conversor que coincide, no el primero. El comentario "Prioritize Inkscape for EMF files" del propio código es inoperante: el orden del registro actúa como **prioridad inversa**.
-- Consecuencia medida: en `png→jpg` coinciden vips (#4), ImageMagick (#13), GraphicsMagick (#14) y ffmpeg (#16) — **gana ffmpeg**, el peor de los cuatro para imagen fija.
-- `converterName` es la variable del `for...in`: al terminar vale la última clave del registro. **El log reporta casi siempre `markitDown`**, sea cual sea el motor real.
-- **Sin encadenamiento**: búsquedas de `chain|graph|bfs|intermediate` dan cero resultados reales.
+- Win the **last** the same converter, not the first. The comment "Prioritize Inkscape for EMF files" of the code itself is inoperable: the registration order acts as **reverse priority**.
+- Measured consequence: to `png→jpg` match vips (#4), ImageMagick (#13), GraphicsMagick (#14) and FFmpeg (#16) — **wins FFmpeg**, the worst of the four for fixed image.
+- `converterName` is the variable of `for...in`: when it's over, it's worth the last key to the record. **The log reports almost always `markitDown`**, whatever the real engine is.
+- **No chaining**: searches of `chain|graph|bfs|intermediate` zero actual results.
 
-**En ejecución (96 invocaciones reales):**
+**Execution (96 actual invocations):**
 
-- **Entrega ficheros falsos con estado "Done".** `png→avif` produce un `.avif` cuyos bytes mágicos son `89 50 4E 47` — **es un PNG**, 42 855 B frente a los 3 137 B del AVIF real. El error de ImageMagick (`no encode delegate for AVIF`) es un *warning* con código de salida 0 y el motor cae al formato origen. Con `vips` sí falla honestamente.
-- **`dasel` está roto**: se invoca con sintaxis v1 (`--file`) contra un binario v2. **Todas** sus conversiones de datos son inalcanzables. Adaptador declarado, contado en la matriz, muerto en ejecución.
-- **Degradaciones silenciosas**: PDF→imagen a **72 ppp fijos**, audio a **64 kbps** cuando se piden 192, GIF sin control de fps ni ancho, imagen→PDF con página de 1920×1080 pt (68 cm).
-- Pierde una pista de audio del MKV, en silencio.
-- **Su mejor resultado**: conserva los 16 bits del TIFF, donde SnapOtter degrada a 8.
-- **Hojas de cálculo**: no declara `xlsx`/`xls`/`ods`/`ppt`/`odp` — cero apariciones en sus 20 adaptadores; `libreoffice.ts` solo registra la familia `text:` (líneas 6 y 51). **Pero el motor sí sabe**: forzado por API usa `calc_pdf_Export` y produce un PDF con texto seleccionable correcto. **El catálogo esconde una función existente**, y su interfaz web nunca la ofrece.
-- Cobertura: **15/19**.
+- **Delivers false files with state "Done".** `png→avif` produces a `.avif` whose magical bytes are `89 50 4E 47` — **it's a PNG**, 42 855 B versus the 3 137 B of the actual AVIF. The error of ImageMagick (`no encode delegate for AVIF`) is a *warning* with output code 0 and the engine falls to the source format `vips` yes, it does.
+- **`dasel` it's broken**: is invoked with v1 syntax (`--file`) against a v2 binary. **All** their data conversions are unreachable. Declared adapter, counted in the matrix, dead in execution.
+- **Silent degradation**: PDF→image **72 fixed dpi**, audio to **64 kbps** when asked 192, GIF without fps control or width, image→PDF with page 1920×1080 pt (68 cm).
+- Lose an audio track of the MKV, in silence.
+- **Your best result**: preserves the 16 TIFF bits, where SnapOtter degrades to 8.
+- **Calculation sheets**: does not declare `xlsx`/`xls`/`ods`/`ppt`/`odp` — zero appearances in their 20 adapters; `libreoffice.ts` only records the family `text:` (lines 6 and 51). **But the engine does know**: forced by API uses `calc_pdf_Export` and produces a PDF with correct selectable text. **The catalogue hides an existing function**, and its web interface never offers it.
+- Coverage: **15/19**.
 
-**Lo aprovechable:** el mapa de 20 motores (inkscape, libjxl, resvg, vips, libheif, xelatex, calibre, dasel, libreoffice, pandoc, msgconvert, dvisvgm, imagemagick, graphicsmagick, assimp, ffmpeg, potrace, vtracer, vcf, markitdown), sus matrices `from`/`to`, y el patrón `execFile` sin shell.
-
----
-
-### SnapOtter · 2,2k ⭐ · AGPL + comercial + CLA · TypeScript
-
-El competidor directo real: creado el 2026-03-29, 100+ commits/mes, 200+ herramientas en 5 modalidades, CUDA, REST y pipelines.
-
-**Arquitectura — la parte valiosa.** Ya usa el híbrido núcleo-TS + sidecar-Python que se proponía para FileX. Es la validación independiente más fuerte del diseño.
-
-- **Corrección a un análisis previo:** `bridge.ts:280` define `PythonDispatcher`, que **es persistente**. El `spawn` por petición está en `runPerRequest` (`bridge.ts:648`) y es la ruta de **respaldo** — el código lo dice: *"Try persistent dispatcher first"* y *"Fall back to per-request spawning"* (`bridge.ts:896-919`). Cuatro rutas de ejecución, tres persistentes.
-- La asimetría real es **venv mutable compartido frente a runtime inmutable firmado**, y explica `venv-lock.ts`: pip reescribiendo un `.so` mientras un trabajo lo tiene abierto revienta el sidecar.
-- **IPC**: NDJSON por stdin/stdout. **Los binarios nunca pasan por la tubería** — se intercambian por disco y el protocolo solo lleva rutas. Límite duro de 64 KB por petición (`ocr-runtime-dispatcher.ts:87`) que lo hace estructuralmente imposible.
-- `GenerationLease` no arbitra proceso ni GPU, sino **la generación del runtime en disco**, para que el instalador no borre un árbol que un proceso vivo usa. Es flock del kernel más fichero-latido cada 5 s.
-- Peticiones en vuelo durante rotación: `beginDrain()` cierra stdin solo con la cola vacía, y el candidato nuevo pasa un smoke test real antes de que el viejo drene.
-
-**No gestiona la VRAM en absoluto:**
-
-- Cero consultas proactivas de memoria de GPU. Las cinco coincidencias son **regex de detección de errores** (`/out of memory|cudaerrormemoryallocation|bad_alloc/i` en `bridge.ts:99` y `background-removal.ts:33`). `nvidia-smi` solo se usa para leer el nombre de la tarjeta (`gpu.py:18`).
-- `dispatcher.py:290` ejecuta cada petición con `exec(code, module_globals)` sobre un espacio de nombres **nuevo**: solo sobrevive la caché de imports, **los pesos se recargan en cada llamada**.
-- Sus gates de memoria son de RAM del cgroup y **se desactivan en anfitriones con GPU** (`hq-memory-gate.ts:32`).
-
-**Renuncias deliberadas:**
-
-- **OCR bloqueado en CPU por diseño**: `validateReadinessResult` (`ocr-runtime-dispatcher.ts:1028-1040`) **lanza excepción** si `result.device !== "cpu"`.
-- Transcripción con faster-whisper (`cuda`+`float16` / `cpu`+`int8`), pero **solo empaqueta `faster-whisper-small`** para no inflar la imagen Docker.
-- Su runtime de OCR **no reinicia** tras fallo — sin backoff ni contador de crashes, al contrario que `bridge.ts` (5 crashes en 60 s → desactivado permanentemente).
-
-**Cobertura:** aporta **~0 nueva**. Solo 5 entradas nuevas frente a ConvertX+transmute (`fit`, `gpr`, `m2ts`, `mts`, `ptx`) y **cero salidas nuevas**. Sus "23 RAW" son 21 que ffmpeg e ImageMagick ya declaran. `media-engine` y `doc-engine` no declaran tabla alguna.
-
-**En ejecución:**
-
-- `403 MUST_CHANGE_PASSWORD` bloqueaba **toda** su API — la razón por la que un intento anterior no pudo convertir nada.
-- Cobertura **18/19**. CSV patológico **impecable**: conserva coma en campo, comillas escapadas, UTF-8 y salto embebido, y **consume el BOM** (clave `id`, no `\ufeffid`), que es lo que más se falla.
-- **Degrada el TIFF de 16→8 bits sin avisar** y sin parámetro para evitarlo.
-- Pierde una pista de audio del MKV, igual que ConvertX.
-- PDF→imagen a 150 ppp (4,3× más píxeles que ConvertX). Respeta los 192 kbps pedidos.
-- Arranque: `initdb` interrumpido dejó el rol creado pero no la base de datos, y **el `pg_isready` que recomienda su propia documentación no lo detecta** — `depends_on: service_healthy` daba luz verde a una BD inservible.
-- **No trae `torch` instalado**: sin CUDA por mucho que se pase `--gpus all`. No existe imagen GPU separada; una sola imagen autodetecta.
-
-**Licencia:** AGPL-3.0 salvo `packages/enterprise/` (comercial), con **CLA irrevocable** que concede a la empresa el derecho a redistribuir la contribución *"under any license, including the commercial license we sell"*.
+**The profitable:** the map of 20 engines (inkscape, libjxl, resvg, vips, libheif, xelatex, calibre, dasel, LibreOffice, Pandoc, msgconvert, dvisvgm, ImageMagick, graphicsmagick, assimp, FFmpeg, potrace, vtracer, vcf, markitdown), their matrices `from`/`to`, and pattern `execFile` without shell.
 
 ---
 
-### Stirling-PDF · 89,9k ⭐ · MIT con 10 exclusiones · Java
+### SnapOtter · 2,2k ¢ · AGPL + CLA + Commercial · TypeScript
 
-- **Corrección a los metadatos de GitHub**, que reportan `NOASSERTION` y ninguna señal de MCP. Ambas cosas son engañosas.
-- El `LICENSE` raíz es MIT seguido de *"Portions of this software are licensed as follows"*, con **10 directorios excluidos**. `app/proprietary/LICENSE` es la "Stirling PDF User License": *"Production use is only permitted with a valid Stirling PDF User License."*
-- **Sí tiene servidor MCP completo**, y vive en `app/proprietary/` → **de pago**: `McpToolCatalog`, `McpOperationExecutor`, `DescribeOperationTool`, `McpApiKeyAuthFilter`, `McpConfigValidator`, `McpSecurityConfig`.
-- **La idea que merece copiarse:** `McpToolCatalog` no declara herramientas a mano — escanea los beans `RequestMappingHandlerMapping` de Spring y convierte los endpoints REST en herramientas MCP. Solo POST/PUT; GET y DELETE excluidos. Ámbito `mcp.tools.write` y listas de permitidos/bloqueados.
-- **El líder del mercado ya monetiza el ángulo MCP.** No es que nadie lo pensara: es que quien lo pensó lo está vendiendo.
-- **Cero GPU en 571k líneas de Java.**
-- Seguridad: CORS comodín con credenciales y CSRF desactivado por defecto. Y `ProcessExecutor.applicationProperties` es un **campo estático inicializado vacío sin ningún setter en todo el árbol** → toda la configuración de semáforos y timeouts de `settings.yml` se ignora en silencio.
+The real direct competitor: created the 2026-03-29, 100+ commits/months, 200+ tools in 5 modalities, CUDA, REST and pipelines.
+
+**Architecture — the valuable part.** It already uses the core-TS + sidecar-Python hybrid that was proposed for FileX. It is the strongest independent design validation.
+
+- **Correction to a previous analysis:** `bridge.ts:280` define `PythonDispatcher`, that **persistent**. The `spawn` on request `runPerRequest` (`bridge.ts:648`) and it's the route **back** — the code says so: *"Try persistent dispatcher first"* and *"Fall back to per-request spawning"* (`bridge.ts:896-919`). Four run routes, three persistent.
+- The real asymmetry is **venv mutable shared compared with unchanging runtime signed**, and explains `venv-lock.ts`: pip rewrite a `.so` while a job has it open, the sidecar is scrambled.
+- **IPC**: NDJSON by stdin/stdout. **The binaries never pass through the pipe** — are exchanged by disk and protocol only carries routes. Hard limit 64 KB on request (`ocr-runtime-dispatcher.ts:87`) that makes it structurally impossible.
+- `GenerationLease` not arbitrate process or GPU, but **generation of runtime on disk**, so that the installer does not delete a tree that a living process uses. It is kernel flock plus file-lated each 5 s.
+- Flight requests during rotation: `beginDrain()` closes stdin only with empty tail, and the new candidate passes a real smoke test before the old drene.
+
+**He doesn't manage the VRAM at all:**
+
+- Zero proactive GPU memory queries. The five matches are **bug detection regimenex** (`/out of memory|cudaerrormemoryallocation|bad_alloc/i` in `bridge.ts:99` and `background-removal.ts:33`). `nvidia-smi` only used to read the name of the card (`gpu.py:18`).
+- `dispatcher.py:290` executes each request with `exec(code, module_globals)` about a space of names **new**: just survive the import cache, **weights are recharged in each call**.
+- Its memory gates are of RAM of the cgroup and **deactivated in hosts with GPU** (`hq-memory-gate.ts:32`).
+
+**Deliberate resignations:**
+
+- **OCR blocked on CPU by design**: `validateReadinessResult` (`ocr-runtime-dispatcher.ts:1028-1040`) **raises an exception** if `result.device !== "cpu"`.
+- Transcription with faster-whisper (`cuda`+`float16` / `cpu`+`int8`), but **only package `faster-whisper-small`** to not inflate the Docker image.
+- Your runtime from OCR **don't restart** after fault — no backoff or crash accountant, unlike `bridge.ts` (5 crashes in 60 s → permanently disabled).
+
+**Coverage:** contribution **~0 new**. Only 5 new posts compared with ConvertX+transmute (`fit`, `gpr`, `m2ts`, `mts`, `ptx`) and **zero new outputs**. Yours "23 RAW" are 21 that FFmpeg and ImageMagick already declare. `media-engine` and `doc-engine` they don't declare any table.
+
+**Execution:**
+
+- `403 MUST_CHANGE_PASSWORD` I was blocking **all** your API — the reason that an earlier attempt could not convert anything.
+- Coverage **18/19**. Pathological CSV **impeccable**: conserves field coma, eslayerd quotation marks, UTF-8 and jumping, and **consumes the BOM** (key `id`, no `\ufeffid`), that's what's missing the most.
+- **Degrade the TIFF 16→8 uninformed bits** and without parameter to avoid it.
+- Lose an MKV audio track, just like ConvertX.
+- PDF→image 150 dpi (4,3× more pixels than ConvertX). Respects the 192 kbps orders.
+- Startup: `initdb` interrupted left the created role but not the database, and **the `pg_isready` that recommends your own documentation does not detect it** — `depends_on: service_healthy` gave green light to an unspeakable BD.
+- **No, no `torch` installed**: without CUDA for much that you pass `--gpus all`. There is no separate GPU image; one self-detach image.
+
+**License:** AGPL-3.0 safe `packages/enterprise/` (commercial), with **Unrevocable CLA** which grants the company the right to redistribute the contribution *"under any license, including the commercial license we sell"*.
 
 ---
 
-### transmute · 1,3k ⭐ · MIT · Python
+### Stirling-PDF · 89,9k ¢ · MIT with 10 exclusions · Java
 
-**La única base viable: licencia permisiva y arquitectura sana.**
+- **Correction to the metadata of GitHub**, reported `NOASSERTION` and no sign of MCP. Both things are misleading.
+- The `LICENSE` root is MIT followed by *"Portions of this software are licensed as follows"*, with **10 directories excluded**. `app/proprietary/LICENSE` is the "Stirling PDF User License"": *"Production use is only permitted with a valid Stirling PDF User License."*
+- **Yes, it has full MCP server**, and lives in `app/proprietary/` → **payment**: `McpToolCatalog`, `McpOperationExecutor`, `DescribeOperationTool`, `McpApiKeyAuthFilter`, `McpConfigValidator`, `McpSecurityConfig`.
+- **The idea that deserves to be copied:** `McpToolCatalog` does not declare hand tools — scans beans `RequestMappingHandlerMapping` spring and convert the REST endpoints into MCP tools. Only POST/PUT; GET and DELETE excluded `mcp.tools.write` and lists of allowed/blocked.
+- **The market leader already monetizes the MCP angle.** It's not like nobody thought about it, it's just that whoever thought it was selling it.
+- **Zero GPU in 571k lines of Java.**
+- Security: CORS Comodin with credentials and CSRF deactivated by default `ProcessExecutor.applicationProperties` is a **empty initialized static field without any setters throughout the tree** → the whole setup of lights and timeouts `settings.yml` it is ignored in silence.
 
-- **Registro por auto-descubrimiento** (`registry/registry.py`), no imports hardcodeados:
+---
+
+### transmute · 1,3k ¢ · MIT · Python
+
+**The only viable base: permissive license and healthy architecture.**
+
+- **Registration by self-discovery** (`registry/registry.py`), no matters hardcoded:
 
 ```python
 for _name, obj in inspect.getmembers(converters, inspect.isclass):
@@ -385,63 +374,63 @@ for _name, obj in inspect.getmembers(converters, inspect.isclass):
         self.register_converter(obj)
 ```
 
-- **`can_register()`**: un conversor cuyo binario falta se auto-excluye. Degradación elegante en vez de fallo en ejecución. Con solo 4 de los ~12 motores presentes en esta máquina, no es un detalle: es requisito.
-- **`_get_preferred_converter()`** (`registry.py:209`): resolución **explícita** de preferencia cuando varios motores cubren el mismo par — exactamente lo que ConvertX resuelve por accidente y mal.
-- **Un solo salto**, igual que todos: `get_converter_for_conversion(input, output)` devuelve un conversor o nada.
-- **El único indicio de encadenamiento de todo el ecosistema**: `converters/libreoffice_convert.py:333` — `# Image output via PDF intermediary`. Resuelto a mano dentro de un adaptador, nunca generalizado.
-- **24 conversores con nichos que nadie más tiene**: `fonttools` (fuentes, matriz completa 4×4 ttf/otf/woff/woff2), `pysubs2` (subtítulos, 6×6 con manejo de FPS de MicroDVD), `pandas` (tabulares, 23→17 con `parquet`/`feather`/`orc`/`sqlite`/`dta`/`sav`/`xpt`), `email` (eml/msg → 10 salidas), `ezdxf`, `pkcs7`, `tgs`, `drawio`, `archive`, `cbz`.
-- Aporta solo **+0,95 % de pares nuevos**, pero abre **categorías** — que en un grafo valen más que 40 000 pares más de ffmpeg.
-- Seguridad: `validate_safe_path` (resolución canónica + raíces permitidas + nombre hexadecimal) es el mejor patrón de confinamiento del conjunto.
-- Sin GPU, sin MCP, sin CLI, sin watcher.
+- **`can_register()`**: a converter whose binary is missing self-excludes. Elegant degradation instead of failing in execution 4 of the ~12 engines present in this machine, is not a detail: it is a requirement.
+- **`_get_preferred_converter()`** (`registry.py:209`): resolution **explicit** preferably when several engines cover the same pair — exactly what ConvertX solves by accident and wrong.
+- **One step**, just like everyone: `get_converter_for_conversion(input, output)` returns a converter or nothing.
+- **The only indication of chaining the entire ecosystem**: `converters/libreoffice_convert.py:333` — `# Image output via PDF intermediary`. Hand-wraped inside a adapter, never generalized.
+- **24 converters with niches that no one else has**: `fonttools` (sources, full matrix 4×4 ttf/otf/woff/woff2), `pysubs2` (subtitles, 6×6 with MicroDVD FPS management), `pandas` (tabulars, 23→17 with `parquet`/`feather`/`orc`/`sqlite`/`dta`/`sav`/`xpt`), `email` (eml/msg → 10 outputs), `ezdxf`, `pkcs7`, `tgs`, `drawio`, `archive`, `cbz`.
+- It's only a port **+0,95 % new pairs**, but open it **category** — that in a graph they are worth more than 40 000 pairs more than FFmpeg.
+- Security: `validate_safe_path` (canon resolution + allowed roots + hexadecimal name) is the best pattern of confining the set.
+- Without GPU, without MCP, without CLI, without watcher.
 
 ---
 
-### gotenberg · 12,9k ⭐ · MIT · Go
+### gotenberg · 12,9k ¢ · MIT · Go
 
-- Módulos independientes en `pkg/modules/`: `api`, `chromium`, `exiftool`, `libreoffice`, `pdfcpu`, `pdfengines`, `pdftk`, `prometheus`, `qpdf`, `webhook`. Métricas y asincronía son ciudadanos de primera clase, no añadidos.
-- **Mantiene LibreOffice residente** en vez de arrancarlo por petición.
-- **La mejor fuente para LibreOffice: 132 extensiones frente a las 41 de ConvertX**, con 55 exclusivas (StarOffice, Lotus, Visio, iWork, UOF, plantillas OpenDocument). Su lista lleva un `// FIXME: don't care` de sus autores y una errata de años: `.fopd` junto a `.fodp`.
-- **Declara 8 perfiles PDF/A pero solo 4 son producibles**; `pdfcpu`, `qpdf`, `pdftk` y `exiftool` llevan los cuatro `// Convert is not available in this implementation.`
-- **Seguridad — lo mejor del conjunto**: renombrado a UUID (**el nombre del usuario nunca llega a `argv`**, lo que mata la clase entera de bugs de morphos), muerte por grupo de procesos con `Setpgid`, y pool con semáforo y cola acotada.
-- **Crítico**: sin autenticación por defecto sobre un endpoint que evalúa JavaScript arbitrario y hace de proxy SSRF con cabeceras controladas.
-- Incidencias reales: el clonado con `--depth 1` falló por el límite de rutas de Windows (fichero de prueba en sueco); y devolvía 503 en la ruta LibreOffice por `--libreoffice-start-timeout` de 20 s, que WSL2 supera en frío (21,5 s).
-- Verificado con el corpus: CSV con BOM → PDF y HTML → PDF, ambos correctos.
-
----
-
-### VERT · 15,4k ⭐ · AGPL-3.0 · Svelte
-
-- Convierte **en el navegador** con `@ffmpeg/ffmpeg` (ffmpeg.wasm), `@imagemagick/magick-wasm` y `vert-wasm`.
-- **GPU imposible por diseño**: WASM no accede a NVENC ni CUDA.
-- Sin LibreOffice ni Calibre: ofimática y ebooks fuera del alcance de WASM.
-- 1 commit en 30 días: efectivamente parado.
-- **Lección**: local-first no exige el navegador. Un binario nativo da la misma privacidad sin renunciar a la GPU.
+- Independent modules `pkg/modules/`: `api`, `chromium`, `exiftool`, `libreoffice`, `pdfcpu`, `pdfengines`, `pdftk`, `prometheus`, `qpdf`, `webhook`. Metrics and asynchrony are first class citizens, not added.
+- **Keeps LibreOffice resident** instead of ripping it off on request.
+- **The best source for LibreOffice: 132 front of the extensions 41 convertX**, with 55 (StarOffice, Lotus, Visio, iWork, UOF, OpenDocument templates) Your list has a `// FIXME: don't care` of their authors and a mistake of years: `.fopd` next to `.fodp`.
+- **Declares 8 PDF/A profiles but only 4 are producible**; `pdfcpu`, `qpdf`, `pdftk` and `exiftool` take the four `// Convert is not available in this implementation.`
+- **Security — the best of the whole**: renamed UUID (**the user's name never comes to `argv`**, what kills the whole class of morphos bugs), death by group of processes with `Setpgid`, and pool with light and lined.
+- **Critic**: without default authentication on an endpoint that evaluates arbitrary JavaScript and makes SSRF proxy with controlled headers.
+- Real Incidences: Cloning with `--depth 1` failed by the limit of Windows routes (sweet file in Swedish); and returned 503 on the LibreOffice route `--libreoffice-start-timeout` of 20 s, what WSL2 supera in cold (21,5 s).
+- Verified with the corpus: CSV with BOM → PDF and HTML → PDF, both correct.
 
 ---
 
-### morphos · 1,3k ⭐ · MIT · Go
+### VERT · 15,4k ¢ · AGPL-3.0 · Svelte
 
-**Inyección de comandos crítica**, verificada en `pkg/files/documents/docx.go:126-130` y `pdf.go:324-328`:
+- Convier **in the browser** with `@ffmpeg/ffmpeg` (ffmpeg.wasm), `@imagemagick/magick-wasm` and `vert-wasm`.
+- **GPU impossible for design**: WASM does not access NVENC or CUDA.
+- Without LibreOffice or Calibre: Ofimatic and ebooks out of WASM's reach.
+- 1 commit 30 days: effectively stopped.
+- **Lesson**: local-first does not require the browser. A native binary gives the same privacy without giving up the GPU.
+
+---
+
+### morphos · 1,3k ¢ · MIT · Go
+
+**Critical command injection**, verified in `pkg/files/documents/docx.go:126-130` and `pdf.go:324-328`:
 
 ```go
 cmdStr := "libreoffice --headless --convert-to pdf:writer_pdf_Export --outdir %s %q"
 cmd := exec.Command("bash", "-c", fmt.Sprintf(cmdStr, "/tmp", docxFilename))
 ```
 
-- Cadena completa: `r.FormFile()` → `fileHeader.Filename` (lo controla quien sube) → `filepath.Base()` → `bash -c`.
-- El **`%q` de Go escapa `"` y `\` pero deja pasar `$` y las comillas invertidas**, y bash las expande dentro de comillas dobles. `filepath.Base` quita directorios pero no toca esos caracteres.
-- La travesía de directorios sí está bloqueada, pero **por la stdlib de Go, no por código del proyecto** — defensa accidental que cubre medio problema.
-- **Abandonado desde 2024-11: no hay mantenedor a quien reportarlo.**
+- Complete chain: `r.FormFile()` → `fileHeader.Filename` (he's got it) → `filepath.Base()` → `bash -c`.
+- The **`%q` go Eslayer `"` and `\` but let it pass `$` and the inverted quotes**, and bash expands them into double quotes. `filepath.Base` removes directories but does not touch those characters.
+- The directory crossing is blocked, but **by the stdlib de Go, not by project code** — accidental defense that covers half problem.
+- **Abandoned from 2024-11: there's no maintainer to report.**
 
 ---
 
-## 4.2 Motores de IA
+## 4.2 IA motors
 
-### markitdown · 174,7k ⭐ · MIT
+### markitdown · 174,7k ¢ · MIT
 
-- El repo con más estrellas del ecosistema y el más malinterpretado: **solo convierte *a* Markdown, en un único sentido**. No produce PDF, DOCX ni imágenes. 12,8k líneas: es una capa fina, no un motor.
-- **Sin GPU**: extrae texto ya presente. Ante un PDF escaneado no sirve.
-- Su `markitdown-mcp` (oficial de Microsoft) expone **una sola herramienta**:
+- The most misunderstood and the most misunderstopen of the ecosystem: **just convert *to* Markdown, in a single sense**. It does not produce PDF, DOCX or images. 12,8k lines: it is a thin layer, not a motor.
+- **Without GPU**: extracts text already present. compared with a scanned PDF it is not useful.
+- Your `markitdown-mcp` (microsoft Officer) exposes **one tool**:
 
 ```python
 @mcp.tool()
@@ -449,143 +438,143 @@ async def convert_to_markdown(uri: str) -> str:
     return MarkItDown(...).convert_uri(uri).markdown
 ```
 
-- **Medido**: devuelve **85 259–96 419 tokens** para un PDF de 60 páginas (la horquilla es por tokenizador) = **42,6 % de una ventana de 200 K**. A 1 421 tokens/página, **un PDF de 200 páginas no cabe en ninguna ventana de 200 K**.
-- `annotations: {}` **vacías** en una herramienta que lee cualquier fichero del disco y abre HTTP arbitrario.
-- **Ante un PDF escaneado devuelve cadena vacía con `isError: false`** → el agente concluye que el documento está vacío. El peor tipo de fallo: silencioso y creíble.
-- **Sin confinamiento de rutas**: devolvió `C:\Windows\win.ini` por travesía `../../../../` y por ruta absoluta. Intenta cualquier URL http (SSRF). Coherente con su código: `convert_uri(uri)` sin una sola validación.
-- Arranque en frío 2,3 s → 55 ms en caliente. 875 issues abiertas.
+- **Measured**: returns **85 259–96 419 tokens** for a PDF 60 pages (the fork is by tokenizer) = **42,6 % from a window 200 K**. A 1 421 tokens/page, **a PDF 200 pages can't fit in any window 200 K**.
+- `annotations: {}` **empty** in a tool that reads any disk file and opens HTTP arbitrary.
+- **Before a scanned PDF returns empty string `isError: false`** → the agent concludes that the document is empty, the worst kind of fault: silent and credible.
+- **No route confinement**: back `C:\Windows\win.ini` by crossing `../../../../` and by absolute route. Try any http (SSRF) URLs: `convert_uri(uri)` without a single validation.
+- Cold opening 2,3 s → 55 ms in hot. 875 issues open.
 
 ---
 
-### docling · 65,2k ⭐ · MIT · IBM
+### docling · 65,2k ¢ · MIT · IBM
 
-- **La abstracción de dispositivo más limpia del conjunto** (`datamodel/accelerator_options.py`): enum `AcceleratorDevice` con `AUTO`, `CPU`, `CUDA`, `cuda:N`, `MPS`, `XPU`, más `cuda_use_flash_attention2` y control de `num_threads`. **Copiar este modelo en FileX.**
-- **Medido**: 910 MiB de VRAM. Recuperó el PDF escaneado del corpus —sin capa de texto, inclinado 1,7°, con ruido— con **3 de 3 frases exactas y distancia de edición 0**.
-- **Su OCR venía en CPU** (onnxruntime sin proveedor CUDA); solo maquetación y tablas iban a GPU.
-- **Bug 2.120.3**: rellena `EngineConfig.paddle.use_cuda` y `EngineConfig.torch.use_cuda` pero **olvida `EngineConfig.onnxruntime.use_cuda`**, que es justo el backend por defecto. Aun con la CUDA EP funcional, seguía haciendo OCR en CPU.
-- **La solución al hueco 4**: con RapidOCR y `backend="torch"` hace **OCR en GPU reutilizando el torch ya instalado** — sin `onnxruntime-gpu`, sin `paddlepaddle-gpu`, sin ruedas de runtime CUDA. 3,1× frente a todo-CPU, +1 555 MiB, salida idéntica carácter a carácter.
-- GPU en maquetación: **5,6–6,4× en caliente**. Medirlo en frío llevaba a la conclusión contraria.
-- Ecosistema completo bajo MIT, cosa rara: `docling-serve` (1,7k, motor como servicio), `docling-mcp` (709), `docling-core`, `docling-parse`, `docling-eval`, y `docling.rs` (port a Rust, 39 ⭐, inmaduro pero revelador).
+- **Cleaner device abstraction from the whole** (`datamodel/accelerator_options.py`): enum `AcceleratorDevice` with `AUTO`, `CPU`, `CUDA`, `cuda:N`, `MPS`, `XPU`, more `cuda_use_flash_attention2` and control `num_threads`. **Copy this model in FileX.**
+- **Measured**: 910 VRAM MiB. Recovered the scanned PDF of the corpus — no text layer, tilted 1,7°, with noise—with **3 of 3 exact sentences and editing distance 0**.
+- **His OCR was coming on CPU** (onnxruntime without CUDA provider); only machining and boards went to GPU.
+- **Bug 2.120.3**: filled in `EngineConfig.paddle.use_cuda` and `EngineConfig.torch.use_cuda` but **forget it `EngineConfig.onnxruntime.use_cuda`**, which is just the default backend. Even with the functional EP CUDA, it continued to make OCR on CPU.
+- **The solution to the gap 4**: with RapidOCR and `backend="torch"` does **OCR on GPU reusing the torch already installed** — without `onnxruntime-gpu`, without `paddlepaddle-gpu`, without runtime CUDA wheels. 3,1× compared with all-CPU, +1 555 MiB, identical output character to character.
+- GPU in machining: **5,6–6,4× warm**. Measuring it cold led to the contrary conclusion.
+- Complete ecosystem under MIT, rare thing: `docling-serve` (1,7k, engine as service), `docling-mcp` (709), `docling-core`, `docling-parse`, `docling-eval`, and `docling.rs` (port to Rust, 39 ⭐, immature but revealing).
 
 ---
 
 ### docling-mcp · 709 ⭐ · MIT
 
-**La mejor referencia MCP del sector**, y también la fuente de tres hallazgos serios.
+**The best MCP reference in the sector**, and also the source of three serious findings.
 
-- Devuelve **clave de caché, no contenido**, con `cleanup_memory()` tras convertir y `ToolAnnotations(readOnlyHint/destructiveHint)` correctas (6 de 19 solo lectura, 2 destructivas).
-- **La cifra central: 36 tokens de asa frente a 85 259 del volcado de markitdown = ~2 400×.**
-- **Honestidad necesaria**: en documento pequeño el asa **pierde** (32 tokens frente a 56). El asa tiene coste fijo. La regla correcta no es "siempre asa" sino "asa por encima de un umbral". Sobre la misma asa: estructura 2 347 tokens, búsqueda dirigida 556, un ítem 20, recorte 871.
-- **Devuelve la misma carga en `content` *y* `structured_content`** (85 473 + 85 469 tokens): un cliente que reenvíe ambos paga el doble.
-- **19 herramientas y 5 280 tokens de suelo fijo** por defecto, con once nombres acabados en `…_docling_document`. Limitándolo al grupo `conversion`: **880 tokens y 3 herramientas (−83 %)**, y el arranque baja de 6,0 a 1,8 s.
-- **Una clave de caché inválida devuelve la lista completa de claves vivas del proceso** — y con esas claves se vuelca cualquier documento de otra tarea. Fuga de información entre tareas. **Hay mantenedor activo (IBM): reportable.**
-- **Ante un `.mkv` responde al modelo `pip install openai-whisper`**: el `stderr` del motor convertido literalmente en la siguiente acción del agente.
-- Instancia `LocalDocumentConverter()` **en cada llamada** (~2 s de reconstrucción del pipeline) y su `cleanup_memory()` es solo `gc.collect()`: no libera VRAM ni mantiene el motor caliente. Lo peor de ambos mundos.
-- No funciona en local recién instalado: `conversion_mode=remote`, `fallback_to_local=false`.
-- **`mcp>=2.0.0` frente al `mcp~=1.8.0` de markitdown: los dos servidores no caben en el mismo entorno virtual**, y negocian versiones distintas del protocolo (2025-11-25 frente a 2024-11-05).
-- Rutas: **convenciones exactamente opuestas a markitdown** — lo único que markitdown acepta (`file://`) es lo único que docling rechaza. Docling sí bloquea URLs http.
-
----
-
-### surya · 21,3k ⭐ · Apache-2.0
-
-- **Ya no es un modelo PyTorch en proceso.** `surya/inference/backends/vllm.py:1`: *"vllm backend: spawns the vllm/vllm-openai docker image with MTP=2"*. `settings.py:96`: `VLLM_DOCKER_IMAGE = "vllm/vllm-openai:v0.20.1"`. `settings.py:104`: `VLLM_GPU_MEMORY_UTILIZATION = 0.85` → **10 445 MiB reservados de los ~9 700 libres**.
-- Se cuelga sin excepción ni traza. **VRAM: sin dato.**
-- **`pip install surya-ocr` degradó torch de `2.6.0+cu124` a `2.13.0+cpu` sin un solo error.** Todo habría corrido en CPU en silencio.
-- Su `VLLM_DTYPE = "bfloat16"` exige compute capability ≥ 8.0 (`settings.py:100-102`); la 3060 es 8.6 y cumpliría, si arrancase.
-
-### marker · 38,9k ⭐ · Apache-2.0
-
-- Hereda el bloqueo: fija surya 0.22.x y `torch>=2.7.0`. Descartado tras leer sus metadatos, sin instalarlo.
+- Returns **cache key, not content**, with `cleanup_memory()` after conversion and `ToolAnnotations(readOnlyHint/destructiveHint)` correct (6 of 19 just reading, 2 destructive).
+- **The central figure: 36 tokens of asa compared with 85 259 of the markitdown dump = ~2 400×.**
+- **Honesty required**: in small document the handle **loses** (32 tokens compared with 56). The handle has fixed cost. The correct rule is not "always asa" but "above a threshold" 2 347 tokens, search directed 556, an item 20, cut 871.
+- **Returns the same load in `content` *and* `structured_content`** (85 473 + 85 469 tokens): a customer who sends both pays the double.
+- **19 tools and tools 5 280 fixed-ground tokens** by default, with eleven names finished in `…_docling_document`. Limiting it to the group `conversion`: **880 tokens and 3 tools (−83 %)**, and the low start 6,0 to 1,8 s.
+- **An invalid cache key returns the complete list of live keys to the process** — and with these keys, any document of another task is turned. **There is active maintainer (IBM): reportable.**
+- **Before a `.mkv` responds to the model `pip install openai-whisper`**: the `stderr` of the engine literally converted into the next action of the agent.
+- Trial `LocalDocumentConverter()` **in every call** (~2 s of rebuilding the pipeline) and its `cleanup_memory()` it's just `gc.collect()`: does not release VRAM or keep the engine warm. The worst of both worlds.
+- It doesn't work in newly installed local: `conversion_mode=remote`, `fallback_to_local=false`.
+- **`mcp>=2.0.0` compared with the `mcp~=1.8.0` of markitdown: the two servers do not fit in the same virtual environment**, and negotiate versions other than the protocol (2025-11-25 compared with 2024-11-05).
+- Paths: **conventions exactly opposite to markitdown** — the only thing that markitdown accepts (`file://`) is the only thing that docling rejects. Docling does block URLs https.
 
 ---
 
-### faster-whisper · 25k ⭐ · MIT
+### southya · 21,3k ¢ · Apache-2.0
 
-- 4k líneas: envoltorio delgado y bien hecho sobre CTranslate2.
-- **VRAM medida**: `large-v3` **4 525 MiB de pico de inferencia** (no los 3 082 cargado — hay que presupuestar por el pico); `distil-large-v3` 1 847 MiB.
-- **`distil-large-v3` empata con `large-v3` (WER 0,00 %)** en clips de 11 s, incluso con ruido blanco añadido y en banda telefónica de 8 kHz.
-- **Pero en 308 s produce 4,4–4,6 % de WER**: duplica y se salta fragmentos en las costuras de las ventanas de 30 s, devolviendo 29 arranques de frase donde había 28. `large-v3` clava 28/28 en ambas condiciones.
-- **Regla para FileX: `distil-large-v3` hasta 30 s, `large-v3` por encima.** Ahorra 2 678 MiB en el caso corto sin perder nada.
-- **Alucina sobre audio sin voz**: devolvió `Thanks for watching!` sobre un tono puro. El delator es `language_probability`: **0,35–0,37 en audio no hablado frente a 0,91–0,97 en voz real**. Sin ese filtro, FileX generaría subtítulos inventados.
-- Transcribió voz real sin un solo error.
+- **It's no longer a PyTorch model in process.** `surya/inference/backends/vllm.py:1`: *"vllm backend: spawns the vllm/vllm-openai docker image with MTP=2"*. `settings.py:96`: `VLLM_DOCKER_IMAGE = "vllm/vllm-openai:v0.20.1"`. `settings.py:104`: `VLLM_GPU_MEMORY_UTILIZATION = 0.85` → **10 445 MiB reserved for ~9 700 free**.
+- It hangs without exception or trace. **VRAM: No data.**
+- **`pip install surya-ocr` degraded torch `2.6.0+cu124` to `2.13.0+cpu` without a single mistake.** Everything would have run on CPU in silence.
+- Your `VLLM_DTYPE = "bfloat16"` requires compute capability ≥ 8.0 (`settings.py:100-102`); the 3060 is 8.6 and I would do if I started.
 
----
+### marker · 38,9k ¢ · Apache-2.0
 
-### MinerU · 78k ⭐ · Apache-2.0 con términos adicionales
-
-- El `NOASSERTION` de GitHub resuelto leyendo `LICENSE.md`: Apache-2.0 más tres términos — licencia comercial obligatoria solo por encima de **100 millones de usuarios activos mensuales o 20 millones de USD de ingresos mensuales** (irrelevante), **atribución obligatoria** si se ofrece un servicio online, y terminación automática si se incumple.
-- **Riesgo legal descartado. El inconveniente real es el peso**: 71,6k líneas y una pila de modelos pesada frente a Docling (modular, con `docling-serve` listo) o Marker (16,5k líneas).
-- **Recomendación: no incluirlo en la primera versión.** Reservarlo como motor de máxima calidad para documentos científicos.
+- Hereda the block: fixed southya 0.22.x and `torch>=2.7.0`. Discarded after reading his metadata, without installing it.
 
 ---
 
-### OCRmyPDF · 34,5k ⭐ · MPL-2.0
+### faster-whisper · 25k ¢ · MIT
 
-- **Cero CUDA en 41k líneas**: delega en Tesseract, CPU pura.
-- ~~Su valor no es el OCR sino **todo lo que lo rodea**: rotación automática, corrección de inclinación, eliminación de ruido…~~ **REFUTADO al ejecutarlo (20/08/2026, `bench/ocrmypdf.md`).** Ese preprocesado, en la versión 16.13.0, **no existe o no hace nada**:
-  - `--remove-background` lanza **`NotImplementedError`** (rc=15). La bandera sigue anunciada en `--help`.
-  - `--deskew` es **inerte**: delega en `tesseract --psm 2`, que devuelve `Deskew angle: 0.0000` **incluso sobre una página girada 5° exactos**.
-  - `--clean-final` corre con los filtros útiles desactivados; activarlos **destruye** la página (d2 pasa de 30,4 % a 100 % de CER).
-  - `--rotate-pages` es correcto pero solo múltiplos de 90°, y **triplica el tiempo** para decidir «no change».
-  - Comprobado **pixel a pixel**: la salida de `--deskew`, `--clean-final` y `--rotate-pages` es **bit a bit idéntica** a no usarlas.
-- **Y atravesarlo degrada:** RapidOCR sobre `escaneado_d2` pasa de **1,3 % a 44,3 % de CER** solo por el ciclo rasterizar→JPEG q95→Ghostscript→PDF/A. **Su pasada no es neutra.**
-- **Como motor: CER del 100 % en la dificultad 3** (sidecar vacío), como se esperaba.
-- **Lo que sí hace bien y nadie más hace:** PDF → **PDF/A-2b con capa de texto buscable**, con `--skip-text` y sidecar `.txt`. Si FileX necesita emitir PDF *buscables* —no solo texto extraído—, es la herramienta. Coste: **502 MB de cierre de dependencias**, WSL o contenedor, **~434 ms de arranque por documento** (no tiene modo servidor) y un aviso permanente de Ghostscript en `stderr` que hay que filtrar. **En ese papel no toca el hueco 5.**
-- **No puede aprovechar el Tesseract embebido en Ghostscript**: necesita el binario `tesseract` de verdad.
-- MPL-2.0 es copyleft *por fichero*: combinable con código propietario publicando solo los ficheros MPL modificados.
-
-> **Aviso de trazabilidad:** `analysis/OCRmyPDF.md` sigue diciendo que *«su preprocesado de imagen es la referencia a imitar»* y que es *«la ruta por defecto para PDF escaneado»*. **Esa ficha es anterior a la ejecución y queda sustituida por lo de arriba y por `bench/ocrmypdf.md`.**
+- 4k lines: thin wrapper and well done on CTranslate2.
+- **VRAM measure**: `large-v3` **4 525 MiB of inference peak** (not the 3 082 loaded — you have to budget for the peak); `distil-large-v3` 1 847 MiB.
+- **`distil-large-v3` inexpensive with `large-v3` (WER 0,00 %)** in clips of 11 s, even with white noise added and in telephone band 8 kHz.
+- **But in 308 produces 4,4–4,6 % of WER**: duplicates and steps fragments in the seams of windows 30 S, back 29 phrase boots where there were 28. `large-v3` clava 28/28 both conditions.
+- **Rule for FileX: `distil-large-v3` up to 30 s, `large-v3` above.** Save 2 678 MiB in the short case without losing anything.
+- **Aluminum on voiceless audio**: back `Thanks for watching!` on a pure tone `language_probability`: **0,35–0,37 in audio not spoken compared with 0,91–0,97 in real voice**. Without that filter, FileX would generate invented subtitles.
+- Transcribed real voice without a single mistake.
 
 ---
 
-## 4.3 Referencias MCP
+### MinerU · 78k ¢ · Apache-2.0 with additional terms
 
-### kordoc · 1,7k ⭐ · MIT
+- The `NOASSERTION` GitHub resolved by reading `LICENSE.md`: Apache-2.0 more three terms — mandatory business license only above **100 millions of active monthly or 20 millions of USD of monthly income** (irrelevant), **mandatory** if an online service is offered, and automatic termination if not.
+- **Discarded legal risk. The real inconvenience is the weight**: 71,6k lines and a stack of heavy models against Docling (modular, with `docling-serve` ready) or Marker (16,5k lines).
+- **Recommendation: not to include it in the first version.** Reserve it as a top quality engine for scientific documents.
 
-- **La forma exacta de FileX**: `src/cli.ts` (1 205 líneas) y `src/mcp.ts` (1 177) en la misma base de código, ambos importando el núcleo compartido desde `./index.js`.
-- **La capa MCP no duplica lógica.** Su volumen son tres cosas que la CLI no necesita: 87 declaraciones de esquema zod (cada parámetro descrito en lenguaje natural, porque quien lee es un modelo), saneado de rutas (`realpathSync`, `isAbsolute`) y clasificación de errores (`sanitizeError`, `classifyError`, `KordocError`).
-- **Estimación para FileX: presupuestar la capa MCP como trabajo comparable al de la CLI**, no como un envoltorio de una tarde.
+---
 
-### Los cuatro MCP de conversión existentes
+### OCRmyPDF · 34,5k ¢ · MPL-2.0
 
-| Repo | ⭐ | Líneas | Qué hace |
+- **Zero CUDA in 41k lines**: delega en Tesseract, CPU pure.
+- ~~Its value is not the OCR but the **everything around him**: automatic rotation, tilt correction, noise removal…~~ **REFUTED when executed (20/08/2026, `bench/ocrmypdf.md`).** That preprocessed, in the version 16.13.0, **it doesn't exist or does nothing**:
+  - `--remove-background` starts **`NotImplementedError`** (rc=15). The flag is still announced `--help`.
+  - `--deskew` is **inert**: delegates to `tesseract --psm 2`, which returns `Deskew angle: 0.0000` **even on a page turned 5° exact**.
+  - `--clean-final` run with the deactivated useful filters; activate them **destroys** the page (d2 passes from 30,4 % to 100 % of CER).
+  - `--rotate-pages` it's correct but only multiples of 90°, and **triple time** to decide “no change».
+  - Verified **pixel to pixel**: the output `--deskew`, `--clean-final` and `--rotate-pages` is **bit identical** not to use them.
+- **And get through it degraded:** RapidOCR on `escaneado_d2` changes from **1,3 % to 44,3 % of CER** only by the cycle rasterize→JPEG q95→Ghostscript→PDF/A. **His past is not neutral.**
+- **As a motor: CER 100 % in difficulty 3** (empty steelcar), as expected.
+- **What does good and nobody else does:** PDF → **PDF/A-2b with a snug text layer**, with `--skip-text` and steel `.txt`. If FileX needs to issue PDF *removable* —not just text extracted—it's the tool: **502 MB of unit closure**, WSL or container, **~434 ms of start per document** (has no server mode) and a Ghostscript permanent warning on `stderr` that you have to filter. **In that paper, it doesn't touch the gap 5.**
+- **You can't take advantage of the Tesseract embedded in Ghostscript**: needs the binary `tesseract` I really do.
+- MPL-2.0 it's copyleft *by file*: combine with proprietary code by publishing only the modified MPL files.
+
+> **Traceability notice:** `analysis/OCRmyPDF.md` he keeps saying that *«your preprocessed image is the reference to imitate»* and that's *«default route for PDF scan»*. **This sheet is pre-execution and replaced by the above and by `bench/ocrmypdf.md`.**
+
+---
+
+## 4.3 MCP references
+
+### kordoc · 1,7k ¢ · MIT
+
+- **The exact shape of FileX**: `src/cli.ts` (1 205 lines) and `src/mcp.ts` (1 177) in the same code base, both importing the shared core from `./index.js`.
+- **The MCP layer does not duplicate logic.** Its volume is three things that the CLI does not need: 87 zod schema statements (every parameter described in natural language, because who reads is a model), healed of paths (`realpathSync`, `isAbsolute`) and error classification (`sanitizeError`, `classifyError`, `KordocError`).
+- **Estimate FileX: budget the MCP layer as work comparable to that of the CLI**, not like an afternoon wrapper.
+
+### The four existing conversion MCP
+
+| Repo | ⭐ | Lines | What it does |
 |---|---:|---:|---|
-| `KorigamiK/markitdown_mcp_server` | 86 | 162 | ⚠️ Servidor de **prompts**, no de herramientas |
-| `misbahsy/video-audio-mcp` | 84 | 2 494 | FFmpeg vía MCP, sin GPU |
-| `kevinwatt/ffmpeg-mcp-lite` | 26 | 1 204 | Convertir, comprimir, recortar, subtítulos |
-| `BoomLinkAi/image-worker-mcp` | 18 | 3 400 | Redimensionar y optimizar con sharp |
+| `KorigamiK/markitdown_mcp_server` | 86 | 162 | ⚠️ Server **prompts**, no tools |
+| `misbahsy/video-audio-mcp` | 84 | 2 494 | FFmpeg via MCP, without GPU |
+| `kevinwatt/ffmpeg-mcp-lite` | 26 | 1 204 | Convert, compress, crop, subtitles |
+| `BoomLinkAi/image-worker-mcp` | 18 | 3 400 | Redimension and optimizing with sharp |
 
-**Ninguno usa GPU. Ninguno pasa de 3 400 líneas.** Compárese con los 174 667 ⭐ de MarkItDown: la demanda de conversión es enorme y la oferta vía MCP es testimonial.
+**None of them use GPU 3 400 lines.** Share with the 174 667 ⭐ by MarkItDown: the demand for conversion is huge and the supply via MCP is testimonial.
 
-### modelcontextprotocol/servers · 89,7k ⭐ · **MIT/Apache-2.0 (transición)**
+### modelcontextprotocol/servers · 89,7k ⭐ · **MIT/Apache-2.0 (transition)**
 
-Implementaciones oficiales de referencia. **No hay ni un servidor de conversión de ficheros entre ellas.**
+Official implementation of reference. **There is no file conversion server between them.**
 
-- **Licencia corregida (MEDIDO):** no es MIT a secas. Su `LICENSE` declara la transición MIT→Apache-2.0 y las contribuciones no relicenciadas siguen bajo MIT; los `package.json` remiten al fichero. **Tratar todo lo copiado como Apache-2.0** (preservar avisos, marcar modificaciones, adjuntar `NOTICE`). Ver §3.2.
-- **Su `src/filesystem` es la pieza de más valor de todo el carril MCP:** **28 de 29 vectores de ataque denegados**, con ~1.000 líneas de tests. El único concedido fue un flujo de datos alternativo (ADS). Su virtud es un detalle de orden —el predicado léxico corre **antes** de tocar el disco— que se copia en una línea. Es lo que sustituye a «la lista blanca hay que inventarla» de `PLAN-ORQUESTADOR.md` §4.6.
+- **Corrected license (MEASURED):** it's not MIT dry `LICENSE` declares the transition MIT→Apache-2.0 and non-relicted contributions remain under MIT; `package.json` send to the file. **Treat everything copied as Apache-2.0** (preserve notices, mark modifications, attach `NOTICE`). See §3.2.
+- **Your `src/filesystem` is the most valuable piece of the MCP lane:** **28 of 29 denied attack vectors**, with ~1.000 test lines. The only one granted was an alternative data flow (ADS). Its virtue is a detail of order — the lexicon preacher runs **before** to play the album—which is copied on a line. It is what replaces the “white list must be invented” from `PLAN-ORQUESTADOR.md` §4.6.
 
 ---
 
-## 5. Mediciones en la máquina real
+## 5. Measurements in the real machine
 
-### 5.1 NVENC — medianas de 9 ejecuciones en entorno tranquilo
+### 5.1 NVENC — medians of 9 executions in a quiet environment
 
-| Caso | CPU | GPU | Aceleración |
+| Case | CPU | GPU | Acceleration |
 |---|---:|---:|---:|
 | **1080p HEVC** `medium` vs `p4` | 16 598 ms | 1 978 ms | **8,39×** |
-| 1080p H.264, transcode real vídeo+audio | 5 248 ms | 1 762 ms | 2,98× |
+| 1080p H.264, real video transcode+audio | 5 248 ms | 1 762 ms | 2,98× |
 | 1080p H.264 `medium` vs `p4` | 5 407 ms | 1 973 ms | 2,74× |
 | 4K H.264 `medium` vs `p4` | 11 427 ms | 4 286 ms | 2,67× |
-| 720p patológico, 2 pistas de audio | 1 358 ms | 628 ms | 2,16× |
+| 720p pathological, 2 audio tracks | 1 358 ms | 628 ms | 2,16× |
 
-- **`av1_nvenc` falla con `No capable devices found`** pese a aparecer en `ffmpeg -encoders`: Ampere tiene decodificador AV1 (`av1_cuvid`) pero **no codificador**. → **Sondear capacidades en ejecución, nunca deducirlas del binario.**
-- **HEVC es donde la GPU se paga sola**: `hevc_nvenc` cuesta lo mismo que `h264_nvenc`, mientras `libx265` es 3× más lento que `libx264`.
-- **La tubería GPU completa no sirve**: `-hwaccel cuda -hwaccel_output_format cuda` da entre −13 % y +3 % (dentro del ruido), y **con escalado es un 34 % peor**.
+- **`av1_nvenc` flaws with `No capable devices found`** despite appearing in `ffmpeg -encoders`: Ampere has decoder AV1 (`av1_cuvid`) but **non-coding**. → **Sounding capabilities in execution, never deducting them from binary.**
+- **HEVC is where the GPU is paid alone**: `hevc_nvenc` it costs the same thing `h264_nvenc`, while `libx265` is 3× slower than `libx264`.
+- **The complete GPU pipe is not used**: `-hwaccel cuda -hwaccel_output_format cuda` between −13 % and +3 % (inside the noise), and **with climbing is a 34 % worse**.
 
-### 5.2 El coste que casi nadie mide: NVENC no respeta el bitrate
+### 5.2 The cost that almost no one measures: NVENC does not respect bitrate
 
-| Codificador | Objetivo | Bitrate real | Desvío | VMAF |
+| Codifier | Objective | Real bitrate | Disengagement | VMAF |
 |---|---:|---:|---:|---:|
 | libx264 medium | 2M | 2 026 | +1,3 % | 89,70 |
 | h264_nvenc p4 | 2M | 2 214 | **+10,7 %** | 88,71 |
@@ -593,314 +582,314 @@ Implementaciones oficiales de referencia. **No hay ni un servidor de conversión
 | libx264 medium | 10M | 10 023 | +0,2 % | 98,87 |
 | h264_nvenc p4 | 10M | 10 785 | **+7,9 %** | 98,55 |
 
-La pérdida de calidad es mínima (<1 punto de VMAF), pero **el fichero sale un 8–11 % más grande de lo pedido**. Si el usuario dice "comprime a 2 Mbps", eso importa: **el grafo debe contabilizarlo como coste de arista**.
+The loss of quality is minimal (<1 point of VMAF), but **the file comes out 8–11 % larger than the order**. If the user says "compresses 2 Mbps," that matters: **the graph must count it as a cost of edge**.
 
-### 5.3 Arranque en frío — 25 ejecuciones tras calentamiento
+### 5.3 Cold opening — 25 executions after warming
 
-| Proceso | Tiempo | Sobre el suelo |
+| Process | Time | On the ground |
 |---|---:|---:|
-| `cmd /c exit` (suelo de Windows) | 49 ms | — |
-| Go, binario compilado | **41 ms** | ~0 |
-| Python, intérprete desnudo | 60 ms | +19 ms |
+| `cmd /c exit` (Windows floor) | 49 ms | — |
+| Go, compiled binary | **41 ms** | ~0 |
+| Python, naked interpreter | 60 ms | +19 ms |
 | Node.js | 74 ms | +33 ms |
 | Python + stdlib | 85 ms | +44 ms |
-| `ffmpeg -version` (solo arrancar) | 61 ms | +20 ms |
-| `magick` con un PNG 64×64 | 73 ms | +32 ms |
+| `ffmpeg -version` (just start) | 61 ms | +20 ms |
+| `magick` with a PNG 64×64 | 73 ms | +32 ms |
 
-**Interpretación que corrige la intuición habitual:**
+**Interpretation that corrects the usual intuition:**
 
-1. En Windows, crear un proceso cuesta **~49 ms haga lo que haga**. Es el suelo, independiente del lenguaje.
-2. Elegir Go en vez de Python ahorra **~44 ms** por invocación. Real, pero modesto.
-3. **Cualquier conversión arranca además un motor externo**: ffmpeg cuesta 61 ms solo en existir.
-4. **Para el servidor MCP el arranque en frío es irrelevante**: el proceso arranca una vez y permanece vivo.
+1. In Windows, creating a process costs **~49 I'll do what I do**. It's the ground, independent of language.
+2. Choosing Go instead of Python saves **~44 ms** by invocation. Real, but modest.
+3. **Any conversion also starts an external motor**: FFmpeg costs 61 ms only in existence.
+4. **For the MCP server cold start is irrelevant**: the process starts once and remains alive.
 
-→ El lenguaje del núcleo controla ~40 ms de una invocación de 100–160 ms, **y solo en la CLI**. El argumento "Rust por el arranque" queda muy debilitado.
+→ The language of the core controls ~40 ms of an invocation 100–160 ms, **and only in the CLI**. The Rust argument for booting is very weakened.
 
-*(Nota metodológica: sin calentamiento, Windows Defender inflaba el binario Go recién compilado de 41 a 110 ms. Y una primera tanda NVENC que coincidió con una descarga dio una mediana de 14 513 ms frente a los 1 973 reales: **error de 7,4×**. Medir con ruido no es medir.)*
+*(Methodological Note: Without Warm, Windows Defender Inflated the newly compiled binary Go 41 to 110 and a first NVENC batch matching a download gave a median 14 513 compared with the 1 973 actual: **error 7,4×**. Measuring with noise is not measuring.)*
 
-### 5.4 Presupuesto de VRAM — RTX 3060, 12 288 MiB
+### 5.4 VRAM Budget — RTX 3060, 12 288 MiB
 
-| Componente | Pico de inferencia |
+| Component | Inference particle |
 |---|---:|
 | faster-whisper `large-v3` (fp16) | 4 525 MiB |
 | faster-whisper `distil-large-v3` | 1 847 MiB |
-| docling (maquetación y tablas) | 910 MiB |
-| RapidOCR en GPU | +1 344 MiB |
+| docling (make-up and boards) | 910 MiB |
+| RapidOCR on GPU | +1 344 MiB |
 | NVENC 4K | 743 MiB |
 | NVENC 1080p | 209 MiB |
 
-- **Disponible para FileX: ~8,7 GB** (el escritorio ocupa ~2,5 GB de forma permanente).
-- Perfil completo conviviendo (whisper `large-v3` + docling con OCR-GPU + NVENC): **pico de 7 702 MiB, 4 586 libres**, sin degradación del OCR.
-- **No caben dos `large-v3`** (9,1 GB). Con inferencia concurrente, whisper baja de 2,8× a 2,3× tiempo real: degrada, no falla.
+- **Available for FileX: ~8,7 GB** (the desk occupies ~2,5 GB permanently).
+- Complete profile living (whisper `large-v3` + docling with OCR-GPU + NVENC): **peak 7 702 MiB, 4 586 free**, non-degradation of the RCU.
+- **There's no two of them `large-v3`** (9,1 GB). Concurrent inference, whisper low 2,8× to 2,3× real time: degraded, does not fail.
 
-### 5.5 OCR en GPU — los tres candidatos
+### 5.5 OCR on GPU — the three candidates
 
-**La tabla canónica de CER, MEDIDA a ppp nativos** — `bench/ocr-ppp-nativos.md` §3 (21/08/2026, 296 celdas, todas deterministas). **Sustituye a la de `bench/gpu-fase2.md` §5.** Entre paréntesis, la distancia de edición en caracteres sobre 79.
+**The canonical table of CER, MEASURED to native ppps** — `bench/ocr-ppp-nativos.md` §3 (21/08/2026, 296 cells, all determinists). **Replaces the one `bench/gpu-fase2.md` §5.** Between parentheses, editing distance in characters over 79.
 
-| Motor (backbone real) | `patologico` (200 ppp) | `d1` (150) | `d2` (100) | `d3` (100) |
+| Motor (Real backbone)) | `patologico` (200 dpi) | `d1` (150) | `d2` (100) | `d3` (100) |
 |---|---:|---:|---:|---:|
 | **PaddleOCR** (PP-OCRv6 **medium**, `es`) | 0,0 % (0) | 0,0 % (0) | 0,0 % (0) | **2,5 % (2)** |
 | **Docling + RapidOCR `backend="torch"`** (PP-OCRv6 **small**) | 0,0 % (0) | 0,0 % (0) | 0,0 % (0) | 75,9 % (60) |
-| **RapidOCR** aislado (PP-OCRv5 **mobile**, ONNX) | 1,3 % (1) | 0,0 % (0) | 0,0 % (0) | 77,2 % (61) |
+| **RapidOCR** isolated (PP-OCRv5 **mobile**, ONNX) | 1,3 % (1) | 0,0 % (0) | 0,0 % (0) | 77,2 % (61) |
 | **EasyOCR** (CRAFT + `latin_g2`) | 0,0 % (0) | 0,0 % (0) | **43,0 % (34)** | 54,4 % (43) |
 
-Aceleración y VRAM de la fase 2, **que siguen valiendo como aceleración pero NO como presupuesto** (ver el aviso de VRAM al final de esta sección):
+Acceleration and phase VRAM 2, **which are still worth as acceleration but NOT as a budget** (see the VRAM notice at the end of this section):
 
-| Motor | Aceleración GPU | VRAM (fase 2, medida a 200 ppp) |
+| Engine | GPU Acceleration | VRAM (phase 2, measured at 200 dpi) |
 |---|---:|---:|
 | **RapidOCR `backend=torch`** | 3,5–4,2× | +1 344 MiB |
 | PaddleOCR | 8,9–11,7× | +1 486 MiB |
 | EasyOCR | 12,4–17,0× | +2 079 MiB |
 
-*(Las cifras de CER que esta tabla tenía tachadas —1,3 % / 65,8 % / 0,0 % / 75,9 % / 43,0 % / 57,0 %— eran de `bench/gpu-fase2.md`, medidas rasterizando todo a 200 ppp. El 57,0 % de EasyOCR en d3 era su lectura **de CPU**; su lectura de GPU fue 59,5 %, y `ocr-ppp-nativos.md` §2 la reproduce exactamente: **EasyOCR no es determinista entre CPU y GPU** sobre d3, como ya anotaba `gpu-fase2.md` §3.)*
+*(The figures of CER that this table had tagged —1,3 % / 65,8 % / 0,0 % / 75,9 % / 43,0 % / 57,0 %— were of `bench/gpu-fase2.md`, measures rasterization everything 200 dpi 57,0 % of EasyOCR in d3 was his reading **CPU**; his GPU reading was 59,5 %, and `ocr-ppp-nativos.md` §2 reproduces exactly: **EasyOCR is not deterministic between CPU and GPU** about d3, as I already wrote `gpu-fase2.md` §3.)*
 
-> **Y esa nota deja de ser una rareza de una celda — MEDIDO el 21/08 (`bench/corpus-d4.md` §9.3).** La frase de `gpu-fase2.md` §2 —**«CPU y GPU dan salida idéntica carácter a carácter»**, citada en este proyecto para decir que la GPU no cambia el resultado— **queda REFUTADA**: sobre **21 celdas comparables, 5 difieren**, y **la CPU es mejor en dos y peor en tres**.
+> **And that note stops being a rarity of a cell — I'm taking the 21/08 (`bench/corpus-d4.md` §9.3).** The phrase `gpu-fase2.md` §2 —**«CPU and GPU give identical output character to character»**, quoted in this project to say that the GPU does not change the result— **REFUTED**: on **21 comparable cells, 5 differ**, and **the CPU is better in two and worse in three**.
 >
-> | motor | celdas | **distintas** | mayor discrepancia |
+> | engine | cells | **different** | increased discrepancy |
 > |---|---:|---:|---|
-> | RapidOCR | 9 | **1** | `d3` a 200 ppp: **65,82 % (GPU) vs 70,89 % (CPU)** |
+> | RapidOCR | 9 | **1** | `d3` to 200 dpi: **65,82 % (GPU) vs 70,89 % (CPU)** |
 > | PaddleOCR | 9 | **1** | `d4`: 19,30 % (GPU) vs 19,63 % (CPU) |
-> | EasyOCR | 3 | **3** | `d3` a 200 ppp: 59,49 % (GPU) vs **56,96 % (CPU)** |
+> | EasyOCR | 3 | **3** | `d3` to 200 dpi: 59,49 % (GPU) vs **56,96 % (CPU)** |
 >
-> **La conclusión matizada, que es la útil:** *la salida coincide mientras el documento es fácil; en la zona de degradación donde el motor duda, el dispositivo cambia el resultado, y puede cambiarlo en cualquier dirección.* **Para FileX: no se puede validar en CPU y desplegar en GPU dando por hecho el mismo resultado, y toda prueba de regresión de OCR tiene que fijar el dispositivo.** *(Matiz honesto de su informe: EasyOCR difiere en la salida de `d3` a 100 ppp aunque el CER coincida — es una permutación del texto, no un cambio de calidad.)*
+> **The nuanced conclusion, which is the useful:** *the output matches while the document is easy; in the degradation area where the engine doubts, the device changes the result, and can change it in any direction.* **For FileX: you can't validate on CPU and deploy on GPU by actually giving the same result, and any OCR regression test has to fix the device.** *(Honest Matiz of your report: EasyOCR differs in output `d3` to 100 dpi even if the CER agrees — it is a permutation of the text, not a change in quality.)*
 
-- **Los múltiplos grandes engañan.** RapidOCR "solo" gana 3,5× porque **su ruta CPU ya es la más rápida** (763 ms frente a los 6 660 ms de EasyOCR). Mejor-CPU contra mejor-GPU, la ganancia real es **3,9×, no 17×**.
-- **Elección: RapidOCR con `backend="torch"`** — coste de infraestructura GPU **cero** y salida idéntica a la de CPU. PaddleOCR queda como ruta opcional de máxima precisión (3,73 GB, venv aislado, 24,8 s de carga). **EasyOCR descartado**: peor precisión y **no determinista entre CPU y GPU** en entradas degradadas.
-- ~~**En la dificultad 3 fallan los tres** (57–76 % de CER).~~ **FALSO. Corregido el 21/08/2026.**
+- **The big multiples cheat.** RapidOCR "only" wins 3,5× because **your CPU route is already the fastest** (763 compared with the 6 660 ms of EasyOCR). Best-CPU against better-GPU, real gain is **3,9×, no 17×**.
+- **Choice: RapidOCR with `backend="torch"`** — infrastructure cost GPU **zero** and output identical to that of CPU. PaddleOCR is as optional route of maximum precision (3,73 GB, venv isolated, 24,8 s load). **Discarded EasyOCR**: worse precision and **non-determinist between CPU and GPU** in degraded entries.
+- ~~**In difficulty 3 the three of us fail** (57–76 % of CER).~~ **False. Corrected on 21/08/2026.**
 
-#### La corrección: las marcas de dificultad 2 y 3 son un artefacto del arnés — **MEDIDO**
+#### Correction: the difficulty marks 2 and 3 they're a harness artifact — **MEASURED**
 
-**Qué se creía:** que d3 rompía a los tres motores y que el OCR acelerado *«resuelve documentos degradados, no destruidos»*.
+**What was it:** that d3 broke the three engines and that the OCR accelerated *«solves degraded, undestroyed documents»*.
 
-**Qué se midió** (`bench/ocrmypdf.md` §3.4, confirmado tres veces de forma independiente): `corpus/pdf/escaneado_d2.pdf` y `escaneado_d3.pdf` llevan una imagen incrustada de **647×850 px sobre una página de 465,84×612 pt = 100 ppp nativos**; `patologico_escaneado.pdf` es de **200 ppp nativos** (1294×1792 sobre 465,84×645,12 pt). **El arnés de la fase 2 rasterizaba todo a 200 ppp.** Para el patológico era correcto; **para d2 y d3 es interpolar ×2**, y ese ×2 convierte el grano JPEG q25 en manchas del tamaño de un trazo.
+**What was measured** (`bench/ocrmypdf.md` §3.4, confirmed three times independently): `corpus/pdf/escaneado_d2.pdf` and `escaneado_d3.pdf` they carry a image embedded in **647×850 px on a page 465,84×612 pt = 100 native dpi**; `patologico_escaneado.pdf` is of **200 native dpi** (1294×1792 on 465,84×645,12 pt). **The harness of the phase 2 I was just rasterization everything 200 dpi.** For the pathological one was correct; **for d2 and d3 is interpolar ×2**, and that ×2 converts the JPEG q25 grain into smudging spots.
 
-> **Las cifras publicadas no miden los motores: miden un ×2 de interpolación.** A ppp nativos, **PaddleOCR resuelve la dificultad 3 con 2,5 % de CER** — dos errores de un carácter sobre 79. Con la imagen incrustada extraída sin rasterizar, igual.
+> **The published figures do not measure the engines: measure a ×2 interpolation.** Native dpi, **PaddleOCR solves the difficulty 3 with 2,5 % of CER** — two mistakes of a character on 79. With the embedded image extracted without sterling, the same.
 
-La cadena de medición era **fiel**: el control `ctrlppp200` reproduce las marcas antiguas **exactamente, 4 de 4** — y `ocr-ppp-nativos.md` §2 lo reconfirma con **12 de 12** marcas reproducidas. El sesgo estaba localizado en la elección de ppp, no en el instrumento. **Las cifras de `bench/gpu-fase2.md` se conservan tal cual, con un aviso** que las marca como no válidas para medir capacidad de motores.
+The measurement chain was **faithful**: control `ctrlppp200` reproduces old marks **exactly, 4 of 4** — and `ocr-ppp-nativos.md` §2 reconfirm it with **12 of 12** the bias was located in the choice of dpi, not in the instrument. **Figures `bench/gpu-fase2.md` are kept as, with a warning** that mark them as invalid to measure engine capacity.
 
-#### El aviso hay que matizarlo en dos sentidos, los dos MEDIDOS (`bench/ocr-ppp-nativos.md` §4)
+#### The warning must be nuanced in two ways, the two MEASURED (`bench/ocr-ppp-nativos.md` §4)
 
-**Artefacto = CER a 200 ppp − CER a ppp nativos.** Positivo = la cifra vieja exageraba el error.
+**Artefact = CER to 200 dpi − CER to native dpi.** Positive = old figure overreacted the error.
 
-| Motor | d2 (nativo 100) | **d3 (nativo 100)** | d1 (150) | patológico (200) |
+| Engine | d2 (native 100) | **d3 (native 100)** | d1 (150) | pathological (200) |
 |---|---:|---:|---:|---:|
 | **PaddleOCR** | **0,0 pp** | **+73,4 pp** | 0,0 pp | 0,0 pp |
 | **RapidOCR** | +1,3 pp | **−11,4 pp** | 0,0 pp | 0,0 pp |
 | **EasyOCR** | **0,0 pp** | +5,1 pp | 0,0 pp | 0,0 pp |
 | **Docling+RapidOCR torch** | 0,0 pp | **−17,7 pp** | 0,0 pp | 0,0 pp |
 
-1. **En d2 no había nada que corregir.** El artefacto es **cero** para PaddleOCR y EasyOCR y 1,3 puntos —un carácter— para RapidOCR. **Las cifras de d2 publicadas eran correctas, y el 43,0 % de EasyOCR es un fallo real del motor**, no del arnés: sigue ahí a ppp nativos y con la imagen extraída.
-2. **En d3 el artefacto es de UN SOLO motor.** Los 73,4 puntos son **todos de PaddleOCR**. Para **RapidOCR** y **Docling+RapidOCR torch**, la cifra vieja de 200 ppp era **su mejor resultado, no el peor**. Por eso **«a ppp nativos siempre es mejor» es falso como regla general**: lo que es cierto siempre es que es **más rápido** (×1,48 a ×3,13) y **más barato en VRAM** (hasta 6 851 MiB menos).
+1. **In d2 there was nothing to correct.** The artifact is **zero** for PaddleOCR and EasyOCR and 1,3 points — a character— for RapidOCR. **The figures of d2 published were correct, and the 43,0 % EasyOCR is a real engine failure**, not harness: it is still there to native dpi and with the image extracted.
+2. **In d3 the device is from A SOLO motor.** The 73,4 points are **all of PaddleOCR**. For **RapidOCR** and **Docling+RapidOCR torch**, the old figure 200 dpi was **their best result, not the worst**. That's why **«a native dpi is always better» is false as general rule**: what's true is always that it's **faster** (×1,48 to ×3,13) and **cheaper in VRAM** (up to 6 851 MiB less).
 
-**Una asimetría que sí es real, con su número corregido:** **RapidOCR no resuelve d3 a ninguna resolución**, pero su mejor caso es **65,8 % a 200 ppp**, no 53,2 % — el 53,2 % de `bench/ocrmypdf.md` incluía `magick -deskew 40%`, que el barrido nuevo no aplica en ninguna celda. **Y la explicación «PP-OCRv5 *mobile* frente al *medium* de Paddle» queda parcialmente refutada:** Docling+RapidOCR torch corre **PP-OCRv6 *small*** —la misma generación que PaddleOCR— **y tampoco resuelve d3**. Hay un v6 en el lado que falla. El límite existe y es grande (2,5 % frente a 39–77 %), pero **no es la generación del backbone**; los candidatos que quedan —tamaño del modelo, idioma del reconocedor, idioma del detector— están **PENDIENTES** de aislar.
+**An asymmetry that is real, with its corrected number:** **RapidOCR does not resolve d3 to any resolution**, but his best case is **65,8 % to 200 dpi**, no 53,2 % — the 53,2 % of `bench/ocrmypdf.md` including `magick -deskew 40%`, that the new sweep does not apply in any cell. **And the explanation "PP-OCRv5 *mobile* compared with the *medium* of Paddle” is partially refuted:** Docling+RapidOCR torch runs **PP-OCRv6 *small*** —the same generation as PaddleOCR— **and it doesn't solve d3 either**. There's a v6 on the missing side (2,5 % compared with 39–77 %), but **it's not the generation of the backbone**; the remaining candidates — model size, recognizer language, detector language — are **PENDING** of isola.
 
-**Consecuencia de diseño, y no es la que se anticipaba:** no es «añadir una etapa de preprocesado» sino **leer los ppp de la imagen incrustada y no sobremuestrear**, con la regla medida `ppp_ocr = clamp(ppp_nativos, 100, ppp_nativos × 1,4)` — **techo ×1,4 porque entre ×1,4 y ×1,6 se pierden 72 puntos de CER**, y **suelo 100 porque a 75 ppp RapidOCR se rompe en d2** (44,3 %). Es **una decisión, no una etapa**, y cuesta *menos* CPU y VRAM. `magick -deskew 40%` entra como red de seguridad, no como fuente de la ganancia. **El hueco 5 se reabre** — ver `HUECOS.md` §5.
+**Consequences of design, and not the one that anticipated:** is not "to add a preprocessed stage" but rather **read the ppps of the embedded image and not oversample**, with the measured rule `ppp_ocr = clamp(ppp_nativos, 100, ppp_nativos × 1,4)` — **ceiling ×1,4 'Cause I'm in ×1,4 and ×1,6 they lose 72 CER points**, and **floor 100 because 75 dpi RapidOCR breaks in d2** (44,3 %). Is **a decision, not a stage**, and it costs *less* CPU and VRAM. `magick -deskew 40%` enters as a security net, not as a source of profit. **The gap 5 re-open** — see `HUECOS.md` §5.
 
-**Aviso colateral de VRAM, ampliado — MEDIDO** (`ocr-ppp-nativos.md` §7.2): **PaddleOCR picó a 12 025 de 12 288 MiB** con imágenes a 600 ppp, y **EasyOCR a 11 877 MiB con imágenes a solo 300 ppp**, a 411 MiB de agotar la tarjeta, sobre un documento de **una página**. **El presupuesto del sidecar hay que fijarlo por motor Y por resolución de entrada**: el «+2 079 MiB» de la fase 2 subestima el peor caso de EasyOCR casi **5×**. **RapidOCR es el único insensible a los ppp** (+0 MiB entre la imagen extraída y 300 ppp).
+**VRAM Collateral Notice, Expanded — MEASURED** (`ocr-ppp-nativos.md` §7.2): **PaddleOCR picted 12 025 of 12 288 MiB** with images to 600 dpi, and **EasyOCR to 11 877 MiB with images on its own 300 dpi**, to 411 MiB to exhaust the card, on a document **a page**. **The steel budget must be fixed by motor and by entry resolution**: the «+2 079 MiB” of the phase 2 underestimates the worst case of EasyOCR almost **5×**. **RapidOCR is the only insensitive to ppps** (+0 MiB between the image extracted and 300 dpi).
 
-**Y el corpus dejó de medir lo que se creía — MEDIDO** (`ocr-ppp-nativos.md` §8): tenía **tres documentos que todos resuelven al 0,0 %** y uno que para PaddleOCR era **un interruptor** (2,5 % o 75,9 %, casi sin estados intermedios) y para los otros tres una pared plana. **Ya no medía dificultad: medía selección de motor.** ~~Hace falta construir un `escaneado_d4`.~~ **RESUELTO el 21/08 — ver abajo.**
+**And the corpus stopped measuring what was believed—MEDIATE** (`ocr-ppp-nativos.md` §8): had **three documents that all solve 0,0 %** and one that for PaddleOCR was **A switch** (2,5 % or 75,9 %, almost without intermediate states) and for the other three a flat wall. **No difficulty was no longer in meddle engine selection.** ~~We need to build a `escaneado_d4`.~~ **RESOLVED on 21/08 — see below.**
 
-#### `escaneado_d4`: el corpus que sí mide margen — MEDIDO (`bench/corpus-d4.md`, 21/08/2026)
+#### `escaneado_d4`: the corpus that does measure margin — MEASURED (`bench/corpus-d4.md`, 21/08/2026)
 
-**Criterio de éxito declarado ANTES de medir:** *al menos un motor entre 15 % y 60 % de CER, y al menos dos separados por más de 10 puntos.* **Mediana de n=9, ppp nativos, 28 celdas deterministas. Formato: CER con acentos / CER ascii.**
+**Success Criterion declared BEFORE Measure:** *at least one engine between 15 % and 60 % of CER, and at least two separated by more than 10 points.* **Medium of n=9, native dpi, 28 deterministic cells. Format: CER with accents / CER ascii.**
 
-| documento | PaddleOCR (v6 medium) | Docling+RapidOCR torch (v6 small) | RapidOCR (v5 mobile) | EasyOCR |
+| document | PaddleOCR (v6 medium) | Docling+RapidOCR torch (v6 small) | RapidOCR (v5 mobile) | EasyOCR |
 |---|---:|---:|---:|---:|
 | `d4_limpio` (**control**) | **0,00** / 0,00 | 0,00 / 0,00 | 1,17 / 0,50 | 0,50 / 0,50 |
 | `escaneado_d4c` | 0,67 / 0,00 | 22,99 / 22,48 | 15,60 / 11,91 | 15,10 / 13,76 |
 | **`escaneado_d4`** | **19,30** / 18,46 | **36,91** / 36,24 | **41,78** / 38,59 | **61,41** / 59,56 |
 | `escaneado_d4e` | 70,97 / 70,47 | 88,59 / 88,42 | 92,45 / 92,11 | 73,32 / 72,32 |
 
-**Cumple: tres motores en la banda 15–60 % y 17,6 puntos entre el primero y el segundo.** **Y el control importa** —`d4_limpio` sale a 0,00–1,17 %—: **todo lo que se mide viene de la degradación, no del diseño de la página.**
+**Completion: three engines in the band 15–60 % and 17,6 between the first and the second.** **And control matters** —`d4_limpio` comes to 0,00–1,17 %—: **all that is measured comes from degradation, not from the design of the page.**
 
-**Dos decisiones de diseño reutilizables, y la segunda explica en parte el «interruptor» de d3:**
+**Two reusable design decisions, and the second part explains the d3 'interruptor':**
 
-1. **Cuatro tamaños de letra en la misma página** — 24 / 13 / 11 / **7 pt** (19,3 px de cuerpo a 200 ppp) — para producir fallo **graduado**.
-2. **Una referencia de 610 caracteres, que cuantiza el CER a 0,16 puntos por carácter frente a los 1,27 de los 79 de d1-d3.** **Con 79 caracteres no puede haber gradiente aunque el documento lo tenga.**
+1. **Four font sizes on the same page** — 24 / 13 / 11 / **7 pt** (19,3 px of body to 200 dpi) — to produce failure **graduate**.
+2. **A reference of 610 characters, which quantifies the CER to 0,16 points by character compared with 1,27 of the 79 d1-d3.** **With 79 characters may not have gradient even if the document has.**
 
-**Y el criterio «atacar al reconocedor, no al detector» está MEDIDO con recuento de cajas: PaddleOCR detecta 12 de 12 renglones sobre `escaneado_d4` y aun así comete 19,30 % de CER.** Los cuatro renglones de 7 pt están **detectados y transcritos como basura** (58,69 % de CER en ese bloque frente al 1,60 % del cuerpo). Es lo contrario de d3, donde los motores que fallaban recuperaban el titular y **no emitían nada** del cuerpo.
+**And the criterion "attack the acknowledgment, not the detector" is MEASURED with cash count: PaddleOCR detects 12 of 12 linens `escaneado_d4` and yet come 19,30 % of CER.** The four lines of the 7 pt are **detected and transcribed as garbage** (58,69 % of CER in that block compared with the 1,60 % the opposite of d3, where the failed engines recovered the headline and **they didn't emit anything** of the body.
 
-**La métrica antigua es ciega a las tildes, y ahora se sabe cuánto: 155 caracteres de error ocultos en 28 celdas, media 5,54, máximo 23.** RapidOCR **no recupera ni uno de los 35 caracteres acentuados** de `d4` y `ocr_eval.py` le da 38,59 % en vez de 41,78 %. **Las 296 celdas de `ocr-ppp-nativos.md` siguen siendo válidas para lo que miden** —su referencia no tiene una sola tilde—, **pero no se pueden extrapolar a castellano.**
+**The old metric is blind to the tilds, and now you know how: 155 hidden error characters 28 cells, half 5,54, maximum 23.** RapidOCR **he doesn't get one of the 35 accentuated characters** of `d4` and `ocr_eval.py` gives it to him 38,59 % instead of 41,78 %. **The 296 cells of `ocr-ppp-nativos.md` remain valid for what they measure** —his reference doesn't have a single tilde—, **but can't be extrapolated to Spanish.**
 
-#### La asimetría de PaddleOCR, RESUELTA — y no era ninguna de las tres candidatas
+#### PaddleOCR asymmetry, RESUELTA — and was none of the three candidates
 
-**MEDIDO** (`bench/corpus-d4.md` §7). Refutadas una a una: **(1) el tamaño del modelo** —el **mismo** PP-OCRv6 small da **3,80 % en PaddleOCR y 75,95 % en RapidOCR** sobre d3—; **(2) el idioma del reconocedor** —en v6, `lang="es"` y `lang="en"` resuelven al **mismo par de checkpoints** y dan salida idéntica carácter a carácter—; **(3) el idioma del detector** —en v6 hay **un solo detector, `multi`**—.
+**MEASURED** (`bench/corpus-d4.md` §7). Refuted one to one: **(1) model size** —the **same** PP-OCRv6 small da **3,80 % in PaddleOCR and 75,95 % in RapidOCR** on d3—; **(2) the language of the acknowledgment** —in v6, `lang="es"` and `lang="en"` solve the **same pair of checkpoints** and give identical output character to character—; **(3) the language of the detector** —in v6 there **one single detector, `multi`**—.
 
-> **La causa: RapidOCR normaliza el PP-OCRv6 con `mean=std=0,5` cuando el `inference.yml` que Baidu distribuye CON el modelo declara las estadísticas de ImageNet** (`[0,485, 0,456, 0,406]` / `[0,229, 0,224, 0,225]`).
+> **The cause: RapidOCR normalizes PP-OCRv6 with `mean=std=0,5` when the `inference.yml` that Baidu distributes with the model declares the statistics of ImageNet** (`[0,485, 0,456, 0,406]` / `[0,229, 0,224, 0,225]`).
 >
-> **A/B causal, mismo checkpoint: la normalización sola vale 64,6 puntos de CER en d3 (75,95 → 11,39); el post-proceso solo, 0,0; los dos juntos reproducen la cifra de PaddleOCR exactamente (3,80 %).** Con recuento de cajas, el detector pasa de encontrar **1 renglón de 3 a 3 de 3**.
+> **A/B causal, same checkpoint: normalization only is valid 64,6 CER points in d3 (75,95 → 11,39); the post-process only, 0,0; the two together reproduce the figure of PaddleOCR exactly (3,80 %).** With cash count, the detector passes from finding **1 line of 3 to 3 of 3**.
 
-**Cuatro consecuencias:** la explicación «es límite de modelo, v5 mobile frente al medium» **queda superada del todo**; **Docling hereda el defecto** y es corregible desde fuera; **es la corrección más barata medida en el proyecto —seis números por 72,2 puntos de CER—**; y deja una **regla general**: *cuando el motor y el modelo vienen de proyectos distintos, hay que comprobar que el preprocesado que aplica el motor es el que declara el fichero de configuración del modelo.* Mismo tipo de fallo que `onnxruntime-gpu` cayendo a CPU en silencio: **nada da error, solo empeora.**
+**Four consequences:** the explanation “is model limit, v5 mobile versus the medium» **it's overwhelmed**; **Docling inherits the defect** and is corrected from the outside; **is the cheapest correction measured in the project — six numbers per 72,2 CER points—**; and leave one **general rule**: *when the engine and model come from different projects, it is necessary to check that the preprocessing that the engine applies is the one that declares the model configuration file.* Same kind of failure that `onnxruntime-gpu` falling to CPU in silence: **nothing makes mistake, it only gets worse.**
 
-**Y con esa corrección, la elección de motor cambia: un solo motor cubre el corpus entero.** RapidOCR ONNX con PP-OCRv6 small da **0,00 / 0,00 / 0,00 / 3,80 / 18,62 %** sobre patológico, d1, d2, d3 y d4, **gana a PaddleOCR en cuatro de las cinco filas, arranca en 3,7 s en vez de 18,4 y funciona en CPU** (0,32–1,18 s/página, ×2,3–3,8 sobre la GPU; PaddleOCR es ×9,8–13,8, hasta 5,42 s). *La excepción es d3, donde PaddleOCR gana por **1,27 puntos — un carácter sobre 79**. No es base para una regla de conmutación.*
+**And with that correction, the choice of engine changes: a single motor covers the entire corpus.** RapidOCR ONNX with PP-OCRv6 small da **0,00 / 0,00 / 0,00 / 3,80 / 18,62 %** on pathological, d1, d2, d3 and d4, **wins PaddleOCR in four of the five rows, starts in 3,7 instead of 18,4 and works on CPU** (0,32–1,18 s/page, ×2,3–3,8 about the GPU; PaddleOCR is ×9,8–13,8, up to 5,42 s). *The exception is d3, where PaddleOCR wins for **1,27 points — a character on 79**. It's not a basis for a switching rule.*
 
-#### El techo de la regla de ppp pasa de relativo a absoluto — MEDIDO (`corpus-d4.md` §8)
+#### The roof of the dpi rule passes from relative to absolute — MEASURED (`corpus-d4.md` §8)
 
-Sobre `escaneado_d4` (**200 ppp nativos**), subir a **280 ppp (= ×1,4)** **empeora PaddleOCR de 19,30 % a 36,24 %** y a RapidOCR corregido de 18,62 % a 28,86 %. **La meseta de ×1,4 se midió sobre d3, de 100 ppp nativos, y era en parte un artefacto de que todo el corpus viejo fuera de 100–200 ppp.** Lo que decide no es el factor sino **el tamaño en píxeles que llega al detector**. Propuesta: `clamp(nativos, 100, 200)` — **techo absoluto**, que **no viola ninguna medida existente y el relativo sí. PENDIENTE de barrer la curva sobre `d4`.**
+On `escaneado_d4` (**200 native dpi**), go up **280 dpi (= ×1,4)** **worsens PaddleOCR 19,30 % to 36,24 %** and RapidOCR corrected 18,62 % to 28,86 %. **The plateau ×1,4 was measured over d3, 100 native dpi, and was partly an artifact that all the old corpus were out of 100–200 dpi.** What you decide is not the factor but the **the size in pixels that arrives at the detector**. Proposal: `clamp(nativos, 100, 200)` — **ceiling absolute**, that **does not violate any existing and relative measurements yes `d4`.**
 
-#### Y al barrer la curva cayó también el techo absoluto: **NO HAY UNA REGLA GLOBAL DE ppp** — MEDIDO (`bench/ppp-y-normalizacion.md` §2, 21/08 14:00)
+#### And when the curve was sweeping, the absolute ceiling also fell: **There's no GLOBAL dpi REGULAR** — MEASURED (`bench/ppp-y-normalizacion.md` §2, 21/08 14:00)
 
-**17 puntos de ppp sobre `escaneado_d4` con siete configuraciones de motor, más `d3`, `d4c`, `d4f` y `patologico_escaneado`. Mediana de n=9, GPU, dispositivo fijado. Las tres unidades candidatas caen una a una:** los **ppp absolutos** (`d3` se rompe a 160; `d4c`, `d4f` y el patológico no se rompen a 400), el **factor sobre el nativo** (PaddleOCR se rompe en `d4` a ×1,4, en `d3` a ×1,6 y **nunca** en `d4c` ni `d4f`) y la **anchura en píxeles** (`d3` se rompe a 1 035 px; `d4c` no se rompe a 2 070).
+**17 dpi points over `escaneado_d4` with seven engine configurations, plus `d3`, `d4c`, `d4f` and `patologico_escaneado`. Medium of n=9, GPU, set device. The three candidate units fall one to one:** the **absolute dpi** (`d3` it breaks 160; `d4c`, `d4f` and the pathological do not break 400), the **factor on native** (PaddleOCR breaks in `d4` to ×1,4, in `d3` to ×1,6 and **never** in `d4c` nor `d4f`) and the **width in pixels** (`d3` it breaks 1 035 px; `d4c` it doesn't break 2 070).
 
-**El experimento que lo decide, 24 celdas:** el **mismo JPEG** de `escaneado_d4` reempaquetado en tres páginas de 100, 200 y 400 ppp nativos da, **a los mismos 200 ppp**, CER de **19,13 / 19,63 / 36,24 %**; **a los mismos píxeles coincide a la centésima**, doce parejas exactas.
+**The experiment that decides, 24 cells:** the **JPEG** of `escaneado_d4` repackaged in three pages 100, 200 and 400 native dpi da, **to the same 200 dpi**, CER **19,13 / 19,63 / 36,24 %**; **the same pixels match the hundredth**, 12 exact couples.
 
-> **Los ppp no son una propiedad del documento que el OCR pueda usar: son una división entre los píxeles que hay y el tamaño que el PDF dice que tiene la página. Una regla escrita en ppp está escrita en la unidad equivocada.**
+> **The ppps are not a document property that the OCR can use: they are a division between the pixels that are there and the size that the PDF says has the page. A rule written in dpi is written in the wrong drive.**
 
-**La respuesta es la cuarta candidata: la regla es POR MOTOR.** Siete configuraciones sobre el mismo documento dan óptimos entre **×0,50 y ×1,80** (×0,88 Docling+R6 · ×1,00 RapidOCR+R6 · ×1,25 PaddleOCR · ×1,60 Docling sin corregir · ×1,80 EasyOCR). **Y sobre `escaneado_d3`, a ×1,4, el mismo fichero es seguro para PaddleOCR (3,80 %) y catastrófico para RapidOCR+R6 (2,53 → 46,84 %).** El mecanismo está sondeado en ejecución: **`Global.max_side_len: 2000` hace que por encima de 233 ppp RapidOCR reciba el array idéntico; PaddleOCR no recorta.** *(Deducirlo del código de PaddleX daba lo contrario, y su informe lo publica como error propio: es «sondear en ejecución, no deducir» otra vez.)*
+**The answer is the fourth candidate: the rule is.** Seven configurations on the same document give optimal between **×0,50 and ×1,80** (×0,88 Docling+R6 · ×1,00 RapidOCR+R6 · ×1,25 PaddleOCR · ×1,60 Docling without correcting · ×1,80 EasyOCR). **And about `escaneado_d3`, to ×1,4, the same file is safe for PaddleOCR (3,80 %) and catastrophic for RapidOCR+R6 (2,53 → 46,84 %).** The mechanism is probe in implementation: **`Global.max_side_len: 2000` makes it above 233 dpi RapidOCR receives the identical array; PaddleOCR does not crop.** *(Deducting it from the PaddleX code did not do the opposite, and his report published it as his own mistake: it is "to sound in execution, not to deduce" again.)*
 
-> **La consecuencia de arquitectura: la elección de ppp pertenece al ADAPTADOR DE CADA MOTOR, no al orquestador.** Es un parámetro del motor, del mismo rango que `Det.mean`. **Si se queda en el orquestador, cada motor nuevo hereda en silencio los ppp que le convenían a otro** — lo que le pasa hoy a Tesseract, al que la regla vieja le asigna 100 ppp sobre `escaneado_d2` y **le cuesta 32,10 puntos**.
+> **The consequence of architecture: the choice of dpi belongs to the ENGINE DAC ADAPTER, not the orchestrator.** It's a parameter of the engine, of the same range as `Det.mean`. **If you stay in the orchestrator, each new engine inherits in silence the ppps that convinced another** — what happens to Tesseract today, to which the old rule assigns 100 dpi over `escaneado_d2` and **it's hard 32,10 points**.
 
-**Lo que sí queda como regla global es de VRAM, no de precisión:** barrer hasta 400 ppp con **una sola página** llevó a **PaddleOCR a 11 942** y a **EasyOCR a 12 037 de 12 288 MiB, sin dar error**. **El coste de no poner límite son 10 GB.**
+**What remains as a global rule is VRAM, not precision:** sweep up to 400 dpi with **one page** took him **PaddleOCR to 11 942** and **EasyOCR to 12 037 of 12 288 MiB, without making mistake**. **The cost of not putting limit is 10 GB.**
 
-#### La normalización de RapidOCR, validada — y con un lado malo — MEDIDO (`bench/ppp-y-normalizacion.md` §3)
+#### The normalization of RapidOCR, validated — and with a bad side — MEASURED (`bench/ppp-y-normalizacion.md` §3)
 
-**Sobre `PP-OCRv6 small`, 15 documentos y n=9 —incluidas cuatro rasterizaciones del patrón oro—: 6 mejoras, 9 empates, 0 empeoramientos**, hasta −72,15 puntos. **Docling: 7 de 7, cuatro mejoras grandes, cero regresiones y coste en tiempo nulo**, corregible desde fuera por `RapidOcrOptions.rapidocr_params`.
+**On `PP-OCRv6 small`, 15 documents and=9 —including four gold standard rasterizations—: 6 improvements, 9 empathy, 0 worsening**, up to −72,15 points. **Docling: 7 of 7, four big improvements, zero regressions and zero time cost**, corrected from the outside `RapidOcrOptions.rapidocr_params`.
 
-**Pero se buscaron los casos peores y se encontraron: 12 de 42 celdas del cribado EMPEORAN**, con **+42,50 puntos en `PP-OCRv4 mobile` sobre `tipico_texto` del patrón oro —un documento limpio—**, +16,45 y +13,60 en `PP-OCRv6 tiny`, y 4 de 15 celdas peores en `PP-OCRv5 mobile`.
+**But the worst cases were searched and found: 12 of 42 cells of the ECEORAN screening**, with **+42,50 points `PP-OCRv4 mobile` on `tipico_texto` gold standard — a clean document—**, +16,45 and +13,60 in `PP-OCRv6 tiny`, and 4 of 15 worse cells in `PP-OCRv5 mobile`.
 
-> **El desajuste es universal; el daño no.** Los **ocho** `inference.yml` que Baidu distribuye, de PP-OCRv3 a PP-OCRv6, **declaran ImageNet**, y `rapidocr/config.yaml` aplica `0,5` a los ocho. **Pero solo `PP-OCRv6 small` se hunde por ello: la hipótesis obvia es falsa para 7 de los 8.** **Devolverle al modelo lo que su propio fichero de configuración declara es una hipótesis, no una solución — hay que medirla checkpoint por checkpoint**, y por eso entra en FileX **como tabla por checkpoint, no como ajuste global del motor**.
+> **Disadjustment is universal; harm is not.** The **eight** `inference.yml` which Baidu distributes, from PP-OCRv3 to PP-OCrv6, **declare ImageNet**, and `rapidocr/config.yaml` applicable `0,5` at eight. **But only `PP-OCRv6 small` it sinks for it: the obvious hypothesis is false 7 of the 8.** **Return to the model what your own configuration file declares is a hypothesis, not a solution — you have to measure it by checkpoint**, and that's why he enters FileX **as a table by checkpoint, not as a global engine adjustment**.
 
-#### Y hay OCR de calidad sin tarjeta — MEDIDO (`bench/verificador-ghostscript.md` §5)
+#### And there is quality CCR without card — ACTION (`bench/verificador-ghostscript.md` §5)
 
-El **Tesseract embebido en Ghostscript 10.07** da **0,0 % de CER en patológico, d1 y d2 a ppp nativos con `spa`** —igual que la ruta de GPU—, con **VRAM 0** y **carga en frío de 122 ms frente a 3,4–17,3 s**. **En d3 fracasa alucinando (165,8 % de CER):** un modo de fallo **cualitativamente distinto** del de los motores GPU, que devuelven poco texto. **Para una CLI que convierte un fichero y termina, la carga en frío ES el coste**, y ahí la diferencia es de **28× a 142×** a favor de la CPU. *(Coste de distribución real: Ghostscript trae el motor pero **no los datos de idioma** — 2-4 MB por idioma.)*
+The **Tesseract Embezzled in Ghostscript 10.07** gives **0,0 % of CER in pathological, d1 and d2 to native dpi `spa`** —like the GPU route—with **VRAM 0** and **cold load 122 ms compared with 3,4–17,3 s**. **In d3 he fails to hallucinate (165,8 % of CER):** a mode of failure **qualitatively different** of the GPU engines, which return little text. **For a CLI that converts a file and ends, the load in cold ES the cost**, and there the difference is **28× to 142×** in favor of the CPU. *(Royal Distribution Cost: Ghostscript brings the engine but **not language data** — 2-4 MB per language.)*
 
-#### El octavo fallo de verificación, y es el primero que el contrato no atrapa — MEDIDO
+#### The eighth verification fault, and is the first that the contract does not catch — MEASURED
 
-**`resvg 0.46.0` rasteriza un SVG con dos bloques de texto y devuelve `rc=0`, un PNG de firma válida y de la geometría exacta pedida, y sin una sola letra** (`bench/aristas-nominales.md` §8.2):
+**`resvg 0.46.0` rasterizes a SVG with two text blocks and returns `rc=0`, a valid signature PNG and the exact geometry requested, and without a single letter** (`bench/aristas-nominales.md` §8.2):
 
-| Rasterizador | Bytes | Geometría | **Tinta en la banda de texto** | Tinta total | rc |
+| Rasterizer | Bytes | Geometry | **Ink in the text band** | Total ink | rc |
 |---|---:|---|---:|---:|---:|
-| Inkscape (contenedor) | 13 456 | 400×200 | **14,02 %** | 13,38 % | 0 |
+| Inkscape (container)) | 13 456 | 400×200 | **14,02 %** | 13,38 % | 0 |
 | **resvg 0.46.0** | 8 973 | 400×200 | **0,00 %** | 8,78 % | **0** |
 | `magick` 7.1.2 (Windows) | 8 628 | 400×200 | **15,07 %** | 13,39 % | 0 |
-| `magick` (contenedor Debian) | — | — | — | — | **1** |
+| `magick` (debian container) | — | — | — | — | **1** |
 
-**Firma correcta · flujos correctos · propiedades declaradas coherentes · pedido = obtenido. Los cuatro puntos del contrato lo aprueban.** Lo único que lo delata está en `stderr` (`No match for '"DejaVu Sans", sans-serif' font-family`) — y el contenedor **tiene 153 fuentes instaladas**: no es un problema de fuentes, es que ese build no resuelve familias.
+**Sign correct · correct flows · declared properties coherent · order = obtained. The four points of the contract approve it.** The only thing that can tell is in `stderr` (`No match for '"DejaVu Sans", sans-serif' font-family`) — and the container **has 153 installed sources**: it's not a source problem, it's that build doesn't solve families.
 
-> **Esto acota el diferenciador nº 1 con precisión y no lo invalida.** El contrato juzga **la declaración** de la salida; el **contenido que desaparece sin dejar rastro en ninguna propiedad declarada** solo se ve **comparando la salida con la entrada**, es decir, en la fidelidad. ~~**PENDIENTE** la regla que lo atraparía~~ — **IMPLEMENTADA el 21/08 a las 14:00, y con dos sorpresas.**
+> **This binds the differentiation not 1 with precision and does not invalidate it.** The contract judges **the statement** of the output; the **content that disappears without leaving any trace on any property declared** it just looks **comparing the output to the entrance**, I mean, in fidelity. ~~**PENDING** the rule that would catch him~~ — **IMPLEMENTED 21/08 at 14:00, and with two surprises.**
 
-##### La regla I9 y la familia de `resvg` — MEDIDO (`bench/contrato-quinto-punto.md` §4, §5)
+##### The rule I9 and the family of `resvg` — MEASURED (`bench/contrato-quinto-punto.md` §4, §5)
 
-**I9 discrimina 6 de 6 con margen binario:** `resvg` **0,00 %** de tinta en la banda de texto frente a **20,01 %** (Inkscape) y **23,61 %** (`magick`), sin un falso positivo en tres controles y sin añadir ni un aviso sobre las 53 salidas del patrón oro.
+**I9 discrimination 6 of 6 with binary margin:** `resvg` **0,00 %** ink in the text band compared with **20,01 %** (Inkscape) and **23,61 %** (`magick`), without a false positive in three controls and without adding a warning 53 gold standard outputs.
 
-**Primera sorpresa: cuesta 32–59 ms a 400×200 y 2 454 ms a 1920×960. La estimación de «del orden de 26 ms» se queda corta ×94.** Y de ahí sale **una refutación de una constante de diseño del proyecto**: *«verificar en proceso, no con subprocesos»* **no se transfiere a leer PÍXELES** — `magick` hace la misma medida en **138 ms** donde el lector en proceso tarda **2 834**, y **el punto de cruce está en ~0,1 Mpx**. Sigue siendo cierto para cabeceras, donde el factor es **145× a favor del proceso**. **Son dos regímenes.**
+**First surprise: it costs 32–59 ms to 400×200 and 2 454 ms to 1920×960. The estimate of "the order of 26 ms” is short ×94.** And that's where it comes from **a refutation of a project design constant**: *«to verify in process, not with subprocesses»* **it is not transferred to read** — `magick` makes the same measure **138 ms** where the reader is in process **2 834**, and **the crossing point is at ~0,1 Mpx**. It's still true for headers, where the factor is **145× in favour of the process**. **It's two regimes.**
 
-**Segunda sorpresa: `resvg` no era un caso aislado, es una familia de al menos cinco miembros** —SVG sin fuentes, vídeo con envase correcto y todo negro (**5,39 dB**, y solo `aviso`), PDF de texto rasterizado, CSV→JSON que pierde una columna, y audio con un canal silenciado—. **El contrato atrapa uno, I9 otro, y uno sigue sin cubrir:** el canal silenciado hacia un destino **con pérdida** (el mismo fallo hacia FLAC sí lo atrapa A4). **La cobertura depende del destino, no del fallo.**
+**Second surprise: `resvg` it wasn't an isolated case, it's a family of at least five members** —SVG without fonts, video with correct packaging and all black (**5,39 dB**, and alone `aviso`), PDF of rastered text, CSV→JSON losing a column, and audio with a silenced channel—. **The contract catches one, I9 another, and one still doesn't cover:** the silenced channel towards a destination **with loss** (the same failure to FLAC does catch him A4). **Coverage depends on destination, not failure.**
 
-> **Y el acotamiento que el proyecto había escrito —«el contrato juzga la declaración; el contenido que desaparece necesita fidelidad»— queda CONFIRMADO, con formulación precisa:** *el contrato atrapa la pérdida cuando el contenido perdido está **declarado en metadatos** —filas, cabecera de un CSV, pistas, páginas— porque la sonda ya los lee para los puntos 2, 3 y 4; necesita fidelidad cuando el contenido **solo existe como píxeles o como muestras**.* **La pregunta se planteó como posible excusa y la medición la confirmó como arquitectura:** el precio es de **tres órdenes de magnitud**, y **el miembro cuyo contenido sí está declarado —el CSV— lo atrapa el contrato y no la fidelidad**.
+> **And the binding that the project had written—the contract judges the declaration; the content that disappears needs fidelity—is CONFIRMED, with precise formulation:** *the contract catches the loss when the lost content is **declared in metadata** —rows, head of a CSV, tracks, pages—because the probe reads them for points 2, 3 and 4; needs fidelity when the content **only exists as pixels or as samples**.* **The question was raised as a possible excuse and the measurement confirmed it as architecture:** the price is **three orders of magnitude**, and **the member whose content is declared — the CSV — is caught by the contract and not fidelity**.
 
-**Y hay un sexto candidato, encontrado por otro agente y por otro camino** (`bench/invocacion-aristas.md` §4.1): este ImageMagick es **Q16-HDRI y escribe los crudos a 16 bits/canal**; releer un `.rgb` con `-depth 8` **no falla**, entrega **la geometría exacta pedida** y **píxeles basura**, y **pasa los cuatro puntos del contrato**. **Dos vías independientes llegando al mismo patrón** es lo que lo convierte de anécdota en clase de fallo.
+**And there's a sixth candidate, found by another agent and another way** (`bench/invocacion-aristas.md` §4.1): this ImageMagick is **Q16-HDRI and write the crudes to 16 bits/channel**; rereading a `.rgb` with `-depth 8` **no fault**, delivery **the exact geometry requested** and **pixels rubbish**, and **pass the four points of the contract**. **Two independent tracks reaching the same pattern** is what makes him anecdote in kind of failure.
 
-##### Y el quinto punto está implementado, con un coste que reordena una prioridad — MEDIDO (ídem §2, §3)
+##### And the fifth point is implemented, with a cost that reorders a priority — MEASURED (imdem §2, §3)
 
-**Cuesta 0,047 ms, el +11,0 % del contrato, y entra en el camino caliente — pero solo con R18:** sin directorio de trabajo desechable, sobre un directorio de **1 000 ficheros**, cuesta **3,66 ms, ×8,6 el contrato entero**. **R18 deja de ser higiene y pasa a ser requisito de coste.** **Falsos positivos sobre el patrón oro: cero**, con las 39 órdenes reejecutadas.
+**Costs 0,047 ms, the +11,0 % of the contract, and enters the hot road — but only with R18:** without disposable work directory, about a directory of **1 000 files**, costs **3,66 ms, ×8,6 the entire contract**. **R18 stops being hygiene and becomes a cost requirement.** **Positive False on the gold standard: Zero**, with the 39 orders removed.
 
-> **Y su coste honesto es un cambio de naturaleza: sin censo, 49 de las 53 salidas bajan de `ok` a `ok_parcial`.** No es un falso positivo: **el punto 5 es el primero del contrato que no es verificable a posteriori.** **La verificación tiene que vivir dentro de la conversión, no ser un paso posterior.**
+> **And its honest cost is a change of nature: without census, 49 of the 53 outputs come down from `ok` to `ok_parcial`.** It's not a false positive: **point 5 is the first contract that is not verifiable at a later time.** **Verification has to live within conversion, not to be a later step.**
 
-**Y una nota de portabilidad que va con la tabla:** `magick svg → png` **funciona en el ImageMagick de Windows y falla (rc=1) en el de Debian del contenedor**. La misma arista, el mismo motor, la misma versión mayor: **real en una máquina y nominal en otra.**
+**And a note of portability that goes with the table:** `magick svg → png` **works on the ImageMagick of Windows and fails (rc=1) debian container**. The same edge, the same engine, the same version: **real in one machine and nominal in another.**
 
-### 5.6 MCP — el coste en contexto
+### 5.6 MCP — Cost in Context
 
-| Métrica | markitdown-mcp | docling-mcp |
+| Metric | markitdown-mcp | docling-mcp |
 |---|---:|---:|
-| Tokens devueltos (PDF de 60 páginas) | **85 259** | **36** |
-| Porcentaje de una ventana de 200 K | 42,6 % | 0,02 % |
-| Documento pequeño | 56 | 32 |
-| Herramientas expuestas | 1 (79 tokens) | 19 (5 280 tokens) |
-| Herramientas con el grupo `conversion` | — | 3 (880 tokens) |
-| Arranque en frío → caliente | 2,3 s → 55 ms | 13,3 s → 2,0 s |
-| Anotaciones `readOnly`/`destructive` | ❌ vacías | ✅ 6 y 2 |
-| Confina rutas | ❌ devolvió `win.ini` | ⚠️ solo por formato |
-| Bloquea URLs http | ❌ SSRF | ✅ |
+| Tokens returned (PDF of 60 pages) | **85 259** | **36** |
+| Percentage of a window 200 K | 42,6 % | 0,02 % |
+| Small paper | 56 | 32 |
+| Explanatory tools | 1 (79 tokens) | 19 (5 280 tokens) |
+| Tools with the group `conversion` | — | 3 (880 tokens) |
+| Cold opening → warm | 2,3 s → 55 ms | 13,3 s → 2,0 s |
+| Annotations `readOnly`/`destructive` | ❌ empty | ✅ 6 and 2 |
+| Confine routes | ❌ back `win.ini` | ⚠️ only by format |
+| Lock URLs http | ❌ SSRF | ✅ |
 
-### 5.7 Cara a cara: SnapOtter frente a ConvertX (96 conversiones reales)
+### 5.7 Face to face: SnapOtter compared with ConvertX (96 real conversions)
 
-| Prueba | SnapOtter | ConvertX |
+| Test | SnapOtter | ConvertX |
 |---|---|---|
-| Cobertura de la matriz | **18/19** | 15/19 |
-| `png→avif` | ✅ AVIF real, 3 137 B | ❌ **PNG renombrado, 42 855 B** |
-| MKV con 2 pistas de audio | ❌ pierde una, en silencio | ❌ pierde una, en silencio |
-| TIFF 16 bits, 72 MB | ❌ degrada a 8 bits sin avisar | ✅ **conserva los 16 bits** |
-| CSV con BOM y comillas | ✅ impecable, consume el BOM | ❌ imposible: `dasel` roto |
-| Hojas de cálculo | ✅ sí | ⚠️ funciona, pero no lo ofrece |
-| PDF→imagen | ✅ 150 ppp | ⚠️ 72 ppp fijos |
-| Audio a 192 kbps | ✅ respeta lo pedido | ❌ entrega 64 kbps |
-| OOM con 72 MB | ✅ aguantó | ✅ aguantó |
+| Coverage of the matrix | **18/19** | 15/19 |
+| `png→avif` | ✅ Actual AVIF, 3 137 B | ❌ **PNG renamed, 42 855 B** |
+| MKV with 2 audio tracks | ❌ loses one, in silence | ❌ loses one, in silence |
+| TIFF 16 bits, 72 MB | ❌ degraded to 8 uninformed bits | ✅ **preserves the 16 bits** |
+| CSV with BOM and quotation marks | ✅ impeccable, consumes the BOM | ❌ impossible: `dasel` broken |
+| Calculation sheets | ✅ yes | ⚠️ it works, but it doesn't offer it |
+| PDF→image | ✅ 150 dpi | ⚠️ 72 fixed dpi |
+| Audio to 192 kbps | ✅ respect the order | ❌ delivery 64 kbps |
+| OOM with 72 MB | ✅ held | ✅ held |
 
-> **Advertencia sobre los tiempos:** la VM de Docker tiene **2 vCPU y 1,9 GiB** (decisión deliberada del usuario en su `.wslconfig`). Los tiempos **solo valen para comparar un competidor con el otro**, nunca contra los nativos. La dispersión llega a **9,2×** en la misma conversión y el arranque en frío domina hasta **53×**, así que toda diferencia menor de ~2× es ruido.
+> **Warning about the times:** Docker's VM has **2 vCPU and 1,9 GiB** (deliberate decision of the user in his `.wslconfig`). The times **only worth comparing one competitor to the other**, never against the natives **9,2×** in the same conversion and cold start dominates **53×**, so any less difference of ~2× it's noise.
 
-### 5.8 Referencia nativa — el patrón oro
+### 5.8 Native reference — the gold standard
 
-39 conversiones con ffmpeg, ImageMagick y Ghostscript nativos, con **46 reglas de regresión** y **17 pérdidas catalogadas** en `bench/salidas-referencia/referencia.json`.
+39 conversions with native FFmpeg, ImageMagick and Ghostscript, with **46 rules of regression** and **17 losses catalogued** in `bench/salidas-referencia/referencia.json`.
 
-- **`ffmpeg -i entrada.mkv salida.mp4` descarta la segunda pista de audio en silencio.** Con `-map 0` salen las dos; con `-map 0 -c copy`, bit a bit idénticas. **MP4 admite varias pistas: es fallo de uso, no del formato.** Los dos competidores caen exactamente en él.
-- **El TIFF de 16 bits NO pierde profundidad al pasar a PNG**: ImageMagick conserva los 16 bits, RMSE 0, los 11 935 622 colores únicos intactos. Un competidor que entregue 8 bits comete un fallo cuantificable (PSNR 59,0 dB, 9,8 millones de tonos descartados).
-- **AVIF con pérdida degrada el canal alfa** (46,0 dB) y convierte un alfa 100 % opaco en 0,9939–0,9998; **WebP con pérdida lo deja exacto**.
-- **ImageMagick aplana la transparencia sobre negro**, no sobre blanco. Que JPEG pierda el alfa es inevitable; que el fondo salga negro no lo es.
-- Ghostscript `pdfwrite` conserva el texto con sha256 idéntico; rasterizar lo destruye (180 → 0 caracteres).
+- **`ffmpeg -i entrada.mkv salida.mp4` discards the second audio track in silence.** With `-map 0` both of them go out, with `-map 0 -c copy`, identical bit to bit. **MP4 supports several tracks: it is usage failure, not format.** The two competitors fall exactly into it.
+- **The TIFF 16 bits DO NOT lose depth as you pass to PNG**: ImageMagick keeps the 16 bits, MRI 0, the 11 935 622 unique colors intact. A competitor who delivers 8 bits commits a quantifiable failure (PSNR 59,0 dB, 9,8 millions of tones discarded).
+- **AVIF with loss of degrades alpha channel** (46,0 dB) and convert an alpha 100 % opaque in 0,9939–0,9998; **WebP with loss leaves it accurate**.
+- **ImageMagick flatters transparency on black**, not on white. That JPEG loses the alpha is inevitable; that the bottom goes black is not.
+- Ghostscript `pdfwrite` retains the text with identical sha256; rasterize destroys it (180 → 0 characters).
 
-**Cuatro trampas de diseño de pruebas, tan valiosas como los resultados:**
+**Four test design pitfalls, as valuable as the results:**
 
-1. **El "alfa trivial" falsea la prueba.** `tipico.png` declara canal alfa pero es enteramente opaco. La regla correcta solo exige conservación si `min(alfa) < 1,0`.
-2. **Menor tamaño ≠ mejor conversión.** El GIF con paleta genérica pesa un 35 % **menos** que el bueno.
-3. **Opus fuerza 48 kHz** y convierte 8,000 s en 8,0065 s: toda tolerancia por debajo de ±10 ms marca como fallo una conversión correcta.
-4. **`txtwrite` emite basura de 1–3 caracteres** en PDF sin texto real: el umbral debe ser ≥10 caracteres, no >0.
+1. **The "trivial alpha" falsees the test.** `tipico.png` declares alpha channel but is entirely opaque. The correct rule only requires conservation if `min(alfa) < 1,0`.
+2. **Less size oriented better conversion.** The GIF with generic palette weighs a 35 % **less** that's good.
+3. **Opus force 48 kHz** and convert 8,000 s in 8,0065 s: all tolerance below ±10 ms marks as failure a correct conversion.
+4. **`txtwrite` emits garbage 1–3 characters** in PDF without real text: the threshold must be ≥10 characters, no >0.
 
-*(Aviso de instrumentación: `magick compare -metric SSIM` devuelve **0 para imágenes idénticas** en esta build — se comporta como disimilitud. Todas las cifras se apoyan en PSNR y RMSE.)*
+*(Notice of instrumentation: `magick compare -metric SSIM` returns **0 for identical images** in this build — behaves as a dissimilarity. All the figures are supported by PSNR and RMSE.)*
 
 ---
 
-## 6. Auditoría de seguridad
+## 6. Security audit
 
-### 6.1 Comparativa por dimensión
+### 6.1 Comparison by dimension
 
-| Repo | Sin shell | Saneado de rutas | Límites de recursos | Aislamiento | `policy.xml` propio | Auth por defecto |
+| Repo | No shell | Sanitation of routes | Resource limits | Isolation | `policy.xml` own | Auth by default |
 |---|---|---|---|---|---|---|
-| gotenberg | ✅ | ✅ **UUID** | ✅ pool + cola | ✅ `Setpgid` | ❌ | ❌ **crítico** |
+| gotenberg | ✅ | ✅ **UUID** | ✅ pool + queue | ✅ `Setpgid` | ❌ | ❌ **critical** |
 | transmute | ✅ | ✅ `validate_safe_path` | ⚠️ | ⚠️ | ❌ | ⚠️ |
-| ConvertX | ✅ `execFile` | ⚠️ | ⚠️ lotes, default 0 | ❌ | ❌ | ⚠️ |
-| SnapOtter | ✅ | ⚠️ | ⚠️ 6 topes con default 0 | ✅ `-dSAFER` | ❌ **lo debilita** | ✅ |
-| Stirling-PDF | ✅ | ⚠️ | ❌ **config ignorada** | ⚠️ | ❌ **lo debilita** | ❌ **crítico** |
+| ConvertX | ✅ `execFile` | ⚠️ | ⚠️ batches, default 0 | ❌ | ❌ | ⚠️ |
+| SnapOtter | ✅ | ⚠️ | ⚠️ 6 topes with default 0 | ✅ `-dSAFER` | ❌ **it weakens** | ✅ |
+| Stirling-PDF | ✅ | ⚠️ | ❌ **config ignored** | ⚠️ | ❌ **it weakens** | ❌ **critical** |
 | morphos | ❌ **`bash -c`** | ⚠️ accidental | ❌ | ❌ | ❌ | ❌ |
 
-### 6.2 Los tres patrones sistémicos
+### 6.2 The three systemic patterns
 
-1. **La invocación sin shell está resuelta; la configuración de ImageMagick no la aprueba nadie.** Cinco de seis usan array de argumentos, pero **ninguno distribuye un `policy.xml` propio**, y dos (Stirling-PDF y SnapOtter) **lo debilitan por `sed`** reabriendo PDF/PS/EPS hacia el delegado Ghostscript, sin añadir límites a cambio.
-2. **El fallo dominante no es "faltan límites" sino "los límites existen y valen cero".** SnapOtter: seis topes con default `0`. ConvertX: `MAX_CONVERT_PROCESS=0` documentado como "unlimited". Stirling-PDF: campo estático sin setter → toda la configuración se ignora en silencio. **Un límite que parece configurado y no lo está es peor que no tenerlo.**
-3. **Lo que ya resolvieron bien vale más que sus fallos.** 16 patrones a copiar, encabezados por el renombrado a UUID de gotenberg.
+1. **The shellless invocation is resolved; the ImageMagick configuration is not approved by anyone.** Five out of six use an array of arguments, but **none distributes `policy.xml` own**, and two (Stirling-PDF and SnapOtter) **they weaken it by `sed`** reopening PDF/PS/EPS to the Ghostscript delegate, without adding limits in return.
+2. **The failure failure is not "faltan limits" but "the limits exist and are worth zero"".** SnapOtter: six default caps `0`. ConvertX: `MAX_CONVERT_PROCESS=0` documented as "limited". Stirling-PDF: static field without setter → the whole configuration is ignored in silence. **A limit that seems set and is not worse than not having it.**
+3. **What they've already solved is worth more than their faults.** 16 patterns to copy, led by the renamed UUID of dripenberg.
 
-### 6.3 Lo que FileX tiene que inventar
+### 6.3 What FileX has to invent
 
-**Ninguno de los seis recibe una ruta del sistema de ficheros**: todos reciben una subida HTTP y escriben ellos el fichero. **FileX recibirá rutas arbitrarias de un LLM.**
+**None of the six receives a file system path**: all receive an HTTP upload and write them the file. **FileX will receive arbitrary routes from a LLM.**
 
-> **Corrección MEDIDA (21/08/2026).** Aquí se decía que la lista blanca de raíces «hay que diseñarla desde cero». **Es cierto para los seis orquestadores y falso para el ecosistema MCP:** `modelcontextprotocol/servers/src/filesystem` resiste **28 de 29 vectores medidos** y su porte a Python es ~1 día. **La corrección es parcial:** lo que existe ya hecho es la **contención de rutas**; siguen siendo trabajo propio de FileX **el mensaje opaco** (ninguna referencia lo hace), **el confinamiento frente a procesos externos** —que es la ventana real, de minutos, porque quien lee y escribe es ffmpeg— y **el contenido hostil**. Las **18** reglas, con su evidencia, en `PLAN-ORQUESTADOR.md` §4.6 — **la 18.ª, medida el 21/08: un directorio de trabajo desechable por conversión, porque hay motores que escriben en el `cwd` del proceso.**
+> **MEDIA Corrigendum (21/08/2026).** Here it was said that the white root list "we need to design it from scratch». **It is true for the six orchestrators and false for the MCP ecosystem:** `modelcontextprotocol/servers/src/filesystem` resist **28 of 29 measured vectors** and his porte to Python is ~1 day. **Correction is partial:** what already exists is the **containment of routes**; they're still FileX's own work **the message opaque** (no reference does), **the confinement against external processes** —that is the real window, of minutes, because who reads and writes is FFmpeg—and **content hostile**. The **18** rules, with your evidence, in `PLAN-ORQUESTADOR.md` §4.6 — **the 18.a, measured 21/08: a disposable work directory per conversion, because there are engines that write in `cwd` of the process.**
 
-**Tres hallazgos cambian de gravedad con un llamante no humano:**
+**Three findings change gravity with a nonhuman caller:**
 
-- Que el llamante elija motor pasa de rareza a **vector directo**.
-- La sobrescritura deja de ser trivial: **un agente que reintenta es el caso normal**.
-- Las trazas de pila dejan de ser solo fuga de información: **el `stderr` crudo entra en el contexto del agente y puede dirigir su siguiente acción**. Observado en vivo: docling-mcp respondió `pip install openai-whisper` al modelo.
+- That the caller chooses engine passes from rarity to **direct vector**.
+- Overwrite ceases to be trivial: **an agent that reinstates is the normal case**.
+- The stack traces stop being just leaking information: **the `stderr` raw enters the context of the agent and can direct its next action**. Watched live: docling-mcp responded `pip install openai-whisper` to model.
 
 ---
 
-## 7. Decisión de arquitectura
+## 7. Decision of architecture
 
-### 7.1 Desde cero o sobre una base
+### 7.1 From zero or on a basis
 
-**Híbrido asimétrico: núcleo propio, todo lo demás reutilizado.**
+**Asymmetric hybrid: own core, all other reused.**
 
-| Candidato | Por qué no como base |
+| Candidate | Why not as a base |
 |---|---|
-| SnapOtter | AGPL + CLA + `packages/enterprise` propietario. 100+ commits/mes hacen insostenible un fork en solitario. Es UI-first; FileX es agent-first |
-| ConvertX | AGPL. Y su despacho es justo lo que hay que rehacer |
-| Stirling-PDF | Solo PDF, Java, MCP de pago |
-| VERT / morphos | Parados o abandonados |
-| gotenberg | No es un conversor universal: es una dependencia excelente |
-| **transmute** | **El único viable (MIT), pero es una API web sin CLI, sin MCP, sin watcher y sin GPU** |
+| SnapOtter | AGPL + CLA + `packages/enterprise` owner. 100+ commits/month make unsustainable a solo fork. It is UI-first; FileX is agent-first |
+| ConvertX | AGPL. And your dispatch is just what needs to be done |
+| Stirling-PDF | Just PDF, Java, MCP payment |
+| VERT / morphos | Parados or abandoned |
+| gotenberg | It is not a universal converter: it is an excellent dependency |
+| **transmute** | **The only viable (MIT), but it is a CLI-free web API, without MCP, without watcher and without GPU** |
 
-De transmute se toma su **núcleo conceptual**, probado y permisivo: el registro por reflexión con `can_register()`, la `ConverterInterface`, y los adaptadores de nicho. Lo que hay que escribir de cero es precisamente lo que **nadie tiene**.
+From transmute you take your **conceptual core**, tested and permissive: the record for reflection with `can_register()`, the `ConverterInterface`, and niche adapters. What to write about zero is precisely what **nobody has**.
 
-### 7.2 Lenguaje: Python primero, con el sidecar desde el día 1
+### 7.2 Language: Python first, with the sidecar from the day 1
 
 ```
 filex (CLI / MCP / watcher / API)      <- Python, proceso único y persistente
@@ -913,96 +902,96 @@ filex (CLI / MCP / watcher / API)      <- Python, proceso único y persistente
         docling + RapidOCR(torch) / faster-whisper
 ```
 
-1. **El ecosistema que importa es Python**: Docling, RapidOCR, faster-whisper, PyMuPDF, Pillow, DuckDB. Todo el hueco 4 vive ahí.
-2. **La base reutilizable (transmute) ya es Python** y es MIT.
-3. **El sidecar separado no es opcional en ningún lenguaje**: SnapOtter lo aisla porque *"torch/CUDA reserve huge virtual space"*.
-4. **La deuda es acotada**: si molesta el arranque de la CLI, se reescribe el despachador —unos cientos de líneas— en Go, dejando intactos sidecar y adaptadores.
+1. **The ecosystem that matters is Python**: Docling, RapidOCR, faster-whisper, PyMuPDF, Pillow, DuckDB. All the hollow 4 he lives there.
+2. **The reusable base (transmute) is already Python** and it's MIT.
+3. **Separate sidecar is not optional in any language**: SnapOtter isolates it because *"torch/CUDA reserve huge virtual space"*.
+4. **Debt is tied up**: if the CLI startup is disturbed, the dispatcher — a few hundred lines — is rewrite in Go, leaving the sidecar intact and adapters.
 
-*De los siete orquestadores analizados, **ninguno** es Rust (dos Go, dos TypeScript, uno Python, uno Java, uno Svelte): reutilizar código y elegir Rust tiran en direcciones opuestas.*
+*Of the seven orchestrators analyzed, **none** is Rust (two Go, two TypeScript, one Python, one Java, one Svelte): reuse code and choose Rust throw in opposite directions.*
 
-### 7.3 Reglas de diseño derivadas de la evidencia
+### 7.3 Design rules derived from evidence
 
-| Regla | Evidencia |
+| Rule | Evidence |
 |---|---|
-| **Grafo dirigido con coste por arista** y Dijkstra | Resuelve el bug de prioridad de ConvertX. ~~2,93× de cobertura~~: **1,93× con los motores instalados, y solo el 31,9 % de los caminos multi-salto da salida aceptable.** El valor está en elegir bien el primer salto |
-| **Contrato de verificación obligatorio tras cada conversión, con CUATRO puntos** | Habría atrapado el `.avif`-que-era-PNG, la pista perdida y las degradaciones de bits/ppp/bitrate. **El cuarto punto —pedido frente a obtenido— atrapa además el redimensionado no solicitado, que los otros tres no ven** |
-| **Verificar leyendo cabeceras en proceso, no con `ffprobe`** | 0,372 ms frente a 54,06 ms: **145×**. Con subprocesos, en 15 de 39 órdenes verificar cuesta más que convertir |
-| **Leer los ppp de la fuente antes de rasterizar; no sobremuestrear** | Un ×2 de interpolación llevó a PaddleOCR de 2,5 % a 75,9 % de CER, y a 12 025 MiB de VRAM |
-| **`stdin=DEVNULL` + banderas no interactivas en todo subproceso** | ffmpeg sin `-y` heredó la tubería JSON-RPC y colgó la sesión MCP entera: 1,4 s con `-y`, infinito sin él |
-| **Toda operación larga devuelve un `job_id` al empezar** | Un clip de 5 s superó los 900 s de timeout **con la conversión ya terminada bien en disco** |
-| **Un recurso alternativo sin verificación es peor que no tenerlo** | Convierte un fallo honesto en uno silencioso: literalmente lo que le pasa a ImageMagick dentro de ConvertX |
-| **Registro por reflexión con `can_register()`** | Solo 4 de ~12 motores presentes en esta máquina |
-| **Sondear capacidades en ejecución, no deducirlas** | `av1_nvenc` aparece listado y no funciona |
-| **Verificar `torch.cuda.is_available()` en cada arranque** | `pip install surya-ocr` tumbó CUDA sin un solo error |
-| **Comprobar `session.get_providers()`, no `get_device()`** | onnxruntime dice `'GPU'` mientras corre en CPU |
-| **Del registro se generan los `enum` de parámetros, NO las herramientas** | «Un motor nuevo = una herramienta» es el mecanismo que produce las **27 herramientas planas** de `video-audio-mcp` (7.964 tokens de catálogo). Las cuatro herramientas se escriben a mano |
-| **MCP devuelve ruta y metadatos, nunca contenido — en ninguna codificación** | ~2 400× de diferencia en tokens. Y el binario aparece de verdad como **base64 dentro de un `TextContent`**: 71 → 6.218 tokens con un booleano |
-| **Presupuesto de catálogo en TOKENS, no en número de herramientas** | El coste por herramienta varía **×11** (79 → 875) según su superficie de parámetros. Objetivo: **≤1.200 tokens** para las cuatro |
-| **Registro LRU de modelos acotado por VRAM + TTL** | SnapOtter no gestiona VRAM en absoluto |
-| **Filtrar por `language_probability`** | Whisper alucina `Thanks for watching!` sobre un tono puro |
-| **Lista blanca de raíces, denegar por defecto** | Ninguno de los seis lo resuelve; markitdown devolvió `win.ini` |
-| **Distinguir pérdida inevitable de fallo del motor** | 17 pérdidas catalogadas en la referencia nativa |
+| **Graph directed at cost per arista** and Dijkstra | Solve the priority bug of ConvertX. ~~2,93× coverage~~: **1,93× with the engines installed, and only the 31,9 % of the multi-high paths gives acceptable output.** The value is to choose the first step |
+| **Compulsive verification contract after each conversion, with FOUR Points** | He would have caught the `.avif`-that-was-PNG, lost track and bit degradations/dpi/bitrate. **The fourth point — ordered compared with the obtained — also catches the unsolicited re-dimensionate, which the other three do not see** |
+| **Verify by reading headers in process, not with `ffprobe`** | 0,372 ms compared with 54,06 ms: **145×**. With subprocesses, in 15 of 39 warrants verify costs more than converting |
+| **Read the dpi of the source before rasterizing; do not oversample** | A ×2 of interpolation led PaddleOCR to 2,5 % to 75,9 % of CER, and 12 025 MiB de VRAM |
+| **`stdin=DEVNULL` + non-interactive flags in all subprocess** | FFmpeg without `-y` inherited the JSON-RPC pipe and hung the entire MCP session: 1,4 s with `-y`, infinite without him |
+| **All long operation returns a `job_id` when you start** | A clip from 5 he's overwhelmed 900 s timeout **with the conversion already finished well on disk** |
+| **An alternative resource without verification is worse than not having it** | Converts an honest failure into a silent one: literally what happens to ImageMagick within ConvertX |
+| **Record for reflection with `can_register()`** | Only 4 of ~12 engines present in this machine |
+| **Sounding capacities in execution, not deducting them** | `av1_nvenc` listed and not working |
+| **Verify `torch.cuda.is_available()` on each startup** | `pip install surya-ocr` twist CUDA without a single mistake |
+| **Check `session.get_providers()`, no `get_device()`** | onnxruntime says `'GPU'` while running on CPU |
+| **From the registration the `enum` parameters, NOT the tools** | «A new engine = a tool» is the mechanism that produces the **27 flat tools** of `video-audio-mcp` (7.964 catalog tokens). The four tools are written by hand |
+| **MCP returns route and metadata, never contained — in any encoding** | ~2 400× and the binary actually appears as **base64 inside a `TextContent`**: 71 → 6.218 tokens with a booleano |
+| **Catalog budget in TOKENS, not in tool number** | The cost per tool varies **×11** (79 → 875) according to its parameters surface: **≤1.200 tokens** for the four |
+| **LRU registration of models arranged by VRAM + TTL** | SnapOtter doesn't manage VRAM at all |
+| **Filter by `language_probability`** | Whisper hallucinating `Thanks for watching!` on a pure tone |
+| **White root list, deny by default** | None of the six solves it; markitdown returned `win.ini` |
+| **Distinguish inevitable loss of engine failure** | 17 losses listed in the native reference |
 
-### 7.4 Orden de construcción
+### 7.4 Construction order
 
-1. **Registro, grafo y CLI** con FFmpeg e ImageMagick — **75 % de la cobertura de formatos con dos motores**.
-2. **NVENC** con sondeo de capacidades y degradación a CPU. 8,4× en HEVC, coste casi nulo.
-3. **Contrato de verificación post-conversión.** Sin él, todo lo anterior puede mentir.
-4. **Capa MCP de cuatro herramientas escritas a mano, con los `enum` generados desde el registro**, devolviendo ruta y metadatos.
-5. **Gotenberg en Docker** para ofimática→PDF, evitando instalar LibreOffice en Windows.
-6. **Sidecar IA**: faster-whisper (`distil` ≤30 s, `large-v3` por encima) y Docling con RapidOCR en `backend="torch"`.
-7. **Watcher y API HTTP local**, superficies delgadas sobre el mismo núcleo.
+1. **Registration, graph and CLI** with FFmpeg and ImageMagick — **75 % of the coverage of formats with two engines**.
+2. **NVENC** with capacity-building and degradation to CPU. 8,4× in HEVC, almost zero cost.
+3. **Post-conversion verification contract.** Without him, all the above can lie.
+4. **MCP layer of four handwritten tools, with the `enum` generated from the registry**, backing route and metadata.
+5. **Gotenberg in Docker** for the→PDF, avoiding installing LibreOffice on Windows.
+6. **AI sidecar**: faster-whisper (`distil` ≤30 s, `large-v3` above) and Docling with RapidOCR in `backend="torch"`.
+7. **Local HTTP Watcher and API**, thin surfaces on the same core.
 
-Los pasos 1 y 2 ya superan en cobertura y velocidad a todo lo analizado, salvo en OCR y ofimática.
+The steps 1 and 2 they already exceed in coverage and speed at all analysed except in OCR and ophthalmatic.
 
 ---
 
-## 8. Material de respaldo
+## 8. Backup material
 
-| Ruta | Contenido |
+| Path | Contents |
 |---|---|
-| `informe-filex.html` | Informe navegable (publicado como Artifact) |
-| **`RESULTADOS-MCP.md`** | **Resultados de los 6 repos de `mcp-refs/`**: el caso binario, los catálogos medidos, las 15 reglas de confinamiento (**ampliadas a 18** en `PLAN-ORQUESTADOR.md` §4.6), y **7 correcciones a este documento y a `PLAN-ORQUESTADOR.md`** (estado de aplicación en su §12) |
-| **`bench/coste-verificacion.md`** | El precio del diferenciador nº 1: coste medido, el 4º punto del contrato y el 17 % de falsos positivos de la primera versión |
-| **`bench/fidelidad-caminos.md`** | 69 caminos multi-salto ejecutados y clasificados; la función de coste propuesta |
-| **`bench/ocrmypdf.md`** | OCRmyPDF descartado como preprocesador, y el artefacto de ppp que invalida las marcas de OCR de d2/d3 |
-| **`bench/sdk-mcp-capacidades.md`** | Roots, la desaparición de Tasks y la restricción `mcp>=2.0.0` |
-| **`bench/confinamiento-multimedia.md`** | Los MCP de multimedia atacados: origen de las reglas R16 y R17 |
-| **`bench/aristas-nominales.md`** | **El 50,5 % de aristas nominales** con su método (censo de semiaristas + muestra estratificada), el estrato PDF al 3,0 %, el **quinto punto del contrato**, el caso de `resvg` y los 5 de 7 `no_evaluable` cerrados en contenedor |
-| **`bench/corpus-d4.md`** | **`escaneado_d4`**, la causa real de la asimetría de PaddleOCR, el techo absoluto de ppp y las dos refutaciones CPU/GPU |
-| **`bench/verificador-ghostscript.md`** | **El OCR sin GPU de Ghostscript**, `min(alfa)` de TIFF/GIF/Adam7, V2 y su coste, `P9` contra la alucinación *(refutada después)*, y el segundo testigo de ruido |
-| **`bench/ppp-y-normalizacion.md`** | **La curva de ppp barrida (17 puntos) y la refutación de las TRES unidades candidatas**; el **`k` por motor** y por qué la elección baja al adaptador; el tope interno de cada detector sondeado en ejecución; y **la validación de la normalización por checkpoint**, con sus 12 empeoramientos |
-| **`bench/invocacion-aristas.md`** | **El 18,8 % del 50,5 % que era invocación** y sus tres categorías; los crudos y sus cuatro datos externos; `imagen → pdf` con densidad ajustada a página; el **censo completo de Ghostscript y Gotenberg al 3,1 %**; y el **coste de integrar `qpdf` y `tesseract`: 8 líneas, 28,1 s, +50 MB** |
-| **`bench/contrato-quinto-punto.md`** | **El quinto punto implementado y medido** (+11,0 % con R18, ×8,6 sin él, y **no verificable a posteriori**); **la regla I9** y su coste real; **la familia de cinco miembros**; **`P9` refutada con su sustituto medido**; el interruptor de V2; y **el fallo de la propia sonda `_gs_texto`** |
-| `analysis/00-mcp-componentes.md` | 90 componentes MCP → veredicto, con `fichero:línea` |
-| `bench/mcp-refs-multimedia.md` | El caso binario ejecutado: qué devuelve un MCP tras convertir |
-| `bench/mcp-refs-confinamiento.md` | Ataques de ruta, oráculo de existencia, TOCTOU, y las reglas R1-R15 (R16 y R17 en `bench/confinamiento-multimedia.md` §6; **R18 en `bench/aristas-nominales.md` §5.2**; las **18** juntas, en `PLAN-ORQUESTADOR.md` §4.6) |
-| `analysis/` | 24 documentos: uno por repositorio más 6 transversales |
-| `analysis/00-seguridad.md` | Auditoría de los 6 orquestadores (911 líneas) |
-| `analysis/00-sidecar-protocolo.md` | Disección del sidecar de SnapOtter (425 líneas) |
-| `analysis/00-matriz-formatos.md` y `-ampliada.md` | Matrices extraídas del código |
-| `analysis/00-hueco-multisalto.md` | El cálculo del grafo |
-| `analysis/00-mcp-patrones.md`, `00-gpu.md`, `00-licencias.md`, `00-decision-filex.md` | Transversales |
-| `bench/results.md` | Arranque en frío y primeras mediciones |
+| `informe-filex.html` | Navigable report (published as Artifact) |
+| **`RESULTADOS-MCP.md`** | **Results of the 6 reposses `mcp-refs/`**: the binary case, the measured catalogs, the 15 rules of confinement (**extended to 18** in `PLAN-ORQUESTADOR.md` §4.6), and **7 corrections to this document and to this document `PLAN-ORQUESTADOR.md`** (status of implementation in your §12) |
+| **`bench/coste-verificacion.md`** | The price of the differentiation 1: cost measured, the 4th point of contract and the 17 % of false positives of the first version |
+| **`bench/fidelidad-caminos.md`** | 69 multi-high roads executed and classified; proposed cost function |
+| **`bench/ocrmypdf.md`** | OCRmyPDF discarded as preprocessor, and dpi device that invalidates the d2/d3 OCR marks |
+| **`bench/sdk-mcp-capacidades.md`** | Roots, the disappearance of Tasks and the restriction `mcp>=2.0.0` |
+| **`bench/confinamiento-multimedia.md`** | The MCP attacked multimedia: origin of the rules R16 and R17 |
+| **`bench/aristas-nominales.md`** | **The 50,5 % of nominal edges** with its method (semi-edge census + stratified sample), the PDF stratum to 3,0 %, the **fifth contract point**, the case `resvg` and the 5 of 7 `no_evaluable` closed in container |
+| **`bench/corpus-d4.md`** | **`escaneado_d4`**, the real cause of PaddleOCR asymmetry, the absolute dpi roof and the two CPU/GPU refutations |
+| **`bench/verificador-ghostscript.md`** | **Ghostscript's GPUless OCR**, `min(alfa)` of TIFF/GIF/Adam7, V2 and its cost, `P9` against hallucination *(refuted after)*, and the second noise witness |
+| **`bench/ppp-y-normalizacion.md`** | **The barren dpi curve (17 points) and refutation of the three candidate units**; the **`k` per engine** and why the choice goes down to the adapter; the internal top of each detector is probed in execution; and **validation of normalization by checkpoint**, with its 12 worsening |
+| **`bench/invocacion-aristas.md`** | **The 18,8 % of the 50,5 % that was invocation** and its three categories; raw and four external data; `imagen → pdf` with density adjusted to page; **complete census of Ghostscript and Gotenberg 3,1 %**; and the **cost of integrating `qpdf` and `tesseract`: 8 lines, 28,1 s, +50 MB** |
+| **`bench/contrato-quinto-punto.md`** | **The fifth point implemented and measured** (+11,0 % with R18, ×8,6 without him, and **non-verifiable to posteriori**); **the rule I9** and its real cost; **the family of five members**; **`P9` refuted with your measured substitute**; the switch V2; and **the failure of the probe itself `_gs_texto`** |
+| `analysis/00-mcp-componentes.md` | 90 MCP components → verdict, with `fichero:línea` |
+| `bench/mcp-refs-multimedia.md` | The binary case executed: what returns a MCP after converting |
+| `bench/mcp-refs-confinamiento.md` | Road Attacks, orac of existence, TOCTOU, and rules R1-R15 (R16 and R17 in `bench/confinamiento-multimedia.md` §6; **R18 in `bench/aristas-nominales.md` §5.2**; the **18** together, in `PLAN-ORQUESTADOR.md` §4.6) |
+| `analysis/` | 24 documents: one by repository plus 6 cross-cutting |
+| `analysis/00-seguridad.md` | Audit of the 6 orchestrators (911 lines) |
+| `analysis/00-sidecar-protocolo.md` | SnapOtter sidecar dissection (425 lines) |
+| `analysis/00-matriz-formatos.md` and `-ampliada.md` | Matrices extracted from the code |
+| `analysis/00-hueco-multisalto.md` | The Graph Calculation |
+| `analysis/00-mcp-patrones.md`, `00-gpu.md`, `00-licencias.md`, `00-decision-filex.md` | Transversal |
+| `bench/results.md` | Cold start and first measurements |
 | `bench/gpu-fase1.md` | NVENC, VRAM, whisper, docling |
-| `bench/gpu-fase2.md` | Los tres motores de OCR y el umbral de whisper |
-| `bench/competidores.md` | Cara a cara, 96 conversiones |
-| `bench/referencia-nativa.md` | Patrón oro y 46 reglas de regresión |
-| `bench/mcp-ergonomia.md` | Coste en contexto y 16 reglas MCP |
-| `bench/docker.md` | Entorno de los competidores |
-| `bench/lib/harness.sh` | Arnés de medición con lock de GPU y etiquetado limpia/SUCIA |
-| `repos/` | 22 repositorios clonados (2,2 GB) |
-| `corpus/` | Ficheros de prueba en 5 categorías: las 3 variantes duras de OCR (`d1`-`d3`) **más la familia `escaneado_d4{,a,b,c,e,f}`, seis PDF de 200-240 ppp nativos con castellano acentuado**, con `corpus/pdf/MANIFIESTO-d4.md` |
-| `.venv-ai/`, `.venv-paddle/`, `.venv-mcp-md/` | Entornos CUDA funcionales |
-| `docker/` | Compose de SnapOtter (CPU y GPU), ConvertX y gotenberg |
-| `.mcp.json` | Configuración MCP **de proyecto** (no global) |
+| `bench/gpu-fase2.md` | The three OCR engines and the whisper threshold |
+| `bench/competidores.md` | Face to face, 96 conversions |
+| `bench/referencia-nativa.md` | Gold standard and 46 rules of regression |
+| `bench/mcp-ergonomia.md` | Cost in context and 16 MCP rules |
+| `bench/docker.md` | Entourage of competitors |
+| `bench/lib/harness.sh` | Measurement harness with GPU lock and clean labeling/SUCIA |
+| `repos/` | 22 cloned repositories (2,2 GB) |
+| `corpus/` | Test files in 5 categories: 3 hard variants of OCR (`d1`-`d3`) **more the family `escaneado_d4{,a,b,c,e,f}`, six PDFs 200-240 native dpi with accented Spanish**, with `corpus/pdf/MANIFIESTO-d4.md` |
+| `.venv-ai/`, `.venv-paddle/`, `.venv-mcp-md/` | Functional CUDA environments |
+| `docker/` | Compose of SnapOtter (CPU and GPU), ConvertX and Gotenberg |
+| `.mcp.json` | MCP configuration **project** (non-global) |
 
 ---
 
-## 9. Cambios de estado en la máquina
+## 9. Changes in the machine
 
-- **Contraseña de SnapOtter cambiada** de `admin` a `<CONTRASENA-REDACTADA>`. Era obligatorio: devolvía `403 MUST_CHANGE_PASSWORD` en toda su API.
-- Cinco contenedores Docker levantados: SnapOtter (1349), ConvertX (3100), Gotenberg (3200), más Postgres y Redis de SnapOtter.
-- Tres entornos virtuales creados en el proyecto. Ninguna instalación global.
-- `.mcp.json` de proyecto creado. **La configuración global de Claude Code no se tocó** (0 menciones).
-- Consumo de disco: ~2,2 GB de repos, ~20,6 GB de imágenes Docker (en **C:**, no en D:), ~10 GB de entornos y modelos.
+- **Changed SnapOtter Password** of `admin` to `<CONTRASENA-REDACTADA>`. It was mandatory: return `403 MUST_CHANGE_PASSWORD` all your APIs.
+- Five Docker containers lifted: SnapOtter (1349), ConvertX (3100), Gotenberg (3200), more Postgres and SnapOtter Redis.
+- Three virtual environments created in the project. No global installation.
+- `.mcp.json` of project created. **Claude Code's global configuration was not touched** (0 mentions).
+- Consumption of disk: ~2,2 GB of reposses, ~20,6 GB of Docker images (in **C:**, not in D:), ~10 GB of environments and models.

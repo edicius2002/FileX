@@ -1,205 +1,207 @@
-# El precio del argumento central de FileX: ¿cuánto cuesta verificar cada conversión?
+# Cost of verifying conversion outputs
 
-**Fecha:** 20 de agosto de 2026
-**Objeto:** cerrar los dos pendientes de `HUECOS.md` §1 — *«el coste real de implementar el contrato de verificación»* y *«el coste en tiempo de verificar cada conversión»*.
-**Entregables:** este informe, `bench/scripts/verificador.py` y los datos crudos en `bench/salidas-verificacion/`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/coste-verificacion.md)
 
-> Cada afirmación va marcada **MEDIDO** o **PENDIENTE**.
+**Date:** 20 August 2026
+**Object:** close the two open items `HUECOS.md` §1 — *«the actual cost of implementing the verification contract»* and *«the cost in time to verify each conversion»*.
+**Delivery:** this report, `bench/scripts/verificador.py` and raw data `bench/salidas-verificacion/`.
 
----
-
-## 0. Las cinco líneas que importan
-
-1. **Verificar es barato — pero solo si no lanzas procesos.** **MEDIDO.** En proceso, el contrato completo cuesta **0,372 ms por fichero** (mediana de 53 salidas × 15 repeticiones). Con `ffprobe`/`magick identify`, **54,06 ms**: **145× más caro**.
-2. **La ratio verificar/convertir en proceso es del 0,14 % al 0,36 %** según la categoría. **MEDIDO.** El diferenciador nº 1 está sano.
-3. **Con subprocesos la ratio se va del 8,9 % al 70 %, y en 15 de las 39 órdenes del patrón oro verificar cuesta MÁS que convertir.** **MEDIDO.** La afirmación «es barato» de `HUECOS.md` es **cierta solo con la implementación correcta**; con la implementación evidente es **falsa**.
-4. **Atrapa los cinco fallos reales documentados**, con los dos motores, y **no da ni un falso positivo** sobre las 53 salidas del patrón oro. **MEDIDO.**
-5. **Coste de implementación: 1.503 líneas** (1.277 de código), de las que **el 53 % es leer cabeceras de contenedores** y solo **el 26 % es la lógica del contrato**. **MEDIDO.** El contrato es barato; el *sondeo sin subprocesos* es lo que cuesta escribir.
+> Each statement is marked **MEASURED** or **PENDING**.
 
 ---
 
-## 1. El verificador: qué hace y cuánto costó escribirlo
+## 0. The five lines that matter
 
-`bench/scripts/verificador.py`. Sin dependencias externas: **solo la biblioteca estándar de Python 3.11**. Ni Pillow, ni ffmpeg-python, ni pikepdf.
+1. **Verifying is cheap — but only if you don't launch processes.** **MEASURED.** In process, the full contract costs **0,372 ms per file** (median of 53 outputs × 15 with repetitions `ffprobe`/`magick identify`, **54,06 ms**: **145× more expensive**.
+2. **The ratio to verify/convert in process is of 0,14 % to the 0,36 %** by category. **MEASURED.** The Differder No 1 he's healthy.
+3. **With subprocesses the ratio is going from 8,9 % to the 70 %, and in 15 of the 39 orders of gold standard verify costs MORE than converting.** **MEASURED.** The “expensive” claim `HUECOS.md` is **only with the correct implementation**; with the obvious implementation is **false**.
+4. **Catch the five documented actual flaws**, with the two engines, and **it doesn't give a false positive** on the 53 gold standard outputs. **MEASURED.**
+5. **Implementation Cost: 1.503 lines** (1.277 code), of which **the 53 % is to read container heads** and alone **the 26 % is the logic of the contract**. **MEASURED.** The contract is cheap; the *probing without subprocesses* it's what it's hard to write.
 
-### 1.1 Los cuatro puntos del contrato
+---
 
-| # | Punto | Qué comprueba | De dónde sale |
+## 1. The verifier: what did it take to write it
+
+`bench/scripts/verificador.py`. No external units: **only the standard library of Python 3.11**. No Pillow, no FFmpeg-python, no pikepdf.
+
+### 1.1 The four points of the contract
+
+| # | Point | What a check | Where's she coming from |
 |---|---|---|---|
-| 1 | **Firma** | bytes mágicos reales frente a la extensión pedida; fichero de 0 bytes; código de retorno | `PLAN-ORQUESTADOR.md` §4.2.1, reglas G1/G3 |
-| 2 | **Flujos** | nº de pistas de vídeo / audio / subtítulo obtenidas frente a las esperadas | §4.2.2, reglas V3/V4/V7 |
-| 3 | **Propiedades** | coherencia interna de la salida: dimensiones plausibles, duración > 0, pistas declaradas, UTF-8 válido, páginas ≥ 1 | §4.2.3, reglas G2/G4/A2/A3/D2/D5/D8/P1 |
-| 4 | **Pedido frente a obtenido** | **lo que no se pidió transformar debe conservarse**: geometría, relación de aspecto, ppp, profundidad, alfa, duración, frecuencia, canales, bitrate, páginas, filas | **nuevo**, de `bench/mcp-refs-multimedia.md` §6.2 |
+| 1 | **Signature** | real magical bytes compared with the requested extension; file 0 bytes; return code | `PLAN-ORQUESTADOR.md` §4.2.1, rules G1/G3 |
+| 2 | **Fluent** | video/audio/subtitle tracks obtained compared with the expected | §4.2.2, rules V3/V4/V7 |
+| 3 | **Properties** | internal consistency of output: plausible dimensions, duration > 0, declared tracks, UTF-8 valid pages ≥ 1 | §4.2.3, rules G2/G4/A2/A3/D2/D5/D8/P1 |
+| 4 | **Order compared with the obtained** | **what was not sought to transform must be preserved**: geometry, aspect ratio, dpi, depth, alpha, duration, frequency, channels, bitrate, pages, rows | **new**, of `bench/mcp-refs-multimedia.md` §6.2 |
 
-El punto 4 es el que `mcp-refs-multimedia.md` demostró que faltaba: el WebP de `image-worker-mcp` **pasa los tres primeros puntos** y aun así es una imagen redimensionada sin permiso.
+Point 4 it's the one who's the one `mcp-refs-multimedia.md` showed that it was missing: the WebP `image-worker-mcp` **pass the first three points** and yet it is a redimensioned image without permission.
 
-### 1.2 Coste de implementación — **MEDIDO**
+### 1.2 Implementation Cost — **MEASURED**
 
-**1.503 líneas físicas; 1.277 de código** (sin líneas en blanco ni comentarios).
+**1.503 physical lines; 1.277 code** (without blank lines or comments).
 
-| Bloque | Líneas de código | % |
+| Block | Code lines | % |
 |---|---:|---:|
-| Sondeo EN PROCESO — imagen: PNG/JPEG/WebP/GIF/TIFF | 184 | 14,4 % |
-| **Punto 4** — pedido frente a obtenido | 187 | 14,6 % |
-| Sondeo EN PROCESO — ISO-BMFF: AVIF + MP4/M4A/MOV | 136 | 10,6 % |
-| Sondeo EN PROCESO — audio: Ogg/WAV/FLAC/MP3 | 129 | 10,1 % |
-| Sondeo EN PROCESO — Matroska/WebM (EBML) | 89 | 7,0 % |
-| Sondeo por SUBPROCESO — `ffprobe`/`magick`/`gs` | 98 | 7,7 % |
-| Orquestación + CLI | 79 | 6,2 % |
-| **Punto 3** — propiedades | 69 | 5,4 % |
-| Sondeo EN PROCESO — despachador + utilidades | 49 | 3,8 % |
-| **Punto 1** — firma real | 44 | 3,4 % |
-| Sondeo EN PROCESO — datos: CSV/JSON | 44 | 3,4 % |
-| Sondeo EN PROCESO — PDF | 40 | 3,1 % |
-| **Punto 2** — flujos | 33 | 2,6 % |
-| Tablas y constantes de módulo | 96 | 7,5 % |
+| PROCESSING SOUND — image: PNG/JPEG/WebP/GIF/TIFF | 184 | 14,4 % |
+| **Point 4** — order compared with the obtained | 187 | 14,6 % |
+| PROCESSING SOUND — ISO-BMFF: AVIF + MP4/M4A/MOV | 136 | 10,6 % |
+| PROCESSING SOUND — audio: Ogg/WAV/FLAC/MP3 | 129 | 10,1 % |
+| PROCESSING SOUND — Matroska/WebM (EBML) | 89 | 7,0 % |
+| SUBPROCESSING — `ffprobe`/`magick`/`gs` | 98 | 7,7 % |
+| Orchestra + CLI | 79 | 6,2 % |
+| **Point 3** — properties | 69 | 5,4 % |
+| PROCESSING SOUND — Dispatch + utilities | 49 | 3,8 % |
+| **Point 1** — real firm | 44 | 3,4 % |
+| PROCESSING SOUND — data: CSV/JSON | 44 | 3,4 % |
+| PROCESSING SOUND — PDF | 40 | 3,1 % |
+| **Point 2** — flows | 33 | 2,6 % |
+| Module tables and constants | 96 | 7,5 % |
 
-**La lectura que importa:**
+**The reading that matters:**
 
-- **La lógica de los cuatro puntos son 333 líneas: el 26 % del fichero.** Ahí está todo el valor del diferenciador.
-- **El sondeo en proceso son 671 líneas: el 53 %.** Escribir parsers de cabecera de PNG, JPEG, WebP, GIF, TIFF, ISO-BMFF, EBML, Ogg, RIFF, FLAC, MP3, PDF y CSV/JSON es el grueso del trabajo.
-- **El mismo sondeo delegado a binarios externos son 98 líneas: el 7,7 %.** *Comprar* el sondeo cuesta 98 líneas; *fabricarlo* cuesta 671. **Esa diferencia de 573 líneas es el precio literal del factor 145× de rendimiento** de la sección 4.
-- El punto 4, que no existía en el plan, es **el bloque de lógica más grande** (187 líneas frente a 33+69 de los puntos 2 y 3 juntos). No es una mejora incremental: es la mitad del contrato.
+- **The logic of the four points is 333 lines: the 26 % of the file.** There's all the differencer value.
+- **The probe is in process 671 lines: the 53 %.** Write PNG header parsers, JPEG, WebP, GIF, TIFF, ISO-BMFF, EBML, Ogg, RIFF, FLAC, MP3, PDF and CSV/JSON is the bulk of the work.
+- **The same probe delegated to external binary are 98 lines: the 7,7 %.** *Buy* the probe costs 98 lines; *manufacture* costs 671. **That difference 573 lines is the literal price of the factor 145× performance** section 4.
+- Point 4, that did not exist in the plan, is **the biggest logic block** (187 lines compared with 33+69 of the points 2 and 3 together). It is not an incremental improvement: it is half the contract.
 
-### 1.3 Lógica específica por categoría
+### 1.3 Specific logic by category
 
-| Categoría | Sondeo (líneas) | Reglas propias del punto 4 |
+| Category | Sounding (lines)) | Rule of the point 4 |
 |---|---:|---|
-| imagen | 184 (+136 AVIF compartidas con MP4) | I1 geometría, I2 alfa no trivial, I4/I5 profundidad con techo por formato, aspecto (barras) |
-| vídeo | 136 + 89 | V3/V4/V7 pistas, V1 duración ±1 fotograma, geometría, fps |
-| audio | 129 | A1 duración con tolerancia de trama, A2 canales, A3 excepción Opus, A6 profundidad inflada, bitrate pedido |
-| PDF/documento | 40 | P1 páginas, P4 ppp = pt·dpi/72, P7 caja de página |
-| datos | 44 | D1 filas lógicas, D2 campos constantes, D4 BOM/cabecera, D5 UTF-8, D8 JSON válido |
+| image | 184 (+136 AVIF shared with MP4) | I1 geometry, I2 alpha no trivial, I4/I5 depth with ceiling by format, look (bars) |
+| video | 136 + 89 | V3/V4/V7 tracks, V1 duration ±1 frame, geometry, fps |
+| audio | 129 | A1 duration with plot tolerance, A2 channels, A3 exception Opus, A6 inflated depth, bitrate ordered |
+| PDF/document | 40 | P1 pages, P4 dpi = pt·dpi/72, P7 page box |
+| data | 44 | D1 logical rows, D2 constant fields, D4 BOM/header, D5 UTF-8, D8 JSON valid |
 
-### 1.4 Lo que el prototipo **NO** cubre — **PENDIENTE**
+### 1.4 What the prototype **NO** covers — **PENDING**
 
-- **El único dato del contrato que exige decodificar píxeles: `min(alfa)`** (trampa nº 1, «alfa trivial»). Cuesta **734,6 ms** con `magick -format "%[fx:minima.a]"` sobre un PNG de 1920×1080 — **1.975× la verificación completa en proceso**. En este prototipo se inyecta desde la caracterización de la entrada (que un orquestador real calcula **una vez por entrada**, no una por salida). Un cálculo en proceso está sin escribir.
-- **Reglas que exigen comparar píxeles**: I3 (aplanado sobre blanco o negro), I6/I7 (RMSE/PSNR), V6/V8 (framemd5, PSNR), A4/A5 (md5 del PCM). Son reglas de **fidelidad**, no del contrato de §4.2; su coste es el de un `magick compare` o un `ffmpeg -f md5`, es decir, del orden de la conversión misma.
-- **Los 7 casos `no_evaluable`** de `referencia.json` (DOCX↔PDF, EPUB, SVG, OCR, qpdf, vips) no tienen motor en esta máquina y por tanto no tienen salida que verificar. El verificador **no los da por buenos**: devuelve un campo `cobertura` con qué puntos pudo evaluar de verdad y un veredicto `ok_parcial` cuando alguno no era evaluable. **Esto es deliberado**: un verificador que no distingue «comprobado y correcto» de «no he podido comprobarlo» repite exactamente el fallo de `markitdown-mcp` (cadena vacía con `isError: false`).
+- **The only data of the contract that requires decoding pixels: `min(alfa)`** (pitfall 1, «alfa trivial” **734,6 ms** with `magick -format "%[fx:minima.a]"` about a PNG 1920×1080 — **1.975× complete verification in process**. In this prototype it is injected from the characterization of the entrance (which a real orchestrator calculates **once per entry**, not one per output). A calculation in process is without writing.
+- **Rules that require comparing pixels**: I3 (flat on black or white), I6/I7 (RMSE/PSNR), V6/V8 (framemd5, PSNR), A4/A5 (md5 of PCM **fidelity**, not the contract §4.2; its cost is that of a `magick compare` or a `ffmpeg -f md5`, I mean, the order of conversion itself.
+- **The 7 cases `no_evaluable`** of `referencia.json` (DOCX↔PDF, EPUB, SVG, OCR, qpdf, vips) have no engine in this machine and therefore have no output to verify **he doesn't give them for good**: returns a field `cobertura` with what points he could actually evaluate and a verdict `ok_parcial` when one was not evaluated. **This is deliberate**: a verifier who does not distinguish “comprovised and correct” from “I have not been able to check it” exactly repeats the failure of `markitdown-mcp` (empty chain `isError: false`).
 
 ---
 
-## 2. Coste unitario por punto del contrato — **MEDIDO**
+## 2. Unit cost per contract point — **MEASURED**
 
-Mediana de **53 salidas × 15 repeticiones por fichero** = 795 muestras por motor. Etiqueta según el testigo de CPU medido antes y después de la tanda (el `harness.sh` original etiqueta por ruido de GPU; aquí no se usa la GPU). Datos crudos: `bench/salidas-verificacion/puntos.json`.
+Median of **53 outputs × 15 repetitions by file** = 795 motor samples. Tag according to the CPU witness measured before and after the batch (the one `harness.sh` original GPU noise tag; here is not used the GPU). Raw data: `bench/salidas-verificacion/puntos.json`.
 
-### Motor **en proceso** — `[limpia]`
+### Engine **in process** — `[limpia]`
 
-| Categoría | sonda | p1 firma | p2 flujos | p3 props | p4 pedido | **lógica** | **TOTAL** |
+| Category | probe | p1 signature | p2 flows | p3 props | p4 order | **logic** | **TOTAL** |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| imagen | 0,277 | 0,047 | 0,0010 | 0,0015 | 0,0105 | 0,062 | **0,355 ms** |
+| image | 0,277 | 0,047 | 0,0010 | 0,0015 | 0,0105 | 0,062 | **0,355 ms** |
 | audio | 0,251 | 0,039 | 0,0041 | 0,0022 | 0,0154 | 0,060 | **0,315 ms** |
-| vídeo | 0,770 | 0,056 | 0,0046 | 0,0029 | 0,0163 | 0,081 | **0,899 ms** |
+| video | 0,770 | 0,056 | 0,0046 | 0,0029 | 0,0163 | 0,081 | **0,899 ms** |
 | pdf | 0,281 | 0,045 | 0,0009 | 0,0012 | 0,0113 | 0,059 | **0,350 ms** |
-| datos | 0,312 | 0,050 | 0,0010 | 0,0023 | 0,0101 | 0,064 | **0,384 ms** |
-| **todas** | 0,297 | 0,046 | 0,0012 | 0,0017 | 0,0120 | **0,064** | **0,372 ms** |
+| data | 0,312 | 0,050 | 0,0010 | 0,0023 | 0,0101 | 0,064 | **0,384 ms** |
+| **all** | 0,297 | 0,046 | 0,0012 | 0,0017 | 0,0120 | **0,064** | **0,372 ms** |
 
-### Motor **por subprocesos** — `[limpia]`
+### Engine **by subprocess** — `[limpia]`
 
-| Categoría | sonda | p1 firma | p2 flujos | p3 props | p4 pedido | **lógica** | **TOTAL** |
+| Category | probe | p1 signature | p2 flows | p3 props | p4 order | **logic** | **TOTAL** |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| imagen | 67,34 | 0,117 | 0,0016 | 0,0023 | 0,0190 | 0,140 | **67,48 ms** |
+| image | 67,34 | 0,117 | 0,0016 | 0,0023 | 0,0190 | 0,140 | **67,48 ms** |
 | audio | 47,44 | 0,107 | 0,0063 | 0,0033 | 0,0259 | 0,142 | **47,59 ms** |
-| vídeo | 51,32 | 0,111 | 0,0058 | 0,0033 | 0,0199 | 0,140 | **51,44 ms** |
+| video | 51,32 | 0,111 | 0,0058 | 0,0033 | 0,0199 | 0,140 | **51,44 ms** |
 | pdf | 169,20 | 0,102 | 0,0015 | 0,0021 | 0,0191 | 0,125 | **169,30 ms** |
-| datos | 0,26 | 0,047 | 0,0009 | 0,0019 | 0,0091 | 0,059 | **0,32 ms** |
-| **todas** | 53,88 | 0,109 | 0,0018 | 0,0024 | 0,0201 | 0,136 | **54,06 ms** |
+| data | 0,26 | 0,047 | 0,0009 | 0,0019 | 0,0091 | 0,059 | **0,32 ms** |
+| **all** | 53,88 | 0,109 | 0,0018 | 0,0024 | 0,0201 | 0,136 | **54,06 ms** |
 
-### El resultado que reordena el problema
+### The result that the problem is redoubled
 
-**La lógica de los cuatro puntos del contrato cuesta 0,064 ms.** Comparar dos diccionarios es gratis. **El 99,75 % del coste con subprocesos (53,88 de 54,06 ms) es la sonda**, y la sonda es sobre todo **crear un proceso**.
+**The logic of the four points of the contract costs 0,064 ms.** Compare two dictionaries is free. **The 99,75 % of the cost with subprocesses (53,88 of 54,06 ms) is the probe**, and the probe is mostly **create a process**.
 
-- El punto 2 (flujos) —el que `HUECOS.md` teme por «un `ffprobe` por salida»— cuesta **0,0012 ms** de lógica. El `ffprobe` no lo paga el punto 2: lo paga la decisión de arquitectura.
-- El punto 1 (firma) es **el más caro de la lógica** (0,046 ms) —es el único que abre el fichero por su cuenta— y cuadruplica al punto 4, que le sigue. Aun así, **la sonda cuesta 6,4 veces más que él**.
-- La categoría **datos** cuesta lo mismo con los dos motores (0,38 frente a 0,32 ms) **porque no hay binario externo que aporte nada**: CSV y JSON se parsean en Python en ambos casos. Es el control negativo del experimento.
+- Point 2 (flow) — the one that `HUECOS.md` fears for “a `ffprobe` by way of output”—costs **0,0012 ms** of logic `ffprobe` don't pay the point 2: pays it the decision of architecture.
+- Point 1 (signature) is **the most expensive of logic** (0,046 ms) — is the only one who opens the file on his own — and quadruples the point 4, follow him, **the probe costs 6,4 times more than he**.
+- Category **data** the same thing with the two engines (0,38 compared with 0,32 ms) **because there is no external binary that contributes nothing**: CSV and JSON are stopped in Python in both cases. It is the negative control of the experiment.
 
-### Coste desnudo de las sondas externas — **MEDIDO** (n=11, `[limpia]`)
+### Naked body of outer probes — **MEASURED** (n=11, `[limpia]`)
 
-| Orden | Mediana |
+| Command | Median |
 |---|---:|
-| `magick -version` (solo arrancar) | 24,2 ms |
-| `ffprobe` sobre un MP3 de 194 KB | 51,0 ms |
-| `ffprobe -version` (solo arrancar) | 57,1 ms |
-| `ffprobe` sobre un MP4 de 16 MB | 64,2 ms |
-| `ffprobe` sobre un MKV de 4 MB con 2 pistas | 83,5 ms |
-| `magick identify` sobre un PNG de 1920×1080 | 205,5 ms |
-| `magick identify` sobre un TIFF de 72 MB a 16 bits | 217,6 ms |
-| `magick` mínimo del canal alfa (PNG 1920×1080) | 734,6 ms |
+| `magick -version` (just start) | 24,2 ms |
+| `ffprobe` on a MP3 of 194 KB | 51,0 ms |
+| `ffprobe -version` (just start) | 57,1 ms |
+| `ffprobe` on a MP4 of 16 MB | 64,2 ms |
+| `ffprobe` about a MKV 4 MB with 2 tracks | 83,5 ms |
+| `magick identify` about a PNG 1920×1080 | 205,5 ms |
+| `magick identify` about a TIFF 72 MB to 16 bits | 217,6 ms |
+| `magick` alpha channel minimum (PNG) 1920×1080) | 734,6 ms |
 
-**`ffprobe` sobre un MP4 de 16 MB cuesta 64 ms y sobre un MP3 de 194 KB cuesta 51 ms: 13 ms de diferencia para 84× más fichero.** El coste **no** está en leer: está en existir.
+**`ffprobe` on a MP4 of 16 MB costs 64 ms and on a MP3 of 194 KB costs 51 ms: 13 ms difference for 84× more file.** The cost **no** is in reading: it is in existence.
 
-### El suelo de Windows, remedido — **MEDIDO**
+### Windows floor, remedied — **MEASURED**
 
-`ANALISIS-COMPLETO.md` §5.3 fija el suelo de creación de proceso en **49 ms**. Aquí `cmd /c exit` dio:
+`ANALISIS-COMPLETO.md` §5.3 set the process creation floor in **49 ms**. Here `cmd /c exit` returned:
 
-| Condición | Mediana |
+| Status | Median |
 |---|---:|
-| máquina en reposo, n=25 | **14,0 ms** `[limpia]` |
-| documentado en `ANALISIS-COMPLETO.md` §5.3, n=25 | 49 ms |
-| inmediatamente después de ~1.500 lanzamientos de proceso, n=15 | **91,0 ms** |
+| machine at rest, n=25 | **14,0 ms** `[limpia]` |
+| documented in `ANALISIS-COMPLETO.md` §5.3, n=25 | 49 ms |
+| immediately after ~1.500 process releases, n=15 | **91,0 ms** |
 
-**El suelo no es una constante: varía 6,5× con la carga reciente de la máquina.** Y esa variación es exactamente el régimen en el que trabaja un lote. Es un argumento adicional, y no menor, contra pagar ese suelo 53 veces seguidas.
+**The ground is not a constant: it varies 6,5× with the recent load of the machine.** And that variation is exactly the regime in which a lot works. It is an additional argument, and not less, against paying that floor 53 times in a row.
 
 ---
 
-## 3. La ratio verificar ÷ convertir — la cifra que sostiene el diferenciador
+## 3. The ratio to verify ÷ to convert — the figure that the differentiation maintains
 
-`referencia.json` dice explícitamente *«NO se han tomado mediciones de tiempo»*. Se han tomado aquí: las **39 órdenes** del patrón oro, reejecutadas con las mismas invocaciones, salida al temporal y borrada después. Repeticiones según coste: **n=9** por debajo de 1,5 s, **n=5** hasta 8 s, **n=3** por encima. Datos: `conversion.json` y `ratio.json`.
+`referencia.json` explicitly *«Time measurements have not been taken»*. They've taken here: the **39 orders** of the gold standard, with the same invocations, output to the temporary and then erased: **n=9** below 1,5 s, **n=5** up to 8 s, **n=3** above: `conversion.json` and `ratio.json`.
 
-Las 39 conversiones suman **74,9 s**. Verificar las 39 salidas: **24,2 ms en proceso**, **7.203 ms con subprocesos**.
+The 39 conversions add up **74,9 s**. Verify the 39 outputs: **24,2 ms in process**, **7.203 ms with subprocess**.
 
-### Ratio por categoría — **MEDIDO**
+### Ratio by category — **MEASURED**
 
-| Categoría | Convertir (mediana) | **En proceso** | **ratio** | Subprocesos (mejor caso, `[limpia]`) | **ratio** | Subprocesos (en tanda sostenida) | **ratio** |
+| Category | Convert (median)) | **In process** | **ratio** | Sub-processes (best case, `[limpia]`) | **ratio** | Subprocesses (in sustained batch)) | **ratio** |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| imagen | 154,2 ms | 0,355 ms | **0,23 %** | 67,5 ms | 43,8 % | 52,1 ms | 27,3 % |
+| image | 154,2 ms | 0,355 ms | **0,23 %** | 67,5 ms | 43,8 % | 52,1 ms | 27,3 % |
 | audio | 158,6 ms | 0,315 ms | **0,20 %** | 47,6 ms | 30,0 % | 287,4 ms | **153,3 %** |
-| vídeo | 578,6 ms | 0,899 ms | **0,16 %** | 51,4 ms | 8,9 % | 106,8 ms | 37,3 % |
+| video | 578,6 ms | 0,899 ms | **0,16 %** | 51,4 ms | 8,9 % | 106,8 ms | 37,3 % |
 | pdf | 243,1 ms | 0,350 ms | **0,14 %** | 169,3 ms | 69,6 % | 178,0 ms | 84,3 % |
-| datos | 107,5 ms | 0,384 ms | **0,36 %** | 0,32 ms | 0,30 % | 0,37 ms | 0,31 % |
-| **las 39 órdenes** | **74.865 ms** | **24,2 ms** | **0,032 %** | — | — | **7.203 ms** | **9,6 %** |
+| data | 107,5 ms | 0,384 ms | **0,36 %** | 0,32 ms | 0,30 % | 0,37 ms | 0,31 % |
+| **the 39 orders** | **74.865 ms** | **24,2 ms** | **0,032 %** | — | — | **7.203 ms** | **9,6 %** |
 
-*(La columna «mejor caso» usa el coste por fichero medido en condiciones limpias; la columna «tanda sostenida» usa el coste medido fichero a fichero dentro de la propia tanda de 39×9 verificaciones, que es el régimen real de un lote. Ambas son ciertas; la segunda es la que se paga.)*
+*(The “best case” column uses the cost per file measured in clean conditions; the “sustained” column uses the measured file cost to file within the own batch of the file 39×9 checks, which is the real regime of a lot. Both are true; the second is the one that is paid.)*
 
-### El corolario incómodo — **MEDIDO**
+### The uncomfortable corollary — **MEASURED**
 
-**En 15 de las 39 órdenes del patrón oro (38 %), verificar con subprocesos cuesta MÁS que convertir.**
+**In 15 of the 39 orders of the gold standard (38 %), verify with subprocesses costs MORE than to convert.**
 
 `img.alpha2jpg.negro`, `img.alpha2jpg.blanco`, `img.trivial2webp.lossy`, `img.trivial2webp.lossless`, `pdf.rasterizado`, `vid.mkv2mp4.copy`, `vid.2gif.naive`, `vid.extraer.copy`, `aud.wav2mp3`, `aud.wav2flac`, `aud.flac2wav`, `aud.flac2mp3`, `aud.flac2opus`, `aud.mp32wav`, `aud.mp32flac`.
 
-Los peores casos son demoledores:
+The worst cases are demolishing:
 
-| Orden | Convertir | Verificar (subproceso) | Ratio |
+| Command | Convert | Verify (subprocess) | Ratio |
 |---|---:|---:|---:|
 | `aud.flac2wav` | 96,6 ms | 383,9 ms | **397 %** |
 | `aud.mp32wav` | 155,6 ms | 314,1 ms | **202 %** |
 | `img.trivial2webp.lossy` | 30,1 ms | 62,1 ms | **206 %** |
 | `vid.mkv2mp4.copy` (remux) | 65,6 ms | 106,8 ms | **163 %** |
 
-**El patrón es nítido: cuanto más barata es la conversión, peor sale la ratio.** Un remux `-c copy`, un cambio de contenedor de audio, un PNG de 64×64 → WebP: son las conversiones **más frecuentes** en un conversor generalista, y son precisamente en las que el `ffprobe` de verificación duplica o cuadruplica el trabajo.
+**The pattern is sharp: the cheaper the conversion, the worse the ratio comes.** A remux `-c copy`, a change of audio container, a PNG of 64×64 → WebP: are conversions **more frequent** in a generalist converter, and they are precisely in which the `ffprobe` double or quadruple verification work.
 
-**Con el motor en proceso, la peor ratio de las 39 es 3,14 %** (`vid.mkv2mp4.copy`, un remux de 4 MB en 66 ms verificado en 2,06 ms). Ninguna pasa del 3,2 %.
+**With the engine in process, the worst ratio of the 39 is 3,14 %** (`vid.mkv2mp4.copy`, a remux 4 MB 66 ms verified in 2,06 ms). None passes from 3,2 %.
 
 ---
 
-## 4. Subprocesos frente a en proceso — la comparación, con números
+## 4. Subprocesses versus in process — comparison, with numbers
 
-| Métrica | En proceso | Subprocesos | Factor |
+| Metric | In process | Sub-processes | Factor |
 |---|---:|---:|---:|
-| Verificación completa, mediana por fichero | **0,372 ms** | 54,06 ms | **145×** |
-| Peor categoría de cada motor | 0,899 ms (vídeo) | 169,3 ms (pdf) | 188× |
-| Ratio verificar/convertir, mediana por categoría | 0,14–0,36 % | 8,9–70 % (hasta 397 % por orden) | ~180× |
-| Lote de 53 salidas, en serie | **26,1 ms** | 6.740 ms | **258×** |
-| Lote de 53 salidas, mejor configuración | **15,6 ms** (4 procesos) | 3.774 ms (24 hilos) | **242×** |
-| Procesos lanzados por verificación | **0** | 1 (2 si hay que sondear también la entrada) | — |
-| Líneas de código del sondeo | 671 | 98 | 6,8× |
-| Dependencias externas | ninguna | ffmpeg, ImageMagick, Ghostscript instalados y en el PATH | — |
+| Complete verification, median by file | **0,372 ms** | 54,06 ms | **145×** |
+| Worse category of each motor | 0,899 ms (video) | 169,3 ms (pdf) | 188× |
+| Ratio verify/convert, median by category | 0,14–0,36 % | 8,9–70 % (up to 397 % by order) | ~180× |
+| Lot of 53 outputs, in series | **26,1 ms** | 6.740 ms | **258×** |
+| Lot of 53 outputs, better configuration | **15,6 ms** (4 processes) | 3.774 ms (24 threads) | **242×** |
+| Processes launched by verification | **0** | 1 (2 if you have to sound the entrance too) | — |
+| Code lines of the probe | 671 | 98 | 6,8× |
+| External units | none | FFmpeg, ImageMagick, Ghostscript installed and in the PATH | — |
 
-### Bytes leídos del disco — **MEDIDO**
+### Bytes read from the disk — **MEASURED**
 
-Sondear en proceso **las 53 salidas del patrón oro (204,9 MB en disco) lee 334,6 KB: el 0,163 %.**
+Sondear in process **the 53 gold standard outputs (204,9 MB on disk) read 334,6 KB: the 0,163 %.**
 
-| Fichero | En disco | Leído | % |
+| File | On disk | Read | % |
 |---|---:|---:|---:|
 | `16bit_tif-to-d16.png` | 61.849.791 B | **133 B** | 0,0000 % |
 | `16bit_tif-to-d8.png` | 18.943.503 B | 141 B | 0,0007 % |
@@ -207,226 +209,226 @@ Sondear en proceso **las 53 salidas del patrón oro (204,9 MB en disco) lee 334,
 | `tipico_mp4-to.mkv` | 16.235.751 B | 932 B | 0,0057 % |
 | `2pistas_mkv-to-COPY.mp4` | 4.085.275 B | 1.397 B | 0,0342 % |
 
-**Verificar un PNG de 61 MB cuesta 133 bytes de lectura.** Toda la información del contrato —firma, dimensiones, profundidad, alfa, ppp— vive en los primeros bytes. La estrategia en proceso no es «más rápida haciendo lo mismo»: **hace radicalmente menos trabajo**, porque no decodifica el fichero.
+**Verify a PNG 61 MB costs 133 bytes of reading.** All the information on the contract —signature, dimensions, depth, alpha, dpi — lives in the first bytes. The strategy in process is not “quicker doing the same thing»: **it's radically less work**, because it doesn't decode the file.
 
-### Diferencias de comportamiento entre los dos motores — **MEDIDO**
+### Behavioral differences between the two engines — **MEASURED**
 
-No son intercambiables al 100 %. Lo detectado:
+They are not interchangeable to 100 %. It was detected:
 
-| Aspecto | En proceso | Subproceso | Quién acierta |
+| Aspect | In process | Subprocess | Who's right |
 |---|---|---|---|
-| Duración de un Opus de 8,000 s | **8,0000 s** (resta el *pre-skip* de `OpusHead`) | 8,0065 s | en proceso |
-| Duración de la pista de audio de `tipico.mp4` | 20,0232 s (`mdhd` crudo) | 20,0000 s (aplica la *edit list*) | subproceso |
-| Bitrate por pista en MP4 | no lo calcula | sí | subproceso |
-| `MediaBox` de un PDF | gratis, leyendo bytes | requiere ampliar el PostScript de `gs` | empate tras ampliarlo |
-| `min(alfa)` | **no puede** sin decodificar | 734,6 ms | subproceso |
-| Resolución de un PNG | ppm → ppp, correcto | `%x` devuelve **píxeles por centímetro**: un PNG de 150 ppp sale como «59» | en proceso (el subproceso necesita `%U`) |
+| Duration of an Opus 8,000 s | **8,0000 s** (subtract *pre-skip* of `OpusHead`) | 8,0065 s | in process |
+| Duration of audio track `tipico.mp4` | 20,0232 s (`mdhd` raw) | 20,0000 s (applies the *edit list*) | subprocess |
+| Bitrate by track MP4 | I don't calculate | yes | subprocess |
+| `MediaBox` of a PDF | free, reading bytes | requires expanding the PostScript `gs` | tie after widening |
+| `min(alfa)` | **he can't** without decoding | 734,6 ms | subprocess |
+| Resolution of a PNG | ppm → dpi, correct | `%x` returns **pixels per centimeter**: a PNG of 150 dpi comes out like «59» | in process (the subprocess needs `%U`) |
 
-**Recomendación: el motor en proceso como camino principal, los binarios externos como excepción explícita y minoritaria.**
+**Recommendation: the motor in process as the main road, external binary as explicit and minority exception.**
 
-1. Puntos 1, 2 y 3, y la mayor parte del 4: **siempre en proceso**. Cubren los cinco fallos reales.
-2. `ffprobe` **solo** cuando la salida es audio o vídeo **y** hay que comprobar bitrate por pista o alinear con una *edit list*. No por defecto.
-3. Los datos que exigen píxeles (`min(alfa)`, PSNR, framemd5) se calculan **una vez por entrada**, se cachean con el hash de contenido y **nunca** por salida. Con 5 salidas por entrada, el coste de `min(alfa)` se divide por 5.
-4. Si aun así hay que lanzar un proceso, **hazlo una sola vez por fichero y extrae todo de una pasada**. `ffprobe -show_format -show_streams` da los puntos 2, 3 y 4 en la misma invocación; pedirlos por separado triplicaría el coste sin añadir nada.
-
----
-
-## 5. El lote, que es donde `HUECOS.md` temía el problema
-
-`HUECOS.md` dice literalmente: *«un `ffprobe` por salida no es gratis en lote»*. **Confirmado, y con la magnitud.** Datos: `bench/salidas-verificacion/lote.json`, n=5 por configuración.
-
-### Lote de las 53 salidas del patrón oro (204,9 MB)
-
-| Configuración | Total | Por fichero | Escalado |
-|---|---:|---:|---|
-| **suelo: `cmd /c exit` × 1** | 14,0 ms | — | — |
-| en proceso, serie | **26,1 ms** | 0,49 ms | referencia |
-| en proceso, 4 hilos | 24,4 ms | 0,46 ms | ×1,07 |
-| en proceso, 12 hilos | 26,8 ms | 0,51 ms | ×0,97 |
-| en proceso, 24 hilos | 32,1 ms | 0,61 ms | **×0,81 (peor)** |
-| en proceso, **4 procesos** | **15,6 ms** | **0,29 ms** | **×1,67** |
-| en proceso, 12 procesos | 42,8 ms | 0,81 ms | ×0,61 (peor) |
-| subproceso, serie | **6.740 ms** | 127,2 ms | referencia |
-| subproceso, 4 hilos | 5.586 ms | 105,4 ms | ×1,21 |
-| subproceso, 12 hilos | 3.928 ms | 74,1 ms | ×1,72 |
-| subproceso, 24 hilos | 3.774 ms | 71,2 ms | **×1,79 (techo)** |
-
-### El caso peor: 24 vídeos grandes (`corpus/video/`, 8 pasadas de 3 ficheros = 483 MB)
-
-| Configuración | Total | Por fichero | Escalado |
-|---|---:|---:|---|
-| en proceso, serie | **11,2 ms** | **0,47 ms** | referencia |
-| en proceso, 4 hilos | 28,4 ms | 1,18 ms | ×0,39 |
-| en proceso, 4 procesos | 11,3 ms | 0,47 ms | ×0,99 |
-| subproceso, serie | 1.982 ms | 82,6 ms | referencia |
-| subproceso, 4 hilos | 574 ms | 23,9 ms | ×3,45 |
-| subproceso, 12 hilos | 535 ms | 22,3 ms | ×3,71 |
-| subproceso, 24 hilos | 502 ms | 20,9 ms | **×3,95** |
-
-### Dónde está el cuello — **MEDIDO**
-
-**No es el disco.** El sondeo en proceso lee el 0,163 % de los bytes; 483 MB de vídeo se verifican en 11,2 ms leyendo unos pocos KB. Un cuello de disco daría un tiempo proporcional al tamaño, y **el fichero de 61 MB no cuesta más que el de 42 KB**.
-
-**No es el parseo.** La lógica de los cuatro puntos son 0,064 ms de 0,372. El parseo de cabeceras (0,297 ms) es lo más caro **del motor barato**, y es 181 veces más barato que el caro.
-
-**Es la creación de proceso.** Tres pruebas convergentes:
-
-1. **El escalado se estanca en ×1,79 con 24 hilos sobre 12 núcleos** para las 53 salidas. Si el cuello fuera CPU, 12 hilos darían cerca de ×12; si fuera disco, los hilos no darían nada. ×1,79 con 24 hilos es la firma de un recurso serializado en el núcleo del sistema: la creación de procesos.
-2. **Con ficheros grandes el escalado sube a ×3,95**, porque entonces `ffprobe` sí hace trabajo real que se solapa. Es decir: **cuanto menos trabajo útil hay que hacer, peor escala** — justo al revés de lo intuitivo.
-3. **El suelo de proceso pasa de 14 ms en reposo a 91 ms tras una tanda de lanzamientos.** Los 53 procesos de un lote se degradan entre sí.
-
-**El corolario para FileX:** el paralelismo **no rescata** la estrategia de subprocesos. En el mejor caso (24 hilos) el lote de 53 salidas baja de 6.740 a 3.774 ms; **el motor en proceso en serie, sin paralelizar nada, tarda 26,1 ms.** Sigue siendo **145× más rápido que el subproceso paralelizado al máximo**.
-
-**Y para el motor en proceso, paralelizar es casi todo pérdida.** Los hilos no ayudan (el parseo es CPU puro bajo el GIL) y con 24 hilos empeora un 19 %. Un grupo de 4 procesos persistente da ×1,67 sobre 53 ficheros y **nada** sobre 24 ficheros grandes, porque a 0,47 ms por tarea el reparto cuesta más que el trabajo. **Recomendación: verificar en serie, en el mismo proceso, dentro del hilo que hizo la conversión.**
+1. Points 1, 2 and 3, and most of the 4: **always in process**. Cover the five real flaws.
+2. `ffprobe` **only** when output is audio or video **and** you have to check bitrate by track or align with a *edit list*. No.
+3. Data that require pixels (`min(alfa)`, PSNR, framemd5) are calculated **once per entry**, they're falling with the content hash and **never** by way out 5 outputs per entry, cost of `min(alfa)` is divided by 5.
+4. If you still have to launch a process, **do it once per file and extract everything from a past**. `ffprobe -show_format -show_streams` give the points 2, 3 and 4 in the same invocation; to ask them separately would triple the cost without adding anything.
 
 ---
 
-## 6. Los cinco fallos reproducidos — ¿los atrapa? **Sí, los cinco**
+## 5. The lot, which is where `HUECOS.md` I was afraid of the problem
 
-Datos: `bench/salidas-verificacion/fallos.json` y `fallos.txt`. Cada caso se ejecuta contra los dos motores.
+`HUECOS.md` it says literally: *«a `ffprobe` by way out is not free on lot»*. **Confirmed, and with the magnitude.** Data: `bench/salidas-verificacion/lote.json`, n=5 by configuration.
 
-| # | Fallo | Origen | Punto y regla | En proceso | Subproceso |
+### Lot of the 53 gold standard outputs (204,9 MB)
+
+| Configuration | Total | By file | Scaling |
+|---|---:|---:|---|
+| **floor: `cmd /c exit` × 1** | 14,0 ms | — | — |
+| in process, series | **26,1 ms** | 0,49 ms | reference |
+| in process, 4 threads | 24,4 ms | 0,46 ms | ×1,07 |
+| in process, 12 threads | 26,8 ms | 0,51 ms | ×0,97 |
+| in process, 24 threads | 32,1 ms | 0,61 ms | **×0,81 (worse)** |
+| in process, **4 processes** | **15,6 ms** | **0,29 ms** | **×1,67** |
+| in process, 12 processes | 42,8 ms | 0,81 ms | ×0,61 (worse) |
+| subprocess, series | **6.740 ms** | 127,2 ms | reference |
+| subprocess, 4 threads | 5.586 ms | 105,4 ms | ×1,21 |
+| subprocess, 12 threads | 3.928 ms | 74,1 ms | ×1,72 |
+| subprocess, 24 threads | 3.774 ms | 71,2 ms | **×1,79 (ceiling)** |
+
+### The worst case: 24 videos big (`corpus/video/`, 8 past 3 files = 483 MB)
+
+| Configuration | Total | By file | Scaling |
+|---|---:|---:|---|
+| in process, series | **11,2 ms** | **0,47 ms** | reference |
+| in process, 4 threads | 28,4 ms | 1,18 ms | ×0,39 |
+| in process, 4 processes | 11,3 ms | 0,47 ms | ×0,99 |
+| subprocess, series | 1.982 ms | 82,6 ms | reference |
+| subprocess, 4 threads | 574 ms | 23,9 ms | ×3,45 |
+| subprocess, 12 threads | 535 ms | 22,3 ms | ×3,71 |
+| subprocess, 24 threads | 502 ms | 20,9 ms | **×3,95** |
+
+### Where's the neck — **MEASURED**
+
+**It's not the record.** The process probe reads 0,163 % of the bytes; 483 MB of video is verified in 11,2 ms reading a few KBs. A disk neck would give a time proportional to size, and **the file 61 MB is only worth 42 KB**.
+
+**It's not the parseo.** The logic of the four points is 0,064 ms 0,372. The header parseo (0,297 ms) is the most expensive **cheap motor**, and it is 181 times cheaper than expensive.
+
+**It is the creation of the process.** Three convergent tests:
+
+1. **The climbing is stagnating in ×1,79 with 24 threads on 12 cores** for the 53 if the neck were CPU, 12 yarns would give near ×12; if it were a record, the threads wouldn't give anything. ×1,79 with 24 threads is the signature of a serialized resource in the core of the system: the creation of processes.
+2. **With large files the climbing goes up to ×3,95**, 'Cause then `ffprobe` does real work that he flies: **the less useful work to do, the worse scale** — right upside down the intuitive.
+3. **The process floor passes from 14 ms at rest to 91 behind a pitch.** The 53 processes of a lot degraded to each other.
+
+**The choir for FileX:** the parallelism **not rescued** the strategy of subprocesses. In the best case (24 yarns) lot of 53 low outputs 6.740 to 3.774 ms; **the engine in process in series, without parallizing anything, takes 26,1 ms.** Remains **145× faster than the parallelized subprocess to the maximum**.
+
+**And for the engine in process, to parallelize is almost all loss.** The threads do not help (the parseum is pure CPU under the GIL) and with 24 threads make a 19 %. A group of 4 persistent processes ×1,67 on 53 files and **nothing** on 24 large files, because to 0,47 ms per task the cast costs more than the work. **Recommendation: to verify in series, in the same process, within the thread that made the conversion.**
+
+---
+
+## 6. The five faults reproduced — catches them? **Yes, all five**
+
+Data: `bench/salidas-verificacion/fallos.json` and `fallos.txt`. Each case runs against the two engines.
+
+| # | Failure | Source | Period and rule | In process | Subprocess |
 |---|---|---|---|---|---|
-| 1 | **PNG con extensión `.avif`** | ConvertX | p1 · G3 | **FALLO** en 22,4 ms* | **FALLO** en 272,5 ms |
-| 2 | **Pierde una pista de audio** (`ffmpeg` sin `-map 0` sobre `patologico_2pistas.mkv`, rc=0) | ConvertX y SnapOtter | p2 · V3 (esperado 2, obtenido 1) | **FALLO** en 0,99 ms | **FALLO** en 98,8 ms |
-| 3 | **Degradación de 16 a 8 bits** (`patologico_16bit.tif` → PNG sin pedir `-depth 8`) | SnapOtter | p4 · I4 (esperado 16, obtenido 8) | **FALLO** en 0,28 ms | **FALLO** en 899,3 ms |
-| 4a | **Redimensionado no solicitado con barras** (1920×1080 → 800×600, contenido 800×450) | image-worker-mcp | p4 · I1/V7 + aviso de relación de aspecto | **FALLO** en 0,43 ms | **FALLO** en 47,0 ms |
-| 4b | **Control: el mismo JPEG→PNG sin tocar la geometría** | — | ninguna | **OK** en 0,52 ms | **OK** en 114,0 ms |
-| 5 | **Fichero de 0 bytes como éxito** | video-audio-mcp | p1 · G1 + p3 · G2 | **FALLO** en 0,25 ms | **FALLO** en 0,27 ms |
+| 1 | **PNG with extension `.avif`** | ConvertX | p1 · G3 | **FAILURE** in 22,4 ms* | **FAILURE** in 272,5 ms |
+| 2 | **Lose an audio track** (`ffmpeg` without `-map 0` on `patologico_2pistas.mkv`, rc=0) | ConvertX and SnapOtter | p2 · V3 (expected 2, obtained 1) | **FAILURE** in 0,99 ms | **FAILURE** in 98,8 ms |
+| 3 | **Degradation 16 to 8 bits** (`patologico_16bit.tif` → PNG without asking `-depth 8`) | SnapOtter | p4 · I4 (expected 16, obtained 8) | **FAILURE** in 0,28 ms | **FAILURE** in 899,3 ms |
+| 4th | **Non-solicited re-size with bars** (1920×1080 → 800×600, contents 800×450) | image-worker-mcp | p4 · I1/V7 + aspect ratio notice | **FAILURE** in 0,43 ms | **FAILURE** in 47,0 ms |
+| 4b | **Control: the same JPEG→PNG without touching the geometry** | — | none | **OK** in 0,52 ms | **OK** in 114,0 ms |
+| 5 | **File for 0 bytes as success** | video-audio-mcp | p1 · G1 + p3 · G2 | **FAILURE** in 0,25 ms | **FAILURE** in 0,27 ms |
 
-\* *el caso 1 mide 22,4 ms porque el fichero se acaba de crear y la lectura es en frío; en caliente cuesta lo mismo que los demás.*
+\* *the case 1 measures 22,4 ms because the file just created and the reading is cold; hot it costs the same as the others.*
 
-**Los tres primeros son la prueba de aceptación del hito 3 de `PLAN-ORQUESTADOR.md` §7: superada, con los dos motores.**
+**The first three are the test of acceptance of the milestone 3 of `PLAN-ORQUESTADOR.md` §7: overwhelmed, with the two engines.**
 
-Observaciones:
+Observations:
 
-- **El caso 4 exige el punto 4 y solo el punto 4.** El PNG de 800×600 es un PNG válido (punto 1 ✓), no es audiovisual (punto 2 no aplica), y es internamente coherente (punto 3 ✓). Sin comparar contra la entrada, **`image-worker-mcp` habría pasado limpio**. Confirma lo que `mcp-refs-multimedia.md` §6.2 anticipó.
-- **El caso 4a se detecta dos veces**: por dimensiones (1920×1080 → 800×600, `fallo`) y por relación de aspecto (1,778 → 1,333, `aviso`). La segunda comprobación es la que atraparía un redimensionado **con el lienzo correcto pero con barras**, que es el caso de `trivial.png` ampliado ×9,75 en aquel informe.
-- **El caso 5 es el único donde los dos motores cuestan lo mismo** (0,25 frente a 0,27 ms): un fichero de 0 bytes se descarta antes de lanzar nada. El fallo más grave del catálogo es también el más barato de detectar.
-- **El caso 3 tiene truco, y es deliberado:** el fichero verificado es el **mismo** `16bit_tif-to-d8.png` que en el §7 pasa como correcto. Lo único que cambia es el **pedido**. Con `-depth 8` solicitado es una conversión impecable; sin solicitarlo es una degradación silenciosa. **El contrato no juzga ficheros: juzga ficheros contra pedidos.**
+- **The case 4 demands the point 4 and only the point 4.** The PNG of 800×600 is a valid PNG (point 1 ✓), is not audiovisual (point 2 does not apply), and is internally coherent (point 3 ✓). Unlike the entrance, **`image-worker-mcp` I would have gone clean**. Confirm what `mcp-refs-multimedia.md` §6.2 anticipation.
+- **Case 4a is detected twice**: by dimensions (1920×1080 → 800×600, `fallo`) and by aspect ratio (1,778 → 1,333, `aviso`). The second check is the one that would catch a re-dimension **with the correct canvas but with bars**, that is the case of `trivial.png` expanded ×9,75 in that report.
+- **The case 5 it's the only one where the two engines cost the same** (0,25 compared with 0,27 ms): a file 0 bytes is discarded before launching anything. The most serious failure of the catalog is also the cheapest to detect.
+- **The case 3 he's got a trick, and he's deliberate:** the verified file is the **same** `16bit_tif-to-d8.png` in the §7 the only thing that changes is the **order**. With `-depth 8` requested is an impeccable conversion; without requesting it is a silent degradation. **The contract does not judge files: it judges files against orders.**
 
 ---
 
-## 7. Falsos positivos: **0 de 53, con los dos motores** — **MEDIDO**
+## 7. False positives: **0 of 53, with the two engines** — **MEASURED**
 
-Un verificador que grita ante conversiones correctas es inservible. Se ejecutó el contrato completo contra **las 53 salidas caracterizadas del patrón oro**, con su entrada y su pedido reconstruidos a partir de las 39 órdenes. Datos: `correccion.json`, `correccion.txt`.
+A verifier that screams at correct conversions is unfeasible. The complete contract against the **the 53 gold patterned outputs**, with your entry and your order reconstructed from the 39 orders: `correccion.json`, `correccion.txt`.
 
-| Métrica | En proceso | Subproceso |
+| Metric | In process | Subprocess |
 |---|---:|---:|
-| Salidas evaluadas | 53 | 53 |
-| **Falsos positivos** (`fallo` sobre una salida correcta) | **0** | **0** |
-| **Falsos negativos** (`ok` sobre el contraejemplo deliberado) | **0** | **0** |
-| Cobertura parcial (algún punto no evaluable) | 0 | 0 |
-| Avisos (todos legítimos) | 3 | 4 |
+| Exited | 53 | 53 |
+| **False positives** (`fallo` on a correct output) | **0** | **0** |
+| **False negatives** (`ok` on deliberate counterexample) | **0** | **0** |
+| Partial coverage (some unvaluable point) | 0 | 0 |
+| Notices (all legitimate) | 3 | 4 |
 
-El contraejemplo deliberado es `2pistas_mkv-to-DEFAULT.mp4`, que el propio `referencia.json` cataloga como *«FALLO DE USO DEL MOTOR»*: se detecta como `fallo` con los dos motores.
+The deliberate counterexample is `2pistas_mkv-to-DEFAULT.mp4`, that the same `referencia.json` catalogs as *«THE ENGINE'S FAILURE»*: detected as `fallo` with the two engines.
 
-Los avisos emitidos son todos ciertos y todos están en las pérdidas catalogadas:
+The notices issued are all true and all are in the listed losses:
 
-| Aviso | Regla | ¿Legítimo? |
+| Warning | Rule | Legitimate? |
 |---|---|---|
-| `tipico_mp4-audio.flac`: profundidad inflada | A6 | Sí — `referencia.json`: *«ffmpeg elige s32/24 bits para mp3→flac: 398 KB en vez de ~104 KB, sin ninguna información adicional»* |
-| `tipico_png-to.pdf` y `tipico_jpg-to.pdf`: 1 px → 1 pt, página de 677×381 mm | P7 | Sí — pérdida nº 9 del catálogo |
-| `trivial_wav-to.m4a`: bitrate 128,8 kbps pidiendo 192 | — | Sí — el codificador AAC nativo no honra la petición sobre material mono |
+| `tipico_mp4-audio.flac`: inflated depth | A6 | Yes — `referencia.json`: *«FFmpeg chooses s32/24 bits for mp3→flac: 398 KB instead of ~104 KB, without any additional information»* |
+| `tipico_png-to.pdf` and `tipico_jpg-to.pdf`: 1 px → 1 pt, page of 677×381 mm | P7 | Yes — loss no 9 of the catalogue |
+| `trivial_wav-to.m4a`: bitrate 128,8 kbps asking 192 | — | Yes — native AAC encoder does not honor the request for mono material |
 
-### Pero el 0 % no fue gratis: **9 falsos positivos en la primera versión** — **MEDIDO**
+### But the 0 % it wasn't free: **9 false positives in the first version** — **MEASURED**
 
-La primera versión del verificador, escrita siguiendo el contrato al pie de la letra, dio **9 falsos positivos con el motor en proceso y 10 con subprocesos: un 17-19 %.** Cada uno exigió una corrección. **Este es el coste real de implementación que `HUECOS.md` daba por bajo, y es la parte que no se ve leyendo la especificación.**
+The first version of the verifier, written following the contract at the letter's foot, gave **9 false positives with the motor in process and 10 with subprocesses: 17-19 %.** Each demanded a correction. **This is the actual cost of implementation that `HUECOS.md` it was low, and it is the part that is not seen reading the specification.**
 
-| # | Falso positivo | Causa | Corrección | Coste |
+| # | Positive phony | Cause | Correction | Cost |
 |---|---|---|---|---|
-| 1 | «pierde la pista de vídeo» al extraer audio | `-vn` estaba en `params` y el código lo buscaba en la raíz del pedido | leer la bandera de ambos sitios | 4 líneas |
-| 2 | «la duración cambia 15,6 ms» al extraer audio de un MP4 | se comparaba la pista de salida contra el **contenedor** de entrada (20,0000 s) en vez de contra su **pista** (20,0232 s) | comparar pista contra pista | 12 líneas |
-| 3 | «la duración cambia 15,6 ms» en AAC → MP3/FLAC | la tolerancia de ±10 ms de la regla A1 es **físicamente imposible** para un códec de trama: una trama de MP3 dura 26,1 ms y una de AAC 23,2 ms | tolerancia = máx(10 ms, trama de origen, trama de destino) | 22 líneas + tabla |
-| 4 | «se pierde una fila» en CSV ↔ JSON | un CSV cuenta su cabecera como fila y un JSON de objetos no: desfase constante de 1 | contar `filas_datos` normalizadas | 6 líneas |
-| 5 | «degradación de 16 a 12 bits» en PNG → AVIF | AVIF tiene un techo de 12 bits: la pérdida es inevitable | tabla de profundidad máxima por formato de destino, no una lista binaria de «formatos de 8 bits» | 4 líneas |
-| 6 | «degradación de 32 a 16 bits» en un remux MKV → MP4 **sin recodificar** | Matroska declara `BitDepth=32` para un AAC; MP4 declara 16. **No se tocó un solo byte de audio** | la profundidad solo se compara en imagen; en audio, solo si el destino es sin pérdida | 8 líneas |
-| 7 | «frecuencia alterada 44.100 → 48.000» en WebM con Opus | la excepción de Opus buscaba el códec `opus`, y Matroska lo llama `A_OPUS` | normalizador de nombres de códec | 12 líneas |
-| 8 | «bitrate muy lejos del pedido: 128,8 k frente a 192 k» | el bitrate es una **petición**, no un contrato | umbrales calibrados con datos reales: <15 % se acepta, 15-50 % aviso, >50 % fallo (ConvertX daba 64 k pidiendo 192: 67 %) | 8 líneas |
-| 9 | «ppp 59 en vez de 150» en tres PNG | `magick identify %x` devuelve **píxeles por centímetro** para PNG. 150 ppp → «59» | leer también `%U` y convertir | 7 líneas |
+| 1 | «loses the video track” when extracting audio | `-vn` I was in `params` and the code was looking for it at the root of the order | read the flag of both sites | 4 lines |
+| 2 | «the duration changes 15,6 ms” when extracting audio from a MP4 | compared the output track against the **container** input (20,0000 (s) instead of against her **track** (20,0232 s) | compare track against track | 12 lines |
+| 3 | «the duration changes 15,6 ms» in AAC → MP3/FLAC | tolerance ±10 ms of the rule A1 is **physically impossible** for a plot codec: a plot MP3 hard 26,1 ms and one of AAC 23,2 ms | tolerance = max(10 ms, plot of origin, plot of destination) | 22 lines + table |
+| 4 | «a row is lost” in CSV ↔ JSON | a CSV counts its headboard as a row and a JSON of objects not: constant disconnect 1 | count on `filas_datos` standardized | 6 lines |
+| 5 | «degradation 16 to 12 bits» in PNG → AVIF | AVIF has a roof 12 bits: loss is inevitable | maximum depth table per target format, not a binary list of «forms of 8 bits» | 4 lines |
+| 6 | «degradation 32 to 16 bits» in a MKV remux → MP4 **without recodifying** | Matroska declares `BitDepth=32` for an AAC; MP4 declares 16. **No one touched a single audio byte** | depth is only compared in image; in audio, only if the destination is without loss | 8 lines |
+| 7 | «frequency altered 44.100 → 48.000» on WebM with Opus | the exception of Opus sought the codec `opus`, and Matroska calls him `A_OPUS` | codex Name Normalizer | 12 lines |
+| 8 | «bitrate far from the order: 128,8 k versus 192 k» | the bitrate is a **request**, not a contract | calibrated thresholds with actual data: <15 % se acepta, 15-50 % aviso, >50 % (ConvertX) 64 k asking 192: 67 %) | 8 lines |
+| 9 | «dpi 59 instead of 150» in three PNG | `magick identify %x` returns **pixels per centimeter** for PNG. 150 dpi → «59» | read also `%U` and convert | 7 lines |
 
-Un décimo, encontrado durante la corrección y que merece mención aparte: **`"aac".lstrip("a_")` devuelve `"c"`**, porque `lstrip` opera sobre un *conjunto* de caracteres. El normalizador de códecs quedó roto durante dos iteraciones y reintrodujo el falso positivo nº 3.
+A tenth, found during the correction and deserves separate mention: **`"aac".lstrip("a_")` returns `"c"`**, because `lstrip` operates on a *group* the codec normalizer was broken during two iterations and reintroduced the false positive not 3.
 
-**Suma: unas 85 líneas de excepciones justificadas por datos, el 6,7 % del fichero, para bajar del 17 % de falsos positivos al 0 %.** Ninguna de ellas es deducible del contrato de `PLAN-ORQUESTADOR.md` §4.2; **todas** salieron de ejecutar contra el patrón oro.
+**Suma: a few 85 exception lines justified by data, the 6,7 % to download from the file 17 % of false positives to 0 %.** None of them is deductible from the contract `PLAN-ORQUESTADOR.md` §4.2; **all** they ran against the gold standard.
 
-### Las cuatro trampas de `PLAN-ORQUESTADOR.md` §8 — **MEDIDO**
+### The four pitfalls of `PLAN-ORQUESTADOR.md` §8 — **MEASURED**
 
-| Trampa | Estado |
+| Pitfall | Status |
 |---|---|
-| 1. **Alfa trivial** (`tipico.png` declara alfa pero es opaco) | **Evitada.** La regla I2 solo exige conservación si `alfa_no_trivial`. `tipico.png` → JPEG/WebP no dispara nada; `alpha.png` (alfa real) → JPEG dispara un `informativo` de pérdida inevitable. **Limitación:** el dato `alfa_no_trivial` se inyecta desde la caracterización de la entrada; calcularlo cuesta 734,6 ms (§1.4). |
-| 2. **Menor tamaño ≠ peor conversión** | **Evitada por construcción.** El verificador **no mira el tamaño del fichero** en ninguna regla, salvo para distinguir 0 bytes de no-0. El GIF ingenuo (395 KB) y el bueno (610 KB) reciben el mismo veredicto por parte del contrato. |
-| 3. **Opus fuerza 48 kHz y 8,0065 s** | **Evitada, dos veces.** La excepción de A3 reconoce Opus a 48 kHz (tras arreglar `A_OPUS`), y la tolerancia de duración por trama cubre el desfase. El motor en proceso además calcula 8,0000 s exactos porque resta el *pre-skip* de `OpusHead`. |
-| 4. **`txtwrite` emite 1-3 caracteres de basura** | **No ejercitada.** El prototipo usa `/Font` como indicio barato de capa de texto, no `txtwrite`. Extraer texto es un `gs` completo (~180 ms) y pertenece a las reglas de fidelidad, no al contrato de §4.2. El umbral de ≥10 caracteres queda **PENDIENTE** de implementar cuando se añada esa regla. |
+| 1. **Alpha trivial** (`tipico.png` declares alpha but is opaque) | **Avoided.** The rule I2 only requires conservation if `alfa_no_trivial`. `tipico.png` → JPEG/WebP doesn't shoot anything; `alpha.png` (alpha Real) → JPEG shoots a `informativo` inevitable loss. **Limitation:** the data `alfa_no_trivial` injected from the input characterization; calculating it costs 734,6 ms (§1.4). |
+| 2. **Less size , worse conversion** | **Avoided by construction.** The Verifier **does not look at the file size** in no rule, except to distinguish 0 bytes de no-0. The GIF naive (395 KB) and the good (610 KB) receive the same verdict on the contract. |
+| 3. **Opus force 48 kHz and 8,0065 s** | **Avoided, twice.** The exception of A3 recognizes Opus 48 kHz (after fixing) `A_OPUS`), and the tolerance of duration per plot covers the defase. The motor in process also calculates 8,0000 s exact because it's left *pre-skip* of `OpusHead`. |
+| 4. **`txtwrite` emit 1-3 characters of garbage** | **Not exercised.** The prototype uses `/Font` as cheap sign of text layer, not `txtwrite`. Extrating text is a `gs` complete (~180 ms) and belongs to the rules of fidelity, not to the contract of §4.2. The threshold ≥10 characters **PENDING** to implement when adding that rule. |
 
-### Puntos ciegos conocidos — **PENDIENTE**
+### Known blind spots — **PENDING**
 
-Dos avisos del patrón oro que el contrato **no** detecta, y por qué:
+Two gold standard notices than the contract **no** detects, and why:
 
-- **`alpha_png-to.jpg` aplana sobre negro en vez de blanco** (regla I3, severidad *aviso*). Exige leer el píxel de una zona transparente: decodificación.
-- **`trivial_mp4-to-naive.gif` usa paleta genérica** (regla V9, severidad *aviso*). Exige comparar píxeles.
+- **`alpha_png-to.jpg` flat on black instead of white** (rule I3, severity *warning*). Requires reading the pixel of a transparent area: decoding.
+- **`trivial_mp4-to-naive.gif` use generic palette** (rule V9, severity *warning*). Demands to compare pixels.
 
-Son **falsos negativos de avisos**, no de fallos. Ninguno de los cinco fallos reales del §6 cae en esta categoría: **el contrato de §4.2 más el punto 4 cubre el 100 % de los fallos documentados sin decodificar un solo píxel.**
+Are **false negatives of warnings**, no faults. None of the five actual flaws of §6 falls in this category: **the contract §4.2 plus the point 4 covers 100 % of documented failures without decodeing a single pixel.**
 
 ---
 
-## 8. Veredicto: ¿es barato verificar?
+## 8. Verdict: Is it cheap to verify?
 
-`HUECOS.md` §1 afirma, sin datos: *«Es barato. Firma real del fichero, `ffprobe` de flujos, y comparación de propiedades declaradas contra medidas.»*
+`HUECOS.md` §1 claims, without data: *«It's cheap, `ffprobe` and comparison of declared properties against measures.»*
 
-**La afirmación se confirma. La justificación que la acompaña se refuta.**
+**The statement is confirmed. The justification that accompanies it is refute.**
 
-### Lo que se confirma — **MEDIDO**
+### What is confirmed — **MEASURED**
 
-- **Verificar cuesta el 0,14-0,36 % de convertir**, según categoría. Sobre las 39 órdenes completas del patrón oro: **74,9 s de conversión frente a 24,2 ms de verificación, el 0,032 %**.
-- **La peor ratio individual de las 39 es el 3,14 %.** No hay ni un caso en que verificar se acerque a costar lo que convertir.
-- **Atrapa los cinco fallos reales documentados**, incluido el que el contrato original **no** cubría.
-- **Cero falsos positivos** sobre 53 salidas correctas por construcción.
-- **Cero dependencias.** No necesita que ffmpeg esté instalado para comprobar que un MP4 tiene dos pistas de audio.
-- **En lote es prácticamente gratis**: 53 salidas, 204,9 MB, **26,1 ms en serie leyendo 334,6 KB**.
+- **Verify costs the 0,14-0,36 % to convert**, according to category 39 complete orders of the gold standard: **74,9 s of conversion compared with 24,2 ms of verification, the 0,032 %**.
+- **The worst individual ratio of the 39 is the 3,14 %.** There's not a case to verify that you come near to cost what to convert.
+- **Catch the five documented actual flaws**, including the original contract **no** cubría.
+- **False positives** on 53 correct outputs by construction.
+- **Zero units.** You don't need FFmpeg to be installed to check that a MP4 has two audio tracks.
+- **In lot is practically free**: 53 outputs, 204,9 MB, **26,1 ms in series reading 334,6 KB**.
 
-**El diferenciador nº 1 de FileX está sano. Es defendible con números.**
+**The Differder No 1 FileX is healthy. It is defendable with numbers.**
 
-### Lo que se refuta — **MEDIDO**
+### What's cool — **MEASURED**
 
-**«`ffprobe` de flujos» es exactamente la implementación que hace caro el diferenciador.**
+**«`ffprobe` of flows» is exactly the implementation that makes the differentiation expensive.**
 
-- Con `ffprobe`/`magick identify`, verificar cuesta **145× más**: 54,06 ms por fichero en vez de 0,372.
-- **En 15 de las 39 órdenes (38 %), verificar costaría más que convertir.** En `flac → wav`, **cuatro veces más**.
-- El paralelismo no lo salva: **el techo de escalado es ×1,79 con 24 hilos** sobre 12 núcleos, porque el cuello es la creación de proceso, no la CPU ni el disco.
-- Y hay un efecto de segundo orden: **una tanda de lanzamientos degrada el propio suelo de proceso de 14 a 91 ms.**
+- With `ffprobe`/`magick identify`, verify costs **145× more**: 54,06 ms per file instead of 0,372.
+- **In 15 of the 39 orders (38 %), verifying would cost more than converting.** In `flac → wav`, **four times more**.
+- Parallelism does not save: **the climbing roof is ×1,79 with 24 threads** on 12 cores, because the neck is the creation of process, not the CPU or the disk.
+- And there's a second order effect: **a drop-out shelf degrades the floor itself 14 to 91 ms.**
 
-**Si FileX implementa el contrato como está escrito en `PLAN-ORQUESTADOR.md` §4.2 —«flujos esperados frente a obtenidos (`ffprobe`)»— el diferenciador nº 1 se convierte en su mayor problema de rendimiento.** Esa frase debe cambiar.
+**If FileX implements the contract as it is written in `PLAN-ORQUESTADOR.md` §4.2 —«expected flows against the obtained (`ffprobe`)»— the differencer not 1 becomes its greatest performance problem.** That sentence must change.
 
-### Lo que hay que corregir en los documentos
+### What needs to be corrected in the documents
 
-1. **`PLAN-ORQUESTADOR.md` §4.2 punto 2** dice «(`ffprobe`)». Debe decir: *lectura de las cabeceras del contenedor en proceso; `ffprobe` solo como excepción documentada.*
-2. **`PLAN-ORQUESTADOR.md` §4.2 debe incorporar el punto 4**, «propiedades pedidas frente a obtenidas». Es la mitad de la lógica del verificador (187 de 333 líneas) y es lo único que atrapa el fallo de `image-worker-mcp`.
-3. **`HUECOS.md` §1, «Es barato»**, puede mantenerse, con la coletilla: *barato si se lee la cabecera; caro —a veces más caro que convertir— si se lanza un proceso.*
-4. **Añadir a §6, «trampas conocidas»**: un verificador ingenuo escrito desde la especificación da un **17 % de falsos positivos** sobre el patrón oro. Las ~85 líneas de excepciones del §7 son parte inseparable del contrato, no un refinamiento posterior.
-5. **Los dos pendientes de `HUECOS.md` §1 quedan cerrados.**
+1. **`PLAN-ORQUESTADOR.md` §4.2 point 2** says «(`ffprobe`)». You must say: *reading of the container headers in process; `ffprobe` only as a documented exception.*
+2. **`PLAN-ORQUESTADOR.md` §4.2 must incorporate the point 4**, «properties ordered compared with obtained”. It is half the logic of the verifier (187 of 333 lines) and it's the only thing that catches the failure `image-worker-mcp`.
+3. **`HUECOS.md` §1, «It's cheap»**, can be maintained, with the coletilla: *cheap if you read the header; expensive — sometimes more expensive than converting — if a process is launched.*
+4. **Add to §6, «known pitfalls»**: a naive verifier written from the specification gives a **17 % of false positives** on the gold standard ~85 exception lines §7 are inseparable part of the contract, not a later refinement.
+5. **The two open items `HUECOS.md` §1 they're closed.**
 
-### El coste de implementación, en una frase
+### The cost of implementation, in a sentence
 
-**1.503 líneas, sin dependencias, de las que el contrato son 333 y el resto es leer cabeceras.** Es una semana de trabajo, no un trimestre — y compra un argumento que ninguno de los seis competidores puede replicar sin hacer el mismo trabajo.
+**1.503 lines, without units, of which the contract is 333 and the rest is to read headers.** It's a week of work, not a quarter — and buys an argument that none of the six competitors can replicate without doing the same job.
 
 ---
 
-## 9. Índice de datos crudos
+## 9. Raw data index
 
-Todo en `bench/salidas-verificacion/` (236 KB; no queda ningún artefacto grande: las conversiones se escribieron en el temporal y se borraron).
+Everything in `bench/salidas-verificacion/` (236 KB; there is no large device left: conversions were written in the time and erased).
 
-| Fichero | Contenido |
+| File | Contents |
 |---|---|
-| `puntos.json` | Coste por punto del contrato, por categoría y motor. 53 ficheros × 15 repeticiones = 795 muestras por motor. **Es la fuente del §2.** |
-| `conversion.json` | Tiempo real de las 39 órdenes del patrón oro (n=9/5/3 según coste). **Cierra el hueco de `referencia.json`, que no midió tiempos.** |
-| `ratio.json` | Ratio verificar/convertir orden a orden, con los dos motores. **Fuente del §3.** |
-| `lote.json` | Serie frente a 4/12/24 hilos frente a 4/12 procesos, para los dos motores y los dos lotes. **Fuente del §5.** |
-| `correccion.json` / `correccion.txt` | Veredicto y hallazgos de las 53 salidas del patrón oro. **Fuente del §7.** |
-| `fallos.json` / `fallos.txt` | Los 5 fallos reproducidos con los dos motores. **Fuente del §6.** |
-| `unitario.json` | Coste desnudo de las sondas externas y agregados por categoría. |
-| `bytes_leidos.json` | Bytes leídos por el sondeo en proceso, fichero a fichero. |
-| `conversion.log` | Traza completa de la tanda de conversión. |
-| `trabajos.py` | Las 53 salidas con su entrada, su **pedido** reconstruido y su veredicto esperado. |
-| `medir.py`, `puntos.py`, `ratio.py`, `convertir.py`, `conv_datos.py`, `fallos.py` | Los bancos de medida. |
+| `puntos.json` | Cost by contract point, by category and motor. 53 files × 15 repetitions = 795 motor samples. **It's the source of the §2.** |
+| `conversion.json` | Real time of the 39 orders of the gold standard (n=9/5/3 per cost). **Close the gap `referencia.json`, that he didn't measure time.** |
+| `ratio.json` | Ratio verify/convert order to order, with the two engines. **Source of the §3.** |
+| `lote.json` | Front-to-face series 4/12/24 threads compared with 4/12 processes, for both engines and the two batches. **Source of the §5.** |
+| `correccion.json` / `correccion.txt` | Verdict and findings of the 53 gold standard outputs. **Source of the §7.** |
+| `fallos.json` / `fallos.txt` | The 5 faults reproduced with the two engines. **Source of the §6.** |
+| `unitario.json` | Naked body of external probes and added by category. |
+| `bytes_leidos.json` | Bytes read by the probe in process, file to file. |
+| `conversion.log` | Complete Trace of the Conversion Tanda. |
+| `trabajos.py` | The 53 outputs with your entrance, your **order** reconstructed and his expected verdict. |
+| `medir.py`, `puntos.py`, `ratio.py`, `convertir.py`, `conv_datos.py`, `fallos.py` | The measuring banks. |
 
-**Metodología.** Medianas, nunca medias. n≥9 en todo lo que se reporta como coste unitario (n=15 por fichero en el §2, n=25 en el suelo de proceso, n=5 en las configuraciones de lote, n=9/5/3 en las conversiones según coste). Calentamiento antes de cada tanda. Etiqueta `limpia`/`SUCIA` mediante un testigo de CPU determinista medido antes y después de cada tanda; se marca `SUCIA` si se desvía más del 20 %. **Todas las cifras del §2, del §5 y las de conversión están etiquetadas `limpia`.** No se usó la GPU ni se tomó el lock. Máquina: Windows 10, 12 núcleos, Python 3.11.9, ffmpeg/ffprobe N-121159, ImageMagick 7.1.2-21, Ghostscript 10.07.
+**Methodology.** Midsize, never stockings≥9 in all that is reported as unit cost (nn=15 by file in the §2, n=25 on the floor of process, n=5 in the batch configurations, n=9/5/3 in conversions according to cost). Heating before each batch. Tag `limpia`/`SUCIA` by a deterministic CPU witness measured before and after each batch; it is marked `SUCIA` if it deviates more from 20 %. **All figures §2, of the §5 and the conversions are labeled `limpia`.** The GPU was not used or the lock was taken. Machine: Windows 10, 12 cores, Python 3.11.9, FFmpeg/ffprobe N-121159, ImageMagick 7.1.2-21, Ghostscript 10.07.

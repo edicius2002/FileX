@@ -1,27 +1,24 @@
-# `bench/salidas-ventana/` — N12, la ventana entre la detección y el `move`
+# `bench/salidas-ventana/` — N12, the window between detection and `move`
 
-Todo lo de aquí es **texto** y se versiona. No hay binarios: los ficheros que
-fabrican los arneses (rásteres, salidas `.webp`, ficheros de tercero) viven en
-un desechable de `%TEMP%` que se borra al terminar cada tanda, y el arnés
-**lista el desechable antes y después** (R21).
+All of this here is **text** and it is versioned. No binary: files that manufacture the harnesses (rasters, outputs `.webp`, third party files) live in a disposable `%TEMP%` that is wiped out at the end of each batch, and the harness
+**list the disposable before and after** (R21).
 
-Informe: `bench/ventana-antes-del-move.md`.
+Report: `bench/ventana-antes-del-move.md`.
 
-## Los tres arneses
+## The three harnesses
 
-| Fichero | Qué hace |
+| File | What it does |
 |---|---|
-| `tercero.py` | El proceso que **no** es FileX. Tres modos: `abrir` (ocupa y se queda), `esperar` (se cuela en la ventana avisado por un centinela), `martillo` (golpea el destino sin sincronizar con nadie). |
-| `sonda_mecanismo.py` | Sondeo **en ejecución** de las cinco piezas del movimiento: `shutil.move`, `os.replace`, el `errno` de cruzar volúmenes y `CreateFileW` con `FILE_SHARE_NONE`. Sin carreras: todos los estados se construyen a mano. |
-| `medir_ventana.py` | La ventana: duración (modo A), reproducción sincronizada (modo B) y control sin gancho (modo C). |
-| `coste_move.py` | Lo que cuesta el arreglo, **medido aislado** (trampa 36). |
-| `a7_bitrate_bajo.py` | **N16**, solo medición: ¿hay señal que separe el canal perdido por debajo de 48 kb/s? 90 celdas, 5 fuentes × 9 tasas × 2 clases. |
-| `a7_coste_senal.py` | Lo que costaría esa señal, contra lo que A7 gasta hoy. |
+| `tercero.py` | The process that **no** it's FileX: `abrir` (and it remains), `esperar` (it's plumed in the window warned by a sentry), `martillo` (hit fate without synchronizing with anyone). |
+| `sonda_mecanismo.py` | Probe **performance** of the five pieces of movement: `shutil.move`, `os.replace`, the `errno` to cross volumes and `CreateFileW` with `FILE_SHARE_NONE`. No races: all states are built by hand. |
+| `medir_ventana.py` | The window: duration (mode A), synchronized reproduction (mode B) and control without hook (mode C). |
+| `coste_move.py` | What the deal costs, **measured isolated** (pitfall 36). |
+| `a7_bitrate_bajo.py` | **N16**, only measurement: is there a signal that the channel lost below 48 kb/s? 90 cells, 5 sources × 9 rates × 2 classes. |
+| `a7_coste_senal.py` | What would cost that signal, against what A7 today. |
 
-## Cómo se reproduce, exactamente
+## How it reproduces, exactly
 
-Desde la raíz del repositorio, con el corpus de LFS ya materializado
-(`git lfs checkout` — trampa 34; `corpus/imagen/tipico.png` tiene que pesar
+From the root of the repository, with the already materialized LFS corpus (`git lfs checkout` — pitfall 34; `corpus/imagen/tipico.png` has to weigh
 **42 855 B**, no 130):
 
 ```
@@ -45,38 +42,27 @@ python bench/salidas-ventana/a7_bitrate_bajo.py     # N16 — necesita numpy y l
 python bench/salidas-ventana/a7_coste_senal.py      # N16 — el coste, n=15
 ```
 
-`FILEX_MOVE_SEGURO=0` devuelve el `shutil.move` anterior a N12; es la única
-forma honesta de comparar el antes y el después **dentro de la misma tanda**.
+`FILEX_MOVE_SEGURO=0` returns the `shutil.move` prior to N12; is the only honest way to compare the before and after **inside the same batch**.
 
-`coste_move.py` usa este mismo directorio como «el otro volumen» (está en `D:`
-y `%TEMP%` en `C:`) y borra su `tmp-otro-volumen/` al terminar. Con las dos
-rutas en el mismo disco, las filas 5 y 6 no se emiten.
+`coste_move.py` use this same directory as "the other volume" (it is in `D:` and `%TEMP%` in `C:`) and wipe her out `tmp-otro-volumen/` with the two routes on the same album, the rows 5 and 6 not issued.
 
-## Las salidas
+## The outputs
 
-| Fichero | Contenido |
+| File | Contents |
 |---|---|
-| `sonda_mecanismo.json` · `logs/sonda_mecanismo.log` | M1–M5, deterministas. |
-| `ventana_A*.json` | Duración de la ventana. Sin tercero. |
-| `ventana_B*.json` | Reproducción con centinela. `la_ventana_se_abrio` por celda. |
-| `ventana_C*.json` | Control sin gancho, n=40. |
-| `coste_move.json` | 11 filas aisladas, n=1 500 (400 al cruzar volumen). |
-| `a7_bitrate_bajo.json` · `logs/a7_bitrate_bajo.log` | N16: las 90 celdas, el hueco por tasa y la meseta de umbral. |
-| `a7_coste_senal.json` | N16: el coste de la señal frente al de A7, con el control positivo del alineamiento. |
+| `sonda_mecanismo.json` · `logs/sonda_mecanismo.log` | M1–M5, determinists. |
+| `ventana_A*.json` | Duration of the window. No third. |
+| `ventana_B*.json` | Reproduction with sentinel. `la_ventana_se_abrio` per cell. |
+| `ventana_C*.json` | Control without hook, n=40. |
+| `coste_move.json` | 11 isolated rows, n=1 500 (400 cross volume). |
+| `a7_bitrate_bajo.json` · `logs/a7_bitrate_bajo.log` | N16: the 90 cells, the gap per rate and the threshold plateau. |
+| `a7_coste_senal.json` | N16: the cost of the signal compared with the A7, with positive alignment control. |
 
-`a7_bitrate_bajo.py` fabrica sus cinco fuentes a partir de `corpus/audio/`
-(`habla_jfk.flac`, `habla_largo.flac`, `tipico.flac`) dentro de un desechable, y
-lo borra al terminar. **No versiona ni un byte de audio.**
+`a7_bitrate_bajo.py` manufactures its five sources from `corpus/audio/` (`habla_jfk.flac`, `habla_largo.flac`, `tipico.flac`) inside a disposable, and wipes it out when it finishes. **It doesn't version a byte of audio.**
 
-**Dos tandas se descartaron y no están aquí**, porque el arnés que las produjo
-estaba mal y hay que decirlo:
+**Two tandas are discarded and not here**, because the harness that produced them was wrong and we have to say it:
 
-* la primera pasada del modo A midió con `time.time_ns()`, que en esta máquina
-  tiene un tic de **15,625 ms** y publicaba ~1 ms de mediana para una ventana de
-  medio milisegundo (era el reloj, no el código);
-* las dos primeras del modo C topaban el registro del martillo en 5 000
-  aperturas y abrían el destino en modo `append`, así que `la_ventana_se_abrio`
-  salía `False` en celdas en las que sí se había abierto y el fichero crecía a
-  76 MB.
+* the first pass of mode A measured `time.time_ns()`, that in this machine has a **15,625 ms** and published ~1 ms of median for a half millisecond window (it was the clock, not the code);
+* the first two of the C mode were the hammer record in 5 000 openings and opening the destination in mode `append`, so `la_ventana_se_abrio` I was out `False` in cells where it had opened and the file grew to 76 MB.
 
-Los ficheros vigentes se produjeron con los arneses tal y como están hoy.
+The current files were produced with the harnesses as they are today.

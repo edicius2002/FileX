@@ -1,79 +1,53 @@
-# El `--psm` embebido de Ghostscript, las 9 aristas de grafo de filtros y la profundidad de un crudo de tercero
+# Ghostscript page segmentation and raw formats
 
-**Encargo R9b · worker2, carril CPU/Docker, `edicius2002/filex-cpu` — continuación tras un
-cuelgue de máquina.** `C24` estaba cerrado en disco desde antes del cuelgue, sin commitear;
-`C25` (grafos de filtros y crudos de terceros) no se había empezado.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/psm-gs-y-crudos.md)
 
-**Máquina:** *worktree* en `C:\Users\krato\orca\workspaces\FileX\filex-cpu` (no
-`D:\Work\research\FileX`; las cifras absolutas no son comparables con las históricas de `D:`).
-RTX 3060 12 288 MiB — **no se tomó el lock de GPU**: todo este trabajo es CPU (Tesseract,
-Ghostscript, ffmpeg, ImageMagick). Windows 10, Python 3.11.9. **worker1 estaba en el carril
-GPU en la misma máquina durante toda la tanda**: `CPU al 100 %` en el momento de escribir esto
-(`wmic cpu get loadpercentage`), con Docker Desktop y varios `python.exe` residentes. **La
-tanda es `SUCIA`** en el sentido de `CLAUDE.md` §3 — no hay dos testigos de ruido ni n≥9 en
-nada de este informe, pero **nada de lo que se mide aquí es sensible al reloj**: son `rc`,
-bytes, y CER determinista sobre ficheros pequeños, exactamente el tipo de medida que la
-propia regla exime («las relativas dentro de una tanda» no aplica ni hace falta que aplique
-aquí — no hay milisegundos que comparar).
+**Task R9b · worker2, CPU/Docker lane, `edicius2002/filex-cpu` — continuation after a machine hang.** `C24` was closed on disk from before the hang, without commit;
+`C25` (filter and crude third party graphs) had not been started.
 
-**Fecha:** 03/09/2026.
+**Machine:** *worktree* in `C:\Users\krato\orca\workspaces\FileX\filex-cpu` (no
+`D:\Work\research\FileX`; absolute figures are not comparable to the historical figures of `D:`).
+RTX 3060 12 288 MiB — **he didn't take the GPU lock**: all this work is CPU (Tesseract, Ghostscript, FFmpeg, ImageMagick). Windows 10, Python 3.11.9. **worker1 was on the GPU lane on the same machine throughout the batch**: `CPU al 100 %` at the time of writing this (`wmic cpu get loadpercentage`), with Docker Desktop and several `python.exe` resident. **The batch is `SUCIA`** in the sense of `CLAUDE.md` §3 — there are no two witnesses of noise or≥9 in
+nothing of this report, but **nothing that is measured here is sensitive to the clock**: are `rc`, bytes, and CER determinist on small files, exactly the type of measure that the own rule exempts (“the relative within a batch” does not apply or need to apply here — there are no milliseconds to compare).
+
+**Date:** 03/09/2026.
 
 ---
 
-## 0. Estado de la máquina, verificado antes de escribir
+## 0. Status of the machine, verified before writing
 
-- **Docker está arriba** (`docker info` → versión `29.4.3`, `docker ps` lista `filex-convertx`,
-  `filex-snapotter(+pg,+redis)` y `filex-gotenberg8` corriendo). Se cayó con el cuelgue y el
-  encargo pedía comprobarlo antes de la suite: **MEDIDO, arriba**.
-- **`%TEMP%` de `filex-*` limpio**: la barrida de 887 huérfanos que dejó la sesión anterior
-  ya se hizo; no se ha vuelto a acumular nada de este agente (todos sus temporales viven en
-  `bench/salidas-c25-grafos/{in,out,out_crudos}/`, dentro del repositorio, y se borraron al
-  terminar cada script — regla §6, no regla de `%TEMP%`).
-- **`worker1` sigue en el carril GPU**: no se tocó `filex/gpu.py`, `filex/sidecar.py` ni
-  `bench/lib/harness.sh`, y no se tomó el lock en ningún momento.
-- **`N30`** (`test_cerrojo.py::test_sin_el_cerrojo_de_maquina_los_dos_procesos_devuelven_ok`)
-  no salió roja en esta tanda (§4). Si sale roja en otra, no es de este informe.
+- **Docker's upstairs** (`docker info` → version `29.4.3`, `docker ps` list `filex-convertx`,
+  `filex-snapotter(+pg,+redis)` and `filex-gotenberg8` ran). He fell with the hang and the order requested to check it before the suite: **MEASURED, UP**.
+- **`%TEMP%` of `filex-*` clean**: the barrida 887 orphans who left the previous session have already been made; nothing has been accumulated from this agent (all of its timetables live in
+  `bench/salidas-c25-grafos/{in,out,out_crudos}/`, within the repository, and they were deleted after each script — rule §6, non-rule `%TEMP%`).
+- **`worker1` continues on the GPU lane**: it didn't touch `filex/gpu.py`, `filex/sidecar.py` nor
+  `bench/lib/harness.sh`, and he didn't take the lock at any time.
+- **`N30`** (`test_cerrojo.py::test_sin_el_cerrojo_de_maquina_los_dos_procesos_devuelven_ok`) it didn't come red in this batch (§4). If it comes red in another, it's not from this report.
 
 ---
 
-## 1. `C24` — el Tesseract embebido en Ghostscript se comporta como `--psm 6`
+## 1. `C24` — the Tesseract embedded in Ghostscript behaves like `--psm 6`
 
-**INFERIDO por huella de comportamiento, no sondeado directamente: no hay switch que exponga
-el parámetro.** `gswin64c -h` no lista nada de `psm`/`ocr`/`segmentation`, y un
-`-dOCRPageSegMode=N` inventado no produce ni error ni efecto — Ghostscript simplemente no
-tiene ese parámetro expuesto por fuera. La honestidad de la etiqueta importa tanto como el
-hallazgo: esto **no** es una medida directa, es la conclusión más fuerte que un experimento
-indirecto permite.
+**INFERED by behavioral footprint, not probe directly: there is no switch that displays the parameter.** `gswin64c -h` don't list anything `psm`/`ocr`/`segmentation`, and a
+`-dOCRPageSegMode=N` invented does not produce any error or effect — Ghostscript simply does not have that parameter exposed on the outside. The honesty of the label matters as much as the finding: this **no** is a direct measure, it is the strongest conclusion that an indirect experiment allows.
 
-### 1.1 Método: la misma forma de experimento que ya usó este informe
+### 1.1 Method: the same way of experiment that has already used this report
 
-`bench/psm-y-rasterizador.md` §4.4 mide que `--psm 6` **nunca cambia con la resolución**
-(0 de 22 celdas) porque el análisis de maquetación no entra a ese nivel, mientras que
-`--psm 3/4/11` sí cambian. Esa es una huella distinguible. Se reproduce el mismo
-experimento — variar la resolución, mirar si el CER se mueve — sobre `gs -sDEVICE=ocr` y
-sobre Tesseract standalone con `--psm 3/6/11`, con el **mismo mecanismo de variación**
-(remuestreo real vía `-r`/`-density`, no declaración de `pHYs` sobre píxeles fijos: ese
-experimento exacto no se puede replicar porque `-sDEVICE=ocr` rasteriza el PDF él mismo y no
-admite un PNG con cabecera mentirosa como entrada — diferencia de mecanismo declarada, no
-oculta).
+`bench/psm-y-rasterizador.md` §4.4 I'm afraid that `--psm 6` **never changes with resolution** (0 of 22 cells) because the machining analysis does not enter that level, while
+`--psm 3/4/11` that is a distinguishable footprint. It reproduces the same experiment — vary the resolution, look if the CER moves — on `gs -sDEVICE=ocr` and on Tesseract standalone with `--psm 3/6/11`, with the **same mechanism of variation** (real demonstration via `-r`/`-density`, non-declaration `pHYs` about fixed pixels: that exact experiment cannot be replicated because `-sDEVICE=ocr` rasterizes the PDF itself and not
+supports a PNG with a lying header as input — a declared mechanism difference, not hidden).
 
-Documentos: `escaneado_d2` y `escaneado_d3` (100 ppp nativos los dos), 5 resoluciones
-(75/100/150/200/300 ppp), evaluador acentuado (`norm_acentos`, el mismo criterio que
-`ocr_eval_tildes.py`). **Con dos documentos**, no tres — es el hueco que el propio encargo
-pedía declarar antes de que lo declarase otro; no se gastó tiempo en un tercero porque el
-grueso de la ronda era `C25` (§2–§3) y la evidencia con dos ya es consistente en las tres vías.
+Documents: `escaneado_d2` and `escaneado_d3` (100 native ppps both), 5 resolutions (75/100/150/200/300 dpi), accentuated evaluator (`norm_acentos`, the same criterion as
+`ocr_eval_tildes.py`). **Two documents**, not three — it is the gap that the commission itself requested to declare before the other was declared; it was not spent time on a third party because the bulk of the round was `C25` (§2–§3) and the evidence with two is already consistent with the three tracks.
 
-### 1.2 Tres controles, cada uno en su sección
+### 1.2 Three controls, each in your section
 
-**A — presencia del aviso «Estimating resolution»** (`control_a_estimating.json`): con `-r`
-declarando la resolución real (no un `pHYs` mentiroso), Tesseract **no** necesita estimarla.
-`rc=0` en las dos, `estimating_resolution: false` en las dos. Esto **descarta** que la huella
-de §1.3 esté contaminada por la trampa del `pHYs` (trampa 29 de `CLAUDE.md`): el ráster que
-consume `gs` internamente declara su resolución de verdad.
+**A — presence of the notice «Estimating resolution»** (`control_a_estimating.json`): with `-r` declaring the real resolution (not a `pHYs` liar), Tesseract **no** needs to be considered.
+`rc=0` in the two, `estimating_resolution: false` both of you **discards** that the footprint §1.3 contaminated by the pitfall `pHYs` (pitfall 29 of `CLAUDE.md`): the ray that consumes `gs` internally declares its resolution of truth.
 
-**B — la curva de CER**, la comparación central (`curva_psm_gs.json`, 10 filas × 4 vías):
+**B — the curve of CER**, the central comparison (`curva_psm_gs.json`, 10 rows × 4 ways):
 
-| Documento | res | `gs` | `psm 3` | `psm 6` | `psm 11` |
+| Document | res | `gs` | `psm 3` | `psm 6` | `psm 11` |
 |---|---:|---:|---:|---:|---:|
 | `d2` | 75 | 3,80 | 1,27 | 3,80 | 2,53 |
 | `d2` | 100 | **0,00** | 30,38 | **0,00** | 13,92 |
@@ -86,229 +60,143 @@ consume `gs` internamente declara su resolución de verdad.
 | `d3` | 200 | 715,19 | 100,00 | 713,92 | 1760,76 |
 | `d3` | 300 | 834,18 | 100,00 | 832,91 | 1511,39 |
 
-Tres lecturas:
+Three readings:
 
-1. **La curva de `gs` sobre `d2` es plana** (3,80/0,00/0,00/0,00/0,00): recorrido 3,80 puntos,
-   igual de plana que `psm 6` (mismo recorrido exacto, 3,80) y muy distinta de `psm 11`
-   (recorrido 31,65) y de `psm 3` (recorrido 30,38). Es la huella invariante-a-resolución de
-   §4.4 de `psm-y-rasterizador.md`, reproducida en un documento nuevo.
-2. **Sobre `d3`, `psm 3` es plano al 100,00 % en las 5 resoluciones — silencio puro — mientras
-   `gs` varía de 105,06 a 834,18 %.** `gs` no es `psm 3`: si lo fuera, `d3` habría dado
-   silencio en las 5 celdas, y da alucinación creciente.
-3. **`gs` y `psm 6` coinciden dentro de 0,04–1,27 puntos en 4 de 5 celdas de `d3`** (113,92 vs
-   165,82 a 100 ppp es la excepción, con 51,90 puntos de separación — discutido en §1.4) y
-   **exactamente en 3 de 5 de `d2`** (150/200/300 ppp, las tres a 0,00 %). `psm 11` diverge
-   mucho más: hasta 1 760,76 % donde `gs` da 715,19 %.
+1. **The curve of `gs` on `d2` flat** (3,80/0,00/0,00/0,00/0,00): route 3,80 points, equal flat as `psm 6` (same exact route, 3,80) and very different from `psm 11` (route 31,65) and of `psm 3` (route 30,38). It's the invariant-a-resolution print §4.4 of `psm-y-rasterizador.md`, reproduced in a new document.
+2. **On `d3`, `psm 3` it's flat to the 100,00 % in the 5 resolutions — pure silence — while
+   `gs` varieties 105,06 to 834,18 %.** `gs` is not `psm 3`: if it were, `d3` I would have given silence in the 5 cells, and gives hallucinations growing.
+3. **`gs` and `psm 6` they match inside 0,04–1,27 points 4 of 5 cells of `d3`** (113,92 vs 165,82 to 100 dpi is the exception, with 51,90 separation points — discussed in §1.4) and
+   **exactly in 3 of 5 of `d2`** (150/200/300 dpi, three to three 0,00 %). `psm 11` much more diverges: 1 760,76 % where `gs` gives 715,19 %.
 
-**C — el `rc` de cada celda**, para no confundir silencio con «no arrancó» (trampa 25): las
-**20 celdas de `gs` y las 30 de Tesseract dan `rc=0`**. Ningún cero de la tabla es un proceso
-que no arrancó.
+**C — the `rc` of each cell**, to not confuse silence with “not to tear” (pitfall) 25): the
+**20 cells of `gs` and the 30 of Tesseract dan `rc=0`**. No zero of the table is a process that didn't start.
 
-### 1.3 Lo que la huella NO afirma
+### 1.3 What the print does NOT say
 
-`gs` y `psm 6` **no son bit-a-bit idénticos**: a `d3`/100 ppp difieren 51,90 puntos de CER
-(165,82 frente a 113,92), y en ninguna de las 10 celdas el CER es exactamente igual salvo las
-3+3 ya citadas. La afirmación es más estrecha y es la que el propio encargo pedía: **la forma
-de la curva (invariante a la resolución) y el signo del error (alucinación creciente, no
-silencio) coinciden con `psm 6` y no con `psm 3` ni con `psm 11`.** Con 10 celdas y sin acceso
-al binario de Ghostscript-Tesseract por dentro, esto es lo más fuerte que se puede decir sin
-cruzar la línea a «sondeado directamente».
+`gs` and `psm 6` **are not identical bit-a-bit**: to `d3`/100 dpi differ 51,90 CER points (165,82 compared with 113,92), and in none of the 10 cells the CER is exactly the same except the 3+3 the claim is closer and the order itself requested: **the shape of the curve (invariant to resolution) and the sign of error (increasing, non-silent uprising) coincide with `psm 6` and not with `psm 3` and `psm 11`.** With 10 cells and without access
+to the Ghostscript-Tesseract binary inside, this is the strongest thing you can say without crossing the line to "sounded directly».
 
-### 1.4 Cierra el pendiente 7 de `invocacion-aristas.md`
+### 1.4 Close the slope 7 of `invocacion-aristas.md`
 
-La causa que el informe original daba por buena — *«la diferencia tiene que estar en el
-preprocesado que aplica cada envoltorio»* — **era la hipótesis incorrecta.** Silencio (externo,
-`--psm` 3 de fábrica, sin declarar) y alucinación (embebido, `--psm 6` inferido) son **el
-mismo motor con un `--psm` por defecto distinto**, exactamente la forma que `CLAUDE.md`
-trampa 8 ya documentaba para el Tesseract externo un `--psm` a la vez. Es una refutación de
-la causa que el propio informe daba por buena antes de este trabajo — trampa 58 en estado
-puro, *el hecho no implica la causa*. `bench/invocacion-aristas.md` y `bench/psm-y-rasterizador.md`
-ya quedaron editados con esta corrección (commiteado antes de empezar esta ronda: el trabajo
-de la sesión anterior, recuperado sin repetirlo).
+The cause of the original report was good — *«the difference has to be in the preprocessing that applies each wrapper»* — **was the wrong hypothesis.** Silence (external,
+`--psm` 3 factory, without declaring) and hallucination (embebido, `--psm 6` inferred) are **the same engine with a `--psm` by default**, exactly the way `CLAUDE.md` pitfall 8 already documented for the external Tesseract `--psm` at the same time. It is a refutation of the cause that the report itself gave for good before this work — pitfall 58 in pure state, *the fact does not imply the cause*. `bench/invocacion-aristas.md` and `bench/psm-y-rasterizador.md`
+they were edited with this correction (completed before starting this round: the work of the previous session, recovered without repeating it).
 
 ---
 
-## 2. `C25` — las 9 aristas «candidatas a grafo de filtros»: cerradas, 9/9
+## 2. `C25` — the 9 "Filter graph capacitors": closed, 9/9
 
-`bench/bitrate-por-pista.md` (tercera pasada de C25, ronda 1) clasificó 9 aristas del residuo
-de P2 por la forma del `stderr` (`[af#0:0 …]` / `[vf#0:0 …] Task finished with error code: -22`)
-como «candidatas a otra invocación del grafo de filtros», sin bajar al mensaje del encoder.
-Esta ronda baja a ese mensaje y encuentra que **ninguna de las 9 necesitaba de verdad un
-GRAFO** (nodos conectados con `;`/`[etiquetas]`, el sentido estricto de `filter_complex`):
-basta un único filtro (`-af` o `-vf`) por celda. Se reducen a **tres familias**, cada una con
-su propio mecanismo, no una sola causa «de filtros»:
+`bench/bitrate-por-pista.md` (third pass C25, round 1) classified 9 edges of the residue of P2 by the form of `stderr` (`[af#0:0 …]` / `[vf#0:0 …] Task finished with error code: -22`) as "candidates to another invocation of the filter graph", without downloading to the encoder's message.
+This round goes down to that message and finds that **none of the 9 I really needed a GRAFO** (connected to `;`/`[etiquetas]`, the strict sense of `filter_complex`):
+just one filter (`-af` or `-vf`) by cell. They are reduced to **three families**, each with its own mechanism, not a single cause of filters»:
 
-| Familia | Aristas | Mensaje real del encoder | Arreglo |
+| Family | Edges | Real message of the encoder | Arrangement |
 |---|---|---|---|
-| **A — channel layout ambiguo** | `aptx→isma`, `msbc→ismv`, `tta→h265.mp4` | `[aac] Unsupported channel layout "N channels"` | `-channel_layout {stereo,mono}` explícito |
-| **B — frecuencia fija del codificador** | `loas→roq`, `uw→roq` (22 050 Hz); `avi→rco`, `mov→tco` (8 000 Hz) | `[roq_dpcm] Audio must be 22050 Hz` (textual); `g723_1` exige 8 000 Hz sin mensaje textual — es conocimiento externo del códec, no leído del `stderr` | `-ar` al valor exacto que el codificador exige |
-| **C — geometría inválida para el codificador** | `webp→rm`, `bmp→3gp` | `h263`: *«The specified picture size of 1920x1080 is not valid… Valid sizes are 128x96, 176x144, 352x288, 704x576, and 1408x1152»*; `rv10`: *«width and height must be a multiple of 16»* y además un techo de **4 096 macrobloques** (`Encoding frames with 8040 (>= 4096) macroblocks is not implemented`, a 1920×1072 — múltiplo de 16 pero por encima del techo) | `-vf scale=704:576` (dentro del techo de `rv10` y una de las 5 tallas válidas de `h263`) |
+| **A — channel layout ambiguous** | `aptx→isma`, `msbc→ismv`, `tta→h265.mp4` | `[aac] Unsupported channel layout "N channels"` | `-channel_layout {stereo,mono}` explicit |
+| **B — fixed coding frequency** | `loas→roq`, `uw→roq` (22 050 Hz); `avi→rco`, `mov→tco` (8 000 Hz) | `[roq_dpcm] Audio must be 22050 Hz` (textual); `g723_1` requires 8 000 Hz without textual message — is external knowledge of the codec, not read of the `stderr` | `-ar` to the exact value that the encoder requires |
+| **C — invalid geometry for the encoder** | `webp→rm`, `bmp→3gp` | `h263`: *«The specified picture size of 1920x1080 is not valid... Valid sizes are 128x96, 176x144, 352x288, 704x576, and 1408x1152»*; `rv10`: *«width and height must be a multiple of 16»* and also a roof **4 096 macroblocs** (`Encoding frames with 8040 (>= 4096) macroblocks is not implemented`, to 1920×1072 — multiple 16 but above the roof) | `-vf scale=704:576` (inside the roof `rv10` and one of the 5 valid sizes `h263`) |
 
-**9/9 confirmadas rotas en la línea base** (reconstrucción exacta del `argv` de P2, ejecutada
-en esta tanda contra las mismas entradas — no se reejecuta el JSON de P2, se reproduce la
-condición, que es más fuerte: confirma que el fallo no era un artefacto de aquella máquina).
-**9/9 arregladas** con el filtro de un solo nodo (`rc=0`, `bytes>0`, criterio de la trampa 75).
-**9/9 se releen sin error** con `ffprobe` (`avi→rco` y `mov→tco` necesitan `-f g723_1`
-explícito en la lectura: es un formato **crudo sin cabecera**, como PCM, y `ffprobe` no lo
-adivina solo — no es un defecto del arreglo, es la naturaleza del formato de salida).
+**9/9 confirmed broken in base line** (exact reconstruction `argv` of P2, executed in this batch against the same entries — the JSON of P2, reproduces the condition, which is stronger: it confirms that the failure was not an artifact of that machine).
+**9/9 arranged** with the filter of a single node (`rc=0`, `bytes>0`, the criterion of the pitfall 75).
+**9/9 they're rereading without mistake** with `ffprobe` (`avi→rco` and `mov→tco` need to need `-f g723_1` explicit in reading: it is a format **raw without header**, like PCM, and `ffprobe` not guess it alone — it is not a flaw of the arrangement, it is the nature of the output format).
 
-### 2.1 Control positivo de aparato
+### 2.1 Positive control of the apparatus
 
-Antes de creerse cualquiera de las 9 celdas, la misma función `corre()`/`con_cota()` que
-mide las 9 se aplicó primero a una arista **sin patología conocida** (`m.tta → .flac`,
-sin restricciones de layout/frecuencia/geometría): `rc=0`, `21 558` bytes, `ffprobe` la
-decodifica sin error. Si el aparato de medida (el `subprocess.run` con `stdin=DEVNULL`,
-`-t 8` insertado dentro de la orden, timeout externo de 30 s) tuviera un defecto que
-fabricara éxitos o fallos falsos, este control lo habría mostrado ahí primero, en el caso
-más simple. Es la forma de la trampa 81 (*«el mismo fichero contra sí mismo tiene que dar
-r=1»*) adaptada a un fallo que no es de identidad de señal sino de restricción de
-codificador: el control que corresponde aquí no es una comparación de fidelidad, es
-demostrar que el arnés no miente en el caso fácil antes de creerle en el difícil.
+Before you believe any of the 9 cells, the same function `corre()`/`con_cota()` that measures the 9 first applied to a ridge **without known pathology** (`m.tta → .flac`, without layout/frequency/geometry restrictions): `rc=0`, `21 558` bytes, `ffprobe` decodes it without error. If the measuring device (the `subprocess.run` with `stdin=DEVNULL`,
+`-t 8` inserted within the order, external timeout 30 s) had a flaw that would produce false successes or failures, this control would have shown it there first, in the simplest case. It is the form of the pitfall 81 (*«the same file against itself has to give r=1»*) adapted to a failure that is not of signal identity but of encoder restriction: the control that corresponds here is not a fidelity comparison, is
+prove that the harness does not lie in the easy case before believing in the difficult.
 
-### 2.2 Ejemplo completo, para que quede citado el `argv`
+### 2.2 Complete example, for the quote `argv`
 
 ```
-# base (P2, tercera pasada): rc=-22, 0 B
+# base (P2, third time): rc=-22, 0 B
 ffmpeg -nostdin -y -i m.aptx -map 0:a -c:a aac -ar 96000 -sample_fmt fltp -f ismv -t 8 salida
 #   [aac] Unsupported channel layout "2 channels"
 
-# arreglo: rc=0, 17604 B, ffprobe decodifica (aac, 96000 Hz, stereo)
+# arrangement: rc=0, 17604 B, decoding ffprobe (aacc, 96000 Hz, stereo)
 ffmpeg -nostdin -y -i m.aptx -map 0:a -c:a aac -ar 96000 -sample_fmt fltp \
   -channel_layout stereo -f ismv -t 8 salida
 ```
 
-Las 9 filas completas (`argv` de las dos vías, `rc`, bytes, la línea exacta del `stderr` que
-identifica la causa, y el resultado de `ffprobe`) están en
+The 9 complete rows (`argv` of the two tracks, `rc`, bytes, the exact line of the `stderr` that identifies the cause, and the result of `ffprobe`) they're in
 `bench/salidas-c25-grafos/resultado_c25.json`.
 
-### 2.3 Lo que esto NO cierra
+### 2.3 What this does not close
 
-- **No se ha tocado `filex/motores.py`** para aplicar estos arreglos en producción — es
-  investigación de causa, no cambio de comportamiento. Aplicarlos exigiría decidir de dónde
-  sale el `-channel_layout`/`-ar`/`-vf scale` correctos por PAR (codificador, entrada), no una
-  tabla fija: `aac` acepta layouts no ambiguos de otras entradas sin declarar nada, así que la
-  regla no es «declara siempre», es «declara cuando el decodificador entrega un layout
-  genérico», que es justo lo que dice el propio mensaje de error — un caso más para la regla
-  del proyecto de **sondear la capacidad en ejecución, leyendo el mensaje del motor, no
-  deduciéndola**.
-- **`bmp`/`webp` a `704×576` deforma el aspecto** (origen 16:9, destino 11:9): es el tamaño
-  válido más cercano dentro del techo de macrobloques de `rv10`, no el que preserva la
-  relación de aspecto. Con `-vf "scale=704:576:force_original_aspect_ratio=decrease,pad=704:576"`
-  se conservaría el aspecto a costa de barras — no se midió esa variante en esta ronda.
-- **`w64 → amr`** (la décima celda del residuo de C25) sigue cerrada como en la ronda 1: dos
-  intentos ya gastados, `Function not implemented` al abrir `libopencore_amrnb`, fallo de
-  soporte de códec, no de invocación. No se reintentó.
+- **It's not touched `filex/motores.py`** to apply these arrangements in production — it is cause research, no change in behavior. Applying them would require deciding where the production comes from `-channel_layout`/`-ar`/`-vf scale` correct by PAR (coder, entry), not a fixed table: `aac` accepts non-ambiguous layouts of other entries without declaring anything, so the rule is not "declared always", it is "declared when the decoder delivers a layout
+  generic”, which is just what the error message itself says — one more case for the project rule **sound the capacity in execution, reading the engine message, not deducting it**.
+- **`bmp`/`webp` to `704×576` deforms the appearance** (source 16:9, target 11:9): is the nearest valid size within the macrobloc roof `rv10`, not the one who preserves the aspect relationship `-vf "scale=704:576:force_original_aspect_ratio=decrease,pad=704:576"` the look at the cost of bars — that variant was not measured in this round.
+- **`w64 → amr`** (the tenth cell of the residue of C25) it's still closed like in the round 1: two attempts already spent, `Function not implemented` opening `libopencore_amrnb`, codec support failure, not invocation. No reintent.
 
 ---
 
-## 3. `C25` — la profundidad de los crudos de terceros: cerrado, y el riesgo no era el que parecía
+## 3. `C25` — the depth of third-party crudes: closed, and the risk was not the one that seemed to
 
-`bench/invocacion-aristas.md` §11 pendiente 2: *«Todo lo medido son ficheros que escribió el
-propio ImageMagick a 16 bits. Un `.rgb` de 8 bits de otra procedencia daría basura con la
-misma bandera, y no se sabe cuánta gente lo tiene a 8 bits.»* La regla que ese mismo informe
-prescribe en §4.1 — *«deriva la profundidad de bytes ÷ píxeles… y elige por RMSE, no por
-`rc=0`»* — nunca se había probado contra un crudo que NO fuera de la convención de 16 bits de
-ImageMagick Q16-HDRI.
+`bench/invocacion-aristas.md` §11 pending 2: *«All measured are files that ImageMagick himself wrote to 16 bits `.rgb` of 8 bits of another origin would give trash with the same flag, and you don't know how many people have it to 8 bits.»* The rule of the same report is prescribed in §4.1 — *«derives the depth of bytes ÷ pixels... and chooses by MRI, not by
+`rc=0`»* — never proved against a crude that was NOT from the convention 16 bits of ImageMagick Q16-HDRI.
 
-### 3.1 Método
+### 3.1 Method
 
-Un crudo RGB genuinamente de 8 bits/canal, escrito por **ffmpeg**, no por ImageMagick — otra
-procedencia real, no una simulación con la misma herramienta:
+A genuinely RGB crude 8 bits/channel, written by **ffmpeg**, not by ImageMagick — another real origin, not a simulation with the same tool:
 
-1. `ffmpeg -f lavfi -i testsrc2=size=96x64 -frames:v 1 referencia.png` — imagen sintética con
-   bordes y degradados (una imagen de un solo plano de color no distingue `depth=8` de
-   `depth=16` por RMSE: hace falta variación).
-2. `ffmpeg -i referencia.png -f rawvideo -pix_fmt rgb24 tercero_8bit.rgb` — el «crudo de
-   tercero»: 8 bits/canal reales, escrito por un decodificador/codificador ajeno al que
-   produjo todas las filas de la tabla original.
-3. **La regla candidata, sin mirar el origen**: `bytes_totales ÷ (ancho·alto) ÷ 3 canales × 8`
-   — sólo bytes y geometría, la misma información que declararía un usuario en producción.
-   `18 432 B ÷ (96·64) ÷ 3 × 8 = 8,0` → la regla predice **8 bits/canal**.
-4. Sweep `-depth {8,16}` (el mismo espacio cerrado que usa el informe original) leyendo con
-   ImageMagick, y RMSE contra la referencia con `magick compare -metric RMSE` (trampa 5:
-   nunca SSIM).
+1. `ffmpeg -f lavfi -i testsrc2=size=96x64 -frames:v 1 referencia.png` — synthetic image with edges and degraded (a single colored image does not distinguish `depth=8` of
+   `depth=16` by MRI: there is a need for variation).
+2. `ffmpeg -i referencia.png -f rawvideo -pix_fmt rgb24 tercero_8bit.rgb` — the “third cross”»: 8 actual bits/channel, written by a decoder/coder other than that produced all rows of the original table.
+3. **The candidate rule, without looking at the origin**: `bytes_totales ÷ (ancho·alto) ÷ 3 canales × 8` — only bytes and geometry, the same information that would be declared by a user in production.
+   `18 432 B ÷ (96·64) ÷ 3 × 8 = 8,0` → the rule predicts **8 bits/channel**.
+4. Sweep `-depth {8,16}` (the same closed space used by the original report) reading with ImageMagick, and RMSE against the reference with `magick compare -metric RMSE` (pitfall 5:
+   never SSIM).
 
-### 3.2 Resultado
+### 3.2 Result
 
-| `-depth` | ¿Lee? | RMSE contra la referencia |
+| `-depth` | Reads? | MRI against reference |
 |---:|---|---:|
-| **8** (el que predice la regla) | sí | **0 — exacto** |
-| 16 (el que asumiría ciegamente la convención de ImageMagick) | **no**: `rc=1`, `unexpected end-of-file` | — (no hay fichero que comparar) |
+| **8** (the one who predicts the rule) | yes | **0 — exact** |
+| 16 (the one who would blindly assume the ImageMagick convention) | **no**: `rc=1`, `unexpected end-of-file` | — (there is no file to compare) |
 
-**La regla acierta.** Y el modo de fallo de la dirección contraria es más informativo de lo
-que el pendiente suponía: leer un crudo NATIVAMENTE DE 16 BITS con `-depth 8` (el caso que
-`invocacion-aristas.md` §4.1 ya midió) **consume la mitad del fichero y entrega, en silencio,
-una imagen con la geometría exacta pedida y píxeles basura** — el fallo peligroso, porque no
-avisa. Leer un crudo genuinamente de **8 bits** con `-depth 16` hace lo contrario: pide el
-doble de bytes de los que el fichero tiene, ImageMagick lo detecta y **rehúsa escribir nada**
-(`rc≠0`, cero ficheros de salida). Los dos errores de profundidad NO son simétricos:
-sobre-asumir profundidad (`8→16`) es autoprotector; sub-asumir (`16→8`) es silencioso. La
-regla del bytes-por-píxel evita el primero por construcción (deriva el valor correcto en vez
-de asumirlo) y el segundo directamente no puede ocurrir si la regla se aplica — sólo ocurre si
-alguien la salta y asume 16 a ciegas, que es justo la costumbre que la tabla de
-`invocacion-aristas.md` §4.2 normalizó sin querer al medir solo semillas propias.
+**The rule is right.** And the fault mode of the opposite direction is more informative than the slope meant: read a crisp NATIVAMENT OF 16 BITS with `-depth 8` (the case
+`invocacion-aristas.md` §4.1 already) **consumes half of the file and delivers, in silence, an image with the exact geometry requested and rubbish pixels** — dangerous failure, because it does not warn. Read a genuinely crude **8 bits** with `-depth 16` it does the opposite: asks for double bytes of which the file has, ImageMagick detects it and **refuse to write anything** (`rc≠0`, zero output files). The two depth errors are NOT symmetrical:
+about-to take depth (`8→16`) is self-protective; sub-summer (`16→8`) the bytes-by-pixel rule avoids the first by construction (releasing the correct value instead of assuming it) and the second directly cannot occur if the rule applies — only happens if someone steps and assumes it 16 blind, that is just the custom that the table of
+`invocacion-aristas.md` §4.2 normalized without wanting to measure only its own seeds.
 
-### 3.3 Lo que esto deja abierto — y lo que NO cierra
+### 3.3 What this leaves open — and what does NOT close
 
-- **Un solo formato (`rgb` plano, sin alfa), una sola geometría, un solo productor externo
-  (ffmpeg).** No prueba que la regla generalice a `bgra`/`cmyk`/`bayer`/etc. de OTRAS
-  herramientas (una cámara, un driver de escáner, MATLAB…), sólo que **la premisa de la regla
-  —derivar en vez de asumir— es sólida frente a al menos una procedencia real y no-ImageMagick**.
-  El pendiente original preguntaba *«no se sabe cuánta gente lo tiene a 8 bits»*: eso sigue
-  siendo una pregunta de prevalencia en el mundo real, no medible desde este repositorio, y
-  sigue **PENDIENTE** en ese sentido estricto.
-- **No se ha tocado ningún código de producción.** Es la confirmación de que la regla
-  *propuesta* en `invocacion-aristas.md` §4.1 no tiene el agujero que el pendiente 2 temía;
-  no hay regla implementada en `filex/` que cerrar.
-- **El caso `bayer`/`bayera`** (pendiente separado, §4.3 del informe original: «no hay
-  referencia ideal trivial para un mosaico CFA») sigue sin tocar.
+- **A single format (`rgb` flat, without alpha), one geometry, one external producer (FFmpeg).** It does not prove that the rule is generalized `bgra`/`cmyk`/`bayer`/OTRAS tools (a camera, a scanner driver, MATLAB...), only **the premise of the rule —derivating instead of assuming — is solid against at least one real and non-ImageMagick origin**.
+  The original slope was asking *«you don't know how many people have it 8 bits»*: that remains a question of prevalence in the real world, not measurable since this repository, and it continues **PENDING** in that strict sense.
+- **No production code has been touched.** It's confirmation that the rule
+  *proposed* in `invocacion-aristas.md` §4.1 it doesn't have the hole that the slope 2 feared;
+  there is no rule implemented in `filex/` to close.
+- **The case `bayer`/`bayera`** (separate balance, §4.3 of the original report: "there is no ideal trivial reference for a CFA mosaic".
 
 ---
 
-## 4. Verificación
+## 4. Verification
 
-**Intérprete:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, Python 3.11.9,
-`win32` — el intérprete de Windows que exige la trampa 94/105 para que los `skipUnless` de
-plataforma y la huella de código midan lo que dicen medir.
+**Interpreter:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, Python 3.11.9,
+`win32` — the interpreter of Windows that requires the pitfall 94/105 for the `skipUnless` platform and code print measure what they say to measure.
 
-**Entorno:** Docker arriba (§0), sin GPU tomada, CPU compartida con worker1 al 100 % de carga
-en el momento de la tanda.
+**Environment:** Docker up (§0), without GPU taken, CPU shared with worker1 to 100 % loading at the time of the batch.
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q
 ```
-→ **453 passed, 3 skipped, 1 failed, 127 subtests** en 244,66 s.
+→ **453 passed, 3 skipped, 1 failed, 127 subtests** in 244,66 s.
 
-**Qué quedó fuera y por qué:** los 3 `skipped` son los honestos de siempre (ráster ausente de
-`bench/salidas-hito6/preparar_h6.py` y `FILEX_PRUEBAS_SIDECAR=1` + tarjeta) — no se tocó nada
-de hito 6/sidecar esta ronda. El **1 failed**
-(`test_cancelacion_procesos.py::DuenoMuerto::test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`)
-**es de estado de máquina, no de este trabajo**: reejecutado en aislamiento (módulo solo, sin
-el resto de la suite compitiendo por CPU) da **15 passed en 49,05 s, 0 failed**. Es
-exactamente la forma de la trampa 101 — un test sensible al reloj falla bajo contención
-multinúcleo y pasa limpio con la máquina tranquila — y `git status`/`git diff --stat -- filex/`
-confirman que **esta ronda no tocó una sola línea de `filex/`**: no hay cambio de código que
-pueda haberlo roto. No se relajó la aserción.
+**What was left out and why:** the 3 `skipped` are the honest of always (raster absent from
+`bench/salidas-hito6/preparar_h6.py` and `FILEX_PRUEBAS_SIDECAR=1` + card) — no milestone was touched 6/sidecar this round **1 failed** (`test_cancelacion_procesos.py::DuenoMuerto::test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`)
+**it's machine state, not this job**: refurbished in isolation (module alone, without the rest of the suite competing for CPU) da **15 passed en 49,05 s, 0 failed**. It's exactly the way the pitfall is 101 — a watch-sensitive test fails under multi-core containment and passes clean with the quiet machine — and `git status`/`git diff --stat -- filex/` confirm that **this round didn't touch a single line `filex/`**: there's no code change that
+he couldn't have broken it.
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe ci/integridad.py
 ```
-→ falla primero con `UnicodeEncodeError: 'charmap' codec can't encode character '\u26ab'`
-al imprimir el emoji ⚫ del resumen de `inventario` — **es la consola de Windows en `cp1252`,
-no el chequeo**: con `PYTHONIOENCODING=utf-8` la misma orden da **9/9 comprobaciones `OK`**
-(`citas`, `inventario`, `un-emoji-por-fila`, `trampas`, `informes-registrados`,
-`manifiestos`, `secretos`, `binarios`, `en-curso`) y `Todo en orden.`. Se declara el matiz de
-entorno explícitamente porque es justo lo que las trampas 94/104 piden: el mismo comando puede
-comportarse distinto según algo del entorno que no es ni el código ni el intérprete — aquí,
-la página de códigos del terminal.
+→ flaws first with `UnicodeEncodeError: 'charmap' codec can't encode character '\u26ab'` when printing the emoji ⚫ of the summary `inventario` — **is the Windows console on `cp1252`, not the check**: with `PYTHONIOENCODING=utf-8` same order **9/9 checks `OK`** (`citas`, `inventario`, `un-emoji-por-fila`, `trampas`, `informes-registrados`,
+`manifiestos`, `secretos`, `binarios`, `en-curso`) and `Todo en orden.`. The environment nuance is explicitly declared because it is just what the pitfalls are 94/104 ask: the same command may behave differently according to something of the environment that is neither the code nor the interpreter — here, the terminal code page.
 
-**Estado de la máquina:** declarado en §0.
+**Machine state:** declared §0.
 
 ---
 
-## 5. Salidas en disco
+## 5. Outputs on disk
 
-`bench/salidas-psm-gs-y-crudos/` (33 ficheros, heredado de la sesión anterior — commiteado al
-empezar esta ronda, ver `MANIFIESTO.md` ahí) y `bench/salidas-c25-grafos/` (4 ficheros: dos
-scripts, dos `.json`; los binarios intermedios se regeneran al vuelo y no se versionan, regla
-§6 — ver `MANIFIESTO.md` ahí, con `sha256`, tamaños y las órdenes exactas).
+`bench/salidas-psm-gs-y-crudos/` (33 files, inherited from the previous session — commited upon starting this round, see `MANIFIESTO.md` there) and `bench/salidas-c25-grafos/` (4 files: two scripts, two `.json`; intermediate binaries regenerate to flight and do not version, rule §6 — see `MANIFIESTO.md` there, with `sha256`, exact sizes and orders).

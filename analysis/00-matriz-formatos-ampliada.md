@@ -1,23 +1,25 @@
-# Matriz de formatos ampliada — transmute, SnapOtter y gotenberg frente a ConvertX
+# Enlarged format matrix — transmute, SnapOtter and gotenberg versus ConvertX
 
-Continuación de `00-matriz-formatos.md`. Todas las cifras salen de parsear el código fuente, no los README. Método por motor:
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/00-matriz-formatos-ampliada.md)
 
-| Repositorio | Qué se parseó |
+Continuation of `00-matriz-formatos.md`. All figures come out of the source code, not the READMEs. Method by motor:
+
+| Repository | What stopped |
 |---|---|
-| transmute | AST de Python sobre `backend/converters/*.py`: atributos de clase `supported_input_formats` / `supported_output_formats` de las 22 clases que heredan de `ConverterInterface`, resolviendo referencias (`video_formats \| audio_formats`, `set(_map.keys())`, `_ALL_FORMATS`). Cero casos irresolubles. |
-| SnapOtter | `apps/api/src/lib/file-validation.ts` (`SUPPORTED_INPUT_FORMATS`, `RAW_EXTENSIONS`), `packages/image-engine/src/utils/mime.ts` (`EXT_TO_MIME`), `packages/shared/src/modality.ts` (listas de entrada por modalidad), enums `z.enum([...])` de las 30 rutas de herramienta que declaran formato de salida, y `packages/shared/src/conversion-presets.ts`. |
-| gotenberg | `pkg/modules/libreoffice/api/api.go` (`func (a *Api) Extensions()`), rutas `Path: "/forms/..."` de cada módulo y sus `MandatoryPaths`, e implementaciones de `Convert` de cada motor PDF. |
-| ConvertX | Re-extracción propia de `properties.from` / `properties.to` para poder cruzar conjuntos concretos (ver salvedad al final). |
+| transmute | Python AST on `backend/converters/*.py`: class attributes `supported_input_formats` / `supported_output_formats` of the 22 classes that inherit from `ConverterInterface`, solving references (`video_formats \| audio_formats`, `set(_map.keys())`, `_ALL_FORMATS`). Zero irresolvable cases. |
+| SnapOtter | `apps/api/src/lib/file-validation.ts` (`SUPPORTED_INPUT_FORMATS`, `RAW_EXTENSIONS`), `packages/image-engine/src/utils/mime.ts` (`EXT_TO_MIME`), `packages/shared/src/modality.ts` (entry lists per modality), enums `z.enum([...])` of the 30 tool routes declaring output format, and `packages/shared/src/conversion-presets.ts`. |
+| gotenberg | `pkg/modules/libreoffice/api/api.go` (`func (a *Api) Extensions()`), paths `Path: "/forms/..."` of each module and its `MandatoryPaths`, and implementations `Convert` of each PDF engine. |
+| ConvertX | Self-extraction `properties.from` / `properties.to` to cross concrete sets (see caveat at the end)). |
 
-Las comparaciones se hacen **tras normalizar alias** con la tabla `core/media_types.py` de transmute (`jpg→jpeg`, `tif→tiff`, `htm→html`, `yml→yaml`, `latex→tex`, `ps→eps`, `mpg→mpeg`, `j2k/j2c/jpc/jpx/jpf→jp2`, `tgz→tar.gz`…). Sin normalizar, las diferencias se inflan con falsos exclusivos.
+Comparisons are made **after normalizing aliases** with the table `core/media_types.py` of transmute (`jpg→jpeg`, `tif→tiff`, `htm→html`, `yml→yaml`, `latex→tex`, `ps→eps`, `mpg→mpeg`, `j2k/j2c/jpc/jpx/jpf→jp2`, `tgz→tar.gz`…). Without normalizing, differences are inflated with exclusive false.
 
 ---
 
-## 1. Cobertura por motor
+## 1. Engine coverage
 
-### transmute — 22 clases conversoras
+### transmute — 22 class conversions
 
-| Conversor | Clase | Entradas | Salidas | Entradas exclusivas dentro de transmute |
+| Converter | Class | Inputs | Outputs | Exclusive inputs within transmute |
 |---|---|---:|---:|---:|
 | ffmpeg | `FFmpegConverter` | 34 | 30 | 29 |
 | pillow | `PillowConverter` | 37 | 31 | 12 |
@@ -35,134 +37,134 @@ Las comparaciones se hacen **tras normalizar alias** con la tabla `core/media_ty
 | pysubs2 | `PySubs2Converter` | 6 | 6 | 6 |
 | rename | `RenameConverter` | 6 | 6 | 0 |
 | trimesh | `TrimeshConverter` | 6 | 5 | 0 |
-| fonttools | `FonttoolsConverter` | 4 | 4 | 4 |
+| plumbing | `FonttoolsConverter` | 4 | 4 | 4 |
 | email | `EmailConverter` | 2 | 10 | 2 |
 | drawio | `DrawioConverter` | 1 | 4 | 1 |
 | ezdxf | `EzdxfConverter` | 1 | 3 | 1 |
 | pkcs7 | `PKCS7Converter` | 1 | 0 | 1 |
 | tgs | `TGSConverter` | 1 | 5 | 1 |
 
-**Totales transmute: 164 formatos de entrada únicos, 131 de salida, 166 formatos distintos en total.**
+**Total transmute: 164 unique input formats, 131 output, 166 different formats in total.**
 
-Dos detalles del modelo de datos de transmute que ConvertX no tiene:
-- Trata los perfiles de PDF como formatos de primera clase: `pdf/a`, `pdf/e`, `pdf/ua`, `pdf/vt`, `pdf/x` son entradas independientes (y `pdf/a` también salida, producida por `ocrmypdf`). ConvertX solo conoce `pdf`.
-- `PKCS7Converter` declara `supported_output_formats = set()` a propósito: el formato de salida de un `.p7m` se descubre al desenvolver la firma. Es el único conversor con salida dinámica y rompe cualquier matriz estática.
+Two details of the transmute data model that ConvertX does not have:
+- Treats PDF profiles as first-class formats: `pdf/a`, `pdf/e`, `pdf/ua`, `pdf/vt`, `pdf/x` are independent inputs (and `pdf/a` also output, produced by `ocrmypdf`). ConvertX knows only `pdf`.
+- `PKCS7Converter` declares `supported_output_formats = set()` on purpose: the output format of a `.p7m` is discovered when the signature unfolds. It is the only converter with dynamic output and breaks any static matrix.
 
 ### SnapOtter
 
-El README anuncia por paquete, pero **`media-engine` y `doc-engine` no declaran ninguna tabla de formatos**: son envoltorios delgados de ffmpeg / LibreOffice / pandoc / Ghostscript / qpdf / pdfcpu. `media-engine/src/encoders.ts` solo mapea 7 objetivos de códec (`h264, hevc, av1, vp9, aac, opus, mp3`); `doc-engine/src/libreoffice.ts` pasa el string `--convert-to` que le da quien llama. Los formatos reales viven en los enums Zod de `apps/api/src/routes/tools/*.ts` y en `packages/shared/src/modality.ts`.
+README announces by package, but **`media-engine` and `doc-engine` do not declare any table of formats**: are thin FFmpeg / LibreOffice / Pandoc / Ghostscript / qpdf / pdfcpu. `media-engine/src/encoders.ts` just map 7 objectives of codec (`h264, hevc, av1, vp9, aac, opus, mp3`); `doc-engine/src/libreoffice.ts` pass the string `--convert-to` the real formats live in the Zod enums `apps/api/src/routes/tools/*.ts` and in `packages/shared/src/modality.ts`.
 
-| Sub-sistema | Entradas | Salidas | Dónde se declara |
+| Sub-system | Inputs | Outputs | Where it is declared |
 |---|---:|---:|---|
-| Imagen (gate de la API) | 27 identificadores, uno de ellos `raw` = 23 extensiones RAW → **49 familias** | **17** | `file-validation.ts` / `routes/tools/convert.ts` |
-| Imagen (tabla de extensiones, con alias) | 65 | — | `image-engine/src/utils/mime.ts` |
-| Vídeo | 15 | 5 (`mp4 mov webm avi mkv`) | `modality.ts` / `convert-video.ts` |
+| Image (gate of the API) | 27 identifiers, one of them `raw` = 23 RAW extensions → **49 families** | **17** | `file-validation.ts` / `routes/tools/convert.ts` |
+| Image (sizes sheet, with aliases) | 65 | — | `image-engine/src/utils/mime.ts` |
+| Video | 15 | 5 (`mp4 mov webm avi mkv`) | `modality.ts` / `convert-video.ts` |
 | Audio | 11 | 5 (`mp3 wav ogg flac m4a`) | `modality.ts` / `convert-audio.ts` |
-| Subtítulos | 3 (`srt vtt ass`) | 2 (`srt vtt`) | `modality.ts` / `auto-subtitles.ts` |
-| Documento | 15 | `docx odt rtf txt` + `pptx odp` + `xlsx ods csv` + `pdf html md` | `modality.ts` / `convert-*.ts`, `epub-convert.ts` |
-| Ficheros | 6 (`csv json xml yaml yml zip`) | — | `modality.ts` |
+| Subtitles | 3 (`srt vtt ass`) | 2 (`srt vtt`) | `modality.ts` / `auto-subtitles.ts` |
+| Document | 15 | `docx odt rtf txt` + `pptx odp` + `xlsx ods csv` + `pdf html md` | `modality.ts` / `convert-*.ts`, `epub-convert.ts` |
+| Files | 6 (`csv json xml yaml yml zip`) | — | `modality.ts` |
 
-**Totales SnapOtter: 106 formatos de entrada, 46 de salida** (contando extensiones distintas tras normalizar alias). El catálogo de pares nombrados (`CONVERSION_PRESETS`) son **83 conversiones** concretas: 22 formatos de origen, 19 de destino.
+**Totals SnapOtter: 106 input formats, 46 output** (with different extensions after normalizing aliases). The catalogue of pairs named (`CONVERSION_PRESETS`) are **83 conversions** concrete: 22 source formats, 19 to the United Nations.
 
 ### gotenberg
 
-| Módulo | Entradas | Salidas | Nota |
+| Module | Inputs | Outputs | Note |
 |---|---:|---|---|
-| libreoffice | **132 extensiones** (`Api.Extensions()`) | PDF | Única ruta de conversión de formato real |
-| chromium | HTML + `.md` + URL | PDF, y capturas `png` / `jpeg` / `webp` | 6 rutas |
-| pdfengines | solo `.pdf` (15 rutas, todas `MandatoryPaths([]string{".pdf"})`) | PDF | merge, split, flatten, optimize, convert, metadata, bookmarks, encrypt, embed, watermark, stamp, rotate, factur-x |
-| pdfcpu / qpdf / pdftk / exiftool | solo `.pdf` | PDF | Manipulación, no conversión de formato |
+| libreoffice | **132 extensions** (`Api.Extensions()`) | PDF | Single Real Format Conversion Route |
+| chromium | HTML + `.md` + URL | PDF, and captures `png` / `jpeg` / `webp` | 6 paths |
+| pdfengines | only `.pdf` (15 routes, all `MandatoryPaths([]string{".pdf"})`) | PDF | merge, split, flatten, optimize, convert, metadata, bookmarks, encrypt, embed, watermark, stamp, rotate, factur-x |
+| pdfcpu / qpdf / pdftk / exiftool | only `.pdf` | PDF | Handling, not formatting conversion |
 
-**Totales gotenberg: 130 formatos de entrada (normalizados), 4 de salida (`pdf`, `png`, `jpeg`, `webp`).** No es un conversor universal: es un embudo a PDF con 132 bocas.
+**Totals gotenberg: 130 input formats (normalized), 4 output (`pdf`, `png`, `jpeg`, `webp`).** It is not a universal converter: it is an funnel to PDF with 132 mouths.
 
 ---
 
-## 2. Lo que cubre transmute y ConvertX NO
+## 2. What Covers Transmute and ConvertX NO
 
-**57 formatos de entrada y 37 de salida.** Agrupados:
+**57 input and input formats 37 output.** Groups:
 
-| Categoría | Entradas que faltan en ConvertX | Salidas que faltan en ConvertX |
+| Category | Inputs missing in ConvertX | Outputs missing in ConvertX |
 |---|---|---|
-| Hojas de cálculo | `xls`, `xlsx`, `ods` | `xlsx`, `ods` |
-| Presentaciones | `ppt`, `odp`, `pot`, `potx`, `pps`, `ppsx`, `pptm` | `ppt`, `odp` |
-| Tabulares / científicos | `parquet`, `feather`, `orc`, `sqlite`, `dta`, `sav`, `xpt`, `fwf`, `jsonl` | `parquet`, `feather`, `orc`, `sqlite`, `jsonl` |
-| Configuración | `ini`, `env`, `toon` | `ini`, `env`, `toon` |
-| Fuentes tipográficas | `woff`, `woff2` | `ttf`, `otf`, `woff`, `woff2` |
-| Archivos comprimidos | `7z`, `rar`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst` | los mismos + `zip` |
-| Cómic | — | `cbz`, `cbr`, `cb7` |
+| Calculation sheets | `xls`, `xlsx`, `ods` | `xlsx`, `ods` |
+| Presentations | `ppt`, `odp`, `pot`, `potx`, `pps`, `ppsx`, `pptm` | `ppt`, `odp` |
+| Tabulars/scientists | `parquet`, `feather`, `orc`, `sqlite`, `dta`, `sav`, `xpt`, `fwf`, `jsonl` | `parquet`, `feather`, `orc`, `sqlite`, `jsonl` |
+| Configuration | `ini`, `env`, `toon` | `ini`, `env`, `toon` |
+| Type-file sources | `woff`, `woff2` | `ttf`, `otf`, `woff`, `woff2` |
+| Compressed files | `7z`, `rar`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst` | the same + `zip` |
+| Comic | — | `cbz`, `cbr`, `cb7` |
 | Ebook | `azw3`, `kepub` | `kepub` |
-| Perfiles PDF | `pdf/a`, `pdf/e`, `pdf/ua`, `pdf/vt`, `pdf/x` | `pdf/a` |
-| Correo | `eml` | — |
-| Nichos sueltos | `p7m`, `tgs`, `drawio`, `key`, `vsdx`, `cdr`, `cdt`, `adoc`, `mpl` | `mka`, `off` |
-| Imagen (Pillow) | `blp`, `dib`, `icns`, `flc`, `fli`, `oga` | `blp`, `dib`, `icns`, `mpo`, `msp` |
+| PDF profiles | `pdf/a`, `pdf/e`, `pdf/ua`, `pdf/vt`, `pdf/x` | `pdf/a` |
+| Mail | `eml` | — |
+| Niches loose | `p7m`, `tgs`, `drawio`, `key`, `vsdx`, `cdr`, `cdt`, `adoc`, `mpl` | `mka`, `off` |
+| Image (Pillow) | `blp`, `dib`, `icns`, `flc`, `fli`, `oga` | `blp`, `dib`, `icns`, `mpo`, `msp` |
 
-### El hallazgo más incómodo: ConvertX no tiene hojas de cálculo
+### The most uncomfortable finding: ConvertX does not have spreadsheets
 
-Cruzando adaptador por adaptador:
+Crossing adapter:
 
-- **`xlsx`, `xls`, `ods`: cero adaptadores de ConvertX los declaran, ni de entrada ni de salida.** Su adaptador `libreoffice.ts` solo registra la familia de procesador de textos (`doc`, `docx`, `odt`, `rtf`, `wpd`…) pese a que el binario LibreOffice que invoca sí convierte hojas de cálculo. Es una limitación de la tabla, no del motor.
-- `ppt` y `odp`: tampoco están. `pptx` aparece únicamente como entrada de `markitdown` y salida de `pandoc`.
-- `zip` aparece solo como entrada de `vips` (para pirámides DZI); `7z`, `rar`, `tar` no existen.
-- `cbz`, `cbr`, `cb7`: solo entradas de `calibre`, nunca salidas.
-- `ttf` / `otf` solo son entradas de ImageMagick/GraphicsMagick (para *renderizar* texto, no para convertir la fuente); nunca salidas. `woff` / `woff2` no existen.
-- `eml` solo es salida de `msgconvert`; no se puede leer un `.eml`.
-- `parquet`, `feather`, `orc`, `sqlite`, `dta`, `sav`, `xpt`, `fwf`, `jsonl`, `ini`, `env`, `toon`, `p7m`, `tgs`, `drawio`, `kepub`: inexistentes.
-
----
-
-## 3. Lo que cubre ConvertX y transmute NO
-
-**778 entradas y 397 salidas.** No hay sorpresa en el reparto: es casi todo `ffmpeg`, `imagemagick`, `graphicsmagick`, `assimp` y `vips`. Los 34 formatos de ffmpeg que declara transmute son un subconjunto curado y verificado a mano (con `_decode_only_formats` para `fli`, `flc`, `oma`, `aa3` y comentarios explicando por qué se excluyen `ogg` y `amr`) frente a los 473 que declara ConvertX volcando la tabla completa del binario.
-
-Esa es la diferencia de filosofía y conviene tenerla clara antes de fusionar matrices:
-
-- ConvertX declara **lo que el binario dice que soporta**. Máxima cobertura nominal, fiabilidad no verificada por par.
-- transmute declara **lo que ellos han probado que funciona**, con exclusiones comentadas. 164 entradas, pero cada una con intención.
-
-Al construir la matriz de FileX, importar los 893 de ConvertX sin coste por arista replica su problema: pares declarados que fallan en ejecución.
+- **`xlsx`, `xls`, `ods`: zero ConvertX adapters declare them, neither entry nor output.** Your adapter `libreoffice.ts` only records the family of text processor (`doc`, `docx`, `odt`, `rtf`, `wpd`…) although the LibreOffice binary that invokes does convert spreadsheets. It is a limitation of the table, not of the engine.
+- `ppt` and `odp`: neither are they. `pptx` appears only as input `markitdown` and output `pandoc`.
+- `zip` appears only as input `vips` (for Pyramids DZI); `7z`, `rar`, `tar` there are no.
+- `cbz`, `cbr`, `cb7`: only inputs `calibre`, never outputs.
+- `ttf` / `otf` are only ImageMagick/GraphicsMagick entries (for example) *render* text, not to convert the source; never outputs. `woff` / `woff2` there are no.
+- `eml` it's just output `msgconvert`; you can't read a `.eml`.
+- `parquet`, `feather`, `orc`, `sqlite`, `dta`, `sav`, `xpt`, `fwf`, `jsonl`, `ini`, `env`, `toon`, `p7m`, `tgs`, `drawio`, `kepub`: non-existent.
 
 ---
 
-## 4. Lo que cubre SnapOtter y ConvertX NO
+## 3. What Covers ConvertX and transmute NO
 
-**Solo 13 entradas y 4 salidas**, y de esas, únicamente **5 entradas y 0 salidas** no las cubre tampoco transmute:
+**778 inputs 397 outputs.** No surprise in the cast: it's almost everything `ffmpeg`, `imagemagick`, `graphicsmagick`, `assimp` and `vips`. The 34 FFmpeg formats declaring transmute are a subset cured and verified by hand (with `_decode_only_formats` for `fli`, `flc`, `oma`, `aa3` and comments explaining why they are excluded `ogg` and `amr`) compared with the 473 that declares ConvertX flying the complete binary table.
 
-- Entradas nuevas frente a ConvertX: `fit`, `gpr`, `m2ts`, `md`, `mts`, `odp`, `ods`, `ogv`, `ppt`, `ptx`, `ts`, `xls`, `xlsx`
-- Entradas que no cubren ni ConvertX ni transmute: **`fit`** (alias FITS), **`gpr`** (GoPro RAW), **`m2ts`** y **`mts`** (AVCHD), **`ptx`** (Pentax RAW)
-- Salidas nuevas frente a ConvertX: `odp`, `ods`, `xlsx`, `zip` — todas ya presentes en transmute
-- Salidas nuevas frente a ConvertX + transmute: **ninguna**
+That is the difference in philosophy and it is appropriate to be clear before merging matrices:
 
-### El README de SnapOtter frente a su código
+- ConvertX declares **what the binary says supports**. Maximum nominal coverage, unverified reliability by pair.
+- transmute declares **what they have proven to work**, with commented exclusions. 164 inputs, but each one with intent.
+
+When building the FileX matrix, import the 893 convertX cost-free by arista replicates your problem: declared pairs that fail in execution.
+
+---
+
+## 4. What Covers SnapOtter and ConvertX NO
+
+**Only 13 inputs 4 outputs**, and of those, only **5 inputs 0 outputs** it doesn't cover them either:
+
+- New inputs compared with ConvertX: `fit`, `gpr`, `m2ts`, `md`, `mts`, `odp`, `ods`, `ogv`, `ppt`, `ptx`, `ts`, `xls`, `xlsx`
+- Inputs that do not cover either ConvertX or transmute: **`fit`** (alias FITS), **`gpr`** (GoPro RAW), **`m2ts`** and **`mts`** (AVCHD), **`ptx`** (Pentax RAW)
+- New Outputs compared with ConvertX: `odp`, `ods`, `xlsx`, `zip` — all already present in transmute
+- New Outputs compared with ConvertX + transmute: **none**
+
+### SnapOtter README compared with your code
 
 > "Supports 55+ input formats (including 23 camera RAW formats) and 17 output formats"
 
-| Afirmación | Veredicto | Evidencia |
+| Claim | Verdict | Evidence |
 |---|---|---|
-| 23 formatos RAW de cámara | ✅ **Exacto** | `RAW_EXTENSIONS` en `apps/api/src/lib/file-validation.ts` tiene exactamente 23 entradas: `dng cr2 cr3 nef nrw arw orf rw2 raf pef 3fr iiq srw x3f rwl gpr fff mrw mef kdc dcr erf ptx` |
-| 17 formatos de salida | ✅ **Exacto, pero no en el motor** | El `z.enum` de `apps/api/src/routes/tools/convert.ts` tiene 17. Pero el tipo `OutputFormat` de `packages/image-engine/src/types.ts` solo declara **13**; los 4 restantes (`psd`, `ppm`, `eps`, `tga`) los añade la capa API con codificadores CLI externos (`format-encoders.ts` + ImageMagick). El paquete `image-engine` por sí solo no hace 17. |
-| 55+ formatos de entrada | ⚠️ **Depende de qué se cuente** | El *gate* real que decide si un fichero se acepta (`SUPPORTED_INPUT_FORMATS`) tiene **27 identificadores**, uno de los cuales (`raw`) agrupa las 23 extensiones RAW → **49 familias de formato**. La tabla de extensiones `EXT_TO_MIME` tiene **65 claves**, pero incluye alias del mismo formato (`jpg`/`jpeg`, `tif`/`tiff`, `j2k`/`j2c`/`jpc`/`jpf`/`jpx`, `fit`/`fts`/`fits`, `epsf`/`eps`, `svgz`/`svg`). "55+" es defendible contando extensiones, no contando formatos distintos: ahí son 49. |
+| 23 RAW camera formats | ✅ **Exact** | `RAW_EXTENSIONS` in `apps/api/src/lib/file-validation.ts` she's got exactly 23 inputs: `dng cr2 cr3 nef nrw arw orf rw2 raf pef 3fr iiq srw x3f rwl gpr fff mrw mef kdc dcr erf ptx` |
+| 17 output formats | ✅ **Exactly, but not in the engine** | The `z.enum` of `apps/api/src/routes/tools/convert.ts` has 17. But the guy `OutputFormat` of `packages/image-engine/src/types.ts` he only declares **13**; the 4 remaining (`psd`, `ppm`, `eps`, `tga`) adds the API layer with external CLI encoders (`format-encoders.ts` + ImageMagick). The package `image-engine` by itself he doesn't 17. |
+| 55+ input formats | ⚠️ **Depends on what counts** | The *gate* real that decides if a file is accepted (`SUPPORTED_INPUT_FORMATS`) has **27 identifiers**, one of which (`raw`) groupings 23 RAW extensions → **49 format families**. The extension table `EXT_TO_MIME` has **65 keys**, but includes aliases of the same format (`jpg`/`jpeg`, `tif`/`tiff`, `j2k`/`j2c`/`jpc`/`jpf`/`jpx`, `fit`/`fts`/`fits`, `epsf`/`eps`, `svgz`/`svg`). "55+" is defendable by counting extensions, not counting different formats: there are 49. |
 
-Detalle menor: `packages/image-engine/src/formats/detect.ts` detecta `cin` (Cineon) como formato propio, pero la validación de la API mapea la misma firma mágica a `dpx`, así que `cin` nunca aparece como formato aceptado por su nombre.
+Minor detail: `packages/image-engine/src/formats/detect.ts` detects `cin` (Cineon) as its own format, but the validation of the API maps the same magic signature to `dpx`, so `cin` never appears as format accepted by his name.
 
-**Consecuencia para FileX: SnapOtter aporta ~0 cobertura nueva.** Sus 23 RAW son 21 que ConvertX ya declara vía ffmpeg/ImageMagick, más `gpr` y `ptx`. Lo que sí aporta —y no se ve en una matriz de formatos— es la *arquitectura*: decodificación RAW/PSD/EXR/HDR delegada a CLI externo con límites de píxeles y `AbortSignal`, y saneado de SVG contra SSRF. Eso es lo que hay que mirar de SnapOtter, no su matriz.
+**FileX Consequences: SnapOtter Provides ~0 new coverage.** Yours 23 RAW are 21 that ConvertX already declares via FFmpeg/ImageMagick, more `gpr` and `ptx`. What it does—and it doesn't look in a format matrix—is the *architecture*: RAW/PSD/EXR/HDR decoding to external CLI with pixel and `AbortSignal`, and healed of SVG against SSRF. That’s what you have to look at from SnapOtter, not your matrix.
 
 ---
 
-## 5. Lo que aporta gotenberg
+## 5. What brings dripenberg
 
-**69 entradas que ConvertX no tiene, 55 que no tiene ninguno de los otros tres.** Todo el bloque son formatos ofimáticos heredados que el filtro de importación de LibreOffice acepta y que la tabla de ConvertX omitió:
+**69 convertX has no, 55 that has none of the other three.** The entire block is inherited oysmatic formats that the LibreOffice import filter accepts and that the ConvertX table omitted:
 
 `123` `bib` `cgm` `cmx` `dbf` `fodg` `fodp` `fods` `fopd` `ltx` `met` `mml` `numbers` `odd` `odg` `odm` `otg` `oth` `otp` `ots` `potm` `ppsm` `pub` `pxl` `sda` `sdc` `sdd` `sgl` `slk` `smf` `stc` `std` `svm` `sxc` `sxd` `sxg` `sxi` `sxm` `uof` `uop` `uos` `uot` `vdx` `vor` `vsd` `vsdm` `wb2` `wk1` `wks` `xlsb` `xlsm` `xlt` `xltm` `xltx` `xlw`
 
-Es decir: StarOffice (`sd*`, `s[tx]*`), Lotus (`123`, `wk1`, `wks`), MS Works/Publisher (`wps`, `pub`), Visio (`vsd`, `vdx`, `vsdm`), Apple iWork (`numbers`, `pages`, `key`), UOF chino (`uof`, `uop`, `uos`, `uot`), plantillas OpenDocument (`ot*`), plantillas Excel (`xlt*`) y OpenDocument Flat XML (`fod*`).
+I mean, StarOffice (`sd*`, `s[tx]*`), Lotus (`123`, `wk1`, `wks`), MS Works/Publisher (`wps`, `pub`), Visio (`vsd`, `vdx`, `vsdm`), Apple iWork (`numbers`, `pages`, `key`), Chinese UOF (`uof`, `uop`, `uos`, `uot`), openDocument templates (`ot*`), excel templates (`xlt*`) and OpenDocument Flat XML (`fod*`).
 
-**Si se quiere ampliar la matriz de LibreOffice, la lista de gotenberg es la fuente correcta: 132 extensiones frente a las 41 de ConvertX.**
+**If you want to expand the LibreOffice matrix, the dropenberg list is the correct source: 132 front of the extensions 41 convertX.**
 
-### README/constantes de gotenberg frente a su código
+### README/dripper counters compared with your code
 
-`pkg/gotenberg/pdfengine.go` declara **8 perfiles PDF/A** como constantes públicas: `PDF/A-1a`, `PDF/A-1b`, `PDF/A-2a`, `PDF/A-2b`, `PDF/A-2u`, `PDF/A-3a`, `PDF/A-3b`, `PDF/A-3u`, más `PdfUa`.
+`pkg/gotenberg/pdfengine.go` declares **8 PDF/A profiles** as public constants: `PDF/A-1a`, `PDF/A-1b`, `PDF/A-2a`, `PDF/A-2b`, `PDF/A-2u`, `PDF/A-3a`, `PDF/A-3b`, `PDF/A-3u`, more `PdfUa`.
 
-Pero **solo 4 son producibles**. El único motor cuyo `Convert` no devuelve error es `LibreOfficePdfEngine`, y su implementación (`libreoffice/api/libreoffice.go:405-415`) solo mapea tres casos:
+But **only 4 are producible**. The only engine whose `Convert` no return error is `LibreOfficePdfEngine`, and its implementation (`libreoffice/api/libreoffice.go:405-415`) just map three cases:
 
 ```go
 case gotenberg.PdfA1b: args = append(args, "--export", "SelectPdfVersion=1", ...)
@@ -170,116 +172,116 @@ case gotenberg.PdfA2b: args = append(args, "--export", "SelectPdfVersion=2", ...
 case gotenberg.PdfA3b: args = append(args, "--export", "SelectPdfVersion=3", ...)
 ```
 
-más `PdfUa` por separado. `pdfcpu`, `qpdf`, `pdftk` y `exiftool` tienen los cuatro el mismo comentario: `// Convert is not available in this implementation.` **Los perfiles `-1a`, `-2a`, `-2u`, `-3a`, `-3u` están declarados en la API y son inalcanzables**; piden un `ErrPdfFormatNotSupported`.
+more `PdfUa` separately. `pdfcpu`, `qpdf`, `pdftk` and `exiftool` have the four of them the same comment: `// Convert is not available in this implementation.` **Profiles `-1a`, `-2a`, `-2u`, `-3a`, `-3u` are declared in the API and unreachable**; they ask for a `ErrPdfFormatNotSupported`.
 
-Dos detalles más de la misma función `Extensions()`:
-- Lleva un `// FIXME: don't care, take all on the route level?` encima: la lista está copiada a mano de los filtros de LibreOffice y sus propios autores no confían en ella.
-- Contiene `.fopd` **y** `.fodp`. `.fodp` es OpenDocument Presentation Flat XML; `.fopd` no es ningún formato: es una errata que lleva años en la lista.
+Two more details of the same function `Extensions()`:
+- He's wearing a `// FIXME: don't care, take all on the route level?` above: the list is hand copied from LibreOffice filters and its own authors do not trust it.
+- Contains `.fopd` **and** `.fodp`. `.fodp` openDocument Presentation Flat XML; `.fopd` is not a format: it is a mistake that has been on the list for years.
 
 ---
 
-## 6. Recuento actualizado de formatos únicos
+## 6. Updated account of unique formats
 
-| Conjunto | Entradas | Salidas | Formatos distintos (entrada ∪ salida) |
+| Set | Inputs | Outputs | Different formats (entry ¢ output) |
 |---|---:|---:|---:|
-| ConvertX solo | 885 | 491 | 1 011 |
+| ConvertX only | 885 | 491 | 1 011 |
 | + transmute | 942 | 528 | 1 057 |
 | + SnapOtter | 947 | 528 | 1 062 |
 | + gotenberg | **1 002** | **528** | **1 118** |
 
-Aportación marginal de cada fuente sobre las anteriores, en formatos de entrada:
+Marginal input of each source on the previous ones, in input formats:
 
-| Fuente | Entradas nuevas | Salidas nuevas |
+| Source | New inputs | New outflows |
 |---|---:|---:|
 | ConvertX (base) | 885 | 491 |
 | transmute | +57 | +37 |
 | SnapOtter | +5 | +0 |
 | gotenberg | +55 | +0 |
 
-Entradas **exclusivas** de cada fuente (que ninguna de las otras tres declara):
+Inputs **exclusive** of each source (that none of the other three states):
 
-| Fuente | Exclusivas |
+| Source | Exclusive |
 |---|---:|
 | ConvertX | 715 |
 | gotenberg | 55 |
 | transmute | 41 |
 | SnapOtter | 5 |
 
-### A nivel de pares (origen → destino), un salto
+### At the level of pairs (origin → destination), a step
 
-| Fuente | Pares distintos |
+| Source | Different pairs |
 |---|---:|
 | ConvertX | 152 584 |
 | transmute | 3 370 |
-| Pares de transmute que ConvertX no tiene | **1 445** |
-| Unión ConvertX + transmute | 154 029 |
+| Transmute pairs that ConvertX doesn't have | **1 445** |
+| ConvertX + transmute | 154 029 |
 
-transmute añade un **+0,95 %** de pares. La cifra es minúscula y **es exactamente el argumento del informe anterior**: la cobertura no se gana sumando adaptadores, se gana encadenando. Lo que transmute aporta no es volumen, es *categorías nuevas* — y una categoría nueva vale más en el grafo que 40 000 pares más de ffmpeg, porque abre un nodo que antes no existía.
+transmute adds a **+0,95 %** the number is tiny and **is exactly the argument of the previous report**: the coverage is not gained by adding adapters, it is earned by chaining. What transmute brings is not volume, it is *new categories* — and a new category is worth more in the graph than 40 000 pairs more of FFmpeg, because it opens a node that before it didn't exist.
 
-*(Los 3 370 pares de transmute son una cota superior: `PyMuPDFConverter.can_convert()` restringe las entradas de imagen a salida `pdf` únicamente, y `RenameConverter` solo permite los 6 pares de su `_RENAME_MAP`. El resto de conversores hacen comprobación simple de pertenencia, así que el producto cartesiano es buena aproximación para 20 de los 22.)*
+*(The 3 370 transmute pairs are a top-to-face: `PyMuPDFConverter.can_convert()` restricts output image inputs `pdf` only, and `RenameConverter` only allows 6 pairs of your `_RENAME_MAP`. The rest of the converters make simple proof of belonging, so the Cartesian product is good approximation for 20 of the 22.)*
 
 ---
 
-## 7. Los nichos que solo cubre transmute
+## 7. The niches that only covers transmute
 
-Cuatro categorías donde transmute es la **única** de las cuatro fuentes con soporte real, con los formatos concretos.
+Four categories where transmute is the **unique** of the four sources with real support, with the specific formats.
 
-### 7.1 Fuentes tipográficas — `fonttools_convert.py`
+### 7.1 Type-file sources — `fonttools_convert.py`
 
-`FonttoolsConverter`, sobre `fontTools.ttLib` con `Cu2QuPen` / `Qu2CuPen`.
+`FonttoolsConverter`, on `fontTools.ttLib` with `Cu2QuPen` / `Qu2CuPen`.
 
-- **Entradas (4):** `ttf`, `otf`, `woff`, `woff2`
-- **Salidas (4):** `ttf`, `otf`, `woff`, `woff2`
-- Matriz completa bidireccional: 12 pares. Tres tipos de operación distintos según el par: re-envoltorio sin tocar contornos (TTF/OTF ↔ WOFF/WOFF2), conversión de contornos cuadráticos ↔ cúbicos (TTF ↔ OTF) y re-compresión (WOFF ↔ WOFF2).
-- **En ConvertX:** `ttf` y `otf` existen solo como *entradas* de ImageMagick/GraphicsMagick, y para renderizar una muestra de texto a imagen, no para convertir la fuente. `woff` y `woff2` no aparecen en ningún adaptador. **Cobertura real de ConvertX: cero.**
-- Es una categoría entera con demanda web evidente (subsetting y conversión a WOFF2 es tarea rutinaria de frontend) y con dependencia pura de Python, sin binario externo.
+- **Inputs (4):** `ttf`, `otf`, `woff`, `woff2`
+- **Outputs (4):** `ttf`, `otf`, `woff`, `woff2`
+- Full two-way matrix: 12 pairs. Three different types of operation according to the pair: re-involtory without touching contours (TTF/OTF ↔ WOFF/WOFF2), conversion of quadratic contours ↔ cubicles (TTF ↔ OTF) and re-compression (WOFF) ↔ WOFF2).
+- **ConvertX:** `ttf` and `otf` exist only as *inputs* ImageMagick/GraphicsMagick, and to render a sample of text to image, not to convert the source. `woff` and `woff2` do not appear in any adapter. **Real Coverage of ConvertX: Zero.**
+- It is a whole category with obvious web demand (subsetting and conversion to WOFF2 is a routine task of frontend) and with pure dependence of Python, without external binary.
 
-### 7.2 Subtítulos — `pysubs2_convert.py`
+### 7.2 Subtitles — `pysubs2_convert.py`
 
-`PySubs2Converter`, sobre `pysubs2`.
+`PySubs2Converter`, on `pysubs2`.
 
-- **Entradas (6) = Salidas (6):** `ass`, `ssa`, `srt`, `sub` (MicroDVD), `mpl` (MPL2), `vtt`
-- Matriz completa bidireccional: 30 pares.
-- Maneja el problema real del formato: MicroDVD trabaja en fotogramas, no en tiempo, así que necesita FPS. Hay un `_default_microdvd_fps = 24` y captura de `UnknownFPSError`. Ese matiz no cabe en una matriz de formatos y es justo lo que hay que modelar como opción por arista.
-- **En ConvertX:** `srt`, `vtt`, `ass`, `ssa`, `sub` existen dentro de la tabla de ffmpeg (entrada y salida), y `microdvd`, `sami`, `smi`, `lrc` como entradas; `ttml` como salida. Es decir, ConvertX *puede* hacer srt↔vtt, pero como efecto colateral de ffmpeg, sin control de FPS ni de estilos ASS. `mpl` (MPL2) no está en ConvertX.
-- El valor de transmute aquí no es la cobertura de formatos sino el **motor especializado**: pysubs2 preserva estilos y tiempos de forma que ffmpeg no.
+- **Inputs (6) = Outputs (6):** `ass`, `ssa`, `srt`, `sub` (MicroDVD), `mpl` (MPL2), `vtt`
+- Full two-way matrix: 30 pairs.
+- Handle the real problem of format: MicroDVD works in frames, not in time, so it needs FPS. There is a `_default_microdvd_fps = 24` and capture of `UnknownFPSError`. That nuance does not fit in a format matrix and it is just what to model as an option for edge.
+- **ConvertX:** `srt`, `vtt`, `ass`, `ssa`, `sub` exist within the table of FFmpeg (entry and output), and `microdvd`, `sami`, `smi`, `lrc` as inputs; `ttml` as a way out *can* make srt↔vtt, but as a side effect of FFmpeg, without FPS control or ASS styles. `mpl` (MPL2) it's not ConvertX.
+- The value of transmute here is not the coverage of formats but the **specialized motor**: pysubs2 preserves styles and times so that FFmpeg does not.
 
-### 7.3 Tabulares y datos — `pandas_convert.py`
+### 7.3 Tabulars and data — `pandas_convert.py`
 
-`PandasConverter`. Es el segundo conversor más ancho de transmute por número de exclusivas (22 de sus 23 entradas no las cubre ningún otro conversor de transmute).
+`PandasConverter`. It is the second largest transmute converter by number of exclusives (22 of its 23 inputs are not covered by any other transmute converter).
 
-- **Entradas (23):** `csv`, `tsv`, `fwf`, `json`, `jsonl`, `xml`, `yaml`, `toml`, `ini`, `env`, `toon`, `html`, `xls`, `xlsx`, `ods`, `parquet`, `feather`, `orc`, `sqlite`, `dta` (Stata), `sav` (SPSS), `xpt` (SAS), `vcf`
-- **Salidas (17):** `csv`, `tsv`, `json`, `jsonl`, `xml`, `yaml`, `toml`, `ini`, `env`, `toon`, `html`, `xlsx`, `ods`, `parquet`, `feather`, `orc`, `sqlite`
-- **En ConvertX:** el adaptador `dasel` cubre `yaml`/`toml`/`json`/`xml`/`csv` (5 entradas, 4 salidas) y ya está. **Nada de lo columnar (`parquet`, `feather`, `orc`), nada de bases de datos (`sqlite`), nada de estadística (`dta`, `sav`, `xpt`), nada de hoja de cálculo (`xls`, `xlsx`, `ods`), nada de configuración (`ini`, `env`), nada de `jsonl` ni `fwf`.**
-- Los seis formatos exclusivos que más justifican integrarlo: `parquet` y `feather` (interoperabilidad con el mundo de datos), `sqlite` (una tabla es un fichero de datos como cualquier otro), y `dta`/`sav`/`xpt` (Stata, SPSS y SAS — el trío de software estadístico propietario cuyos usuarios no tienen forma libre de exportar).
-- Asimetría a documentar: `dta`, `sav`, `xpt`, `fwf`, `xls` y `vcf` son **solo lectura**. Se puede leer un `.sav` de SPSS y sacarlo a Parquet, no al revés.
+- **Inputs (23):** `csv`, `tsv`, `fwf`, `json`, `jsonl`, `xml`, `yaml`, `toml`, `ini`, `env`, `toon`, `html`, `xls`, `xlsx`, `ods`, `parquet`, `feather`, `orc`, `sqlite`, `dta` (Stata), `sav` (SPSS), `xpt` (SAS), `vcf`
+- **Outputs (17):** `csv`, `tsv`, `json`, `jsonl`, `xml`, `yaml`, `toml`, `ini`, `env`, `toon`, `html`, `xlsx`, `ods`, `parquet`, `feather`, `orc`, `sqlite`
+- **ConvertX:** adapter `dasel` covers `yaml`/`toml`/`json`/`xml`/`csv` (5 inputs, 4 and is already in. **No spinner (`parquet`, `feather`, `orc`), no databases (`sqlite`), no statistics (`dta`, `sav`, `xpt`), no spreadsheet (`xls`, `xlsx`, `ods`), no configuration (`ini`, `env`), nothing `jsonl` nor `fwf`.**
+- The six exclusive formats that most justify integrating it: `parquet` and `feather` (interoperability with the data world), `sqlite` (a table is a data file like any other), and `dta`/`sav`/`xpt` (Stata, SPSS and SAS — the owner statistical software trio whose users do not have a free way to export).
+- Asymmetry to document: `dta`, `sav`, `xpt`, `fwf`, `xls` and `vcf` are **just reading**. You can read a `.sav` SPSS and take it out to Parquet, not the other way around.
 
-### 7.4 Correo — `email_convert.py`
+### 7.4 Mail — `email_convert.py`
 
-`EmailConverter`. El conversor con la asimetría entrada/salida más pronunciada de todo el ecosistema (2 → 10).
+`EmailConverter`. The converter with the most pronounced in/output asymmetry of the entire ecosystem (2 → 10).
 
-- **Entradas (2):** `eml`, `msg`
-- **Salidas (10):** `pdf`, `docx`, `odt`, `rtf`, `html`, `md`, `rst`, `epub`, `json`, `txt`
-- **En ConvertX:** el adaptador `msgconvert` hace exactamente **una** conversión: `msg` → `eml`. No puede leer un `.eml`, y no puede sacar un correo a ningún formato legible.
-- Es el caso de uso de archivo/legal más obvio (exportar una bandeja a PDF o a JSON estructurado) y ConvertX no lo cubre en absoluto.
+- **Inputs (2):** `eml`, `msg`
+- **Outputs (10):** `pdf`, `docx`, `odt`, `rtf`, `html`, `md`, `rst`, `epub`, `json`, `txt`
+- **ConvertX:** adapter `msgconvert` does exactly **a** conversion: `msg` → `eml`. You can't read a `.eml`, and can't get an email out of any readable format.
+- It is the case of more obvious file/legal use (exporting a PDF or structured JSON tray) and ConvertX does not cover it at all.
 
-### 7.5 Y de propina, cuatro nichos más que solo tiene transmute
+### 7.5 And tip, four niches more than just transmute
 
-| Conversor | Cobertura | Comentario |
+| Converter | Coverage | Commentary |
 |---|---|---|
-| `archive_convert.py` + `rename_converter.py` | `7z`, `rar`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst`, `zip` ↔ entre sí; y `zip↔cbz`, `rar↔cbr`, `7z↔cb7` | ConvertX no tiene archivos. `RenameConverter` es elegante: reconoce que cbz *es* un zip y la conversión es cambiar la extensión, coste cero |
-| `pkcs7_convert.py` | `p7m` → formato descubierto en tiempo de ejecución | Firma digital PKCS#7. Único conversor con salida no declarable |
-| `ezdxf_convert.py` | `dxf` → `pdf`, `png`, `svg` | ConvertX solo tiene `dxf` como entrada de assimp (malla 3D), que es una lectura distinta del formato |
-| `drawio_convert.py` / `tgs_convert.py` | `drawio` → `png`/`svg`/`pdf`/`jpeg`; `tgs` → `json`/`gif`/`webp`/`apng`/`mp4` | Diagramas y stickers de Telegram. Inexistentes en las otras tres fuentes |
+| `archive_convert.py` + `rename_converter.py` | `7z`, `rar`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst`, `zip` ↔ and `zip↔cbz`, `rar↔cbr`, `7z↔cb7` | ConvertX doesn't have files. `RenameConverter` is elegant: it recognizes that cbz *is* a zip and conversion is to change the extension, cost zero |
+| `pkcs7_convert.py` | `p7m` → format discovered in execution time | PKCS digital signature#7. Unique converter with non-declarable output |
+| `ezdxf_convert.py` | `dxf` → `pdf`, `png`, `svg` | ConvertX only has `dxf` as a assimp input (Golden 3D), which is a different reading of the format |
+| `drawio_convert.py` / `tgs_convert.py` | `drawio` → `png`/`svg`/`pdf`/`jpeg`; `tgs` → `json`/`gif`/`webp`/`apng`/`mp4` | Telegram stickers and diagrams. Non-existent in the other three sources |
 
 ---
 
-## 8. Salvedades
+## 8. Savings
 
-1. **La re-extracción de ConvertX no cuadra al 100 % con la del informe anterior.** Aquí salen 896 entradas / 503 salidas (sin normalizar alias) frente a las 893 / 496 documentadas. **La diferencia está íntegramente en el adaptador `pandoc`** (43/65 aquí frente a 40/58 antes); el resto de los 19 adaptadores coincide exactamente. Son dialectos de pandoc con nombre compuesto (`markdown_mmd`, `markdown_phpextra`, `markdown_strict`, `commonmark_x`, `asciidoc_legacy`, `jats_archiving`, `jats_articleauthoring`, `jats_publishing`, `pandoc native`) contados de forma distinta. No cambia ninguna conclusión, pero conviene fijar una única extracción canónica antes de construir el grafo.
+1. **The re-extraction of ConvertX doesn't fit 100 % with the previous report.** Here they go 896 inputs / 503 outputs (without normalizing aliases) compared with the 893 / 496 documented. **The difference is entirely in the adapter `pandoc`** (43/65 right here compared with 40/58 before); the rest of the 19 adapters match exactly. They are Pandoc dialects with composite name (`markdown_mmd`, `markdown_phpextra`, `markdown_strict`, `commonmark_x`, `asciidoc_legacy`, `jats_archiving`, `jats_articleauthoring`, `jats_publishing`, `pandoc native`) counted differently. It does not change any conclusion, but it is appropriate to fix a single canon extraction before building the graph.
 
-2. **Las cifras de gotenberg y ConvertX son declaraciones, no verificaciones.** Los 132 de gotenberg vienen con un `FIXME` de sus propios autores y contienen al menos una errata (`.fopd`). Los 473 de ffmpeg en ConvertX son el volcado de la tabla del binario.
+2. **The figures of dripenberg and ConvertX are statements, not checks.** The 132 of dripenberg come with a `FIXME` of their own authors and contain at least one mistake (`.fopd`). The 473 FFmpeg on ConvertX are the dumping of the binary table.
 
-3. **Los pares de SnapOtter no se pueden reducir a una matriz.** Su arquitectura es "una herramienta = una ruta", no "un motor = una tabla". Los 83 `CONVERSION_PRESETS` son un catálogo de SEO/UI, no la capacidad real del sistema: la ruta `/convert` acepta cualquiera de los 49 formatos de entrada hacia cualquiera de los 17 de salida (833 pares) aunque solo 27 estén nombrados como preset.
+3. **SnapOtter pairs cannot be reduced to a matrix.** Its architecture is "a tool = a route", not "a motor = a board" 83 `CONVERSION_PRESETS` are a SEO/UI catalog, not the actual system capacity: the route `/convert` accepts any of the 49 input formats to any of the 17 output (833 pairs) although only 27 be appointed as presets.
 
-4. **No se ha ejecutado nada.** Ni contenedores, ni binarios, ni GPU. Todo es parseo estático sobre los repositorios clonados, que no se han modificado.
+4. **Nothing has been executed.** No containers, no binaries, no GPU. Everything is static parseo on cloned repositories, which have not been modified.

@@ -1,8 +1,10 @@
-# Hueco sectorial verificado: nadie encadena conversiones
+# Industry gap under review: no one chains conversions
 
-Barrido sobre los 7 orquestadores clonados, buscando `dijkstra|shortest.?path|conversion.?graph|multi.?hop|conversion.?chain|find.?path` en su código fuente (excluyendo tests, node_modules y falsos positivos de rutas de fichero):
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/00-hueco-multisalto.md)
 
-| Orquestador | Coincidencias |
+Sweeping over the 7 cloned orchestrators, looking for `dijkstra|shortest.?path|conversion.?graph|multi.?hop|conversion.?chain|find.?path` in your source code (excluding tests, node_modules and false positives of file routes):
+
+| Orchestrator | Coincidences |
 |---|---|
 | ConvertX | 0 |
 | SnapOtter | 0 |
@@ -12,19 +14,19 @@ Barrido sobre los 7 orquestadores clonados, buscando `dijkstra|shortest.?path|co
 | gotenberg | 0 |
 | Stirling-PDF | 0 |
 
-**Ninguno implementa búsqueda de camino.** Todos hacen lookup directo `(origen, destino) → un motor`; si ningún motor cubre el par, la conversión no existe.
+**None implements road search.** Everybody makes a direct lookup `(origen, destino) → un motor`; if no engine covers the pair, conversion does not exist.
 
-La única pista de que la necesidad es real está en `transmute/backend/converters/libreoffice_convert.py:333`:
+The only track that the need is real is in `transmute/backend/converters/libreoffice_convert.py:333`:
 > `# Image output via PDF intermediary (all input formats, all pages)`
 
-Es decir: el salto intermedio se resuelve **a mano, dentro de un adaptador concreto**. Nadie lo ha generalizado.
+I mean, the intermediate step is solved **in hand, inside a concrete adapter**. No one has ever generalized it.
 
-## Por qué importa para FileX
+## Why it matters to FileX
 
-Modelar el catálogo como **grafo dirigido con coste por arista** y aplicar Dijkstra da tres cosas gratis:
+Modeling the catalogue as **graph directed at cost per edge** and apply Dijkstra gives three things free:
 
-1. **Cobertura combinatoria.** `.epub → .png` no lo hace ningún motor solo, pero `calibre: epub→pdf` + `vips: pdf→png` sí. Cada motor nuevo multiplica la cobertura en vez de sumarla.
-2. **Prioridad correcta por construcción.** El coste de la arista (velocidad, fidelidad, si usa GPU) elige el motor. Es exactamente el bug que ConvertX tiene por resolverlo con un bucle.
-3. **Degradación explicable.** Si no hay camino, se puede decir *por qué* — dato valioso cuando quien pregunta es un agente vía MCP.
+1. **Combined coverage.** `.epub → .png` he doesn't make any engines alone, but `calibre: epub→pdf` + `vips: pdf→png` yes. Each new engine multiplies coverage instead of adding it.
+2. **Correct priority by construction.** The cost of the edge (speed, fidelity, if you use GPU) chooses the engine. It is exactly the bug that ConvertX has to solve with a loop.
+3. **Explanable degradation.** If there is no way, you can say *why* — valuable data when the questioner is an agent via MCP.
 
-Es el diferenciador más barato de construir de los tres detectados (los otros dos: GPU y MCP), porque es puramente algorítmico: no añade dependencias ni motores nuevos.
+It is the cheapest differentiator to build from the three detected (the other two: GPU and MCP), because it is purely algorithmic: it does not add new dependencies or engines.

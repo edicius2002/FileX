@@ -118,11 +118,16 @@ blocked by the adapters. Direct counts include overlapping engine capabilities.
 The package includes [173 reference probes](filex/sondeo/). The remaining 60 entries
 come from adapter tables. These measurements apply to the tested samples and environment.
 
-For earlier measurements, see [benchmarks](BENCHMARKS.md), the [research archive](bench/),
+For earlier measurements, see [benchmarks](BENCHMARKS.md), the [report index](BENCHMARKS.md#report-index),
 and the [project history](ESTADO-Y-REPARTO.md). Reports distinguish **MEASURED** results
 from **PENDING** work. Reproduction instructions accompany the evidence in each
 `MANIFIESTO.md`. [Evidence exceptions](ci/evidencia-irreproducible.txt) identify results
 that depend on changing external versions.
+
+The research archive, engineering notes and historical plans include machine translations.
+For details that depend on precise wording, consult the [Spanish snapshot](https://github.com/edicius2002/FileX/tree/fc9f4ed).
+Historical figures may use a decimal comma. Commands, API names, test inputs and recorded
+output keep their original spelling.
 
 ## Development
 
@@ -137,7 +142,7 @@ isolated environment. Some tests require Git LFS files (`git lfs pull`), optiona
 packages, Docker, or specific engines. GPU tests run separately on a self-hosted runner.
 Report the interpreter, environment, skipped tests, and machine load with any test count.
 
-[Contribution guidelines](CONTRIBUTING.md) · [Engineering notes](CLAUDE.md) · [Roadmap](PLAN-RONDAS.md) · [Architecture](PLAN-ORQUESTADOR.md) · [Ecosystem research](ANALISIS-COMPLETO.md) · [Evaluated hypotheses](HUECOS.md)
+[Contribution guidelines](CONTRIBUTING.md) · [Engineering notes and 129 documented pitfalls](CLAUDE.md) · [Roadmap](PLAN-RONDAS.md) · [Architecture](PLAN-ORQUESTADOR.md) · [Ecosystem research](ANALISIS-COMPLETO.md) · [Evaluated hypotheses](HUECOS.md)
 
 ## License
 

@@ -1,328 +1,232 @@
-# El `k` por motor, caracterizado sobre cuatro documentos
+# Engine-specific scale factors across four documents
 
-> **⚠ ETIQUETA DE COMPARABILIDAD — añadida el 23/08 por `bench/phys-multimotor.md` §6.**
-> Las cifras de **Tesseract** de **§2.1, §3, §4.1, §4.3, §5, §6.1 (filas `magick`) y §6.2** — todo el eje Tesseract se midieron sobre rásteres de `magick -density N`
-> **sin `-units PixelsPerInch`**, es decir con el `pHYs` a `unidad=0`. Tesseract entonces
-> **se inventa la resolución** y con ella cambia su análisis de maquetación: sobre `escaneado_d4`
-> con `psm 3` eso vale **33,22 puntos** (84,56 % sin declarar contra 51,34 % declarando el
-> verdadero), y hasta **47,15** en el conjunto.
-> 
-> **Las comparaciones DENTRO de este informe se sostienen** —todas sus celdas comparten
-> cabecera, igual que el criterio de `CLAUDE.md` §3 para los milisegundos—. **Lo que NO vale
-> es cruzarlas con PaddleOCR, RapidOCR o EasyOCR**, que son **inmunes al `pHYs`** (0,00 puntos,
-> 18 de 18 filas): sería comparar un motor mal alimentado con tres bien alimentados.
-> 
-> **Un `k` o un `--psm` de aquí no se transfiere sin declarar los tres: `(psm, k, pHYs)`.**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/k-por-motor.md)
 
-**Encargo B13 (M1).** `bench/ppp-y-normalizacion.md` §8 lo dejó escrito como *«el
-pendiente de más valor que abre este informe»*: la regla de ppp que hoy está en
-`CLAUDE.md` trampa 8 y en `PLAN-ORQUESTADOR.md` §5 usa un `k` **por motor**, y **los
-siete valores de ese `k` salen todos de un solo documento**, `escaneado_d4`. Antes de
-cablearlo en el adaptador de cada motor había que barrer al menos `escaneado_d3`,
-`escaneado_d4c` y `patologico_escaneado` con las siete configuraciones.
+> **⚠ COMPARABILITY STEPS — added the 23/08 by `bench/phys-multimotor.md` §6.** Figures **Tesseract** of **§2.1, §3, §4.1, §4.3, §5, §6.1 (rows `magick`) and §6.2** — all the Tesseract axis were measured on rasters `magick -density N`
+> **without `-units PixelsPerInch`**, I mean with him `pHYs` to `unidad=0`. Tesseract then
+> **the resolution was invented** and with it changes her machetation analysis: about `escaneado_d4` with `psm 3` that's good **33,22 points** (84,56 % without declaring against 51,34 % declaring the true one), and even **47,15** in the whole.
+>
+> **The INSIDE comparisons of this report are maintained** —all their cells share header, just like the criterion of `CLAUDE.md` §3 for the milliseconds—. **What is NOT worth is crossing them with PaddleOCR, RapidOCR or EasyOCR**, that they are **immune to `pHYs`** (0,00 points, 18 of 18 rows): would compare a bad engine with three well fed.
+>
+> **A `k` or a `--psm` from here it is not transferred without declaring the three: `(psm, k, pHYs)`.**
 
-**Máquina:** RTX 3060 12 288 MiB (driver 572.61, CUDA 12.8), 12 hilos, Windows 10,
-Python 3.11.9. **Fecha:** 2026-08-22, 08:05–10:05.
-**Arnés:** `bench/lib/harness.sh`, lock exclusivo en las **siete** adquisiciones de GPU
-(A · B · D · E · C · G · H). Las tres de Tesseract (F, I y la sonda) son de CPU y no lo
-toman.
-**Salidas:** `bench/salidas-k-motor/` (+ `MANIFIESTO.md`).
-**Dispositivo fijado en toda regresión: GPU (`cuda`, `gpu:0`)** salvo Tesseract, que
-**no tiene GPU** y va en CPU declarado. **396 celdas, mediana de n=9, las 396
-deterministas** (`det=si`: el texto es idéntico en las nueve repeticiones).
-**Evaluador: `bench/salidas-corpus-d4/ocr_eval_d4.py`, copiado byte a byte** a
-`bench/salidas-k-motor/ocr_eval_d4.py`, con el envoltorio `ocr_eval_km.py` (copia de
-`ocr_eval_pn.py` de P1). **`bench/scripts/ocr_eval.py` no se ha tocado**, y no se
-usa: es ciego a las tildes. Toda cifra va en las dos lecturas, `acentos / ascii`.
+**Task B13 (M1).** `bench/ppp-y-normalizacion.md` §8 he left it written as *«the most valuable slope that opens this report»*: the dpi rule that is in today's
+`CLAUDE.md` pitfall 8 and in `PLAN-ORQUESTADOR.md` §5 use a `k` **per engine**, and **the seven values of that `k` all come out of one document**, `escaneado_d4`. Before wiring it in the adapter of each engine, at least one should sweep `escaneado_d3`,
+`escaneado_d4c` and `patologico_escaneado` with the seven configurations.
+
+**Machine:** RTX 3060 12 288 MiB (driver) 572.61, CUDA 12.8), 12 yarns, Windows 10, Python 3.11.9. **Date:** 2026-08-22, 08:05–10:05.
+**Test harness:** `bench/lib/harness.sh`, exclusive lock in the **seven** GPU acquisitions (A · B · D · E · C · G · H). The three Tesseract (F, I and probe) are CPU and do not take it.
+**Outputs:** `bench/salidas-k-motor/` (+ `MANIFIESTO.md`).
+**Device set in all regression: GPU (`cuda`, `gpu:0`)** except Tesseract,
+**he doesn't have GPU** and goes in declared CPU. **396 cells, median n=9, the 396 determinists** (`det=si`: the text is identical in the nine repetitions).
+**Assessor: `bench/salidas-corpus-d4/ocr_eval_d4.py`, copied byte a byte** to
+`bench/salidas-k-motor/ocr_eval_d4.py`, with the wrapping `ocr_eval_km.py` (copy
+`ocr_eval_pn.py` of P1). **`bench/scripts/ocr_eval.py` it's not touched**, and not used: it is blind to the tilds. All number goes in the two readings, `acentos / ascii`.
 
 ---
 
-## 0. Veredicto, primero
+## 0. Verdict, first
 
-La pregunta del encargo era una sola. Ésta es la respuesta, con todas las letras:
+The question of the order was one. This is the answer, with all the letters:
 
-> **MEDIDO — el `k` óptimo es una propiedad del PAR (motor, documento), no del motor.**
-> Repartiendo la varianza de `log2(k*)` entre sus tres fuentes sobre las 27 parejas
-> discriminantes: **el motor explica el 23,2 %, el documento el 0,1 % y la
-> interacción motor × documento el 76,7 %.** La interacción es justo lo que la regla
-> vigente supone que no existe. Y en las **nueve** configuraciones medidas, el óptimo
-> **no coincide en los cuatro documentos ni una sola vez**: fijar el motor baja la
-> dispersión del óptimo de **×3,46 a ×2,07** (medias geométricas de los rangos), pero
-> **no la cierra**. *(§2)*
+> **MEASURED — THE `k` optimal is a property of the PAR (motor, document), not the engine.** Distributing the variance `log2(k*)` among its three sources on the 27 discrimination against couples: **the engine explains 23,2 %, the document 0,1 % and the motor interaction × document the 76,7 %.** Interaction is just what the current rule assumes that it does not exist **nine** configurations, the optimal
+> **it doesn't match the four documents, not once**: set the engine down the dispersion of the optimal **×3,46 to ×2,07** (geometric mean ranges), but
+> **don't close it**. *(§2)*
 
-Y la segunda mitad, que es la que decide qué se hace con la regla:
+And the second half, which is the one that decides what is done with the rule:
 
-> **MEDIDO — pero eso NO tumba la regla, le cambia el fundamento.** Lo que está
-> refutado no es *«hay un `k` por motor»*, es *«el `k` de `d4` es el `k` del motor»*:
-> **el `k` óptimo de `escaneado_d4` es el mejor `k` fijo sobre los cuatro documentos
-> solo en 3 de las 9 configuraciones.** En cambio, un `k` **ajustado sobre los cuatro
-> documentos** deja un arrepentimiento de **0,34 a 2,81 puntos de CER en las 9 de 9**.
-> **La diferencia entre una regla que funciona y una que no, no es el motor: es
-> cuántos documentos se usaron para fijar el número.** *(§4)*
+> **MEASURED — but that does not undermine the rule, it changes the foundation.** What's refuted is not *«there is a `k` per engine»*, is *«the `k` of `d4` is the `k` of the engine»*:
+> **the `k` optimal `escaneado_d4` he's the best `k` on the four documents only on 3 of the 9 settings.** Instead, one `k` **adjusted on the four documents** leave a regret **0,34 to 2,81 CER points in the 9 of 9**.
+> **The difference between a rule that works and one that doesn't, is not the engine: it's how many documents were used to fix the number.** *(§4)*
 
-Los nueve resultados, en orden de lo que cambian:
+The nine results, in order to change:
 
-1. **MEDIDO, y es el resultado principal — la interacción domina.** Varianza de
-   `log2(k*)`: motor **23,2 %**, documento **0,1 %**, interacción **76,7 %**. *(§2.2)*
-2. **MEDIDO — el óptimo no coincide en ninguna de las nueve configuraciones.** Ni
-   siquiera en las dos que FileX enviaría a producción: PaddleOCR v6 medium cae en
-   **×1,00** sobre `d3` y `d4c` y en **×1,25** sobre `d4`; RapidOCR v6 small + R6 cae
-   en **×1,25**, **×0,75** y **×1,00** sobre los mismos tres. *(§2.1)*
-3. **MEDIDO — el `k` de `d4` es el mejor `k` fijo solo en 3 de 9.** Sobrevive en
-   PaddleOCR (×1,25), RapidOCR v6 small + R6 (×1,00) y Docling+R6 (×0,875). Falla en
-   las otras seis. *(§4.1)*
-4. **MEDIDO, y es una corrección directa a una línea de la regla vigente.**
-   `ppp-y-normalizacion.md` §2.8 redondea el ×0,88 de Docling+R6 a **×1,00** «porque
-   está dentro del ruido». **No lo está: ese redondeo cuesta 3,30 puntos de media y
-   7,72 puntos en `escaneado_d4c`** (0,67 % → 8,39 %). *(§4.2)*
-5. **MEDIDO, y es el peor caso de todos — el `k = 1,50` de Tesseract es el peor
-   valor posible de los once del barrido.** Con `--psm 11` su arrepentimiento medio
-   es de **176,31 puntos** frente a **2,51** del mejor `k` fijo (×0,75); con
-   `--psm 3`, **4,99** frente a **0,34** (×0,875). El número venía de **P2, n=1, otro
-   documento (`escaneado_d2`) y otro rasterizador**. *(§4.3)*
-6. **MEDIDO — y el `--psm` de Tesseract pesa MÁS que cualquier `k`.** Sobre los
-   **mismos píxeles** de `escaneado_d4`, `--psm 3` da **84,56 %** y `--psm 11` da
-   **41,78 %**: **42,78 puntos por un parámetro que ni la regla ni el inventario
-   mencionan**, frente a los ~19 puntos que mueve el barrido entero de `k`. *(§6.1)*
-7. **MEDIDO, y cierra el pendiente 7 de `bench/invocacion-aristas.md` §11.** La
-   asimetría entre *«el Tesseract externo devuelve 0 bytes en `d3`»* y *«el Tesseract
-   embebido en Ghostscript alucina 165,8 %»* **tiene una causa suficiente medida: el
-   modo de segmentación de página.** Sobre el mismo PNG de `d3`, `--psm 3` y `--psm 4`
-   devuelven **0 bytes** y `--psm 6` y `--psm 11` devuelven **113,92 % y 188,61 %** de
-   CER. Silencio y alucinación son **el mismo motor con distinto `--psm`**. *(§6.1)*
-8. **MEDIDO, y es un aviso de método para todo el proyecto — el RASTERIZADOR es una
-   variable oculta que vale 33 puntos.** Sobre `escaneado_d4` a 200 ppp, con
-   **exactamente la misma geometría (1 294×1 716) y la misma profundidad (8 bits,
-   escala de grises)**, Tesseract da **84,56 %** desde ImageMagick y **51,34 %** desde
-   Ghostscript. Ese 51,34 % **reproduce el 51,15 % de P2 con 0,19 puntos de
-   diferencia**: el desacuerdo entre mi columna y la suya **no era del motor, era del
-   rasterizador**. Y sobre `d3` y `d4c` los dos rasterizadores dan **cifras
-   idénticas**: el efecto también es del par. *(§6.2)*
-9. **MEDIDO — el asignador de VRAM de PaddleOCR y de EasyOCR no devuelve un solo
-   MiB.** Un folio de 4,40 Mpx dejó a PaddleOCR clavado en **11 498 MiB** y a EasyOCR
-   en **11 327**, y **las nueve y las veinticuatro lecturas siguientes dieron el mismo
-   número al MiB**, bloqueando incluso imágenes de 1,4 Mpx. **Reiniciar el proceso lo
-   arregla; esperar, no.** *(§6.3)*
+1. **MEASURED, and it is the main result — interaction dominates.** Variance
+   `log2(k*)`: engine **23,2 %**, document **0,1 %**, interaction **76,7 %**. *(§2.2)*
+2. **MEASURED — the optimal does not match any of the nine configurations.** Not even in the two that FileX would send to production: PaddleOCR v6 medium falls into
+   **×1,00** on `d3` and `d4c` and in **×1,25** on `d4`; RapidOCR v6 small + R6 falls **×1,25**, **×0,75** and **×1,00** on the same three. *(§2.1)*
+3. **MEASURED — THE `k` of `d4` he's the best `k` fixed only on 3 of 9.** Survival in PaddleOCR (×1,25), RapidOCR v6 small + R6 (×1,00) and Docling+R6 (×0,875). Verdict at the other six. *(§4.1)*
+4. **MEASURED, and is a direct correction to a current rule line.**
+   `ppp-y-normalizacion.md` §2.8 round the ×0,88 of Docling+R6 to **×1,00** «'Cause it's in the noise». **It's not. That rounding costs 3,30 average and 7,72 points `escaneado_d4c`** (0,67 % → 8,39 %). *(§4.2)*
+5. **MEASURED, and it is the worst case of all — the `k = 1,50` Tesseract is the worst possible value of eleven of the sweep.** With `--psm 11` his half-repent is of **176,31 points** compared with **2,51** the best `k` fixed (×0,75); with
+   `--psm 3`, **4,99** compared with **0,34** (×0,875). The number came from **P2, n=1, other document (`escaneado_d2`) and another rasterizer**. *(§4.3)*
+6. **MEASURED — and the `--psm` Tesseract weighs MORE than any `k`.** On the
+   **pixels themselves** of `escaneado_d4`, `--psm 3` gives **84,56 %** and `--psm 11` gives
+   **41,78 %**: **42,78 points by a parameter that neither the rule nor the inventory mention**, compared with the ~19 points that move the entire sweep of `k`. *(§6.1)*
+7. **MEASURED, and close the slope 7 of `bench/invocacion-aristas.md` §11.** The asymmetry between *«the external Tesseract returns 0 bytes en `d3`»* and *«the Tesseract embedded in Ghostscript hallucinates 165,8 %»* **has a sufficient cause of measurement: the page segmentation mode.** About the same PNG `d3`, `--psm 3` and `--psm 4` back **0 bytes** and `--psm 6` and `--psm 11` back **113,92 % and 188,61 %** of
+   CER. Silence and hallucination are **the same engine with different `--psm`**. *(§6.1)*
+8. **MEASURED, and it is a method warning for the whole project — the STERIZER is a hidden variable that is worth 33 points.** On `escaneado_d4` to 200 dpi, with
+   **exactly the same geometry (1 294×1 716) and the same depth (8 bits, gray scale)**, Tesseract da **84,56 %** from ImageMagick and **51,34 %** from Ghostscript 51,34 % **reproduces the 51,15 % of P2 with 0,19 difference points**: the disagreement between my column and yours **it wasn't the engine, it was the rasterizer**. And about `d3` and `d4c` the two rasterizers give **figures
+   identical**: the effect is also of the pair. *(§6.2)*
+9. **MEASURED — the PaddleOCR and EasyOCR VRAM assignor does not return a single MiB.** A folio of 4,40 Mpx left PaddleOCR nailed to the **11 498 MiB** and EasyOCR in **11 327**, and **the next nine and four twenty-four readings gave the same number to the MiB**, blocking even images of 1,4 Mpx. **Restarting the process resolves the issue, waiting does not.** *(§6.3)*
 
-Y el control que hace comparable todo lo anterior:
+And the control that makes comparable all the above:
 
-> **MEDIDO — las 72 celdas de `escaneado_d4` que P1 publicó se reproducen las 72,
-> exactas a la centésima**, otro día, otra tanda, otras siete configuraciones
-> reconstruidas desde cero y **sin el `Global.model_root_dir` que usó P1** (`repro_p1.py`,
-> `json/repro_p1.json`). Las cifras absolutas de tandas distintas no son comparables
-> **en tiempo**; en **CER, con el dispositivo fijado y `det=si`, sí lo son**, y esto lo
-> demuestra celda a celda.
+> **MEASURED — THE 72 cells of `escaneado_d4` that P1 published 72, exact to the hundredth**, another day, another batch, seven other configurations rebuilt from zero and **without the `Global.model_root_dir` that he used P1** (`repro_p1.py`,
+> `json/repro_p1.json`). Absolute numbers of different tandas are not comparable
+> **in time**; in **CER, with the device fixed and `det=si`, yes, they are**, and this proves cell to cell.
 
 ---
 
-## 1. Cómo se midió
+## 1. How it was measured
 
-### 1.1 El diseño, y por qué la rejilla es de FACTORES
+### 1.1 The design, and why the grid is FACTORES
 
-`ppp-y-normalizacion.md` §2.4 dejó medido que **los ppp no son la unidad**: el mismo
-JPEG empaquetado en páginas de 100/200/400 ppp da CER de 19,13 / 19,63 / 36,24 % **a
-los mismos ppp** y coincide **a la centésima a los mismos píxeles** en 24 celdas. Por
-eso aquí el barrido se hace en **factores sobre el raster nativo**, que es la unidad
-en la que está escrito el `k`, y se registran además los ppp y los píxeles.
+`ppp-y-normalizacion.md` §2.4 it's been measured **ppps are not the unit**: the same JPEG packaged in pages 100/200/400 dpi da CER 19,13 / 19,63 / 36,24 % **to the same dpi** and it matches **to the hundredth to the same pixels** in 24 that's why the sweep is done in **factors on native raster**, which is the unity in which the `k`, and the dpi and pixels are also recorded.
 
 | | |
 |---|---|
-| documentos | `escaneado_d3` (100 ppp nativos), `escaneado_d4c` (200), `patologico_escaneado` (200), **`escaneado_d4` (200, el ancla)** |
-| factores | ×0,50 ×0,625 ×0,75 ×0,875 **×1,00** ×1,125 ×1,25 ×1,40 ×1,50 ×1,60 ×1,80 — **once** |
-| configuraciones | las **siete** de `ppp-y-normalizacion.md` §2.7 + **dos de Tesseract** (`--psm 3` y `--psm 11`) |
-| celdas | **396**, mediana de **n=9**, **396 deterministas** |
+| documents | `escaneado_d3` (100 native dpi), `escaneado_d4c` (200), `patologico_escaneado` (200), **`escaneado_d4` (200, the anchor)** |
+| factors | ×0,50 ×0,625 ×0,75 ×0,875 **×1,00** ×1,125 ×1,25 ×1,40 ×1,50 ×1,60 ×1,80 — **11** |
+| settings | the **seven** of `ppp-y-normalizacion.md` §2.7 + **two of Tesseract** (`--psm 3` and `--psm 11`) |
+| cells | **396**, median of **n=9**, **396 determinists** |
 
-**`escaneado_d4` se volvió a medir entero** en vez de citar a P1, para que las cuatro
-columnas salgan de la misma tanda y el contraste no dependa de comparar entre tandas.
-El precio son 44 celdas de más; el retorno es el control de reproducción de §1.4.
+**`escaneado_d4` it was again measured whole** instead of quoting P1, so that the four columns come out of the same batch and the contrast does not depend on comparing between tandas.
+The price is 44 cells of more; the return is the control of reproduction of §1.4.
 
-**No se sobremuestreó nada por error** (`CLAUDE.md` trampa 6): los ppp nativos se leen
-de la imagen incrustada de cada PDF con `pypdfium2` y el factor se aplica sobre ellos.
-`escaneado_d3` tiene **100** ppp nativos y su ×1,00 son **100 ppp**, no 200.
+**Nothing was over-sampled by mistake** (`CLAUDE.md` pitfall 6): native ppps are read from the embedded image of each PDF with `pypdfium2` and the factor applies to them.
+`escaneado_d3` has **100** native dpi and its ×1,00 are **100 dpi**, no 200.
 
-### 1.2 Los arneses: copiados, y qué se les cambió
+### 1.2 Arnes: copied, and what changed them
 
-| original (intacto) | copia usada aquí | qué cambia |
+| original (intact) | cop used here | what changes |
 |---|---|---|
-| `bench/scripts/ocr_eval.py` | — **no se usa** | es ciego a las tildes |
-| `bench/salidas-corpus-d4/ocr_eval_d4.py` | `salidas-k-motor/ocr_eval_d4.py` (**copia byte a byte**) | **es el fichero que produjo las cifras de `d4` y de P1, y por tanto el único comparable con ellas** |
-| `bench/salidas-corpus-d4/d4_texto.py` | ídem, copia byte a byte | fuente única de verdad del texto |
-| `bench/salidas-ppp-norm/ocr_eval_pn.py` | `ocr_eval_km.py` (copia byte a byte) | envoltorio que importa el anterior |
-| `bench/salidas-ppp-norm/preparar_pn.py` | `preparar_km.py` | rejilla de **factores**, Mpx y **tope de lado en píxeles** |
-| `bench/salidas-ppp-norm/ocr_lote_pn.py` | `ocr_lote_km.py` | **testigo con tope** + **guardia de VRAM** |
-| `bench/salidas-ppp-norm/docling_lote_pn.py` | `docling_lote_km.py` | ídem + modo `f<factores>` |
-| — | `tess_lote_km.py` | nuevo: Tesseract nativo, CPU |
+| `bench/scripts/ocr_eval.py` | — **unused** | he's blind to the tilds |
+| `bench/salidas-corpus-d4/ocr_eval_d4.py` | `salidas-k-motor/ocr_eval_d4.py` (**copy byte a byte**) | **is the file that produced the figures `d4` and of P1, and therefore the only one comparable to them** |
+| `bench/salidas-corpus-d4/d4_texto.py` | idem, copy byte a byte | unique source of truth of the text |
+| `bench/salidas-ppp-norm/ocr_eval_pn.py` | `ocr_eval_km.py` (copy byte a byte) | wrapping that matters the previous |
+| `bench/salidas-ppp-norm/preparar_pn.py` | `preparar_km.py` | grilled grill **factors**, Mpx and **side tope in pixels** |
+| `bench/salidas-ppp-norm/ocr_lote_pn.py` | `ocr_lote_km.py` | **witness with a tope** + **VRAM guard** |
+| `bench/salidas-ppp-norm/docling_lote_pn.py` | `docling_lote_km.py` | mode + mode `f<factores>` |
+| — | `tess_lote_km.py` | new: Tesseract native, CPU |
 
-**Cuál es el evaluador, con todas las letras: `bench/salidas-corpus-d4/ocr_eval_d4.py`,
-copiado sin un solo cambio** (`sha256` en el `MANIFIESTO.md`). Es la **primera** de las
-dos copias acentuadas que existían y la única cuyas cifras son comparables con las de
-`corpus-d4.md` y `ppp-y-normalizacion.md`. La otra
-(`bench/salidas-verificador-gs/ocr_eval_tildes.py`) **no se ha usado**.
+**What is the evaluator, with all the letters: `bench/salidas-corpus-d4/ocr_eval_d4.py`, copied without a single change** (`sha256` in the `MANIFIESTO.md`). Is the **first** of the two accented copies that existed and the only one whose figures are comparable to those of
+`corpus-d4.md` and `ppp-y-normalizacion.md`. The other (`bench/salidas-verificador-gs/ocr_eval_tildes.py`) **not used**.
 
-Los dos cambios del arnés están en `parche_km.py`, que los aplica sobre las copias y
-los deja escritos:
+The two harness changes are in `parche_km.py`, that applies them on copies and leaves them written:
 
-1. **Testigo de proceso CON TOPE de 20 s.** `CLAUDE.md` §3: *«un testigo que puede
-   tumbar la medición no es un testigo»*. El de P1 lanza cinco `ffprobe` con
-   `timeout=60` cada uno, es decir hasta **300 s por invocación** — que es exactamente
-   lo que le pasó a P3 (×94,6). El de aquí lleva un presupuesto total de 20 s,
-   devuelve el tope y marca `testigo_topado`. **No se agotó ni una vez.**
-2. **Guardia de VRAM por imagen**, una consulta por celda y no por repetición.
-   Disparó, y lo que descubrió está en §6.3.
+1. **Processing witness with TOPE from 20 s.** `CLAUDE.md` §3: *«a witness who can lay down the measurement is not a witness»*. The one P1 five `ffprobe` with
+   `timeout=60` each, that is to say until **300 s by invocation** — that's exactly what happened to him P3 (×94,6). The one here carries a total budget 20 s, return the top and mark `testigo_topado`. **It didn't get out of here once.**
+2. **VRAM Guard by image**, a cell consultation and not for repetition.
+   He shot, and what he discovered is in §6.3.
 
-### 1.3 Los dos testigos de ruido
+### 1.3 The two noise witnesses
 
-Cada tanda registra los dos, al principio y al final: bucle monohilo (**deriva dentro**
-de la tanda) y mediana de cinco `ffprobe -version` (**nivel** de carga de la máquina,
-calibración en reposo del proyecto 26,65 ms).
+Each batch records both, at first and at the end: monohilo loop (**drift inside** of the batch) and median of five `ffprobe -version` (**level** machine loading, standby calibration of the project 26,65 ms).
 
-| tanda | configuración | deriva (monohilo) | nivel (proceso) | veredicto |
+| batch | configuration | drift (monoilo) | level (processing) | verdict |
 |---|---|---:|---:|---|
-| A | PaddleOCR v6 medium | 1,07 | ×1,26 | limpia |
+| A | PaddleOCR v6 medium | 1,07 | ×1,26 | idle |
 | A | RapidOCR v6 small + R6 | 0,96 | **×2,02** | **dudosa** |
-| A | RapidOCR v6 small def. | 0,96 | ×1,37 | limpia |
-| A | RapidOCR v5 mobile def. | 1,07 | ×1,19 | limpia |
-| B+H | EasyOCR | 1,24 | ×1,21 | limpia |
-| C | Docling defecto | 1,28 | **×2,40** | **dudosa** |
-| C | Docling + R6 | 0,89 | ×1,26 | limpia |
-| F | Tesseract `--psm 3` | 0,91 | ×1,31 | limpia |
-| I | Tesseract `--psm 11` | 0,79 | ×1,13 | limpia |
+| A | RapidOCR v6 small def. | 0,96 | ×1,37 | idle |
+| A | RapidOCR v5 mobile def. | 1,07 | ×1,19 | idle |
+| B+H | EasyOCR | 1,24 | ×1,21 | idle |
+| C | Docling defect | 1,28 | **×2,40** | **dudosa** |
+| C | Docling + R6 | 0,89 | ×1,26 | idle |
+| F | Tesseract `--psm 3` | 0,91 | ×1,31 | idle |
+| I | Tesseract `--psm 11` | 0,79 | ×1,13 | idle |
 
-**Dos tandas salen dudosas por el testigo de proceso (×2,02 y ×2,40) con el monohilo
-diciendo 0,96 y 1,28.** Es el mismo patrón que ya documentaron `verificador-ghostscript.md`
-§4 y `ppp-y-normalizacion.md` §1.2, reproducido aquí sin buscarlo: **el monohilo no ve
-la contención multinúcleo.** Hay tres agentes más escribiendo código en este
-repositorio ahora mismo, y eso es carga de CPU.
+**Two tandas are dubious by the trial witness (×2,02 and ×2,40) with the monohile saying 0,96 and 1,28.** It's the same pattern that they've already documented `verificador-ghostscript.md` §4 and `ppp-y-normalizacion.md` §1.2, reproduced here without seeking: **the monohile does not see multi-core containment.** There are three more agents writing code in this repository right now, and that's CPU load.
 
-**Consecuencia, separada y honesta:** los **CER no están afectados** —salieron
-deterministas en las 396 celdas y el dispositivo está fijado; una máquina cargada
-cambia el tiempo, no el resultado de una convolución— y **los tiempos de las tandas A
-y C no se usan para ninguna conclusión de este informe.** Aquí no hacía falta ninguna:
-**el objeto de medida es el CER**.
+**Consequences, separated and honest:** the **CERs are not affected** —determinists came out in the 396 cells and the device is fixed; a loaded machine changes time, not the result of a convolution—and **the times of the A and C tandas are not used for any conclusion of this report.** There was no need for any of them here:
+**the object of measure is the CER**.
 
-Todas las tandas salen etiquetadas `SUCIA` por el criterio de utilización de GPU del
-arnés (picos del 36 al 50 % con la sesión remota activa). Es **estructural**, como dice
+All the tandas are labeled `SUCIA` by the criteria of use of harness GPU (such as 36 to the 50 % with the active remote session **structural**, as he says
 `CLAUDE.md` §3.
 
-**Y el lock:** libre al empezar y al terminar, comprobado. Antes de la primera tanda se
-miraron los PID (`CLAUDE.md` §1): **2 728 MiB de base, todos de escritorio** —
-`explorer.exe`, Steam, Epic, iCUE, NVIDIA Overlay—, **ningún `python.exe` de otro
-proyecto**. Esta vez no hubo sesión ajena.
+**And the lock:** free at the start and at the end, checked. Before the first round the PIDs looked at (`CLAUDE.md` §1): **2 728 Base mib, all of them desktop** —
+`explorer.exe`, Steam, Epic, iCUE, NVIDIA Overlay—, **none `python.exe` of another project**. This time there was no meeting of others.
 
-### 1.4 El control de reproducción: 72 de 72
+### 1.4 The control of reproduction: 72 of 72
 
-`repro_p1.py` compara mis celdas de `escaneado_d4` con las que P1 publicó en
-`ppp-y-normalizacion.md` §2.1 y §2.1b, para siete configuraciones:
+`repro_p1.py` compare my cells `escaneado_d4` with which P1 published
+`ppp-y-normalizacion.md` §2.1 and §2.1b, for seven configurations:
 
-| configuración | celdas comprobadas | idénticas |
+| configuration | cells checked | identical |
 |---|---:|---:|
 | PaddleOCR v6 medium | 11 | **11** |
 | RapidOCR v5 mobile (defecto) | 11 | **11** |
-| RapidOCR v6 small (defecto) | 11 | **11** |
+| RapidOCR v6 small (defect)) | 11 | **11** |
 | RapidOCR v6 small + R6 | 11 | **11** |
-| Docling+RapidOCR torch (defecto) | 9 | **9** |
+| Docling+RapidOCR torch (defect)) | 9 | **9** |
 | Docling+RapidOCR torch + R6 | 9 | **9** |
 | EasyOCR | 10 | **10** |
 | **total** | **72** | **72** |
 
-**Cero diferencias, a la centésima.** Y con una diferencia de entorno que refuerza el
-control: P1 puso los pesos de RapidOCR en `bench/salidas-ppp-norm/modelos/` vía
-`Global.model_root_dir`; ese directorio **ya no existe** y aquí se usaron los que
-están en `.venv-ai/Lib/site-packages/rapidocr/models/` (fecha del 19 de agosto), que
-son los mismos que usó `corpus-d4.md`. **No se instaló nada en ningún venv**; RapidOCR
-registró `File exists and is valid` para los cuatro modelos y no descargó ninguno.
+**Zero differences, to the hundredth.** And with a difference of environment that reinforces control: P1 put the weights of RapidOCR in `bench/salidas-ppp-norm/modelos/` via
+`Global.model_root_dir`; that directory **there is no longer** and here were used the ones in `.venv-ai/Lib/site-packages/rapidocr/models/` (date of 19 August), which are the same as the one he used `corpus-d4.md`. **Nothing was installed in any venv**; RapidOCR registered `File exists and is valid` for the four models and none downloaded.
 
 ---
 
-## 2. La respuesta: el `k` es del par
+## 2. The answer: the `k` it's the pair
 
-### 2.1 Dónde cae el óptimo de cada configuración en cada documento
+### 2.1 Where the optimal configuration falls in each document
 
-**MEDIDO**, n=9. Entre paréntesis, el mejor CER acentos de ese barrido.
-**‡** = el óptimo no es informativo porque el motor no lee el documento (mejor
-CER ≥ 50 %: elegir el mínimo entre 74,68 y 75,95 es elegir ruido).
-**†** = curva plana o en el suelo (≥5 factores empatados).
+**MEASURED**, n=9. Between parentheses, the best CER accents of that sweep.
+**‡** = the optimal is not informative because the engine does not read the document (better CER ≥ 50 %: choose the minimum between 74,68 and 75,95 it's a choice of noise).
+**†** = flat curve or on the ground (≥5 factors tied).
 
-| configuración | `d3` | `d4c` | `patológico` | `d4` | ¿coincide? |
+| configuration | `d3` | `d4c` | `patológico` | `d4` | match? |
 |---|---|---|---|---|---|
-| PaddleOCR v6 medium | **×1,00** (2,53) | **×1,00** (0,67) | todos (0,00)† | **×1,25** (13,09) | **NO** |
-| RapidOCR v6 small + R6 | **×1,25** (2,53) | ×0,75/×1,125/×1,50 (0,84) | todos (0,00)† | **×1,00** (18,62) | **NO** |
-| RapidOCR v6 small (defecto) | ×1,80 (49,37) | ×1,25 (24,33) | todos (0,00)† | ×1,25 (32,72) | **NO** |
+| PaddleOCR v6 medium | **×1,00** (2,53) | **×1,00** (0,67) | all of you (0,00)† | **×1,25** (13,09) | **NO** |
+| RapidOCR v6 small + R6 | **×1,25** (2,53) | ×0,75/×1,125/×1,50 (0,84) | all of you (0,00)† | **×1,00** (18,62) | **NO** |
+| RapidOCR v6 small (defect)) | ×1,80 (49,37) | ×1,25 (24,33) | all of you (0,00)† | ×1,25 (32,72) | **NO** |
 | RapidOCR v5 mobile (defecto) | ×1,40 (74,68)‡ | ×1,50 (6,21) | ×1,125/×1,25 (0,00) | ×0,50 (40,44) | **NO** |
-| EasyOCR (CRAFT + latin_g2) | ×0,875 (49,37) | ×1,00 (15,10) | todos (0,00)† | ×1,80 (58,39)‡ | **NO** |
-| Docling+RapidOCR torch (defecto) | ×1,80 (40,51) | ×0,50 (18,62) | todos (0,00)† | ×1,125/×1,50/×1,80 (32,72) | **NO** |
-| Docling+RapidOCR torch + R6 | ×0,50/×0,625 (1,27) | ×0,75 (0,50) | todos (0,00)† | ×0,875 (18,12) | **NO** |
-| Tesseract 5.5.0 `--psm 3` | todos (100,00)‡† | ×1,40 (1,68) | todos (0,00)† | ×0,875 (72,48)‡ | **NO** |
-| Tesseract 5.5.0 `--psm 11` | ×0,75 (68,35)‡ | ×1,60 (2,18) | todos (0,00)† | ×1,00 (41,78) | **NO** |
+| EasyOCR (CRAFT) + latin_g2) | ×0,875 (49,37) | ×1,00 (15,10) | all of you (0,00)† | ×1,80 (58,39)‡ | **NO** |
+| Docling+RapidOCR torch (defect)) | ×1,80 (40,51) | ×0,50 (18,62) | all of you (0,00)† | ×1,125/×1,50/×1,80 (32,72) | **NO** |
+| Docling+RapidOCR torch + R6 | ×0,50/×0,625 (1,27) | ×0,75 (0,50) | all of you (0,00)† | ×0,875 (18,12) | **NO** |
+| Tesseract 5.5.0 `--psm 3` | all of you (100,00)‡† | ×1,40 (1,68) | all of you (0,00)† | ×0,875 (72,48)‡ | **NO** |
+| Tesseract 5.5.0 `--psm 11` | ×0,75 (68,35)‡ | ×1,60 (2,18) | all of you (0,00)† | ×1,00 (41,78) | **NO** |
 
-**Cero de nueve.** Y no es un artefacto de las configuraciones rotas: **las dos que
-FileX enviaría a producción tampoco coinciden.** PaddleOCR pide ×1,00 en dos
-documentos y ×1,25 en el tercero; RapidOCR+R6 pide ×1,25, ×0,75 y ×1,00 en tres
-documentos distintos.
+**Zero nine.** And it's not an artifact of the broken configurations: **the two that FileX would send to production also don't match.** PaddleOCR asks ×1,00 in two documents and ×1,25 in the third; RapidOCR+R6 requests ×1,25, ×0,75 and ×1,00 in three separate documents.
 
-**Dispersión del óptimo, por eje** (excluido `patológico`, que no discrimina):
+**Optimal dispersion, by axis** (excluded `patológico`, non-discrimination):
 
-| eje | rangos observados | **media geométrica** |
+| shaft | observed ranges | **geometric average** |
 |---|---|---:|
-| **fijando el motor**, entre documentos | ×1,25 a ×3,60 | **×2,07** |
-| **fijando el documento**, entre motores | ×3,20 a ×3,60 | **×3,46** |
+| **fixing the engine**, between documents | ×1,25 to ×3,60 | **×2,07** |
+| **by setting the document**, between motors | ×3,20 to ×3,60 | **×3,46** |
 
-**Fijar el motor reduce la dispersión de ×3,46 a ×2,07. No la cierra.** Queda un
-factor 2 de indeterminación dentro de un mismo motor, que es exactamente lo que la
-regla vigente da por inexistente.
+**Fixing the engine reduces the dispersion ×3,46 to ×2,07. Don't close it.** There's a factor left 2 of indetermination within the same engine, which is exactly what the current rule gives by non-existent.
 
-### 2.2 La cifra que contesta la pregunta
+### 2.2 The number that answers the question
 
-Repartiendo la varianza de `log2(k*)` de las **27 parejas discriminantes** (9
-configuraciones × 3 documentos) entre el efecto del motor (medias por fila), el del
-documento (medias por columna) y el residuo:
+Distributing the variance `log2(k*)` of the **27 discrimination against couples** (9 settings × 3 between the effect of the engine (medium per row), the effect of the document (meaning by column) and the residue:
 
-| fuente | suma de cuadrados | **% de la varianza** |
+| source | sum of squares | **% of the variance** |
 |---|---:|---:|
-| **motor** | 1,969 | **23,2 %** |
-| **documento** | 0,010 | **0,1 %** |
-| **interacción (motor × documento)** | 6,517 | **76,7 %** |
+| **engine** | 1,969 | **23,2 %** |
+| **document** | 0,010 | **0,1 %** |
+| **interaction (motor × document)** | 6,517 | **76,7 %** |
 | total | 8,496 | 100 % |
 
-**Tres lecturas, y las tres importan:**
+**Three readings, and all three matter:**
 
-1. **La interacción domina: 76,7 %.** El `k` óptimo **no es del motor ni del
-   documento: es del par.** Y la interacción es precisamente el término que
-   `ppp_ocr = nativos × k(motor)` supone nulo.
-2. **El motor explica el 23,2 %, que no es cero.** *«Hay un `k` por motor»* **sigue en
-   pie como afirmación débil**: fijar el motor explica casi una cuarta parte de la
-   varianza y baja la dispersión a la mitad. Lo que no puede es determinar el valor.
-3. **El documento, por sí solo, explica el 0,1 %.** Esto refuta de paso la hipótesis
-   cómoda de repuesto: *«los documentos difíciles piden más píxeles»*. **No hay un
-   `k` por documento tampoco.** No existe ninguna descomposición de un factor.
+1. **Interaction dominates: 76,7 %.** The `k` optimal **it is not the engine or the document: it is the pair.** And interaction is precisely the term that
+   `ppp_ocr = nativos × k(motor)` is it null.
+2. **The engine explains 23,2 %, that's not zero.** *«There is a `k` per engine»* **remains in standing as a weak claim**: fixing the engine explains almost a quarter of the variance and lowers the scatter by half. What can’t be determined by the value.
+3. **The document, on its own, explains the 0,1 %.** This refutes the comfortable replacement hypothesis: *«difficult documents ask for more pixels»*. **There is no
+   `k` also by document.** There is no breakdown of a factor.
 
-### 2.3 Por qué tenía que salir así — el mecanismo, ya medido
+### 2.3 Why I had to go out like this—the mechanism, already measured
 
-No es un resultado sorprendente en cuanto se junta con lo que ya está medido.
-`ppp-y-normalizacion.md` §2.3 dejó escrito que *«el techo de ppp no es una propiedad de
-la resolución: es el margen que le queda al motor»*, y §2.5 sondeó que cada motor lleva
-su propio reescalado interno cableado (RapidOCR `min 736 / max 2000`; PaddleOCR
-`min 64 / sin tope`). **Las dos cosas a la vez producen exactamente una interacción:**
-el reescalado interno es del **motor**, y el margen es del **par**. Un `k` es el
-producto de las dos.
+It is not a surprising result as soon as you get together with what is already measured.
+`ppp-y-normalizacion.md` §2.3 left written that *«dpi roof is not a property of the resolution: it is the remaining margin to the engine»*, and §2.5 sounded that each engine carries its own wiring internal re-scaling (RapidOCR) `min 736 / max 2000`; PaddleOCR
+`min 64 / sin tope`). **The two things at once produce exactly an interaction:** the internal re-scaling is from the **engine**, and the margin is **pair**. A `k` is the product of both of us.
 
-Se ve en las tablas sin necesidad de estadística. `patologico_escaneado` da **0,00 %
-en las 11 celdas de ocho de las nueve configuraciones**: donde el motor tiene margen,
-el `k` **no existe** —cualquier valor de ×0,50 a ×1,80 da lo mismo—. Y en
-`escaneado_d3`, donde RapidOCR+R6 está justo en el filo, el mismo motor pasa de
-**2,53 % a ×1,25** a **46,84 % a ×1,40** y a **75,95 % a ×1,60**. **El `k` solo tiene
-valor donde el par está cerca de fallar, y ahí es donde el documento manda.**
+It is seen in tables without statistical need. `patologico_escaneado` gives **0,00 % in the 11 cells of eight of nine configurations**: where the engine has margin, the `k` **does not exist** —any value of ×0,50 to ×1,80 it does the same thing
+`escaneado_d3`, where RapidOCR+R6 it's right on the edge, the same engine goes by
+**2,53 % to ×1,25** to **46,84 % to ×1,40** and **75,95 % to ×1,60**. **The `k` it only has value where the pair is near to fail, and that's where the document sends.**
 
 ---
 
-## 3. El barrido, en las cuatro columnas que importan
+## 3. The sweep, in the four columns that matter
 
-Las nueve tablas completas están en `bench/salidas-k-motor/tablas.md` §1. Aquí, las dos
-configuraciones que FileX enviaría a producción y la que más se cita, en CER acentos.
+The nine full tables are in `bench/salidas-k-motor/tablas.md` §1. Here, the two configurations that FileX would send to production and the one that is most quoted, in CER accents.
 
-**PaddleOCR v6 medium** (`c` = renglones devueltos por el detector)
+**PaddleOCR v6 medium** (`c` = rennuffs returned by the detector)
 
-| factor | `d3` (3 renglones) | `d4c` (12) | `patológico` (3) | `d4` (12) |
+| factor | `d3` (3 linens) | `d4c` (12) | `patológico` (3) | `d4` (12) |
 |---:|---:|---:|---:|---:|
 | ×0,50 | 10,13 · c3 | 0,84 · c12 | **0,00** | 19,13 · c12 |
 | ×0,625 | 10,13 · c3 | 1,17 · c12 | **0,00** | **16,95** · c12 |
@@ -352,8 +256,7 @@ configuraciones que FileX enviaría a producción y la que más se cita, en CER 
 | ×1,60 | 75,95 · c1 | 9,23 · c11 | **0,00** | 23,83 · c12 |
 | ×1,80 | 45,57 · c2 | 9,56 · c11 | **0,00** | 29,19 · c10 |
 
-**Tesseract 5.5.0 (`--psm 3`, el defecto, y `--psm 11`)** — la única columna nueva del
-proyecto, y la que más se citaba con menos evidencia.
+**Tesseract 5.5.0 (`--psm 3`, the defect, and `--psm 11`)** — the only new column of the project, and the one that was most quoted with less evidence.
 
 | factor | `d3` psm3 | `d3` psm11 | `d4c` psm3 | `d4c` psm11 | `d4` psm3 | `d4` psm11 |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -369,375 +272,274 @@ proyecto, y la que más se citaba con menos evidencia.
 | ×1,60 | 100,00 | 882,28 | 3,02 | **2,18** | 86,58 | 47,82 |
 | ×1,80 | 100,00 | 1 194,94 | 2,85 | 5,54 | 88,93 | 56,88 |
 
-**Y hay que decir lo que se ve:** las cifras de más de 100 % **no son un error de la
-tabla**. Son alucinación: con `--psm 11` sobre un `d3` sobremuestreado, Tesseract
-devuelve **más caracteres equivocados que caracteres tiene la referencia**, hasta
-**1 194,94 %** a ×1,80. **La curva de `k` de Tesseract en `d3` no tiene un óptimo: tiene
-una rampa hacia la alucinación**, y el `k = 1,50` cablado hoy está a mitad de rampa.
+**And you have to say what you see:** the figures of more than 100 % **they're not a board error**. They're hallucinations `--psm 11` on a `d3` overseased, Tesseract returns **more wrong characters than characters have the reference**, up to
+**1 194,94 %** to ×1,80. **The curve of `k` of Tesseract `d3` it doesn't have an optimal one: it has a ramp to hallucination**, and the `k = 1,50` cabling today is halfway down the ramp.
 
 ---
 
-## 4. Lo que cuesta equivocarse de `k`
+## 4. What's hard to make mistakes for `k`
 
-La tabla de óptimos se puede leer torcida: que dos óptimos no coincidan no dice cuánto
-cuesta la equivocación. La medida que lo dice es el **arrepentimiento**:
+The optimal table can be read twisted: that two optimal ones do not match does not say how much the mistake is. The measure that says it is the **repentance**:
 
 ```
 regret(motor, k) = media_documentos[ CER(motor, doc, k) - min_f CER(motor, doc, f) ]
 ```
 
-Es decir, **cuántos puntos de CER se pierden por usar un `k` fijo en vez de acertar el
-mejor `k` de cada documento**.
+That is, **how many CER points are lost by using a `k` fixed instead of closing the best `k` of each document**.
 
-### 4.1 La tabla central del encargo
+### 4.1 The central commission board
 
-**MEDIDO**, n=9, cuatro documentos. `k*` de `d4` es lo que midió P1 (el argmin sobre
-`escaneado_d4`); `k` de la regla es lo que `ppp-y-normalizacion.md` §2.8 y `CLAUDE.md`
-trampa 8 **cablean de verdad**, que no siempre es lo mismo.
+**MEASURED**, n=9, four documents. `k*` of `d4` it's what he measured P1 (the argmin on
+`escaneado_d4`); `k` of the rule is what `ppp-y-normalizacion.md` §2.8 and `CLAUDE.md` pitfall 8 **really wired**, that's not always the same.
 
-| configuración | mejor `k` fijo | regret medio | regret máx | `k*` de `d4` | su regret | `k` de la regla | su regret | regret de ×1,00 |
+| configuration | best `k` fixed | regrets | regret max | `k*` of `d4` | his regret | `k` of the rule | his regret | regret ×1,00 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | PaddleOCR v6 medium | **×1,25** | **0,67** | 2,53 | ×1,25 | **0,67** ✅ | ×1,25 | **0,67** ✅ | 1,55 |
 | RapidOCR v6 small + R6 | **×1,00** | **0,40** | 1,27 | ×1,00 | **0,40** ✅ | ×1,00 | **0,40** ✅ | 0,40 |
 | Docling+RapidOCR torch + R6 | **×0,875** | **0,36** | 1,26 | ×0,875 | **0,36** ✅ | ×1,00 | **3,30** ❌ | 3,30 |
 | Tesseract `--psm 3` | **×0,875** | **0,34** | 1,34 | ×1,50 | **4,99** ❌ | ×1,50 | **4,99** ❌ | 3,06 |
 | RapidOCR v5 mobile (defecto) | **×1,50** | **0,93** | 1,27 | ×0,50 | **3,40** ❌ | — | — | 3,63 |
-| Docling+RapidOCR torch (defecto) | **×1,80** | **1,17** | 4,70 | ×1,60 | **3,46** ❌ | — | — | 11,00 |
+| Docling+RapidOCR torch (defect)) | **×1,80** | **1,17** | 4,70 | ×1,60 | **3,46** ❌ | — | — | 11,00 |
 | EasyOCR | **×1,00** | **2,02** | 5,06 | ×1,80 | **3,18** ❌ | ×1,00 | **2,02** ✅ | 2,02 |
 | Tesseract `--psm 11` | **×0,75** | **2,51** | 7,88 | ×1,50 | **176,31** ❌ | ×1,50 | **176,31** ❌ | 30,19 |
-| RapidOCR v6 small (defecto) | **×1,80** | **2,81** | 7,05 | ×1,25 | **6,65** ❌ | — | — | 8,95 |
+| RapidOCR v6 small (defect)) | **×1,80** | **2,81** | 7,05 | ×1,25 | **6,65** ❌ | — | — | 8,95 |
 
-**Cuatro conclusiones, en orden de consecuencias:**
+**Four conclusions, in order of consequences:**
 
-1. **El `k` de `d4` es el mejor `k` fijo en 3 de 9.** PaddleOCR, RapidOCR v6 small + R6
-   y Docling+R6 sobreviven; las otras seis no. **La regla vigente acierta en un tercio
-   de los casos que ella misma cubre.**
-2. **Pero un `k` fijo ajustado sobre los cuatro documentos funciona en las 9 de 9**,
-   con arrepentimientos de **0,34 a 2,81 puntos**. Excluyendo `patológico`, que aporta
-   0,00 a todo, el rango sube a **0,45 – 3,75** — sigue siendo pequeño.
-3. **Por tanto: lo refutado no es la forma de la regla, es la calidad del ajuste.**
-   `ppp_ocr = nativos × k(motor)` **sigue siendo una aproximación operativa
-   razonable**; lo que no es defendible es fijar `k` con un documento. **Y el propio
-   P1 lo escribió como pendiente: éste es el informe que le da la razón.**
-4. **Y hay un aviso escondido en la última columna.** `k = 1,00` para todos los motores
-   —es decir, **no tener regla**— da arrepentimientos de 0,40 a 30,19. **Para
-   PaddleOCR y RapidOCR+R6 la regla compra 0,88 y 0,00 puntos**; para Docling por
-   defecto compra **9,83** y para Tesseract `--psm 11`, **27,68**. **El `k` es
-   irrelevante en los motores que ya funcionan y decisivo en los que no** — que es
-   exactamente lo que predice §2.3.
+1. **The `k` of `d4` he's the best `k` fixed 3 of 9.** PaddleOCR, RapidOCR v6 small + R6 and Docling+R6 survive; the other six are not. **The current rule is in one third of the cases that it covers itself.**
+2. **But a `k` fixed on the four documents works on the 9 of 9**, with regrets of **0,34 to 2,81 points**. Excluding `patológico`, which provides 0,00 to everything, the rank goes up to **0,45 – 3,75** — still small.
+3. **Therefore: the refuted is not the form of the rule, is the quality of the adjustment.**
+   `ppp_ocr = nativos × k(motor)` **remains a reasonable operational approach**; what is not defendable is to fix `k` with a document. **And the same P1 he wrote it as a slope: this is the report that gives him reason.**
+4. **And there's a warning hidden in the last column.** `k = 1,00` for all engines — that is to say, **not having a rule**— gives repentance from 0,40 to 30,19. **For PaddleOCR and RapidOCR+R6 the rule buys 0,88 and 0,00 points**; for Docling by default purchase **9,83** and for Tesseract `--psm 11`, **27,68**. **The `k` is irrelevant in the engines that already work and decisive in which it is not** — which is
+   exactly what you predict §2.3.
 
-### 4.2 La corrección concreta a una línea de la regla vigente
+### 4.2 The specific correction to a line of the current rule
 
-`ppp-y-normalizacion.md` §2.8 escribe, en el bloque de código que define la regla:
+`ppp-y-normalizacion.md` §2.8 writes, in the code block that defines the rule:
 
 ```
-#     Docling+RapidOCR torch + R6 .... k = 1,00   (el 0,88 medido esta dentro del ruido)
+#     Docling+RapidOCR torch + R6 .... k = 1,00   (the 0,88 measured in the noise)
 ```
 
-**MEDIDO: no está dentro del ruido.**
+**MEASURED: Not inside the noise.**
 
-| documento | `k = 0,875` (lo medido) | `k = 1,00` (lo cableado) | coste del redondeo |
+| document | `k = 0,875` (measured results) | `k = 1,00` (the wiring) | cost of rounding |
 |---|---:|---:|---:|
 | `escaneado_d3` | 2,53 | 5,06 | **+2,53** |
 | `escaneado_d4c` | **0,67** | **8,39** | **+7,72** |
 | `patologico_escaneado` | 0,00 | 0,00 | 0,00 |
 | `escaneado_d4` | 18,12 | 19,63 | +1,51 |
-| **media** | | | **+3,30** |
+| **average** | | | **+3,30** |
 
-**Redondear ×0,875 a ×1,00 multiplica por 12,5 el CER de `escaneado_d4c`.** No es una
-diferencia de ruido: es la diferencia entre leer el documento y no leerlo.
+**Rounding ×0,875 to ×1,00 multiply 12,5 the CER `escaneado_d4c`.** It is not a difference of noise: it is the difference between reading the document and not reading it.
 
-### 4.3 Tesseract: el `k` peor apoyado del proyecto era también el peor valor
+### 4.3 Tesseract: the `k` the worst supported of the project was also the worst value
 
-`CLAUDE.md` trampa 8 dice **«×1,50 Tesseract (n=1, P2)»**. Ese ×1,50 sale de
-`bench/invocacion-aristas.md` §9: **un punto, sobre `escaneado_d2`, con Tesseract en
-contenedor y rasterizando con Ghostscript**. Barrido sobre cuatro documentos y once
-factores:
+`CLAUDE.md` pitfall 8 says **«×1,50 Tesseract (n=1, P2)»**. That's him ×1,50 comes out
+`bench/invocacion-aristas.md` §9: **a point, about `escaneado_d2`, with Tesseract in container and rasterization with Ghostscript**. Barrido on four documents and eleven factors:
 
-| `--psm` | mejor `k` fijo | su regret | `k = 1,50` | su regret | dónde duele |
+| `--psm` | best `k` fixed | his regret | `k = 1,50` | his regret | where it hurts |
 |---|---:|---:|---:|---:|---|
-| `3` (defecto) | **×0,875** | **0,34** | ×1,50 | **4,99** | `d4`: 72,48 → **91,78** (+19,30) |
+| `3` (defect) | **×0,875** | **0,34** | ×1,50 | **4,99** | `d4`: 72,48 → **91,78** (+19,30) |
 | `11` | **×0,75** | **2,51** | ×1,50 | **176,31** | `d3`: 68,35 → **756,96** (+688,61) |
 
-**Con `--psm 11`, ×1,50 es literalmente el peor de los once factores del barrido.**
-Y con `--psm 3` también está entre los peores.
+**With `--psm 11`, ×1,50 is literally the worst of eleven sweeping factors.** And with `--psm 3` it's also among the worst.
 
-**Matiz obligatorio, y no es menor:** mi Tesseract es el **nativo de Windows**
-(`C:\Program Files\Tesseract-OCR`, v5.5.0.20241111, leptonica 1.85.0) con los datos de
-idioma de `C:\Program Files\PDFgear\tessdata`, y **rasterizo con ImageMagick**; P2 usó
-el de un contenedor Debian con `tesseract-ocr-spa` y **rasterizó con Ghostscript**.
-§6.2 mide que esa segunda diferencia vale **33 puntos** en `d4`. **Aun así, el
-resultado se sostiene**: la comparación de `k` es **interna a mi tanda**, con el mismo
-binario, los mismos datos de idioma y las mismas imágenes en las 44 celdas.
+**Mandatory matrix, and not minor:** my Tesseract is the **native to Windows** (`C:\Program Files\Tesseract-OCR`, v5.5.0.20241111, leptonica 1.85.0) with language data `C:\Program Files\PDFgear\tessdata`, and **rasterizo with ImageMagick**; P2 used the one of a Debian container `tesseract-ocr-spa` and **rastered with Ghostscript**.
+§6.2 I mean, that second difference is worth **33 points** in `d4`. **Even so, the result is sustained**: comparison `k` is **I'm in my batch**, with the same binary, the same language data and the same images in the 44 cells.
 
 ---
 
-## 5. La regla propuesta, y dónde vive
+## 5. The proposed rule, and where he lives
 
-**Lo que NO cambia** (y conviene decirlo primero, porque es la mayor parte):
+**What does NOT change** (and it's best to say first, because it's most of the):
 
-- **La unidad sigue siendo un FACTOR sobre el raster nativo, nunca un número de ppp.**
-  Nada de este barrido toca esa conclusión; al contrario, la usa.
-- **La elección sigue viviendo en el ADAPTADOR DEL MOTOR, no en el orquestador.** El
-  motor explica el 23,2 % de la varianza; el orquestador no explica nada que el
-  adaptador no pueda ver.
-- **El suelo de 100 ppp y el techo de coste por el tope interno del motor** siguen como
-  los dejó P1. Este encargo no los midió.
+- **The unit remains a FACTOR on the native raster, never a dpi number.** None of this sweep touches that conclusion; on the contrary, it uses it.
+- **The election continues to live in the ENGINE ADAPTER, not in the orchestrator.** The engine explains 23,2 % the orchestrator does not explain anything that the adapter cannot see.
+- **The floor 100 dpi and the cost ceiling for the internal engine top** they're still the way he left them P1. This commission didn't measure them.
 
-**Lo que cambia:**
+**What changes:**
 
 ```
-# R1 revisada por B13 — la eleccion de ppp sigue siendo DEL ADAPTADOR DEL MOTOR.
+# R1 revised B13 — the dpi election remains the ADAPTADOR OF THE MOTOR.
 #
-# Lo que calcula el ORQUESTADOR y le pasa al adaptador:
+# What the ORQUESTTOR calculates and passes to the adapter:
 ppp_nativos = ancho_imagen_px / (ancho_pagina_pt / 72)    # o None si no hay imagen
 #
-# Lo que decide el ADAPTADOR:
+# What the ADAPTADOR decides:
 ppp_ocr = min(max(ppp_nativos, 100), ppp_nativos * 1.25) * k_motor
 #
-#   k AJUSTADO SOBRE CUATRO DOCUMENTOS (bench/k-por-motor.md §4.1), con su
-#   arrepentimiento medio declarado. El `k` NO es el optimo de ningun documento:
-#   es el que menos se equivoca en los cuatro. Los cuatro documentos son
-#   escaneado_d3, escaneado_d4c, patologico_escaneado y escaneado_d4.
+#   k AJUSTADO ON ANY DOCUMENTS (bench/k-por-motor.md §4.1), with its
+#   half-declared repentance `k` It is NOT the optimist of any document:
+#   the four documents are the least wrong
+#   escaneado_d3, escaneado_d4c, patologico_escaneado and escaneado_d4.
 K_MOTOR = {
     "paddleocr_v6_medium":   (1.25,  0.67),   # antes 1,25 — SIN CAMBIO
     "rapidocr_v6_small_R6":  (1.00,  0.40),   # antes 1,00 — SIN CAMBIO
-    "docling_rapidocr_R6":   (0.875, 0.36),   # antes 1,00 — CAMBIA: el redondeo
-                                              #   costaba 7,72 puntos en d4c
+    "docling_rapidocr_R6":   (0.875, 0.36),   # before 1,00 — CAMBIA: rounding
+                                              #   coast 7,72 points in d4c
     "easyocr":               (1.00,  2.02),   # antes 1,00 — SIN CAMBIO
-                                              #   (el x1,80 del argmin de d4 es PEOR)
+                                              #   (the x1,80 of the argmin of d4 is PEOR)
     "tesseract_psm3":        (0.875, 0.34),   # antes 1,50 — CAMBIA, y mucho
     "tesseract_psm11":       (0.75,  2.51),   # antes 1,50 — CAMBIA, y mucho
 }
 #
-#   REGLA NUEVA, y es la que sale de este encargo:
-#   un `k` medido sobre UN documento NO se cablea. La varianza de log2(k*) es
-#   76,7 % de INTERACCION motor x documento: el optimo de un documento no predice
-#   el de otro. Un `k` nuevo exige >= 4 documentos, y se publica con su
-#   arrepentimiento medio y maximo, no con el CER del documento donde se midio.
+#   RULE NEW, and it's the one that comes out of this order:
+#   a `k` measured on A document is NOT wired. Log2(k) variance*) is
+#   76,7 % of INTERACCION motor x document: the optimisation of a document does not predict
+#   one of another `k` new demands >= 4 documents, and is published with your
+#   average and maximal repentance, not with the CER of the document where it is measured.
 #
-#   Y el `k` NO es el parametro dominante de un adaptador. En Tesseract, el `--psm`
-#   mueve 42,78 puntos sobre los mismos pixeles y el RASTERIZADOR mueve 33,22:
-#   los dos pesan mas que el barrido entero de `k` (19,30). Un adaptador que fija
-#   `k` y deja `--psm` y el rasterizador al azar esta optimizando lo pequeno.
+#   And the `k` It is NOT the dominant parameter of an adapter. In Tesseract, the `--psm`
+#   move 42,78 points on the same pixels and the RASTERIZER moves 33,22:
+#   both weigh more than the whole sweep of `k` (19,30). A fixed adapter
+#   `k` and leave `--psm` and random rasterizer is optimizing the small.
 ```
 
-| | regla vigente (P1) | regla propuesta | apoyo |
+| | current rule (P1) | proposed rule | support |
 |---|---|---|---|
-| forma | `nativos × k(motor)` | **igual** | §2.2: el motor explica el 23,2 %, no cero |
-| dónde vive | adaptador del motor | **igual** | ídem |
-| cómo se fija `k` | **argmin sobre 1 documento** | **mínimo arrepentimiento sobre ≥4** | §4.1: el argmin de `d4` acierta en 3 de 9 |
-| qué se publica con `k` | el CER de `d4` | **el arrepentimiento medio y máximo** | §4.1 |
-| `k` de Docling+R6 | 1,00 | **0,875** | §4.2: +7,72 puntos en `d4c` |
-| `k` de Tesseract | 1,50 (n=1) | **0,875 (`psm 3`) / 0,75 (`psm 11`)** | §4.3: ×1,50 es el peor de once |
-| lo que el adaptador fija además de `k` | — | **`--psm` y el rasterizador, explícitos** | §6.1, §6.2 |
+| shape | `nativos × k(motor)` | **equal** | §2.2: the engine explains 23,2 %, no |
+| where he lives | motor adapter | **equal** | same as above |
+| how it looks `k` | **argmin about 1 document** | **minimum repentance ≥4** | §4.1: the argmin `d4` right in 3 of 9 |
+| what is published with `k` | the CER `d4` | **the average and maximum repentance** | §4.1 |
+| `k` of Docling+R6 | 1,00 | **0,875** | §4.2: +7,72 points `d4c` |
+| `k` of Tesseract | 1,50 (n=1) | **0,875 (`psm 3`) / 0,75 (`psm 11`)** | §4.3: ×1,50 it's the worst of eleven |
+| what the adapter fixes in addition to `k` | — | **`--psm` and the rasterizer, explicit** | §6.1, §6.2 |
 
-**Y la frase que resume el cambio de fundamento:** *el `k` no es una constante del
-motor que se descubre midiendo un documento; es un compromiso sobre una población de
-documentos, y hay que publicarlo con el error que comete, igual que cualquier otro
-ajuste.*
+**And the phrase that summarizes the change of foundation:** *the `k` is not a constant of the engine that is discovered by measuring a document; it is a commitment to a population of documents, and it must be published with the error that it makes, just like any other adjustment.*
 
 ---
 
-## 6. Tres hallazgos colaterales que valen más que el `k`
+## 6. Three collateral findings worth more than the `k`
 
-### 6.1 El `--psm` de Tesseract pesa más que el `k`, y explica una asimetría abierta
+### 6.1 The `--psm` of Tesseract weighs more than the `k`, and explains an open asymmetry
 
-**MEDIDO** (`sonda_tess.py`, n=1, CPU, diagnóstico). Sobre **el mismo PNG**, a ppp
-nativos:
+**MEASURED** (`sonda_tess.py`, n=1, CPU, diagnosis **the same PNG**, a dpi native:
 
-| documento | rasterizador | `--psm 3` | `--psm 4` | `--psm 6` | `--psm 11` |
+| document | rasterizer | `--psm 3` | `--psm 4` | `--psm 6` | `--psm 11` |
 |---|---|---:|---:|---:|---:|
 | `escaneado_d4` | magick | 84,56 (107 B) | 84,73 | 55,70 | **41,78** |
-| `escaneado_d4` | ghostscript | **51,34** (359 B) | 62,08 | 55,70 | **40,60** |
+| `escaneado_d4` | Ghostscript | **51,34** (359 B) | 62,08 | 55,70 | **40,60** |
 | `escaneado_d3` | magick | **100,00 (0 B)** | **100,00 (0 B)** | **113,92** | **188,61** |
-| `escaneado_d3` | ghostscript | **100,00 (0 B)** | **100,00 (0 B)** | **113,92** | **183,54** |
+| `escaneado_d3` | Ghostscript | **100,00 (0 B)** | **100,00 (0 B)** | **113,92** | **183,54** |
 | `escaneado_d4c` | magick | 1,85 | 1,85 | 6,54 | 2,68 |
-| `escaneado_d4c` | ghostscript | 1,85 | 1,85 | 6,54 | 2,68 |
+| `escaneado_d4c` | Ghostscript | 1,85 | 1,85 | 6,54 | 2,68 |
 
-**Dos cosas, y la segunda cierra un pendiente ajeno:**
+**Two things, and the second closes a foreign slope:**
 
-1. **Sobre `d4`, `--psm` mueve 42,78 puntos** (84,56 → 41,78) **con los mismos
-   píxeles**. El barrido entero de `k` sobre ese mismo documento mueve **19,30**
-   (91,78 → 72,48). **Se estaba afinando el parámetro pequeño.**
-2. **`bench/invocacion-aristas.md` §11 pendiente 7 pregunta por qué el Tesseract
-   externo devuelve 0 bytes en `d3` mientras el embebido en Ghostscript alucina
-   (165,8 %, `verificador-ghostscript.md`).** Aquí está **una causa suficiente,
-   medida**: sobre el mismo fichero, `--psm 3`/`4` dan **0 bytes** y `--psm 6`/`11` dan
-   **113,92 % y 188,61 %**. **Silencio y alucinación son el mismo motor con distinto
-   modo de segmentación de página.** No es prueba de que Ghostscript use `psm 6` —eso
-   sigue **PENDIENTE**—, pero deja de ser un misterio: el parámetro que produce las dos
-   conductas está identificado y es uno.
+1. **On `d4`, `--psm` move 42,78 points** (84,56 → 41,78) **with the same pixels**. The entire sweep of `k` on that same document moves **19,30** (91,78 → 72,48). **The small parameter was tuning.**
+2. **`bench/invocacion-aristas.md` §11 pending 7 ask why the external Tesseract returns 0 bytes en `d3` while the infestscript's haunted hallucinates (165,8 %, `verificador-ghostscript.md`).** Here it is **a sufficient cause, measure**: on the same file, `--psm 3`/`4` give **0 bytes** and `--psm 6`/`11` give
+   **113,92 % and 188,61 %**. **Silence and hallucination are the same engine with different page segmentation mode.** It's not test Ghostscript uses `psm 6` —that's it **PENDING**—, but it ceases to be a mystery: the parameter that produces the two behaviors is identified and is one.
 
-**Y la consecuencia de diseño:** `--psm` **no puede quedar al defecto**. Es el mismo
-argumento que `OcrOptions.scale` (`ppp-y-normalizacion.md` §2.8): *un parámetro que
-nadie eligió no es una defensa*. Con el matiz medido que ya se conoce: **`--psm 11` es
-mejor en `d4` y catastrófico en `d3`** — o sea, **también es del par**.
+**And the design consequence:** `--psm` **it can't stay to the defect**. It's the same argument that `OcrOptions.scale` (`ppp-y-normalizacion.md` §2.8): *a parameter no one chose is not a defense*. With the measured tape that is already known: **`--psm 11` it's better `d4` and catastrophic in `d3`** — I mean,, **it's also the pair**.
 
-### 6.2 El rasterizador es una variable oculta que vale 33 puntos
+### 6.2 Rasterizer is a hidden variable that is worth 33 points
 
-Misma tabla. Sobre `escaneado_d4` a 200 ppp, con **`magick identify` devolviendo
-`1294x1716 8 Grayscale` para los dos ficheros**:
+Misma board `escaneado_d4` to 200 dpi, with **`magick identify` back
+`1294x1716 8 Grayscale` for the two files**:
 
-| rasterizador | `--psm 3` | bytes devueltos |
+| rasterizer | `--psm 3` | bytes returned |
 |---|---:|---:|
 | ImageMagick (`-colorspace Gray -alpha remove -flatten`) | **84,56 %** | 107 |
 | Ghostscript (`-sDEVICE=pnggray -r200`) | **51,34 %** | 359 |
 
-**33,22 puntos de diferencia con la misma geometría, la misma profundidad y el mismo
-espacio de color.** Y el 51,34 % **reproduce el 51,15 % que P2 publicó** con 0,19
-puntos de diferencia — es decir, **el desacuerdo entre mi columna de Tesseract y la de
-P2 no era del motor: era del rasterizador**, y queda explicado.
+**33,22 points of difference with the same geometry, the same depth and the same color space.** And the 51,34 % **reproduces the 51,15 % that P2 published** with 0,19 points of difference — that is to say, **the disagreement between my column of Tesseract and the P2 it wasn't the engine: it was the rasterizer**, and is explained.
 
-**Pero el efecto también es del par**: sobre `escaneado_d3` y `escaneado_d4c` los dos
-rasterizadores dan **cifras idénticas en los cuatro `--psm`**. **Ocho celdas idénticas
-y cuatro con 33 puntos de diferencia.**
+**But the effect is also of the pair**: on `escaneado_d3` and `escaneado_d4c` the two rasterizers give **identical figures in the four `--psm`**. **Eight identical cells and four with 33 difference points.**
 
-**Consecuencia:** el rasterizador **forma parte del contrato del adaptador de OCR**, no
-es un detalle de implementación. Una tabla de `k` medida con un rasterizador **no es
-transferible** a un adaptador que use otro. **Esto invalida transferir cualquier `k`
-entre informes sin declarar el rasterizador** — incluido el ×1,50 de Tesseract, que
-venía de una medida con Ghostscript.
+**Consequence:** the rasterizer **is part of the contract of the OCR adapter**, it's not a detail of implementation `k` measured with a rasterizer **it's not transferable** to an adapter using another. **This invalidates transfer of any `k` between reports without declaring the rasterizer** — including ×1,50 from Tesseract, which came from a measure with Ghostscript.
 
-### 6.3 El asignador de VRAM no devuelve nada, y un folio grande envenena el lote
+### 6.3 The VRAM assignor does not return anything, and a large folio poisons the lot
 
-La guardia de VRAM que se añadió al arnés (§1.2) disparó, y lo que registró es un aviso
-de producción:
+The VRAM guard that was added to the harness (§1.2) fired, and what you recorded is a production notice:
 
-| motor | dónde se plantó | lecturas posteriores | celdas bloqueadas |
+| engine | where it was planned | subsequent readings | locked cells |
 |---|---:|---|---:|
-| PaddleOCR v6 medium | **11 498 MiB** tras un folio de 4,40 Mpx (×1,40) | **9 lecturas, las 9 con el mismo número al MiB** | 9 |
-| EasyOCR | **11 327 MiB** tras un folio de 1,77 Mpx (×0,875) | **24 lecturas, las 24 con el mismo número al MiB** | 24 |
+| PaddleOCR v6 medium | **11 498 MiB** behind a folio 4,40 Mpx (×1,40) | **9 readings, readings 9 with the same number to the MiB** | 9 |
+| EasyOCR | **11 327 MiB** behind a folio 1,77 Mpx (×0,875) | **24 readings, readings 24 with the same number to the MiB** | 24 |
 
-**Ni un solo MiB devuelto en 24 muestras repartidas a lo largo de minutos.** Entre las
-celdas bloqueadas había imágenes de **1,4 Mpx**, que caben quince veces.
+**Not a single MiB returned 24 samples distributed over minutes.** Among the blocked cells were images of **1,4 Mpx**, 15 times.
 
-**La solución medida: reiniciar el proceso.** Las tandas D, E y H repitieron las 33
-celdas **con un proceso por factor** y salieron **todas, sin una sola omisión** y con
-la VRAM volviendo a ~2 800 MiB entre procesos.
+**The measured solution: restart the process.** The D, E and H tandas repeated the 33 cells **with a process per factor** and they went out **all without one omission** and with the VRAM back ~2 800 MiB between processes.
 
-**Regla que sale de aquí, y no estaba en el plan:** **el sidecar de OCR no puede ser un
-proceso de vida larga que reciba documentos de tamaño arbitrario.** O procesa en orden
-ascendente de tamaño, o presupuesta la VRAM por lote, o **recicla el proceso**. Con la
-base de escritorio de esta máquina (2 728–2 924 MiB), **un folio de 4,4 Mpx deja el
-proceso inservible para todo lo que venga detrás**. Es el complemento operativo del
-aviso de `ppp-y-normalizacion.md` §7 (*«terminaron a menos de 350 MiB de agotar la
-tarjeta, sin dar ningún error»*): **no es solo que casi reviente, es que no se
-recupera**.
+**Rule that came out of here, and was not in the plan:** **the OCR sidecar cannot be a long life process that receives documents of arbitrary size.** Or processes in ascending order of size, or budgeted the VRAM by lot, or **recycle the process**. With the desktop base of this machine (2 728–2 924 MiB), **a folio of 4,4 Mpx leaves the process unsuitable for everything that comes behind**. It's the operating complement of the
+notice `ppp-y-normalizacion.md` §7 (*«they're done unless 350 MiB to exhaust the card, without making any mistakes»*): **it's not just that it's almost upside down, it's not recovering**.
 
 ---
 
-## 7. Lo que falló, con el error exacto
+## 7. What failed, with the exact error
 
-1. **La guardia de VRAM bloqueó 33 celdas de 396** (9 de PaddleOCR, 24 de EasyOCR).
-   Error exacto: `OMITIDO por VRAM: 11498 > 11300 MiB` y `11327 > 11300`. **No era un
-   fallo del arnés sino un hallazgo** (§6.3). **Se reintentó una vez** con un proceso
-   por factor y el tope subido a 11 900 —el margen que P1 midió sin error— y **entraron
-   las 33**. Regla de los dos intentos: consumido uno.
-2. **Caí en la trampa 19 de `CLAUDE.md`** («los heredocs de shell se comen los
-   backslashes»). Un `python - <<'PY'` que parcheaba `tablas_km.py` convirtió `\n` en
-   saltos de línea reales y dejó el fichero con
-   `SyntaxError: unterminated string literal (detected at line 345)`. Se arregló
-   editando el fichero directamente. **La trampa está escrita y aun así se pisa: el
-   aviso debería decir también «no generes CÓDIGO Python con heredocs», no solo JSON.**
-3. **`patologico_escaneado` no sirve para caracterizar el `k`, y era uno de los tres
-   documentos que pedía el encargo.** Da **0,00 % en las once celdas de ocho de las
-   nueve configuraciones**: 88 celdas a cero. Como control nulo es útil —confirma que
-   donde el motor tiene margen el `k` no existe— pero **no aporta ni un bit al valor
-   del `k`**, y hubo que excluirlo de §2.2 y de §5 de `tablas.md` para que las medias
-   no salieran diluidas. **Elegir documentos para medir `k` exige que estén en la zona
-   de degradación.**
-4. **`escaneado_d3` y `patologico_escaneado` cuantizan a 1,27 puntos por carácter**
-   (referencia «legado», 79 caracteres; `CLAUDE.md` trampa 9). `escaneado_d4` y
-   `escaneado_d4c` cuantizan a **0,17** (596 caracteres). **En `d3` no se puede
-   distinguir el óptimo fino entre valores empatados**; los saltos grandes (2,53 →
-   46,84 → 75,95) sí son reales. Está declarado en cada tabla y en `tablas.md` §4.
-5. **Los tiempos de las tandas A y C no son utilizables** (testigo de proceso a ×2,02
-   y ×2,40 con el monohilo diciendo «sin deriva»). No se usan: el objeto de medida es
-   el CER, que salió determinista en las 396 celdas.
-6. **No se midió la VRAM con muestreador.** Las nueve tandas fueron con
-   `SIN_MUESTREO=1` porque el muestreador infla las medianas un 30-60 %; los picos que
-   se reportan en §6.3 son los de la guardia, no los de un muestreo a 100 ms. **Los
-   picos absolutos por motor siguen siendo los de `ppp-y-normalizacion.md` §7.**
+1. **VRAM's guard blocked 33 cells of 396** (9 of PaddleOCR, 24 of EasyOCR).
+   Correct error: `OMITIDO por VRAM: 11498 > 11300 MiB` and `11327 > 11300`. **It wasn't a harness failure, but a finding** (§6.3). **It was reinvented once** with a process per factor and the top 11 900 —the margin P1 measured without error—and **they got in 33**. Rule of the two attempts: consumed one.
+2. **I fell into the pitfall 19 of `CLAUDE.md`** («the shell heredocs eat the backslashes” `python - <<'PY'` I was patching `tablas_km.py` converted `\n` in real line steps and left the file with
+   `SyntaxError: unterminated string literal (detected at line 345)`. Fixed editing the file directly. **The pitfall is written and still stands: the notice should also say "do not generate Python CODE with heredocs", not only JSON.**
+3. **`patologico_escaneado` is not good to characterize the `k`, and it was one of the three documents that requested the commission.** Gives **0,00 % in the eleven cells of eight of the nine configurations**: 88 cells to zero. As a null control is useful — it states that where the engine has margin `k` it doesn't exist—but it doesn't **does not contribute a bit to the value of `k`**, and it was to be excluded from it §2.2 and of §5 of `tablas.md` for the stockings
+   don't get diluted. **Choosing Measuring Documents `k` demands that they be in the degradation zone.**
+4. **`escaneado_d3` and `patologico_escaneado` quantize to 1,27 points by character** (reference «legated», 79 characters; `CLAUDE.md` pitfall 9). `escaneado_d4` and
+   `escaneado_d4c` quantize to **0,17** (596 characters). **In `d3` you can't distinguish the fine optimal between the empathed values**; the big steps (2,53 → 46,84 → 75,95) they are real. It is declared in each table and in `tablas.md` §4.
+5. **The times of the A and C tandas are not usable** (witness of process to ×2,02 and ×2,40 with the monohile saying "no derivative"). They are not used: the object of measure is the CER, which was deterministic in the 396 cells.
+6. **The VRAM was not measured with sampling.** The nine tandas were with
+   `SIN_MUESTREO=1` because the sampler inflates the medians 30-60 %; the peaks reported in §6.3 it's the guards, not the ones with a sampling 100 ms. **Absolute peaks per engine are still the ones of `ppp-y-normalizacion.md` §7.**
 
 ---
 
-## 8. Reglas del encargo, cumplidas
+## 8. Rules of the order, completed
 
-| regla | estado |
+| rule | status |
 |---|---|
-| Escribir **solo** en `bench/k-por-motor.md` y `bench/salidas-k-motor/**` | **Cumplida.** Ni `filex/`, ni `bench/scripts/verificador.py`, ni ningún `.md` maestro, ni los directorios de otros agentes |
-| No hacer `git add` ni `git commit` | **Cumplida.** Nada versionado |
-| Arneses compartidos, copiados y no modificados | **Cumplida.** `mcp_probe_bin.py` y `mcp_probe.py` ni abiertos; `ocr_eval.py`, `ocr_motor.py` y todo `bench/salidas-corpus-d4/` y `bench/salidas-ppp-norm/`, intactos |
-| `bench/salidas-referencia/referencia.json` solo de lectura | **Cumplida.** Ni abierto |
-| Decir **qué evaluador acentuado** se usa | **Cumplida.** `bench/salidas-corpus-d4/ocr_eval_d4.py`, copia byte a byte, `sha256` en el `MANIFIESTO.md`. §1.2 |
-| Reportar las dos lecturas, con y sin acentos | **Cumplida.** `tablas.md` §1 lleva las 396 celdas en `acentos / ascii` |
-| **Fijar el dispositivo** | **Cumplida.** GPU (`cuda`, `gpu:0`) en las siete configuraciones neuronales, declarado; Tesseract es CPU y no tiene otra |
-| Lock de GPU en toda tanda que use la tarjeta | **Cumplida.** Siete adquisiciones (A · B · D · E · C · G · H), **lock libre al terminar, verificado**. Las tres de Tesseract son CPU y **no** lo toman, para no bloquear a otros |
-| Mirar los PID antes de culpar al arnés | **Cumplida.** §1.3: 2 728 MiB de base, todos de escritorio, ningún `python.exe` ajeno |
-| **Los dos testigos**, y con **tope al testigo** | **Cumplida.** Tope de 20 s implementado en `parche_km.py` y en `tess_lote_km.py`; `testigo_topado=false` en las nueve tandas. **Y el de proceso volvió a atrapar dos tandas que el monohilo declaró limpias** |
-| Medianas de n≥9 | **Cumplida** en las 396 celdas. La única medida de n=1 es la **sonda de diagnóstico** de §6.1-6.2, declarada como sonda |
-| No sobremuestrear | **Cumplida.** ppp nativos leídos del PDF con `pypdfium2`; `d3` barre desde **50 ppp**, no desde 100 |
-| Informar también en píxeles | **Cumplida.** `tablas.md` §0: las 44 rasterizaciones con píxeles y Mpx |
-| Tope de VRAM | **Cumplida.** `TOPE_LADO_PX=3400` al rasterizar y `VRAM_TOPE` por celda. **Disparó, y eso fue el hallazgo §6.3** |
-| Sondear en ejecución, no deducir | **Cumplida.** El comportamiento del asignador y el del `--psm` **se midieron**; no se dedujo ninguno del código |
-| Decir sobre qué checkpoint se aplica R6 | **Cumplida.** **`PP-OCRv6 small`, y solo ahí** (ONNX en RapidOCR, `torch` en docling vía `rapidocr_params`). Las dos columnas «defecto» son control |
-| No instalar en los venv | **Cumplida.** Nada instalado. `RapidOCR` registró `File exists and is valid` para los cuatro modelos. `torch 2.6.0+cu124`, `torch.cuda.is_available() = True`, verificado en la cabecera de cada tanda de EasyOCR |
-| Timeouts explícitos | **Cumplida.** `timeout 3600`–`5400` en las **27** invocaciones de motor, `timeout=600` en cada llamada a `tesseract`, `magick` y `gs`, `stdin=DEVNULL` en todas. Ningún proceso quedó colgado |
-| Dos intentos por problema | **Cumplida.** §7 puntos 1 y 2 |
-| Borrar los binarios, dejar `MANIFIESTO.md` | **Cumplida.** 78,7 MB borrados; `sha256`, tamaño y orden exacta de las 44 rasterizaciones en `bench/salidas-k-motor/MANIFIESTO.md` |
+| Write **only** in `bench/k-por-motor.md` and `bench/salidas-k-motor/**` | **Met.** Nor `filex/`, nor `bench/scripts/verificador.py`, no `.md` teacher, or directories of other agents |
+| Don't do it `git add` nor `git commit` | **Met.** Nothing versioned |
+| Shared, copied and unmodified harnesses | **Met.** `mcp_probe_bin.py` and `mcp_probe.py` and open; `ocr_eval.py`, `ocr_motor.py` and everything `bench/salidas-corpus-d4/` and `bench/salidas-ppp-norm/`, intact |
+| `bench/salidas-referencia/referencia.json` read only | **Met.** No open |
+| Say **what a accentuated evaluator** is used | **Met.** `bench/salidas-corpus-d4/ocr_eval_d4.py`, copy byte a byte, `sha256` in the `MANIFIESTO.md`. §1.2 |
+| Report the two readings, with and without accents | **Met.** `tablas.md` §1 take the 396 cells in `acentos / ascii` |
+| **Fix the device** | **Met.** GPU (`cuda`, `gpu:0`) in the seven neuronal configurations, declared; Tesseract is CPU and has no other |
+| GPU Lock on all batch using the card | **Met.** Seven acquisitions (A · B · D · E · C · G · H), **lock free at the end, verified**. The three of Tesseract are CPU and **no** they take it, not to block others |
+| Look at the PIDs before blaming the harness | **Met.** §1.3: 2 728 Base mib, all on desk, no `python.exe` amateur |
+| **The two witnesses**, and with **take the witness** | **Met.** Top of the 20 implemented in `parche_km.py` and in `tess_lote_km.py`; `testigo_topado=false` in the nine tandas. **And the process guy caught two sodas again that the monohile declared clean** |
+| Mediums of n≥9 | **Met** in the 396 cells. The only measure of n=1 is the **diagnostic probe** of §6.1-6.2, declared as probe |
+| Don't overshow | **Met.** native dpi read from PDF with `pypdfium2`; `d3` sweep from **50 dpi**, not since 100 |
+| Also inform in pixels | **Met.** `tablas.md` §0: the 44 pixel and Mpx ration |
+| VRAM top | **Met.** `TOPE_LADO_PX=3400` to rasterize and `VRAM_TOPE` per cell. **He shot, and that was the find §6.3** |
+| Sondear in execution, not deducting | **Met.** The behaviour of the assignor and the `--psm` **measured**; none of the code was deducted |
+| Tell about what checkpoints are applied R6 | **Met.** **`PP-OCRv6 small`, and just there** (ONNX in RapidOCR, `torch` in docling via `rapidocr_params`). The two "defect" columns are control |
+| Do not install on the venv | **Met.** Nothing installed. `RapidOCR` registered `File exists and is valid` for the four models. `torch 2.6.0+cu124`, `torch.cuda.is_available() = True`, verified in the head of each EasyOCR tande |
+| Explicit timeouts | **Met.** `timeout 3600`–`5400` in the **27** engine invocations, `timeout=600` in every call to `tesseract`, `magick` and `gs`, `stdin=DEVNULL` no process was left hanging |
+| Two attempts at trouble | **Met.** §7 points 1 and 2 |
+| Delete the binaries, let `MANIFIESTO.md` | **Met.** 78,7 MB deleted; `sha256`, size and exact order of the 44 rasterizations in Peru `bench/salidas-k-motor/MANIFIESTO.md` |
 
 ---
 
-## 9. Lo que queda PENDIENTE
+## 9. What's left of the PENDING
 
-- **El `k` sigue ajustado sobre CUATRO documentos, y uno de ellos no discrimina.** En
-  la práctica son **tres**. Es cuatro veces más evidencia que la que había, y sigue
-  siendo poca para una constante de producción. **Lo que este informe fija no es el
-  valor definitivo del `k`: es el método para fijarlo y el requisito de ≥4 documentos.**
-- **Los cuatro documentos comparten geometría de página** (465,84 pt de ancho) **y tres
-  de los cuatro salen del mismo generador sintético.** `patologico_escaneado` es el
-  único que no, y es justo el que no discrimina. **B12 (degradación realista) sigue
-  siendo el pendiente que más ampliaría esta medida.**
-- **`escaneado_d3` sigue sin refinamiento entre ×1,25 y ×1,40** (B16). Aquí se
-  confirma el acantilado de RapidOCR+R6 (2,53 → 46,84) y **se añade uno nuevo, de
-  PaddleOCR entre ×1,40 y ×1,60** (3,80 → 75,95), que tampoco tiene puntos intermedios.
-- **La curva de Tesseract está barrida (B14 cerrado en lo esencial), pero con UN
-  rasterizador y DOS `--psm`.** §6.2 mide que el rasterizador vale 33 puntos: **la
-  tabla de `k` de Tesseract habría que rehacerla con Ghostscript** para que sea
-  comparable con la vía de contenedor, que es la que FileX usaría.
-- **Los otros ocho `--psm` de Tesseract no se han barrido**, ni se ha sondeado cuál usa
-  el Tesseract embebido en Ghostscript — que es lo que cerraría del todo el pendiente 7
-  de `invocacion-aristas.md`.
-- **El efecto del rasterizador solo está medido con Tesseract.** Si vale 33 puntos ahí,
-  hay que comprobar si vale algo en PaddleOCR y RapidOCR, **y todo el corpus de este
-  proyecto está rasterizado con ImageMagick.**
-- **El reciclado de proceso del sidecar (§6.3) no está medido en coste.** Cuánto cuesta
-  reiniciar PaddleOCR (carga en frío) frente a lo que ahorra en VRAM es una decisión de
-  arquitectura sin cifra.
-- **`k` de EasyOCR y de las dos configuraciones «defecto» de RapidOCR se publican pero
-  no se recomiendan**: son motores que FileX no enviaría. Están para que la
-  descomposición de varianza tenga nueve filas y no cuatro.
-- **El suelo de 100 ppp sigue sin probarse con un original que lo necesite** (B15).
+- **The `k` remains adjusted to FOUR documents, and one of them does not discriminate.** In practice they are **three**. It's four times more evidence than there was, and it's still little for a production constant. **What this report sets is not the definitive value of `k`: is the method to fix it and the requirement of ≥4 documents.**
+- **The four documents share page geometry** (465,84 wide st) **and three of the four come out of the same synthetic generator.** `patologico_escaneado` is the only one who doesn't, and it's just the one who doesn'T discriminate. **B12 (realistic degradation) remains the slope that would further expand this measure.**
+- **`escaneado_d3` still unrefined ×1,25 and ×1,40** (B16). Here is confirmed the cliff of RapidOCR+R6 (2,53 → 46,84) and **adds a new one, from PaddleOCR between ×1,40 and ×1,60** (3,80 → 75,95), which also has no intermediate points.
+- **The curve of Tesseract is sweeping (B14 closed to the essentials), but with UN rasterizer and DOS `--psm`.** §6.2 measures the rasterizer is worth 33 points: **the table `k` de Tesseract would have to remake it with Ghostscript** to be comparable to the container path, which is the one FileX would use.
+- **The other eight `--psm` of Tesseract have not been swept**, and what the Tesseract is embedded in Ghostscript is not probe — which would completely close the slope 7 of `invocacion-aristas.md`.
+- **The effect of the rasterizer is only measured with Tesseract.** If applicable 33 points there, you have to check if anything is worth in PaddleOCR and RapidOCR, **and the entire corpus of this project is rastered with ImageMagick.**
+- **The recycling of the process of the sidecar (§6.3) is not measured at cost.** How much it costs to restart PaddleOCR (cold charge) compared with what it saves in VRAM is a decision of architecture without number.
+- **`k` from EasyOCR and the two "defect" configurations of RapidOCR are published but not recommended**: they're engines that FileX wouldn't send.
+- **The floor 100 dpi is still untested with an original that needs it** (B15).
 
 ---
 
-## 10. Ficheros
+## 10. Files
 
-Todo en **`bench/salidas-k-motor/`**, con `MANIFIESTO.md`:
+Everything in **`bench/salidas-k-motor/`**, with `MANIFIESTO.md`:
 
-| fichero | qué es |
+| file | description |
 |---|---|
-| `ocr_eval_d4.py`, `d4_texto.py` | **copias byte a byte** de `bench/salidas-corpus-d4/`. Se importan, no se modifican |
-| `ocr_eval_km.py` | copia byte a byte de `ocr_eval_pn.py` (P1): añade la referencia `tipico` y la deducción por nombre |
-| `preparar_km.py` | rasterizado por **factores**, con píxeles, Mpx y tope de lado |
-| `parche_km.py` | los **tres** cambios aplicados a las copias de los arneses de P1, escritos y justificados |
-| `ocr_lote_km.py`, `docling_lote_km.py` | los arneses parcheados (testigo con tope + guardia de VRAM) |
-| `tess_lote_km.py` | Tesseract nativo, CPU, con lista blanca de idioma (`CLAUDE.md` trampa 18) |
-| `sonda_tess.py` | la sonda de `--psm` × rasterizador de §6.1-6.2 |
-| `repro_p1.py` → `json/repro_p1.json` | el control de reproducción: **72 de 72** |
-| `tablas_km.py` → `tablas.md` | las nueve tablas, los óptimos, el arrepentimiento y la descomposición de varianza |
-| `manifiesto_km.py` | genera el `MANIFIESTO.md` y **borra** los 78,7 MB de rasterizaciones |
-| `geom.py` | lectura de ppp nativos de los cinco PDF, previa al diseño |
-| `run_a_png.sh` … `run_i_tess_psm.sh` | las **nueve** tandas, con su `gpu_acquire`/`gpu_release` donde toca |
-| `json/`, `texto/`, `logs/` | resultados por celda, la salida literal de OCR de cada celda (397 ficheros: `k1800__patologico_escaneado` se midió dos veces, en las tandas E y H) y el registro completo |
+| `ocr_eval_d4.py`, `d4_texto.py` | **copies byte a byte** of `bench/salidas-corpus-d4/`. They matter, they don't change |
+| `ocr_eval_km.py` | copy byte a byte `ocr_eval_pn.py` (P1): adds the reference `tipico` and deduction by name |
+| `preparar_km.py` | rasterized by **factors**, with pixels, Mpx and side top |
+| `parche_km.py` | the **three** changes applied to the copies of the arns P1, written and justified |
+| `ocr_lote_km.py`, `docling_lote_km.py` | the patched harnesses (test with top + VRAM guard) |
+| `tess_lote_km.py` | Native Tesseract, CPU, with white language list (`CLAUDE.md` pitfall 18) |
+| `sonda_tess.py` | the probe of `--psm` × rasterizer §6.1-6.2 |
+| `repro_p1.py` → `json/repro_p1.json` | the control of reproduction: **72 of 72** |
+| `tablas_km.py` → `tablas.md` | the nine tables, the optimal, the repentance and the breakdown of variance |
+| `manifiesto_km.py` | generates `MANIFIESTO.md` and **erased** the 78,7 MB of rasterizations |
+| `geom.py` | native dpi reading of the five PDFs, prior to design |
+| `run_a_png.sh` … `run_i_tess_psm.sh` | the **nine** with her `gpu_acquire`/`gpu_release` where to play |
+| `json/`, `texto/`, `logs/` | cell results, the literal output of OCR from each cell (397 files: `k1800__patologico_escaneado` was measured twice, in the E and H tandas and the complete record |

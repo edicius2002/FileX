@@ -1,232 +1,232 @@
-# El verificador de FileX, hasta la fidelidad: `min(alfa)` sin `magick` y las reglas que exigen píxeles
+# FileX output verification and fidelity metrics
 
-**Fecha:** 21 de agosto de 2026
-**Objeto:** cerrar los cuatro PENDIENTE de `bench/coste-verificacion.md` §1.4 — `min(alfa)` en proceso, las reglas de fidelidad de `referencia.json`, el umbral de `txtwrite` y los dos puntos ciegos del §7.
-**Entregables:** este informe, `bench/scripts/verificador.py` extendido y los datos crudos en `bench/salidas-verificacion-fidelidad/`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/verificador-fidelidad.md)
 
-> Cada afirmación va marcada **MEDIDO** o **PENDIENTE**.
-> Nada de lo que había se ha reescrito: son 1.542 líneas **añadidas** y 10 sustituidas (firmas de función y CLI). El contrato de los cuatro puntos sigue byte a byte donde estaba.
+**Date:** 21 August 2026
+**Object:** close the four PENDING `bench/coste-verificacion.md` §1.4 — `min(alfa)` in process, the rules of fidelity of `referencia.json`, the threshold `txtwrite` and the two blind spots of the §7.
+**Delivery:** this report, `bench/scripts/verificador.py` and the raw data in `bench/salidas-verificacion-fidelidad/`.
 
----
-
-## 0. Las seis líneas que importan
-
-1. **`min(alfa)` no necesita decodificar la imagen: necesita decodificar *el canal alfa*.** **MEDIDO.** En proceso, el peor caso imaginable —un PNG de 1920×1080 **RGBA de 16 bits enteramente opaco**, que obliga a recorrerlo entero— cuesta **66,0 ms** frente a los **734,6 ms** de `magick -format "%[fx:minima.a]"` que documentó `coste-verificacion.md`, y frente a los **376 ms** que da esa misma orden remedida hoy. El caso mejor (transparencia real en las primeras filas) cuesta **0,23 ms**: **×226**.
-2. **En 7 de los 12 casos medidos no se lee un solo píxel.** **MEDIDO.** Un PNG sin `tRNS` ni canal alfa, un JPEG, un WebP con pérdida sin `ALPH`, un TIFF sin `ExtraSamples`: la cabecera lo decide, en **0,05–0,17 ms**, hasta **×13.569** frente a `magick`.
-3. **Cubrir WebP costó un decodificador VP8L completo: 437 líneas.** **MEDIDO.** El plano alfa de un WebP con pérdida va codificado como una imagen sin pérdida VP8L (Huffman + caché de color + referencias hacia atrás + cuatro transformaciones). No hay atajo. AVIF, TIFF comprimido y GIF **devuelven «no evaluable»**, con el motivo escrito.
-4. **La fidelidad cuesta 1.100 veces más que el contrato y hay que sacarla del camino caliente.** **MEDIDO.** Las 53 salidas: **28.858 ms** de fidelidad frente a **26,1 ms** de contrato. Sobre las 39 órdenes del patrón oro, la fidelidad es el **38,5 %** del coste de convertir; el contrato sigue siendo el **0,032 %**.
-5. **Los dos puntos ciegos están cerrados, y uno de ellos gratis.** **MEDIDO.** `alpha_png-to.jpg` aplanado sobre negro se detecta con **una** invocación de `magick` que lee **un píxel** (25,9 ms). La paleta genérica de `trivial_mp4-to-naive.gif` se detecta **en proceso, en 0,18 ms**, porque una paleta genérica es una rejilla regular y una calculada sobre el clip no lo es.
-6. **Sigue habiendo 0 falsos positivos sobre las 53 salidas del patrón oro**, con los dos motores y en las tres configuraciones de alfa. **MEDIDO.** Y ahora, sin `min(alfa)`, **11 de las 53 se declaran `ok_parcial`** en vez de aprobadas: el verificador dice cuándo no sabe.
+> Each statement is marked **MEASURED** or **PENDING**.
+> Nothing that had been rewritten: they are 1.542 lines **added** and 10 replaced (functional statements and CLI). The four-point contract follows byte a byte where it was.
 
 ---
 
-## 1. `min(alfa)` en proceso — el caso caro, resuelto
+## 0. The six lines that matter
 
-`min(alfa)` es **el único dato del contrato que exige decodificar píxeles**. Lo necesita la regla I2 y con ella la trampa nº 1 del proyecto: `corpus/imagen/tipico.png` **declara** canal alfa y es **enteramente opaco**, así que exigir que se conserve sería un falso positivo. El prototipo lo esquivaba inyectándolo desde la caracterización de la entrada.
+1. **`min(alfa)` you don't need to decode the image: you need to decode *the alpha channel*.** **MEASURED.** In process, the worst case imaginable — a PNG 1920×1080 **RGBA 16 entirely opaque bits**, which forces to go through it whole—is hard to **66,0 ms** compared with the **734,6 ms** of `magick -format "%[fx:minima.a]"` that documented `coste-verificacion.md`, and compared with the **376 ms** that gives the same order remedated today. The best case (actual transparency in the front rows) costs **0,23 ms**: **×226**.
+2. **In 7 of the 12 measured cases not read a single pixel.** **MEASURED.** A PNG without `tRNS` no alpha channel, a JPEG, a WebP with loss without `ALPH`, A TIFF without `ExtraSamples`: the header decides, in **0,05–0,17 ms**, up to **×13.569** compared with `magick`.
+3. **Covering WebP cost a complete VP8L decoder: 437 lines.** **MEASURED.** The alpha plane of a loss WebP is encoded as an image without loss VP8L (Huffman + color cache + backward references + four transformations). There is no shortcut. AVIF, TIFF compressed and GIF **returns “non-evaluable»**, for the written reason.
+4. **The fidelity costs 1.100 times more than the contract and you have to get it out of the hot road.** **MEASURED.** The 53 outputs: **28.858 ms** compared with fidelity **26,1 ms** about the contracts 39 orders of the gold standard, fidelity is the **38,5 %** the cost of converting; the contract remains the **0,032 %**.
+5. **The two blind spots are closed, and one of them is free.** **MEASURED.** `alpha_png-to.jpg` flat on black is detected with **a** invocation of `magick` read **a pixel** (25,9 ms). The generic palette of `trivial_mp4-to-naive.gif` detected **in process, in 0,18 ms**, because a generic palette is a regular grid and an calculated one on the clip is not.
+6. **There's still a 0 false positives on 53 gold standard outputs**, with both engines and in the three alpha configurations. **MEASURED.** And now, without `min(alfa)`, **11 of the 53 declared `ok_parcial`** instead of approved: the verifier says when he does not know.
 
-### 1.1 Cómo: dos observaciones que cambian el coste de orden
+---
 
-**(a) El canal alfa se puede reconstruir sin tocar R, G y B.**
-Los filtros de PNG (RFC 2083 §6) operan **byte a byte con desplazamiento `bpp`**: el byte *i* de una fila solo depende de bytes con **el mismo residuo módulo `bpp`** en esa fila y en la anterior. Por tanto el carril del alfa —1 de cada 4 bytes en RGBA de 8 bits, 2 de cada 8 en RGBA de 16— se desfiltra **por separado**, con Paeth incluido. Para `tipico.png` eso es leer 4,1 MB de carril en vez de 16,6 MB de píxel.
+## 1. `min(alfa)` in process — the expensive case, solved
 
-**(b) «Esta fila es 100 % opaca» se decide sin reconstruir nada.**
-Si la fila anterior es toda `0xFF`, el carril alfa **filtrado** de una fila opaca tiene una forma fija que depende solo del tipo de filtro:
+`min(alfa)` is **the only data of the contract that requires decoding pixels**. It needs the rule I2 and with her the pitfall is not 1 of the project: `corpus/imagen/tipico.png` **declares** channel alfa and it is **entirely opaque**, so demanding that it be preserved would be a false positive. The prototype would dodge it by injecting it from the characterization of the entry.
 
-| filtro | primer byte | resto | por qué |
+### 1.1 How: Two observations that change the cost of order
+
+**((a) The alpha channel can be rebuilt without touching R, G and B.** PNG filters (RFC) 2083 §6) operations **byte a byte with displacement `bpp`**: the byte *i* of a row only depends on bytes with **the same residue module `bpp`** in that row and in the previous one. Therefore the alpha lane —1 each 4 bytes in RGBA 8 bits, 2 each 8 in RGBA 16— the filter is removed **separately**, with Paeth included `tipico.png` that's reading 4,1 MB lane instead of 16,6 MB of pixel.
+
+**(b) “This line is 100 % opaque” decides without rebuilding anything.** If the previous row is all `0xFF`, the alpha lane **filtered** of a row opaque has a fixed form that depends only on the type of filter:
+
+| filter | first byte | other | why |
 |---|---|---|---|
 | 0 None | `0xFF` | `0xFF` | `recon = filt` |
 | 1 Sub | `0xFF` | `0x00` | `recon = filt + izq` |
 | 2 Up | `0x00` | `0x00` | `recon = filt + arriba` |
 | 3 Average | `0x80` | `0x00` | `recon = filt + (izq+arriba)>>1` |
-| 4 Paeth | `0x00` | `0x00` | el predictor de Paeth con `a=b=c=255` da 255 |
+| 4 Paeth | `0x00` | `0x00` | the predictor of Paeth with `a=b=c=255` gives 255 |
 
-*(en la primera fila, con la «anterior» a ceros, la tabla es `(255,255) / (255,0) / (255,255) / (255,128) / (255,0)`)*
+*(in the front row, with the "previous" to zeros, the table is `(255,255) / (255,0) / (255,255) / (255,128) / (255,0)`)*
 
-La comprobación es **`lane[0] == b0 and lane[1:] == bytes([resto])*(n-1)`**: dos comparaciones de bytes en C, no un bucle en Python. Es **exacta**, no heurística: el patrón se cumple si y solo si la fila es opaca. En cuanto falla —hay alfa real— se baja al carril lento con la fila anterior conocida (`0xFF`), se reconstruye de verdad y se **corta en el primer píxel no opaco**.
+The check is **`lane[0] == b0 and lane[1:] == bytes([resto])*(n-1)`**: two bytes comparisons in C, not a loop in Python **exactly**, non-heuristic: the pattern is fulfilled if and only if the row is opaque. As soon as it fails — there is real alpha — it goes down to the slow lane with the previous known row (`0xFF`), it is truly rebuilt and **short on the first non-opaque pixel**.
 
-El resultado es que el coste del peor caso es prácticamente **el de descomprimir**: el suelo de `zlib` sobre los 16,6 MB de `tipico.png` es **47,2 ms** de los **66,0 ms** totales (**72 %**). No queda mucho que optimizar sin salir de Python.
+The result is that the cost of the worst case is practically **the decompressed**: the floor `zlib` on the 16,6 MB `tipico.png` is **47,2 ms** of the **66,0 ms** totals (**72 %**). There's not much left to optimize without leaving Python.
 
-### 1.2 Qué formatos cubre — **MEDIDO**
+### 1.2 What formats cover — **MEASURED**
 
-| Formato | Vía | ¿Exacto? | Nota |
+| Format | Via | Exact? | Note |
 |---|---|---|---|
-| PNG sin alfa ni `tRNS` (ct 0/2/3) | cabecera | sí | no se lee un solo píxel |
-| PNG RGBA / gris+alfa, 8 y 16 bits | carril alfa | **sí** | carril rápido + corte temprano |
-| PNG de paleta con `tRNS`, 8 bits | tabla `translate` sobre los índices | **sí** | `bytes.translate` + `min` en C |
-| PNG de paleta con `tRNS`, 1/2/4 bits | tabla sobre el byte empaquetado | **sí** | se enmascaran los bits de relleno de la última celda |
-| PNG con `tRNS` de color clave (ct 0/2) | — | **NO EVALUABLE** | no hay canal alfa: exige comparar el valor de cada píxel |
-| PNG entrelazado (Adam7) | — | **NO EVALUABLE** | no implementado |
-| WebP con pérdida sin `ALPH` | cabecera | sí | no hay alfa |
-| WebP sin pérdida (VP8L) con `alpha_is_used=0` | cabecera VP8L | sí | el codificador pone ese bit a 0 solo si todos los alfa valen 255 |
-| WebP con `ALPH`, compresión 0 | plano crudo + desfiltrado | **sí** | filtros ninguno/horizontal/vertical/gradiente |
-| WebP con `ALPH`, compresión 1 | **decodificador VP8L** | **sí** | el plano alfa va en el canal verde de una imagen VP8L |
-| WebP sin pérdida (VP8L) con alfa | **decodificador VP8L** | **sí** | ARGB completo |
-| WebP animado | — | **NO EVALUABLE** | no implementado |
-| JPEG, BMP | definición del formato | sí | no admiten alfa |
-| TIFF sin `ExtraSamples` | `SamplesPerPixel` | sí | |
-| TIFF con `ExtraSamples` | — | **NO EVALUABLE** | exige descomprimir las bandas y deshacer el predictor |
-| AVIF / HEIF | — | **NO EVALUABLE** | el plano alfa es un flujo AV1/HEVC: decodificador de vídeo completo |
-| GIF | — | **NO EVALUABLE** (con cota) | el GCE **declara** un índice transparente; saber si se **usa** exige descomprimir el LZW |
+| PNG without alpha or `tRNS` (ct 0/2/3) | head | yes | not read a single pixel |
+| PNG RGBA / gray+alpha, 8 and 16 bits | alpha lane | **yes** | fast lane + early cut |
+| PNG pallet with `tRNS`, 8 bits | table `translate` on indexes | **yes** | `bytes.translate` + `min` in C |
+| PNG pallet with `tRNS`, 1/2/4 bits | table on the packing byte | **yes** | the fill bits of the last cell are masked |
+| PNG with `tRNS` key color (ct 0/2) | — | **Cannot be evaluated** | no alpha channel: it requires comparing the value of each pixel |
+| PNG intertwined (Adam7) | — | **Cannot be evaluated** | not implemented |
+| WebP with loss without loss `ALPH` | head | yes | there's no alpha |
+| WebP without loss (VP8L) with `alpha_is_used=0` | VP8L header | yes | the encoder puts that bit to 0 only if all the alphas are worth 255 |
+| WebP with `ALPH`, compression 0 | raw + defiltrated plane | **yes** | filters none/horizontal/vertical/gradient |
+| WebP with `ALPH`, compression 1 | **decoder VP8L** | **yes** | alpha plane goes on the green channel of a VP8L image |
+| WebP without loss (VP8L) with alpha | **decoder VP8L** | **yes** | Complete ARGB |
+| WebP animated | — | **Cannot be evaluated** | not implemented |
+| JPEG, BMP | definition of the format | yes | they don't admit alpha |
+| TIFF without `ExtraSamples` | `SamplesPerPixel` | yes | |
+| TIFF with `ExtraSamples` | — | **Cannot be evaluated** | demands to decompress the bands and undo the predictor |
+| AVIF / HEIF | — | **Cannot be evaluated** | alpha plane is a flow AV1/HEVC: full video decoder |
+| GIF | — | **Cannot be evaluated** (with cota) | the CGE **declares** a transparent index; know if **uses** demands to unzip the LZW |
 
-**«No evaluable» es una respuesta, no un fallo.** Se devuelve con `evaluable: false` y `motivo`, se propaga a la `cobertura` del punto 4 y convierte el veredicto en `ok_parcial`. Un verificador que devolviera `alfa_min = 1.0` («no vi transparencia») donde en realidad no supo mirar repetiría el fallo de `markitdown-mcp`.
+**«Not Evaluational» is an answer, not a failure.** It is returned with `evaluable: false` and `motivo`, spreads to the `cobertura` of the point 4 and convert the verdict into `ok_parcial`. A verifier that would return `alfa_min = 1.0` («I did not see transparency») where he did not actually see the failure of the `markitdown-mcp`.
 
-Del GIF se devuelve además `cota_alfa_min: 0.0` como información, **pero no como medida**: «declara» no es «tiene».
+The GIF is also returned `cota_alfa_min: 0.0` as information, **but not as a measure**: «declares it is not “has”».
 
-### 1.3 Coste — **MEDIDO** (mediana de n=9, etiqueta `limpia`)
+### 1.3 Cost — **MEASURED** (median n=9, tag `limpia`)
 
-| Caso | Fichero | En proceso | `magick` | Factor | Vía |
+| Case | File | In process | `magick` | Factor | Via |
 |---|---:|---:|---:|---:|---|
-| PNG 1920×1080 RGBA16 OPACO (peor caso) | `tipico.png` (42.855 B) | **66,03 ms** | 376,3 ms | **x5,8** | carril alfa (2 de cada 8 bytes) |
-| PNG 200×200 paleta+tRNS con alfa real (mejor caso) | `alpha.png` (2.780 B) | **0,23 ms** | 47,5 ms | **x226,1** | paleta+tRNS |
-| PNG 4000×3000 RGB16 sin alfa | `16bit_tif-to-d16.png` (59,0 MB) | **0,09 ms** | 1.194,1 ms | **x13.569** | cabecera |
-| PNG 64×64 paleta 1 bit sin alfa | `trivial.png` (316 B) | **0,15 ms** | 39,1 ms | **x289,5** | cabecera |
-| PNG 200×200 paleta+tRNS (salida) | `alpha_png-to.png8.png` (2.780 B) | **0,21 ms** | 48,0 ms | **x211,5** | paleta+tRNS |
-| WebP con pérdida sin alfa | `tipico.webp` (12.796 B) | **0,10 ms** | 208,1 ms | **x1.945** | cabecera |
-| WebP con pérdida + ALPH sin pérdida (VP8L) | `alpha_png-to.webp` (2.496 B) | **8,01 ms** | 44,3 ms | **x5,4** | ALPH comprimido sin pérdida (VP8L) |
-| WebP sin pérdida (VP8L) sin alfa | `trivial_png-to-lossless.webp` (42 B) | **0,13 ms** | 36,1 ms | **x340,9** | cabecera VP8L (alpha_is_used=0) |
-| JPEG (el formato no admite alfa) | `tipico_png-to.jpg` (40.963 B) | **0,07 ms** | 194,4 ms | **x4.861** | el formato no admite alfa |
-| AVIF con alfa (no evaluable en proceso) | `alpha_png-to.avif` (1.670 B) | **0,05 ms** | 53,4 ms | **x620,7** | **NO EVALUABLE** |
-| TIFF 16 bits sin alfa | `patologico_16bit.tif` (68,7 MB) | **0,17 ms** | 797,8 ms | **x6.282** | ExtraSamples/SamplesPerPixel |
-| GIF con transparencia declarada | `trivial_mp4-to-palette.gif` (595,6 KB) | **0,08 ms** | 1.772,8 ms | **x23.326** | bloque de control gráfico |
+| PNG 1920×1080 RGBA16 OPCW (short case) | `tipico.png` (42.855 B) | **66,03 ms** | 376,3 ms | **x5,8** | alpha lane (2 each 8 bytes) |
+| PNG 200×200 palette+tRNS with real alpha (best case) | `alpha.png` (2.780 B) | **0,23 ms** | 47,5 ms | **x226,1** | palette+tRNS |
+| PNG 4000×3000 RGB16 without alpha | `16bit_tif-to-d16.png` (59,0 MB) | **0,09 ms** | 1.194,1 ms | **x13.569** | head |
+| PNG 64×64 palette 1 bit without alpha | `trivial.png` (316 B) | **0,15 ms** | 39,1 ms | **x289,5** | head |
+| PNG 200×200 palette+tRNS (salidated) | `alpha_png-to.png8.png` (2.780 B) | **0,21 ms** | 48,0 ms | **x211,5** | palette+tRNS |
+| WebP with alpha-loss | `tipico.webp` (12.796 B) | **0,10 ms** | 208,1 ms | **x1.945** | head |
+| WebP with loss + ALPH without loss (VP8L) | `alpha_png-to.webp` (2.496 B) | **8,01 ms** | 44,3 ms | **x5,4** | ALPH compressed without loss (VP8L) |
+| WebP without loss (VP8L) without alpha | `trivial_png-to-lossless.webp` (42 B) | **0,13 ms** | 36,1 ms | **x340,9** | VP8L header (alpha_is_used=0) |
+| JPEG (the format does not support alpha) | `tipico_png-to.jpg` (40.963 B) | **0,07 ms** | 194,4 ms | **x4.861** | format does not support alpha |
+| AVIF with alpha (not evaluated in process) | `alpha_png-to.avif` (1.670 B) | **0,05 ms** | 53,4 ms | **x620,7** | **Cannot be evaluated** |
+| TIFF 16 bits without alpha | `patologico_16bit.tif` (68,7 MB) | **0,17 ms** | 797,8 ms | **x6.282** | ExtraSamples/SamplesPerPixel |
+| GIF with transparency declared | `trivial_mp4-to-palette.gif` (595,6 KB) | **0,08 ms** | 1.772,8 ms | **x23.326** | graphic control block |
 
-| Fichero | `min(alfa)` en proceso | `magick %[fx:minima.a]` | Verdad de `referencia.json` |
+| File | `min(alfa)` in process | `magick %[fx:minima.a]` | Truth `referencia.json` |
 |---|---|---|---|
-| `tipico.png` | 1,00 | `1` | `alfa_min_max` = `1 / 1` → **coincide** |
-| `alpha.png` | 0,00 | `0` | `alfa_min_max` = `0 / 1` → **coincide** |
-| `16bit_tif-to-d16.png` | 1,00 | `2.7431e+303` | sin alfa: 1,0 |
-| `trivial.png` | 1,00 | `2.7431e+303` | sin alfa: 1,0 |
-| `alpha_png-to.png8.png` | 0,00 | `0` | `alfa_min_max` = `0 / 1` → **coincide** |
-| `tipico.webp` | 1,00 | `2.7431e+303` | sin alfa: 1,0 |
-| `alpha_png-to.webp` | 0,00 | `0` | `alfa_min_max` = `0 / 1` → **coincide** |
-| `trivial_png-to-lossless.webp` | 1,00 | `2.7431e+303` | sin alfa: 1,0 |
-| `tipico_png-to.jpg` | 1,00 | `2.7431e+303` | sin alfa: 1,0 |
-| `alpha_png-to.avif` | **no evaluable** | `0` | `alfa_min_max` = `0 / 1` → **se declara no evaluable** |
-| `patologico_16bit.tif` | 1,00 | `2.7431e+303` | sin alfa: 1,0 |
-| `trivial_mp4-to-palette.gif` | **no evaluable** | `100000000000000000000000000000000000000000000000000000000000` | se declara no evaluable |
+| `tipico.png` | 1,00 | `1` | `alfa_min_max` = `1 / 1` → **match** |
+| `alpha.png` | 0,00 | `0` | `alfa_min_max` = `0 / 1` → **match** |
+| `16bit_tif-to-d16.png` | 1,00 | `2.7431e+303` | without alpha: 1,0 |
+| `trivial.png` | 1,00 | `2.7431e+303` | without alpha: 1,0 |
+| `alpha_png-to.png8.png` | 0,00 | `0` | `alfa_min_max` = `0 / 1` → **match** |
+| `tipico.webp` | 1,00 | `2.7431e+303` | without alpha: 1,0 |
+| `alpha_png-to.webp` | 0,00 | `0` | `alfa_min_max` = `0 / 1` → **match** |
+| `trivial_png-to-lossless.webp` | 1,00 | `2.7431e+303` | without alpha: 1,0 |
+| `tipico_png-to.jpg` | 1,00 | `2.7431e+303` | without alpha: 1,0 |
+| `alpha_png-to.avif` | **cannot be evaluated** | `0` | `alfa_min_max` = `0 / 1` → **declared non-evaluable** |
+| `patologico_16bit.tif` | 1,00 | `2.7431e+303` | without alpha: 1,0 |
+| `trivial_mp4-to-palette.gif` | **cannot be evaluated** | `100000000000000000000000000000000000000000000000000000000000` | declared non-evaluable |
 
-Notas:
+Notes:
 
-- **Los 734,6 ms de `coste-verificacion.md` §1.4 no son reproducibles hoy tal cual**: la misma orden da 376 ms en esta sesión. La familia de órdenes equivalentes va de 369 ms (`-alpha extract -format "%[fx:minima]"`) a 1.309 ms (`identify -verbose`), n=9. Se reportan las dos cifras y se calcula el factor contra la remedida, que es la conservadora.
-- **`magick` da `2.7431e+303` cuando no hay canal alfa** (su representación Q16-HDRI de «sin alfa»), y **`1e59` sobre un GIF**. No es un valor utilizable sin postproceso; el lector en proceso devuelve `1.0` con `tiene_alfa: false`.
-- El valor calculado en proceso **coincide con `referencia.json` en los 8 casos con verdad de referencia** (`alfa_min_max`), incluidos `alpha.png` = 0 y `tipico.png` = 1.
-- El decodificador VP8L se validó además contra siete WebP generados a propósito con `-define webp:lossless=true`, `-quality 60`, `webp:alpha-compression=0`, `webp:alpha-filtering=2` y dimensiones impares (137×91): **min(alfa) idéntico a `magick` en los siete**.
-- La tabla `kCodeToPlane` de VP8L (120 códigos de plano) **no se copió: se genera** ordenando los desplazamientos `(dx, dy)` por distancia euclídea. Coincide con la de libwebp en las 120 entradas — comprobado.
+- **The 734,6 ms `coste-verificacion.md` §1.4 are not reproducible today as**: same order 376 ms at this session. The family of equivalent orders goes from 369 ms (`-alpha extract -format "%[fx:minima]"`) to 1.309 ms (`identify -verbose`), n=9. The two figures are reported and the counter-remeasure factor is calculated, which is the conservative.
+- **`magick` gives `2.7431e+303` when there is no alpha channel** (representation Q16-HDRI of "without alpha" and **`1e59` on a GIF**. It is not a usable value without postprocess; the reader in process returns `1.0` with `tiene_alfa: false`.
+- The calculated value in process **matching `referencia.json` in the 8 cases with reference truth** (`alfa_min_max`), including `alpha.png` = 0 and `tipico.png` = 1.
+- The VP8L decoder was also validated against seven WebPs generated on purpose `-define webp:lossless=true`, `-quality 60`, `webp:alpha-compression=0`, `webp:alpha-filtering=2` and odd dimensions (137×91): **min(alpha) identical to `magick` in the seven**.
+- The table `kCodeToPlane` of VP8L (120 flat codes) **it was not copied: it is generated** ordering the displacements `(dx, dy)` by euclid distance. Coincided with the libwebp in the 120 entries — checked.
 
-### 1.4 Dónde ponerlo: una vez por **entrada**, nunca por salida — **MEDIDO**
+### 1.4 Where to put it: once for **input**, never by output — **MEASURED**
 
-Calcular `min(alfa)` de la entrada para las 53 salidas cuesta **320,9 ms**, y solo 11 de las 53 lo pagan. Pero solo hay **dos entradas** de imagen con alfa en el corpus, y producen 11 salidas entre las dos:
+Calculate `min(alfa)` of the entrance for the 53 outputs costs **320,9 ms**, and alone 11 of the 53 but there's only one **two inputs** image with alpha in the corpus, and produce 11 outputs between the two:
 
-| Entrada | Salidas que produce | Coste una vez | Coste pagado por salida |
+| Input | Outputs that produce | Piss off once | Cost paid for output |
 |---|---:|---:|---:|
-| `tipico.png` (1920×1080 RGBA16, opaco) | 5 | 66,0 ms | 5 × 66,0 ms |
-| `alpha.png` (200×200 paleta+tRNS) | 6 | 0,23 ms | 6 × 0,23 ms |
+| `tipico.png` (1920×1080 RGBA16, opaque) | 5 | 66,0 ms | 5 × 66,0 ms |
+| `alpha.png` (200×200 palette+tRNS) | 6 | 0,23 ms | 6 × 0,23 ms |
 | **total** | **11** | **66,3 ms** | **320,9 ms** |
 
-**Cachear por hash de contenido divide el coste por 4,8.** Es exactamente la recomendación nº 3 del §4 de `coste-verificacion.md`, ahora con la cifra: el `min(alfa)` en proceso **no** pertenece al camino caliente por salida; pertenece a la caracterización de la entrada.
+**Cachear per hash of content divides the cost per 4,8.** It's exactly the recommendation not 3 of the §4 of `coste-verificacion.md`, now with the figure: `min(alfa)` in process **no** belongs to the hot road by output; it belongs to the characterization of the entrance.
 
-Por eso `sondear()` **nunca** lo calcula por defecto. Hay que pedirlo: `--alfa` en la CLI, `alfa=True` en `verificar()`.
+That's why `sondear()` **never** I'll calculate it by default: `--alfa` in the CLI, `alfa=True` in `verificar()`.
 
 ---
 
-## 2. Las reglas de fidelidad
+## 2. The rules of fidelity
 
-`referencia.json` define **46 reglas de regresión**. El contrato de `PLAN-ORQUESTADOR.md` §4.2 más el punto 4 cubría las que se deciden con cabeceras. Las que faltaban son las que exigen **comparar píxeles o muestras**.
+`referencia.json` define **46 rules of regression**. The contract `PLAN-ORQUESTADOR.md` §4.2 plus the point 4 the ones that were decided with the headers, the ones that were missing are the ones that demand **compare pixels or samples**.
 
-### 2.1 Qué se implementó
+### 2.1 What's implemented
 
-| Regla | Qué comprueba | Cómo | Severidad |
+| Rule | What a check | How | Severity |
 |---|---|---|---|
-| **I3** | el aplanado de un alfa no trivial va sobre **blanco**, no sobre negro | `min(alfa)` **en proceso** localiza el primer píxel 100 % transparente de la entrada; **una** invocación de `magick` lee ese píxel en la salida | aviso |
-| **I6** | conversión sin pérdida declarada → píxeles idénticos | `magick compare -metric RMSE` == 0 | fallo |
-| **I7** | conversión con pérdida → PSNR ≥ 40 dB | `magick compare -metric PSNR` | aviso |
-| **I8** | grafismo a un destino que admite sin pérdida | origen de paleta + destino WebP/AVIF con pérdida (en proceso) | aviso |
-| **V6** | remux sin recodificar → hash **por píxel** idéntico | md5 de la última columna de `ffmpeg -f framemd5` | fallo si se pidió `-c copy` |
-| **V8** | recodificación → PSNR de luminancia ≥ 40 dB | `ffmpeg -lavfi psnr` | aviso |
-| **V9** | la paleta del GIF se calcula sobre el clip | **en proceso**: ¿es la tabla de color una rejilla regular? | aviso |
-| **A4** | cadena sin pérdida → PCM idéntico bit a bit | `ffmpeg -f md5 -c:a pcm_s16le` | fallo |
-| **A5** | extraer audio con `-c:a copy` → PCM idéntico | igual, contra la pista embebida | aviso |
-| **P2** | PDF → PDF conserva el texto | sha256 del texto de `gs -sDEVICE=txtwrite` | fallo |
-| **P6** | «tiene texto» = **≥ 10 caracteres**, no > 0 | recuento sobre `txtwrite` | informativo |
+| **I3** | the flattening of a non-trivial alpha goes over **white**, not on black | `min(alfa)` **in process** locates the first pixel 100 % transparent entry; **a** invocation of `magick` read that pixel at the output | warning |
+| **I6** | conversion without loss declared → identical pixels | `magick compare -metric RMSE` == 0 | failure |
+| **I7** | conversion with loss → PSNR ≥ 40 dB | `magick compare -metric PSNR` | warning |
+| **I8** | grafism to a destination that admits without loss | origin of pallet + destination WebP/AVIF with loss (in process) | warning |
+| **V6** | remux without recodifying → hah **by pixel** identical | md5 of the last column `ffmpeg -f framemd5` | failure if requested `-c copy` |
+| **V8** | recodification → PSNR luminance ≥ 40 dB | `ffmpeg -lavfi psnr` | warning |
+| **V9** | GIF palette is calculated on the clip | **in process**: is the color table a regular grid? | warning |
+| **A4** | chain without loss → PCM identical bit to bit | `ffmpeg -f md5 -c:a pcm_s16le` | failure |
+| **A5** | extract audio with `-c:a copy` → Identical PCM | like, against the embedded track | warning |
+| **P2** | PDF → PDF retains the text | sha256 of the text `gs -sDEVICE=txtwrite` | failure |
+| **P6** | «text» = **≥ 10 characters**, no > 0 | count on `txtwrite` | information |
 
-**No se usa `-metric SSIM`.** En esta build (`ImageMagick 7.1.2-21 Q16-HDRI`) devuelve **0 para imágenes idénticas**: se comporta como disimilitud, no como similitud. Solo PSNR y RMSE. **MEDIDO.**
+**Unused `-metric SSIM`.** In this build (`ImageMagick 7.1.2-21 Q16-HDRI`) returns **0 for identical images**: behaves as a dissimilarity, not as a similarity. **MEASURED.**
 
-**No se mira el tamaño del fichero en ninguna regla.** El GIF de paleta genérica pesa un 35 % *menos* que el bueno (395 KB frente a 610 KB) precisamente porque descarta color. V9 mira la paleta, no los bytes.
+**You don't look at the file size in any rule.** The GIF of generic palette weighs a 35 % *less* that's good (395 KB versus 610 KB) precisely because it discards color. V9 look at the palette, not bytes.
 
-### 2.2 Coste individual — **MEDIDO** (mediana n≥9, `limpia`)
+### 2.2 Individual coste — **MEASURED** (median≥9, `limpia`)
 
-| Regla | Caso medido | Mediana | Frente al contrato (0,37 ms) | Sonda |
+| Rule | Case measure | Median | Compared with the contract (0,37 ms) | Sonda |
 |---|---|---:|---:|---|
-| I3 | color del aplanado: `magick` leyendo **un píxel** (JPEG 200×200) | **25,93 ms** | x70 | `magick` |
-| I6 | RMSE, PNG de paleta 200×200 | **33,47 ms** | x90 | `magick` |
-| I6 | RMSE, TIFF de 72 MB frente a PNG de 61 MB (4000×3000, 16 bits) | **1.405,00 ms** | x3797 | `magick` |
+| I3 | color of the flattening: `magick` reading **a pixel** (JPEG 200×200) | **25,93 ms** | x70 | `magick` |
+| I6 | RMSE, PNG palette 200×200 | **33,47 ms** | x90 | `magick` |
+| I6 | RMSE, TIFF 72 MB versus PNG 61 MB (4000×3000, 16 bits) | **1.405,00 ms** | x3797 | `magick` |
 | I7 | PSNR, 1920×1080 | **306,91 ms** | x829 | `magick` |
-| I7 | PSNR sobre blanco, 200×200 (dos composiciones en la misma orden) | **39,39 ms** | x106 | `magick` |
-| V9 | **paleta del GIF, EN PROCESO** | **0,18 ms** | x0,48 | **en proceso** |
-| V6 | `framemd5` de trivial.mp4 (540 KB, 90 fotogramas) | **129,18 ms** | x349 | `ffmpeg` |
-| V6 | `framemd5` de tipico.mp4 (16 MB, 600 fotogramas) | **3.052,32 ms** | x8250 | `ffmpeg` |
-| V8 | PSNR de vídeo 640×360 (trivial → webm) | **121,34 ms** | x328 | `ffmpeg` |
-| V8 | PSNR de vídeo 1920×1080 (tipico → webm), n=5 | **1.753,62 ms** | x4740 | `ffmpeg` |
-| A4 | md5 del PCM (WAV de 706 KB, 8 s) | **51,09 ms** | x138 | `ffmpeg` |
-| A4 | md5 del PCM (FLAC de 104 KB, 8 s) | **37,65 ms** | x102 | `ffmpeg` |
-| A5 | md5 del PCM de la pista de un MP4 de 16 MB | **55,46 ms** | x150 | `ffmpeg` |
-| P6 | `txtwrite` sobre un PDF de texto (3 KB) | **174,80 ms** | x472 | `gs` |
-| P6 | `txtwrite` sobre un PDF rasterizado (6 KB) | **199,64 ms** | x540 | `gs` |
-| P6 | `txtwrite` sobre un PDF escaneado (8,5 MB) | **316,02 ms** | x854 | `gs` |
-| **CONTRATO** | **los cuatro puntos, en proceso (referencia)** | **0,37 ms** | x1 | - |
+| I7 | PSNR on white, 200×200 (two compositions in the same order) | **39,39 ms** | x106 | `magick` |
+| V9 | **GIF palette, IN PROCESS** | **0,18 ms** | x0,48 | **in process** |
+| V6 | `framemd5` of trivial.mp4 (540 KB, 90 frames) | **129,18 ms** | x349 | `ffmpeg` |
+| V6 | `framemd5` of tipico.mp4 (16 MB, 600 frames) | **3.052,32 ms** | x8250 | `ffmpeg` |
+| V8 | PSNR video 640×360 (trivial → webm) | **121,34 ms** | x328 | `ffmpeg` |
+| V8 | PSNR video 1920×1080 (typical → webm), n=5 | **1.753,62 ms** | x4740 | `ffmpeg` |
+| A4 | md5 of PCM (WAV) 706 KB, 8 s) | **51,09 ms** | x138 | `ffmpeg` |
+| A4 | md5 of PCM (FLAC) 104 KB, 8 s) | **37,65 ms** | x102 | `ffmpeg` |
+| A5 | md5 of PCM track MP4 of 16 MB | **55,46 ms** | x150 | `ffmpeg` |
+| P6 | `txtwrite` about a PDF text (3 KB) | **174,80 ms** | x472 | `gs` |
+| P6 | `txtwrite` about a PDF raster (6 KB) | **199,64 ms** | x540 | `gs` |
+| P6 | `txtwrite` about a scanned PDF (8,5 MB) | **316,02 ms** | x854 | `gs` |
+| **CONTRATO** | **the four points, in process (reference)** | **0,37 ms** | x1 | - |
 
-**La lectura:** salvo V9, **cada regla de fidelidad cuesta entre 70 y 8.200 veces el contrato completo**. La única que se paga sin pensarlo es V9, porque es la única que no lanza un proceso.
+**The reading:** safe V9, **every rule of fidelity costs between 70 and 8.200 sometimes the full contract**. The only one who pays without thinking about it is V9, because she's the only one who doesn't launch a process.
 
-### 2.3 Las excepciones justificadas por datos
+### 2.3 Data-justified exceptions
 
-`coste-verificacion.md` §7 avisaba: la primera versión del contrato, escrita desde la especificación, dio **9-10 falsos positivos (17-19 %)**. Con las reglas de fidelidad ha pasado lo mismo. Estas son las seis correcciones que hicieron falta, cada una con el dato que la motiva:
+`coste-verificacion.md` §7 avisaba: the first version of the contract, written from the specification, gave **9-10 false positives (17-19 %)**. With the rules of fidelity it has happened the same. These are the six corrections that were needed, each with the fact that motivates it:
 
-| # | Falso positivo | Causa | Corrección | Líneas |
+| # | Positive phony | Cause | Correction | Lines |
 |---|---|---|---|---|
-| 1 | `alpha_png-to-flat.jpg` da **1,9 dB** de PSNR | se comparaba un RGBA contra un RGB: los píxeles transparentes de la entrada no tienen color definido | componer **los dos lados sobre blanco** cuando uno tiene alfa y el otro no. Reproduce las cifras del patrón oro: AVIF 38,78 dB y WebP 43,87 dB, exactas | 12 |
-| 2 | `alpha_png-to-flat.jpg`, ya compuesto, da **35,5 dB** < 40 | el umbral de 40 dB de I7 está calibrado **«para fotografía»** (nota de la propia regla); `alpha.png` es un grafismo de 210 colores con bordes duros | si el origen es **de paleta** (indicio exacto y en proceso: `color type 3` del PNG), la caída se declara `informativo` con el motivo. **Con suelo de 20 dB**: `alpha_png-to.jpg` da 0,70 dB porque está aplanado sobre negro, y eso **sí** es un hallazgo | 8 |
-| 3 | `16bit_tif-to.jpg` da **35,3 dB** y `16bit_tif-to.webp` **34,8 dB** | una entrada de 16 bits cuantizada a 8 tiene un techo de PSNR que no depende del motor: el propio PNG de 8 bits, conversión impecable, se queda en 59,0 dB | excepción si la profundidad de origen > 8 bits y el PSNR ≥ 30 dB | 3 |
-| 4 | `alpha_png-to.avif` da **39,8 dB** < 40 | `referencia.json` → `perdidas`: *«AVIF comprime el plano alfa con pérdida… incluso un alfa 100 % opaco se degrada a 71,4 dB»* | excepción para AVIF/HEIF cuando la entrada tiene alfa | 3 |
-| 5 | `tipico_mp3-to.flac`: **A4 fallo**, el PCM no coincide | ffmpeg escribe el FLAC a **24 bits** (regla A6, «profundidad inflada»). Medido: `tipico.mp3` → `f5ddaa64…` en s16; su FLAC → `984b4619…`. La información se conserva; lo que cambia es el redondeo al medir | si el destino es sin pérdida **y** su profundidad supera la efectiva del origen (16 si el origen es con pérdida), baja a `aviso` con esa explicación | 12 |
-| 6 | `tipico_mp4-to.mkv`: **A4 fallo** en un remux `-c copy` | la *edit list* de MP4 recorta el retardo del codificador AAC y **Matroska no puede expresarla** | cuando se declaró `copia`, se comprueba **exactamente**: se vuelca el PCM de los dos y se mira si uno es sufijo del otro. **Medido: `b[2048:] == a` byte a byte — 512 muestras de *priming*, ni una más.** Pasa a `informativo` con el número de muestras | 30 |
+| 1 | `alpha_png-to-flat.jpg` gives **1,9 dB** PSNR | a RGBA was compared against an RGB: transparent input pixels do not have a defined color | compose **both sides on white** when one has alpha and the other does not. Play the gold standard figures: AVIF 38,78 dB and WebP 43,87 dB, exact | 12 |
+| 2 | `alpha_png-to-flat.jpg`, already composed, da **35,5 dB** < 40 | the threshold 40 dB I7 it's calibrated **«for photography»** (note of the rule itself); `alpha.png` it's a graphism 210 colors with hard edges | if the origin is **of pallet** (exact and ongoing indication: `color type 3` of the PNG), the fall is declared `informativo` on the occasion. **With floor 20 dB**: `alpha_png-to.jpg` gives 0,70 dB because it's flattened on black, and that **yes** it's a find | 8 |
+| 3 | `16bit_tif-to.jpg` gives **35,3 dB** and `16bit_tif-to.webp` **34,8 dB** | one entrance 16 amounted bits 8 has a PSNR roof that does not depend on the engine: the PNG itself 8 bits, impeccable conversion, stays in 59,0 dB | exception if the depth of origin > 8 bits and PSNR ≥ 30 dB | 3 |
+| 4 | `alpha_png-to.avif` gives **39,8 dB** < 40 | `referencia.json` → `perdidas`: *«AVIF compresses alpha plane with loss even an alpha 100 % opaque degrades to 71,4 dB»* | exception for AVIF/HEIF when entry has alpha | 3 |
+| 5 | `tipico_mp3-to.flac`: **A4 failure**, PCM does not match | FFmpeg writes FLAC to **24 bits** (rule A6, «inflated depth»: `tipico.mp3` → `f5ddaa64…` in s16; its FLAC → `984b4619…`. The information is preserved; what changes is round when measuring | if fate is without loss **and** its depth exceeds the actual origin (16 if the origin is with loss), it goes down `aviso` with that explanation | 12 |
+| 6 | `tipico_mp4-to.mkv`: **A4 failure** in a remux `-c copy` | the *edit list* of MP4 cut the AAC encoder delay and **Matroska cannot express it** | when declared `copia`, it is checked **exactly**: the PCM of both is turned and looks if one is a suffix of the other. **Measured: `b[2048:] == a` byte a byte — 512 samples *priming*, not one more.** Becomes `informativo` with the number of samples | 30 |
 
-Y dos correcciones de despacho, no de umbral:
+And two corrections to the dispatch, not the threshold:
 
-| # | Síntoma | Corrección | Líneas |
+| # | Symptom | Correction | Lines |
 |---|---|---|---|
-| 7 | **V9 no se ejecutaba nunca**: un GIF es categoría `imagen` para la sonda, y V9 se despachaba por categoría | despachar V9 por el **destino** (`gif`), no por la categoría de la salida | 3 |
-| 8 | `tipico_texto_pdf-to-p1.jpg` marcaba I3 como «no cubierta» | un PDF no tiene canal alfa que aplanar: I3 solo aplica si la **entrada** es una imagen | 3 |
+| 7 | **V9 never executed**: a GIF is category `imagen` for the probe, and V9 unpaid by category | unpack V9 by the **target** (`gif`), not by the output category | 3 |
+| 8 | `tipico_texto_pdf-to-p1.jpg` marking I3 as “not covered» | A PDF has no alpha channel to flatten: I3 only applies if **input** it's an image | 3 |
 
-**Suma: 74 líneas de excepciones justificadas por datos.** Ninguna es deducible leyendo `referencia.json`; **todas** salieron de ejecutar contra el patrón oro. Es el mismo porcentaje que en el contrato: **el 4,8 % de las 1.542 líneas añadidas**, para bajar de 6 falsos positivos a 0.
+**Summa: 74 exception lines justified by data.** None of them are deductible reading `referencia.json`; **all** they ran against the gold standard. It's the same percentage as in the contract: **the 4,8 % of the 1.542 lines added**, to get off 6 false positives to 0.
 
 ---
 
-## 3. La separación contrato / fidelidad
+## 3. The separation contract / fidelity
 
-Este es el entregable de diseño. La propuesta es de **tres** grupos, no de dos, porque `min(alfa)` no encaja en ninguno de los dos.
+This is the design delivery **three** groups, not two, because `min(alfa)` it doesn't fit in either of us.
 
-### 3.1 Los tres grupos
+### 3.1 The three groups
 
-| Grupo | Cuándo corre | Qué incluye | Coste por fichero | Ratio frente a convertir |
+| Group | When is it running | What's included | Cost by file | Ratio versus convert |
 |---|---|---|---:|---:|
-| **A — Contrato** | **siempre**, en serie, en el mismo hilo que hizo la conversión | puntos 1-4 de §4.2 + «pedido frente a obtenido»; V9 (paleta del GIF) | **0,37 ms** | **0,032 %** (las 39 órdenes) |
-| **B — Caracterización de la entrada** | **una vez por entrada**, cacheada por hash de contenido | `min(alfa)` en proceso | **0,23–66,0 ms** por entrada con alfa; **0,05–0,14 ms** si no lo tiene | 0,089 % |
-| **C — Fidelidad** | **bajo demanda** o en la **suite de regresión**, nunca en el lote interactivo | I3, I6, I7, I8, V6, V8, A4, A5, P2, P6 | **207 ms** (mediana de las 39 salidas evaluables) | **38,5 %** |
+| **A — Contract** | **always**, in series, in the same thread that made the conversion | points 1-4 of §4.2 + «order compared with the obtained»; V9 (GIF palette) | **0,37 ms** | **0,032 %** (the 39 orders) |
+| **B — Input characterization** | **once per entry**, cacheada por hash de contenido | `min(alfa)` in process | **0,23–66,0 ms** per entrance with alpha; **0,05–0,14 ms** if he doesn't have it | 0,089 % |
+| **C — Fidelity** | **under demand** or in the **regression suite**, never in the interactive lot | I3, I6, I7, I8, V6, V8, A4, A5, P2, P6 | **207 ms** (median of the 39 evaluation outputs) | **38,5 %** |
 
-Sobre las **53 salidas del patrón oro** completas:
+On the **53 gold standard outputs** passed:
 
-| Grupo | Total | Frente al contrato | Frente a convertir (74,9 s) |
+| Group | Total | Compared with the contract | Facing to convert (74,9 s) |
 |---|---:|---:|---:|
-| A — Contrato, en proceso, en serie | **26,1 ms** | ×1 | **0,032 %** |
-| A + V9 (solo los 2 GIF) | **26,5 ms** | ×1,01 | 0,035 % |
-| B — `min(alfa)`, cacheado por entrada | **66,3 ms** | ×2,5 | 0,089 % |
-| B — `min(alfa)`, pagado por salida (lo que **no** hay que hacer) | 320,9 ms | ×12,3 | 0,43 % |
-| **C — Fidelidad completa** | **28.858 ms** | **×1.106** | **38,5 %** |
+| A — Contract, in process, in series | **26,1 ms** | ×1 | **0,032 %** |
+| A + V9 (just the 2 GIF) | **26,5 ms** | ×1,01 | 0,035 % |
+| B — `min(alfa)`, cacheado per entrance | **66,3 ms** | ×2,5 | 0,089 % |
+| B — `min(alfa)`, paid for output (what **no** you have to do it) | 320,9 ms | ×12,3 | 0,43 % |
+| **C — Full Fidelity** | **28.858 ms** | **×1.106** | **38,5 %** |
 
-### 3.2 Cómo se invoca cada grupo — reproducible sin leer el código
+### 3.2 How each group is invoked — reproduced without reading the code
 
-Los tres grupos son tres invocaciones distintas de `bench/scripts/verificador.py`, y **cada uno devuelve su propio veredicto y su propia cobertura**. `python verificador.py --help` los describe.
+The three groups are three different invocations `bench/scripts/verificador.py`, and **each returns his own verdict and his own coverage**. `python verificador.py --help` describes them.
 
-**Grupo A — contrato.** Es el modo por defecto: no hay bandera que activarlo.
+**Group A — contract.** It's the default mode: there's no flag to activate it.
 
 ```
 python bench/scripts/verificador.py \
@@ -241,9 +241,9 @@ CONTRATO (grupo A)     OK_PARCIAL bench/salidas-referencia/imagen/alpha_png-to.j
   ms: {'total': 0.62, 'logica': 0.06}
 ```
 
-Veredicto: `ok` / `aviso` / **`ok_parcial`** / `fallo`. Aquí sale `ok_parcial` **a propósito**: sin el grupo B no se sabe si el alfa de la entrada era trivial, y eso no se da por bueno.
+Verdict: `ok` / `aviso` / **`ok_parcial`** / `fallo`. Here it comes `ok_parcial` **intentionally**: without group B, it is not known if the alpha of the entrance was trivial, and that is not given for good.
 
-**Grupo B — caracterización de la entrada.** Dos formas: el dato suelto, o integrado en el contrato con `--alfa`.
+**Group B — characterization of the entrance.** Two forms: the loose data, or integrated into the contract with `--alfa`.
 
 ```
 python bench/scripts/verificador.py --alfa-min corpus/imagen/alpha.png
@@ -264,9 +264,9 @@ CONTRATO (grupo A)     OK         …/alpha_png-to.jpg
   ms: {'alfa': 0.295, 'total': 0.924, 'logica': 0.073}
 ```
 
-Con `--alfa` el veredicto sube de `ok_parcial` a **`ok`** y la cobertura pasa a completa: la regla I2 ya es evaluable. Añade 0,30 ms sobre `alpha.png` y 66 ms sobre `tipico.png`. `--exacto` (solo con `--alfa-min`) fuerza el recorrido completo para dar el mínimo exacto en vez de cortar en el primer píxel no opaco.
+With `--alfa` the verdict rises `ok_parcial` to **`ok`** and the coverage goes to full: the rule I2 it is already evaluationable 0,30 ms over `alpha.png` and 66 ms over `tipico.png`. `--exacto` (only with `--alfa-min`) force the complete route to give the exact minimum instead of cutting on the first non-opaque pixel.
 
-**Grupo C — fidelidad.** `--fidelidad` ejecuta A y C e imprime **los dos bloques**; `--solo-fidelidad` ejecuta solo C.
+**Group C — fidelity.** `--fidelidad` A and C run and print **the two blocks**; `--solo-fidelidad` runs only C.
 
 ```
 python bench/scripts/verificador.py \
@@ -288,7 +288,7 @@ FIDELIDAD (grupo C)    AVISO      …/alpha_png-to.jpg
   ms: {'I3': 33.235, 'I7': 36.136, 'total': 69.903}
 ```
 
-Y el GIF, con el pedido real (`escala` y `fps` **sí** se pidieron, así que el contrato no protesta por el reescalado):
+And the GIF, with the real order (`escala` and `fps` **yes** they asked, so the contract doesn't protest the mayoral):
 
 ```
 python bench/scripts/verificador.py \
@@ -304,192 +304,192 @@ FIDELIDAD (grupo C)    AVISO      …/trivial_mp4-to-naive.gif
   ms: {'V9': 0.146, 'total': 1.239}
 ```
 
-**Los dos veredictos están separados a propósito y no se mezclan.** En el primer ejemplo el contrato dice `OK` —la conversión entregó exactamente lo que se pidió: un JPEG de 200×200, y JPEG no admite alfa— y la fidelidad dice `AVISO` —lo entregó aplanado sobre negro—. Son dos preguntas distintas: *«¿me entregaste lo que pedí?»* y *«¿cuánto se parece a lo que había?»*. Colapsarlas en un solo veredicto obligaría a pagar el grupo C para poder responder la primera.
+**The two verdicts are separated on purpose and do not mix.** In the first example the contract says `OK` —the conversion delivered exactly what was requested: a JPEG 200×200, and JPEG does not admit alpha—and fidelity says `AVISO` —he gave it flat on black: *«you gave me what I asked?»* and *«how much is it like what was there?»*. Hanging them in a single verdict would require the C group to be paid to respond to the first.
 
-Lo que **sí** es común: el **código de salida es 1 si cualquiera de los dos grupos da `fallo`**, para que sirva en una suite de regresión.
+What **yes** is common: the **output code is 1 if either of the two groups gives `fallo`**, to serve in a regression suite.
 
-Para un lote, `--lote trabajos.json` respeta `--alfa` y `--fidelidad` y vuelca todo en JSON; es lo que usa `bench/salidas-verificacion-fidelidad/medir_fid.py`.
+For a lot, `--lote trabajos.json` respect `--alfa` and `--fidelidad` and blow everything in JSON; it's what you use `bench/salidas-verificacion-fidelidad/medir_fid.py`.
 
-*(Cabo corregido tras la revisión: `--fidelidad` **sí** ejecutaba el grupo C, pero el impresor de texto plano solo volcaba los hallazgos del contrato y el bloque C únicamente aparecía con `--json`. Ahora se imprimen los dos bloques siempre, cada uno con su veredicto, su cobertura y sus tiempos; y `--help` documenta los tres grupos con un ejemplo por grupo.)*
+*(Corporal corrected after review: `--fidelidad` **yes** the group C was running, but the plain text printer only turned the contract findings and block C only appeared with the `--json`. Now the two blocks are always printed, each with his verdict, his coverage and his times; and `--help` documents the three groups with one example per group.)*
 
-### 3.3 La regla de decisión
+### 3.3 The decision-making rule
 
-1. **El grupo A corre siempre.** Es el diferenciador nº 1 y sigue costando el 0,032 % de convertir. Nada de lo añadido aquí entra en él salvo V9, que cuesta 0,18 ms y cierra un punto ciego.
-2. **El grupo B corre una vez por entrada, en la caracterización, y se cachea con el hash de contenido.** Nunca por salida. Si el orquestador no lo tiene, el punto 4 devuelve `ok_parcial` con `4_alfa: false` — **no** aprueba por defecto.
-3. **El grupo C no corre en la conversión.** Corre:
-   - en la **suite de regresión** (CI), donde 29 segundos para 53 ficheros son irrelevantes;
-   - **bajo demanda explícita** del usuario («verifica la fidelidad de esta conversión»), donde el usuario ya sabe que va a esperar;
-   - **nunca** en un lote de 500 ficheros.
-4. **Cuando el grupo C no corre, no se finge que ha corrido.** `verificar_fidelidad()` tiene su propio veredicto y su propia `cobertura`; `verificar()` no lo invoca jamás (§3.2).
+1. **Group A always runs.** It's the differencer 1 and it's still costing 0,032 % nothing added here enters him except V9, which costs 0,18 ms and closes a blind spot.
+2. **Group B runs once per entry, in characterization, and is cachea with the hash of content.** Never by way. If the orchestrator doesn't have it, the point 4 returns `ok_parcial` with `4_alfa: false` — **no** default.
+3. **Group C does not run in conversion.** Run:
+   - in the **regression suite** (IC), where 29 seconds to 53 files are irrelevant;
+   - **under explicit demand** the user (“check the fidelity of this conversion”), where the user already knows that he will expect;
+   - **never** in a lot of 500 files.
+4. **When the C group doesn't run, it doesn't pretend to have run.** `verificar_fidelidad()` has its own verdict and its own `cobertura`; `verificar()` he never calls it (§3.2).
 
-### 3.4 El argumento en una frase
+### 3.4 The argument in a sentence
 
-**El contrato responde «¿me entregaste lo que pedí?» y cuesta el 0,032 % de convertir. La fidelidad responde «¿cuánto se parece a lo que había?» y cuesta el 38,5 %.** Son preguntas distintas con presupuestos distintos, y meterlas en la misma función es exactamente el error que convertiría el diferenciador nº 1 de FileX en su mayor problema de rendimiento.
+**The contract responds “Did you give me what I asked for?” and costs the 0,032 % to convert. Faithfulness responds “how much does it look like what was there?” and costs the 38,5 %.** They are different questions with different budgets, and putting them in the same function is exactly the mistake that would make the differentiator not 1 FileX in its greatest performance problem.
 
 ---
 
-## 4. El umbral de `txtwrite`
+## 4. The threshold `txtwrite`
 
-`referencia.json` regla P6: *«El umbral de "tiene texto" debe ser ≥ 10 caracteres imprimibles: `txtwrite` emite basura de 1-3 caracteres en PDF puramente rasterizados»*. Implementado y medido sobre los 9 PDF disponibles.
+`referencia.json` rule P6: *«The threshold of "have text" must be ≥ 10 printable characters: `txtwrite` emits garbage 1-3 characters in PDF purely rasterized»*. Implemented and measured on 9 PDF available.
 
-| PDF | Bytes | Caracteres de `txtwrite` | Muestra | ¿Texto con umbral `>0`? | ¿Con umbral `>=10`? | Coste |
+| PDF | Bytes | Characters of `txtwrite` | Sample | Text with threshold `>0`? | With threshold `>=10`? | Cost |
 |---|---:|---:|---|---|---|---:|
-| `tipico_texto.pdf` | 3.219 | **105** | `FileX - documento de p` | sí | **sí**| 179,3 ms |
+| `tipico_texto.pdf` | 3.219 | **105** | `FileX - documento de p` | yes | **yes**| 179,3 ms |
 | `trivial.pdf` | 6.356 | **0** | `` | no | no | 172,2 ms |
 | `patologico_escaneado.pdf` | 8.555.521 | **0** | `` | no | no | 297,4 ms |
 | `escaneado_d1.pdf` | 84.653 | **0** | `` | no | no | 189,9 ms |
-| `alpha_png-to.pdf` | 6.111 | **2** | `FX` | sí | no | 191,3 ms |
+| `alpha_png-to.pdf` | 6.111 | **2** | `FX` | yes | no | 191,3 ms |
 | `tipico_png-to.pdf` | 17.153 | **0** | `` | no | no | 207,4 ms |
 | `tipico_jpg-to.pdf` | 89.885 | **0** | `` | no | no | 212,5 ms |
 | `tipico_texto_rasterizado.pdf` | 8.689 | **0** | `` | no | no | 181,4 ms |
-| `tipico_texto_pdf-to-gs.pdf` | 3.291 | **105** | `FileX - documento de p` | sí | **sí**| 178,5 ms |
+| `tipico_texto_pdf-to-gs.pdf` | 3.291 | **105** | `FileX - documento de p` | yes | **yes**| 178,5 ms |
 
-**El caso que justifica el umbral: `alpha_png-to.pdf` devuelve `'FX'` — 2 caracteres — y no tiene ni una letra de texto real.** Con un umbral de `> 0` se declararía «conserva texto» **1 de los 9 PDF (11 %)** que no lo tiene. Con `≥ 10` no hay ni un error: los dos PDF con capa de texto real dan 105 caracteres cada uno y los siete restantes dan 0 o 2. **MEDIDO.**
+**The case that justifies the threshold: `alpha_png-to.pdf` returns `'FX'` — 2 characters — and it doesn't have a real text.** With a threshold `> 0` to be declared “conserve text» **1 of the 9 PDF (11 %)** that he doesn't have it `≥ 10` there is no mistake: the two PDFs with a real text layer give 105 each and the remaining seven give 0 or 2. **MEASURED.**
 
-**Coste: 172,2–297,4 ms**, mediana 179,3 ms sobre un PDF de 3 KB — coherente con los «~180 ms» que estimaba `coste-verificacion.md`. Es **485× el contrato completo**, y por eso el contrato sigue usando `b"/Font" in datos` como indicio barato y P6 vive en el grupo C.
+**Cost: 172,2–297,4 ms**, median 179,3 more about a PDF 3 KB — consistent with «~180 ms” he estimated `coste-verificacion.md`. Is **485× the full contract**, and that's why the contract continues to use `b"/Font" in datos` as a cheap and P6 lives in the C group.
 
-**Ghostscript 10.07 lleva Tesseract embebido** (`-sDEVICE=ocr`, `pdfocr8/24/32`) pero sin datos de idioma; hay `.traineddata` (`eng`, `osd`) en `C:\Program Files\Tesseract-OCR\tessdata` y haría falta `TESSDATA_PREFIX`. **No se ha ejercitado**: el OCR no es una regla de fidelidad de `referencia.json`, es una conversión, y `referencia.json` la cataloga como **`no_evaluable`**. Queda **PENDIENTE**.
+**Ghostscript 10.07 Tesseract's got a crush on him** (`-sDEVICE=ocr`, `pdfocr8/24/32`) but no language data; there are `.traineddata` (`eng`, `osd`) in `C:\Program Files\Tesseract-OCR\tessdata` and it would take `TESSDATA_PREFIX`. **No exercise**: the OCR is not a rule of fidelity `referencia.json`, it's a conversion, and `referencia.json` the catalog **`no_evaluable`**. Remains **PENDING**.
 
 ---
 
-## 5. Re-verificación completa
+## 5. Full reverification
 
-### 5.1 Los cinco fallos documentados siguen atrapados — **MEDIDO**
+### 5.1 The five documented bugs are still trapped — **MEASURED**
 
-Datos: `fallos.json`, `fallos.txt`. Cada caso contra los dos motores, ahora con `alfa=True`.
+Data: `fallos.json`, `fallos.txt`. Every case against the two engines, now with `alfa=True`.
 
-| # | Fallo reproducido | Esperado | En proceso | Coste | Subproceso | Coste |
+| # | Failure reproduced | Expected | In process | Cost | Subprocess | Cost |
 |---|---|---|---|---:|---|---:|
-| 1 | PNG entregado con extensión `.avif` | fallo | **FALLO** ✔ | 71,61 ms | **FALLO** ✔ | 422,83 ms |
-| 2 | pierde una pista de audio (`ffmpeg` sin `-map 0`, rc=0) | fallo | **FALLO** ✔ | 0,94 ms | **FALLO** ✔ | 86,97 ms |
-| 3 | degradación de 16 a 8 bits sin pedirla | fallo | **FALLO** ✔ | 0,50 ms | **FALLO** ✔ | 465,56 ms |
-| 4a | redimensionado no solicitado con barras | fallo | **FALLO** ✔ | 64,47 ms | **FALLO** ✔ | 233,48 ms |
-| 4b | *control*: el mismo JPEG → PNG sin tocar la geometría | ok | **OK** ✔ | 0,42 ms | **OK** ✔ | 115,13 ms |
-| 5 | fichero de 0 bytes presentado como éxito | fallo | **FALLO** ✔ | 0,78 ms | **FALLO** ✔ | 40,37 ms |
+| 1 | PNG delivered with extension `.avif` | failure | **FAILURE** ✔ | 71,61 ms | **FAILURE** ✔ | 422,83 ms |
+| 2 | loses an audio track (`ffmpeg` without `-map 0`, rc=0) | failure | **FAILURE** ✔ | 0,94 ms | **FAILURE** ✔ | 86,97 ms |
+| 3 | degradation 16 to 8 bits without asking | failure | **FAILURE** ✔ | 0,50 ms | **FAILURE** ✔ | 465,56 ms |
+| 4th | unsolicited re-size with bars | failure | **FAILURE** ✔ | 64,47 ms | **FAILURE** ✔ | 233,48 ms |
+| 4b | *control*: the same JPEG → PNG without touching the geometry | ok | **OK** ✔ | 0,42 ms | **OK** ✔ | 115,13 ms |
+| 5 | file for 0 bytes presented as success | failure | **FAILURE** ✔ | 0,78 ms | **FAILURE** ✔ | 40,37 ms |
 
-**Cero discrepancias, con los dos motores.** El caso 4b (control) sigue dando `ok`: no hay falso positivo inducido.
+**Zero discrepancies, with the two engines.** Case 4b (control) continues to give `ok`: there's no false positive induced.
 
-### 5.2 Falsos positivos sobre las 53: **0**, en seis configuraciones — **MEDIDO**
+### 5.2 Positive falsehoods on 53: **0**, in six configurations — **MEASURED**
 
-Datos: `contrato.json`. Se ejecutó el contrato completo contra las 53 salidas del patrón oro con los dos motores × tres modos de `min(alfa)`.
+Data: `contrato.json`. Full contract against the 53 gold standard outputs with the two engines × three modes of `min(alfa)`.
 
-| Motor | Modo de `min(alfa)` | Salidas | **Falsos positivos** | Falsos negativos | `ok_parcial` | Avisos | Coste de `min(alfa)` |
+| Engine | Mode of `min(alfa)` | Outputs | **False positives** | False negatives | `ok_parcial` | Warnings | Cost of `min(alfa)` |
 |---|---|---:|---:|---:|---:|---:|---:|
-| proceso | inyectado desde `referencia.json` | 53 | **0** | 0 | 0 | 3 | 0,0 ms |
-| proceso | **calculado en proceso** | 53 | **0** | 0 | 0 | 3 | 320,9 ms |
-| proceso | no disponible | 53 | **0** | 0 | 11 | 3 | 0,0 ms |
-| subproceso | inyectado desde `referencia.json` | 53 | **0** | 0 | 0 | 4 | 0,0 ms |
-| subproceso | **calculado en proceso** | 53 | **0** | 0 | 0 | 4 | 321,1 ms |
-| subproceso | no disponible | 53 | **0** | 0 | 11 | 4 | 0,0 ms |
+| process | injected from `referencia.json` | 53 | **0** | 0 | 0 | 3 | 0,0 ms |
+| process | **calculated in process** | 53 | **0** | 0 | 0 | 3 | 320,9 ms |
+| process | not available | 53 | **0** | 0 | 11 | 3 | 0,0 ms |
+| subprocess | injected from `referencia.json` | 53 | **0** | 0 | 0 | 4 | 0,0 ms |
+| subprocess | **calculated in process** | 53 | **0** | 0 | 0 | 4 | 321,1 ms |
+| subprocess | not available | 53 | **0** | 0 | 11 | 4 | 0,0 ms |
 
-- **`inyectado`**: `alfa_no_trivial` viene de `referencia.json`, como en el prototipo. Es el control: reproduce exactamente el resultado de `coste-verificacion.md` §7 (0 FP, 3 avisos en proceso y 4 con subprocesos).
-- **`en_proceso`**: `alfa_no_trivial` se **calcula** con el lector nuevo. **Mismo resultado, misma cobertura completa.** El lector en proceso es intercambiable con la caracterización del patrón oro.
-- **`sin_alfa`**: no se calcula ni se inyecta. **0 falsos positivos igualmente, pero 11 salidas pasan a `ok_parcial`.**
+- **`inyectado`**: `alfa_no_trivial` it's coming from `referencia.json`, as in the prototype. It is control: reproduces exactly the result of `coste-verificacion.md` §7 (0 FP, 3 notices in process and 4 with subprocesses).
+- **`en_proceso`**: `alfa_no_trivial` it **calculator** with the new reader. **Same result, same full coverage.** The reader in process is interchangeable with the characterization of the gold standard.
+- **`sin_alfa`**: not calculated or injected. **0 false positives equally, but 11 outputs pass to `ok_parcial`.**
 
-Los avisos son los mismos tres de siempre y todos legítimos: `tipico_mp4-audio.flac` (A6, profundidad inflada), `tipico_png-to.pdf` y `tipico_jpg-to.pdf` (P7, 1 px → 1 pt). El cuarto con subprocesos es el bitrate de `trivial_wav-to.m4a`.
+The warnings are the same three of all time and all legitimate: `tipico_mp4-audio.flac` (A6, inflated depth), `tipico_png-to.pdf` and `tipico_jpg-to.pdf` (P7, 1 px → 1 pt). The room with subprocesses is the bitrate of `trivial_wav-to.m4a`.
 
-### 5.3 Fidelidad sobre las 53: **0 fallos, 8 avisos** — **MEDIDO**
+### 5.3 Fidelity on the 53: **0 failures, 8 warnings** — **MEASURED**
 
-Datos: `fidelidad.json`, `fidelidad.txt`.
+Data: `fidelidad.json`, `fidelidad.txt`.
 
-| Salida | Regla | Hallazgo | ¿Legítimo? |
+| Output | Rule | Finding | ¿Legitimate? |
 |---|---|---|---|
-| `alpha_png-to.jpg` | **I3** | «APLANADO SOBRE NEGRO: el píxel (0,0), 100 % transparente en la entrada, sale negro» | **Sí — es el punto ciego nº 1 del §7 de `coste-verificacion.md`, ahora detectado.** |
-| `alpha_png-to.jpg` | **I7** | PSNR sobre blanco de **0,70 dB** | Sí — es el mismo hallazgo por otra vía: la imagen aplanada sobre negro *es* distinta. El suelo de 20 dB impide que la excusa «es un grafismo» lo tape. |
-| `trivial_mp4-to-naive.gif` | **V9** | «PALETA GENÉRICA: la tabla de color es una rejilla regular (8×8×4)» | **Sí — es el punto ciego nº 2 del §7 de `coste-verificacion.md`, ahora detectado.** |
-| `trivial_mp4-to.webm` | **V8** | PSNR de luminancia **29,63 dB** < 40 | Sí — nota de la propia regla V8: *«el sintético trivial.mp4 cae a 29,6 dB: los bordes duros castigan a VP9»*. Reproducido al decimal. |
-| `alpha_png-to.avif` | **I8** | grafismo codificado con pérdida en un destino que admite sin pérdida | Sí — `perdidas`: *«Usar codificación con pérdida sobre grafismo es una elección mala del motor»*. |
-| `alpha_png-to.webp` | **I8** | ídem | Sí — mismo caso. |
-| `trivial_png-to.webp` | **I8** | ídem | Sí — nota de la regla I8: *«lossless 42 B y 1 color; lossy q80 94 B y 2 colores»*. |
-| `tipico_mp3-to.flac` | **A4** | el PCM no coincide, con la profundidad inflada a 24 bits sobre un origen de 16 efectivos | Sí — regla A6. `tipico.mp3` da `f5ddaa64…`; su FLAC de 24 bits, medido en s16, da `984b4619…`. La información se conserva; cambia el redondeo al medirla. |
-| `tipico_mp4-audio.flac` | **A5** | ídem, aac → FLAC de 24 bits | Sí — el mismo caso A6, que el contrato ya marca como aviso. |
+| `alpha_png-to.jpg` | **I3** | «APLANED ON BLACK: the pixel (0,0), 100 % transparent at the entrance, black out» | **Yes — it's the blind spot not 1 of the §7 of `coste-verificacion.md`, now detected.** |
+| `alpha_png-to.jpg` | **I7** | PSNR on white **0,70 dB** | Yes — it is the same finding by another way: the image flattened on black *is* different 20 dB prevents the excuse “is a graphism” from the tape. |
+| `trivial_mp4-to-naive.gif` | **V9** | «GENERIOUS PALETE: The color table is a regular grid (8×8×4)» | **Yes — it's the blind spot not 2 of the §7 of `coste-verificacion.md`, now detected.** |
+| `trivial_mp4-to.webm` | **V8** | PSNR luminance **29,63 dB** < 40 | Yes — note of the rule itself V8: *«synthetic trivial.mp4 falls 29,6 dB: hard edges punish VP9»*. Reproduced to decimal. |
+| `alpha_png-to.avif` | **I8** | encoded graphism with loss in a destination that admits without loss | Yes — `perdidas`: *«Using loss encoding on graphism is a bad choice of engine»*. |
+| `alpha_png-to.webp` | **I8** | same as above | Yes — same case. |
+| `trivial_png-to.webp` | **I8** | same as above | Yes — rule note I8: *«thesless 42 B and 1 color; lossy q80 94 B and 2 colors»*. |
+| `tipico_mp3-to.flac` | **A4** | the PCM does not match, with the inflated depth to 24 bits on a origin 16 actual | Yes — rule A6. `tipico.mp3` gives `f5ddaa64…`; your FLAC 24 bits, measured in s16, da `984b4619…`. Information is preserved; it changes round when measuring it. |
+| `tipico_mp4-audio.flac` | **A5** | idem, aac → FLAC 24 bits | Yes — the same case A6, that the contract already marks as notice. |
 
-**Ningún aviso es un falso positivo**: los ocho están documentados en `referencia.json` (`perdidas` o notas de regla) o son el hallazgo que se quería atrapar.
+**No notice is a false positive**: the eight are documented in `referencia.json` (`perdidas` or rule notes) or are the finding that you wanted to catch.
 
-Y **14 de las 53 salen `ok_parcial` con la cobertura vacía**, que es lo correcto: a un CSV, a un MP3 con pérdida o a un PDF rasterizado desde una imagen no le aplica **ninguna** regla de fidelidad de `referencia.json`. El verificador no inventa una comprobación para poder decir «bien».
+AND **14 of the 53 appear `ok_parcial` with empty coverage**, that is right: to a CSV, to a MP3 with loss or a PDF rastered from an image does not apply to **none** fidelity rule `referencia.json`. The verifier does not invent a check to say "good».
 
-### 5.4 Los dos puntos ciegos — **CERRADOS**
+### 5.4 The two blind spots — **CERRADOS**
 
-**1. `alpha_png-to.jpg` aplanado sobre negro (regla I3, aviso).**
+**1. `alpha_png-to.jpg` flat on black (reglazed) I3, warning).**
 
-El lector de alfa en proceso devuelve, además del mínimo, **la coordenada del primer píxel 100 % transparente**: `(0, 0)` en `alpha.png`. Una sola invocación de `magick … -format "%[pixel:p{0,0}]"` lee ese píxel en la salida:
+The current alpha reader returns, in addition to the minimum, **the coordinate of the first pixel 100 % transparent**: `(0, 0)` in `alpha.png`. A single invocation of `magick … -format "%[pixel:p{0,0}]"` read that pixel at the output:
 
-| Salida | Píxel (0,0) | Veredicto |
+| Output | Pixel (0,0) | Verdict |
 |---|---|---|
-| `alpha_png-to.jpg` (sin `-background`) | `srgb(0,0,0)` | **aviso: APLANADO SOBRE NEGRO** |
-| `alpha_png-to-flat.jpg` (con `-background white`) | `srgb(255,255,255)` | ok |
+| `alpha_png-to.jpg` (without `-background`) | `srgb(0,0,0)` | **notice: APLANADO ON BLACK** |
+| `alpha_png-to-flat.jpg` (with `-background white`) | `srgb(255,255,255)` | ok |
 
-Coste: **25,9 ms**. Discrimina perfectamente entre la conversión mala y la buena del propio patrón oro. **MEDIDO.**
+Cost: **25,9 ms**. It discriminates perfectly between the bad conversion and the good of the gold standard itself. **MEASURED.**
 
-**2. `trivial_mp4-to-naive.gif` con paleta genérica (regla V9, aviso).**
+**2. `trivial_mp4-to-naive.gif` with generic palette (reglance) V9, warning).**
 
-No hace falta comparar píxeles. **Una paleta genérica es un producto cartesiano; una calculada sobre el clip no lo es.** La paleta por defecto de ffmpeg es la rejilla 8×8×4 (R y G a pasos de 36, B a pasos de 85):
+No need to compare pixels. **A generic palette is a Cartesian product; an calculated on the clip is not.** The default FFmpeg palette is the grid 8×8×4 (R and G steps from 36, B steps from 85):
 
-| GIF | valores distintos por canal | producto | ¿== 256 colores? | Veredicto |
+| GIF | different values per channel | product | ¿== 256 colors? | Verdict |
 |---|---|---:|---|---|
-| `trivial_mp4-to-naive.gif` | R 8, G 8, B 4 | **256** | **sí → rejilla** | **aviso: PALETA GENÉRICA** |
+| `trivial_mp4-to-naive.gif` | R 8, G 8, B 4 | **256** | **yes → grill** | **notice: GENERICAN PALETA** |
 | `trivial_mp4-to-palette.gif` | R 134, G 120, B 127 | 2.042.160 | no | ok |
 
-Coste: **0,18 ms, en proceso, leyendo `13 + 3n` bytes.** Es la comprobación más barata de todo el verificador después de la firma. **MEDIDO.**
+Cost: **0,18 ms, in process, reading `13 + 3n` bytes.** It's the cheapest check of the whole verifier after the signature. **MEASURED.**
 
-*(Limitación honesta: el criterio detecta **rejillas regulares**. Una paleta genérica que no fuera una rejilla —por ejemplo una paleta «web-safe» recortada o una heredada de otro clip— no se detectaría. Para eso sí haría falta comparar píxeles, y sería grupo C.)*
+*(Honest limitation: the criterion detects **regular grilles**. A generic palette that was not a grid — for example a padded "web-safe" or an inherited from another clip — would not be detected. That would require comparing pixels, and it would be a C group.)*
 
-### 5.5 La cobertura sigue siendo honesta — **MEDIDO**
+### 5.5 Coverage remains honest — **MEASURED**
 
-Se añadió una quinta clave a `cobertura`: **`4_alfa`**. Vale `true` si (a) no hay entrada, (b) la entrada no tiene alfa —no hay nada que comprobar— o (c) `min(alfa)` se conoce, calculado o inyectado. En cualquier otro caso el veredicto `ok` se degrada a `ok_parcial`.
+Added a fifth key to `cobertura`: **`4_alfa`**. Applies `true` if (a) there is no entry, (b) the entrance has no alpha — there is nothing to check — or (c)) `min(alfa)` is known, calculated or injected. In any other case, the verdict `ok` degraded to `ok_parcial`.
 
-Las 11 salidas que caen en `ok_parcial` sin `min(alfa)` son exactamente las 11 cuya entrada declara alfa: las 5 de `tipico.png` y las 6 de `alpha.png`. **El verificador distingue «comprobado y correcto» de «no he podido comprobarlo» también en la única regla que exige píxeles.**
+The 11 outputs falling into `ok_parcial` without `min(alfa)` they're exactly the ones 11 whose entry declares alpha: 5 of `tipico.png` and the 6 of `alpha.png`. **The verifier distinguishes “comprovised and correct” from “I have not been able to check” also in the only rule that requires pixels.**
 
-`verificar_fidelidad()` replica el mecanismo con su propio diccionario de cobertura, regla a regla.
+`verificar_fidelidad()` replicates the mechanism with its own coverage dictionary, rule-to-rule.
 
 ---
 
-## 6. Coste de implementación — **MEDIDO**
+## 6. Implementation Cost — **MEASURED**
 
-`git diff` sobre `bench/scripts/verificador.py`: **1.542 líneas añadidas, 10 sustituidas.** De 1.503 a 3.035 líneas. De las añadidas, **1.287 son código** (sin blancos ni comentarios).
+`git diff` on `bench/scripts/verificador.py`: **1.542 lines added, 10 replaced.** De 1.503 to 3.035 lines, **1.287 they're code** (without whites or comments).
 
-| Bloque | Líneas | De código | % de lo añadido |
+| Block | Lines | Code | % of the added |
 |---|---:|---:|---:|
-| **Decodificador VP8L** (bits LSB, Huffman canónico, caché de color, referencias hacia atrás, 4 transformaciones, 14 predictores) | **437** | 381 | 28,3 % |
-| **`min(alfa)` en PNG** (carril alfa, patrón de fila opaca, paleta+tRNS, flujo IDAT perezoso) | 281 | 220 | 18,2 % |
-| **Fidelidad** (sondas externas + 11 reglas + orquestación) | 515 | 420 | 33,4 % |
-| **`min(alfa)` en WebP** (ALPH, despacho VP8L, `alpha_is_used`) | 104 | 83 | 6,7 % |
-| Desfiltrado ALPH, despachador de alfa, GIF, TIFF | 116 | 104 | 7,5 % |
-| Integración en el contrato (`sondear`, `verificar`, cobertura `4_alfa`, regla I2) + CLI | ~89 | ~79 | 5,8 % |
+| **VP8L Decoder** (bits LSB, canonical Huffman, color cache, references back, 4 transformations, 14 predictors) | **437** | 381 | 28,3 % |
+| **`min(alfa)` in PNG** (alpha lane, row pattern opaque, palette+tRNS, lazy IDAT flow) | 281 | 220 | 18,2 % |
+| **Fidelity** (external probes + 11 rules + orchestration) | 515 | 420 | 33,4 % |
+| **`min(alfa)` on WebP** (ALPH, VP8L dispatch, `alpha_is_used`) | 104 | 83 | 6,7 % |
+| ALPH Defilter, alpha despachador, GIF, TIFF | 116 | 104 | 7,5 % |
+| Integration into the contract (`sondear`, `verificar`, coverage `4_alfa`, rule I2) + CLI | ~89 | ~79 | 5,8 % |
 
-**La lectura que importa:**
+**The reading that matters:**
 
-- **El 61 % de lo añadido (938 líneas) es leer píxeles sin decodificador externo.** Es el mismo patrón que en el prototipo original, donde el 53 % era leer cabeceras. **Fabricar el acceso al dato es siempre el grueso; la lógica de la regla es barata.**
-- **Un solo formato —WebP— costó 437 líneas**, el 28 % del total, y solo porque su plano alfa va comprimido con VP8L. Es el precio literal de no devolver «no evaluable» en el formato de imagen web más común.
-- **Las 11 reglas de fidelidad, con sus sondas, son 515 líneas.** La lógica pura de las reglas (sin las siete funciones de sonda externa) son unas 300.
-- **74 líneas son excepciones justificadas por datos**, el **4,8 %** de lo añadido. En el prototipo original fueron 85 líneas, el 6,7 %. **La proporción se mantiene: entre el 5 y el 7 % de un verificador es la lista de casos en los que la especificación miente.**
-
----
-
-## 7. Lo que sigue **PENDIENTE**
-
-1. **`min(alfa)` de AVIF/HEIF, TIFF comprimido, GIF y PNG entrelazado.** Devuelven «no evaluable» con el motivo. AVIF exigiría un decodificador AV1 —fuera de discusión en proceso—; TIFF y GIF exigirían LZW/Deflate + predictor, que sí es abordable (estimación: 120-180 líneas); Adam7 son unas 40.
-2. **El decodificador VP8L escala mal.** Un WebP sin pérdida de 1920×1080 **con** alfa tardaría del orden de 2,3 s en Python puro (medido sobre un VP8L opaco de ese tamaño **antes** de añadir el atajo de `alpha_is_used`). Por debajo de ~0,3 Mpx gana a `magick`; por encima pierde. Como el atajo cubre el caso opaco y el caso con alfa real corta pronto, el problema es teórico hoy, pero está ahí.
-3. **`min(alfa)` con corte temprano no da el mínimo exacto.** Con `exacto=False` (el modo por defecto) se corta en el primer píxel no opaco y se devuelve `exacto: false`. Para la regla I2 basta —solo interesa `< 1,0`—, pero si alguna regla futura necesitara el valor exacto hay que pedir `exacto=True` y pagar el recorrido entero.
-4. **V9 solo detecta rejillas regulares** (§5.4).
-5. **V2** (número de fotogramas con `-count_frames`), **V5** (etiquetas de idioma y título) y **D3/D6/D7** (contenido exacto de los campos) siguen sin implementar. Las tres primeras son baratas; D3/D6/D7 ya están cubiertas de hecho por D1/D2/D4 en el corpus disponible.
-6. **OCR con el Tesseract embebido de Ghostscript** (§4).
-7. **Los 7 casos `no_evaluable` de `referencia.json`** (DOCX↔PDF, EPUB, SVG, OCR, qpdf, vips) siguen sin motor en esta máquina. **No se han dado por buenos**: no tienen salida que verificar.
+- **The 61 % of the added (938 lines) is to read pixels without external decoder.** It's the same pattern as in the original prototype, where the 53 % was reading headers. **Manufacturing access to the data is always the bulk; the rule logic is cheap.**
+- **A single format —WebP — cost 437 lines**, the 28 % of the total, and only because its alpha plane is compressed with VP8L. It is the literal price of not returning “not evaluating” in the most common web image format.
+- **The 11 rules of fidelity, with their probes, are 515 lines.** The pure logic of the rules (without the seven functions of external probe) are a few 300.
+- **74 lines are exceptions justified by data**, the **4,8 %** in the original prototype were 85 lines, the 6,7 %. **The ratio is maintained: between the 5 and the 7 % of a verifier is the list of cases in which the specification lies.**
 
 ---
 
-## 8. Índice de datos crudos
+## 7. What's next **PENDING**
 
-Todo en `bench/salidas-verificacion-fidelidad/`.
+1. **`min(alfa)` AVIF/HEIF, TIFF compressed, GIF and PNG interlaced.** They return “not evaluated” with the motive. AVIF would require a decoder AV1 —out of discussion in process—; TIFF and GIF would require LZW/Deflate + predictor, which is yes approachable (estimation: 120-180 lines); Adam7 are some 40.
+2. **The VP8L decoder scale badly.** A WebP without loss 1920×1080 **with** the o'clock would take the order 2,3 s in pure Python (measured on a opaque VP8L of that size **before** add the shortcut `alpha_is_used`). Below ~0,3 Mpx wins `magick`; as the shortcut covers the opaque case and the case with short real alpha soon, the problem is theoretical today, but it is there.
+3. **`min(alfa)` with early cutting does not give the exact minimum.** With `exacto=False` (default mode) is cut in the first non-opaque pixel and returned `exacto: false`. For the rule I2 enough — only interested `< 1,0`—, but if any future rule would need the exact value, you have to ask `exacto=True` and pay the entire tour.
+4. **V9 only detects regular grids** (§5.4).
+5. **V2** (number of frames with `-count_frames`), **V5** (language and Title tags) and **D3/D6/D7** (exact content of the fields) remain unimplemented. The first three are cheap; D3/D6/D7 they're already covered in fact by D1/D2/D4 in the available corpus.
+6. **OCR with Ghostscript's Embeded Tesseract** (§4).
+7. **The 7 cases `no_evaluable` of `referencia.json`** (DOCX↔PDF, EPUB, SVG, OCR, qpdf, vips) remain unmotorized in this machine. **They haven't been good**: they have no way to verify.
 
-| Fichero | Contenido |
+---
+
+## 8. Raw data index
+
+Everything in `bench/salidas-verificacion-fidelidad/`.
+
+| File | Contents |
 |---|---|
-| `medir_fid.py` | El banco de medida. Seis subcomandos: `alfa`, `contrato`, `reglas`, `fidelidad`, `texto`, `fallos`. Importa la tabla de 53 trabajos de `bench/salidas-verificacion/trabajos.py` y le añade el marcador `copia` de las tres órdenes con `-c copy`. |
-| `alfa.json` / `alfa.txt` | `min(alfa)` en proceso frente a `magick`, 12 casos, mediana n=9, con el suelo de `zlib`. **Fuente del §1.** |
-| `reglas.json` / `reglas.txt` | Coste unitario de cada regla de fidelidad, mediana n≥9. **Fuente del §2.2 y del §3.** |
-| `fidelidad.json` / `fidelidad.txt` | Las 53 salidas por las reglas de fidelidad, con hallazgos y coste por regla. **Fuente del §5.3.** |
-| `contrato.json` / `contrato.txt` | Las 53 salidas por el contrato, 2 motores × 3 modos de alfa. **Fuente del §5.2.** |
-| `texto.json` / `texto.txt` | El umbral de `txtwrite` sobre 9 PDF. **Fuente del §4.** |
-| `fallos.json` / `fallos.txt` | Los 5 fallos documentados, con los dos motores. **Fuente del §5.1.** |
+| `medir_fid.py` | The measuring bank. Six subcommissions: `alfa`, `contrato`, `reglas`, `fidelidad`, `texto`, `fallos`. Imports the table 53 work `bench/salidas-verificacion/trabajos.py` and add the marker `copia` of the three orders with `-c copy`. |
+| `alfa.json` / `alfa.txt` | `min(alfa)` compared with `magick`, 12 cases, median=9, with the floor `zlib`. **Source of the §1.** |
+| `reglas.json` / `reglas.txt` | Unitary body of each rule of fidelity, median≥9. **Source of the §2.2 and the §3.** |
+| `fidelidad.json` / `fidelidad.txt` | The 53 outputs by the rules of fidelity, with findings and cost per rule. **Source of the §5.3.** |
+| `contrato.json` / `contrato.txt` | The 53 outputs by contract, 2 engines × 3 alpha modes. **Source of the §5.2.** |
+| `texto.json` / `texto.txt` | The threshold `txtwrite` on 9 PDF. **Source of the §4.** |
+| `fallos.json` / `fallos.txt` | The 5 documented failures, with the two engines. **Source of the §5.1.** |
 
-**Metodología.** Medianas, nunca medias. n=9 en todo lo que se reporta como coste unitario (n=5 en el PSNR de vídeo 1080p, n=15 en el contrato de referencia). Calentamiento antes de cada tanda. Etiqueta `limpia`/`SUCIA` mediante un testigo de CPU determinista medido antes y después de cada tanda; se marca `SUCIA` si se desvía más del 20 %. **No se usó la GPU ni se tomó su lock** (otro agente la tenía). Máquina: Windows 10, 12 núcleos, Python 3.11.9, ffmpeg/ffprobe N-121159, ImageMagick 7.1.2-21 Q16-HDRI, Ghostscript 10.07. Sin dependencias nuevas: el verificador sigue siendo **biblioteca estándar de Python y nada más**.
+**Methodology.** Midsize, never stockings=9 in all that is reported as unit cost (nn=5 on the 1080p video PSNR, n=15 in the reference contract). Heating before each batch. Tag `limpia`/`SUCIA` by a deterministic CPU witness measured before and after each batch; it is marked `SUCIA` if it deviates more from 20 %. **The GPU was not used or his lock was taken** (another agent had it). Machine: Windows 10, 12 cores, Python 3.11.9, FFmpeg/ffprobe N-121159, ImageMagick 7.1.2-21 Q16-HDRI, Ghostscript 10.07. Without new units: the verifier remains **Python Standard Library and Nothing More**.

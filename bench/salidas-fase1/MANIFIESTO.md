@@ -1,28 +1,26 @@
-# Manifiesto — salidas-fase1
+# Manifesto — outputs-phase1
 
-**Generado:** 2026-08-20  
-**Ficheros:** 71  ·  **Peso:** 829.7 MB
+**Generation:** 2026-08-20
+**Files:** 71  ·  **Weight:** 829.7 MB
 
-Salidas de la fase de medición en GPU. Son **artefactos de medición, no evidencia**:
-lo que sostiene las conclusiones es el informe `bench/gpu-fase1.md` y los logs, que sí se
-conservan versionados.
+Exiting of the measurement phase on GPU **measuring devices, no evidence**:
+what holds the conclusions is the report `bench/gpu-fase1.md` and logs, which are kept versioned.
 
-## Cómo regenerarlo
+## How to regenerate it
 
 ```bash
-# desde la raíz del proyecto
+# from the root of the project
 bash bench/scripts/bench_nvenc.sh
 bash bench/scripts/bench_calidad.sh
 bash bench/scripts/bench_nvenc_repeticion.sh
 ```
 
-**Aviso:** requieren GPU y el lock de `bench/lib/harness.sh`. Los **tiempos** no se
-reproducen exactamente (la sesión de escritorio remoto los etiqueta `SUCIA`); los
-**ficheros** sí.
+**Warning:** require GPU and lock `bench/lib/harness.sh`. The **timings** do not reproduce exactly (the remote desktop session the label `SUCIA`); the
+**files** yes.
 
-## Inventario
+## Inventory
 
-| Fichero | Bytes | sha256 |
+| File | Bytes | sha256 |
 |---|---:|---|
 | `ia/docling_cpu_resumen.json` | 708 | `d7d79760bec035ae…` |
 | `ia/docling_cuda_resumen.json` | 712 | `179d3829d667681a…` |

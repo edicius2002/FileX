@@ -1,400 +1,265 @@
-# Parar un contenedor deja de ser una deducción
+# Verification of container shutdown
 
-**Agente Q.** El residuo que N-a dejó nombrado al cerrar C34
-(`bench/cancelacion-y-servicio.md` §4.4):
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/contenedor-parar.md)
 
-> *«El identificador del contenedor sigue siendo indirecto. Se deduce del bind
-> mount porque la orden no lo declara. Lo limpio es **`--cidfile`** (o un
-> `--name` único) en `_argv_docker` y un `_EnContenedor.parar()` de verdad —hoy
-> `Motor.parar()` es un `return None` que **ninguna** subclase sobrescribe—.»*
+**Agent Q.** The residue that N-a left named after closing C34 (`bench/cancelacion-y-servicio.md` §4.4):
 
-Salidas: `bench/salidas-contenedor/` (`MANIFIESTO.md`, `sonda_id.py`,
+> *«The container's identifier is still indirect. It deduces from the bind mount because the order does not declare it **`--cidfile`** (or a
+> `--name` unique) in `_argv_docker` and a `_EnContenedor.parar()` really — today
+> `Motor.parar()` is a `return None` that **none** subclass overwrite—.»*
+
+Outputs: `bench/salidas-contenedor/` (`MANIFIESTO.md`, `sonda_id.py`,
 `sonda_id.json`, `arnes_contenedor.py`, `a4_medidas.json`).
-Pruebas: `pruebas/test_cancelacion.py`, que pasa de 13 a 20.
+Tests: `pruebas/test_cancelacion.py`, what happens from 13 to 20.
 
-> **Tanda etiquetada `SUCIA`** — la sesión de escritorio remoto está activa a
-> propósito (`CLAUDE.md` §3). Testigos de la tanda publicada: deriva **0,978**
-> (sin deriva) y nivel **34,18 → 34,15 ms**, ninguno agotado. Medianas de
-> **n = 9**. Sin GPU y sin tomar el lock. **Hay otro agente (P) trabajando en la
-> máquina**: las cifras absolutas no son comparables con las de la tanda de N-a,
-> y donde se comparan se dice.
+> **Tanda tagged `SUCIA`** — remote desktop session is on purpose (`CLAUDE.md` §3). Testimonials of the published batch: deriva **0,978** (without drift) and level **34,18 → 34,15 ms**, not exhausted
+> **n = 9**. Without GPU and without taking the lock. **There is another agent (P) working on the machine**: absolute figures are not comparable to those of the N-a batch, and where they are compared are said to be.
 
 ---
 
-## 0. Resumen en seis líneas
+## 0. Summary in six lines
 
-| | Línea base (N-a) | a4 | |
+| | Baseline (N-a) | a4 | |
 |---|---|---|---|
-| Matando solo el cliente, contenedor 2 s después | **vivo 9 de 9** | **vivo 9 de 9** | premisa reproducida — MEDIDO |
-| Cancelar: contenedor muerto | **9 de 9** en 527,2 ms | **9 de 9** en **344,08 ms** | MEDIDO, con salvedad de tanda |
-| Carrera de arranque | 0 huérfanos de 9 | **0 huérfanos de 9** | MEDIDO |
-| Cancelar una conversión mata la de al lado | *no se pudo comprobar* | **no: vecino vivo 9 de 9** | MEDIDO — nuevo |
-| Coste de IDENTIFICAR al contenedor | 217,35 ms (`ps` + `inspect`) | **0,01 ms** (leer `argv`) | **×21 735** — MEDIDO |
-| `Motor.parar()` | gancho muerto, 0 subclases | **3 subclases**, probado extremo a extremo | MEDIDO |
+| Killing only the client, container 2 later | **live 9 of 9** | **live 9 of 9** | proven premise — |
+| Cancel: Dead container | **9 of 9** in 527,2 ms | **9 of 9** in **344,08 ms** | MEASURED, with the saving of batch |
+| Boot race | 0 orphans of 9 | **0 orphans of 9** | MEASURED |
+| Cancel a conversion kills the side | *it couldn't be checked* | **no: neighbor alive 9 of 9** | MEASURED — new |
+| Cost of IDENTIFY to the container | 217,35 ms (`ps` + `inspect`) | **0,01 ms** (read `argv`) | **×21 735** — MEASURED |
+| `Motor.parar()` | dead hook, 0 subclasses | **3 subclasses**, proven extreme to extreme | MEASURED |
 
-Y el precio, que se paga entero: **tocar `filex/motor_contenedor.py` caduca el
-componente `motor` de los tres sondeos documentales**, además del `invocacion`
-que ya había caducado N-a. Estaba previsto y aceptado por el encargo (§6).
+And the price, which is paid in full: **play `filex/motor_contenedor.py` cadits the component `motor` of the three documentary probes**, besides the `invocacion` that had expired N-a. It was planned and accepted by the commission (§6).
 
 ---
 
-## 1. La decisión de diseño no se dedujo: se sondeó
+## 1. The design decision was not deduced: it was probe
 
-`CLAUDE.md` §5 lo exige, y aquí importaba porque **la documentación de Docker
-describe las dos banderas, no cuál sirve para MATAR**. Lo que decide es *cuándo*
-está disponible el identificador y *qué pasa cuando el cliente muere*
-(`sonda_id.json`, imagen `alpine:latest`).
+`CLAUDE.md` §5 he demands it, and here it mattered because **Docker's documentation describes the two flags, not what it's for MATAR**. What you decide is *when* the identifier is available and *what happens when the client dies* (`sonda_id.json`, image `alpine:latest`).
 
-| Sonda | Pregunta | Resultado — MEDIDO |
+| Sonda | Question | Outcome — MEA |
 |---|---|---|
-| **S1** | ¿Docker rechaza un `--name` duplicado? | **Sí**: `rc=125`, *«Conflict. The container name "/filexq-sonda-…" is already in use»* |
-| **S2** | ¿`docker kill <nombre>` mata igual que por ID? | Sí, `rc=0` en **238,7 ms**, contenedor no vivo después |
-| **S3a** | ¿Cuándo aparece el `--cidfile`? | El fichero a **107,9 ms**, con el ID dentro a **225,6 ms** |
-| **S3b** | ¿Docker se niega si el cidfile ya existe? | **Sí**: `rc=125`, *«container ID file found, make sure the other container isn't running or delete …»* |
-| **S3c** | ¿`--rm` borra el cidfile al salir? | **No. Sobrevive** |
-| **S4** | ¿Cuánto tarda cada identificador en servir? (n=9) | cidfile **314,7 ms** · nombre **686,1 ms** · barrido de montajes **880,0 ms** |
-| **S5** | ¿Resuelve el nombre con el CLIENTE ya muerto? | **Sí**, y ahí está el caso real: tras `taskkill /F /T` el contenedor sigue vivo y `docker kill <nombre>` lo mata en **260,4 ms** |
-| **S6** | El estado **`Created`**: ¿quién lo ve y quién lo mata? | `docker ps` **NO lo lista**; `docker ps -a` sí. `docker kill` **falla** (`rc=1`, *«cannot kill container: … is not running»*); **`docker rm -f` sí lo borra**, `rc=0` en 120,3 ms |
+| **S1** | Docker rejects a `--name` duplicate? | **Yes**: `rc=125`, *«Conflict. The container name "/filexq-sonda-..." is already in use»* |
+| **S2** | `docker kill <nombre>` kills just like by ID? | Yes, `rc=0` in **238,7 ms**, container not alive after |
+| **S3a** | When the `--cidfile`? | The file to **107,9 ms**, with the ID inside to **225,6 ms** |
+| **S3b** | Docker refuses if the cidfile already exists? | **Yes**: `rc=125`, *«container ID file found, make sure the other container isn't running or delete …»* |
+| **S3c** | `--rm` erase the cidfile when you leave? | **No, I survive** |
+| **S4** | How long does each identifier take to serve? (n=9) | cidfile **314,7 ms** · name **686,1 ms** · sweeping of assemblies **880,0 ms** |
+| **S5** | Solve the name with the CLIENTE already dead? | **Yes**, and there's the real case: `taskkill /F /T` the container is still alive and `docker kill <nombre>` kills him in **260,4 ms** |
+| **S6** | The state **`Created`**: who sees it and who kills it? | `docker ps` **Don't list it**; `docker ps -a` yes. `docker kill` **fails** (`rc=1`, *«cannot kill container: ... is not running»*); **`docker rm -f` yes, he erases**, `rc=0` in 120,3 ms |
 
-### Se eligió `--name`, y S4 dice lo contrario — por qué se ignoró
+### Chose `--name`, and S4 says the opposite — why he ignored
 
-**S4 favorece al `cidfile` (314,7 frente a 686,1 ms) y aun así se descartó.** Dos
-motivos, y el segundo es el que decide:
+**S4 favors `cidfile` (314,7 compared with 686,1 (ms) and still discarded.** Two motives, and the second is the one that decides:
 
-1. **La medida de S4 tiene un sesgo de orden que declaro**: el bucle comprueba
-   primero el cidfile —una lectura de fichero local, microsegundos— y después el
-   nombre, que exige una ida y vuelta al demonio (~120–240 ms). La ventaja real
-   del cidfile no es que el contenedor exista antes, es que **detectarlo es
-   local**. La cifra de S4 mide en parte mi bucle, no solo a Docker.
-2. **Y da igual, porque el cidfile es un FICHERO con ciclo de vida propio, y su
-   sitio natural es justo el que no puede ser.** El cidfile viviría en el
-   directorio desechable de R18 — y ése es exactamente el directorio que el
-   `finally` del núcleo borra en cuanto el cliente muere. Es el agravante ya
-   medido (`CLAUDE.md` §3: con el origen del bind mount borrado, `docker rm -f`
-   responde *«did not receive an exit event»*) reaparecido en otro recurso:
-   **con el cidfile dentro del desechable, matar al cliente destruye el
-   identificador**. Sacarlo fuera obliga a inventar un directorio con su propia
-   limpieza — y S3b/S3c dicen que **el fichero sobrevive al `--rm` y que Docker
-   se niega a arrancar si ya existe**, así que una limpieza que falle deja el
-   motor inservible.
+1. **The measure S4 has a bias of order that I declare**: the loop first checks the cydfile — a local file reading, microseconds — and then the name, which demands a round-trip to the demon (~120–240 ms). The actual advantage of the parade is not that the container exists before, is that **detect it is local**. Number of S4 partly measure my loop, not just Docker.
+2. **And it doesn't matter, because the cydfile is a FICHERO with its own life cycle, and its natural site is just the one that can't be.** The cidfile would live in the disposable directory R18 — and that's exactly the directory that the
+   `finally` the core erases as soon as the client dies (`CLAUDE.md` §3: with the origin of the bind mount erased, `docker rm -f` returns *«did not receive an success event»*) reopened in another remedy:
+   **with the cidfile inside the disposable, killing the client destroys the identifier**. Taking it out requires inventing a directory with its own cleaning — and S3b/S3c they say that **the file survives `--rm` and that Docker refuses to boot if it already exists**, so a failed cleaning leaves the engine unstable.
 
-**El `--name` no tiene ninguno de esos problemas: está DENTRO del `argv`.** Quien
-cancela ya tiene el `argv` —`_EN_VUELO[ident] = (proc, argv)`—, así que
-identificar cuesta cero lecturas del demonio y cero ficheros. Y S1 añade lo que
-faltaba: **la unicidad no es una promesa de mi generador, la impone el demonio**.
+**The `--name` has none of those problems: he's INSIDE `argv`.** Whoever cancels already has the `argv` —`_EN_VUELO[ident] = (proc, argv)`—, so, I.D. costs zero readings of the demon and zero files S1 adds what is missing: **oneness is not a promise of my generator, the devil imposes it**.
 
-**Lo que el `--name` NO arregla, y hay que decirlo: la carrera de arranque.** El
-nombre no existe antes que el contenedor. S4 lo mide (686,1 ms de mediana hasta
-que responde) y M7 lo cuantifica en huérfanos. La espera de N-a sigue haciendo
-falta entera.
+**What the `--name` It doesn't fix, and we have to say it: the starter race.** The name does not exist before the container. S4 he measured it (686,1 ms of median until it responds) and M7 I quantify it in orphans, the wait of N-a is still in need of it.
 
 ---
 
-## 2. Lo que se hizo
+## 2. What was done
 
-### 2.1 `filex/motor_contenedor.py` — la orden declara el contenedor
+### 2.1 `filex/motor_contenedor.py` — the order declares the container
 
-`_argv_docker` añade `--name <nombre>` justo después de `--rm --init`. El nombre
-lo acuña **`invocacion.nombre_de_contenedor()`** y tiene la forma
+`_argv_docker` add `--name <nombre>` right after `--rm --init`. The name stabs him **`invocacion.nombre_de_contenedor()`** and it has the shape
 `filex-<pid en hex>-<uuid4>`.
 
-Dos decisiones que no son estéticas:
+Two decisions that are not aesthetic:
 
-- **El formato lo conoce `invocacion` y nadie más.** Quien acuña y quien valida
-  son la misma pieza, así que no pueden divergir. `motor_contenedor` pide un
-  nombre; no sabe cómo es.
-- **El PID va dentro a propósito.** `CLAUDE.md` §4.31 dice que en esta máquina lo
-  único atribuible de un proceso es su línea de órdenes. Aquí el **nombre del
-  contenedor** dice qué proceso `filex` lo lanzó, que es lo que hoy no se puede
-  saber de un huérfano. Y el prefijo `filex-` hace censable la familia entera:
+- **The format knows it `invocacion` and nobody else.** Whoever coins and validates are the same piece, so they can't diverge. `motor_contenedor` ask for a name; he doesn't know how it is.
+- **The PID goes inside on purpose.** `CLAUDE.md` §4.31 says that in this machine the only attribute of a process is its line of orders. Here the **name of the container** says what process `filex` he threw it, which is what you can't know today about an orphan and the prefix `filex-` makes the whole family feel unthinkable:
   `docker ps -a --filter name=filex-`.
 
-También lleva nombre el `docker run` de `_sondear_binarios`: pasa por
-`invocacion.ejecutar`, luego está en el registro por hilo y es cancelable, y sin
-`--name` sería **el único contenedor de FileX que una cancelación no alcanzaría**.
+Also named `docker run` of `_sondear_binarios`: it's just
+`invocacion.ejecutar`, then it's in the log by thread and it's cancelable, and without
+`--name` I would **the only container of FileX that a cancellation would not reach**.
 
-### 2.2 `filex/motor_contenedor.py` — `parar()` de verdad
+### 2.2 `filex/motor_contenedor.py` — `parar()` I really do
 
-El problema no era escribir el método, era **a quién parar**. `Motor.parar()` no
-recibe argumentos y **la instancia del motor es única para todo el proceso** —
-`nucleo._un_salto` hace `self.motores[arista.motor]`—. Guardar el nombre en
-`self` haría que dos conversiones simultáneas se pisaran el identificador y una
-parara el contenedor de la otra: **la trampa 26 con un tercer recurso**.
+The problem was not to write the method, it was **who to stop**. `Motor.parar()` does not receive arguments and **the engine is unique to the entire process** —
+`nucleo._un_salto` does `self.motores[arista.motor]`—. Save the name on
+`self` would make two simultaneous conversions step on the identifier and one stop the container of the other: **pitfall 26 with a third resort**.
 
-Se guarda **por HILO** (`_HILO = threading.local()`), que es la misma
-observación con la que N-a resolvió C34: un trabajo corre entero en su propio
-hilo. Y lo escribe `_argv_docker`, que es el único sitio donde se construye un
-`docker run` de un motor — **no hay vía que se lo salte**, así que no es «un
-valor que hay que acordarse de fijar», que es el defecto que este mismo fichero
-ya había documentado con `self._tope_dentro`.
+It's safe **by HILO** (`_HILO = threading.local()`), that is the same observation that N-a solved C34: a job runs whole in its own thread `_argv_docker`, which is the only place where a
+`docker run` of a motor — **there's no way to get it out**, so it is not “a value to be remembered to fix”, which is the defect that this same file had already documented with `self._tope_dentro`.
 
-`parar()` hace `docker kill` **y** `docker rm -f`: el primero para el que corre,
-el segundo para el que se creó y no llegó a arrancar. Los dos son seguros porque
-el nombre lo acuñó FileX y S1 garantiza que es único.
+`parar()` does `docker kill` **and** `docker rm -f`: the first one for which he runs, the second one for which he was created and did not start. Both are safe because the name was coined by FileX and S1 guarantees that it is unique.
 
-### 2.3 `filex/invocacion.py` — la deducción, sustituida
+### 2.3 `filex/invocacion.py` — the deduction, replaced
 
-`_fuentes_de_montaje` y `_victimas` **se han borrado**. En su lugar,
-`_nombre_contenedor_de(argv)`, que lee el `--name` del propio `argv`.
+`_fuentes_de_montaje` and `_victimas` **they've been wiped out**. Instead,
+`_nombre_contenedor_de(argv)`, read the `--name` of his own `argv`.
 
-**Y hay una garantía nueva que antes no existía.** La vieja identificación se
-protegía del vecino con una *convención*: no contar los montajes `readonly`,
-porque la entrada es un fichero del usuario que dos conversiones del mismo
-fichero comparten. La nueva se protege con un *predicado sobre el
-identificador*: `_nombre_contenedor_de` **solo devuelve un nombre que case con
-`_RE_NOMBRE`**, es decir uno acuñado por este módulo. Un `--name` que llegara
-dentro de la orden del motor, o de datos del usuario, no lo cumple.
-`matar_contenedor` y `barrer_contenedor` repiten la comprobación en su puerta:
-**no hay vía en FileX para matar un contenedor que FileX no haya lanzado.**
+**And there's a new guarantee that there was no such thing.** The old identification was protected from the neighbor with a *convention*: not count the assemblies `readonly`, because the input is a user file that two conversions of the same file share. The new one is protected with a *preached about the identifier*: `_nombre_contenedor_de` **only returns a name that I marry
+`_RE_NOMBRE`**, I mean one coined by this module `--name` that came within the order of the engine, or of the user's data, does not comply with it.
+`matar_contenedor` and `barrer_contenedor` repeat the check at your door:
+**there is no way in FileX to kill a container that FileX has not released.**
 
-### 2.4 Lo que se AÑADE sobre N-a: el barrido de cierre
+### 2.4 What ADDEN about N-a: the closing sweep
 
-`cancelar_hilo` hace ahora tres cosas en este orden: **contenedor, cliente,
-barrido**.
+`cancelar_hilo` now three things in this order: **container, customer, sweep**.
 
-El tercero es nuevo y cierra un agujero que la deducción no podía cerrar. El
-cliente de `docker run` hace dos cosas —**crear** el contenedor y **arrancarlo**—
-y si el `taskkill` cae entre las dos queda un contenedor **creado y no
-arrancado**. Las tres propiedades de ese estado están **MEDIDAS y son
-deterministas** (S6, `sonda_id.json`): construyéndolo a mano con
+The third is new and closes a hole that the deduction could not close `docker run` two things —**create a** the container and **- [Sighs] - [Screwing]**— and if the `taskkill` between the two, there's a container **created and not torn**. The three properties of that state are **MEASURED and are determinists** (S6, `sonda_id.json`): building it by hand
 `docker create`,
 
-- **`docker ps` no lo lista** y `docker ps -a` sí — así que un censo de
-  huérfanos con `docker ps` es ciego a él, y el barrido por montajes tampoco lo
-  veía nunca;
-- **`docker kill` falla**, con `rc=1` y *«cannot kill container: … is not
-  running»*, de modo que la vía de cancelación no lo alcanza;
-- **`docker rm -f` sí lo borra**, `rc=0` en **120,3 ms** — y eso **exige tener un
-  identificador**, que es justo lo que la deducción perdía al morir el cliente,
-  porque el desechable desaparecía con él.
+- **`docker ps` don't list it** and `docker ps -a` yes — so a census of orphans with `docker ps` he's blind to him, and the sweeping of assemblies never saw him;
+- **`docker kill` fails**, with `rc=1` and *«cannot kill container: ... is not running»*, so that the cancellation path does not reach;
+- **`docker rm -f` yes, he erases**, `rc=0` in **120,3 ms** — and that **demands to have an identifier**, that it is just what the deduction lost when the client died, because the disposable disappeared with him.
 
-**Y el estado aparece de verdad en la ventana de cancelación, aunque de forma
-intermitente.** En el brazo sin defensas de M7 salió **1 de 9 en estado
-`Created`** en una tanda (`a4_m7_estado_created.json`) y **0 de 9** en otra: es
-la misma forma que el huérfano de 1 de 9 que persiguió N-a. **Dicho con
-honestidad: sobre esa celda mis dos observadores llegaron a discrepar** —dos
-`docker ps -a` consecutivos, uno lo veía y el otro no—, y por eso la trampa se
-apoya en S6, que es determinista, y no en esa observación.
+**And the state actually appears in the cancellation window, though intermittently.** In the arm without defenses of M7 it's out **1 of 9 in state
+`Created`** in a batch (`a4_m7_estado_created.json`) and **0 of 9** in another: it is the same way as the orphan 1 of 9 that chased N-a. **Honestly said: about that cell my two observers came to disagree** —two
+`docker ps -a` one saw him and the other did not, and that's why the pitfall rests on S6, which is deterministic, and not in that observation.
 
-**El barrido solo se dispara si el `kill` NO lo consiguió**, que es cuando el
-estado raro puede existir. Si el contenedor llegó a correr y se mató, `--rm` lo
-limpia solo y un `docker rm -f` de más costaría otra ida y vuelta al demonio
-(**238,7 ms**, S2) sin cambiar nada.
+**The sweep only shoots if the `kill` He didn't get it**, that's when the weird state can exist, if the container came running and killed himself, `--rm` cleans it up alone and one `docker rm -f` it would cost another way back to the devil (**238,7 ms**, S2) without changing anything.
 
 ---
 
-## 3. Las medidas (`a4_medidas.json`, n=9)
+## 3. The measures (`a4_medidas.json`, n=9)
 
-### M1 — la premisa, reproducida antes de nada
+### M1 — the premise, reproduced before nothing
 
-Matando **solo** el árbol del cliente, sin tocar el contenedor:
+Killing **only** the customer's tree, without touching the container:
 
-| | Mediana | Recorrido | Contenedor 2 s después |
+| | Median | Route | Container 2 later |
 |---|---:|---|---|
-| `_matar_arbol` a secas | **188,25 ms** | 167,5–199,6 | **vivo, 9 de 9** |
+| `_matar_arbol` dry | **188,25 ms** | 167,5–199,6 | **live, 9 of 9** |
 
-Es la confirmación independiente, por cuarta ruta, del MEDIDO de `CLAUDE.md` §3
-(*matar el `docker run` no mata el contenedor, y `--rm` tampoco*). **Si esto
-dejara de reproducirse, todo lo demás sobraría**, y por eso va primero.
+It is the independent confirmation, by fourth route, of the `CLAUDE.md` §3 (*kill `docker run` he doesn't kill the container, and `--rm` neither either*). **If this stopped playing, everything else would be left**, and that's why he goes first.
 
-### M2 — el remedio
+### M2 — the remedy
 
-| | Mediana | Recorrido | |
+| | Median | Route | |
 |---|---:|---|---|
-| N-a, deduciendo del bind mount | 527,2 ms | — | muerto 9 de 9 |
-| **a4, por el nombre declarado** | **344,08 ms** | 332,9–385,1 | **muerto 9 de 9** |
+| N-a, deducting from bind mount | 527,2 ms | — | dead 9 of 9 |
+| **a4, by the name declared** | **344,08 ms** | 332,9–385,1 | **dead 9 of 9** |
 
-`motivo == "cancelado"` en **9 de 9**, asa encontrada en **9 de 9**, cliente
-muerto en **9 de 9**.
+`motivo == "cancelado"` in **9 of 9**, asa found in **9 of 9**, client dead **9 of 9**.
 
-> **Salvedad, y va en negrita porque `CLAUDE.md` §3 la exige:** son **dos tandas
-> distintas**, con otro agente en la máquina, y *«las cifras absolutas de tandas
-> distintas no son comparables»*. Lo que sí es defendible es el **mecanismo**: la
-> vía vieja hacía `docker ps -q` + `docker inspect` de toda la máquina antes de
-> matar (M3: **217,35 ms**), y la nueva no hace ninguna de las dos. La diferencia
-> de 183 ms cae dentro de ese ahorro.
+> **Salvedad, and he goes in bold because `CLAUDE.md` §3 demands:** are **two different tandas**, with another agent on the machine, and *«absolute figures of different tandas are not comparable»*. What is defendable is the **mechanism**: the old way was `docker ps -q` + `docker inspect` of the whole machine before killing (M3: **217,35 ms**), and the new one doesn't make either of us
+> of 183 ms falls into that savings.
 
-### M3 — el coste de IDENTIFICAR, A/B dentro de la misma tanda
+### M3 — the cost of IDENTIFY, A/B within the same batch
 
-Con un contenedor real en pie y los 6 del proyecto en la máquina. **No incluye el
-`docker kill`, que es el mismo por las dos vías**: lo que se compara es solo lo
-que la declaración se ahorra.
+With a real container standing and the 6 of the project in the machine. **Not including
+`docker kill`, which is the same by the two tracks**: what is compared is only what the statement saves.
 
-| Vía | Mediana | Aciertos |
+| Via | Median | Matches |
 |---|---:|---|
-| Deducción por montajes (`ps -q` + `inspect`) | **217,35 ms** | 9 de 9 |
-| Declaración (leer `--name` del `argv`) | **0,01 ms** | 9 de 9 |
+| Deduction by assembly (`ps -q` + `inspect`) | **217,35 ms** | 9 of 9 |
+| Declaration (leer) `--name` of the `argv`) | **0,01 ms** | 9 of 9 |
 
-**×21 735.** Y hay algo que el cociente no dice: **la deducción escala con el
-número de contenedores de la máquina** —`docker inspect` recibe la lista
-entera—, mientras que la declaración es O(1). En una máquina de 6 contenedores
-cuesta 217 ms; en una de 60, más.
+**×21 735.** And there's something the quotient doesn't say: **deduction scale with the number of containers of the machine** —`docker inspect` receives the entire list—while the statement is O(1). In a machine 6 containers 217 ms; in one of 60, more.
 
-### M4 — la carrera de arranque sigue cerrada
+### M4 — the start race is still closed
 
-Se cancela **con el `Popen` ya registrado** —el cliente CORRE— y sin esperar a
-que el contenedor exista:
+Cancelled **with the `Popen` already registered** —the customer CORRE—and without waiting for the container to exist:
 
 | | |
 |---|---|
-| El contenedor existía al cancelar | **0 de 9** *(la ventana es real)* |
-| Huérfanos después | **0 de 9** |
-| Mediana de `cancelar_hilo` | 711,38 ms |
+| The container existed when canceled | **0 of 9** *(the window is real)* |
+| Orphans later | **0 of 9** |
+| Median of `cancelar_hilo` | 711,38 ms |
 
-Los 711 ms son la espera: `docker kill` falla hasta que el contenedor arranca, y
-S4 mide esa aparición en 686,1 ms de mediana. **Es tiempo que se paga solo al
-cancelar en el primer segundo de una conversión.**
+The 711 ms are the wait: `docker kill` fails until the container starts, and S4 measures that apparition 686,1 ms of median. **It is time that you pay only when you cancel on the first second of a conversion.**
 
-> **Y aquí hay una autocorrección que vale la pena.** La primera versión de este
-> arnés esperaba a que el **hilo** arrancara, no a que el `Popen` estuviera
-> registrado. Con eso `cancelar_hilo` devolvía `False` en **0,01 ms**,
-> `ejecutar()` salía por la marca sin lanzar nada y **no llegaba a existir
-> ningún contenedor**: salían **0 huérfanos de 9 que no probaban absolutamente
-> nada**. Es la trampa 25 en versión de arnés — dos causas distintas con la
-> misma pinta de éxito — y estuvo a punto de publicarse como «la carrera sigue
-> cerrada».
+> **And here's a self-correction worth it.** The first version of this harness was waiting for the **thread** would start, rather than waiting for the `Popen` I was registered with that `cancelar_hilo` back `False` in **0,01 ms**,
+> `ejecutar()` I was going out for the brand without launching anything **there was no container**: they're out **0 orphans of 9 that they proved absolutely nothing**. This is pitfall 25 in arne version — two different causes with the same success story — and it was about to be published as “the race is still closed».
 
-### M5 — lo que N-a no pudo comprobar: el vecino
+### M5 — what N-a couldn't check: the neighbor
 
-Dos conversiones simultáneas que **comparten hasta el directorio de trabajo** —el
-peor caso imaginable, que en producción no ocurre porque el desechable de R18 es
-privado— y se cancela una:
+Two simultaneous conversions than **share to the work directory** —the worst case imaginable, which in production does not occur because the disposable R18 is private—and a:
 
 | | |
 |---|---|
-| Arrancaron los dos contenedores | 9 de 9 |
-| El cancelado muere | **9 de 9** |
-| **El vecino sigue vivo** | **9 de 9** |
+| They've opened the two containers | 9 of 9 |
+| The canceled dies | **9 of 9** |
+| **The neighbor's still alive** | **9 of 9** |
 
-Éste es el fallo que el montaje `readonly` habría causado si se hubiera contado
-como identificador: dos conversiones **del mismo fichero de entrada** comparten
-el `.Mounts.Source` de la entrada. Con el nombre no hay recurso compartido que
-confundir. **El identificador es del CONTENEDOR, no de un recurso.**
+This is the fault that the assembly `readonly` would have caused if it had been counted as an identifier: two conversions **of the same input file** share the `.Mounts.Source` with the name there is no shared resource to confuse. **The identifier is CONTENDEOR, not a resource.**
 
-### M6 — el coste en el camino normal
+### M6 — cost on the normal road
 
-| | Mediana (n=2001) |
+| | Midsize (n=2001) |
 |---|---:|
-| Acuñar el nombre | **2,9 µs** |
-| `_argv_docker` completo, con nombre | **4,0 µs** |
+| Inquire the name | **2,9 µs** |
+| `_argv_docker` full, with name | **4,0 µs** |
 
-Sobre una conversión documental de **1 770,6 ms** (la de N-a, `html→pdf`), acuñar
-el nombre es el **0,00016 %**. Es lo único del a4 que se paga siempre; todo lo
-demás corre al cancelar o al agotarse el tope.
+About a documentary conversion **1 770,6 ms** (the one of N-a, `html→pdf`), coining the name is the **0,00016 %**. It is the only thing that is always paid for; everything else runs when canceling or after the top is exhausted.
 
-### M7 — las dos defensas, una contra la otra
+### M7 — the two defenses, one against the other
 
-M4 mide la **espera**, no el **barrido**: la espera encuentra el contenedor,
-`docker kill` lo mata, y el barrido no llega a dispararse nunca. Para que tenga
-algo que hacer hay que devolver la cancelación al régimen de antes de C34
-(`ESPERA_CONTENEDOR = 0`). Tres brazos, cliente corriendo y contenedor todavía
-no, n=9 cada uno:
+M4 measure the **wait**, not the **sweeping**: wait finds the container,
+`docker kill` kills him, and the sweep never gets shot. To have something to do, you have to cancel the regime before C34 (`ESPERA_CONTENEDOR = 0`). Three arms, client running and container not yet, n=9 each one:
 
-| Brazo | Huérfanos | Mediana |
+| Arm band | Orphans | Median |
 |---|---|---:|
-| **Ni espera ni barrido** (antes de C34) | **9 de 9** | 256,75 ms |
-| Solo barrido (`rm -f` del nombre, sin esperar) | **0 de 9** | 520,25 ms |
-| Solo espera (lo de N-a) | **0 de 9** | 685,75 ms |
+| **No wait or sweep** (before C34) | **9 of 9** | 256,75 ms |
+| Just swept (`rm -f` of the name, without waiting) | **0 of 9** | 520,25 ms |
+| Just wait (N-a) | **0 of 9** | 685,75 ms |
 
-Tres cosas se leen aquí:
+Three things read here:
 
-1. **Sin ninguna de las dos, el huérfano es sistemático en esta ventana: 9 de
-   9.** N-a vio 1 de 9 porque su arnés esperaba al hilo; con el `Popen` ya
-   registrado, la ventana se acierta siempre.
-2. **Cualquiera de las dos, por separado, basta**: 0 de 9. No son redundantes por
-   descuido: la espera mata el contenedor **mientras el cliente vive**, que es lo
-   que garantiza el orden «contenedor antes que cliente» y evita el *«did not
-   receive an exit event»*. El barrido corre después y compite con el `finally`
-   del núcleo. Por eso la espera va primero y el barrido es la red.
-3. **El barrido cierra la carrera SIN ESPERAR**, y en 165 ms menos. Es una opción
-   que la deducción por montajes **no podía ofrecer**, porque cuando el cliente
-   muere el origen del bind mount desaparece y no queda nada que nombrar.
+1. **Without either, the orphan is systematic in this window: 9 of 9.** N-a saw 1 of 9 because his harness waited for the thread; with the `Popen` already registered, the window is always closed.
+2. **Either of you, separately, enough**: 0 of 9. They are not redundant by neglect: the wait kills the container **while the client lives**, which is what guarantees the order « container before client» and avoids the *«did not receive an success event»*. The sweep runs after and competes with the `finally` that's why the wait goes first and the sweep is the network.
+3. **The sweep closes the race**, and in 165 less. It is an option than deduction by assemblies **I couldn't offer**, because when the customer dies the origin of the bind mount disappears and there is nothing left to name.
 
 ---
 
-## 4. Lo que a4 **NO** cubre
+## 4. What a4 **NO** covers
 
-1. **La cancelación sigue siendo de PROCESO.** El registro por hilo vive en la
-   memoria de un `filex`. Es el residuo 1 de N-a y no se toca: el nombre
-   declarado **sí** cruza procesos —está en el `argv` y en el demonio—, pero
-   quien quiera usarlo desde otro proceso necesita antes leer ese `argv`, y eso
-   exige el canal con nombre o el fichero de mando por trabajo que N-a dejó
-   **PENDIENTE**.
-2. **El barrido cubre el estado `Created`, pero no lo he visto cubrirlo *en la
-   configuración de producción*.** Lo MEDIDO es: (a) sobre un `Created`
-   construido a mano, `docker kill` falla y `docker rm -f` funciona (S6,
-   determinista); (b) el estado aparece en la ventana de cancelación, 1 de 9 en
-   una tanda de M7; y (c) el barrido solo, sin espera, deja 0 huérfanos de 9.
-   Lo que **no** he conseguido provocar a voluntad es la conjunción exacta
-   —contenedor `Created` **y** espera agotada **y** barrido salvándolo—, porque
-   con `ESPERA_CONTENEDOR = 3 s` la espera casi siempre llega antes. Que el
-   barrido sea *necesario* en producción, y no solo suficiente, es **PENDIENTE**.
-3. **`parar()` es del HILO, no del trabajo.** Si un salto lanzara algún día dos
-   contenedores desde el mismo hilo, `_HILO.contenedor` solo tendría el último.
-   Es el residuo 2 de N-a con otra cara.
-4. **No hay inventario de huérfanos, pero ahora se puede hacer.** El prefijo
-   `filex-` y el PID en el nombre hacen que un censo sea
-   `docker ps -a --filter name=filex-` filtrado por `_RE_NOMBRE` — que es lo que
-   hace el arnés. **Nadie lo ejecuta en producción**: sigue **PENDIENTE**, pero
-   ha dejado de ser imposible, que es lo que era.
-5. **Un solo `docker`, una sola máquina.** Todo esto vale para un demonio local.
-   Con `DOCKER_HOST` remoto o `docker context`, `docker kill <nombre>` va al
-   demonio que diga el entorno, y ese entorno no lo fija FileX. **PENDIENTE.**
-6. **Los motores NATIVOS siguen igual.** `_matar_arbol` ya declaraba que matar el
-   árbol *«es lo mínimo, no la garantía»*. El a4 no toca eso.
+1. **Cancellation remains of PROCESS.** The thread-based record lives in the memory of a `filex`. It's the residue 1 of N-a and not touched: the declared name **yes** crosses processes — it is in `argv` and the devil—but whoever wants to use it from another process needs to read that `argv`, and that requires the channel with a name or the command file for work that N-a left
+   **PENDING**.
+2. **The sweep covers the state `Created`, but I haven't seen him cover it *in production configuration*.** The MEASURE is: (a) about a `Created` hand-built, `docker kill` flaws and `docker rm -f` works (S6, determinist); (b) the state appears in the cancellation window, 1 of 9 in a sludge M7; and (c) the sweep alone, without waiting, leaves 0 orphans of 9.
+   What **no** I have managed to provoke at will is the exact conjunction — container `Created` **and** waits exhausted **and** swept it out—because with `ESPERA_CONTENEDOR = 3 s` the wait almost always comes before *necessary* in production, and not just enough, it is **PENDING**.
+3. **`parar()` it's from the HILO, not from work.** If a step will launch two containers from the same thread, `_HILO.contenedor` I'd only have the last one.
+   It's the residue 2 of N-a with another face.
+4. **There is no inventory of orphans, but now you can do it.** The prefix
+   `filex-` and the PID in the name make a census
+   `docker ps -a --filter name=filex-` filtered by `_RE_NOMBRE` — that's what the harness does. **Nobody executes it in production**: go on **PENDING**, but it's stopped being impossible, which is what it was.
+5. **One `docker`, one machine.** All this is worth for a local demon.
+   With `DOCKER_HOST` remote or `docker context`, `docker kill <nombre>` goes to the devil who says the environment, and that environment doesn't fix FileX. **PENDING.**
+6. **NATIVE engines remain the same.** `_matar_arbol` I already declared that to kill the tree *«is the minimum, not the guarantee»*. A4 doesn't touch that.
 
 ---
 
-## 5. La suite
+## 5. The suite
 
-| | Antes | Después |
+| | Before | After |
 |---|---|---|
 | `python -m pytest pruebas/ -q` | 175 passed, 6 skipped, 1 failed | **182 passed, 6 skipped, 1 failed** |
 
-**+7 pruebas, y el mismo único rojo.** Movimientos, uno a uno:
+**+7 tests, and the same only red.** Movements, one by one:
 
-1. **+7 netas en `pruebas/test_cancelacion.py`** (13 → 20). Se quitan 2 y se
-   añaden 9:
-   - **Quitada** `test_la_entrada_readonly_no_identifica_al_contenedor`: afirmaba
-     una propiedad de `_fuentes_de_montaje`, que ya no existe. **Lo que afirmaba
-     sigue probado, y mejor**: `test_cancelar_una_conversion_NO_toca_el_contenedor_de_la_de_al_lado`
-     lo comprueba con dos contenedores reales en vez de con una lista de cadenas.
-   - **Reescrita** `test_un_motor_nativo_no_dispara_la_caza_de_contenedores`,
-     que ahora cubre también `_barrer_contenedor_de`.
-   - **Nuevas**: la orden declara el contenedor · cada invocación acuña un nombre
-     distinto (50 de 50) · solo se acepta un nombre acuñado por FileX · el gancho
-     `parar()` ya no está muerto · `parar()` sin contenedor en este hilo no hace
-     nada · cancelar en el arranque no deja huérfano · el vecino sobrevive ·
-     `parar()` para el contenedor cuando dispara el tope de fuera.
-2. **El rojo esperado sigue siendo el mismo**,
-   `test_sondeo.py::SelladoDelDisco::test_ningun_motor_disponible_tiene_el_sondeo_caducado`,
-   y ahora nombra **más**: al `invocacion` de los cinco motores se le suma el
-   **`motor`** de los tres documentales (`doc_libreoffice`, `doc_pandoc`,
-   `doc_calibre`), porque `motor_contenedor.py` cambió. **Estaba previsto y
-   aceptado por el encargo.** No se ha tocado `filex/huella.py`, ni el campo
-   `huella` de ningún `filex/sondeo/*.json`, ni se ha resondeado.
-3. **0 movimientos en el resto**, incluidas las 6 pruebas de `test_hito5.py` que
-   indexan el `argv` de `_argv_docker`: todas lo hacen **relativas al nombre de
-   la imagen** (`a[a.index("filex-c13") + 4]`), así que insertar `--name` antes
-   de la imagen no las movió.
+1. **+7 net `pruebas/test_cancelacion.py`** (13 → 20). They're taken away 2 and add 9:
+   - **Quited** `test_la_entrada_readonly_no_identifica_al_contenedor`: claimed ownership `_fuentes_de_montaje`, that no longer exists. **What he claimed was still proven, and better**: `test_cancelar_una_conversion_NO_toca_el_contenedor_de_la_de_al_lado` checks it with two real containers instead of a string list.
+   - **Rewrite** `test_un_motor_nativo_no_dispara_la_caza_de_contenedores`, which now covers also `_barrer_contenedor_de`.
+   - **New**: the order declares the container · each invocation coins a different name (50 of 50) · only one name is accepted coined by FileX · the hook
+     `parar()` he's no longer dead · `parar()` without container in this thread does nothing · canceling on the startup does not leave orphan · the neighbor survives ·
+     `parar()` for the container when you shoot the top off.
+2. **The expected red is still the same**,
+   `test_sondeo.py::SelladoDelDisco::test_ningun_motor_disponible_tiene_el_sondeo_caducado`, and now you name **more**: to the `invocacion` of the five engines is added to
+   **`motor`** of the three documentaries (`doc_libreoffice`, `doc_pandoc`,
+   `doc_calibre`), because `motor_contenedor.py` changed. **It was planned and accepted by the commission.** It's not touched `filex/huella.py`, neither the field
+   `huella` of any `filex/sondeo/*.json`, and it's not resonated.
+3. **0 movements in the rest**, including 6 tests of `test_hito5.py` that index `argv` of `_argv_docker`: they all do **relative to the name of the image** (`a[a.index("filex-c13") + 4]`), so insert `--name` before the image didn't move them.
 
-### Una prueba de otro fichero que **no** he arreglado
+### A test from another file **no** I've arranged
 
-Ninguna. Pero sí hay un **arnés** ajeno roto, y lo digo aquí porque es el mismo
-tipo de deuda:
+None, but there is a **test harness** broken foreigner, and I say it here because it's the same kind of debt:
 
-> **`bench/salidas-cancelacion/arnes_cancelacion.py` (de N-a) ya no ejecuta sus
-> bloques M3 y M5.** Llama a `invocacion._fuentes_de_montaje`, que este trabajo
-> ha borrado. **No lo he tocado** —es de su reparto— y sus cifras siguen
-> publicadas en `c34_medidas.json` y reproducidas aquí por la vía nueva (M1 y
-> M2). Quien quiera revivirlo tiene que sustituir esas dos llamadas por
+> **`bench/salidas-cancelacion/arnes_cancelacion.py` (N-a) no longer executes their blocks M3 and M5.** Call `invocacion._fuentes_de_montaje`, that this work has been erased. **I didn't touch it** —is of their cast—and their figures remain published in `c34_medidas.json` and reproduced here by the new way (M1 and M2). Whoever wants to relive it has to replace those two calls with it
 > `invocacion._nombre_contenedor_de`.
 
 ---
 
-## 6. Censo de contenedores
+## 6. Container census
 
-`docker ps -a`, **antes y después de cada una de las cuatro tandas**:
+`docker ps -a`, **before and after each of the four tandas**:
 
 ```
 filex-convertx           Up 40 hours
@@ -405,17 +270,14 @@ filex-gotenberg8         Up 40 hours (healthy)
 filex-gotenberg          Exited (255) 3 weeks ago
 ```
 
-**6 antes, 6 después. Huérfanos con la forma `filex-<pid>-<uuid4>`: 0.**
+**6 before, 6 orphans with the shape `filex-<pid>-<uuid4>`: 0.**
 
-Y un aviso sobre el propio censo, que costó una lectura falsa: **filtrar por el
-prefijo `filex-` a secas no vale**, porque los cinco contenedores permanentes del
-proyecto empiezan igual. La primera versión del arnés dio
-`huerfanos_de_filex: ["filex-snapotter-redis"]`. El filtro correcto es la
-expresión regular completa, que es la que acuña `nombre_de_contenedor()`.
+And a warning about the census itself, which cost a false reading: **filtering by the prefix `filex-` it's not worth it**, because the five permanent containers of the project start the same. The first version of the harness gave
+`huerfanos_de_filex: ["filex-snapotter-redis"]`. The correct filter is the full regular expression, which is the one that coins `nombre_de_contenedor()`.
 
 ---
 
-## 7. Reproducción
+## 7. Reproduction
 
 ```
 python bench/salidas-contenedor/sonda_id.py            # S1-S5, ~2 min
@@ -423,76 +285,47 @@ python bench/salidas-contenedor/arnes_contenedor.py    # M1-M7, ~15 min
 python -m pytest pruebas/test_cancelacion.py -q        # 20 pruebas, ~22 s
 ```
 
-**Aviso, que se repite porque volvió a pasar:** un *worktree* nuevo trae
-`corpus/` como **punteros de Git LFS** y eso hace fallar 15 pruebas por «el
-motor rechazó la conversión», indistinguible de una regresión real.
-`corpus/imagen/tipico.png` debe pesar **42 855 B**; si pesa 130, `git lfs
-checkout` dentro del *worktree* lo arregla sin red.
+**Notice, it repeats because it happened again:** a *worktree* new
+`corpus/` as **Git LFS pointers** and that makes it fail 15 tests for “the engine rejected conversion”, indistinguishable from a real regression.
+`corpus/imagen/tipico.png` # And yet # **42 855 B**; if he weighs 130, `git lfs checkout` inside the *worktree* it fixes without a net.
 
 ---
 
-## 8. Ficheros tocados
+## 8. Fridges tocquered
 
-| Fichero | Qué |
+| File | What |
 |---|---|
-| `filex/invocacion.py` | `nombre_de_contenedor`, `_nombre_contenedor_de`, `matar_contenedor`, `barrer_contenedor`, `_barrer_contenedor_de`, `_docker_ok`; **borradas** `_fuentes_de_montaje` y `_victimas` |
-| `filex/motor_contenedor.py` | `--name` en `_argv_docker` y en `_sondear_binarios`, `_HILO`, `_EnContenedor.parar()` |
-| `pruebas/test_cancelacion.py` | 13 → 20 pruebas |
-| `bench/contenedor-parar.md` | este informe |
-| `bench/salidas-contenedor/` | **nuevo**: sonda, arnés, dos JSON y `MANIFIESTO.md` |
+| `filex/invocacion.py` | `nombre_de_contenedor`, `_nombre_contenedor_de`, `matar_contenedor`, `barrer_contenedor`, `_barrer_contenedor_de`, `_docker_ok`; **deleted** `_fuentes_de_montaje` and `_victimas` |
+| `filex/motor_contenedor.py` | `--name` in `_argv_docker` and in `_sondear_binarios`, `_HILO`, `_EnContenedor.parar()` |
+| `pruebas/test_cancelacion.py` | 13 → 20 tests |
+| `bench/contenedor-parar.md` | this report |
+| `bench/salidas-contenedor/` | **new**: sonda, harness, two JSON and `MANIFIESTO.md` |
 
-**No se ha tocado** `filex/nucleo.py`, `filex/cerrojo.py`, `filex/motores.py`,
+**It's not touched** `filex/nucleo.py`, `filex/cerrojo.py`, `filex/motores.py`,
 `filex/servicio.py`, `filex/mcp.py`, `filex/api.py`, `filex/watcher.py`,
 `filex/huella.py`, `filex/sondeo.py`, `filex/sondeo/*.json`, `pruebas/test_hito5.py`,
-`pruebas/test_sondeo.py`, `pruebas/test_cerrojo.py`, ningún documento maestro ni
-ningún informe de `bench/` que no sea el mío.
+`pruebas/test_sondeo.py`, `pruebas/test_cerrojo.py`, no master document or report of any `bench/` that's not mine.
 
-> `filex/motores.py` estaba en mi reparto y **no ha hecho falta tocarlo**:
-> `Motor.parar()` ya tenía la firma y la documentación correctas; lo que faltaba
-> era una subclase que lo implementara.
+> `filex/motores.py` I was in my cast **it's not necessary to touch it**:
+> `Motor.parar()` already had the correct signature and documentation; what was missing was a subclass that implemented it.
 
 ---
 
-## 9. Trampas propuestas — **NO APLICADAS**
+## 9. Proposed pitfalls — **NOT APPLIED**
 
-Numeradas desde la 35 (N-b propuso la 33 y la 34). **No las he escrito en
+Numerated from the 35 (N-b proposed the 33 and the 34). **I haven't written them in
 `CLAUDE.md`.**
 
-**35. `docker ps` NO ve todos los contenedores, y el que se le escapa es justo el
-que deja huérfano — MEDIDO** (`bench/contenedor-parar.md` §1 S6, §2.4). El
-cliente de `docker run` **crea** el contenedor y luego lo **arranca**; matar al
-cliente entre las dos cosas deja un contenedor en estado `Created`, y sobre ese
-estado —construido a propósito con `docker create`, sin carreras— las tres
-respuestas son: **`docker ps` NO lo lista** (solo lista los que corren) mientras
-`docker ps -a` sí; **`docker kill` FALLA** con `rc=1` y *«cannot kill container:
-… is not running»*; y **`docker rm -f` sí lo borra**, `rc=0` en 120,3 ms. En la
-ventana de cancelación aparece de forma intermitente: **1 de 9** en un brazo sin
-defensas, 0 de 9 en otro. **Cuenta los huérfanos con `docker ps -a`, nunca con
-`docker ps`, y mátalos con `docker rm -f`, no con `docker kill`.** Corolario de
-diseño: **eso solo se puede hacer si la orden DECLARA el identificador** — cuando
-el cliente muere, el desechable de R18 desaparece y con él el `.Mounts.Source`
-del que se deducía, así que un contenedor `Created` sin `--name` es innombrable
-e inmatable.
+**35. `docker ps` It does not see all the containers, and he who eslayers is just the one who leaves orphans — MEASURED** (`bench/contenedor-parar.md` §1 S6, §2.4). The customer of `docker run` **create** the container and then it **start**; kill the client between the two things leaves a container in state `Created`, and about that state — purposely built `docker create`, without races—three
+answers: **`docker ps` Don't list it** (only list those running) while
+`docker ps -a` yes; **`docker kill` FALLA** with `rc=1` and *«cannot kill container:
+… is not running»*; and **`docker rm -f` yes, he erases**, `rc=0` in 120,3 ms. In the cancellation window appears intermittently: **1 of 9** in an arm without defenses, 0 of 9 in another. **Count orphans with `docker ps -a`, never with
+`docker ps`, and kill them with `docker rm -f`, not with `docker kill`.** Design workbook: **that can only be done if the order DECLAREs the identifier** — when the client dies, the disposable R18 he disappears and with him `.Mounts.Source` from which it was deducted, so a container `Created` without `--name` is unnamed and immatable.
 
-**36. Un arnés de carrera que espera al HILO mide la carrera equivocada, y sale
-verde — MEDIDO** (ídem §3 M4). Esperar a que el hilo del trabajo arranque no es
-esperar a que el `Popen` exista: cancelando en esa ventana, `cancelar_hilo`
-devuelve `False` en **0,01 ms**, `ejecutar()` sale por la marca **sin lanzar el
-proceso** y no llega a existir ningún contenedor. Salen **0 huérfanos de 9 que
-no prueban nada**, y con la ventana correcta —esperando a `_EN_VUELO[ident]`—
-el mismo régimen sin defensas da **9 huérfanos de 9**. Es la trampa 25 en
-versión de arnés: **dos causas distintas con la misma pinta de éxito.**
-**Registra si la condición que dices reproducir se dio** (`existia_al_cancelar`
-en cada celda), no solo el resultado.
+**36. A career harness that awaits the HILO measures the wrong race, and goes green — MEASURED** (same as above §3 M4). Waiting for the thread of work to start is not waiting for the `Popen` exist: canceling in that window, `cancelar_hilo` returns `False` in **0,01 ms**, `ejecutar()` it's out by the brand **without launching the process** and there is no container **0 orphans of 9 that
+they're not trying anything**, and with the right window — waiting for `_EN_VUELO[ident]`— the same regime without defenses gives **9 orphans of 9**. This is pitfall 25 in version of harness: **two different causes with the same success pin.**
+**Record if the condition you say reproduce was given** (`existia_al_cancelar` in each cell), not only the result.
 
-**37. Un `--cidfile` es un FICHERO, con todo lo que eso arrastra — MEDIDO**
-(ídem §1, `sonda_id.json` S3). Tres cosas que la documentación no destaca y que
-lo descartan como identificador de un contenedor que hay que matar: (a) **`--rm`
-NO lo borra al salir**; (b) **Docker se niega a arrancar si el fichero ya
-existe**, con `rc=125` y *«container ID file found»*, así que una limpieza que
-falle deja el motor inservible; y (c) su sitio natural sería el directorio
-desechable de R18, **que es justo el que se borra cuando muere el cliente** —el
-mismo agravante ya medido, reaparecido en otro recurso—. Un `--name` único vive
-DENTRO del `argv`, no tiene ciclo de vida, y **su unicidad la impone el
-demonio**: un duplicado sale con `rc=125` y *«Conflict. The container name … is
-already in use»*, es decir un error visible en vez de un atropello silencioso.
+**37. A `--cidfile` is a FICHERO, with everything that it drags — MEASURED** (same as above §1, `sonda_id.json` S3). Three things that the documentation does not highlight and that discard it as a identifier of a container that must be killed: (a) **`--rm` He doesn't erase it when he gets out**; (b) **Docker refuses to boot if the file already exists**, with `rc=125` and *«container ID file found»*, so a cleaning that
+fails to leave the engine unfeasible; and (c) your natural site would be the disposable directory R18, **that is just the one who gets wiped out when the client dies** —the same aggravating agent already measured, re-appeared in another resource `--name` only one is inside the `argv`, has no life cycle, and **his uniqueness imposes it the devil**: a duplicate comes out with `rc=125` and *«Conflict. The container name ... is
+already in use»*, I mean a visible error instead of a silent hit.

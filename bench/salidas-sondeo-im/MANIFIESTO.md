@@ -1,39 +1,34 @@
 # MANIFIESTO — `bench/salidas-sondeo-im/`
 
-Sondeo de las **62 aristas `sin_sondear` de ImageMagick** (agente S1, 22/08/2026).
-Build: **`imagemagick 7.1.2-21`** (Q16-HDRI). Informe: `bench/sondeo-imagemagick.md`.
-Dato entregado: `filex/sondeo/imagemagick.json`.
+Scene of the **62 edges `sin_sondear` of ImageMagick** (agent S1, 22/08/2026).
+Build: **`imagemagick 7.1.2-21`** (Q16-HDRI). Report: `bench/sondeo-imagemagick.md`.
+Date delivered: `filex/sondeo/imagemagick.json`.
 
-**Ninguna salida binaria se versiona.** Las 124 salidas del barrido (109 MB) y las
-semillas derivadas se generaron en un directorio desechable y **se borraron al
-terminar**. Aquí queda lo que es texto: los scripts, los dos SVG de origen y los
-dos `.json` de resultados.
+**No binary output is versiona.** The 124 outputs from the sweep (109 MB) and the derived seeds were generated in a disposable directory and **they're erased when they're finished**. Here is what text is: the scripts, the two original SVGs and the two `.json` results.
 
 ---
 
-## 1. Lo que sí está en este directorio
+## 1. What is in this directory
 
-| Fichero | Bytes | sha256 | Qué es |
+| File | Bytes | sha256 | Description |
 |---|---|---|---|
-| `sonda_im.py` | 8 508 | — | El arnés. Llama a `FileX.convertir()`, no a `magick` |
-| `hacer_json.py` | 3 879 | — | Convierte `barrido.json` en `filex/sondeo/imagemagick.json` |
-| `svg_A.svg` | 579 | — | Semilla A de SVG, 480×240, con texto |
-| `svg_B.svg` | 386 | — | Semilla B de SVG, 200×200, con `fill-opacity` y texto |
-| `barrido.json` | 107 452 | — | Las 124 celdas crudas: rc, ms, veredicto, hallazgos, censo, `identify` |
-| `ico256.json` | 338 | — | Remedida de las 7 aristas `*→ico` con semilla de 256 px |
+| `sonda_im.py` | 8 508 | — | The harness `FileX.convertir()`, no `magick` |
+| `hacer_json.py` | 3 879 | — | Convier `barrido.json` in `filex/sondeo/imagemagick.json` |
+| `svg_A.svg` | 579 | — | Seed A of SVG, 480×240, text |
+| `svg_B.svg` | 386 | — | SVG Seed B, 200×200, with `fill-opacity` text |
+| `barrido.json` | 107 452 | — | The 124 raw cells: rc, ms, verdict, findings, census, `identify` |
+| `ico256.json` | 338 | — | Remedy of the 7 edges `*→ico` with seed 256 px |
 
-Los `sha256` de los ficheros de texto no se listan porque están versionados: el
-propio git los tiene.
+The `sha256` of text files are not listed because they are versioned: the git itself has them.
 
 ---
 
-## 2. Cómo se reproducen las SEMILLAS (borradas)
+## 2. How the SEMILLAS are reproduced (borted))
 
-Todas salen de `corpus/imagen/tipico.png` (1920×1080, alfa **trivial**: `min(α)=1`)
-y `corpus/imagen/alpha.png` (200×200, alfa **real**: `min(α)=0`).
-`$S` es el directorio desechable de semillas.
+They all come out of the way `corpus/imagen/tipico.png` (1920×1080, alpha **trivial**: `min(α)=1`) and `corpus/imagen/alpha.png` (200×200, alpha **actual**: `min(α)=0`).
+`$S` is the disposable directory of seeds.
 
-### Semilla A — 1920×1080, alfa trivial
+### Seed A — 1920×1080, alpha trivial
 
 ```
 cp corpus/imagen/tipico.png $S/A.png
@@ -46,7 +41,7 @@ magick corpus/imagen/tipico.png $S/A.gif
 magick corpus/imagen/tipico.png -resize 256x256 $S/C.ico
 ```
 
-| Fichero | Bytes | sha256 |
+| File | Bytes | sha256 |
 |---|---:|---|
 | `A.png` | 42 855 | `e645f85a6eec4e4d50f29f6b5336cf4916f2ed196e43913f04ca80e9bc1d0953` |
 | `A.jpg` | 87 954 | `920a3d6f7e0a10e580e699225611f33dc203bf3d2bb993455b5e0fc7cb711cc0` |
@@ -57,11 +52,10 @@ magick corpus/imagen/tipico.png -resize 256x256 $S/C.ico
 | `A.gif` | 99 945 | `83a186b1acbf098a4cda72387b26b6bdcacf2201f120f1584c141b24f223e492` |
 | `C.ico` | 152 126 | `d6ce922ef1c1ee566c9cca5de8caa0e920948bda78023dc2574d692791284de1` |
 
-**`A.ico` no existe y no puede existir**: `magick corpus/imagen/tipico.png A.ico`
-devuelve `rc=1` (`width or height exceeds limit`) y deja un fichero de **0 bytes**.
-Por eso el origen `ico` de la semilla A es `C.ico`, a 256×144.
+**`A.ico` it does not exist and cannot exist**: `magick corpus/imagen/tipico.png A.ico` returns `rc=1` (`width or height exceeds limit`) and leave a file **0 bytes**.
+That's why the origin `ico` of seed A is `C.ico`, to 256×144.
 
-### Semilla B — 200×200, alfa real
+### Seed B — 200×200, alpha Real
 
 ```
 magick corpus/imagen/alpha.png $S/B.png
@@ -74,7 +68,7 @@ magick corpus/imagen/alpha.png $S/B.gif
 magick corpus/imagen/alpha.png $S/B.ico
 ```
 
-| Fichero | Bytes | sha256 |
+| File | Bytes | sha256 |
 |---|---:|---|
 | `B.png` | 2 780 | `57cc7db8dae2cf63efd76ff0e3666943ebeab7ccc3ee2ecbb71f1a1a8383de74` |
 | `B.jpg` | 4 389 | `31873cfcf4a8391a07f32d1b4d55d2cb6b19e8fc56f6996c274d0e72cedce2ad` |
@@ -85,7 +79,7 @@ magick corpus/imagen/alpha.png $S/B.ico
 | `B.gif` | 2 598 | `0affa28523910c70774f64f1e399f0348dcc3b98a9413ec6b47a02fff30e79e5` |
 | `B.ico` | 46 686 | `238e32c22f35b27475b3e8f0f92f6ddee4ce49038843b7dfefd2a988ae048ba7` |
 
-### Semilla D — 256×144, para remedir las siete `*→ico`
+### Seed D — 256×144, to remedieat the seven `*→ico`
 
 ```
 magick corpus/imagen/tipico.png -resize 256x256 $S/D.png
@@ -97,7 +91,7 @@ magick $S/D.png $S/D.bmp
 magick $S/D.png -compress zip $S/D.tif
 ```
 
-| Fichero | Bytes | sha256 |
+| File | Bytes | sha256 |
 |---|---:|---|
 | `D.png` | 4 393 | `91b8d2dee04c09184e9af1a2169dfd14f42b03097c1cd61eaa944bcf08b8faad` |
 | `D.jpg` | 1 873 | `ffefdf102201ddfed41328c1fd119dd36041d6189d482bd8cf1de5101e915ee7` |
@@ -109,10 +103,9 @@ magick $S/D.png -compress zip $S/D.tif
 
 ---
 
-## 3. La orden exacta que reproduce el barrido entero
+## 3. The exact order reproduced by the entire sweep
 
-Desde la raíz del repositorio, con `$S` (semillas) y `$O` (salidas) en un
-directorio **desechable fuera del repositorio**:
+From the root of the repository, with `$S` (seeds) and `$O` (outputs) in a directory **disposable outside of the repository**:
 
 ```
 python bench/salidas-sondeo-im/sonda_im.py  $S  $O  $S/barrido.json
@@ -120,22 +113,18 @@ python bench/salidas-sondeo-im/hacer_json.py $S/barrido.json $S/ico256.json \
        filex/sondeo/imagemagick.json
 ```
 
-`sonda_im.py` **no llama a `magick`**: usa `filex.nucleo.FileX.convertir()` con el
-grafo sustituido por uno de **una sola arista**, para que el planificador no
-escoja otro camino. Cada conversión trae de serie el contrato de cinco puntos, el
-directorio desechable de `filex/trabajo.py` y el censo del punto 5.
+`sonda_im.py` **no, he doesn't call `magick`**: uses `filex.nucleo.FileX.convertir()` with the graph replaced by one of the **one single edge**, so that the planner does not choose another way. Each conversion brings the five-point contract, the disposable directory `filex/trabajo.py` and the census of the point 5.
 
-`ico256.json` sale del bloque de remedida documentado en
-`bench/sondeo-imagemagick.md` §3.2 (las siete `*→ico` con semilla D, n=3).
+`ico256.json` comes out of the documented remeasure block in
+`bench/sondeo-imagemagick.md` §3.2 (seven `*→ico` with seed D, n=3).
 
-**Duración medida: 98 s** las 124 celdas (n=3 en la semilla A, n=1 en la B), más
-~9 s de la remedida.
+**Duration measured: 98 s** the 124 cells (n=3 in the seed A, n=1 in B), plus ~9 of the remeasure.
 
 ---
 
-## 4. Evidencia del hallazgo del ICONDIRENTRY (§2 del informe)
+## 4. Evidence of the ICONDIRENTRY’s Finding (§2 of the report)
 
-Reproducible sin conservar binarios:
+Reproductible without conserving binary:
 
 ```
 magick corpus/imagen/tipico.png -resize 257x257 t257.png && magick t257.png t257.ico
@@ -143,7 +132,7 @@ magick corpus/imagen/tipico.png -resize 320x320 t320.png && magick t320.png t320
 xxd -l 22 t320.ico
 ```
 
-Bytes 6 y 7 del fichero (ancho y alto del `ICONDIRENTRY`):
+Bytes 6 and 7 of the file (width and high `ICONDIRENTRY`):
 
 ```
 t255.ico  0000 0100 0100 ff8f ...   -> 255 x 143   correcto
@@ -152,7 +141,7 @@ t257.ico  0000 0100 0100 0191 ...   -> 1 x 145     MAL (real: 257x145)
 t320.ico  0000 0100 0100 40b4 ...   -> 64 x 180    MAL (real: 320x180)
 ```
 
-Lector independiente (Pillow 10.4.0, desde `.venv-ai`, solo lectura):
+Independent reader (Pillow 10.4.0, from `.venv-ai`, just reading):
 
 ```
 .venv-ai/Scripts/python.exe -c "from PIL import Image; im=Image.open('t320.ico'); print(im.size, sorted(im.ico.sizes()))"
@@ -160,13 +149,13 @@ Lector independiente (Pillow 10.4.0, desde `.venv-ai`, solo lectura):
 
 ---
 
-## 5. Ficheros de trabajo BORRADOS
+## 5. BORRADOS working files
 
-| Directorio | Contenido | Bytes |
+| Directory | Contents | Bytes |
 |---|---|---|
-| `$O` (salidas del barrido) | 117 salidas de las 124 celdas | 109 MB |
-| `$O/out256` | 7 salidas de la remedida `*→ico` | 960 KB |
-| `$O/ico` | 24 ficheros del barrido de umbral del ICO | 1,3 MB |
-| `$S` (semillas A, B, C, D) | 23 ficheros | 8,9 MB |
+| `$O` (outputs from the sweep) | 117 outputs from the 124 cells | 109 MB |
+| `$O/out256` | 7 outputs of the remeasure `*→ico` | 960 KB |
+| `$O/ico` | 24 ICO threshold sweep files | 1,3 MB |
+| `$S` (seeds A, B, C, D) | 23 files | 8,9 MB |
 
-Se reproducen con las órdenes de §2 y §3.
+They are reproduced with the commands of §2 and §3.

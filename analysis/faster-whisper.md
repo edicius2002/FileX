@@ -1,14 +1,17 @@
 # faster-whisper — `SYSTRAN/faster-whisper`
-25k estrellas · **MIT** · Python · 4k líneas
 
-**Veredicto: adoptar tal cual para audio y vídeo a texto. Decisión sin discusión.**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/faster-whisper.md)
 
-Whisper reimplementado sobre CTranslate2. 4k líneas: un envoltorio delgado y bien hecho sobre un runtime en C++.
+25k stars · **MIT** · Python · 4k lines
 
-`faster_whisper/utils.py` lista los modelos, incluidos **`large-v3`** y los destilados **`distil-large-v3`** y `distil-large-v2`, notablemente más rápidos con pérdida mínima de calidad.
+**Verdict: adopt such as for audio and video to text. Decision without discussion.**
 
-**En la 3060:** `large-v3` en `float16` ocupa alrededor de 5 GB de VRAM. Cabe con holgura en 12 GB, dejando sitio para que Surya coexista.
+Whisper reimplemented on CTranslate2. 4k lines: a thin wrapper and well done on a C runtime++.
 
-Detalle competitivo: **SnapOtter empaqueta solo `faster-whisper-small`** (`packages/ai/python/transcribe.py`) para no inflar su imagen Docker. FileX, al ser local, no tiene esa restricción y puede ofrecer `large-v3` desde el primer día. Es una ventaja de calidad gratuita.
+`faster_whisper/utils.py` list the models, including **`large-v3`** and the distiled **`distil-large-v3`** and `distil-large-v2`, significantly faster with minimal quality loss.
 
-Selección de dispositivo idéntica a la de SnapOtter: `cuda` con `float16` si hay GPU, `cpu` con `int8` si no. Buen patrón de degradación, copiable.
+**In the 3060:** `large-v3` in `float16` occupies around 5 GB of VRAM. Head with slack in 12 GB, leaving room for Surya to coexist.
+
+Competitive detail: **SnapOtter packet alone `faster-whisper-small`** (`packages/ai/python/transcribe.py`) to not inflate your Docker image. FileX, being local, does not have that restriction and can offer `large-v3` from the first day. It is a free quality advantage.
+
+Selection of device identical to that of SnapOtter: `cuda` with `float16` if there is GPU, `cpu` with `int8` good degradation pattern, copyable.

@@ -1,13 +1,16 @@
 # VERT — `VERT-sh/VERT`
-15.4k estrellas · AGPL-3.0 · Svelte · 10.6k líneas · **1 commit/30d (moribundo)**
 
-**Veredicto: descartar como base. Valioso solo como demostración de los límites del enfoque WASM.**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/VERT.md)
 
-Convierte **en el navegador**, sin servidor: `@ffmpeg/ffmpeg` (ffmpeg.wasm), `@imagemagick/magick-wasm` y `vert-wasm`. Privacidad perfecta — el fichero nunca sale del equipo — e instalación cero.
+15.4k stars · AGPL-3.0 · Svelte · 10.6k lines · **1 commit/30d (moribundo)**
 
-**Los límites son estructurales, no de implementación:**
-- **Ni un ápice de GPU es posible.** WASM no accede a NVENC ni a CUDA. En la 3060, VERT es varias veces más lento que un ffmpeg nativo para el mismo trabajo.
-- Sin LibreOffice ni Calibre: la ofimática y los ebooks quedan fuera del alcance de WASM.
-- Límite de memoria del navegador: el TIFF de 72 MB del corpus es problemático.
+**Verdict: discarding as a basis. Valid only as a demonstration of the limits of the WASM approach.**
 
-Con 15.4k estrellas y 1 commit/mes, el proyecto está efectivamente parado. **Lección para FileX:** local-first no exige el navegador; un binario nativo da la misma privacidad sin renunciar a la GPU.
+Convier **in the browser**, without server: `@ffmpeg/ffmpeg` (ffmpeg.wasm), `@imagemagick/magick-wasm` and `vert-wasm`. Perfect privacy — the file never leaves the computer — and installation zero.
+
+**The limits are structural, not implementation:**
+- **Not a GPU apex is possible.** WASM doesn't access NVENC or CUDA 3060, VERT is several times slower than a native FFmpeg for the same job.
+- Without LibreOffice or Calibre: The Ofimatics and ebooks are out of the reach of WASM.
+- Browser Memory Limit: the TIFF 72 MB of the corpus is problematic.
+
+With 15.4k stars and 1 commit/month, the project is effectively stopped. **Lesson for FileX:** local-first does not require the browser; a native binary gives the same privacy without giving up the GPU.

@@ -1,386 +1,257 @@
-# La ventana entre la detección y el `move` — y el remedio que proponía el pendiente era el caro
+# Timing between file detection and moving the output
 
-**Agente Y · 2026-08-28 · fila N12**
-Ficheros: `filex/nucleo.py`, `pruebas/test_cerrojo.py`, `bench/salidas-ventana/`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/ventana-antes-del-move.md)
 
----
-
-## 0. Lo que hay que saber, en seis líneas
-
-1. **La ventana existe y NO es de microsegundos: son 681,4 µs de mediana** (n=15,
-   testigos limpios; recorrido 451,6–1 148,2 µs entre celdas). Es **×34 la propia
-   detección**, que cuesta 20,2 µs sobre un destino ausente.
-2. **Reproducida entre procesos de verdad: 12 de 12 celdas** con
-   `la_ventana_se_abrio = true` acaban con FileX devolviendo `ok` sobre el
-   fichero de otro. Y **sin ningún gancho de sincronización, 5 de 40**: la
-   ventana no la fabrica el arnés.
-3. **El remedio que proponía `bench/cerrojo-de-maquina.md` §6.3 —`FILE_SHARE_NONE`
-   por `ctypes`— funciona y es el caro.** Con esa asa abierta el tercero hace
-   **0 aberturas en 12 393 intentos**… **y mi propio `os.replace` también falla
-   con `WinError 5`**. Quedarse el asa obliga a escribir a través de ella, es
-   decir a convertir un `rename` en una copia entera.
-4. **Lo que cierra la ventana es no tenerla: `os.replace` en lugar de
-   `shutil.move`.** Sobre el mismo estado, `shutil.move` **PISA** (4 014 B →
-   13 516 B) y `os.replace` **se niega** dejando el fichero intacto. La detección
-   y la acción pasan a ser **la misma llamada del sistema**.
-5. **No cuesta: PAGA.** Sobre un destino que ya existe, `mover_a_destino` cuesta
-   **556,5 µs** frente a los **10 041,1 µs** de `shutil.move`: **×18,0 más
-   rápido**, porque el `shutil.move` de antes caía a `copy2`. Cruzando volúmenes
-   cuesta **+712,3 µs** (+7,7 %), el 0,18 % de una conversión.
-6. **Y hay un efecto lateral que no esperaba y que es el hallazgo secundario:**
-   con el `move` seguro, **FileX protege al tercero aunque la detección esté
-   apagada**. Una prueba del reparto anterior se puso roja por eso y hubo que
-   apagar las **dos** variables para seguir reproduciendo el fallo histórico.
-
-Suite: **256 passed, 6 skipped** *(base 251 + 6; +4 de `VentanaAntesDelMove` y
-+1 de `TerceroQueNoCoopera`. **Cero movimientos en las 251 anteriores**, salvo
-una que se puso roja y se actualizó — y el motivo es el hallazgo de §7)*.
-
-**Y con el tiempo que sobró, N16 — solo medición, sin tocar
-`filex/verificador.py`:** el punto ciego de A7 a bitrate bajo **se cierra
-entero**, pero no con la señal que proponía el pendiente. La ventaja cruzada
-—`corr(Rsal,Lent) − corr(Rsal,Rent)`— **no separa** (hueco −0,7983); el término
-simple **`corr(Rsal, Rent)` sí**, en las **nueve** tasas, con una meseta de
-umbral de **0,008 a 0,13** en la que atrapa **27 de 27 con 0 falsos positivos de
-45**, frente a las **9 de 27** que atrapa A7 hoy. Cuesta **183,1 ms** donde A7
-gasta ya **364,0**. Detalle en §8 bis.
+**Agent Y · 2026-08-28 · row N12** Files: `filex/nucleo.py`, `pruebas/test_cerrojo.py`, `bench/salidas-ventana/`.
 
 ---
 
-## 1. De dónde sale la fila, y qué decía exactamente
+## 0. What we need to know, in six lines
 
-`bench/cerrojo-de-maquina.md` §6, punto 3:
+1. **The window exists and is NOT microseconds: 681,4 μs of median** (n=15, clean witnesses; tour 451,6–1 148,2 μs between cells **×34 the detection itself**, which costs 20,2 μs on a non-tariff.
+2. **Reproduced between truth processes: 12 of 12 cells** with
+   `la_ventana_se_abrio = true` they're done with FileX back `ok` about another's file **without any synchronization hook, 5 of 40**: the window doesn't make the harness.
+3. **The remedy he proposed `bench/cerrojo-de-maquina.md` §6.3 —`FILE_SHARE_NONE` by `ctypes`— it works and it's expensive.** With that open handle the third one makes
+   **0 openings in 12 393 attempts**… **and my own `os.replace` also fails with `WinError 5`**. To remain the handle compels to write through it, that is to convert a `rename` in a full copy.
+4. **What closes the window is not having it: `os.replace` instead of
+   `shutil.move`.** About the same state, `shutil.move` **PISA** (4 014 B → 13 516 (b) and `os.replace` **she refuses** leaving the file intact. Detection and action become **same call from the system**.
+5. **It doesn't cost: PAGA.** About a destination that already exists, `mover_a_destino` costs
+   **556,5 µs** compared with the **10 041,1 µs** of `shutil.move`: **×18,0 faster**, because `shutil.move` I was falling `copy2`. Crossing volumes costs **+712,3 µs** (+7,7 %), the 0,18 % of a conversion.
+6. **And there's a side effect that I didn't expect and that's the secondary find:** with the `move` safe insurance, **FileX protects the third party even if the detection is off**. A test of the previous cast got red for that and it had to be turned off **two** variables to continue reproducing the historical failure.
 
-> **La detección es un INSTANTE, no una vigilancia.** Entre el `os.replace(p,p)`
-> y el `shutil.move` hay una ventana. Se ha hecho lo más estrecha que se puede
-> —son las dos líneas siguientes— pero no es cero, y quien llegue dentro de esa
-> ventana pisa igual. **Cerrarlo del todo exigiría abrir el destino con
-> `FILE_SHARE_NONE` y escribir a través de ese handle**, que en Python no se
-> puede sin `ctypes` y `msvcrt.open_osfhandle`. **PENDIENTE, declarado.**
+Suite: **256 passed, 6 skipped** *(base 251 + 6; +4 of `VentanaAntesDelMove` and +1 of `TerceroQueNoCoopera`. **Zero movements in the 251 previous**, except one that got red and updated — and the motive is the finding of §7)*.
 
-Dos agentes la tuvieron asignada y ninguno llegó. El encargo pedía **medir antes
-de arreglar**, y avisaba de que podía encogerse al medirla, como N4 y N5. **No se
-ha encogido: se ha ensanchado.** Lo que sí se ha caído es el remedio propuesto.
+**And with the time it was sober, N16 — only measurement, without touching
+`filex/verificador.py`:** the blind spot A7 a bitrate low **closes in whole**, but not with the signal that the slope proposed —`corr(Rsal,Lent) − corr(Rsal,Rent)`— **it doesn't separate** (hollow −0,7983); the simple term **`corr(Rsal, Rent)` yes**, in the **nine** rates, with a threshold plateau **0,008 to 0,13** in the one that catches **27 of 27 with 0 false positives of
+45**, compared with the **9 of 27** that catches A7 today **183,1 ms** where A7 I'm already on the job **364,0**. Details in §8 bis.
 
 ---
 
-## 2. La ventana existe, y dura 681,4 µs — **MEDIDO**
+## 1. Where the line came from, and what exactly did it say
 
-`bench/salidas-ventana/medir_ventana.py --modo A`. Sin tercero y sin gancho:
-solo dos relojes, uno cuando la detección final retorna y otro cuando el
-movimiento termina. n=15 por tanda, testigos limpios en las dos.
+`bench/cerrojo-de-maquina.md` §6, point 3:
 
-| Tanda | mediana | mín | p90 | máx | testigos |
+> **Detection is an INSTANT, not a surveillance.** Between the `os.replace(p,p)` and the `shutil.move` there is a window. It has been done as narrow as you can — it is the two following lines— but it is not zero, and whoever comes into that pisa window equals. **Close it completely would require the opening of the destination
+> `FILE_SHARE_NONE` and write through that handle**, that in Python you can not without `ctypes` and `msvcrt.open_osfhandle`. **PENDING, declared.**
+
+Two agents had her assigned and none of them came **measure before fixing**, and he warned that he could shrink when he measured it, like N4 and N5. **It's not getting any more.** What has fallen is the proposed remedy.
+
+---
+
+## 2. The window exists, and lasts 681,4 µs — **MEASURED**
+
+`bench/salidas-ventana/medir_ventana.py --modo A`. No third and no hook:
+only two watches, one when the final detection returns and another when the movement ends. n=15 for batch, clean witnesses in both.
+
+| Batch | median | min | p90 | max | witnesses |
 |---|---:|---:|---:|---:|---|
-| **antes** (`shutil.move`, `FILEX_MOVE_SEGURO=0`) | **681,4 µs** | 471,4 | 996,1 | 1 148,2 | deriva 0,81 · proceso 36,6→42,4 ms · `limpia` |
-| **después** (`os.replace`) | 556,6 µs | 423,7 | 811,8 | 971,6 | deriva 0,87 · proceso 38,1→41,4 ms · `limpia` |
+| **before** (`shutil.move`, `FILEX_MOVE_SEGURO=0`) | **681,4 µs** | 471,4 | 996,1 | 1 148,2 | drift 0,81 · process 36,6→42,4 ms · `limpia` |
+| **after** (`os.replace`) | 556,6 µs | 423,7 | 811,8 | 971,6 | drift 0,87 · process 38,1→41,4 ms · `limpia` |
 
-Una tanda anterior de n=12 dio **498,0 µs**; las cifras absolutas de tandas
-distintas no son comparables, así que lo que se publica es el **orden de
-magnitud: medio milisegundo largo**, no microsegundos.
+A previous n-size=12 returned **498,0 µs**; the absolute numbers of different tandas are not comparable, so what is published is the **order of magnitude: half millisecond long**, not microseconds.
 
-**Contra qué se compara.** `bench/cerrojo-de-maquina.md` §7 publica la detección
-en **20,2 µs** (destino ausente) y **138,7 µs** (destino existente). Esta tanda,
-con los mismos primitivos, da **26,6** y **193,4 µs**: mismo régimen, tanda algo
-más cargada. **La ventana es ×34 la detección que la precede.**
+**Against what is compared.** `bench/cerrojo-de-maquina.md` §7 publishes detection in **20,2 µs** (absentee destination) and **138,7 µs** (this batch, with the same primitives, gives **26,6** and **193,4 µs**: same regime, something more loaded. **The window is ×34 the detection that precedes it.**
 
-### 2.1 El reloj casi se lleva por delante la medida — **MEDIDO**
+### 2.1 The watch is almost taken forward by the measure — **MEASURED**
 
-La primera pasada usó `time.time_ns()`, que es lo obvio para comparar dos
-procesos, y publicó una mediana de **~1,00 ms** con celdas de **exactamente 0 ns**
-y de **1 000 100 ns**. No era el código: **`time.get_clock_info('time').resolution`
-vale 0,015625 s en esta máquina**, es decir un tic de **15,625 ms**. Se estaba
-midiendo el tamaño del tic.
+The first time he used `time.time_ns()`, which is the obvious to compare two processes, and published a median **~1,00 ms** with cells **exactly 0 ns** and of **1 000 100 ns**. It wasn't the code: **`time.get_clock_info('time').resolution` applies 0,015625 s on this machine**, I mean a tick **15,625 ms**. The size of the tic was being measured.
 
-Lo que sí vale, y **está sondeado en ejecución, no deducido**:
-`time.perf_counter_ns()` en Windows es `QueryPerformanceCounter` **crudo** —con
-`QPF = 10 000 000` medido, `perf_counter_ns() − QPC×100 = 600 ns`, que es el
-tiempo entre las dos llamadas—, así que **es comparable entre procesos** aunque
-la documentación solo lo garantice dentro de uno. Resolución: 100 ns.
+What is worth, and **is probe in execution, not deducted**:
+`time.perf_counter_ns()` in Windows is `QueryPerformanceCounter` **raw** —with
+`QPF = 10 000 000` measured, `perf_counter_ns() − QPC×100 = 600 ns`, which is the time between the two calls—so **is comparable between processes** even if the documentation only guarantees it within one. Resolution: 100 ns.
 
 ---
 
-## 3. El mecanismo, sondeado sin una sola carrera — **MEDIDO**
+## 3. The mechanism, probed without a single race — **MEASURED**
 
-`sonda_mecanismo.py` → `sonda_mecanismo.json`. Todos los estados se construyen a
-mano, como en `bench/contenedor-parar.md` §1: aquí no se gana ninguna carrera.
+`sonda_mecanismo.py` → `sonda_mecanismo.json`. All states are built by hand, as in `bench/contenedor-parar.md` §1: here you won't win any race.
 
-| | Pregunta | Respuesta |
+| | Question | Answer |
 |---|---|---|
-| **M1** | `shutil.move` sobre un destino que existe, ¿hace `rename`? | **No.** `os.rename` falla con `FileExistsError`/**`WinError 183`** y `shutil` cae a `copy2`: el destino de 4 014 B pasa a valer 1 000 B. Confirma la trampa 33. |
-| **M2** | `shutil.move` con el destino **abierto por un tercero** | **PISÓ.** 4 014 B → **13 516 B**, que son los números exactos del hito 7 reproducidos por otra ruta. |
-| **M3** | `os.replace(origen, destino)` en **ese mismo estado** | **Se negó**, `PermissionError` / **`WinError 5`**, y el fichero del tercero **quedó en 4 014 B**. |
-| **M4** | `os.replace` de `C:` a `D:` | Falla con **`WinError 17`**, que llega como **`errno.EXDEV` (18)**. Distinguible de «ocupado», que es `EACCES` (13). |
-| **M5** | `CreateFileW` con `dwShareMode = 0` | **Se consigue el asa** (`GetLastError = 0`) y **excluye al tercero por completo: 0 aberturas en 12 393 intentos**. **Pero también me excluye a mí:** con el asa abierta, `os.replace` sobre ese destino da `WinError 5` y `shutil.move` da `Errno 13`. |
+| **M1** | `shutil.move` about a destiny that exists, does it `rename`? | **No.** `os.rename` flaws with `FileExistsError`/**`WinError 183`** and `shutil` falls `copy2`: the fate of 4 014 B goes by to be worth 1 000 B. Confirm the pitfall 33. |
+| **M2** | `shutil.move` to the destination **open by a third party** | **PISO.** 4 014 B → **13 516 B**, which are the exact numbers of the milestone 7 reproduced by another route. |
+| **M3** | `os.replace(origen, destino)` in **that same state** | **He refused**, `PermissionError` / **`WinError 5`**, and the third party file **remained 4 014 B**. |
+| **M4** | `os.replace` of `C:` to `D:` | Failure with **`WinError 17`**, that comes as **`errno.EXDEV` (18)**. Distinguished from "occupied", which is `EACCES` (13). |
+| **M5** | `CreateFileW` with `dwShareMode = 0` | **Get the handle** (`GetLastError = 0`) and **excludes the third party completely: 0 openings in 12 393 attempts**. **But it also excludes me:** with the open handle, `os.replace` on that fate `WinError 5` and `shutil.move` gives `Errno 13`. |
 
-**M5 es lo que refuta el pendiente.** `FILE_SHARE_NONE` no es un candado que se
-pone al lado del `move`: es un candado que **impide** el `move`. Para usarlo hay
-que abrir el destino al principio y **volcar el contenido a través de la asa**,
-lo que (a) sustituye un `rename` por una copia siempre, y (b) crea el fichero de
-destino —vacío— **antes** de saber si la conversión va a salir bien.
+**M5 that's what the slope is refuteing.** `FILE_SHARE_NONE` it's not a lock that's put next to the `move`: it's a lock that's a **prevents** the `move`. To use it you have to open the destination at first and **to turn the content through the handle**, which (a) replaces a `rename` by a copy always, and (b) creates the target file — empty— **before** to know whether conversion will succeed.
 
-M3 dice que no hace falta. **`os.replace` ya es el `os.replace(p,p)` de la trampa
-27 y el movimiento a la vez.** No hay «entre medias» donde colarse porque no hay
-dos llamadas.
+M3 he says it's not necessary. **`os.replace` it's already the `os.replace(p,p)` of the pitfall 27 and the movement at once.** There are no “between” where to sneak in because there are no two calls.
 
 ---
 
-## 4. Reproducida entre procesos, con `la_ventana_se_abrio` por celda — **MEDIDO**
+## 4. Reproduction between processes, with `la_ventana_se_abrio` per cell — **MEASURED**
 
-La trampa 38 dice que un arnés de carrera que no comprueba si la condición se dio
-sale verde sin probar nada. Cada celda registra el reloj **del tercero** —otro
-proceso— y lo compara con el intervalo `[detección, fin del movimiento]` **del
-convertidor**. Eso es lo que exige el reloj común de §2.1.
+Pitfall 38 says a race harness that doesn't check if the condition is given goes green without trying anything. Each cell records the clock **of the third** —another process—and compares it to the interval `[detección, fin del movimiento]` **of the converter**. That's what the common clock demands §2.1.
 
-Dos escenarios, porque no son el mismo fallo:
+Two scenarios, because they're not the same fault:
 
-* **E1 — destino AUSENTE**, el caso normal de un conversor. La detección dice
-  «libre» con razón y el tercero **crea** el fichero dentro de la ventana.
-* **E2 — destino PRESENTE y libre.** La detección dice «libre» con razón y el
-  tercero lo **abre** dentro de la ventana.
+* **E1 — destination AUSENTE**, the normal case of a converter. Detection says “free” rightly and the third **create** the file inside the window.
+* **E2 — and free.** The detection says "free" rightly and the third is correct **open it** inside the window.
 
-### 4.1 Modo B — con centinela (la carrera fabricada)
+### 4.1 Mode B — with sentinel (the race made)
 
-El gancho suelta al tercero justo cuando la detección ha dicho «libre». Todas
-las tandas, n=12, testigos limpios.
+The hook releases the third just when the detection has said "free". All the stitching, n=12, clean witnesses.
 
-| Tanda | `la_ventana_se_abrio` | atropellos | veredictos de FileX |
+| Batch | `la_ventana_se_abrio` | hit them | FileX verdicts |
 |---|---:|---:|---|
-| **E2 antes** (`shutil.move`) | **12 / 12** | **12** | 12 × `ok_parcial` |
-| **E2 después** (`os.replace`) | **12 / 12** | **0** | 12 × `fallo` |
-| **E1 antes** | **12 / 12** | **12** | 12 × `ok_parcial` |
-| **E1 después** | **12 / 12** | **0** | 12 × `fallo` |
+| **E2 before** (`shutil.move`) | **12 / 12** | **12** | 12 × `ok_parcial` |
+| **E2 after** (`os.replace`) | **12 / 12** | **0** | 12 × `fallo` |
+| **E1 before** | **12 / 12** | **12** | 12 × `ok_parcial` |
+| **E1 after** | **12 / 12** | **0** | 12 × `fallo` |
 
-En las cuatro tandas **la condición se dio en las 12 celdas**, así que las dos de
-«después» son un cero que significa algo. Y en las de «después» el fichero del
-tercero quedó **intacto en 4 014 B, con su cabecera `TTTT`**, celda a celda.
+In the four sodas **the condition was given in the 12 cells**, so the two of them "after" are a zero meaning something. And in the ones of "after" the third file was left **intact 4 014 B, with his head `TTTT`**, cell.
 
-### 4.2 Modo C — martillo, sin ningún gancho (el control)
+### 4.2 Mode C — hammer, without any hook (control)
 
-Un tercero que golpea el destino en bucle con 2 ms de pausa, sin saber nada de
-FileX. n=40.
+A third party that hits the destination in loop with 2 ms of pause, without knowing anything about FileX. n=40.
 
-| Tanda | `la_ventana_se_abrio` | atropellos |
+| Batch | `la_ventana_se_abrio` | hit them |
 |---|---:|---:|
-| **antes** | **5 / 40** | **5 de 5** |
-| **después** | **0 / 40** | 0 |
+| **before** | **5 / 40** | **5 of 5** |
+| **after** | **0 / 40** | 0 |
 
-**Las 5 de «antes» son lo que hace honesto al modo B: la ventana no la fabrica el
-arnés.** El 5/40 es coherente con el reloj —la ventana ocupa ~0,68 ms de cada
-~2,3 ms de ciclo del martillo, y solo cuenta si además cae fuera del instante de
-la detección—.
+**The 5 of “before” are what makes B honest: the window does not make it.** The 5/40 is consistent with the clock — the window occupies ~0,68 ms of each ~2,3 ms hammer cycle, and only counts if it falls out of the instant of detection—.
 
-**El 0/40 de «después» NO prueba el arreglo**, y decirlo es la mitad del trabajo:
-son cero celdas en las que la condición se dio, exactamente la trampa 38. Lo que
-sí dice es que **la ventana se encogió** al desaparecer el `copy2`. La prueba del
-arreglo es §4.1, donde la condición se dio 12 de 12.
+**The 0/40 from "after" does not prove the arrangement**, and saying it's half the job:
+are zero cells in which the condition was given, exactly the pitfall 38. What he does say is that **the window was shrinking** by disappearing `copy2`. The test of settlement is §4.1, where the condition was given 12 of 12.
 
 ---
 
-## 5. El arreglo, y lo que cuesta — **MEDIDO, trozo aislado**
+## 5. The arrangement, and what it costs — **MEASURED, isolated piece**
 
-`filex/nucleo.py::mover_a_destino`, llamada desde `_un_salto` en lugar de
+`filex/nucleo.py::mover_a_destino`, call from `_un_salto` instead of
 `DirectorioDeTrabajo.recoger`:
 
 1. `os.makedirs(dir_destino, exist_ok=True)`;
-2. **`os.replace(origen, destino)`** — atómico, y es el que decide;
-3. si y solo si el `errno` es **`EXDEV`**, copia a un temporal
-   `.filex-<uuid>.parcial` **en el directorio de destino** y vuelve a hacer
-   `os.replace` sobre él;
-4. `FileNotFoundError` **se deja pasar tal cual** — «no está» no es «no se
-   puede» (trampa 43), y aquí «no está» sería un fallo nuestro, no un ocupante;
-5. cualquier otro `OSError` se convierte en `DestinoOcupado`, que `_un_salto`
-   traduce al mismo `fallo` y al mismo motivo que ya devolvía la detección.
+2. **`os.replace(origen, destino)`** — and it is the one who decides;
+3. if and only if the `errno` is **`EXDEV`**, copy to a temporary
+   `.filex-<uuid>.parcial` **in the destination directory** and do it again
+   `os.replace` about him;
+4. `FileNotFoundError` **it's allowed to pass as** — «is not "you can't" (pitfall) 43), and here “is not” would be our fault, not an occupier;
+5. any other `OSError` becomes `DestinoOcupado`, that `_un_salto` translates to the same `fallo` and the same reason that the detection was already back.
 
-`FILEX_MOVE_SEGURO=0` devuelve el `shutil.move` de antes, por el mismo motivo que
-existen `FILEX_CERROJO_DESTINO` y `FILEX_CERROJO_MUTEX`: medir el antes y el
-después dentro de la misma tanda, y que una prueba pueda fallar por el fallo que
-dice cubrir. **El defecto es el seguro**, y hay una prueba que lo comprueba en un
-intérprete limpio.
+`FILEX_MOVE_SEGURO=0` returns the `shutil.move` for the same reason that they exist `FILEX_CERROJO_DESTINO` and `FILEX_CERROJO_MUTEX`: measure the before and after inside the same batch, and that a test may fail by the fault that it says cover. **The defect is the insurance**, and there's a test that checks on a clean interpreter.
 
-### 5.1 El coste
+### 5.1 The cost
 
-`coste_move.py`, n = 1 500 por fila (400 al cruzar volumen), carga de 17 530 B —
-el tamaño real de la salida `png→webp` del corpus. Tanda limpia: deriva **1,01**,
-testigo de proceso **35,7 → 28,9 ms**. **Nada se mide por diferencia** (trampa 36):
-cada fila cronometra su operación y el fichero de origen se fabrica fuera del
-reloj.
+`coste_move.py`, n = 1 500 by row (400 cross-volume), load 17 530 B — the actual output size `png→webp` of the corpus. Clean batch: derivative **1,01**, process witness **35,7 → 28,9 ms**. **Nothing is measured by difference** (pitfall 36):
+each row cronometra its operation and the source file is manufactured outside the clock.
 
-| Operación | mediana | p90 |
+| Operation | median | p90 |
 |---|---:|---:|
-| `os.replace` destino **ausente** (mismo volumen) | 312,3 µs | 403,5 |
-| `os.replace` destino **existente** (mismo volumen) | 382,0 µs | 486,9 |
-| `shutil.move` destino **ausente** (mismo volumen) | 365,6 µs | 509,6 |
-| **`shutil.move` destino existente** (cae a `copy2`) | **10 041,1 µs** | 12 158,6 |
-| `mover_a_destino` **cruzando volumen** | 9 994,4 µs | 11 826,9 |
-| `shutil.move` **cruzando volumen** | 9 282,1 µs | 10 725,8 |
-| **`mover_a_destino` destino ausente** (mismo volumen) | **470,5 µs** | 579,5 |
-| **`mover_a_destino` destino existente** (mismo volumen) | **556,5 µs** | 725,1 |
-| *control* — detección, destino ausente | 26,6 µs | 43,7 |
-| *control* — detección, destino existente | 193,4 µs | 245,8 |
+| `os.replace` target **absent** (volume) | 312,3 µs | 403,5 |
+| `os.replace` target **existing** (volume) | 382,0 µs | 486,9 |
+| `shutil.move` target **absent** (volume) | 365,6 µs | 509,6 |
+| **`shutil.move` existing** (falls `copy2`) | **10 041,1 µs** | 12 158,6 |
+| `mover_a_destino` **crossing volume** | 9 994,4 µs | 11 826,9 |
+| `shutil.move` **crossing volume** | 9 282,1 µs | 10 725,8 |
+| **`mover_a_destino` absentee destination** (volume) | **470,5 µs** | 579,5 |
+| **`mover_a_destino` existing** (volume) | **556,5 µs** | 725,1 |
+| *control* — detection, absentee destination | 26,6 µs | 43,7 |
+| *control* — detection, existing destination | 193,4 µs | 245,8 |
 | *control* — `os.makedirs(exist_ok=True)` | 136,5 µs | 198,9 |
 
-**Cómo se lee, sin restar nada:**
+**How you read, without subtracting anything:**
 
-* **Sobrescribir un destino que ya existe: 556,5 µs frente a 10 041,1. ×18,0 a
-  favor del arreglo.** No es una optimización buscada: es que el camino de antes
-  copiaba 17 KB donde ahora se renombra.
-* **Destino ausente: 470,5 µs**, frente a los 365,6 del `shutil.move` **más** los
-  136,5 del `makedirs` que `recoger` hacía igual — es decir, **502,1 µs de
-  trabajo equivalente**. La diferencia cae dentro del suelo de ±70 µs de la
-  trampa 36, así que lo honesto es **«sin diferencia medible»**, no «−31,6 µs».
-* **Cruzando volumen sí hay un cargo real: +712,3 µs (+7,7 %)**, que es el
-  `os.replace` extra sobre el temporal. Sobre la conversión `png→webp` de 391,5 ms
-  ya publicada, eso es el **0,18 %**. El cerrojo entero cuesta 1 169,7 µs
-  (0,319 %); el arreglo lo sube a **~1 882 µs, el 0,48 %**, y solo cuando el
-  desechable y el destino están en discos distintos.
+* **Overwrite a destination that already exists: 556,5 μs versus 10 041,1. ×18,0 in favour of the settlement.** It is not a searched optimization: it is that the path before copying 17 KB where now renames.
+* **Fate absent: 470,5 µs**, compared with the 365,6 of the `shutil.move` **more** the 136,5 of the `makedirs` that `recoger` it was the same — that is to say, **502,1 μs of equivalent work**. The difference falls into the ground ±70 μs of the pitfall 36, so the honest thing is **«without measurable difference»**, no «−31,6 µs».
+* **Crossing volume there is a real charge: +712,3 µs (+7,7 %)**, that's the one
+  `os.replace` on the temporary, on the conversion `png→webp` of 391,5 already published, that's the **0,18 %**. The whole lock costs 1 169,7 µs (0,319 %); the arrangement goes up to him **~1 882 μs, the 0,48 %**, and only when the disposable and the destination are on different disks.
 
-### 5.2 Un dato del arnés que casi cuesta una publicación falsa
+### 5.2 A data from the harness that almost cost a fake publication
 
-La primera pasada de `coste_move.py` reusaba los mismos nombres de destino entre
-filas, así que a partir de la segunda **el destino ya existía** y las filas
-«AUSENTE» medían el camino de «EXISTENTE»: `shutil.move` salía a **10 137,5 µs**
-en un `rename` que no era tal. Titular que estuvo a punto de escribirse:
-*«`os.replace` es 32× más rápido que `shutil.move`»*. Es la trampa 38 en versión
-de medición: **el arnés no estaba en el estado que decía**.
+The first pass of `coste_move.py` I reused the same destination names between rows, so from the second **the fate already existed** and the ranks “AUSENTE” were the way of “EXISTANT”»: `shutil.move` I was going out **10 137,5 µs** in a `rename` that was not such:
+*«`os.replace` is 32× faster than `shutil.move`»*. This is pitfall 38 in measurement version: **the harness wasn't in the state that said**.
 
 ---
 
-## 6. Qué NO cubre — sin adornos
+## 6. What NOT Covers — No Decorators
 
-1. **El tercero que escribe y CIERRA dentro de la ventana.** `os.replace` pisa un
-   destino que existe y que nadie tiene abierto — **tiene que hacerlo**, porque
-   eso es exactamente sobrescribir un destino legítimo. Desde dentro del proceso
-   los dos casos son indistinguibles. *(Solo `FILE_SHARE_NONE` desde el principio
-   de la conversión lo taparía, al precio de §3 M5 y de crear el destino antes de
-   saber si la conversión sale bien.)*
-2. **POSIX.** Allí `os.replace` sobrescribe aunque el fichero esté abierto, igual
-   que antes: **la detección sigue sin existir** (`cerrojo-de-maquina.md` §6.5,
-   matizado por la trampa 45). Lo que POSIX **sí gana** es la **atomicidad**: ya
-   no queda nunca un destino a medio escribir. **PENDIENTE de medir allí.**
-3. **Un LECTOR sigue bastando para negarse.** El falso positivo de la trampa 33 no
-   mejora ni empeora: es el mismo primitivo, y `WinError 5` no distingue quién
-   tiene la asa ni para qué.
-4. **Después de escrito.** Lo que le pase a la salida un milisegundo más tarde
-   sigue sin ser de este cerrojo (punto 7 de la lista de N-b).
-5. **Si el destino es un DIRECTORIO existente**, `shutil.move` metía la salida
-   dentro y `os.replace` se niega. **Es un cambio de comportamiento** y negarse
-   es lo correcto —nadie pidió esa ruta—, pero llega envuelto en
-   `DestinoOcupado`, así que el motivo que ve el cliente dice «otro proceso tiene
-   abierta esa ruta» y **es falso en ese caso**. **PENDIENTE**, y es la trampa 44:
-   un mensaje que promete algo que no ha ocurrido.
-6. **`DirectorioDeTrabajo.recoger` sigue existiendo y ya no lo llama nadie en
-   producción.** No se ha tocado porque `filex/trabajo.py` es de otro reparto;
-   quien lo herede tiene que decidir si lo borra o lo reescribe sobre
-   `mover_a_destino`, porque **hoy es una función pública que pisa en silencio**.
+1. **The third one you write and CLOSE in the window.** `os.replace` a destination that exists and that no one has open — **has to**, because that is exactly overwriting a legitimate destiny. From within the process the two cases are indistinguishable. *(Only `FILE_SHARE_NONE` from the beginning of the conversion would cover it, at the price of §3 M5 and to create the destiny before
+   know if the conversion goes well.)*
+2. **POSIX.** There `os.replace` overwrite even if the file is open, just like before: **detection remains unexistent** (`cerrojo-de-maquina.md` §6.5, nuanced by the pitfall 45). What POSIX **yes, he does** is the **atomicity**: there's never a destination left to write. **PENDING to measure there.**
+3. **A LECTOR is still enough to refuse.** The false positive of the pitfall 33 it does not improve or worsen: it is the same primitive, and `WinError 5` he doesn't distinguish who's got the handle or what for.
+4. **After writing.** What happens to the output a millisecond later remains unbelievable from this lock (point 7 of the N-b list).
+5. **If fate is an existing DIRECTORY**, `shutil.move` placed the output inside and `os.replace` she refuses. **It's a behavior change** and to refuse is the right thing — no one asked for that route — but it comes wrapped in
+   `DestinoOcupado`, so the reason the customer sees says “another process has opened that route” and **it's false in that case**. **PENDING**, and it's the pitfall 44:
+   a message that promises something that has not happened.
+6. **`DirectorioDeTrabajo.recoger` it's still in existence and no one calls it in production.** It's not touched because `filex/trabajo.py` is another cast;
+   who inherits it has to decide whether to erase it or rewrite it
+   `mover_a_destino`, because **today is a public function that stands in silence**.
 
 ---
 
-## 7. La suite, prueba a prueba
+## 7. The suite, test
 
-**256 passed, 6 skipped** (base: 251 + 6). Las cinco pruebas nuevas son de
-`pruebas/test_cerrojo.py`, que es un fichero de este reparto.
+**256 passed, 6 skipped** (base: 251 + 6). The five new tests are from
+`pruebas/test_cerrojo.py`, which is a file of this cast.
 
-**+4 pruebas nuevas**, en `pruebas/test_cerrojo.py::VentanaAntesDelMove`:
+**+4 new test**, in `pruebas/test_cerrojo.py::VentanaAntesDelMove`:
 
-| Prueba | Qué comprueba |
+| Test | What a check |
 |---|---|
-| `test_con_shutil_move_el_tercero_de_la_ventana_es_atropellado` | El fallo, entre dos procesos de verdad, con `FILEX_MOVE_SEGURO=0`. **Falla si el arreglo se pone y no se apaga la variable**, que es lo que la hace una prueba del fallo. |
-| `test_con_os_replace_filex_se_niega_y_no_lo_toca` | El arreglo: `fallo`, motivo correcto y el fichero del tercero **intacto en 4 014 B**. **Esta es la que se pone roja si se revierte `mover_a_destino`.** |
-| `test_el_move_seguro_es_el_defecto` | En un intérprete limpio sin la variable, `_move_seguro()` es `True`. |
-| `test_cruzar_volumen_no_se_confunde_con_ocupado` | El camino `EXDEV`: mueve, borra el origen y **no deja el `.parcial`**. Se salta si no hay dos volúmenes a mano. |
+| `test_con_shutil_move_el_tercero_de_la_ventana_es_atropellado` | The failure, between two truth processes, with `FILEX_MOVE_SEGURO=0`. **Fails if the arrangement is set and the variable is not shut down**, that is what makes it a test of failure. |
+| `test_con_os_replace_filex_se_niega_y_no_lo_toca` | The settlement: `fallo`, correct motive and the third party file **intact 4 014 B**. **This is the one that gets red if it's reversed `mover_a_destino`.** |
+| `test_el_move_seguro_es_el_defecto` | In a clean interpreter without the variable, `_move_seguro()` is `True`. |
+| `test_cruzar_volumen_no_se_confunde_con_ocupado` | The way `EXDEV`: move, erase the origin and **he doesn't leave the `.parcial`**. Steps if there are no two volumes by hand. |
 
-**Comprobado que fallan sin el arreglo, no supuesto.** Con `_move_seguro()`
-forzado a `False` —es decir, revirtiendo `mover_a_destino` a `shutil.move`—
-la suite responde **`2 failed, 1 passed`**:
-`VentanaAntesDelMove::test_con_os_replace_filex_se_niega_y_no_lo_toca` cae con
-`AssertionError: True is not false` (FileX devolvió `ok`) y con él
+**Checked that they fail without the arrangement, not of course.** With `_move_seguro()` forced `False` —I mean, reversing `mover_a_destino` to `shutil.move`— the suite responds **`2 failed, 1 passed`**:
+`VentanaAntesDelMove::test_con_os_replace_filex_se_niega_y_no_lo_toca` falls with
+`AssertionError: True is not false` (FileX returned `ok`) and with him
 `TerceroQueNoCoopera::test_aun_sin_deteccion_el_move_seguro_protege_al_tercero`.
-`test_cruzar_volumen_no_se_confunde_con_ocupado` sigue pasando, porque el
-camino `EXDEV` funciona en las dos versiones.
+`test_cruzar_volumen_no_se_confunde_con_ocupado` it's still happening, because the way `EXDEV` works on both versions.
 
-Las dos primeras **comprueban `la_ventana_se_abrio` antes de mirar el
-resultado**, y ese campo lo produce el proceso convertidor, no el arnés padre. Sin
-esa comprobación, la segunda pasaría igual si el tercero no hubiera llegado nunca.
+The first two **check `la_ventana_se_abrio` before looking at the result**, and that field produces it the process of converting, not the arne father. Without that check, the second would pass the same if the third had never arrived.
 
-**La prueba fabrica la ventana a propósito, y hay que decirlo:** el gancho espera
-el acuse del tercero antes de seguir. La ventana real se acierta 12 de 12 veces
-sin esperar a nada (§4.1), pero **una prueba de regresión no puede depender de
-acertar una carrera**. La medición no lleva esa espera; la prueba sí.
+**The test makes the window on purpose, and we have to say it:** the hook waits for the third party acuse before following. The real window is closed 12 of 12 times without waiting for anything (§4.1), but **a regression test cannot depend on successful career**. Measurement does not carry that wait; the test does.
 
-**+1 prueba nueva y 1 movimiento**, en `TerceroQueNoCoopera`:
+**+1 new test and 1 movement**, in `TerceroQueNoCoopera`:
 
-* `test_sin_deteccion_filex_pisa_el_fichero_de_un_tercero` **se puso ROJA** con el
-  arreglo puesto: pedía `FILEX_CERROJO_DESTINO=proceso` y esperaba que FileX
-  pisara, y **`os.replace` se niega aunque la detección esté apagada**. Se ha
-  actualizado para apagar **las dos** mitades (`FILEX_MOVE_SEGURO=0`). Es mi
-  fichero, así que se toca aquí.
-* Y se ha añadido `test_aun_sin_deteccion_el_move_seguro_protege_al_tercero`, que
-  fija ese hallazgo: **las dos mitades ya no son independientes.** La detección
-  previa deja de ser la única defensa y pasa a ser **un atajo** —ahorra 250 ms de
-  conversión y, cruzando volúmenes, una copia entera—. Se ha dejado por eso, no
-  por redundancia.
+* `test_sin_deteccion_filex_pisa_el_fichero_de_un_tercero` **he got ROJA** under the post arrangement: `FILEX_CERROJO_DESTINO=proceso` and I expected FileX to step on, and **`os.replace` it refuses even if the detection is off**. It's been updated to shut down **both** half (`FILEX_MOVE_SEGURO=0`). It's my file, so it's up here.
+* And it's added `test_aun_sin_deteccion_el_move_seguro_protege_al_tercero`, that fixes that finding: **the two halves are no longer independent.** Pre-detection stops being the only defense and becomes **A shortcut** —save 250 ms of conversion and, crossing volumes, a whole copy. It has been left for that, not for redundancy.
 
-**Ninguna prueba de un fichero ajeno se movió.**
+**No test of a foreign file moved.**
 
-**La huella del sondeo no se movió** — comprobado, no supuesto:
-`sondeo.diagnostico()` devuelve `{"sin_huella": [], "caducados": {},
-"build_distinto": []}` sobre las 215 aristas, antes y después. `nucleo.py` no
-entra en ninguno de los tres componentes.
+**The probe's print didn't move** — proven, not of course:
+`sondeo.diagnostico()` returns `{"sin_huella": [], "caducados": {}, "build_distinto": []}` on the 215 before and after. `nucleo.py` does not enter any of the three components.
 
 ---
 
-## 8. Lo que abre esto
+## 8. What opens this
 
-1. **POSIX: medir si la atomicidad basta.** `os.replace` allí no detecta, pero
-   nunca deja un destino a medias. **PENDIENTE**, y `cerrojo.abierto_por_un_tercero(...,
-   barrido_proc=True)` ya existe para quien quiera pagar los 3 679,8 µs.
-2. **El caso «escribe y cierra dentro de la ventana» (§6.1) no tiene defensa
-   barata.** Antes de escribir una, habría que medir si ocurre alguna vez fuera
-   de un arnés: es un tercero que abre, escribe y cierra un fichero en menos de
-   medio milisegundo.
-3. **El motivo falso del §6.5.** Separar «el destino es un directorio» de «hay un
-   ocupante» cuesta un `os.path.isdir` (~30 µs) y arregla un mensaje que hoy
-   miente. Es pequeño y es de este fichero.
-4. **`DirectorioDeTrabajo.recoger` es código público que pisa en silencio** y ya
-   no lo llama nadie. No es mío.
+1. **POSIX: measure whether atomicity is enough.** `os.replace` there he doesn't detect, but he never leaves a destination halfway. **PENDING**, and `cerrojo.abierto_por_un_tercero(..., barrido_proc=True)` it already exists for anyone who wants to pay 3 679,8 µs.
+2. **The case “writes and closes inside the window» (§6.1) has no cheap defense.** Before writing one, you should measure whether it ever happens outside a harness: it is a third party that opens, writes and closes a file in less than half millisecond.
+3. **The false motive of §6.5.** Separate “destiny is a directory” of “there is an occupier” costs `os.path.isdir` (~30 μs) and fixes a message that lies today. It is small and it is from this file.
+4. **`DirectorioDeTrabajo.recoger` it's public code that goes silently** and no one calls him anymore.
 
 ---
 
-## 8 bis. N16 — el punto ciego de A7 a bitrate bajo: **la señal existe, y no es la propuesta**
+## 8 bis. N16 — the blind spot A7 a bitrate low: **the signal exists, and it is not the proposal**
 
-*(Medición pura. **No se ha tocado `filex/verificador.py`**, que es de otro
-reparto. Lo que sigue es una propuesta con sus números, no un cambio.)*
+*(Pure Meditation. **It's not touched `filex/verificador.py`**, what follows is a proposal with its numbers, not a change.)*
 
-`bench/contrato-familia-resvg.md` §2.5 dejó el punto ciego medido —por debajo de
-48 kb/s Opus rellena el canal mudo con una copia del otro y A7, que mira RMS por
-canal, no puede opinar; a 32 kb/s falla por **1,03 dB**— y su pendiente 2 propone
-*«comparar la CORRELACIÓN entre canales de entrada y salida. Sin medir.»*
+`bench/contrato-familia-resvg.md` §2.5 left the blind spot measured — below 48 kb/s Opus fills the silent channel with one copy of the other and A7, that looks RMS per channel, can't think; a 32 kb/s fault **1,03 dB**— and its slope 2 proposed
+*«compare the CORRELATION between input and output channels.»*
 
-`bench/salidas-ventana/a7_bitrate_bajo.py`: **90 celdas**, 5 fuentes × 9 tasas ×
-2 clases, todas deterministas.
+`bench/salidas-ventana/a7_bitrate_bajo.py`: **90 cells**, 5 sources × 9 rates × 2 class, all determinists.
 
-### 8bis.1 La hipótesis del pendiente se cae — **MEDIDO**
+### 8bis.1 The slope hypothesis falls — **MEASURED**
 
-La forma natural de la propuesta es la **ventaja cruzada**: si el derecho se
-perdió y Opus lo rellenó copiando el izquierdo, el derecho de la salida debería
-parecerse al **izquierdo** de la entrada.
+The natural form of the proposal is the **cross-experience**: if the right was lost and Opus filled it by copying the left, the right of the output should be looked like the **left** of the entrance.
 
-    ventaja = corr(Rsal, Lent) − corr(Rsal, Rent)
+    advantage = corr(Rsal, Lent) − corr(Rsal)
 
-**No separa nada:** malas en `[−0,0001 , 1,0266]`, buenas en `[−1,0414 , 0,7982]`,
-**hueco −0,7983**. El motivo es la trampa 50 otra vez: a tasa baja **Opus colapsa
-el estéreo a mono también en la conversión buena**, así que `Rsal ≈ Lsal ≈ Lent`
-en las dos clases y el término cruzado sube en las dos.
+**It doesn't separate anything:** bad `[−0,0001 , 1,0266]`, good in `[−1,0414 , 0,7982]`,
+**hollow −0,7983**. The motive is the pitfall 50 again: at low rate **Opus collapses the stereo to monkey also in good conversion**, so `Rsal ≈ Lsal ≈ Lent` in both classes and the term crossed rises in the two.
 
-Las otras dos señales «obvias» tampoco: «¿es mono la salida?» (`RMS(L−R)` frente
-a la mezcla) da **hueco −∞**, y `corr(Lsal, Rsal)` da **−0,9963**.
+The other two "obvious" signals are also not: "Is the output mono?» (`RMS(L−R)` compared with the mixture) da **hollow −∞**, and `corr(Lsal, Rsal)` gives **−0,9963**.
 
-### 8bis.2 Lo que sí separa es el término SIMPLE — **MEDIDO**
+### 8bis.2 What does separate is the term SIMPLE — **MEASURED**
 
-**`corr(Rsal, Rent)` a secas**, con la salida alineada a la entrada:
+**`corr(Rsal, Rent)` dry**, with the output aligned to the entrance:
 
-| Tasa | peor MALA | mejor BUENA | hueco | A7 hoy |
+| Rate | worst MALA | better BUENA | hollow | A7 today |
 |---|---:|---:|---:|---|
 | 6k | +0,0029 | +0,1341 | **+0,1312** | 0 / 3 |
 | 8k | +0,0059 | +0,1552 | **+0,1493** | 0 / 3 |
@@ -392,11 +263,11 @@ a la mezcla) da **hueco −∞**, y `corr(Lsal, Rsal)` da **−0,9963**.
 | 64k | +0,0051 | +0,9954 | +0,9903 | 3 / 3 |
 | 96k | +0,0044 | +0,9976 | +0,9932 | 3 / 3 |
 
-**Las nueve tasas separan.** A7 hoy atrapa **9 de 27**; la señal, **27 de 27**.
+**Nine rates separate.** A7 today catches **9 of 27**; the signal, **27 of 27**.
 
-**La meseta, tabulada antes de elegir el umbral** (trampa 51):
+**The plateau, tabulated before choosing the threshold** (pitfall 51):
 
-| Umbral | atrapa | falsos positivos |
+| Umbral | catch | false positives |
 |---:|---:|---:|
 | < 0,002 | 15 / 27 | 0 / 45 |
 | < 0,005 | 23 / 27 | 0 / 45 |
@@ -405,149 +276,86 @@ a la mezcla) da **hueco −∞**, y `corr(Lsal, Rsal)` da **−0,9963**.
 | < 0,20 | 27 / 27 | 4 / 45 |
 | < 0,70 | 27 / 27 | 12 / 45 |
 
-La meseta va de **0,008 a 0,13** y es plana entera. El borde de abajo está a un
-pelo del peor caso malo (0,0069), así que **el valor que se propondría es 0,05**
-—cerca del centro geométrico de la meseta, √(0,008 × 0,13) ≈ 0,032— y no su
-borde: aquí «el borde de abajo de la meseta» de la trampa 51 dejaría **1,4 dB**
-de margen y el centro deja un factor **×7**.
+The plateau is coming from **0,008 to 0,13** and it's flat, the bottom edge is a hair of the worst bad case (0,0069), so **the value to be proposed is 0,05** —near the geometric center of the plateau, √(0,008 × 0,13) ≈ 0,032— and not its edge: here “the edge of the lower plateau” of the pitfall 51 I would leave **1,4 dB** and the center leaves a factor **×7**.
 
-### 8bis.3 La tercera clase que no estaba en el enunciado
+### 8bis.3 The third class that was not in the statement
 
-De las 90 celdas, 45 son buenas, **27 son malas que PIERDEN algo** y **18 son
-malas que no pierden nada**: si los dos canales de la entrada ya eran iguales,
-rellenar el derecho con una copia del izquierdo no destruye información. Contarlas
-como «malas» inventaría un solape que no existe, así que se separan por
-`corr(Lent,Rent) < 0,90`, que es un dato **de la entrada** y por tanto conocido
-antes de juzgar la salida.
+Of the 90 cells, 45 they're good, **27 they're bad that they're giving up something** and **18 they're bad. They're not losing anything**: if the two channels of the entrance were already equal, filling the right with a copy of the left does not destroy information. Counting them as "bad" would invent a singlepe that does not exist, so they separate themselves by
+`corr(Lent,Rent) < 0,90`, it's a data **of the entrance** and therefore known before judging the output.
 
-La señal toca **8 de esas 18**, y **no son falsos positivos**: son las de ≥32 kb/s,
-donde el canal derecho sale de verdad mudo (**−77,75 a −300,22 dBFS**). A7 ya
-atrapa 6 de las 8; las 2 que se le escapan son justo las de **32 kb/s**, es decir
-**el caso que fallaba por 1,03 dB**. La señal lo cierra **sin tocar el umbral de
-−80 dBFS**, que era la objeción del informe original.
+The signal is on **8 of those 18**, and **are not false positives**: it's the ones that ≥32 kb/s, where the right channel actually comes out mute (**−77,75 to −300,22 dBFS**). A7 already catches 6 of the 8; the 2 that eslayers him is just the ones of **32 kb/s**, that is
+**the case that failed 1,03 dB**. The signal closes it **without touching the threshold −80 dBFS**, the objection to the original report.
 
-### 8bis.4 El coste — **MEDIDO, trozo aislado**, sobre 8,0 s de estéreo a 48 kHz
+### 8bis.4 The cost — **MEASURED, isolated piece**, on 8,0 s from stereo to 48 kHz
 
-`a7_coste_senal.py`, n=15 por fila, tanda limpia (deriva 1,09, testigo de proceso
-29,9 → 30,1 ms).
+`a7_coste_senal.py`, n=15 by row, clean batch (derive 1,09, process witness 29,9 → 30,1 ms).
 
-| Trozo | mediana | p90 |
+| Trozo | median | p90 |
 |---|---:|---:|
-| decodificar la ENTRADA a PCM | 69,75 ms | 77,83 |
-| decodificar la SALIDA a PCM | 54,60 ms | 57,27 |
-| **alinear por FFT + 3 correlaciones** | **58,72 ms** | 73,04 |
-| *(alinear a fuerza bruta, el del arnés)* | *1 813,69 ms* | 1 862,30 |
-| *control* — `astats` de la entrada (lo que A7 hace hoy) | 102,78 ms | 108,20 |
-| *control* — `astats` de la salida (lo que A7 hace hoy) | 261,26 ms | 276,84 |
+| decode the SIGN to PCM | 69,75 ms | 77,83 |
+| decode the LIFE to PCM | 54,60 ms | 57,27 |
+| **align by FFT + 3 correlations** | **58,72 ms** | 73,04 |
+| *(aligning with brute force, the harness)* | *1 813,69 ms* | 1 862,30 |
+| *control* — `astats` from the entrance (what A7 today) | 102,78 ms | 108,20 |
+| *control* — `astats` from the output (what A7 today) | 261,26 ms | 276,84 |
 
-**Las dos lecturas, y hay que dar las dos:**
+**The two readings, and you have to give the two:**
 
-* **Si se AÑADE** a lo que A7 hace hoy: **+183,1 ms** sobre los 364,0 que ya
-  gasta, un **+50,3 %** de la regla.
-* **Si SUSTITUYE** a los dos `astats` —el RMS por canal sale del mismo PCM que hay
-  que decodificar igual—: **183,1 ms frente a 364,0. La mitad.** Esta es la
-  propuesta.
+* **If you're ADD** to what A7 today: **+183,1 ms** on the 364,0 that already spends, a **+50,3 %** of the rule.
+* **If you're in trouble** to both of us `astats` —the RMS per channel departs from the same PCM that you have to decode the same—: **183,1 ms compared with 364,0. Half.** This is the proposal.
 
-### 8bis.5 Dos avisos, y el segundo casi tumba el resultado
+### 8bis.5 Two notices, and the second almost tomb the result
 
-1. **El único fichero estéreo del corpus es prácticamente mono.**
-   `corpus/audio/habla_jfk.flac` tiene **`corr(L,R) = 0,9997`**; los otros cuatro
-   son mono. **A7 nunca se ha calibrado contra un estéreo de verdad**, y las
-   cuatro fuentes de canales desiguales de esta tanda hubo que fabricarlas.
-   Es la trampa 50 en su forma de corpus: si no varías la entrada, mides tu
-   entrada.
-2. **La primera pasada concluyó que a 6 y 8 kb/s NO había señal, y era del
-   arnés.** El alineamiento por barrido a **paso 8** se salta el óptimo: sobre el
-   mismo par devuelve desfase 0 donde la FFT devuelve −2, y con ese desfase la
-   correlación de una salida buena sube de **0,9415 a 0,9718**. Redondear el
-   alineamiento **subestima solo el lado bueno**, que es justo el que fija el
-   hueco: con paso 8, 6k y 8k salían solapadas (−0,0165 y −0,0191) y el titular
-   iba a ser *«el punto ciego se reduce de seis tasas a dos»*. Con la alineación
-   correcta **se cierra entero**. El control positivo que lo destapó está en
+1. **The only stereo file in the corpus is practically mono.**
+   `corpus/audio/habla_jfk.flac` has **`corr(L,R) = 0,9997`**; the other four are monkeys. **A7 it's never been calibrated against a real stereo**, and the four uneven channels of this batch had to be manufactured.
+   This is pitfall 50 in the form of a corpus: if you do not vary the entrance, measure your entry.
+2. **The first time it was concluded that a 6 and 8 kb/s There was no sign, and it was of the harness.** The lineup by sweep to **step 8** the optimal one steps: on the same pair returns the 0 where the FFT returns −2, and with that disfase the correlation of a good output rises from **0,9415 to 0,9718**. Round the alignment **underestimates only the good side**, that is just the one that fixes the gap: with step 8, 6k and 8k were out of flaps (−0,0165 and −0,0191) and the holder
+   was going to be *«the blind spot is reduced from six to two rates»*. With the correct alignment **closes in whole**. The positive control that uncovered him is in
    `a7_coste_senal.json`.
 
-### 8bis.6 Lo que NO se ha medido
+### 8bis.6 What hasn't been measured
 
-* **Otros códecs.** Todo esto es `libopus`. Un MP3 o un AAC a tasa baja pueden
-  hacer otra cosa (`joint stereo` no es lo mismo que el colapso a mono de Opus).
-* **Fuentes reales de canales desiguales.** Las cuatro son fabricadas por el
-  arnés; el corpus no tiene ninguna (aviso 1).
-* **El canal IZQUIERDO perdido**, y las pistas más allá de la 0 — que es el
-  pendiente 3 del informe original y sigue igual.
-* **Qué pasa cuando el pedido cambia la energía a propósito.** A7 ya se retira en
-  ese caso (`_A7_PEDIDO_MUEVE_ENERGIA`) y la señal tendría que retirarse igual.
+* **Other codecs.** All this is `libopus`. A MP3 or a low-rate AAC can do something else (`joint stereo` it's not the same thing as Opus's monkey collapse).
+* **Real sources of uneven channels.** The four are made by the harness; the corpus has none (flavored) 1).
+* **The lost IZQUIERDO channel**, and the tracks beyond the 0 — which is the slope 3 of the original report and remains the same.
+* **What happens when the order changes the energy on purpose.** A7 already withdrawn in that case (`_A7_PEDIDO_MUEVE_ENERGIA`) and the signal would have to be removed the same.
 
 ---
 
-## 9. Propuestas para `CLAUDE.md` — **NO APLICADAS** (van AL FINAL, nunca en medio)
+## 9. Proposals for `CLAUDE.md` — **NOT APPLIED** (they go to the END, never in the middle)
 
-> **62. La REJILLA del instrumento puede ser más gruesa que el efecto, y entonces
-> lo que publicas es la rejilla — MEDIDO, dos veces en el mismo día**
-> (`bench/ventana-antes-del-move.md` §2.1 y §8bis.5).
+> **62. The CHAIRPERSON of the instrument can be thicker than the effect, and then what you publish is the grid — MEASURED, twice on the same day** (`bench/ventana-antes-del-move.md` §2.1 and §8bis.5).
 >
-> * **El reloj.** `time.time_ns()` es lo obvio para comparar dos procesos y **en
->   esta máquina tiene un tic de 15,625 ms** (`time.get_clock_info('time')
->   .resolution`). Midiendo una ventana de medio milisegundo devolvió celdas de
->   **0 ns** y de **1 000 100 ns**, y la primera pasada publicó «~1 ms de
->   mediana», que era el tamaño del tic y no el de la ventana.
->   `time.perf_counter_ns()` da 100 ns y **en Windows es
->   `QueryPerformanceCounter` crudo, sin origen por proceso** —sondeado:
->   `perf_counter_ns() − QPC×100 = 600 ns` con `QPF = 10 MHz`—, así que **sí
->   sirve entre procesos** aunque la documentación solo lo garantice dentro de
->   uno.
-> * **El alineamiento.** Buscar el desfase entre dos audios con un barrido a
->   **paso 8** se salta el óptimo: donde una FFT da −2 muestras, el barrido da 0,
->   y la correlación de una conversión BUENA baja de **0,9718 a 0,9415**. Como el
->   error solo aprieta el lado bueno, **fabricó un solape que no existía** y la
->   conclusión iba a ser «a 6 y 8 kb/s no hay señal».
+> * **The watch.** `time.time_ns()` is the obvious to compare two processes and **on this machine has a 15,625 ms** (`time.get_clock_info('time') .resolution`). Mid-a half-millisecond window returned cells
+>   **0 ns** and of **1 000 100 ns**, and the first last published «~1 ms of median", which was the size of the tic and not the window.
+>   `time.perf_counter_ns()` gives 100 ns and **in Windows is
+>   `QueryPerformanceCounter` raw, without origin by process** —probed:
+>   `perf_counter_ns() − QPC×100 = 600 ns` with `QPF = 10 MHz`—, so **yes, it serves between processes** even if the documentation only guarantees it within one.
+> * **The alignment.** Find the gap between two audios with a sweep to
+>   **step 8** the optimal one is jumped: where a FFT da −2 samples, the sweep gives 0, and the correlation of a BUENA low conversion **0,9718 to 0,9415**. As the mistake only tightens the good side, **made a single-handed,** and the conclusion was to be “a 6 and 8 kb/s no signal».
 >
-> **Antes de cronometrar o de correlacionar, pregúntale a tu instrumento su
-> resolución y compárala con el efecto que buscas.** `get_clock_info` la dice y
-> no cuesta nada; para lo demás, mide la versión fina una vez como control
-> positivo — si da otro número, la gruesa no era la misma medida.
+> **Before chronometing or correlating, ask your instrument for its resolution and match it with the effect you seek.** `get_clock_info` says it and it costs nothing; for the rest, measure the fine version once as positive control — if it gives another number, the thick was not the same measure.
 
-> **63. `os.replace` no es «`os.rename` que sobrescribe»: es la DETECCIÓN y la
-> ACCIÓN en una sola llamada, y por eso no deja ventana — MEDIDO** (ídem §3).
-> El proyecto ya sabía que `os.replace(p, p)` es el único cerrojo real en Windows
-> (trampa 27) y que `shutil.move` sobre un destino existente cae a `copy2` y pisa
-> (trampa 33). **La consecuencia que faltaba es que son el mismo primitivo**: si
-> el movimiento final se hace con `os.replace(origen, destino)`, el ocupante lo
-> para con `WinError 5` y no hay «entre medias» donde colarse — 12 de 12 celdas
-> con la ventana abierta pasaron de 12 atropellos a 0. **Y encima es ×18,0 más
-> rápido** al sobrescribir, porque el camino de antes copiaba. **Cuando una
-> defensa consista en «comprobar y luego actuar», busca la llamada del sistema
-> que hace las dos cosas antes de escribir un candado alrededor.**
+> **63. `os.replace` is not «`os.rename` which overwrites": it is DETECTION and ACTION in a single call, and therefore leaves no window — MEASURED** (same as above §3).
+> The project already knew that `os.replace(p, p)` is the only real lock in Windows (pitfall 27) and that `shutil.move` about an existing destination falls to `copy2` and piss (pitfall 33). **The missing consequence is that they are the same primitive**: if the final movement is made with `os.replace(origen, destino)`, the occupant stops him with `WinError 5` and there are no “between stocks” where to go — 12 of 12 cells
+> with the open window passed from 12 hits to 0. **And above it is ×18,0 faster** to overwrite, because the way before I copied. **When a defense consists of “comprove and then act”, it seeks the call of the system that does both things before writing a lock around.**
 
-> **64. Un candado que excluye a todo el mundo te excluye a ti, y el precio no
-> está en el candado sino en lo que te obliga a hacer después — MEDIDO** (ídem
-> §3 M5). `CreateFileW` con `dwShareMode = 0` sobre el destino deja al tercero en
-> **0 aberturas de 12 393 intentos**, que es exactamente lo que se le pedía; pero
-> con esa asa abierta **`os.replace` y `shutil.move` del propio dueño fallan con
-> `WinError 5`**, así que la única forma de usarla es **volcar el contenido a
-> través de ella** — un `rename` convertido en copia, y un destino creado vacío
-> antes de saber si la operación va a salir bien. **Un pendiente que propone un
-> mecanismo lleva dentro un coste que nadie ha medido: sondéalo antes de
-> heredarlo, porque puede que el remedio bueno sea otro y más barato.**
+> **64. A lock that excludes everyone excludes you, and the price is not in the lock but in what forces you to do afterwards — MEASURED** (same as above §3 M5). `CreateFileW` with `dwShareMode = 0` on the fate of the third party
+> **0 openings of 12 393 attempts**, that is exactly what was asked of him; but with that open handle **`os.replace` and `shutil.move` of the owner
+> `WinError 5`**, so the only way to use it is **to dump the content through it** — a `rename` converted into a copy, and a fate created empty before knowing if the operation is going to work well. **A slope that proposes a mechanism carries within a cost that no one has measured: probate it before inheriting it, because the good remedy may be another and cheaper.**
 
-> **65. Cerrar la ventana de una defensa puede hacer redundante a la otra mitad,
-> y eso se ve porque una prueba VIEJA se pone roja — MEDIDO** (ídem §7). Con el
-> `move` atómico puesto, `test_sin_deteccion_filex_pisa_el_fichero_de_un_tercero`
-> —que apagaba la detección para reproducir el fallo histórico— **dejó de poder
-> reproducirlo**: hacen falta las **dos** variables. No era un remiendo del
-> arnés: era el aviso de que la detección previa ha pasado de ser la única
-> defensa a ser **un atajo** (ahorra 250 ms de conversión y, cruzando volúmenes,
-> una copia entera). **Cuando una prueba que documenta un fallo antiguo se pone
-> verde sola, no la relajes: pregúntate qué defensa nueva la está tapando y
-> escríbelo.**
+> **65. Close the window of a defense can make the other half redundant, and that is seen because a VIEJA test gets red — MEASURED** (same as above §7). With the
+> `move` atomic position, `test_sin_deteccion_filex_pisa_el_fichero_de_un_tercero` —that turned off detection to reproduce the historical fault— **he stopped being able to reproduce it**: we need the **two** variables. It was not a remending of the harness: it was the warning that the previous detection has gone from being the only defense to being **A shortcut** (save 250 ms of conversion and, crossing volumes,
+> a full copy). **When a test documenting an old fault gets green alone, don't relax it: ask yourself what new defense is covering it and write it down.**
 
 ---
 
-## 10. Ficheros
+## 10. Files
 
-| Fichero | Qué es |
+| File | Description |
 |---|---|
-| `filex/nucleo.py` | `mover_a_destino`, `DestinoOcupado`, `_move_seguro`, y la llamada en `_un_salto`. |
-| `pruebas/test_cerrojo.py` | `VentanaAntesDelMove` (4) + `test_aun_sin_deteccion...` (1); `TerceroQueNoCoopera` actualizada. |
-| `bench/salidas-ventana/MANIFIESTO.md` | Las órdenes exactas que reproducen todo esto. |
+| `filex/nucleo.py` | `mover_a_destino`, `DestinoOcupado`, `_move_seguro`, and the call in `_un_salto`. |
+| `pruebas/test_cerrojo.py` | `VentanaAntesDelMove` (4) + `test_aun_sin_deteccion...` (1); `TerceroQueNoCoopera` updated. |
+| `bench/salidas-ventana/MANIFIESTO.md` | The exact orders that reproduce all of this. |
 | `bench/salidas-ventana/*.py` | N12: `tercero.py`, `sonda_mecanismo.py`, `medir_ventana.py`, `coste_move.py`. N16: `a7_bitrate_bajo.py`, `a7_coste_senal.py`. |
-| `bench/salidas-ventana/*.json` · `logs/` | Las salidas. Todo texto; los binarios viven en desechables que se borran. |
+| `bench/salidas-ventana/*.json` · `logs/` | The outputs. All text; the binaries live in disposable that are deleted. |

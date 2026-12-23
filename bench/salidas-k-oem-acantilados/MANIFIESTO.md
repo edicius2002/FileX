@@ -1,19 +1,14 @@
-# MANIFIESTO — bench/salidas-k-oem-acantilados/img/
+# MANIFIESTO — bench/salidas-k-oem-cantilated/img/
 
-Los **85 rásteres PNG** de este directorio (16 MB) **no se versionan**: son
-regenerables.
+The **85 PNG Rasters** of this directory (16 MB) **don't change**: regenerable.
 
-- `k####__escaneado_d3.png` (13): B16, receta gris SIN declarar pHYs — MISMA que
-  `bench/salidas-k-motor/preparar_km.py`, a proposito, para reproducir los anclajes
-  ya publicados byte a byte. RapidOCR y PaddleOCR son inmunes al pHYs (trampa 29).
-- `kf####__escaneado_d5*.png` (28): B23, misma receta gris, familia d5, factor sobre
-  el nativo de cada documento (60/72/80/90 ppp).
-- `kd####__escaneado_d5*.png` (28): B23, receta DECLARADA (`-units PixelsPerInch`)
-  para Tesseract, unico motor que consulta el pHYs.
-- `ppp###__escaneado_d5*.png`, `raster_im__*.png`, `raster_gs__*.png` (16): B24,
-  oem/psm al nativo y el control magick-vs-Ghostscript.
+- `k####__escaneado_d3.png` (13): B16, grey recipe WITHIN declaring pHYs — SAME que
+  `bench/salidas-k-motor/preparar_km.py`, a proposition, to reproduce the anchors already published byte a byte. RapidOCR and PaddleOCR are immune to pHYs (trampas 29).
+- `kf####__escaneado_d5*.png` (28): B23, same gray recipe, family d5, factor on the native of each document (60/72/80/90 dpi).
+- `kd####__escaneado_d5*.png` (28): B23, recipe (`-units PixelsPerInch`) for Tesseract, a single engine that consults the pHYs.
+- `ppp###__escaneado_d5*.png`, `raster_im__*.png`, `raster_gs__*.png` (16): B24, oem/psm to native and magick-vs-Ghostscript control.
 
-**Orden que los reproduce:** desde Git Bash de Windows (cd al worktree primero):
+**Order reproducing them:** from Git Bash of Windows (cd to worktree first):
 
 ```
 "D:/Work/research/FileX/.venv-ai/Scripts/python.exe" bench/salidas-k-oem-acantilados/b16_acantilados.py rapidocr-r6 --reps 3
@@ -22,7 +17,7 @@ regenerables.
 "D:/Work/research/FileX/.venv-ai/Scripts/python.exe" bench/salidas-k-oem-acantilados/b24_tess.py <oem|psm|raster> --reps 3
 ```
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 
 | `k1250__escaneado_d3.png` | 414307 | `b5812cc4f464da6669bb1890608f331c027310eb4e0f2ba790a5638205d6b119` |
@@ -111,43 +106,28 @@ regenerables.
 
 ---
 
-## Ronda 5 — B23 (resto): 4 configuraciones más, 28 rásteres reutilizados
+## Round 5 — B23 (other): 4 configurations plus, 28 reused rasters
 
-`bench/vivo-y-residuos.md` completa las 4 configuraciones que faltaban del
-racimo de 9 (Docling defecto, Docling+R6, RapidOCR v6 small defecto, RapidOCR
-v5 mobile defecto). Las dos de Docling **no generan PNG**: rasterizan el PDF
-ellas mismas vía `RapidOcrOptions.scale` (igual que
-`bench/salidas-k-motor/docling_lote_km.py`). Las dos de RapidOCR standalone
-**reutilizan los mismos 28 `kf####__escaneado_d5*.png`** que ya usaba
-`rapidocr-r6` en `b23_k_d5.py` — misma receta (gris, sin declarar pHYs),
-mismo nombre de fichero.
+`bench/vivo-y-residuos.md` complete 4 configurations missing from the cluster 9 (Docling defect, Docling+R6, RapidOCR v6 small defect, RapidOCR v5 mobile defect **do not generate PNG**: they rasterize the PDF themselves via the `RapidOcrOptions.scale` (same as
+`bench/salidas-k-motor/docling_lote_km.py`). The two of RapidOCR standalone
+**reuse the same 28 `kf####__escaneado_d5*.png`** I used to
+`rapidocr-r6` in `b23_k_d5.py` — same recipe (gris, without declaring pHYs), same file name.
 
-**Hallazgo, no anotado antes: el `sha256` de estos 28 ficheros NO coincide
-con el de la tabla de arriba, aunque el TAMAÑO en bytes sí (los 28, exacto) y
-`magick compare -metric RMSE` da 0 en los pares comprobados (trampa 5: no se
-usa SSIM).** Es la trampa 22 («`SOURCE_DATE_EPOCH` no hace reproducible un
-PDF de ImageMagick: estampa `/CreationDate` igual») extendida al PNG: los
-metadatos de fecha del fichero (no el contenido de píxeles) mueven el
-`sha256` entre dos ejecuciones en días distintos. **La "orden exacta que los
-reproduce" reproduce los PÍXELES, no el byte — que es lo único que le
-importa a un motor de OCR.** Se deja registrado el `sha256` NUEVO de esta
-sesión; quien lo recalcule un día distinto obtendrá un tercer valor y unos
-píxeles idénticos.
+**Finding, not noted before: `sha256` of these 28 files DO NOT match the table above, although the TAMAÑO in bytes yes (the ones that are in the table above) 28, and
+`magick compare -metric RMSE` gives 0 in the checked pairs (trampas 5: not used SSIM).** This is pitfall 22 («`SOURCE_DATE_EPOCH` does not make a PDF of ImageMagick: print `/CreationDate` equal”) extended to the PNG: the date metadata of the file (not the pixel content) moves the
+`sha256` between two executions in different days. **The "exact order that reproduces them" reproduces the PÍXELES, not the byte — which is the only thing that matters to an OCR engine.** It is left to record `sha256` NEW of this session; whoever recalculated it a different day will get a third value and identical pixels.
 
-Reutilizado sin cambios (mismo comando, misma orden que arriba):
+Reused without changes (command Same, same order as above):
 
 ```
 "D:/Work/research/FileX/.venv-ai/Scripts/python.exe" bench/salidas-k-oem-acantilados/b23_resto_rapidocr.py <rapidocr-v6-def|rapidocr-v5-def> --reps 3
 "D:/Work/research/FileX/.venv-ai/Scripts/python.exe" bench/salidas-k-oem-acantilados/b23_resto_docling.py <docling-def|docling-r6> --reps 3
 ```
 
-(Los tres scripts nuevos calculan `ROOT` desde su propia ubicación —
-`os.path.dirname` repetido tres veces— en vez de hardcodearlo: el `ROOT`
-fijo de `b23_k_d5.py` apuntaba a `D:\...\.ccb\workspaces\worker1`, que ya no
-existe tras desmontar CCB en esta misma ronda — ver `ESTADO-Y-REPARTO.md`
-§Ronda 5.)
+(The three new scripts calculate `ROOT` from its own location —
+`os.path.dirname` repeated three times— instead of hardcoded it: the `ROOT` fixed `b23_k_d5.py` I was pointing to `D:\...\.ccb\workspaces\worker1`, that no longer exists after disassembling CCB in this same round — see `ESTADO-Y-REPARTO.md` §Round 5.)
 
-| Fichero | Bytes | SHA-256 (esta sesión, 02/09/2026) |
+| File | Bytes | SHA-256 (this meeting, 02/09/2026) |
 |---|---:|---|
 | `kf0750__escaneado_d5.png` | 62609 | `c4f9974ae4da50b2670674140bd737f599c54d9787d318b1ac9e71c1dc4c13d0` |
 | `kf0750__escaneado_d5a.png` | 81476 | `24f4a1e24f9ab730ba14c45c93ef38c50248252d9b3a9e8a19c47d1663b47c2d` |

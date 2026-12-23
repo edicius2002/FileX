@@ -21,7 +21,7 @@
 - [ ] Research claims are labeled **MEASURED** or **PENDING**.
 - [ ] New reports are registered in section 1 of `ESTADO-Y-REPARTO.md`.
 - [ ] Changed inventory rows agree with the expected count in section 3.
-- [ ] Changes respect the resource boundaries in [CONTRIBUTING.md](../CONTRIBUTING.md).
+- [ ] Changes respect the resource boundaries in [CONTRIBUTING.md](https://github.com/edicius2002/FileX/blob/main/CONTRIBUTING.md).
 - [ ] Large regenerable outputs are excluded. Their manifests include reproduction commands.
 - [ ] New pitfalls are appended with stable numbering and updated references.
 

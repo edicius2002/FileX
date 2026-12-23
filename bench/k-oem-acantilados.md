@@ -1,70 +1,42 @@
-# B16 + B23 + B24 — el racimo del `k`: un peine, no un acantilado; un `--oem` que no existe; y Ghostscript ya vale
+# OCR scale factor and engine mode sensitivity (B16, B23, B24)
 
-## Estado y condiciones de medida
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/k-oem-acantilados.md)
 
-**MEDIDO: 234 celdas** repartidas en tres pendientes que comparten rejilla
-(B16: 26 celdas · B23: 140 · B24: 78 sin contar el control de 10 del raster,
-que se cuenta aparte). Todas deterministas, todas con `rc` por celda, ninguna
-configuración con el 100 % de sus celdas a CER 100 % (trampa 99). Referencia
-`d4_texto.BLOQUES` (610 → 596 acentuados) para B23/B24 sobre la familia `d5`;
-la referencia **legada** de 79 caracteres (`LEGADO["cuerpo"]`,
-`bench/salidas-k-motor/ocr_eval_d4.py`) para B16 sobre `escaneado_d3`, con
-**cuantización real de 1,27 puntos por carácter** — no se publican décimas ahí.
+## State and conditions of action
 
-**Evaluador de B16: `ocr_eval_km.py` + `ocr_eval_d4.py`, copiados byte a byte**
-de `bench/salidas-k-motor/` (`sha256` idéntico, verificado antes de tocar
-nada) — el mismo que produjo los tres anclajes ya citados en `CLAUDE.md`, para
-que la rejilla nueva sea comparable con ellos celda a celda. Evaluador de
-B23/B24: `bench/scripts/ocr_eval.py`, el mismo que uso en `psm-suelo-ppp.md` y
+**MEASURED: 234 cells** distributed in three open items sharing grid (B16: 26 cells · B23: 140 · B24: 78 without counting control 10 all determinists, all with `rc` by cell, no configuration with the 100 % from their cells to CER 100 % (pitfall 99). Reference
+`d4_texto.BLOQUES` (610 → 596 accentuated) for B23/B24 about the family `d5`;
+reference **lega** of 79 characters (`LEGADO["cuerpo"]`,
+`bench/salidas-k-motor/ocr_eval_d4.py`) for B16 on `escaneado_d3`, with
+**actual quantification 1,27 points by character** — no tenths are published there.
+
+**Evaluator B16: `ocr_eval_km.py` + `ocr_eval_d4.py`, copied byte a byte** of `bench/salidas-k-motor/` (`sha256` identical, verified before touching anything) — the same one that produced the three anchors already quoted in `CLAUDE.md`, to make the new grid comparable to them cell to cell B23/B24: `bench/scripts/ocr_eval.py`, the same as I use in `psm-suelo-ppp.md` and
 `cajas-rapidocr.md`.
 
-**Raster:** B16 usa la MISMA receta que `preparar_km.py` (gris, ruta, **sin**
-declarar pHYs) — a propósito, para reproducir los anclajes byte a byte;
-RapidOCR y PaddleOCR son inmunes al pHYs (trampa 29) así que esto no cambia su
-resultado. B23 usa esa misma receta para los tres motores no-Tesseract y la
-receta **declarada** (`-units PixelsPerInch -density N`) para Tesseract. B24
-usa siempre la declarada.
+**Raster:** B16 use the SAME recipe `preparar_km.py` (grey, route, **without** declare pHYs) — by the way, to reproduce the byte a byte anchors;
+RapidOCR and PaddleOCR are immune to pHYs (pitfall 29) so this doesn't change its result. B23 use that same recipe for the three non-Tesseract engines and the recipe **declared** (`-units PixelsPerInch -density N`) for Tesseract. B24 always use the declared.
 
-**GPU:** `filex.gpu.Lock` tomado por configuración; Tesseract no lo toma (CPU).
-VRAM libre 8,8–9,1 GiB durante toda la sesión, por encima del guardián de
-6 000 MiB. Dos testigos de ruido con tope 20 s en cada tanda; **todas
+**GPU:** `filex.gpu.Lock` taken by configuration; Tesseract does not take it (CPU).
+Free VRAM 8,8–9,1 GiB throughout the session, above the guard 6 000 MiB. Two loudspeakers 20 s in every single tan; **all
 `limpia`**.
 
-**Riesgo que SÍ se materializó, y lo dice el propio log.** El primer intento
-del conductor desprendido de B23 (RapidOCR+R6, PaddleOCR, EasyOCR) murió en el
-mismo segundo con `rc=2` en las tres — dos defectos: una ruta de Linux pasada
-al `python.exe` de Windows (`D:\mnt\d\...`, la misma trampa que `wslpath -w`
-ya documentó) y `USERPROFILE`/`HOME` sin fijar. El master lo diagnosticó,
-corrigió (`cd` al worktree + ruta relativa; `WSLENV=` limpio + `USERPROFILE`
-fijado) y relanzó; el conductor corregido cerró las tres, 28/28 celdas cada
-una, `rc=0`. Se deja escrito como lo que fue: un fallo real de la disciplina
-de conductor-desprendido, no un acierto.
+**Risk that YES materialized, and the log itself says.** The first attempt of the driver taken from B23 (RapidOCR+R6, PaddleOCR, EasyOCR) died in the same second with `rc=2` in the three — two defects: a Linux route passed to `python.exe` Windows (`D:\mnt\d\...`, same pitfall as `wslpath -w` already documented) and `USERPROFILE`/`HOME` without fixing,
+corrected (`cd` to worktree + relative route; `WSLENV=` clean + `USERPROFILE` fixed) and relaunched; the corrected driver closed the three, 28/28 cells each, `rc=0`. It is written as what it was: a real failure of the driver-discovered discipline, not a success.
 
-**Hallazgo de método, nuevo y con explicación mecánica:** fijar
-`USERPROFILE`/`HOME` a un valor de Windows **desde bash de WSL** no basta con
-escribir el valor correcto — `HOME` y `USERPROFILE` llevan el flag `/p`
-(traducir-como-ruta) en `$WSLENV`, y ese traductor **corrompe un valor que YA
-es de Windows** (no es una ruta WSL) convirtiendo `:` → `;` y `\` → `\uf05c`
-(un carácter de área de uso privado). `C:\Users\krato` llega al proceso como
-`C;\uf05cUsers\uf05ckrato`, y un proceso que resuelve `~` con eso (PaddleX)
-crea un directorio real con ese nombre corrupto — es exactamente el origen de
-los directorios sueltos `C;\Users\krato` que ya se habían visto en
-`bench/salidas-suelo-ppp/` y `bench/salidas-k-motor/` sin diagnosticar. El
-arreglo es **`WSLENV=` vacío en la invocación**: sin la traducción, el valor
-pasa literal (o, si no se fija nada, el proceso hijo hereda el `USERPROFILE`
-nativo de Windows, que ya es el correcto). Se limpió el directorio corrupto
-que este mismo agente creó por el mismo motivo antes de diagnosticarlo.
+**Finding of method, new and mechanical explanation:** fix
+`USERPROFILE`/`HOME` to a value of Windows **from bash of WSL** it is not enough to write the correct value — `HOME` and `USERPROFILE` carry the flag `/p` (translating-like-rut) into `$WSLENV`, and that translator **corrupts a value that YA is of Windows** (is not a WSL route) converting `:` → `;` and `\` → `\uf05c` (a character of private area of use). `C:\Users\krato` arrives at the process as
+`C;\uf05cUsers\uf05ckrato`, and a process that resolves `~` with that (PaddleX) creates a real directory with that corrupt name — it is exactly the origin of loose directories `C;\Users\krato` that they had already seen
+`bench/salidas-suelo-ppp/` and `bench/salidas-k-motor/` without diagnosis **`WSLENV=` vacuum in the invocation**: without translation, the value passes literal (or, if not fixed, the child process inherits the `USERPROFILE` native of Windows, which is already the right one). The corrupt directory that this same agent created for the same reason was cleaned before diagnosing it.
 
-## B16 — no es un acantilado: es un PEINE, y el mecanismo es colapso de detección, no degradación
+## B16 — is not a cliff: it is a PEINE, and the mechanism is detection collapse, not degradation
 
-**MEDIDO, 26 celdas (13 ppp × 2 motores), deterministas.** El pendiente decía
-*«acantilado entre ×1,25 y ×1,40»* porque solo había dos puntos. Con trece,
-**no hay transición limpia: hay oscilación densa**, con celdas casi perfectas
-junto a celdas casi vacías separadas por 2-3 ppp:
+**MEASURED, 26 cells (13 dpi × 2 engines), determinists.** The slope said
+*«between ×1,25 and ×1,40»* 'Cause there were only two points,
+**there is no clean transition: there is dense oscillation**, almost perfect cells next to almost empty cells separated by 2-3 dpi:
 
-### RapidOCR v6 + R6, `escaneado_d3` (79 car. de referencia, paso 1,27 pt)
+### RapidOCR v6 + R6, `escaneado_d3` (79 reference car, step 1,27 pt)
 
-| factor | ppp | CER | dist/79 |
+| factor | dpi | CER | d/79 |
 |---:|---:|---:|---:|
 | 1,25 | 125 | 2,53 % | 2 |
 | 1,28 | 128 | 73,42 % | 58 |
@@ -76,7 +48,7 @@ junto a celdas casi vacías separadas por 2-3 ppp:
 
 ### PaddleOCR v6 medium, `escaneado_d3`
 
-| factor | ppp | CER | dist/79 |
+| factor | dpi | CER | d/79 |
 |---:|---:|---:|---:|
 | 1,40 | 140 | 3,80 % | 3 |
 | 1,44 | 144 | 8,86 % | 7 |
@@ -86,13 +58,9 @@ junto a celdas casi vacías separadas por 2-3 ppp:
 | 1,56 | 156 | 12,66 % | 10 |
 | 1,60 | 160 | 75,95 % | 60 |
 
-Los tres anclajes ya publicados se reproducen exactos (×1,25→2,53; ×1,40→
-46,84 en RapidOCR; ×1,40→3,80, ×1,60→75,95 en PaddleOCR): la rejilla nueva es
-la misma medida, más fina.
+The three anchors already published are reproduced accurately (×1,25→2,53; ×1,40→ 46,84 in RapidOCR; ×1,40→3,80, ×1,60→75,95 in PaddleOCR): the new grid is the same measure, the finer.
 
-**El 75,95 % que se repite EXACTO en `k` no contiguos —1,38/1,52/1,60 en
-RapidOCR+R6; 1,52/1,60 en PaddleOCR— es colapso de modo, verificado leyendo el
-texto, no adivinado por la cifra:**
+**The 75,95 % that repeats EXACT in `k` don't get it —1,38/1,52/1,60 in RapidOCR+R6; 1,52/1,60 in PaddleOCR—is collapsed in a way, verified by reading the text, not guessed by the figure:**
 
 ```
 k1280  DOCUMENTO ESCANEADO R
@@ -101,16 +69,8 @@ k1520  DOCUMENTO ESCANEADO   (PaddleOCR y RapidOCR+R6, igual)
 k1600  DOCUMENTO ESCANEADO   (idem)
 ```
 
-Las cinco celdas devuelven, **letra por letra**, sólo la primera línea de la
-referencia (`"DOCUMENTO ESCANEADO"`, 19 caracteres) y **ninguna de las otras
-dos** (`"Texto que solo existe como pixeles."` / `"Debe recuperarse con
-OCR."`, 60 caracteres = 75,95 % de 79 exactos). No es una lectura mala: es que
-el detector **deja de proponer caja para las dos líneas de cuerpo** en esos
-`k`, en dos motores distintos, de forma reproducible. Y al lado, `k1350` lee
-las 60 letras del cuerpo **sin un solo error** (0,00 %) — la misma zona que
-produce el colapso total tres pasos de rejilla más allá produce la lectura
-perfecta. La forma completa, con las siete celdas de RapidOCR+R6 leídas letra
-a letra:
+The five cells return, **letter by letter**, only the first line of the reference (`"DOCUMENTO ESCANEADO"`, 19 characters) and **none of the other two** (`"Texto que solo existe como pixeles."` / `"Debe recuperarse con OCR."`, 60 characters = 75,95 % of 79 is not a bad reading: it is the detector **stop proposing box for the two lines of body** in those
+`k`, in two different engines, reproducible, and next, `k1350` read the 60 letters from the body **without a single mistake** (0,00 %) — the same area that causes the total collapse three steps of grid beyond produces the perfect reading. The complete form, with the seven cells of RapidOCR+R6 read letter to letter:
 
 ```
 k1250  DOCUMENTO ESCANEADO Texto que solo existe coma pireles Debe recuperarse con OCR
@@ -122,47 +82,23 @@ k1380  DOCUMENTO ESCANEADO
 k1400  DOCUMENTO ESCANEADO Texto que orarse chn OGR
 ```
 
-**Conclusión: no es un escalón ni una rampa. Es un peine de celdas
-alternadamente casi perfectas y con colapso total del cuerpo de la página, con
-un período de 2-3 ppp**, del mismo tipo de mecanismo que `bench/cajas-rapidocr.md`
-midió para el bloque de 7 pt de `d5c` (recorte inestable en el borde del
-reescalado del detector) pero aquí afecta al CUERPO ENTERO de una página con
-solo tres líneas, no a una sola línea de un documento con maqueta más rica.
-**No se sondearon aquí las cajas de estas 26 celdas** (lo que sí se hizo para
-`d5c`/`d5a` en la ronda anterior); queda como el pendiente natural para quien
-retome el mecanismo exacto.
+**Conclusion: it is not a step or a ramp. It is a cell comb almost perfect and with total collapse of the body of the page, with a period of 2-3 dpi**, of the same type of mechanism as `bench/cajas-rapidocr.md` measured for the block 7 pt `d5c` (unstable cut at the edge of the detector re-scaling) but here it affects the ENTERE TABLE of a page with only three lines, not a single line of a document with a richer model.
+**The boxes of these are not blown up here 26 cells** (what did be done for
+`d5c`/`d5a` in the previous round); it remains as the natural slope for those who take up the exact mechanism.
 
-## B23 — el `k` por mínimo arrepentimiento, sobre un corpus REDUCIDO y declarado como tal
+## B23 — the `k` for minimum repentance, on a NETWORK and declared as such
 
-**MEDIDO, 140 celdas: 5 configuraciones × 4 documentos `d5` (60/72/80/90 ppp
-nativos, cuatro geometrías de página distintas, generador compartido con
-`d4` para el TEXTO pero no la degradación) × 7 factores (0,75 / 0,875 / 1,00 /
-1,125 / 1,25 / 1,40 / 1,60).**
+**MEASURED, 140 cells: 5 settings × 4 documents `d5` (60/72/80/90 native dpi, four different page geometries, shared generator with
+`d4` for TEXT but not degradation) × 7 factors (0,75 / 0,875 / 1,00 / 1,125 / 1,25 / 1,40 / 1,60).**
 
-**Verificado antes de escribir, no después (trampa 99):** las 140 celdas
-dieron `determinista=true` (3/3 repeticiones idénticas), `err.log` vacío en
-las tres tandas GPU, y **ningún fichero de texto por debajo de 3 bytes** en
-las 140 — ninguna configuración se acerca a «100 % de sus celdas a CER 100 %».
-El *script* de este pendiente no registra un `rc` explícito para los tres
-motores GPU (son llamadas en proceso, no subprocesos; una excepción habría
-tirado el script entero y se habría visto en el `err.log`) ni para Tesseract
-dentro de `b23_k_d5.py` (a diferencia de `b16_acantilados.py` y `b24_tess.py`,
-que sí lo hacen) — es una brecha de la disciplina de la trampa 99 en este
-fichero concreto, cerrada aquí por inspección directa del tamaño de cada
-salida en vez de por un campo `rc`, y queda anotada para quien reutilice este
-script.
+**Verified before writing, not later (pitfall 99):** the 140 cells gave `determinista=true` (3/3 identical repetitions), `err.log` empty in the three GPU tandas, and **no text file below 3 bytes** in the 140 — no configuration approaches «100 % from their cells to CER 100 %».
+The *script* of this slope does not record `rc` explicit for the three GPU engines (they are called in process, not subprocess; an exception would have thrown the entire script and would have been seen in the `err.log`) not for Tesseract inside `b23_k_d5.py` (unlike `b16_acantilados.py` and `b24_tess.py`, that do) — is a breach of the discipline of the pitfall 99 in this specific file, closed here by direct inspection of the size of each
+output instead of a field `rc`, and is scored for those who reuse this script.
 
-**Esto NO es el racimo completo que pedía el encargo — se declara así, no se
-disimula.** El original (`k-por-motor.md`) midió **9 configuraciones × 4
-documentos × 11 factores = 396 celdas**; aquí van **5 configuraciones** (se
-quedan fuera Docling defecto, Docling+R6, RapidOCR v6 defecto y RapidOCR v5
-defecto — los cuatro motores que el propio informe original ya marcaba como
-"no recomendados para producción" o redundantes con RapidOCR+R6) **y 7
-factores** (se quedan fuera 0,50, 0,625, 1,80 — los tres extremos que en el
-barrido original casi nunca ganaban). Es una rejilla dirigida a las
-configuraciones que FileX enviaría, no una repetición completa.
+**This is NOT the complete cluster that requested the order — it is declared thus, it is not dissimulated.** The original (`k-por-motor.md`) myself **9 settings × 4 documents × 11 factors = 396 cells**; here they go **5 settings** (stay out of Docling defect, Docling+R6, RapidOCR v6 defect and RapidOCR v5 defect — the four engines that the original report itself already marked as "not recommended for production" or redundant with RapidOCR+R6) **and 7
+factors** (they stay out of the way 0,50, 0,625, 1,80 — the three ends that in the original sweep almost never won). It is a grid addressed to the settings that FileX would send, not a complete replay.
 
-| Configuración | `k` por mínimo arrepentimiento | Arrepentimiento máx. | `k` óptimo por documento (d5a·d5c·d5·d5b) |
+| Configuration | `k` for minimum repentance | Repentance of the Max. | `k` optimal per document (d5a·d5c·d5·d5b) |
 |---|---:|---:|---|
 | RapidOCR v6 + R6 | **1,00** | 4,8 pt | 1,00 · 1,00 · 1,00 · 1,125 |
 | PaddleOCR v6 medium | **1,00** | 0,3 pt | 1,25 · 1,40 · 1,00 · 1,60 |
@@ -170,104 +106,58 @@ configuraciones que FileX enviaría, no una repetición completa.
 | Tesseract `psm 3`² | **1,40** | 0,7 pt | 1,40 · 1,60 · 1,60 · 1,40 |
 | Tesseract `psm 11`² | **1,60**¹ | 0,2 pt | 1,40 · 1,40 · 1,40 · 1,60 |
 
-¹ En el borde de la rejilla: EasyOCR mejora monótonamente hasta 1,60 en 3 de 4
-documentos, así que el verdadero óptimo puede estar por encima de lo medido
-— **PENDIENTE**, habría que extender la rejilla a 1,80 y más.
-² **No comparable en magnitud con el `k` publicado hoy en `CLAUDE.md`
-(×0,875 psm 3 / ×0,75 psm 11): ese valor se midió con pHYs SIN declarar**
-(el propio `k-por-motor.md` lo advierte en su cabecera), y este con pHYs
-DECLARADO. Cambiar la declaración del pHYs cambia el análisis de maquetación
-de Tesseract (trampa 8/29), así que **la diferencia de ×1,6 a ×2,1 entre el
-valor viejo y el nuevo mezcla dos variables — el corpus Y el pHYs — y no se
-puede repartir entre ellas sin medir la celda que falta** (el `k` óptimo con
-pHYs SIN declarar sobre la familia `d5`, que no se ha medido aquí).
+1 On the edge of the grid: EasyOCR improves monotonously until 1,60 in 3 of 4 documents, so the real optimal can be above what is measured — **PENDING**, I would have to extend the grid to 1,80 and more.
+² **Not comparable in magnitude with `k` published today in `CLAUDE.md` (×0,875 psm 3 / ×0,75 psm 11): that value was measured with pHYs SIN declaring** (the one who owns `k-por-motor.md` warns him in his header), and he is with DECLARATE pHYs. Changing the pHYs statement changes Tesseract machetation analysis (trampas) 8/29), so **the difference ×1,6 to ×2,1 between the old value and the new mix two variables — the corpus and the pHYs — and not
+can spread among them without measuring the missing cell** (the `k` excellent with pHYs SIN declare about family `d5`, that hasn't been measured here).
 
-**Lo que SÍ es comparable, porque los tres motores son inmunes al pHYs:**
-RapidOCR v6+R6 pasa de ×1,00 (anclado en el `d4` original, y el propio
-informe decía que sobrevivía en 3 de 9) a ×1,00 sobre la familia `d5` —
-**coincide**. PaddleOCR pasa de ×1,25 (anclado en `d4`, sobrevivía también) a
-×1,00 sobre `d5` — **cerca, no idéntico**. Para estos dos motores, el `k`
-publicado hoy **no se refuta**, se **confirma con un segundo corpus
-independiente** — la primera vez que el `k` de un motor pHYs-inmune se
-verifica fuera del corpus que lo fijó.
+**What YES is comparable, because the three engines are immune to pHYs:** RapidOCR v6+R6 changes from ×1,00 (anchored in the `d4` and the report itself said that he survived 3 of 9) to ×1,00 about the family `d5` —
+**match**. PaddleOCR passes from ×1,25 (anchored in `d4`, survived as well) a ×1,00 on `d5` — **near, not identical**. For these two engines, the `k` published today **not refuted**, it **confirms with a second independent corpus** — the first time he `k` of a pHYS-Immune engine is verified outside the corpus that fixed it.
 
-**Y el arrepentimiento de RapidOCR+R6 (4,8 puntos) es varias veces el de los
-otros cuatro (0,2–0,7): reproduce el mismo peine de B16, ahora sobre la
-familia `d5`.** `escaneado_d5a` y `escaneado_d5c` dan **9,1 %** y **18,5 %** a
-×1,25 —un pico aislado, rodeado de celdas buenas a ×1,00 y ×1,40 (0,3 % y
-0,7-9,4 %)— exactamente la forma de pico que `cajas-rapidocr.md` ya
-caracterizó como colapso del reconocedor, no del detector, sobre estos mismos
-documentos.
+**And the repentance of RapidOCR+R6 (4,8 points) is several times that of the other four (0,2–0,7): reproduces the same comb B16, now about the family `d5`.** `escaneado_d5a` and `escaneado_d5c` give **9,1 %** and **18,5 %** to ×1,25 —a beak isolated, surrounded by good cells to ×1,00 and ×1,40 (0,3 % and 0,7-9,4 %)— exactly the form of peak `cajas-rapidocr.md` already characterized as the collapse of the recognizer, not the detector, on these
+documents.
 
-**Esto le añade algo a `k-por-motor.md` que su propia rejilla de 11 factores
-no podía ver: el terreno donde se busca el argmin no es liso.** Con puntos
-espaciados ×0,125–×0,20 (la rejilla original) un pico aislado de 2-3 puntos de
-factor de ancho se puede caer entero entre dos medidas y el argmin publicado
-parecer estable cuando en realidad está pegado al borde de un pico — como le
-pasa aquí a `escaneado_d5a` en RapidOCR+R6: su óptimo de ×1,00 tiene un pico de
-casi 9 puntos justo al lado, a sólo ×0,25 de distancia. Un argmin hallado en
-rejilla gruesa no viene con la garantía de que su vecindad sea plana.
+**This adds something to `k-por-motor.md` that his own grid 11 factors could not see: the land where argmin is sought is not smooth.** With spaced points ×0,125–×0,20 (the original grill) an isolated beak 2-3 wide factor points can be dropped whole between two measures and the published argmin seems stable when it is actually glued to the edge of a peak — as it is
+come here `escaneado_d5a` in RapidOCR+R6: your optimal ×1,00 it's got a little bit of a beak 9 points right next door, just ×0,25 A hargmin found in thick grid does not come with the guarantee that its neighborhood is flat.
 
-**PENDIENTE, declarado y no cubierto aquí:** las 4 configuraciones que
-faltan del racimo de 9 (Docling defecto, Docling+R6, RapidOCR v6 defecto,
-RapidOCR v5 defecto); la rejilla de factores por encima de 1,60 para EasyOCR y
-Tesseract `psm 11`; y separar el efecto del pHYs del efecto del corpus en el
-`k` de Tesseract.
+**PENDING, declared and not covered here:** the 4 configurations missing from the cluster 9 (Docling defect, Docling+R6, RapidOCR v6 defect, RapidOCR v5 defect); the grid of factors above 1,60 for EasyOCR and Tesseract `psm 11`; and separate the effect of pHYs from the effect of the corpus in the
+`k` of Tesseract.
 
-## B24 — el `--oem` no existe en la práctica; el `--psm` restante colapsa a 3 clases; Ghostscript ya coincide
+## B24 — the `--oem` does not exist in practice; `--psm` remaining collapses to 3 classes; Ghostscript already coincides
 
-### `--oem`: sólo hay DOS valores usables, y son el mismo
+### `--oem`: there are only DOS usable values, and they are the same
 
-**MEDIDO, 32 celdas (4 oem × 2 psm × 4 docs `d5`, ppp nativo).** `oem 0`
-(legacy) y `oem 2` (legacy+LSTM) **fallan con `rc=1` en las 16 de 16 celdas**,
-siempre con el mismo error:
+**MEASURED, 32 cells (4 oem × 2 psm × 4 docs `d5`, native dpi).** `oem 0` (legacy) and `oem 2` (legacy+LSTM) **flaws with `rc=1` in the 16 of 16 cells**, always with the same mistake:
 
 ```
 Error: Tesseract (legacy) engine requested, but components are not present
 in C:\Program Files\PDFgear\tessdata/spa.traineddata!!
 ```
 
-El `spa.traineddata` que distribuye PDFgear **no trae datos del motor
-legacy** — es LSTM-only, como la mayoría de los `.traineddata` modernos.
-`oem 1` (LSTM) y `oem 3` (defecto) dan **CER idéntico, letra por letra, en
-las 16 de 16 celdas** (1,2/2,5/10,1/28,7 % con `psm 3`; 1,2/2,0/10,2/25,3 %
-con `psm 11` — los mismos números que `psm-suelo-ppp.md` midió al ppp
-nativo). **`--oem` no es un parámetro libre para este proyecto: con los datos
-de idioma que hay, sólo hay un motor posible**, y `--oem 3` (el que no se
-declaraba) ya lo elegía por defecto. **CERRADO, sin trabajo pendiente**: no
-hace falta rehacer ninguna tabla de `k` por `--oem`.
+The `spa.traineddata` which distributes PDFgear **does not bring data from legacy engine** — it's LSTM-only, like most of the `.traineddata` modern.
+`oem 1` (LSTM) and `oem 3` (defect) give **Identical CER, letter by letter, in the 16 of 16 cells** (1,2/2,5/10,1/28,7 % with `psm 3`; 1,2/2,0/10,2/25,3 % with `psm 11` — the same numbers as `psm-suelo-ppp.md` measured the native dpi). **`--oem` is not a free parameter for this project: with the language data that exists, there is only one possible motor**, and `--oem 3` (the one who did not declare) already chose it by default. **CLOSED, WITHOUT WORKING**: no
+need to redo any boards `k` by `--oem`.
 
-### Los ocho `--psm` restantes: tres clases de comportamiento, no ocho
+### The eight `--psm` remaining: three kinds of behavior, not eight
 
-**MEDIDO, 36 celdas (9 psm × 4 docs, ppp nativo, `--oem` por defecto).**
+**MEASURED, 36 cells (9 psm × 4 docs, dpi native, `--oem` by default).**
 
-| Clase | `--psm` | Comportamiento |
+| Class | `--psm` | Behavior |
 |---|---|---|
-| **Auto-layout** | 1, 4 (y ya medidos: 3) | Idéntico a `psm 3` en las 4×3 celdas — mismo CER exacto |
-| **Texto disperso** | 12 (y ya medido: 11) | Idéntico a `psm 11` en las 4×2 celdas |
-| **Bloque único** | 6 | Un tercer valor, siempre peor que las dos clases anteriores (5,7/9,7/21,1/36,7 %) |
-| **Sin ajuste a la página** | 7, 8, 9, 10, 13 | `rc=0` pero **silencio (0 B) o cuenta atómica (2-3 B)** en las 4×5 = 20 celdas — confirma la trampa 25 sobre un corpus nuevo: modos pensados para una línea o palabra sueltas, alimentados con una página entera |
+| **Auto-layout** | 1, 4 (and already measured: 3) | Identical to `psm 3` in the 4×3 cells — same exact CER |
+| **Dispensed text** | 12 (and already measured: 11) | Identical to `psm 11` in the 4×2 cells |
+| **Single block** | 6 | A third value, always worse than the previous two classes (5,7/9,7/21,1/36,7 %) |
+| **No adjustment to the page** | 7, 8, 9, 10, 13 | `rc=0` but **silence (0 B) or atomic account (2-3 B)** in the 4×5 = 20 cells — confirms the pitfall 25 about a new corpus: ways thought for a loose line or word, fed with an entire page |
 
-**Los 11 `--psm` usables de Tesseract se reducen, para un documento de página
-completa, a 3 comportamientos reales.** No hace falta una tabla de `k` con 11
-filas por documento: con 3 basta, y las otras 8 filas no son ruido, son la
-misma trampa 25 confirmada con números nuevos.
+**The 11 `--psm` Tesseract usable reduces, for a full page document, to 3 actual behaviours.** You don't need a board of `k` with 11 rows by document: with 3 enough, and the others 8 rows are not noise, they are the same pitfall 25 confirmed with new numbers.
 
-### Ghostscript vs ImageMagick, con pHYs declarado en los dos lados: coinciden, 10 de 10
+### Ghostscript vs ImageMagick, with pHYs declared on both sides: match, 10 of 10
 
-**MEDIDO, 10 celdas (control `escaneado_d4`@200 ppp + 4 documentos `d5` al
-nativo, `psm 3` y `psm 11`).** `gswin64c -r<N>` (su forma nativa de declarar
-resolución) frente a `magick -units PixelsPerInch -density N`: **píxeles
-`md5` idénticos y texto de Tesseract idéntico en las 10 de 10 celdas**,
-incluido el control que reproduce el 51,3 %/40,6 % ya publicado para `d4`.
+**MEASURED, 10 cells (control `escaneado_d4`@200 dpi + 4 documents `d5` to native, `psm 3` and `psm 11`).** `gswin64c -r<N>` (their native way of declaring resolution) against `magick -units PixelsPerInch -density N`: **pixels
+`md5` identical and text of Tesseract identical in the 10 of 10 cells**, including the control reproduced 51,3 %/40,6 % already published `d4`.
 
-**Esto cierra el pendiente sin rehacer nada: la tabla de `k` de Tesseract NO
-necesita reconstruirse con Ghostscript.** Ya es válida para el contenedor,
-**con la única condición que ya se venía cumpliendo**: declarar el pHYs
-verdadero. Es la primera vez que esta equivalencia se comprueba sobre la
-familia `d5` — antes sólo estaba medida sobre `d4`/`d3`/`d4c`.
+**This closes the slope without redoing anything: the board `k` from Tesseract NO need to rebuild with Ghostscript.** It's already valid for the container,
+**with the only condition that had already been fulfilled**: the true pHYs. It is the first time that this equivalence is checked about the family `d5` — before it was only measured on `d4`/`d3`/`d4c`.
 
-## Manifiesto
+## Manifesto
 
-Los 85 rásteres PNG (16 MB) se borraron; `bench/salidas-k-oem-acantilados/MANIFIESTO.md`
-trae nombre, tamaño, `sha256` y la orden exacta que los reproduce.
+The 85 PNG Rasters (16 MB) were deleted; `bench/salidas-k-oem-acantilados/MANIFIESTO.md` bring name, size, `sha256` and the exact order that reproduces them.

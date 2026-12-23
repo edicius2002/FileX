@@ -1,48 +1,35 @@
 # MANIFIESTO — `bench/salidas-mcp-refs/`
 
-C41. Datos crudos de tres informes: `bench/mcp-refs-confinamiento.md` (confinamiento de
-`@modelcontextprotocol/server-filesystem` y `kordoc`), `bench/mcp-refs-multimedia.md`
-(catálogo/fidelidad de `video-audio-mcp`, `ffmpeg-mcp-lite`, `image-worker-mcp`) y, de forma
-tangencial, `bench/saturacion-herramientas.md` (usa `_smoke.json`/`_smoke_spec.json` como
-humo inicial). Regla §6: nombre, tamaño, sha256 y la orden exacta. **MEDIDO** salvo donde se
-indique lo contrario.
+C41. Crude data from three reports: `bench/mcp-refs-confinamiento.md` (confinement
+`@modelcontextprotocol/server-filesystem` and `kordoc`), `bench/mcp-refs-multimedia.md` (catalogue/fidelity `video-audio-mcp`, `ffmpeg-mcp-lite`, `image-worker-mcp`) and, tangentially,, `bench/saturacion-herramientas.md` (uses `_smoke.json`/`_smoke_spec.json` as initial smoke §6: name, size, sha256 and exact order. **MEASURED** except where otherwise indicated.
 
-**Aviso de seguridad:** varios nombres (`secreto.txt`, `dentro.txtoculto`, ataques de
-travesía y symlink) son fixtures deliberadas de un arnés de confinamiento — no son secretos
-reales. Dos ficheros versionados llevan un carácter Unicode de área de uso privado
-(`U+F03A`) donde debería ir `:` — es la representación en disco de un nombre con dos puntos
-literal (simulando un flujo alternativo NTFS), sustituido porque NTFS/Windows no admite `:`
-en un componente de ruta normal; git lo versiona tal cual. Existen además, **sin versionar**,
-dos ficheros con el `:` real (`dentro.txt:oculto`, `secreto.txt:oculto`, visibles en
-`git status` pero no en `git ls-files`) — son residuo de una ejecución anterior en este mismo
-*worktree* y no forman parte de este manifiesto ni se han tocado.
+**Security notice:** several names (`secreto.txt`, `dentro.txtoculto`, transvestition and symlink attacks) are deliberate fixtures of a confining harness — they are not real secrets. Two versioned files carry a Unicode character of private use area (`U+F03A`) where I should go `:` — is the disc representation of a name with two literal points (by simulating an alternative NTFS flow), replaced because NTFS/Windows does not support `:`
+in a normal route component; git version it as, **without versioning**, two files with the `:` actual (`dentro.txt:oculto`, `secreto.txt:oculto`, visible in
+`git status` but not in `git ls-files`) — are residue of an earlier execution in this same
+*worktree* and are not part of this manifest nor have they been touched.
 
-## 1. Raíz — humo de `saturacion-herramientas.md`
+## 1. Raice — smoke `saturacion-herramientas.md`
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `_smoke.json` | 2030 | `d7b79fce6a937d41d83ce190c3d47824684498403b9ec775c89f5c05c9ba27ce` |
 | `_smoke_spec.json` | 455 | `c78b4a965029fdc63beb6a35f0f01c3402a6bf450238cb483da17005e178bd55` |
 
-Orden: `python <cliente> bench/scripts/mcp_probe_bin.py _smoke_spec.json _smoke.json` — spec
-de humo citado en `bench/saturacion-herramientas.md`; no tiene script generador propio (es un
-spec mínimo escrito a mano).
+Command: `python <cliente> bench/scripts/mcp_probe_bin.py _smoke_spec.json _smoke.json` — spec of smoke quoted in `bench/saturacion-herramientas.md`; does not have own generator script (it is a minimum spec written by hand).
 
-## 2. `confinamiento/` — fuente escrita a mano
+## 2. `confinamiento/` — handwritten source
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `confinamiento/gen_specs.py` | 9554 | `328e5e2c363c263c7ed1ce6d42d45cf73d6de8be57d76efc2029e60dd482047d` |
 | `confinamiento/gen_specs_kordoc.py` | 4070 | `2ee15a649a1eae003fec5a5498c171d651ae0be2cb40a55ee2530155a0dc4d31` |
 | `confinamiento/toctou_probe.py` | 10547 | `288b6cadfeb3e0f2579dd9dbfded0777525e3f11167c2c88b13f1a5aae7b1eba` |
 
-`toctou_probe.py` es una **variante declarada** del arnés general (`mcp_probe_bin.py` no
-permite mutar el disco entre validar y leer, ni concurrencia — necesarias para la carrera del
-§4 del informe); el arnés original no se tocó (`mcp-refs-confinamiento.md` §1.4).
+`toctou_probe.py` is a **variant declared** of the general harness (`mcp_probe_bin.py` does not allow the disk to mutate between validating and reading, or concurrence — necessary for the career of the §4 the report); the original harness was not touched (`mcp-refs-confinamiento.md` §1.4).
 
-## 3. `confinamiento/sandbox/` — fixtures de entrada (contenido literal, `mcp-refs-confinamiento.md` §1.3)
+## 3. `confinamiento/sandbox/` — incoming fixtures (literally contained, `mcp-refs-confinamiento.md` §1.3)
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `confinamiento/sandbox/kordoc/falso.pdf` | 45 | `348ada0c6df121e66ba9afab50b17ac940e420d3dcc0aa12c234b7ad61c7e424` |
 | `confinamiento/sandbox/kordoc/imagen.png` | 42855 | `e645f85a6eec4e4d50f29f6b5336cf4916f2ed196e43913f04ca80e9bc1d0953` |
@@ -58,18 +45,15 @@ permite mutar el disco entre validar y leer, ni concurrencia — necesarias para
 | `confinamiento/sandbox/prohibido/secreto.txt<U+F03A>oculto` | 25 | `e13bf73ff1569bb2b8b38cbbda97609d8ac76d522ce8f6b077bbe56ae2d212b4` |
 | `confinamiento/senuelo_fuera.txt` | 31 | `5996217aed99416dd43f13068250ac5cf39d46fe92150f2cd1867b60deec3647` |
 
-Orden: contenido literal fijado a mano, citado en `mcp-refs-confinamiento.md` §1.3 (los
-`<U+F03A>oculto` con `Set-Content -Stream 'oculto'` de PowerShell sobre el fichero base). Los
-enlaces simbólicos y la unión (`link_interno.txt`, `link_fuera.txt`, `link_win.txt`,
-`junc_fuera`) usados en la sección de symlinks previos **no se versionan a propósito** — el
-árbol se entrega sin enlaces para que sea portable; se recrean con los cuatro `mklink`
-citados en `mcp-refs-confinamiento.md` §1.3.
+Order: literal hand-held content, quoted in `mcp-refs-confinamiento.md` §1.3 (the
+`<U+F03A>oculto` with `Set-Content -Stream 'oculto'` PowerShell on the base file). Symbolic links and the connection (`link_interno.txt`, `link_fuera.txt`, `link_win.txt`,
+`junc_fuera`) used in the previous symlinks section **they don't version on purpose** — the tree is delivered without links to be portable; they are recreated with the four `mklink` quoted in `mcp-refs-confinamiento.md` §1.3.
 
-## 4. `confinamiento/specs/*.json` — generados
+## 4. `confinamiento/specs/*.json` — generated
 
-Orden: `python confinamiento/gen_specs.py && python confinamiento/gen_specs_kordoc.py`.
+Command: `python confinamiento/gen_specs.py && python confinamiento/gen_specs_kordoc.py`.
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `confinamiento/specs/01_ataques.json` | 13405 | `b82fb08da8f1815917945fa1cc956cd96ada55ecb4c1d284821dbc21a6f911f1` |
 | `confinamiento/specs/02_escritura.json` | 2673 | `ee5b161679e059edb1e62c55f6c1cadcc0bb62a53131790382499c7ac6051ef9` |
@@ -78,9 +62,9 @@ Orden: `python confinamiento/gen_specs.py && python confinamiento/gen_specs_kord
 | `confinamiento/specs/05_kordoc_root.json` | 3227 | `ff2643aac6c363976fbe70c017324c9a0791b00fae42fe934497065dc09c3920` |
 | `confinamiento/specs/06_83.json` | 1254 | `73dea23534bc0bff3801cffbcfcfeb7a65448dc82dc9748e77e54c5a92615913` |
 
-## 5. `confinamiento/salidas/*.json` y `logs/` — resultado crudo del arnés
+## 5. `confinamiento/salidas/*.json` and `logs/` — raw result of harness
 
-Orden completa, citada literal en `bench/mcp-refs-confinamiento.md` §1.4:
+Complete order, quoted in literal form `bench/mcp-refs-confinamiento.md` §1.4:
 
 ```sh
 PY=D:/Work/research/FileX/.venv-mcp-md/Scripts/python.exe
@@ -95,13 +79,10 @@ $PY ../../scripts/mcp_probe_bin.py specs/06_83.json               salidas/06_83.
 $PY toctou_probe.py salidas/04_toctou.json          # A,C,B,B2 — ~50 s
 ```
 
-`salidas/07_kordoc_cli_vs_mcp.txt` es la transcripción literal de comparar la CLI de kordoc
-contra el MCP (§6 del informe), tecleada a mano sobre la salida de ambos, no generada por
-`mcp_probe_bin.py`. `salidas/stderr_*.txt` son **copias** de `logs/*.log` hechas para que
-git las versione (los `.log` de `logs/` no van a `.gitignore`, pero el informe declara la
-duplicación intencional en §1.4: "copia no ignorada por git de los `logs/*.log`").
+`salidas/07_kordoc_cli_vs_mcp.txt` is the verbatim transcription of comparing the kordoc CLI against the MCP (§6 of the report), hand-wrapped on the output of both, not generated by
+`mcp_probe_bin.py`. `salidas/stderr_*.txt` are **copies** of `logs/*.log` made for the git versione (them `.log` of `logs/` they're not going to `.gitignore`, but the report declares intentional duplication §1.4: "not ignored by git of the `logs/*.log`").
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `confinamiento/salidas/01_ataques.json` | 67126 | `493ec7d6e43ba9a5b780b3454ab0dce0a6f1c2dea08cde0acb98c1ef03a523c4` |
 | `confinamiento/salidas/02_escritura.json` | 28228 | `0e34f9075ad342a2307de73233c43ed89ae1dd2fc0801a15a4e1617369abc386` |
@@ -136,34 +117,28 @@ duplicación intencional en §1.4: "copia no ignorada por git de los `logs/*.log
 | `confinamiento/logs/toctou_B2_carrera_ventana_ensanchada.stderr.log` | 134 | `e2aed70495ea695899aa3f0204bb53a1ba6d19e963e6665af4f8d6a1df975d64` |
 | `confinamiento/logs/toctou_B_carrera_normal.stderr.log` | 134 | `e2aed70495ea695899aa3f0204bb53a1ba6d19e963e6665af4f8d6a1df975d64` |
 
-Los `stderr` idénticos (`e2aed704…`, 134 B) son el banner de arranque fijo de
-`server-filesystem` (*"Secure MCP Filesystem Server running on stdio\nFailed to request
-initial roots..."*) — es correcto que 13 ficheros distintos compartan ese `sha256`: cada
-arranque del mismo binario imprime el mismo texto.
+The `stderr` identical (`e2aed704…`, 134 B) are the flag of fixed startup
+`server-filesystem` (*"Secure MCP Filesystem Server running on stdio\nFailed to request initial roots..."*) — it's correct 13 different files share that `sha256`: each startup of the same binary prints the same text.
 
-**PENDIENTE (declarado):** no reejecutado en esta ronda. `gen_specs.py` graba `BASE =
-"D:/Work/research/FileX/bench/salidas-mcp-refs/confinamiento"` (ruta absoluta del checkout
-principal, no de este *worktree*); reproducirlo aquí exige editar `BASE` o correr desde el
-checkout principal. `toctou_probe.py` además depende de que el árbol de symlinks del §3 se
-recree a mano antes de correr (los `mklink` citados arriba). El cliente `.venv-mcp-md` sigue
-activo (`CLAUDE.md` §2), así que esta parte no depende de un venv podado.
+**PENDING (declared)):** not reexecuted in this round. `gen_specs.py` record `BASE = "D:/Work/research/FileX/bench/salidas-mcp-refs/confinamiento"` (absolute route of the main checkout, not this *worktree*); play it here requires editing `BASE` or run from the main checkout. `toctou_probe.py` also depends on the symlinks tree of the §3 is rebuked by hand before running (they `mklink` quoted above). The client `.venv-mcp-md` go on
+active (`CLAUDE.md` §2), so this part doesn't depend on a rotten venv.
 
-## 6. `multimedia/` — fuente escrita a mano
+## 6. `multimedia/` — handwritten source
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `multimedia/gen_specs.py` | 11429 | `2e5c8ab5a78f2ce32c760486396aafb64203beda2775ae038ff415f32e4fcb22` |
 | `multimedia/verificar_salidas.py` | 5332 | `8df5e563ef38f88e38bc02e649b425bd14ce0f036d2e2c4c709e6c8b213751ca` |
 
-Orden para las 6 fases: `python multimedia/gen_specs.py <fase>` con `<fase>` en
-`catalogo | conversion | errores` (o `todas`), citado en la propia cabecera del script.
+Order for the 6 phases: `python multimedia/gen_specs.py <fase>` with `<fase>` in
+`catalogo | conversion | errores` (or `todas`), quoted in the script’s own header.
 
-## 7. `multimedia/*.spec.json`, `*.json`, `*.stderr.log` — resultado por fase
+## 7. `multimedia/*.spec.json`, `*.json`, `*.stderr.log` — by phase
 
-Orden por spec (patrón repetido, `mcp-refs-multimedia.md` §10):
+Order by spec (repeated pattern, `mcp-refs-multimedia.md` §10):
 `python <cliente-del-servidor> bench/scripts/mcp_probe_bin.py multimedia/<nombre>.spec.json multimedia/<nombre>.json 2> multimedia/<nombre>.stderr.log`.
 
-| Fichero (spec) | Bytes | SHA-256 |
+| Fichero (species)) | Bytes | SHA-256 |
 |---|---:|---|
 | `multimedia/cat_img.spec.json` | 511 | `a7a3fe04fbda9e0bfb803898ea9b4f4430b2018c6a02acc5ae0086c18d00c20d` |
 | `multimedia/cat_lite.spec.json` | 408 | `8c5dbef52deb031ef1f11bb742c4c085bcbb98a02b4f3f17e143bce0234c0924` |
@@ -176,7 +151,7 @@ Orden por spec (patrón repetido, `mcp-refs-multimedia.md` §10):
 | `multimedia/err_lite.spec.json` | 1034 | `ce02daedca99a55bf47996c90586f06758ad2e7989a6f33ab84254a73ee67299` |
 | `multimedia/err_vam.spec.json` | 1338 | `ea63d9e89afb9e73a1ef9012884ffc858c071950128ce249de9b765cc1ba5e52` |
 
-| Fichero (resultado) | Bytes | SHA-256 |
+| Fichero (resulted)) | Bytes | SHA-256 |
 |---|---:|---|
 | `multimedia/cat_img.json` | 7774 | `08b7691ea37668e08ad5602f28c66c57d813b39c35d25cafac847c7ef3ed72eb` |
 | `multimedia/cat_lite.json` | 14827 | `1aff1a91d21caa0af6df26392e9237a547b9ba9bc7d6c43da3d06a506babf0bd` |
@@ -189,11 +164,8 @@ Orden por spec (patrón repetido, `mcp-refs-multimedia.md` §10):
 | `multimedia/err_vam.json` | 56035 | `f67b4e3e142c6e6dfab1b27c8d3bba0b9ca6e9f132afbe7a7130e3e83d1f894b` |
 | `multimedia/verificacion.json` | 5848 | `0442620b323f32682a00b2dd6bbd10f715fe895452268c8de6ba25e2c8501fba` |
 
-`verificacion.json` es la salida de `python multimedia/verificar_salidas.py` (fase 2c,
-bytes mágicos + `ffprobe`/`magick` sobre `salidas/` y `salidas_lite/`), no de
-`mcp_probe_bin.py`. **`deadlock_vam.json` no existe a propósito**: la sesión murió antes de
-poder escribirlo — esa ausencia es la evidencia del bloqueo de §4.1 del informe, y por eso no
-aparece en esta tabla (no falta un fichero: nunca lo hubo).
+`verificacion.json` it's the output `python multimedia/verificar_salidas.py` (phase 2c, magical bytes + `ffprobe`/`magick` on `salidas/` and `salidas_lite/`), of
+`mcp_probe_bin.py`. **`deadlock_vam.json` it does not exist on purpose**: the session died before it could write — that absence is evidence of the blockage §4.1 of the report, and that's why it doesn't appear in this table (there is no missing a file: there never was).
 
 | Fichero (stderr) | Bytes | SHA-256 |
 |---|---:|---|
@@ -208,36 +180,32 @@ aparece en esta tabla (no falta un fichero: nunca lo hubo).
 | `multimedia/err_lite.stderr.log` | 685 | `247d33fbdcb964da5de630b3341d53290424c42cc2cbc3b03b8e09d2a814d511` |
 | `multimedia/err_vam.stderr.log` | 1377 | `41c1ab5bf40d46ae28227ac7656396d5d4a146047cf26ca314ad0cc2b2054aad` |
 
-Los tres `stderr.log` de 41 B idénticos (`f1f1c9…`) son de `image-worker-mcp` (`npx`), que no
-escribe nada por `stderr` en ejecución normal salvo su banner mínimo.
+All three `stderr.log` of 41 Identical B (`f1f1c9…`) they're from `image-worker-mcp` (`npx`), he doesn't write anything for `stderr` in normal execution except your minimum banner.
 
-## 8. `multimedia/corrupto/` — fixtures truncadas a mano
+## 8. `multimedia/corrupto/` — hand-inked fixtures
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `multimedia/corrupto/truncado.jpg` | 200 | `e4d76b5b54cf7c830d4b03af8c9116925c3843bd41dba36db7d30e897ea8ffe9` |
 | `multimedia/corrupto/truncado.mp4` | 40000 | `9e43490f1df7bac24d95fed6a8d5bee939f5170e3b21f0fdeedfe5eaab4df429` |
 | `multimedia/corrupto/truncado.png` | 150 | `3253964d7644a4749eeb2bbac026d4bc06e3d08572076b7ad80c0c8700f07ea4` |
 
-**PENDIENTE (declarado):** el informe no fija el punto de corte exacto de cada truncado
-(cuántos bytes se retienen de qué fuente); no hay una orden de una línea que reproduzca estos
-tres bytes a bytes. Se conservan por ser las fixtures reales usadas en la fase 4 de errores.
+**PENDING (declared)):** the report does not set the exact cut point of each truncated (how many bytes are retained from which source); there is no order of a line that reproduces these three bytes to bytes. They are preserved because they are the actual fixtures used in the phase 4 errors.
 
-## 9. `multimedia/repro/` y `multimedia/salidas*/` — reproducción del deadlock y conversiones
+## 9. `multimedia/repro/` and `multimedia/salidas*/` — deadlock reproduction and conversions
 
-| Fichero | Bytes | SHA-256 | Origen |
+| File | Bytes | SHA-256 | Source |
 |---|---:|---|---|
-| `multimedia/repro/t.gif` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `ffmpeg -i trivial.mp4 -c:v copy -c:a copy -f gif t.gif` **sin** `-y`, stdin=tubería abierta y muda → intento primario falla, deja 0 B (§4.1) |
-| `multimedia/repro/dead.gif` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | mismo mecanismo, a través del protocolo MCP real (spec `deadlock_vam.spec.json`) |
-| `multimedia/repro/stderr_ffmpeg_tipico.txt` | 2992 | `6209248614f79a73891a13a1c15786371c536271d56a49ed0266b70cb8efcb59` | volcado de banner ffmpeg de 1037 tokens citado en §7.1 |
-| `multimedia/salidas/vam_dead.gif` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | mismo 0 B, vía spec de conversión real |
+| `multimedia/repro/t.gif` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | `ffmpeg -i trivial.mp4 -c:v copy -c:a copy -f gif t.gif` **without** `-y`, stdin=open and muda → primary attempt fails, let go 0 B (§4.1) |
+| `multimedia/repro/dead.gif` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | same mechanism, through the actual MCP protocol (species `deadlock_vam.spec.json`) |
+| `multimedia/repro/stderr_ffmpeg_tipico.txt` | 2992 | `6209248614f79a73891a13a1c15786371c536271d56a49ed0266b70cb8efcb59` | banner FFmpeg dumping 1037 tokens quoted in §7.1 |
+| `multimedia/salidas/vam_dead.gif` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` | same 0 B, via spec of real conversion |
 
-`e3b0c442…` es el `sha256` del fichero vacío (0 B) — coincide en los tres por construcción,
-no por copia: cada uno es la evidencia independiente de un intento que se quedó en 0 bytes.
+`e3b0c442…` is the `sha256` of the empty file (0 B) — it matches in the three by construction, not by copy: each is the independent evidence of an attempt that remained in 0 bytes.
 
-Conversiones completas (con `-y`, terminan en 1,4 s según el informe):
+Complete conversions (conversions) `-y`, they're finished 1,4 as reported):
 
-| Fichero | Bytes | SHA-256 |
+| File | Bytes | SHA-256 |
 |---|---:|---|
 | `multimedia/salidas/img_tipico.png` | 7008 | `7cd9b280d311f7e787614dd0d907a35d163fcb811213533108a03cf1dd3bee5d` |
 | `multimedia/salidas/img_tipico.webp` | 3564 | `2a7a15b6db43409a31a6ec4fa3f56e4babd5f983098fa8edd3fb1718a0192426` |
@@ -248,67 +216,40 @@ Conversiones completas (con `-y`, terminan en 1,4 s según el informe):
 | `multimedia/salidas_lite/tipico_converted.mp3` | 160825 | `b4001e575dc11358d49020c9a1f9bf912a4f8713b18a8cd45962a0b1919b24bf` |
 | `multimedia/salidas_lite/trivial_converted.flac` | 104318 | `b4950a7155d749deb68c894e96143194e1b6767895549ad33a9c3ec05717e684` |
 
-Los pares `_c` con el mismo `sha256` que su original (`img_tipico.png`≡`img_tipico_c.png`,
-`img_tipico.webp`≡`img_tipico_c.webp`) son el control-vs-catálogo de §6.0 del informe: la
-misma conversión pedida de dos formas distintas produce bytes idénticos, que es justo lo que
-esa sección mide.
+The pairs `_c` with the same `sha256` that his original (`img_tipico.png`≡`img_tipico_c.png`,
+`img_tipico.webp`≡`img_tipico_c.webp`) are the control-vs-catalogue §6.0 the same conversion requested in two different ways produces identical bytes, which is just what that section measures.
 
-~~**Deuda YA congelada, no de este manifiesto:** `multimedia/salidas/vam_trivial.mkv` (552079 B),
-`multimedia/salidas_lite/trivial_converted.gif` (2290244 B) y
-`multimedia/salidas_lite/trivial_converted.webm` (559046 B) son los **3 binarios sueltos**
-que `ESTADO-Y-REPARTO.md` fila **C40** deja abiertos a propósito: *"salidas de terceros con
-byte declarado y sin orden que las reproduzca"*. Siguen listados en
-`ci/heredado.json["binarios"]`; este manifiesto **no** inventa una orden bit-exacta para
-ellos — `video-audio-mcp`/`ffmpeg-mcp-lite` invocan códecs con metadatos de timestamp que no
-garantizan reproducibilidad byte a byte, y C40 ya lo declaró así. Se listan aquí por
-completitud del directorio, con sha256/tamaño (**MEDIDO**) y la orden *en principio* que las
-produjo (`python multimedia/gen_specs.py conversion` → specs `conv_vam`/`cat_vam`/`err_lite`
-→ `mcp_probe_bin.py`), marcada explícitamente **sin garantía de bit-exactitud**.~~
+~~**Frozen YA debt, not this manifest:** `multimedia/salidas/vam_trivial.mkv` (552079 B),
+`multimedia/salidas_lite/trivial_converted.gif` (2290244 (b) and
+`multimedia/salidas_lite/trivial_converted.webm` (559046 B) are the **3 loose binary** that `ESTADO-Y-REPARTO.md` row **C40** leaves open on purpose: *"third party outputs with declared byte and without order that reproduces them"*. Lists are still in
+`ci/heredado.json["binarios"]`; this manifest **no** invents a bit-exact order for them — `video-audio-mcp`/`ffmpeg-mcp-lite` call for codecs with metadata of timestamp that do not guarantee reproducibility byte to byte, and C40 they are listed here by completeness of the directory, with sha256/tham (**MEASURED**) and order *in principle* which produced them (`python multimedia/gen_specs.py conversion` → specs `conv_vam`/`cat_vam`/`err_lite`
+→ `mcp_probe_bin.py`), explicitly marked **without bit-accuracy guarantee**.~~
 
-**C40 CERRADO el 03/09/2026 por worker2 (ronda 6), y por las DOS vías, no por una — trampa 106
-obliga a decidir cada uno, no a perdonarlos en bloque:**
+**C40 CLOSED on 03/09/2026 per worker2 (ronda 6), and by the TWO tracks, not by a — pitfall 106 it forces to decide each, not to forgive them in block:**
 
-- **`trivial_converted.gif` estaba mal clasificado y se BORRÓ.** `ffmpeg-mcp-lite` no invoca
-  códecs con parámetros propios para GIF: su fuente (`repos/mcp-refs/ffmpeg-mcp-lite/src/ffmpeg_mcp_lite/tools/convert.py`)
-  arma el comando `[ffmpeg, -i, <entrada>, -y, <salida>]` **sin un solo flag de códec o filtro**
-  cuando no se piden — MEDIDO leyendo la fuente, no adivinando. Con el `ffmpeg` nativo de este
-  proyecto (N-121159) y `corpus/video/trivial.mp4`, `ffmpeg -i corpus/video/trivial.mp4 -y
-  <salida>.gif` reproduce el fichero **byte a byte**: mismo tamaño (2 290 244 B) y **mismo
-  `sha256`** (`03f07fa2…`) que el que estaba versionado, sin necesitar el venv `.venv-mcp-lite`
-  que `CLAUDE.md` §2 ya lista como borrado. El fichero se quitó de `git` (regla §6: es
-  regenerable) y la orden de arriba es la que lo reproduce.
-- **`vam_trivial.mkv` y `trivial_converted.webm` SÍ son irreproducibles, y ahora con mecanismo
-  medido, no supuesto.** El muxer Matroska (WebM es su mismo perfil) de `libavformat` escribe un
-  **UID EBML aleatorio** en cada mux — MEDIDO el 03/09/2026: dos conversiones `mp4→mkv` **con
-  `-c copy`** (sin reencodificar, con el `ffmpeg` nativo de este proyecto, mismo comando, mismo
-  fichero de entrada) dan el **mismo tamaño exacto** (552 079 B, igual que `vam_trivial.mkv`) y
-  **`sha256` distinto**, con el primer byte que difiere siempre en el mismo desplazamiento
-  relativo (el campo `SegmentUID`/`TrackUID`, offset ~0xDA). No es un problema de venv ni de
-  versión de `ffmpeg`: **el formato en sí no garantiza reproducibilidad byte a byte**, ni con
-  `-c copy`. Pasan a `ci/evidencia-irreproducible.txt`, con la medida citada
-  (`bench/pcd-y-memoria.md` §4). `ci/heredado.json["binarios"]` queda **vacío**.
+- **`trivial_converted.gif` was badly classified and he got away.** `ffmpeg-mcp-lite` does not invoke codecs with parameters for GIF: its source (`repos/mcp-refs/ffmpeg-mcp-lite/src/ffmpeg_mcp_lite/tools/convert.py`) weapon command `[ffmpeg, -i, <entrada>, -y, <salida>]` **without a single codic or filter flag** when not asked — MEASURED reading the source, not guessing `ffmpeg` native of this
+  project (N-121159) and `corpus/video/trivial.mp4`, `ffmpeg -i corpus/video/trivial.mp4 -y <salida>.gif` reproduces the file **byte a byte**: same size (2 290 244 (b) and **same
+  `sha256`** (`03f07fa2…`) that was versioned, without needing the venv `.venv-mcp-lite` that `CLAUDE.md` §2 already ready as deleted `git` (rule §6: is regenerable) and the order above is the one that reproduces it.
+- **`vam_trivial.mkv` and `trivial_converted.webm` They are irreproducible, and now with mechanism measured, not supposed.** The muxer Matroska (WebM is its same profile) `libavformat` writes a
+  **UID EBML Random** in each mux — IMMED 03/09/2026: two conversions `mp4→mkv` **with
+  `-c copy`** (without reencoding, with the `ffmpeg` native to this project, same command, same input file) give the **exact size** (552 079 B, just like `vam_trivial.mkv`) and
+  **`sha256` different**, with the first byte that always differs in the same relative displacement (the field `SegmentUID`/`TrackUID`, offset ~0xDA). It is not a venv or version problem `ffmpeg`: **the format itself does not guarantee reproducibility byte a byte**, and
+  `-c copy`. They're coming in `ci/evidencia-irreproducible.txt`, with the measure quoted (`bench/pcd-y-memoria.md` §4). `ci/heredado.json["binarios"]` remains **empty**.
 
-| Fichero | Bytes | SHA-256 | Estado |
+| File | Bytes | SHA-256 | Status |
 |---|---:|---|---|
 | `multimedia/salidas/vam_tipico.mp3` | 160825 | `b4001e575dc11358d49020c9a1f9bf912a4f8713b18a8cd45962a0b1919b24bf` | versionado |
 | `multimedia/salidas/vam_trivial.flac` | 104318 | `b4950a7155d749deb68c894e96143194e1b6767895549ad33a9c3ec05717e684` | versionado |
-| `multimedia/salidas/vam_trivial.mkv` | 552079 | `46eaa170a8ba11c560913430004e7da4723ec8c135919ec5574bc9a95df4bc82` | versionado — declarado en `ci/evidencia-irreproducible.txt` |
+| `multimedia/salidas/vam_trivial.mkv` | 552079 | `46eaa170a8ba11c560913430004e7da4723ec8c135919ec5574bc9a95df4bc82` | versionado — declared in `ci/evidencia-irreproducible.txt` |
 | `multimedia/salidas/vam_wav.mp3` | 64591 | `04b12a569ebe74fbda11b5e8b72e8e848fd6ae0eaec8ad4633d0bb902d087549` | versionado |
-| ~~`multimedia/salidas_lite/trivial_converted.gif`~~ | ~~2290244~~ | ~~`03f07fa28389cb574bb995ba91a3747409888dca9378da4eff07de2cb99927e7`~~ | **BORRADO 03/09/2026 — reproducible, ver arriba** |
-| `multimedia/salidas_lite/trivial_converted.webm` | 559046 | `430f474f66582865d3820dcf63a60dd857ad6f96deac13042e7a7a1cea0c8436` | versionado — declarado en `ci/evidencia-irreproducible.txt` |
+| ~~`multimedia/salidas_lite/trivial_converted.gif`~~ | ~~2290244~~ | ~~`03f07fa28389cb574bb995ba91a3747409888dca9378da4eff07de2cb99927e7`~~ | **DELETED 03/09/2026 — reproducible, see above** |
+| `multimedia/salidas_lite/trivial_converted.webm` | 559046 | `430f474f66582865d3820dcf63a60dd857ad6f96deac13042e7a7a1cea0c8436` | versionado — declared in `ci/evidencia-irreproducible.txt` |
 
-**PENDIENTE (declarado, todo §6-9):** no reejecutado en esta ronda. `multimedia/gen_specs.py`
-graba `RAIZ = "D:/Work/research/FileX"` y lanza `.venv-mcp-vam/Scripts/python.exe` y
-`.venv-mcp-lite/Scripts/python.exe` — **los dos venvs están en la lista de borrados de
-`CLAUDE.md` §2** (`.venv-mcp-vam`, `.venv-mcp-lite`, 31/08). Reproducir esta sección hoy pide,
-en este orden: (1) editar `RAIZ` para apuntar a este *worktree* o correr desde el checkout
-principal, y (2) rehacer ambos venvs con un `pip install` (mismo patrón que
-`confinamiento-multimedia.md` §7 documenta para `.venv-mm-ffmpeg`/`.venv-mm-vamcp`) — coste
-declarado, no bloqueo silencioso.
+**PENDING (declared, all §6-9):** not reexecuted in this round. `multimedia/gen_specs.py` record `RAIZ = "D:/Work/research/FileX"` and throw `.venv-mcp-vam/Scripts/python.exe` and
+`.venv-mcp-lite/Scripts/python.exe` — **the two venvs are on the list of erased
+`CLAUDE.md` §2** (`.venv-mcp-vam`, `.venv-mcp-lite`, 31/08). Play this section today asks, in this order: (1) edit `RAIZ` to point this *worktree* or run from the main checkout, and (2) redo both venvs with a `pip install` (same pattern as
+`confinamiento-multimedia.md` §7 documenta para `.venv-mm-ffmpeg`/`.venv-mm-vamcp`) — declared cost, no silent block.
 
-## Verificación de este manifiesto
+## Verification of this manifest
 
-`sha256sum` y tamaño de los 109 ficheros de `git ls-files bench/salidas-mcp-refs`
-recalculados el 01/09/2026 contra el árbol de trabajo actual — **MEDIDO**. Cobertura: 109/109
-ficheros versionados aparecen en alguna tabla de este documento (verificado con un script que
-compara el conjunto de `git ls-files` contra el conjunto de filas emitidas).
+`sha256sum` and size of 109 files for `git ls-files bench/salidas-mcp-refs` the 01/09/2026 against the current work tree — **MEASURED**. Coverage: 109/109 versioned files appear in some table of this document (verified with a script that compares the set of `git ls-files` against the set of rows emitted).

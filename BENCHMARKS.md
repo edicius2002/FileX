@@ -1,106 +1,64 @@
-# BENCHMARKS — los números que sostienen a FileX, en un sitio
+# FileX benchmarks and measurement conditions
 
-**Curado el 03/09/2026.** Este documento no mide nada
-nuevo: extrae de los informes de `bench/` —**100** a fecha de 04/09/2026, contados con
-`git ls-files`— las cifras que ya están **MEDIDAS**, con
-`n` declarado, y que le sirven a alguien que se pregunta *«¿debería usar esto?»* — no a
-alguien investigando OCR, ppp o normalización, que tiene su propio rincón en `bench/`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/BENCHMARKS.md)
 
-**Regla de esta curación, heredada de `CLAUDE.md` §3:** cada cifra cita el informe de
-`bench/` y la sección exacta de donde sale. Antes de escribir cada fila de este documento se
-reabrió el informe citado y se confirmó que el número coincide **literalmente** — es la misma
-disciplina que exige la trampa 55 (*«una cifra citada entre informes puede venir de otra
-métrica, y el texto no lo dice»*). Donde una cifra sólo vale con una salvedad, la salvedad
-va al lado, nunca en una nota aparte que nadie lee.
+This historical summary draws on the 100 reports tracked under [bench/](bench/) on 4 September 2026. The original review began on 3 September. Each figure was checked against its source section, following [the measurement guidelines](CLAUDE.md) and pitfall 55. Sample sizes, equipment and input characteristics determine how to interpret each result. For current coverage, see the [README](README.md#measured-coverage).
 
----
+## Summary
 
-## Resumen
-
-| # | Cifra | Qué significa | Fuente |
+| # | Measurement | Interpretation | Source |
 |---|---|---|---|
-| 1 | **Verificar cuesta el 0,032 % de convertir** (24,2 ms de verificación frente a 74,865 s de conversión, sobre las 39 órdenes del patrón oro) — **si se lee la cabecera en proceso**. Con `ffprobe`/`magick identify` la ratio sube al 9,6 % sostenido, y en 15 de las 39 órdenes verificar cuesta **más** que convertir | El «barato» del diferenciador nº 1 es cierto sólo con la implementación correcta | `bench/coste-verificacion.md` §3 |
-| 2 | **Leer cabeceras en proceso es 145× más barato que lanzar un subproceso** (0,372 ms frente a 54,06 ms por fichero, mediana de 53 salidas × 15 repeticiones) | El coste no está en leer los bytes: está en crear el proceso | `bench/coste-verificacion.md` §0 y §4 |
-| 3 | **GPU en un vídeo largo suelto: ×7,68. En un lote de 8 clips cortos: ×4,10** — el lote **diluye** la ventaja de la GPU, no la anula | Un «×N» sin la duración de la entrada no es un número | `bench/hito2-nvenc.md` §5 |
-| 4 | **FileX añade +3,6 % (27,2 ms) sobre un `ffmpeg` NVENC crudo** de 753,5 ms (n=9, clip de 5 s) | El orquestador no se come la ventaja de la GPU | `bench/hito2-nvenc.md` §5 |
-| 5 | **La exclusión de máquina (mutex + candado de fichero + identidad NTFS) cuesta el 0,319 % de una conversión** (1.169,7 µs de cerrojo, n=20.000 por celda, sobre una conversión `png→webp` de 367,0 ms, n=11) | Cerrar la carrera entre dos procesos `filex` no cuesta rendimiento medible | `bench/cerrojo-unico.md` §5 |
-| 6 | **Frente a Gotenberg, mismo día y misma máquina: FileX-en-contenedor cubre 7/7 conversiones (Gotenberg 6/7, falla `epub→pdf`), pero es ×7,21 más lento por mediana** (n=11 por vía) | Cobertura completa tiene un precio de latencia, medido y no escondido | `bench/gotenberg-y-mcp.md` (C35) + `bench/oraculo-y-gotenberg.md` §2.2 |
+| 1 | In-process header verification took 24.2 ms across 39 reference commands, **0.032%** of 74.865 s of conversion time. With `ffprobe` or `magick identify`, the ratio rose to 9.6%. Verification took longer than conversion in 15 of 39 cases. | The verification method determines the overhead. | [Verification cost](bench/coste-verificacion.md) §3 |
+| 2 | In-process header reads were **145× faster** than subprocess calls. Median times were 0.372 ms and 54.06 ms per file across 53 outputs and 15 repetitions. | Process startup dominated the cost. | [Header reads](bench/coste-verificacion.md) §§0, 4 |
+| 3 | GPU acceleration provided a **7.68× speedup** for one long video and **4.10×** for a batch of eight short clips. | Report clip length and batch size with each speedup. | [NVENC](bench/hito2-nvenc.md) §5 |
+| 4 | FileX added **3.6%** (27.2 ms) to a direct `ffmpeg` NVENC run of 753.5 ms (nine runs, five-second clip). | Most of the GPU speedup remained available. | [NVENC](bench/hito2-nvenc.md) §5 |
+| 5 | Locking took **0.319%** of conversion time. The mutex, file lock and NTFS identity check took 1,169.7 µs (20,000 samples per cell) against a 367.0 ms `png→webp` conversion (11 samples). | Coordination between `filex` processes added little overhead in this test. | [Lock measurements](bench/cerrojo-unico.md) §5 |
+| 6 | On the same machine and day, containerized FileX handled **7/7** conversions. Gotenberg handled **6/7** and failed on `epub→pdf`. FileX took **7.21× as long** by median (11 runs per route). | FileX covered one additional conversion at higher latency. | [Coverage](bench/gotenberg-y-mcp.md) C35 and [latency](bench/oraculo-y-gotenberg.md) §2.2 |
 
 ---
 
-## 1. Coste de verificación — el contrato de 5 puntos
+## 1. Cost of checking the five verification criteria
 
-**La cifra central: 0,032 %.** Las 39 órdenes del patrón oro convierten en 74.865 ms;
-verificarlas las 39 con el motor en proceso cuesta 24,2 ms. Por categoría, la ratio va del
-0,14 % (pdf) al 0,36 % (datos), y **la peor ratio individual de las 39 es el 3,14 %** — no
-hay ni un caso en que verificar se acerque a costar lo que convertir. *(`bench/coste-verificacion.md`
-§2 y §3.)*
+**The central figure: 0,032 %.** The 39 orders of the gold standard convert 74.865 ms;
+check them out 39 with the motor in process costs 24,2 ms. By category, the ratio goes from 0,14 % (pdf) to 0,36 % (data), and **the worst individual ratio of 39 is the 3,14 %** — there's no case to verify that you come near to cost what to convert. *(`bench/coste-verificacion.md` §2 and §3.)*
 
-**La salvedad que no se puede separar de la cifra:** esa cifra exige leer cabeceras en
-proceso. Con `ffprobe`/`magick identify` —la implementación "obvia" que un lector daría por
-sentada— el coste por fichero sube a 54,06 ms (**145× más caro**) y, en tanda sostenida,
-la ratio verificar/convertir sube al **9,6 %** sobre las 39 órdenes; en **15 de las 39
-(38 %)**, verificar con subprocesos cuesta **más** que convertir, hasta **397 %** en
-`flac → wav`. El paralelismo no lo salva: el escalado se estanca en ×1,79 con 24 hilos sobre
-12 núcleos, porque el cuello es la creación de proceso, no la CPU ni el disco.
-*(`bench/coste-verificacion.md` §3 y §5; el 145× también en §0 y §4.)*
+**The saving that cannot be separated from the figure:** that figure requires reading headers in process `ffprobe`/`magick identify` —the "obvious" implementation that a reader would give for granted—the cost per file goes up to 54,06 ms (**145× more expensive**) and, in sustained batch, the ratio to verify/convert rises to **9,6 %** on the 39 orders; **15 of the 39 (38 %)**, check with subprocesses costs **more** to convert, to **397 %** in
+`flac → wav`. Parallelism does not save it: the climbing is stagnating in ×1,79 with 24 threads on 12 cores, because the neck is the creation of process, not the CPU or the disk.
+*(`bench/coste-verificacion.md` §3 and §5; the 145× also in §0 and §4.)*
 
-**Lo que la verificación atrapa, y a qué coste.** Reproducidos con los dos motores (en
-proceso y por subproceso), el verificador atrapa los cinco fallos reales documentados en el
-proyecto, con **0 falsos positivos sobre las 53 salidas del patrón oro**:
+**What the verification catches, and at what cost.** Reproduced with the two engines (in process and by subprocess), the verifier catches the five actual faults documented in the project, with **0 false positives on 53 gold standard outputs**:
 
-| Fallo | Origen | Coste de detectarlo (en proceso) |
+| Failure | Source | Cost of detecting it (in process)) |
 |---|---|---:|
-| PNG con extensión `.avif` | ConvertX | 22,4 ms (en frío; en caliente, igual al resto) |
-| Pierde una pista de audio (`ffmpeg` sin `-map 0`) | ConvertX y SnapOtter | 0,99 ms |
-| Degradación de 16 a 8 bits sin avisar | SnapOtter | 0,28 ms |
-| Redimensionado no solicitado con barras | `image-worker-mcp` | 0,43 ms |
-| Fichero de 0 bytes declarado como éxito | `video-audio-mcp` | 0,25 ms |
+| PNG with extension `.avif` | ConvertX | 22,4 ms (cold; hot, equal to the rest) |
+| Lose an audio track (`ffmpeg` without `-map 0`) | ConvertX and SnapOtter | 0,99 ms |
+| Degradation 16 to 8 uninformed bits | SnapOtter | 0,28 ms |
+| Non-solicited re-size with bars | `image-worker-mcp` | 0,43 ms |
+| File for 0 bytes declared successful | `video-audio-mcp` | 0,25 ms |
 
-*(`bench/coste-verificacion.md` §6.)* Los tres primeros son exactamente los fallos que
-`bench/competidores.md` §5.1, §5.2 y §5.5 documentó al hacer convertir el corpus real a
-SnapOtter y ConvertX (ver §4 más abajo).
+*(`bench/coste-verificacion.md` §6.)* The first three are exactly the faults that
+`bench/competidores.md` §5.1, §5.2 and §5.5 documented by making the actual corpus convert to SnapOtter and ConvertX (see §4 down).
 
-**Un fallo que ni el vocabulario de firmas atrapa, y que sí atrapa una regla de 0 coste.**
-`magick x.png y.group4` (y otros 21 pseudoformatos de ImageMagick) devuelve `rc=0` y entrega
-un **PNG** con la extensión pedida — el mismo patrón que el `.avif` de ConvertX, producido por
-un motor de primera línea, 22 veces en la misma sesión. Ni el vocabulario de firmas viejo ni
-el ampliado lo detectan (0 de 22): hace falta la regla **G6** (*la salida comparte firma con
-la entrada y no era eso lo que se pedía*), que no necesita saber nada del formato de destino
-y **cuesta 0** porque las dos firmas ya están calculadas. Sobre las 53 salidas del patrón oro,
-G6 no da ni un falso positivo. *(`bench/firmas-contrato.md` §7.1.)*
+**A failure that neither the signature vocabulary catches, and that does catch a rule of law 0 cost.**
+`magick x.png y.group4` (and others 21 pseudoforms of ImageMagick) returns `rc=0` and deliver a **PNG** with the desired extension — the same pattern as the `.avif` convertX, produced by a front-line engine, 22 times in the same session. Neither the old signature vocabulary nor the enlarged one detects it (0 of 22): we need the rule **G6** (*the output shares signature with the entrance and it was not that what was requested*), that you don't need to know anything about the target format
+and **costs 0** because the two firms are already calculated, about the 53 gold standard outputs, G6 it doesn't give a false positive. *(`bench/firmas-contrato.md` §7.1.)*
 
-**El quinto punto (que el motor no escribió nada fuera de lo declarado) tiene un coste
-medido y depende del confinamiento.** Con directorio de trabajo desechable (censo sólo
-después), el contrato completo pasa de 0,4254 ms a 0,4722 ms: **+11,0 %**. Sin directorio
-desechable, sobre un directorio compartido real de 1.000 ficheros, el censo antes+después
-cuesta 3,66 ms: **×8,6 el contrato entero**, y sale del camino caliente.
+**The fifth point (that the engine wrote nothing out of the declared) has a measured cost and depends on the confinement.** With disposable work directory (number only after), the full contract passes from 0,4254 ms to 0,4722 ms: **+11,0 %**. No disposable directory, about a real shared directory 1.000 files, the census before+after costs 3,66 ms: **×8,6 the entire contract**, and it comes out of the hot road.
 *(`bench/contrato-quinto-punto.md` §2.2.)*
 
-**Cuánto costaría a un tercero replicar esto.** El verificador completo (sin dependencias
-externas: sólo la biblioteca estándar de Python) son 1.503 líneas, de las que sólo el 26 %
-(333 líneas) es la lógica de los cuatro puntos; el 53 % (671 líneas) es escribir los parsers
-de cabecera de cada formato — PNG, JPEG, WebP, GIF, TIFF, ISO-BMFF, EBML, Ogg, RIFF, FLAC,
-MP3, PDF, CSV/JSON — que es lo que compra el factor 145×. Y la primera versión, escrita al
-pie de la letra del contrato, dio un **17-19 % de falsos positivos** antes de las
-correcciones: el coste de implementación real no es la especificación, es la parte que no se
-ve hasta ejecutar contra un patrón oro. *(`bench/coste-verificacion.md` §1.2 y §7.)*
+**How much it would cost a third party to replicate this.** The complete verifier (without external dependencies: only the Python standard library) are 1.503 lines, of which only the 26 % (333 lines) is the logic of the four points; the 53 % (671 lines) is to write the header pairs of each format — PNG, JPEG, WebP, GIF, TIFF, ISO-BMFF, EBML, Ogg, RIFF, FLAC, MP3, PDF, CSV/JSON — which is what buys the factor 145×. And the first version, written to
+the letter of the contract, gave a **17-19 % of false positives** before corrections: the actual implementation cost is not the specification, it is the part that is not seen until you run against a gold standard. *(`bench/coste-verificacion.md` §1.2 and §7.)*
 
 ---
 
-## 2. GPU / NVENC en vídeo — la ventaja depende del tamaño de la entrada
+## 2. Video acceleration with NVENC by input size
 
-**La refutación central: el lote diluye, no concentra.** `HUECOS.md` había declarado el lote
-como *«el único escenario donde el 8,39× de HEVC decide algo»*. Medido con la vía real
-(`Servicio.batch`, la que usan las cuatro superficies) sobre una carpeta de 8 clips de 5 s:
-GPU 7.645,6 ms frente a CPU 31.330,0 ms (n=3), **×4,10** (un segundo arnés independiente dio
-×4,43: el orden de magnitud se reproduce). Sobre la **misma tanda**, una conversión suelta de
-20 s da **×7,68** (14.588,6 ms frente a 1.899,7 ms). *(`bench/hito2-nvenc.md` §5.)*
+**Central refutation: the lot dilutes, does not concentrate.** `HUECOS.md` I had declared the lot as *«the only stage where the 8,39× HEVC decides something»*. Measured with the real track (`Servicio.batch`, the one that uses the four surfaces) on a folder 8 clips 5 s:
+GPU 7.645,6 ms versus CPU 31.330,0 ms (n=3), **×4,10** (a second independent harness gave ×4,43: the order of magnitude is reproduced **same batch**, a loose conversion 20 S da **×7,68** (14.588,6 ms compared with 1.899,7 ms). *(`bench/hito2-nvenc.md` §5.)*
 
-**El mecanismo, medido, no supuesto:** el arranque de `ffmpeg`, el confinamiento y el censo
-del punto 5 son costes fijos que un clip corto no llega a amortizar:
+**The mechanism, measured, not supposed:** the startup `ffmpeg`, the confinement and the census of the point 5 are fixed costs that a short clip does not come to amortize:
 
-| Duración del clip | `hevc_nvenc` | `libx265` | Ganancia (tanda A) | Ganancia (tanda B) |
+| Duration of clip | `hevc_nvenc` | `libx265` | Winner (batch A) | Winner (batch B) |
 |---:|---:|---:|---:|---:|
 | 1 s | 660,4 ms | 3.871,5 ms | ×5,86 | ×2,44 |
 | 2 s | 753,1 ms | 2.158,6 ms | ×2,87 | ×3,39 |
@@ -108,192 +66,246 @@ del punto 5 son costes fijos que un clip corto no llega a amortizar:
 | 10 s | 1.184,9 ms | 8.347,4 ms | **×7,04** | **×6,38** |
 | 20 s | 1.932,5 ms | 15.202,3 ms | **×7,87** | **×6,83** |
 
-**Salvedad obligatoria:** las celdas de 10 s y 20 s se reproducen entre las dos tandas; las
-de 1 s y 2 s no (×5,86 frente a ×2,44 sobre el mismo fichero) — por debajo de ~5 s la
-diferencia es el suelo del instrumento, no una medida. *(`bench/hito2-nvenc.md` §5, misma
-sección.)*
+**Mandatory balance:** cells 10 s and 20 s reproduced between the two tandas; those of 1 s and 2 s no (×5,86 compared with ×2,44 on the same file) — below ~5 the difference is the ground of the instrument, not a measure. *(`bench/hito2-nvenc.md` §5, same section.)*
 
-**El coste de FileX sobre el motor crudo, aislado (n=9, clip de 5 s):**
+**FileX cost over the crude engine, isolated (n=9, clip 5 s):**
 
-| Vía | `ffmpeg` crudo | `FileX.convertir` entero | Fijo |
+| Via | `ffmpeg` raw | `FileX.convertir` whole | Fixed |
 |---|---:|---:|---:|
 | `hevc_nvenc` | 753,5 ms | 780,7 ms | **+27,2 ms (+3,6 %)** |
 | `libx265` | 4.047,4 ms | 4.488,8 ms | +441,4 ms (+10,9 %) |
 
 *(`bench/hito2-nvenc.md` §5.)*
 
-**El desvío de bitrate de NVENC no es una constante, y hay que decirlo con el bitrate al que
-se midió.** Frente al objetivo pedido: +9,82 % a 8 Mbps, +15,11 % a 2 Mbps, **+24,59 % a
-1 Mbps** — el desvío **crece** al bajar el bitrate. El de `libx265` en el mismo barrido va de
-+2,10 % a +10,35 %. Y una salvedad de diseño: el contrato de FileX da `ok` a las ocho celdas,
-incluida la de +24,59 %, porque hoy sólo hay regla de bitrate para pistas de **audio**, no de
-vídeo — queda declarado como hueco abierto, no oculto. *(`bench/hito2-nvenc.md` §4.3.)*
+**NVENC's bitrate deviation is not a constant, and you have to say it with the bitrate that was measured.** Faced with the target requested: +9,82 % to 8 Mbps, +15,11 % to 2 Mbps, **+24,59 % to 1 Mbps** — the deviation **grows** when you lower the bitrate, `libx265` in the same sweep goes +2,10 % to +10,35 %. And a design cave: FileX da contract `ok` to eight cells, including +24,59 %, because today there is only bitrate rule for tracks **audio**, of
+video — is declared as open, unhindered. *(`bench/hito2-nvenc.md` §4.3.)*
 
 ---
 
-## 3. Exclusión de máquina — la seguridad no cuesta rendimiento medible
+## 3. Machine-wide lock overhead
 
-**0,319 % de una conversión.** El primitivo vigente (mutex `Global\` con DACL explícita +
-candado de rango de bytes + identidad NTFS del destino) cuesta 1.169,7 µs (n=20.000 por
-celda) sobre una conversión `png→webp` de 367,0 ms medida en la misma tanda (n=11). El mutex en sí cuesta
-**18,1 µs**: por ese precio se toman los dos primitivos, porque ninguno cubre lo que cubre el
-otro (el mutex cruza entre usuarios de Windows; el candado de fichero funciona en POSIX y dice
-quién lo tiene). *(`bench/cerrojo-unico.md` §1.2 y §5.)*
+**0,319 % of a conversion.** The current primitive (mutex `Global\` with explicit DACL + bytes range lock + NTFS identity of destination) costs 1.169,7 μs (nn=20.000 per cell) on a conversion `png→webp` of 367,0 ms measured in the same batch (n=11). The mutex itself costs
+**18,1 µs**: for that price the two primitives are taken, because none covers what the other covers (the mutex crosses between Windows users; the file lock works in POSIX and says who has it). *(`bench/cerrojo-unico.md` §1.2 and §5.)*
 
-**Se recupera solo, sin lógica de huérfanos:** un `taskkill /F` a mitad de conversión deja al
-siguiente proceso entrar en **551,9 µs**, porque el sistema operativo suelta el candado al
-morir el dueño — la alternativa (`O_CREAT|O_EXCL`) habría dejado un huérfano eterno.
+**It recovers alone, without logic of orphans:** a `taskkill /F` half of conversion leaves the next process to enter **551,9 µs**, because the operating system lets the lock down when the owner dies — the alternative (`O_CREAT|O_EXCL`) I would have left an eternal orphan.
 *(`bench/cerrojo-de-maquina.md` §4.)*
 
-**Sobrescribir un destino ya existente: ×18,0 más rápido que antes** (556,5 µs frente a
-10.041,1 µs), porque el camino anterior copiaba 17 KB donde ahora se renombra con
-`os.replace`. Cruzando de volumen sí hay un cargo real de +712,3 µs (+7,7 %), que sobre la
-conversión de referencia es el 0,18 % adicional. *(`bench/ventana-antes-del-move.md` §5.1.)*
+**Overwrite an existing destination: ×18,0 faster than before** (556,5 μs versus 10.041,1 μs), because the previous path copied 17 KB where now renames with
+`os.replace`. Crossing volume there is a real charge +712,3 µs (+7,7 %), that on the reference conversion is the 0,18 % additional. *(`bench/ventana-antes-del-move.md` §5.1.)*
 
 ---
 
-## 4. Frente a los competidores
+## 4. Comparison with other converters
 
-**Lo que se descubrió haciéndolos convertir el corpus real** (96 invocaciones, 38 casos de
-matriz, contra los contenedores ya levantados de SnapOtter y ConvertX): **SnapOtter 18/19
-casos, ConvertX 15/19** (16/19 si se cuenta como éxito el `.avif` que en realidad es un PNG,
-que es justo lo que no hay que hacer). El AVIF real de SnapOtter pesa 3.137 B; el PNG con
-extensión `.avif` de ConvertX, 42.855 B — **13,7 veces más grande**, y revienta en cualquier
-consumidor que lo abra por extensión. Los dos motores, además, descartan en silencio la
-segunda pista de audio de un MKV de dos pistas — el mismo fallo, en los dos, por la misma
-causa (`ffmpeg` sin `-map 0`). *(`bench/competidores.md` §3, §5.1 y §5.5.)*
+**What was discovered by making the royal corpus** (96 invocations, 38 matrix cases, against the already lifted containers of SnapOtter and ConvertX): **SnapOtter 18/19 cases, ConvertX 15/19** (16/19 if you count as success `.avif` which is actually a PNG, which is just what is not to be done). The actual AVIF of SnapOtter weighs 3.137 B; the PNG with extension `.avif` convertX, 42.855 B — **13,7 times bigger**, and revolves in any
+the two engines, also, silently discard the second audio track of a two track MKV — the same bug, in the two, for the same cause (`ffmpeg` without `-map 0`). *(`bench/competidores.md` §3, §5.1 and §5.5.)*
 
-**Salvedad que gobierna toda esta sección:** los contenedores de SnapOtter y ConvertX
-corrieron en una VM de Docker con **2 vCPU y 1,86 GiB**, deliberadamente estrangulada. Sus
-tiempos sólo son comparables entre sí — **nunca** contra los tiempos nativos de
-`bench/results.md`, ni contra FileX corriendo fuera de esa VM. El propio informe lo dice en su
-§0 y esta curación lo respeta: **no existe, en `bench/`, una medición directa de velocidad de
-FileX nativo contra SnapOtter o ConvertX** — sólo la comparación de esos dos competidores
-entre sí, y la comparación de FileX-en-contenedor contra Gotenberg que sigue abajo.
+**Except that it governs this entire section:** snapOtter and ConvertX containers ran into a Docker VM with **2 vCPU and 1,86 GiB**, deliberately strangled. Their times are only comparable to each other — **never** against native times of
+`bench/results.md`, and against FileX running out of that VM. The report itself says it in his §0 and this healing respects him: **does not exist, in `bench/`, a direct measurement of native FileX speed against SnapOtter or ConvertX** — only the comparison of those two competitors to each other, and the comparison of FileX-in-container against Gotenberg that follows below.
 *(`bench/competidores.md` §0.)*
 
-**Frente a Gotenberg, la única comparación directa que existe entre FileX y un competidor
-real.** Con el mismo motor subyacente (LibreOffice) en las dos vías, para que la diferencia
-medida sea de arquitectura y no de motor, sobre las mismas siete entradas del banco
-documental:
+**Compared with Gotenberg, the only direct comparison between FileX and a real competitor.** With the same underlying engine (LibreOffice) on the two tracks, so that the measured difference is architecture and not motor, on the same seven entries of the documentary bank:
 
-| Entrada → PDF | Gotenberg | `filex-c13` |
+| Input → PDF | Gotenberg | `filex-c13` |
 |---|---:|---:|
-| `docx`, `html`, `md`, `odt`, `rtf`, `txt` | 200, con bytes | `rc=0`, con bytes |
+| `docx`, `html`, `md`, `odt`, `rtf`, `txt` | 200, with bytes | `rc=0`, with bytes |
 | `epub` | **500 · 0 B** | `rc=0` · 26.817 B (Calibre) |
 
-**Cobertura: Gotenberg 6/7, `filex-c13` 7/7.** *(`bench/gotenberg-y-mcp.md`, sección C35.)*
+**Coverage: Gotenberg 6/7, `filex-c13` 7/7.** *(`bench/gotenberg-y-mcp.md`, section C35.)*
 
-Y en latencia, `txt → pdf`, n=11 por vía, mismo momento y misma máquina:
+And in latency, `txt → pdf`, n=11 by way, same moment and same machine:
 
-| Vía | mediana | p90 |
+| Via | median | p90 |
 |---|---:|---:|
 | Gotenberg | **483,2 ms** | 3.597,8 ms |
 | `filex-c13` | **3.481,5 ms** | 5.862,4 ms |
 
-**`filex-c13` es ×7,21 más lento que Gotenberg, por mediana.** *(`bench/oraculo-y-gotenberg.md`
-§2.2.)* **Salvedad obligatoria, declarada por el propio informe:** la tanda salió etiquetada
-`SUCIA` (CPU compartida con otro carril de trabajo en la misma máquina); se publica porque la
-comparación es relativa dentro de la misma tanda y el efecto es grande (un orden de magnitud
-más allá del ruido declarado), no porque la tanda estuviera limpia. El propio informe cierra
-el balance con las dos mitades: *«cobertura, en contra (−1 arista); latencia, a favor (×7 más
-rápido)»* — la decisión de si compensa es del proyecto, no de esta cifra.
-*(`bench/oraculo-y-gotenberg.md` §2.1 y §2.4.)*
+**`filex-c13` is ×7,21 slower than Gotenberg, by midwife.** *(`bench/oraculo-y-gotenberg.md` §2.2.)* **Mandatory balance, as declared by the report itself:** the batch was tagged
+`SUCIA` (CPU shared with another lane of work on the same machine); it is published because the comparison is relative within the same batch and the effect is large (an order of magnitude beyond the declared noise), not because the batch was clean. The report itself closes the balance with the two halves: *«against (−1 edge); latency, in favor (×7 faster)»* — the decision to make compensation is from the project, not from this figure.
+*(`bench/oraculo-y-gotenberg.md` §2.1 and §2.4.)*
 
 ---
 
-## 5. Coste de integrar lo que falta, medido en contenedor
+## 5. Integration costs measured in a container
 
-Los dos únicos motores que no trae ninguna imagen levantada del proyecto (`qpdf` y
-`tesseract`, que cierran 2 de los 7 casos `no_evaluable` del patrón oro) cuestan, añadidos a
-la imagen de ConvertX: **ocho líneas de Dockerfile, 28,1 s de construcción (17,3 s de
-`apt-get`) y +50 MB (+0,9 %)** sobre una imagen de 5,73 GB. Incluye `tesseract-ocr-spa`, que
-de paso resuelve la distribución de `tessdata` en español sin copiar ficheros a mano.
+The only two engines that don't bring any image raised from the project (`qpdf` and
+`tesseract`, that close 2 of the 7 cases `no_evaluable` gold standard) cost, added to the image of ConvertX: **8 lines of Dockerfile, 28,1 s of construction (17,3 of
+`apt-get`) and +50 MB (+0,9 %)** on a image of 5,73 GB. Includes `tesseract-ocr-spa`, that solves the distribution of `tessdata` in Spanish without copying files by hand.
 *(`bench/invocacion-aristas.md` §9.)*
 
-**La frontera del contenedor efímero (un `docker run` por conversión) cuesta 864 ms por
-conversión** (mediana n=9) — el 13,2 % de un `docx→pdf` (6.523 ms) y el 4,2 % de un
-`epub→pdf` (20.615 ms) con Calibre. El resto es el motor, no el arranque del contenedor: *«no
-hay que optimizar el `docker run`, hay que optimizar Calibre, o no llamarlo»*. Aparte, y sin
-confundirlo con el coste anterior: el arranque en frío de **Docker** tras reiniciar el propio
-demonio es un suceso de una sola vez, no un coste por conversión — **34.672 ms** la primera
-vez frente a una mediana normal de 6.523 ms. *(`bench/hito5-documental.md` §3.2 y §8, filas 6
-y 7.)*
+**The border of the ephemeral container (un `docker run` per conversion) costs 864 ms per conversion** (median=9) — the 13,2 % of a `docx→pdf` (6.523 (ms) and 4,2 % of a
+`epub→pdf` (20.615 ms) with Calibre. The rest is the engine, not the start of the container: *«don't you have to optimize the `docker run`, we need to optimize Calibre, or not call it»*. Besides, and without confusing it with the previous cost: the cold start **Docker** after rebooting the devil itself is a one-time event, not a cost per conversion — **34.672 ms** the first time compared with a normal median 6.523 ms. *(`bench/hito5-documental.md` §3.2 and §8, rows 6
+and 7.)*
 
 ---
 
-## 6. Coste de exponer FileX a un agente de IA (MCP)
+## 6. Cost of exposing FileX to an AI agent (MCP)
 
-Relevante para quien piensa usar FileX **desde un agente** (Claude u otro), no sólo desde la
-línea de comandos.
+Relayer for who thinks to use FileX **from an agent** (Claude or another), not only from the command line.
 
-**El catálogo MCP completo de FileX —5 herramientas (`convert`, `inspect`, `list_targets`,
-`batch`, `job`), 215 aristas de conversión, 6 motores— cuesta 1.605 tokens.** Añadir tres
-motores nuevos al registro sólo sube el catálogo +102 tokens (+6,8 %), sin herramientas
-nuevas: el coste crece con las aristas, no con la superficie de la API. **MEDIDO** dos veces
-por vías independientes con el mismo resultado. *(`bench/hito4-mcp.md` resumen ejecutivo #1,
-§2 y §3; `bench/gotenberg-y-mcp.md`, sección C36.)*
+**FileX's full MCP catalog —5 tools (`convert`, `inspect`, `list_targets`,
+`batch`, `job`), 215 conversion edges, 6 engines—it costs 1.605 tokens.** Add three new engines to the registry only adds the catalogue +102 tokens (+6,8 %), without new tools: the cost grows with the edges, not with the API surface. **MEASURED** twice by independent tracks with the same result. *(`bench/hito4-mcp.md` executive summary #1, §2 and §3; `bench/gotenberg-y-mcp.md`, section C36.)*
 
-**En un banco de 15 peticiones a un agente real (Claude Haiku) usando las herramientas MCP de
-FileX: 0 % de fallos silenciosos, frente al 15–17 % que da un catálogo de referencia peor
-diseñado** (sin `enum` de formatos válidos en el esquema de cada herramienta). **Salvedad de
-potencia que el propio informe declara**: con n=15 (n=3 por caso), «0 % de fallo silencioso»
-no se distingue de un 5 % real — sólo descarta con seguridad un fallo del orden del 15–17 %,
-que es justo lo que había que descartar. Medido con un solo modelo (Haiku); una medición
-relacionada indica que Sonnet falla **más** (17 %) con el catálogo escueto, y repetir este
-banco con Sonnet queda `PENDIENTE`. *(`bench/hito4-mcp.md` §4.1 y §4.4.)*
+**In a bank 15 requests to a real agent (Claude Haiku) using FileX MCP tools: 0 % of silent failures, compared with the 15–17 % that gives a worse-designed reference catalog** (without `enum` of valid formats in the scheme of each tool). **Power balance that the report itself declares**: with n=15 (n=3 per case), «0 % of silent failure” is not distinguished from a 5 % — only safely discards a failure of the order of 15–17 %,
+which is just what to rule out. Measured with one model (Haiku); a related measurement indicates that Sonnet fails **more** (17 %) with the scuetool catalog, and repeat this bank with Sonnet is left `PENDIENTE`. *(`bench/hito4-mcp.md` §4.1 and §4.4.)*
 
-**Leer la cabecera de un fichero en proceso (`inspect`) para no copiarlo antes de pasarlo a un
-sondeo externo cuesta de 2,0× a 284× menos que copiar + `ffprobe`**, según el tamaño: de 2,0×
-en un PNG de 0,04 MB a 284,4× en un TIFF de 68,7 MB (con un PNG casi vacío en 2,6× y un MP4 de
-15,5 MB en 27,6×, en el mismo barrido de cinco ficheros); el propio `inspect` cuesta 0,21–0,59 ms.
-**MEDIDO**, con una corrección explícita del proyecto sobre sí mismo: una medición anterior
-había estimado el margen «de 30× a más de 3.000×» midiendo por error sólo «abrir y leer 64
-KiB», no un `inspect` completo — el número de aquí es el corregido.
-*(`bench/hito4-mcp.md` §6.4 y resumen ejecutivo #6.)*
+**Read the header of a current file (`inspect`) to not copy it before moving it to an external probe costs 2,0× to 284× less than copy + `ffprobe`**, according to size: 2,0× in a PNG 0,04 MB to 284,4× in a TIFF 68,7 MB (with a PNG almost empty in 2,6× and a MP4 of 15,5 MB 27,6×, in the same sweep of five files); the same `inspect` costs 0,21–0,59 ms.
+**MEASURED**, with an explicit correction of the project itself: an earlier measurement had estimated the "of-the-art" margin 30× more than 3.000×» by mistake only “open and read 64 KiB, not a `inspect` complete — the number here is corrected.
+*(`bench/hito4-mcp.md` §6.4 and executive summary #6.)*
 
-**Un tercer punto de exclusión, de proceso y no de máquina, con el mismo patrón de coste
-irrisorio:** el conjunto de destinos en curso que evita que dos conversiones simultáneas
-dentro del mismo proceso pisen el mismo fichero de salida (el fallo real que lo motivó: tres
-peticiones concurrentes con tres entradas distintas a la misma ruta de salida terminaban las
-tres en `completed` con veredicto aprobado —dos `ok`, una `ok_parcial`— y sólo un fichero real
-en disco) cuesta **3,2 µs — el 0,0013 % de una conversión de ~250 ms**. **MEDIDO**, n=20.000.
-*(`bench/hito7-superficies.md`, citado también en `CLAUDE.md` trampa 26.)*
+**A third point of exclusion, process and not machine, with the same irrisory cost pattern:** the set of current destinations that prevents two simultaneous conversions within the same process from the same output file (the actual error that prompted it: three concurrent requests with three entries other than the same output route ended three in `completed` with approved verdict — two `ok`, a `ok_parcial`— and only a real file
+on disk) costs **3,2 μs — the 0,0013 % of a conversion ~250 ms**. **MEASURED**, n=20.000.
+*(`bench/hito7-superficies.md`, also quoted in `CLAUDE.md` pitfall 26.)*
 
 ---
 
-## 7. Qué NO está aquí, y por qué
+## 7. Scope and limitations
 
-Esta curación fue selectiva, no exhaustiva por pereza. Fuera quedó, con su motivo:
+This healing was selective, not exhaustive for laziness. Out, it was left with its motive:
 
-- **Cualquier cifra de OCR** (elección de `ppp`, factor `k` por motor, VRAM de PaddleOCR o
-  EasyOCR, `--psm` de Tesseract). Son el grueso numérico de `bench/` — decenas de informes —
-  pero responden a *«cómo calibrar OCR dentro de FileX»*, no a *«debería usar FileX»*. Quien
-  lo necesite tiene `bench/k-por-motor.md`, `bench/ppp-y-normalizacion.md`,
-  `bench/suelo-ppp.md` y compañía.
-- **Una comparación de velocidad entre FileX nativo (sin contenedor) y SnapOtter o
-  ConvertX.** No existe medida en `bench/`: lo único medido es SnapOtter contra ConvertX entre
-  sí (`bench/competidores.md`, en una VM restringida) y FileX-en-contenedor contra Gotenberg
-  (`bench/oraculo-y-gotenberg.md`, en la máquina nativa). Inventar la primera comparación
-  habría violado la regla explícita de este encargo. **Queda como hueco real, declarado, no
-  medido esta ronda.**
-- **Las cifras de `bench/gpu-fase1.md`/`bench/gpu-fase2.md` tal como se publicaron
-  originalmente.** El ×8,39 de HEVC que ahí se cita quedó **refutado por incompleto** en
-  `bench/hito2-nvenc.md` §5 (era real para un clip largo suelto, pero se citaba como el
-  escenario de lote, que es justo el que la GPU pierde). Se usa aquí la versión corregida.
-- **El coste de `min(alfa)`, PSNR, RMSE y demás reglas de fidelidad (grupo C).** Son entre
-  70× y 8.200× el contrato de 5 puntos (`bench/verificador-fidelidad.md` §2.2) y sólo se pagan
-  si se pide comparación píxel a píxel — no forman parte del argumento de «verificar es
-  barato», que es sobre el contrato de declaración, no sobre fidelidad de contenido.
-- **Bugs de infraestructura encontrados durante la construcción de FileX** (contenedores
-  `soffice` que sobreviven 37 minutos a un `taskkill /F /T`, Docker Desktop tardando 45
-  minutos en volver a arrancar). Son reales y están en `bench/hito5-documental.md` §4.4 y
-  §2.1, pero documentan robustez de la propia obra en construcción, no una cifra que ayude a
-  decidir si usarla.
-- **Cualquier cifra de `bench/` sin `n` declarado o marcada `PENDIENTE`/`INFERIDO`.**
+- **Any OCR number** (election `ppp`, factor `k` by motor, PaddleOCR VRAM or EasyOCR, `--psm` of Tesseract). They are the numerical thick of `bench/` — dozens of reports — but they respond to *«how to calibrate OCR within FileX»*, no *«I should use FileX»*. Whoever needs it has `bench/k-por-motor.md`, `bench/ppp-y-normalizacion.md`,
+  `bench/suelo-ppp.md` and company.
+- **A speed comparison between Native FileX (without container) and SnapOtter or ConvertX.** There is no measure `bench/`: the only thing measured is SnapOtter against ConvertX to each other (`bench/competidores.md`, in a restricted VM) and FileX-in-container against Gotenberg (`bench/oraculo-y-gotenberg.md`, inventing the first comparison would have violated the explicit rule of this commission. **It's like a real gap, declared, not
+  measured this round.**
+- **Figures `bench/gpu-fase1.md`/`bench/gpu-fase2.md` as originally published.** The ×8,39 from HEVC that he met there **rebutted by incomplete** in
+  `bench/hito2-nvenc.md` §5 (it was real for a long, loose clip, but it was cited as the batch scenario, which is just the one that the GPU loses.
+- **The cost of `min(alfa)`, PSNR, RMSE and other fidelity rules (C group)).** They're between 70× and 8.200× the contract 5 points (`bench/verificador-fidelidad.md` §2.2) and only paid if pixel to pixel is asked to compare — they are not part of the argument of “verifying is cheap”, which is about the declaration contract, not about content fidelity.
+- **Infrastructure bugs found during the construction of FileX** (containers
+  `soffice` that survive 37 minutes to a `taskkill /F /T`, Docker Desktop taking a while 45 minutes to start again). They are real and are in `bench/hito5-documental.md` §4.4 and §2.1, but they document robustness of the construction work itself, not a figure that helps decide whether to use it.
+- **Any number of `bench/` without `n` declared or marked `PENDIENTE`/`INFERIDO`.**
 
 ---
 
-*Cada cifra de este documento fue reabierta en su fichero de origen y confirmada literalmente
-antes de publicarse aquí — la disciplina de la trampa 55 de `CLAUDE.md`. Este documento no
-sustituye a `bench/`: es un mapa hacia él.*
+*Each figure of this document was reopened in its source file and confirmed literally before it was published here — the discipline of the pitfall 55 of `CLAUDE.md`. This document does not replace `bench/`: it's a map to him.*
+
+## Report index
+
+This index covers all 113 reports, including work published after the original September summary.
+
+### Conversion and verification
+
+- [Comparison with SnapOtter and ConvertX](bench/competidores.md)
+- [Cost of verifying conversion outputs](bench/coste-verificacion.md)
+- [Declared conversions and actual engine support](bench/aristas-nominales.md)
+- [Document conversion routes and CSV output](bench/aristas-documentales-cierre.md)
+- [FATE coverage and remaining C28 and C16 cases](bench/fate-completo.md)
+- [FATE samples and supported conversion routes (C28, C16)](bench/fate-y-aristas.md)
+- [Fidelity across multi-step conversions](bench/fidelidad-caminos.md)
+- [FileX native reference results](bench/referencia-nativa.md)
+- [FileX output verification and fidelity metrics](bench/verificador-fidelidad.md)
+- [Format signature markers and remaining exceptions](bench/firmas-cierre.md)
+- [Format signature terminology in the verification contract](bench/firmas-contrato.md)
+- [Generalization of the A7 fidelity signal beyond its original corpus](bench/fidelidad-y-nucleo.md)
+- [Invocation errors and actual engine capabilities](bench/invocacion-aristas.md)
+- [Milestone 3 · Moving verification into the core](bench/hito3-mudanza.md)
+- [Milestone 5 · Containerized document conversion](bench/hito5-documental.md)
+- [Milestone 6 · Sidecar acceptance criteria](bench/hito6-sidecar.md)
+- [Page segmentation, rasterization and resolution](bench/psm-y-rasterizador.md)
+- [Phase 2 · Measurements on physical hardware](bench/results.md)
+- [Probing 62 ImageMagick conversions](bench/sondeo-imagemagick.md)
+- [Rasterization metadata for declared conversions](bench/rasteriza-declaradas.md)
+- [Reclassification of 445 conversion entries (C49)](bench/aristas-reclasificacion.md)
+- [Resolution curves and normalization checks](bench/ppp-y-normalizacion.md)
+- [Round 6 · Memory use and PCD, TGA and CUR files](bench/pcd-y-memoria.md)
+- [Round 7 · Agreement checks, probe refreshes and issues C43, C20 and C23](bench/acuerdo-y-cruce.md)
+- [Severe degradation and page curvature (B7, B20)](bench/severidad-y-curvatura.md)
+- [The fifth verification criterion and its detection rule](bench/contrato-quinto-punto.md)
+- [The resvg format family, V8 requirements and G6](bench/contrato-familia-resvg.md)
+- [Timing between file detection and moving the output](bench/ventana-antes-del-move.md)
+- [Timing checks and Gotenberg latency (N9, C35)](bench/oraculo-y-gotenberg.md)
+- [Two outstanding issues in the engine probe implementation](bench/deuda-sondeo.md)
+- [Verification of packaged images and documents](bench/cobertura-paquetes.md)
+
+### Engineering and reproducibility
+
+- [21 August · First review of project findings](bench/consolidacion-21ago.md)
+- [21 August · Second review of project findings](bench/consolidacion-2-21ago.md)
+- [21 August · Third review of project findings](bench/consolidacion-3-21ago.md)
+- [22 August · Fourth review and outstanding reports](bench/consolidacion-4-22ago.md)
+- [A shared mechanism for machine-wide locking](bench/cerrojo-unico.md)
+- [Continuous integration on hosted Windows runners](bench/ci-windows-hosted.md)
+- [Cross-process cancellation and thread lifecycle](bench/cancelacion-entre-procesos.md)
+- [Cross-process locking for destination files](bench/cerrojo-de-maquina.md)
+- [Docker environment for comparison projects](bench/docker.md)
+- [File descriptor handling for symlink race prevention (N38)](bench/toctou-fd.md)
+- [Fingerprinting data tables (N15)](bench/huella-y-tablas.md)
+- [Intermittent failures in the process cancellation test (N36)](bench/cancelacion-inestable.md)
+- [Manual approval for the self-hosted runner (C44)](bench/runner-autoalojado.md)
+- [Platform-specific results and remaining cases (N29, B23)](bench/vivo-y-residuos.md)
+- [Public documentation and evidence review](bench/documentacion-publica.md)
+- [Reliability of three concurrency tests (N30)](bench/pruebas-de-carrera-y-acciones.md)
+- [Round 1 · CPU and Docker measurements (N32, C36, B3)](bench/suelo-y-mcp.md)
+- [Round 3 · Inventory accuracy and C41](bench/saneo-inventario.md)
+- [Round 4 · CI compatibility and contract checks (C42, C27, C20)](bench/ci-y-contrato.md)
+- [Round 5 · Interpreter fingerprints and runner coverage](bench/huella-y-runner.md)
+- [Symlink race conditions in Linux file access (C5)](bench/symlink-toctou.md)
+- [Temporary PDF files on Windows and compressed pages](bench/temporales-pdf.md)
+- [Windows runner logs and failure modes across five modules](bench/ci-windows-trazas.md)
+- [Writable formats and exceptions in the conversion inventory (C50, C28)](bench/aristas-escribibles.md)
+
+### GPU and media
+
+- [Audio bitrate and multi-file output patterns (N28, C22)](bench/patron-multifichero.md)
+- [AVI routes and content comparison](bench/rutas-avi.md)
+- [Batch B · Measured audio bitrate and C25](bench/aristas-y-tasa-audio.md)
+- [Estimating the VRAM budget (N31, N26)](bench/presupuesto-vram.md)
+- [GPU evaluation · Phase 1](bench/gpu-fase1.md)
+- [GPU lock interoperability across interpreters](bench/lock-entre-interpretes.md)
+- [GPU locking from Python (C38, C39)](bench/lock-desde-python.md)
+- [Machine-wide GPU locking and its limits](bench/lock-de-maquina.md)
+- [Milestone 2 · NVENC probing and fallback](bench/hito2-nvenc.md)
+- [Per-track bitrate and remaining C25 cases (N28)](bench/bitrate-por-pista.md)
+- [Probing 70 FFmpeg conversions](bench/sondeo-ffmpeg.md)
+- [Video bitrate and locking during encoding (N4)](bench/bitrate-y-lock.md)
+
+### Interfaces and services
+
+- [Authority handling in file URIs (N37)](bench/uri-authority.md)
+- [Cancellation and separation of the service and protocol layers](bench/cancelacion-y-servicio.md)
+- [Capabilities of the MCP Python SDK](bench/sdk-mcp-capacidades.md)
+- [Command-line interface refinements](bench/pulido-cli.md)
+- [Concurrent access to cached roots (N34)](bench/roots-concurrencia.md)
+- [Excessive denials for mixed roots (N35)](bench/raices-mixtas.md)
+- [Filesystem boundaries and error reporting in MCP servers](bench/mcp-refs-confinamiento.md)
+- [Five open questions from the MCP evaluation](bench/mcp-cabos-sueltos.md)
+- [Folder watcher and agreement checks on the CPU and Docker runner](bench/cierre-watcher-y-acuerdo.md)
+- [Folder watching outside Windows and incomplete files](bench/watcher-y-desechables.md)
+- [Gotenberg evaluation and MCP inventory (C35, C36)](bench/gotenberg-y-mcp.md)
+- [MCP follow-up on C4 and C5](bench/mcp-cabos-2.md)
+- [MCP inventory and declared limits (C36, C28, C16)](bench/mcp-cabos-y-techos.md)
+- [MCP Tasks (SEP-1686) and the FileX job identifier](bench/tasks-protocolo.md)
+- [MCP tool selection with a large catalog](bench/saturacion-herramientas.md)
+- [MCP usability comparison of MarkItDown and Docling](bench/mcp-ergonomia.md)
+- [Milestone 4 · MCP integration](bench/hito4-mcp.md)
+- [Milestone 7 · Folder watcher, HTTP API and R10](bench/hito7-superficies.md)
+- [Multimedia MCP server responses after conversion](bench/mcp-refs-multimedia.md)
+- [Path restrictions in three multimedia MCP servers and validation costs](bench/confinamiento-multimedia.md)
+- [Probing containerized document conversions](bench/sondeo-documental.md)
+- [Reproducible container dependencies](bench/contenedor-publicable.md)
+- [Verification of container shutdown](bench/contenedor-parar.md)
+
+### OCR and document recognition
+
+- [Deskew and OCR fidelity on the d4 corpus (B8)](bench/deskew-y-fidelidad.md)
+- [Engine-specific scale factors across four documents](bench/k-por-motor.md)
+- [Four additional Tesseract configurations (B23)](bench/k-tesseract-y-configs-faltantes.md)
+- [Ghostscript page segmentation and raw formats](bench/psm-gs-y-crudos.md)
+- [Ghostscript pixel verification and OCR](bench/verificador-ghostscript.md)
+- [GPU evaluation · Phase 2 and OCR feasibility](bench/gpu-fase2.md)
+- [OCR degradation indicators and page segmentation (B7, B8)](bench/senal-severidad-y-psm.md)
+- [OCR metric definition and migration costs](bench/metrica-ocr.md)
+- [OCR resolution sweep from 100 to 150 dpi](bench/suelo-ppp.md)
+- [OCR results at native resolution](bench/ocr-ppp-nativos.md)
+- [OCR scale factor and engine mode sensitivity (B16, B23, B24)](bench/k-oem-acantilados.md)
+- [OCR scale factors above 1.60](bench/k-borde-rejilla.md)
+- [OCRmyPDF preprocessing under WSL](bench/ocrmypdf.md)
+- [PNG pHYs metadata in PaddleOCR, RapidOCR and EasyOCR](bench/phys-multimotor.md)
+- [RapidOCR memory peaks during text recognition (B22)](bench/cajas-rapidocr.md)
+- [Round 11 · Conversion coverage and CPU OCR](bench/ronda-11.md)
+- [Round 12 · OCR through MCP and the folder watcher](bench/ronda-12.md)
+- [Running Marker with the GPU lock held (B3)](bench/marker-con-lock.md)
+- [Tesseract page segmentation modes 3 and 11 at low resolution](bench/psm-suelo-ppp.md)
+- [The d5 corpus, the 100 dpi threshold and rasterization](bench/corpus-d5.md)
+- [The escaneado_d4 OCR sample and PaddleOCR asymmetry](bench/corpus-d4.md)
+- [Underestimation in the RapidOCR VRAM model (N27)](bench/vram-rapidocr.md)
+- [Worker recycling costs in the production OCR sidecar](bench/ocr-produccion-sidecar.md)

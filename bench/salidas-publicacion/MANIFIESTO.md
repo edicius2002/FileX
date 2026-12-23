@@ -1,37 +1,28 @@
-# Publicación del repositorio — 31/08/2026
+# Publication of the repository — 31/08/2026
 
 ## `commit-map-20260831.txt`
 
-Las **64 parejas `viejo → nuevo`** que produjo el `git filter-repo --replace-text` con el
-que se borró la credencial de SnapOtter de las 65 revisiones. Copiado de
-`.git/filter-repo/commit-map`, que **no se versiona y se pierde con cualquier clon nuevo**.
+The **64 couples `viejo → nuevo`** which produced the `git filter-repo --replace-text` with which the SnapOtter credential of the 65 revisions. Copy of
+`.git/filter-repo/commit-map`, that **it doesn't version and it gets lost with any new clone**.
 
-**Por qué está aquí.** La reescritura mató **todos** los hashes anteriores al 31/08, y el
-repositorio los citaba: 16 citas en 9 ficheros, **0 de ellas resolvía**. Con este mapa se
-repararon las cuatro que eran de FileX; la quinta —`e1a6226`— **no es de este repositorio**,
-es del clon de marker, y por eso no resuelve y no hay que repararla. Sin el mapa, ninguna
-de las dieciséis se podía reparar sin adivinar.
+**Why is he here.** The rewriting killed **all of you** the hashes before 31/08, and the repository summoned them: 16 appointments in 9 files, **0 of them solved**. With this map, the four that were of FileX were repaired; the fifth —`e1a6226`— **it's not from this repository**, it is from the marker clone, and that's why it doesn't solve and it doesn't have to be repaired. Without the map, none of the sixteen could be repaired without guessing.
 
-| Vieja | Nueva | Commit |
+| Old | New | Commit |
 |---|---|---|
-| `1fb5024` | `dcd4057` | Doce mediciones y la consolidación de los maestros |
-| `3707751` | `c2f6a59` | Hitos 3 y 4, y W9 cerrado dentro del propio núcleo de FileX |
-| `69f08df` | `13181f6` | La arista tenía una sexta dimensión y le faltaba: la huella |
-| `7b90175` | `907de96` | LOS SIETE HITOS, HECHOS |
+| `1fb5024` | `dcd4057` | Twelve measurements and teacher consolidation |
+| `3707751` | `c2f6a59` | Hints 3 and 4, and W9 closed inside the FileX core itself |
+| `69f08df` | `13181f6` | The Arista had a sixth dimension and was missing: the footprint |
+| `7b90175` | `907de96` | All seven milestones completed |
 
-## Lo que se borró de `.git/filter-repo/`, y por qué — MEDIDO
+## What was erased from `.git/filter-repo/`, and why —
 
-`fast-export.original` (57 110 035 B) **conservaba las 48 ocurrencias de la credencial**:
-exactamente las que el `--replace-text` había quitado del historial. No está en la base de
-objetos y **no se empuja**, pero vive dentro de `.git`, así que viaja en cualquier copia del
-directorio o `tar` del repositorio. `fast-export.filtered` (56 902 401 B) tiene **0**, y es
-peso muerto igual.
+`fast-export.original` (57 110 035 B) **I kept the 48 credential occurrences**:
+exactly what the `--replace-text` he's not at the object base and he's taken off the record **don't push**, but he lives inside `.git`, so travel in any copy of the directory or `tar` of the repository. `fast-export.filtered` (56 902 401 (B) has **0**, and it's dead weight equal.
 
-**Borrar el historial no borra el residuo de la herramienta que lo borró.** Se conserva
-`commit-map` —5 293 B, `0` ocurrencias, comprobado— porque es la única trazabilidad de la
-operación, y se copia aquí para que sobreviva al clon.
+**Delete the history does not erase the residue of the tool that erased it.** Preserved
+`commit-map` —5 293 B, `0` occurrences, proven—because it's the only traceability of the operation, and it's copied here to survive the clone.
 
-Reproduce el control:
+Play control:
 
 ```sh
 SECRETO=<la contrasena de SnapOtter, que NO se escribe aqui>
@@ -39,12 +30,7 @@ grep -c "$SECRETO" .git/filter-repo/fast-export.original   # 48
 grep -c "$SECRETO" .git/filter-repo/commit-map             # 0
 ```
 
-> **Y este fichero estuvo a punto de deshacer lo que documenta.** La primera version
-> escribia la credencial literal en las dos ordenes de arriba — es decir, la devolvia al
-> repositorio dentro del informe que celebraba haberla quitado. **Lo caso `ci/integridad.py`
-> en su PRIMERA pasada**, con dos hallazgos en las lineas 37 y 38 de este mismo fichero.
-> Un control que se escribe con el secreto dentro no es un control: es una fuga con forma
-> de prueba.
+> **And this file was about to undo what it documents.** The first version wrote the literal credential in the two orders above — that is, it returned to the repository within the report that it was celebrating having taken it away. **I'll take it `ci/integridad.py` in his FIRST past**, with two findings on the lines 37 and 38 of this same file.
+> A control that is written with the secret inside is not a control: it is a test-shaped escape.
 
-> **La credencial sigue viva en el contenedor.** Borrarla del repositorio no la cambia en
-> SnapOtter: eso es una acción aparte y **sigue PENDIENTE**.
+> **The credential is still alive in the container.** Erasing it from the repository doesn't change it on SnapOtter: that's a separate action and **still pending**.

@@ -1,575 +1,453 @@
-# 00 — Componentes MCP: qué se lleva FileX, de dónde, y en qué estado
+# 00 — MCP Components: Sources and implementation status
 
-**Consolidación de `analysis/00-mcp-filesystem.md` (56 KB) y `analysis/00-mcp-multimedia.md` (90 KB)**, más lo que
-ya estaba fijado en `analysis/00-mcp-patrones.md`, `analysis/kordoc-y-mcps-menores.md` y `bench/mcp-ergonomia.md`.
-Cierra la fase 1 de `PRUEBAS-MCP-REFS.md` §5.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/00-mcp-componentes.md)
 
-Los dos análisis de origen son 146 KB de prosa. Este documento es lo que se lee al construir: **una fila por pieza
-concreta, con su cita, su licencia y su veredicto.** No repite el razonamiento — está en los originales, y cada fila
-apunta a la sección que lo sostiene.
+**Consolidation `analysis/00-mcp-filesystem.md` (56 KB) and `analysis/00-mcp-multimedia.md` (90 KB)**, more than was already set `analysis/00-mcp-patrones.md`, `analysis/kordoc-y-mcps-menores.md` and `bench/mcp-ergonomia.md`.
+Close the phase 1 of `PRUEBAS-MCP-REFS.md` §5.
 
-**Método.** Síntesis y lectura. Nada ejecutado, nada instalado, sin GPU. He verificado en el código fuente de
-`repos/mcp-refs/` una muestra de las citas de mayor valor (las 12 marcadas con ✔ en la tabla maestra); el resto se
-traslada tal como lo dejaron los análisis de origen, conservando sus marcas `[no verificado]`. Donde he encontrado
-que un análisis de origen se equivoca, no lo he suavizado: está en §3.
+The two origin analyses are 146 KB of prose. This document is what you read when you build: **a row per specific piece, with your appointment, your license and your verdict.** It does not repeat the reasoning — it is in the originals, and each row points to the section that holds it.
 
-**Las cuatro etiquetas de veredicto**, y se usan exactamente así:
+**Method.** Synthesis and reading. Nothing executed, nothing installed, without GPU. I have verified in the source code
+`repos/mcp-refs/` a sample of the most valuable quotations (the 12 marked with ✔ in the master table); the rest is moved as the origin analysis left, keeping their marks `[no verificado]`. Where I found that an origin analysis was wrong, I didn't smooth it: it's in §3.
 
-| Etiqueta | Significa |
+**The four veredicto tags**, and used exactly like that:
+
+| Tag | It means |
 |---|---|
-| **COPIAR TAL CUAL** | Licencia permisiva y encaja sin adaptación. Incluye patrones de diseño de coste cero, donde «copiar» es adoptar la decisión, no el texto |
-| **ADAPTAR** | La idea sirve, el código hay que reescribirlo. La fila **dice qué hay que cambiar** |
-| **SOLO REFERENCIA** | Se lee y se reimplementa, nunca se copia — por licencia, por lenguaje, o porque el comportamiento concreto es discutible |
-| **DESCARTAR** | Con el motivo, para que nadie lo reconsidere |
+| **Copy verbatim** | Permissive license and fits unadapted. It includes zero cost design patterns, where "copy" is to make the decision, not the text |
+| **ADAPT** | The idea serves, the code must be rewrite it **he says that we have to change** |
+| **REFERENCE** | It is read and reimplemented, never copied — by license, by language, or because the concrete behavior is disputeable |
+| **REJECT** | For the reason, for no one to reconsider |
 
-**Aviso de licencia que corrige a todo el proyecto: `modelcontextprotocol/servers` no es MIT a secas.** Ver §3.1.
-En la columna de licencia aparece como `MIT/Apache-2.0 (transición)`.
+**License notice that corrects the entire project: `modelcontextprotocol/servers` it's not MIT in dry.** See §3.1.
+In the license column appears as `MIT/Apache-2.0 (transición)`.
 
 ---
 
-## 1. Tabla maestra: componente → repo → veredicto
+## 1. Master table: component → repo → verdict
 
-Rutas relativas a `repos/mcp-refs/`, salvo la fila marcada `ai-engines`. ✔ = cita verificada por mí en el código.
+Routes relating to `repos/mcp-refs/`, except the row marked `ai-engines`. ✔ = quote verified by me in the code.
 
-### 1.A Confinamiento del sistema de ficheros — `servers/src/filesystem`
+### 1.A File System Reliance — `servers/src/filesystem`
 
-Es la respuesta a la pregunta 4 de §2, y la corrección de `PLAN-ORQUESTADOR.md` §4.6.
+It's the answer to the question 4 of §2, and correction `PLAN-ORQUESTADOR.md` §4.6.
 
-| Componente | Repo | Fichero:línea | Licencia | Veredicto | Coste de adopción | Qué resuelve en FileX |
+| Component | Repo | File: line | License | Verdict | Adoption Cost | What solves in FileX |
 |---|---|---|---|---|---|---|
-| `isPathWithinAllowedDirectories` — predicado de contención puro, sin E/S | `servers` | `filesystem/path-validation.ts:11-86` | MIT/Apache-2.0 (transición) | **ADAPTAR** | ~4 h | El núcleo de la lista blanca de raíces. **Cambiar:** `startsWith(dir+sep)` → `PurePath.is_relative_to`; `path.resolve` → `os.path.abspath` (**no** `Path.resolve()`, que sigue enlaces); añadir `os.path.normcase` para cerrar el hueco de mayúsculas de Windows |
-| `+ path.sep` contra la vulnerabilidad de prefijo ✔ | `servers` | `filesystem/path-validation.ts:84` | MIT/Apache-2.0 | **COPIAR TAL CUAL** | 1 línea | Que `/home/u/proyecto_backup` no caiga dentro de `/home/u/proyecto`. Test que lo fija: `__tests__/path-validation.test.ts:63` |
-| Rechazo de bytes nulos en ruta y en allowlist | `servers` | `filesystem/path-validation.ts:23-25`, `:47-49` | MIT/Apache-2.0 | **COPIAR TAL CUAL** | 2 líneas | Truncamiento `foo.txt\x00.png` |
-| Allowlist vacía = denegar todo | `servers` | `filesystem/path-validation.ts:18-20` | MIT/Apache-2.0 | **COPIAR TAL CUAL** | 1 línea | Fail-closed. Un fallo de configuración no abre el disco |
-| Disciplina «predicado léxico ANTES de tocar el disco» ✔ | `servers` | `filesystem/lib.ts:107-111` | MIT/Apache-2.0 | **COPIAR TAL CUAL** | cero (decisión) | Acota el oráculo de existencia al interior de la allowlist: para lo de fuera, el disco no se consulta nunca |
-| Doble validación: ruta pedida **y** ruta real ✔ | `servers` | `filesystem/lib.ts:108` y `:118` | MIT/Apache-2.0 | **COPIAR TAL CUAL** | cero (patrón) | Enlaces simbólicos que apuntan fuera, incluidas cadenas anidadas |
-| Devolver siempre la ruta canónica al llamante ✔ | `servers` | `filesystem/lib.ts:121` | MIT/Apache-2.0 | **COPIAR TAL CUAL** | cero (patrón) | Que ninguna capa posterior —ni el subproceso ffmpeg— vuelva a ver la ruta que escribió el modelo |
-| Rama ENOENT → validar el **directorio padre real** | `servers` | `filesystem/lib.ts:122-137` | MIT/Apache-2.0 | **ADAPTAR** | ~2 h | Imprescindible para ficheros de **salida**, que por definición no existen. **Cambiar:** `os.path.realpath(p, strict=True)` (con `strict=False` se pierde la rama entera) |
-| Guardar en la allowlist la forma original **y** la resuelta ✔ | `servers` | `filesystem/index.ts:41-67` | MIT/Apache-2.0 | **ADAPTAR** | ~2 h | Sin esto, una raíz enlazada (macOS `/tmp`→`/private/tmp`, o cualquier symlink de conveniencia) deniega todo. **Cambiar:** solo la traducción a Python |
-| Filtrado de raíces inaccesibles + abortar si no queda ninguna | `servers` | `filesystem/index.ts:70-88` | MIT/Apache-2.0 | **ADAPTAR** | ~1 h | Fail-closed al arrancar |
-| `expandHome` (`~`, `~/…`) | `servers` | `filesystem/path-utils.ts:119-124` | MIT/Apache-2.0 | **ADAPTAR** | 15 min | **Cambiar:** `os.path.expanduser` de Python también expande `~usuario`, cosa que la referencia **no** hace. Lo conservador es no permitirlo |
-| Manejo de raíz de unidad Windows (único punto case-insensitive) | `servers` | `filesystem/path-validation.ts:77-82` | MIT/Apache-2.0 | **ADAPTAR** | ~1 h | **Cambiar:** generalizar con `normcase` en vez de tratar solo la letra de unidad |
-| Escritura con flag `'wx'` + `rename` atómico | `servers` | `filesystem/lib.ts:161-185` | MIT/Apache-2.0 | **ADAPTAR** | ~3 h | No escribir a través de un enlace preexistente. **Cambiar:** `os.open(O_EXCL)` + `os.replace`, y el temporal **al staging privado**, no junto al destino |
-| Casos de test de TOCTOU, como catálogo de huecos a cerrar | `servers` | `filesystem/__tests__/path-validation.test.ts:679`, `:784`, `:932` | MIT/Apache-2.0 | **COPIAR TAL CUAL** (los casos, no el código) | ~4 h portar los casos | Son los tres agujeros que la propia referencia demuestra y no tapa. FileX los cierra con `O_NOFOLLOW` y `dir_fd`, que Node no tiene y Python sí |
-| `getFileStats` | `servers` | `filesystem/lib.ts:144-155` | MIT/Apache-2.0 | **ADAPTAR** | 30 min | Chequeo de tamaño previo a convertir. Trivial (`os.stat`) |
-| Resolución de rutas relativas contra cada raíz permitida | `servers` | `filesystem/lib.ts:76-96` | MIT/Apache-2.0 | **SOLO REFERENCIA** | — | Comportamiento discutible: elige «la primera raíz que encaje», ambiguo con varias raíces. **FileX exige rutas absolutas y rechaza las relativas** |
-| `normalizePath` (WSL, `/c/…`, UNC, comillas envolventes) | `servers` | `filesystem/path-utils.ts:39-112` | MIT/Apache-2.0 | **SOLO REFERENCIA** | — | Casi todo son parches para que `fs` de Node funcione dentro de WSL. Portar solo UNC y letra de unidad si FileX soporta Windows |
-| `list_allowed_directories` como herramienta | `servers` | `filesystem/index.ts:702-717` | MIT/Apache-2.0 | **SOLO REFERENCIA** | — | Decisión de política: publicar las raíces al modelo es cómodo y es divulgación. Decidir aparte, no heredar |
-| `searchFilesWithValidation` | `servers` | `filesystem/lib.ts:374-415` | MIT/Apache-2.0 | **SOLO REFERENCIA** | — | El patrón «validar cada entrada durante el recorrido» (`:390`) es bueno; le falta límite de profundidad y de resultados, y silencia errores (`:407-409`) |
-| Mensajes de error detallados (4 variantes distinguibles) | `servers` | `filesystem/lib.ts:110`, `:119`, `:131`, `:135` | MIT/Apache-2.0 | **DESCARTAR** | — | Oráculo de existencia + fuga de la allowlist completa + **fuga de rutas de fuera del sandbox** (`:119` imprime `realPath`, que por definición está fuera). Un solo mensaje opaco constante; el detalle a stderr |
-| `read_multiple_files`: serializa el error **por ruta** en vez de propagarlo | `servers` | `filesystem/index.ts:345` | MIT/Apache-2.0 | **DESCARTAR** | — | Convierte el oráculo en una consulta por lotes: un `tools/call` con N rutas = N respuestas del oráculo |
-| Temporales creados junto al fichero destino | `servers` | `filesystem/lib.ts:171`, `:269` | MIT/Apache-2.0 | **DESCARTAR** | — | Si el proceso muere queda basura en el directorio del usuario. FileX produce ficheros grandes con procesos que pueden morir: staging propio con limpieza garantizada |
-| `read_media_file` — MIME deducido de la **extensión** | `servers` | `filesystem/index.ts:280-295` | MIT/Apache-2.0 | **DESCARTAR** | — | Antipatrón para un conversor: el tipo determina qué motor se invoca, y la extensión la escribe el agente. Ver `isHeif` en §1.F |
-| `convertToWindowsPath` (`/c/…`, `/mnt/c/…`) | `servers` | `filesystem/path-utils.ts:9-32` | MIT/Apache-2.0 | **DESCARTAR** | — | Complejidad sin beneficio salvo que FileX acepte rutas estilo WSL del LLM. Superficie de bugs |
-| `applyFileEdits` (edición por coincidencia de texto), `tailFile`/`headFile` | `servers` | `filesystem/lib.ts:194-282`, `:285-372` | MIT/Apache-2.0 | **DESCARTAR** | — | Un conversor no edita ficheros por texto ni pagina líneas |
+| `isPathWithinAllowedDirectories` — preached pure containment, without E/S | `servers` | `filesystem/path-validation.ts:11-86` | MIT/Apache-2.0 (transition) | **ADAPT** | ~4 h | The core of the white root list. **Change:** `startsWith(dir+sep)` → `PurePath.is_relative_to`; `path.resolve` → `os.path.abspath` (**no** `Path.resolve()`, following links); add `os.path.normcase` to close the Windows Capital Hollow |
+| `+ path.sep` against vulnerability of prefix ✔ | `servers` | `filesystem/path-validation.ts:84` | MIT/Apache-2.0 | **Copy verbatim** | 1 line | That `/home/u/proyecto_backup` don't fall inside `/home/u/proyecto`. Test that fixes it: `__tests__/path-validation.test.ts:63` |
+| Rejection of null bytes on route and on allowlist | `servers` | `filesystem/path-validation.ts:23-25`, `:47-49` | MIT/Apache-2.0 | **Copy verbatim** | 2 lines | Truncation `foo.txt\x00.png` |
+| Empty allowlist = deny all | `servers` | `filesystem/path-validation.ts:18-20` | MIT/Apache-2.0 | **Copy verbatim** | 1 line | Fail-closed. A configuration failure does not open the disk |
+| Discipline «Lexicon Preached BEFORE touching the disk» ✔ | `servers` | `filesystem/lib.ts:107-111` | MIT/Apache-2.0 | **Copy verbatim** | zero (decision) | Attach the oracle of existence to the interior of the allowlist: for the outside, the disc is never consulted |
+| Double validation: route requested **and** actual path ✔ | `servers` | `filesystem/lib.ts:108` and `:118` | MIT/Apache-2.0 | **Copy verbatim** | zero (pattern)) | Symbolic links that point out, including anaity chains |
+| Always return the canonical route by calling you ✔ | `servers` | `filesystem/lib.ts:121` | MIT/Apache-2.0 | **Copy verbatim** | zero (pattern)) | That no later layer—or the FFmpeg subprocess—revises the path that the model wrote |
+| ENOENT branch → validate the **directory real father** | `servers` | `filesystem/lib.ts:122-137` | MIT/Apache-2.0 | **ADAPT** | ~2 h | Imprescindible for files of **output**, that by definition do not exist. **Change:** `os.path.realpath(p, strict=True)` (with `strict=False` the whole branch is lost) |
+| Save on the allowlist the original form **and** the resolute ✔ | `servers` | `filesystem/index.ts:41-67` | MIT/Apache-2.0 | **ADAPT** | ~2 h | Without this, a root linked (macOS) `/tmp`→`/private/tmp`, or any symlink of convenience) denies everything. **Change:** only the translation to Python |
+| Inaccessible root filter + abort if there is no | `servers` | `filesystem/index.ts:70-88` | MIT/Apache-2.0 | **ADAPT** | ~1 h | Fail-closed at start |
+| `expandHome` (`~`, `~/…`) | `servers` | `filesystem/path-utils.ts:119-124` | MIT/Apache-2.0 | **ADAPT** | 15 min | **Change:** `os.path.expanduser` of Python also expand `~usuario`, thing that the reference **no** the conservative is not to allow it |
+| Windows drive root management (one case-insensitive point) | `servers` | `filesystem/path-validation.ts:77-82` | MIT/Apache-2.0 | **ADAPT** | ~1 h | **Change:** generalize with `normcase` instead of treating only the letter of unity |
+| Scripture with flag `'wx'` + `rename` at the | `servers` | `filesystem/lib.ts:161-185` | MIT/Apache-2.0 | **ADAPT** | ~3 h | Do not write through a pre-existing link. **Change:** `os.open(O_EXCL)` + `os.replace`, and temporary **al staging private**, not by fate |
+| TOCTOU test cases, as a catalog of gaps to close | `servers` | `filesystem/__tests__/path-validation.test.ts:679`, `:784`, `:932` | MIT/Apache-2.0 | **Copy verbatim** (cases, not the code) | ~4 h portar case | They are the three holes that the reference itself demonstrates and does not cover. FileX closes them with `O_NOFOLLOW` and `dir_fd`, node doesn't have and Python does |
+| `getFileStats` | `servers` | `filesystem/lib.ts:144-155` | MIT/Apache-2.0 | **ADAPT** | 30 min | Pre-translated check-in. Trivial (`os.stat`) |
+| Resolution of routes relative to each permitted root | `servers` | `filesystem/lib.ts:76-96` | MIT/Apache-2.0 | **REFERENCE** | — | Discussible behavior: chooses “the first root that fits”, ambiguous with several roots. **FileX demands absolute routes and rejects relative routes** |
+| `normalizePath` (WSL, `/c/…`, UNC, wrapping quotes) | `servers` | `filesystem/path-utils.ts:39-112` | MIT/Apache-2.0 | **REFERENCE** | — | Almost everything is patches for `fs` node works within WSL. Porte only UNC and drive letter if FileX supports Windows |
+| `list_allowed_directories` as a tool | `servers` | `filesystem/index.ts:702-717` | MIT/Apache-2.0 | **REFERENCE** | — | Policy Decision: to publish the roots to the model is comfortable and it is disclosure. To decide apart, not to inherit |
+| `searchFilesWithValidation` | `servers` | `filesystem/lib.ts:374-415` | MIT/Apache-2.0 | **REFERENCE** | — | The pattern “value each entry during the tour» (`:390`) is good; it lacks depth and results limit, and silences errors (`:407-409`) |
+| Detailed error messages (4 distinguished variants) | `servers` | `filesystem/lib.ts:110`, `:119`, `:131`, `:135` | MIT/Apache-2.0 | **REJECT** | — | Existence Oracle + Escape from the Full Allowlist + **run routes out of the sandbox** (`:119` print `realPath`, that by definition is out). A single constant opaque message; the detail to stderr |
+| `read_multiple_files`: serializes the error **by route** instead of spreading it | `servers` | `filesystem/index.ts:345` | MIT/Apache-2.0 | **REJECT** | — | Convert the oracle into a batch consultation: a `tools/call` with N routes = N oracle responses |
+| Temporals created next to the target file | `servers` | `filesystem/lib.ts:171`, `:269` | MIT/Apache-2.0 | **REJECT** | — | If the process dies there is garbage in the user directory. FileX produces large files with processes that can die: self-staying with guaranteed cleaning |
+| `read_media_file` — MIME deducted from the **extension** | `servers` | `filesystem/index.ts:280-295` | MIT/Apache-2.0 | **REJECT** | — | Antipatron for a converter: the type determines which engine is invoked, and the extension is written by the agent `isHeif` in §1.F |
+| `convertToWindowsPath` (`/c/…`, `/mnt/c/…`) | `servers` | `filesystem/path-utils.ts:9-32` | MIT/Apache-2.0 | **REJECT** | — | Fully unprofitable except that FileX accepts WSL-style routes from LLM. Bugs surface |
+| `applyFileEdits` (edit by text coincidence), `tailFile`/`headFile` | `servers` | `filesystem/lib.ts:194-282`, `:285-372` | MIT/Apache-2.0 | **REJECT** | — | A converter does not edit files by text or page lines |
 
-### 1.B Superficie del protocolo MCP — `servers/src/everything`, `filesystem`, `fetch`
+### 1.B MCP protocol surface — `servers/src/everything`, `filesystem`, `fetch`
 
-FileX solo contempla `tools`. Esto es lo que el protocolo ya ofrece y no se está usando.
+FileX only contemplates `tools`. This is what the protocol already offers and is not using.
 
-| Componente | Repo | Fichero:línea | Licencia | Veredicto | Coste de adopción | Qué resuelve en FileX |
+| Component | Repo | File: line | License | Verdict | Adoption Cost | What solves in FileX |
 |---|---|---|---|---|---|---|
-| Negociación de **roots** (init + `notifications/roots/list_changed` + fail-closed si no hay ninguna) | `servers` | `filesystem/index.ts:723-773` | MIT/Apache-2.0 | **ADAPTAR** | ~1 día | La allowlist se alimenta del cliente, sin configuración manual. **Es protocolo, no invención** — justo lo que `PLAN-ORQUESTADOR.md:266-271` da por inventar. Verificar `session.list_roots()` en el SDK Python **[no verificado]** |
-| `getValidRootDirectories` — validación de cada root (`file://`, `~`, `realpath`, descartes a stderr) | `servers` | `filesystem/roots-utils.ts:13-77` | MIT/Apache-2.0 | **ADAPTAR** | ~4 h | **Cambiar la política:** la referencia **reemplaza** la allowlist del servidor (`index.ts:181`); FileX debe **intersecar** con una allowlist de servidor inmutable, porque escribe ficheros y lanza procesos |
-| Anotaciones de herramienta (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) | `servers` | `filesystem/index.ts:370,400,425,629`; `everything/tools/gzip-file-as-resource.ts:50-55` | MIT/Apache-2.0 | **COPIAR TAL CUAL** | ~30 min | Coste cero, valor inmediato: el cliente decide cuándo pedir confirmación. **Los cuatro repos de conversión tienen cero anotaciones** (§2, pregunta 3) |
-| `resource_link` + recurso de sesión como salida de una herramienta ✔ | `servers` | `everything/tools/gzip-file-as-resource.ts:94-121`; `everything/resources/session.ts:32-80` | MIT/Apache-2.0 | **ADAPTAR** | ~1 día | Devolver la salida sin que el cliente adivine cómo leerla. **Cambiar — y es crítico:** el `outputType:"resource"` mete `compressedBuffer.toString("base64")` **entero** en el resultado (`:96`, `:113-119`). Para un MP4 eso es inviable. En FileX: `resource_link` sí, `resource` con blob **solo por debajo de un cap explícito**. Ver §3.4 |
-| Progress notifications (`progressToken` del `_meta`) | `servers` | `everything/tools/trigger-long-running-operation.ts:50-64` | MIT/Apache-2.0 | **ADAPTAR** | ~4 h | Una conversión con OCR o una recodificación H.265 tarda minutos. Sin progreso el cliente no distingue «trabajando» de «colgado». **Ninguno de los cuatro repos de conversión tiene progreso** |
-| Elicitation (preguntar al **usuario**, no al modelo; `accept`/`decline`/`cancel`) | `servers` | `everything/tools/trigger-elicitation-request.ts:56`, `:184`, `:213`, `:218` | MIT/Apache-2.0 | **ADAPTAR** | ~1 día | Contraseña de PDF, confirmación de sobrescritura, «esto usa la GPU 8 min, ¿sigo?». Es el punto de consentimiento humano que a un conversor con escritura le falta |
-| `structuredContent` + `outputSchema` | `servers` | `everything/docs/features.md:19` | CC-BY-4.0 (documentación) | **ADAPTAR** | ~4 h | El asa como objeto tipado, no como prosa que el modelo tiene que parsear. Respeta la regla 4 de `bench/mcp-ergonomia.md`: **un solo canal**, nunca `content` y `structuredContent` con la misma carga |
-| Logging estructurado con nivel controlado por el cliente | `servers` | `everything/docs/features.md:53-57`; `everything/server/roots.ts:47-54` | CC-BY-4.0 / MIT-Apache | **ADAPTAR** | ~3 h | Enviar «qué motor eligió el orquestador y por qué cayó a un fallback» al cliente, en vez de a stderr. Encaja con la regla 15 (silencio en stderr) |
-| `fetchSafely` — límite de bytes **real**, no de cabecera, + timeout con `AbortController` | `servers` | `everything/tools/gzip-file-as-resource.ts:180-248` | MIT/Apache-2.0 | **ADAPTAR** | ~4 h | Si FileX acepta URLs. El comentario de `:200-201` es el punto: `content-length` sirve para abortar pronto, pero hay que contar los bytes leídos. **Añadir lo que le falta:** bloqueo de rangos privados y **re-validación en cada redirección** |
-| `validateDataURI` — allowlist de esquema y de dominio | `servers` | `everything/tools/gzip-file-as-resource.ts:135-168` | MIT/Apache-2.0 | **ADAPTAR** | ~2 h | Ídem. **Cambiar:** allowlist vacía = todo permitido es elección de demo; en FileX vacía = nada permitido |
-| `fetch` — robots.txt con Protego + UA distinto para fetch autónomo y manual | `servers` | `fetch/src/mcp_server_fetch/server.py:23-24`, `:66-108` | MIT/Apache-2.0 | **SOLO REFERENCIA** | — | Buen patrón conceptual: «hay humano en el bucle → otra política». No hace falta salvo que FileX descargue por su cuenta |
-| Tasks (SEP-1686): `taskId`, polling, `tasks.cancel` | `servers` | `everything/docs/features.md:59-105`; `everything/server/index.ts:65-73` | CC-BY-4.0 / MIT-Apache | **SOLO REFERENCIA** | — | Alternativa estructurada al progreso para trabajos de minutos. Es reciente: **[no verificado]** el soporte en el SDK Python. No comprometerse antes de comprobarlo |
-| Aviso de seguridad al bindear fuera de localhost | `ai-engines` | `markitdown/packages/markitdown-mcp/src/markitdown_mcp/__main__.py:117-128` | MIT | **COPIAR TAL CUAL** | 10 min | Si FileX ofrece transporte HTTP. Es lo único que el markitdown oficial hace y nadie más: avisar de que no hay autenticación y el servidor lee con los privilegios del usuario |
-| `fetch` — todo lo demás (SSRF, sin límite de bytes, sin filtro de esquema, redirecciones sin revalidar) | `servers` | `fetch/src/mcp_server_fetch/server.py` completo | MIT/Apache-2.0 | **DESCARTAR** | — | **La referencia oficial admite el SSRF en su propio README** (`fetch/README.md:12`). `response.text` materializa el cuerpo entero antes de truncar; la petición de robots.txt es el primer disparo del SSRF y va sin timeout |
-| Sampling (el servidor pide inferencia al cliente) | `servers` | `everything/docs/features.md:27` | CC-BY-4.0 | **DESCARTAR** | — | Coste no acotado y sin caso de uso claro en un conversor |
-| Resource subscriptions, prompts guiados, completions | `servers` | `everything/docs/features.md:32-51` | CC-BY-4.0 | **DESCARTAR** | — | Fuera de alcance del hito 4. El watcher del hito 7 cubre la parte útil de las suscripciones sin protocolo |
+| Negotiation of **roots** (init + `notifications/roots/list_changed` + fail-closed if there is no) | `servers` | `filesystem/index.ts:723-773` | MIT/Apache-2.0 | **ADAPT** | ~1 day | The allowlist feeds on the client, without manual configuration. **It's protocol, not invention** — just what `PLAN-ORQUESTADOR.md:266-271` it's for inventing `session.list_roots()` in the SDK Python **[not verified]** |
+| `getValidRootDirectories` — validation of each root (`file://`, `~`, `realpath`, to stderr) | `servers` | `filesystem/roots-utils.ts:13-77` | MIT/Apache-2.0 | **ADAPT** | ~4 h | **Change the policy:** reference **replaces** the allowlist of the server (`index.ts:181`); FileX must **intersecting** with an unchanging server allowlist, because it writes files and launches processes |
+| Tool annotations (`readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint`) | `servers` | `filesystem/index.ts:370,400,425,629`; `everything/tools/gzip-file-as-resource.ts:50-55` | MIT/Apache-2.0 | **Copy verbatim** | ~30 min | Zero cost, immediate value: the customer decides when to order confirmation. **The four conversion reposs have zero annotations** (§2, question 3) |
+| `resource_link` + session resource as output of a tool ✔ | `servers` | `everything/tools/gzip-file-as-resource.ts:94-121`; `everything/resources/session.ts:32-80` | MIT/Apache-2.0 | **ADAPT** | ~1 day | Return the output without the client guessing how to read it. **Change — and it's critical:** the `outputType:"resource"` I'll get it `compressedBuffer.toString("base64")` **whole** in the result (`:96`, `:113-119`). For a MP4 that's unviable: `resource_link` yes, `resource` with blob **only below an explicit cap**. See §3.4 |
+| Progress notifications (`progressToken` of the `_meta`) | `servers` | `everything/tools/trigger-long-running-operation.ts:50-64` | MIT/Apache-2.0 | **ADAPT** | ~4 h | A conversion with OCR or a H-recoding.265 it takes minutes. Without progress the customer does not distinguish “working” from “collective”». **None of the four conversion reposs has progress** |
+| Elicitation (question to ask **user**, not the model; `accept`/`decline`/`cancel`) | `servers` | `everything/tools/trigger-elicitation-request.ts:56`, `:184`, `:213`, `:218` | MIT/Apache-2.0 | **ADAPT** | ~1 day | PDF Password, Overwriting Confirmation, "This uses the GPU 8 min, Is it?" It is the point of human consent that a writer with writing has a lack of |
+| `structuredContent` + `outputSchema` | `servers` | `everything/docs/features.md:19` | CC-BY-4.0 (documentation) | **ADAPT** | ~4 h | The handle as a typical object, not as a prose that the model has to pars. Respect the rule 4 of `bench/mcp-ergonomia.md`: **one single channel**, never `content` and `structuredContent` with the same load |
+| Structured Logging with Level Controlled by the Customer | `servers` | `everything/docs/features.md:53-57`; `everything/server/roots.ts:47-54` | CC-BY-4.0 / MIT-Apache | **ADAPT** | ~3 h | Send "what engine the orchestrator chose and why it fell to a failedback" to the customer, instead of stderr. It fits with the rule 15 (silence in stderr) |
+| `fetchSafely` — bytes limit **actual**, no header, + timeout with `AbortController` | `servers` | `everything/tools/gzip-file-as-resource.ts:180-248` | MIT/Apache-2.0 | **ADAPT** | ~4 h | If FileX accepts URLs. The Comment `:200-201` it's the point: `content-length` it's good to abort soon, but you have to count the read bytes. **Add what you need:** locking of private ranges and **re-valuation in each redirect** |
+| `validateDataURI` — allowlist of schema and domain | `servers` | `everything/tools/gzip-file-as-resource.ts:135-168` | MIT/Apache-2.0 | **ADAPT** | ~2 h | Same as above. **Change:** empty allowlist = all allowed is demo choice; in empty FileX = nothing allowed |
+| `fetch` — robots.txt with different Protest + AU for autonomous fetch and manual | `servers` | `fetch/src/mcp_server_fetch/server.py:23-24`, `:66-108` | MIT/Apache-2.0 | **REFERENCE** | — | Good conceptual pattern: “There is human in the loop → another policy." It is not necessary except that FileX downloads on its own |
+| Tasks (SEP-1686): `taskId`, chicking, `tasks.cancel` | `servers` | `everything/docs/features.md:59-105`; `everything/server/index.ts:65-73` | CC-BY-4.0 / MIT-Apache | **REFERENCE** | — | Structured alternative to progress for minutes. It is recent: **[not verified]** support on the SDK Python. Do not commit before checking it |
+| Safety notice when bindear outside localhost | `ai-engines` | `markitdown/packages/markitdown-mcp/src/markitdown_mcp/__main__.py:117-128` | MIT | **Copy verbatim** | 10 min | If FileX offers HTTP transport. It is the only thing that the official markitdown does and no one else: notice that there is no authentication and the server reads with the privileges of the user |
+| `fetch` — all other (SSRF, without bytes limit, without schema filter, redirects without revalidar) | `servers` | `fetch/src/mcp_server_fetch/server.py` complete | MIT/Apache-2.0 | **REJECT** | — | **The official reference supports SSRF in its own README** (`fetch/README.md:12`). `response.text` materializes the entire body before truncating; the request robots.txt it's the first shot of the SSRF and it's without timeout |
+| Sampling (the server asks for customer inference) | `servers` | `everything/docs/features.md:27` | CC-BY-4.0 | **REJECT** | — | Uncoated and no case of clear use on a converter |
+| Resource subscriptions, guided prompts, completions | `servers` | `everything/docs/features.md:32-51` | CC-BY-4.0 | **REJECT** | — | Out of reach of the milestone 4. The watcher of the milestone 7 covers the useful part of subscriptions without protocol |
 
-### 1.C Estructura del servidor y tamaño del catálogo
+### 1.C Server structure and catalog size
 
-Es la respuesta a las preguntas 2 y 3 de §2.
+It's the answer to the questions 2 and 3 of §2.
 
-| Componente | Repo | Fichero:línea | Licencia | Veredicto | Coste de adopción | Qué resuelve en FileX |
+| Component | Repo | File: line | License | Verdict | Adoption Cost | What solves in FileX |
 |---|---|---|---|---|---|---|
-| Troceado `tools/<dominio>.py` + `server.py` que **solo registra** + `config.py` ✔ | `ffmpeg-mcp-lite` | `src/ffmpeg_mcp_lite/server.py:1-29` | MIT | **COPIAR TAL CUAL** | ~2 h | La forma exacta que FileX necesita. 8 herramientas ≈ 811 tokens de catálogo estimados, dentro del presupuesto de ≈1 000 de la regla 5 |
-| Funciones de herramienta **sin decorador**, registradas aparte ✔ | `ffmpeg-mcp-lite` | `src/ffmpeg_mcp_lite/server.py:17-24` + `tools/*.py` (no importan `mcp`) | MIT | **COPIAR TAL CUAL** | cero (disciplina) | La separación núcleo/superficie que `00-mcp-patrones.md` atribuye a la arquitectura de kordoc, conseguida con dos líneas. El núcleo lo usan la CLI, el watcher, la API y los tests sin tocar nada |
-| `Literal[...]` en la firma en vez de validar en tiempo de ejecución | `ffmpeg-mcp-lite` | `tools/compress.py:12-14`, `tools/audio.py:12`, `tools/frames.py:14` | MIT | **COPIAR TAL CUAL** | ~1 h | Se convierte en `enum` de JSON Schema: el modelo no puede equivocarse y **el mensaje de error que enumera alternativas sobra**, porque el catálogo ya las enumeró |
-| `config.py` — rutas de binarios por variable de entorno, nunca `"ffmpeg"` literal en una herramienta ✔ | `ffmpeg-mcp-lite` | `src/ffmpeg_mcp_lite/config.py:10-21` | MIT | **ADAPTAR** | ~2 h | Parametrización de motores. **Añadir lo que no tiene:** timeouts, tamaño máximo de entrada, tope de duración. `grep timeout\|max_\|limit` sobre su `src/` → **0 resultados** |
-| Salida confinada a un directorio configurado + nombre derivado de la entrada | `ffmpeg-mcp-lite` | `config.py:13-21` + `tools/convert.py:35-36` | MIT | **ADAPTAR** | ~4 h | **El modelo no elige dónde escribir.** Es media regla 12 gratis. **Cambiar:** cerrar las dos fugas (`tools/merge.py:38-39` y `tools/subtitles.py:72-73` aceptan `output_path` arbitrario) y **añadir el confinamiento de entrada**, que no existe: `resolve()` normaliza pero no compara contra ninguna raíz |
-| `_run_ffmpeg_with_fallback` — intento primario y degradación | `video-audio-mcp` | `server.py:332-348` | MIT | **ADAPTAR** | ~2 h | La degradación automática (copiar códec → recodificar) es correcta y FileX la necesita. **Cambiar:** comunicarla con un **código de aviso estructurado**, no cambiando la palabra «primary» por «fallback» en una frase (`:336`/`:340`) |
-| Factory + Strategy para backends intercambiables | `image-worker-mcp` | `src/services/types.ts:49-57`, `src/services/factory.ts:8-71` | MIT | **SOLO REFERENCIA** | — | Aplicable al registro de motores de FileX, pero en TypeScript y con un fallo de arranque (fila siguiente). El registro por reflexión de transmute (`PLAN-ORQUESTADOR.md` §4.3) ya cubre esto mejor |
-| Singleton de módulo `config = Config()` capturado por `from ..config import config` | `ffmpeg-mcp-lite` | `src/ffmpeg_mcp_lite/config.py:23` | MIT | **SOLO REFERENCIA** | — | Es una **trampa documentada**: reasignar `config.config` no afecta a los módulos que ya capturaron la instancia. FileX tendrá el problema idéntico con el singleton de motor caliente (regla 14). Ver el fixture de §1.F |
-| `RESEARCH.md`: decidir la superficie de herramientas **antes** de escribirla | `ffmpeg-mcp-lite` | `RESEARCH.md:150-334` (comparativa de 5 MCP de ffmpeg, prioridad P0/P1 en §5.3) | MIT | **SOLO REFERENCIA** | — | Práctica, no código. Es el único de los seis repos que lo hizo, y se nota en el resultado |
-| **27 herramientas planas, una por parámetro de ffmpeg** | `video-audio-mcp` | `server.py` completo (grep `@mcp.tool` = 27 ✔) | MIT | **DESCARTAR** | — | Regla 5 violada al máximo. **Nueve de las 27 son tres líneas de diccionario sobre el mismo helper** (`server.py:332-348`), y cinco nombres empiezan por `set_video_audio_track_…`. Todas caben en argumentos opcionales de 3 herramientas |
-| Construir los servicios en el **constructor** del servidor | `image-worker-mcp` | `src/server.ts:18` | MIT | **DESCARTAR** | — | Si faltan credenciales de nube el servidor **muere al arrancar** aunque el usuario solo quisiera redimensionar, y `bin/image-worker-mcp.mjs:12` se traga el error con `.catch(() => process.exit(1))`. Un conversor no muere por una capacidad que nadie pidió |
-| Servidor de solo **prompts**, sin herramientas | `markitdown_mcp_server` | `server.py:48`, `:53` (no hay `@app.list_tools()` en 153 líneas) | MIT | **DESCARTAR** | — | **No es automatizable**: una herramienta la elige el modelo, un prompt lo invoca la persona. Un agente que consulte `tools/list` no ve nada (`-32601 Method not found`, verificado en ejecución) |
-| `os.system("notify-send …")` al arrancar | `markitdown_mcp_server` | `__init__.py:8` | MIT | **DESCARTAR** | — | Un servidor stdio no ejecuta comandos de escritorio al arrancar. Falla en Windows |
-| `ls` que lista cualquier directorio del disco, tres veces en la misma cadena | `markitdown_mcp_server` | `server.py:87-136` (agrupado `:111-115`, sin extensión `:116-117`, numerado `:120-122`) | MIT | **DESCARTAR** | — | Máximo coste en tokens por mínimo valor, y sin confinamiento |
+| Troceado `tools/<dominio>.py` + `server.py` that **only records** + `config.py` ✔ | `ffmpeg-mcp-lite` | `src/ffmpeg_mcp_lite/server.py:1-29` | MIT | **Copy verbatim** | ~2 h | The exact way FileX needs. 8 tools ≈ 811 estimated catalog tokens, within the budget ≈1 000 of the rule 5 |
+| Tool functions **without decorator**, registered separately ✔ | `ffmpeg-mcp-lite` | `src/ffmpeg_mcp_lite/server.py:17-24` + `tools/*.py` (they don't matter `mcp`) | MIT | **Copy verbatim** | zero (discipline) | Core/surface separation `00-mcp-patrones.md` attributes to kordoc architecture, with two lines. The core is used by CLI, watcher, API and tests without touching anything |
+| `Literal[...]` in the firm instead of validating in time of execution | `ffmpeg-mcp-lite` | `tools/compress.py:12-14`, `tools/audio.py:12`, `tools/frames.py:14` | MIT | **Copy verbatim** | ~1 h | It becomes `enum` JSON Schema: The model cannot be mistaken and **the error message that lists leftover alternatives**, because the catalogue already listed them |
+| `config.py` — binary routes per environment variable, never `"ffmpeg"` literal in a tool ✔ | `ffmpeg-mcp-lite` | `src/ffmpeg_mcp_lite/config.py:10-21` | MIT | **ADAPT** | ~2 h | Parameterization of engines. **Add what you don't have:** timeouts, maximum input size, duration cap. `grep timeout\|max_\|limit` on its `src/` → **0 results** |
+| Confined output to a configured directory + name derived from the input | `ffmpeg-mcp-lite` | `config.py:13-21` + `tools/convert.py:35-36` | MIT | **ADAPT** | ~4 h | **The model does not choose where to write.** It's a half-rule 12 free. **Change:** close the two leaks (`tools/merge.py:38-39` and `tools/subtitles.py:72-73` accept `output_path` arbitrary) and **add the infining**, that there is no: `resolve()` normalizes but does not compare to any root |
+| `_run_ffmpeg_with_fallback` — primary attempt and degradation | `video-audio-mcp` | `server.py:332-348` | MIT | **ADAPT** | ~2 h | Automatic degradation (copiar co-decides → recodify) is correct and FileX needs it. **Change:** communicate with a **structured notice code**, not changing the word "primary" by "fallback" in a phrase (`:336`/`:340`) |
+| Factory + Strategy for interchangeable backends | `image-worker-mcp` | `src/services/types.ts:49-57`, `src/services/factory.ts:8-71` | MIT | **REFERENCE** | — | Applicable to the FileX engine log, but in TypeScript and with a startup failure (Next row). The transmute reflection record (`PLAN-ORQUESTADOR.md` §4.3) you're already covering this better |
+| Singleton module `config = Config()` captured by `from ..config import config` | `ffmpeg-mcp-lite` | `src/ffmpeg_mcp_lite/config.py:23` | MIT | **REFERENCE** | — | Is a **documented pitfall**: reassignment `config.config` does not affect the modules that have already captured the instance. FileX will have the same problem with the hot motor singleton (reglation 14). See the fixture §1.F |
+| `RESEARCH.md`: decide the tool surface **before** to write it | `ffmpeg-mcp-lite` | `RESEARCH.md:150-334` (comparative 5 MCP FFmpeg, priority P0/P1 in §5.3) | MIT | **REFERENCE** | — | Practice, not code. It is the only one of the six repos that did it, and it is noted in the result |
+| **27 flat tools, one per parameter of FFmpeg** | `video-audio-mcp` | `server.py` complete (grep `@mcp.tool` = 27 ✔) | MIT | **REJECT** | — | Rule 5 raped to the maximum. **Nine of the 27 are three lines of dictionary about the same helper** (`server.py:332-348`), and five names start by `set_video_audio_track_…`. All fit in optional arguments of 3 tools |
+| Building services in the **builder** of the server | `image-worker-mcp` | `src/server.ts:18` | MIT | **REJECT** | — | If cloud credentials are missing the server **dies when it starts** even if the user only wanted to re-size, and `bin/image-worker-mcp.mjs:12` swallows the mistake `.catch(() => process.exit(1))`. A converter doesn't die for a capacity nobody asked |
+| Single server **prompts**, without tools | `markitdown_mcp_server` | `server.py:48`, `:53` (there is no `@app.list_tools()` in 153 lines) | MIT | **REJECT** | — | **It's not automated**: a tool chooses the model, a prompt invokes it by the person. An agent that consults `tools/list` he sees nothing (`-32601 Method not found`, verified in execution) |
+| `os.system("notify-send …")` when it starts | `markitdown_mcp_server` | `__init__.py:8` | MIT | **REJECT** | — | A stdio server does not run desktop commands when booting |
+| `ls` that lists any directory of the disc, three times in the same chain | `markitdown_mcp_server` | `server.py:87-136` (grouping `:111-115`, without extension `:116-117`, numbered `:120-122`) | MIT | **REJECT** | — | Maximum cost in tokens for minimum value, and without confinement |
 
-### 1.D Contrato de salida — qué se devuelve tras convertir
+### 1.D Output Contract — what is returned after conversion
 
-Es la respuesta a las preguntas 1 y 6 de §2.
+It's the answer to the questions 1 and 6 of §2.
 
-| Componente | Repo | Fichero:línea | Licencia | Veredicto | Coste de adopción | Qué resuelve en FileX |
+| Component | Repo | File: line | License | Verdict | Adoption Cost | What solves in FileX |
 |---|---|---|---|---|---|---|
-| Recorte del `ffprobe` a los campos que importan ✔ | `ffmpeg-mcp-lite` | `tools/info.py:46-88` (comentario `# Extract key information for a cleaner response`, `:48`) | MIT | **COPIAR TAL CUAL** | ~2 h | La regla 3 (lectura acotada) aplicada al caso binario: de miles de tokens de `ffprobe` crudo a unos cientos. 4 campos de formato y 3–7 por stream. **Es el `inspect` de FileX, ya escrito** |
-| Respuesta como **objeto estructurado** (`format`, `width`, `height`, `size`, `savedTo`, `source`) | `image-worker-mcp` | `src/tools/sharp.ts:278-297` | MIT | **ADAPTAR** | ~3 h | Es el único de los cuatro que no devuelve prosa, y los campos son los correctos. **Cambiar:** sacar el base64 del JSON (fila más abajo) y añadir `duration_ms`, `motor_usado`, `camino_recorrido`, `warnings[]` — los campos que `PLAN-ORQUESTADOR.md` §4.4 exige |
-| Métricas de resultado en la respuesta (original / comprimido / % de reducción) | `ffmpeg-mcp-lite` | `tools/compress.py:71-81` | MIT | **ADAPTAR** | ~1 h | **La única herramienta de los cuatro repos que le dice al modelo si la operación consiguió su objetivo**, y cuesta ~40 tokens. **Cambiar:** emitirlo como objeto, no como prosa multilínea |
-| Extracción de fotogramas como **proyección** de un binario | `ffmpeg-mcp-lite` | `tools/frames.py:10-92` | MIT | **ADAPTAR** | ~3 h | Un vídeo de 10 min se «lee» como 10 imágenes: lo más cerca que un modelo puede estar de ver el contenido. **Cambiar:** la respuesta dice cuántos frames y dónde, pero **no el patrón de nombres** (`frame_%04d.jpg` está en `frames.py:42` y nunca sale del servidor, `:92`). El modelo tiene que adivinar o listar el directorio |
-| Asa como **frase en prosa** con la ruta dentro | `video-audio-mcp`, `ffmpeg-mcp-lite` | `video-audio-mcp/server.py:33`, `:59`, `:67`, `:336`, `:340`; `ffmpeg-mcp-lite/tools/convert.py:66` | MIT | **DESCARTAR** | — | Los tres repos llegaron al asa **por necesidad física**, y la construyeron mal. La redacción **cambia según el camino interno** («codec copy» / «re-encoded» / «primary» / «fallback»). Sus propios tests lo demuestran: `ffmpeg-mcp-lite/tests/test_convert.py:22` hace `Path(result.split(": ")[1])` — **parsear la ruta partiendo el mensaje por dos puntos.** Si un test tiene que hacer eso, un agente también |
-| base64 completo dentro de un JSON de texto, indentado con `null, 2` | `image-worker-mcp` | `src/tools/sharp.ts:278-297` + `src/utils.ts:63-65` | MIT | **DESCARTAR** | — | **El peor de los dos mundos**: el modelo paga el coste en tokens de la imagen y no obtiene la capacidad multimodal, porque el prefijo `data:` que antepone `bufferToBase64` hace la cadena **inválida** para el campo `data` de un `ImageContent` MCP |
-| `base64Image` como **parámetro de entrada** | `image-worker-mcp` | `src/tools/sharp.ts:22-26`, `src/tools/upload.ts:14-56` | MIT | **DESCARTAR** | — | El binario no cruza el canal MCP en **ninguna** dirección. Aceptarlo de entrada cuesta lo mismo que devolverlo |
-| **Devolver una imagen al modelo como `ImageContent`** | ninguno | `grep "type: 'image'"` sobre `image-worker-mcp/src/` → **0 resultados** ✔ | — | **DESCARTAR como precedente** | — | **No hay precedente. Es un contraejemplo, no una referencia.** FileX escribe esta regla desde cero: `ImageContent` real, cap en bytes en constantes (no un booleano que decide el modelo, `sharp.ts:50`), y por encima del cap → asa con dimensiones + `thumbnail` explícito |
-| **Umbral de bytes para decidir contenido frente a asa** | ninguno | `image-worker-mcp/src/constants.ts` son 11 líneas y no tiene ningún cap | — | **DESCARTAR como precedente** | — | Hueco confirmado: ningún repo de los seis tiene un límite de tamaño de salida. Trabajo propio de FileX |
+| Recipe of the `ffprobe` to the fields that matter ✔ | `ffmpeg-mcp-lite` | `tools/info.py:46-88` (commentary `# Extract key information for a cleaner response`, `:48`) | MIT | **Copy verbatim** | ~2 h | The rule 3 (read acquitted) applied to the binary case: of thousands of tokens of `ffprobe` raw to a few hundred. 4 format and field 3–7 by stream. **Is the `inspect` of FileX, already written** |
+| Response as **structured object** (`format`, `width`, `height`, `size`, `savedTo`, `source`) | `image-worker-mcp` | `src/tools/sharp.ts:278-297` | MIT | **ADAPT** | ~3 h | It's the only one of the four that doesn't return prose, and the fields are the right ones. **Change:** remove the base64 from the JSON (belower row) and add `duration_ms`, `motor_usado`, `camino_recorrido`, `warnings[]` — the fields `PLAN-ORQUESTADOR.md` §4.4 requires |
+| Metrics of result in response (original / compressed / % reduction) | `ffmpeg-mcp-lite` | `tools/compress.py:71-81` | MIT | **ADAPT** | ~1 h | **The only tool of the four repos that tells the model if the operation got its target**, and it costs ~40 tokens. **Change:** issue it as an object, not as multiline prose |
+| Extraction of frames as **projection** of a binary | `ffmpeg-mcp-lite` | `tools/frames.py:10-92` | MIT | **ADAPT** | ~3 h | A video of 10 min reads as 10 images: the closest a model can be to view the content. **Change:** the answer says how many frames and where, but **not the name pattern** (`frame_%04d.jpg` is in `frames.py:42` and never leaves the server, `:92`). The model has to guess or list the directory |
+| Asa as **phrase in prose** with the route inside | `video-audio-mcp`, `ffmpeg-mcp-lite` | `video-audio-mcp/server.py:33`, `:59`, `:67`, `:336`, `:340`; `ffmpeg-mcp-lite/tools/convert.py:66` | MIT | **REJECT** | — | The three reposs arrived at the asa **by physical necessity**, and they built it wrong **changes according to the internal path** («codec copy» / «re-encoded» / «primary» / «fallback»: `ffmpeg-mcp-lite/tests/test_convert.py:22` does `Path(result.split(": ")[1])` — **parsing the route starting the message by two points.** If a test has to do that, an agent too |
+| full base64 inside a text JSON, indented with `null, 2` | `image-worker-mcp` | `src/tools/sharp.ts:278-297` + `src/utils.ts:63-65` | MIT | **REJECT** | — | **The worst of the two worlds**: the model pays the cost in tokens of the image and does not obtain the multimodal capacity, because the prefix `data:` which he put before him `bufferToBase64` makes the chain **invalid** for the field `data` of a `ImageContent` MCP |
+| `base64Image` as **input parameter** | `image-worker-mcp` | `src/tools/sharp.ts:22-26`, `src/tools/upload.ts:14-56` | MIT | **REJECT** | — | The binary does not cross the MCP channel in **none** address. Accepting it from the entrance cost the same as returning it |
+| **Return an image to the model as `ImageContent`** | none | `grep "type: 'image'"` on `image-worker-mcp/src/` → **0 results** ✔ | — | **Download as a precedent** | — | **There is no precedent, it is a counterexample, not a reference.** FileX writes this rule from zero: `ImageContent` real, cap in constant bytes (not a boolean who decides the model, `sharp.ts:50`), and above the cap → asa with dimensions + `thumbnail` explicit |
+| **Bytes threshold to decide content against handle** | none | `image-worker-mcp/src/constants.ts` are 11 lines and has no caps | — | **Download as a precedent** | — | Confirmed Egg: No repo of the six has a limit of output size. FileX's own work |
 
-### 1.E Errores y avisos — qué mensaje llega al modelo
+### 1.E Errors and Notices — What Message Gets to Model
 
-Es la respuesta a la pregunta 5 de §2.
+It's the answer to the question 5 of §2.
 
-| Componente | Repo | Fichero:línea | Licencia | Veredicto | Coste de adopción | Qué resuelve en FileX |
+| Component | Repo | File: line | License | Verdict | Adoption Cost | What solves in FileX |
 |---|---|---|---|---|---|---|
-| `describeError` — tabla `errno` → frase, **solo de la superficie MCP**, y **sin la ruta** ✔ | `kordoc` | `src/mcp.ts:84-100` | MIT | **COPIAR TAL CUAL** (traduciendo los textos) | ~1 h | **La mejor pieza leída en todo el carril.** 6 entradas, ~40 tokens de código, y es el reconocimiento explícito de que el modelo necesita otro texto que la persona. La CLI importa `sanitizeError`/`classifyError` crudos; el MCP tiene su propia capa de pistas |
-| `ParseWarning` + enum `WarningCode` de 17 códigos, con `NEEDS_OCR` y umbral explícito | `kordoc` | `src/types.ts:249-277`; `src/pdf/parser.ts:257-263`; `src/pdf/quality.ts:156` (`DOC_NEEDS_OCR_PAGE_RATIO = 0.3`) | MIT | **COPIAR TAL CUAL** | ~1 día | **Resuelve el éxito parcial y el «éxito vacío» (regla 9) mejor que nada medido.** En binario el éxito parcial es *más* frecuente que en texto: pista de subtítulos perdida, recodificación silenciosa, HEIC del que solo se leyó la primera imagen del burst |
-| Cerrar el bucle: la **descripción del parámetro** dice qué hacer con el código de aviso | `kordoc` | `src/mcp.ts:160` («si el parseo tiene aviso `NEEDS_OCR`, reintenta con esta opción») | MIT | **COPIAR TAL CUAL** | ~30 min | Autocorrección en un intento, coste cero en ejecución. La salida emite una señal codificada y el catálogo le dice al modelo qué hacer con ella |
-| `raise` en vez de `return` ante fallo del motor → `isError: true` | `ffmpeg-mcp-lite` | `tools/convert.py:63-64` (idéntico en `compress.py:68`, `trim.py:64`, `audio.py:64`, `merge.py:70`, `frames.py:86`, `subtitles.py:104`, `info.py:43`) | MIT | **COPIAR TAL CUAL** | cero (disciplina) | Regla 9. **Es el único de los cuatro que lo hace bien.** Un fallo es un fallo |
-| Mensajes de validación previa: cortos, nombran la causa y dicen qué hacer | `ffmpeg-mcp-lite` | `tools/trim.py:28`, `tools/frames.py:30`, `tools/merge.py:25`, `tools/convert.py:31` | MIT | **COPIAR TAL CUAL** | cero (estilo) | Todos por debajo de 20 tokens. Los de exclusión mutua dicen la salida («usa uno u otro»). Es la forma que la regla 8 pide |
-| Enumerar las alternativas válidas en el mensaje de error | `kordoc`, `video-audio-mcp` | `kordoc/src/mcp.ts:52` (extensiones permitidas); `video-audio-mcp/server.py:838` (37 efectos `xfade`) | MIT | **ADAPTAR** | ~1 h | El patrón es el correcto (regla 8). **Cambiar:** si las alternativas caben en un `Literal`, el error sobra — el catálogo ya las enumeró. Y `video-audio-mcp` enumera los 37 efectos **tres veces**: docstring (`:778-812`), validación (`:825-836`) y error (`:838`) |
-| Junto a una instrucción de instalación, **una alternativa que el modelo puede ejecutar ahora** | `kordoc` | `src/render/rasterize.ts:34-36` (`format: "svg"` + `output_path`) | MIT | **ADAPTAR** | ~2 h | La única salida buena vista ante una dependencia ausente. Regla para FileX: si falta una capacidad, **el mensaje enumera los destinos que sí están disponibles**, y la instrucción de instalación —si se emite— va detrás, no delante |
-| `KordocError` como marcador de tipo para el saneado | `kordoc` | `src/utils.ts:23-28` | MIT | **ADAPTAR** | ~2 h | La idea (allowlist **por tipo**, no por patrón de texto) es buena. **Cambiar:** añadir los campos `code`, `hint`, `path` en vez de meterlo todo dentro de `message`, que es lo que obliga al `classifyError` frágil de más abajo |
-| `classifyError` por coincidencia de **substrings del mensaje** | `kordoc` | `src/utils.ts:166-181` | MIT | **DESCARTAR** | — | Frágil por construcción: nueve ramas sobre `err.message`, patrones en coreano, **no mira `err.code` de Node** (`ENOENT`/`EACCES`/`EISDIR` caen a `PARSE_ERROR`), y un cambio de redacción rompe la clasificación en silencio. **FileX lleva el código dentro de la excepción** |
-| `sanitizeError` binario: `KordocError` verbatim / cualquier otra cosa → constante | `kordoc` | `src/utils.ts:34-37` | MIT | **DESCARTAR** | — | Los dos extremos son malos: **filtra rutas absolutas** cuando es `KordocError` (`mcp.ts:45`, `:46`, `:71`, `:120`, `:129`) y **destruye toda la información** cuando no lo es. El régimen de saneado depende de qué clase se instanció, no de qué información es segura |
-| Descartar `result.code` al construir la respuesta MCP | `kordoc` | `src/mcp.ts:207` (usa `result.fileType` y `result.error`, tira `result.code`) | MIT | **DESCARTAR** | — | **La superficie de máquina expone menos estructura que la de humano**: la CLI sí emite los códigos en `--format json` (`cli.ts:176-183`). Es exactamente al revés de como debe ser |
-| Reenviar el `stderr` crudo del motor | los cuatro | `video-audio-mcp/server.py:36` y `:344` (**dos volcados concatenados**, en 9 herramientas); `ffmpeg-mcp-lite/tools/convert.py:64`; `image-worker-mcp/src/tools/sharp.ts:310` | MIT | **DESCARTAR** | — | Regla 8. **Es unánime y está unánimemente mal.** Un `e.stderr` de ffmpeg es banner + `configuration:` con ~50 flags + versiones de libav: 1,5–3 KB, 500–1 000 tokens por fallo |
-| Devolver el error como cadena con `isError: false` | `video-audio-mcp`, `markitdown_mcp_server` | las 27 herramientas de `video-audio-mcp`; `markitdown_mcp_server/server.py:40-41` | MIT | **DESCARTAR** | — | Regla 9 en su forma más pura. En `markitdown_mcp_server` la excepción **se inyecta donde iría el documento**, precedida de «Here is the converted document in markdown format» (`server.py:72-82`). La única forma que tiene el agente de distinguir éxito de fracaso es buscar la palabra «Error» en una frase en inglés |
-| Reenviar `npm install` / `pip install` al modelo | `kordoc` | `src/index.ts:196-200`, `src/ocr/image-ocr.ts:86-89`, `src/render/rasterize.ts:34-36` | MIT | **DESCARTAR** | — | El mismo pecado que docling-mcp (`pip install openai-whisper`, medido en `bench/mcp-ergonomia.md` §4.2). El comentario de `image-ocr.ts:85` dice que el diseño **busca deliberadamente** que atraviese el saneado. Y la inconsistencia es real: cuatro `tryImport` casi idénticos, **tres lanzan `new Error` y pierden la pista, uno lanza `KordocError` y la conserva** (`ocr/engine.ts:333-336`, `ocr/pdf-ocr.ts:184-187`, `pdf/formula/pipeline.ts:310-313`) |
+| `describeError` — table `errno` → phrase, **only of the surface MCP**, and **without the route** ✔ | `kordoc` | `src/mcp.ts:84-100` | MIT | **Copy verbatim** (translating the texts) | ~1 h | **The best piece read in the entire lane.** 6 inputs, ~40 code tokens, and it is the explicit recognition that the model needs another text than the person. CLI imports `sanitizeError`/`classifyError` raw; the MCP has its own layer of tracks |
+| `ParseWarning` + enum `WarningCode` of 17 codes, with `NEEDS_OCR` and explicit threshold | `kordoc` | `src/types.ts:249-277`; `src/pdf/parser.ts:257-263`; `src/pdf/quality.ts:156` (`DOC_NEEDS_OCR_PAGE_RATIO = 0.3`) | MIT | **Copy verbatim** | ~1 day | **Solve partial success and "empty success" (reglance) 9) better than nothing measured.** In binary the partial success is *more* frequent than in text: lost subtitle track, silent recodification, HEIC from which only the first burst image was read |
+| Close the loop: the **description of the parameter** says what to do with the warning code | `kordoc` | `src/mcp.ts:160` («if the parseo has notice `NEEDS_OCR`, reintroduce with this option») | MIT | **Copy verbatim** | ~30 min | Auto-correction in an attempt, zero cost in execution. The output emits a coded signal and the catalog tells the model what to do with it |
+| `raise` instead of `return` engine failure → `isError: true` | `ffmpeg-mcp-lite` | `tools/convert.py:63-64` (identical `compress.py:68`, `trim.py:64`, `audio.py:64`, `merge.py:70`, `frames.py:86`, `subtitles.py:104`, `info.py:43`) | MIT | **Copy verbatim** | zero (discipline) | Rule 9. **He's the only one in the four who's doing it right.** A bug is a failure |
+| Previous validation messages: short, name the cause and say what to do | `ffmpeg-mcp-lite` | `tools/trim.py:28`, `tools/frames.py:30`, `tools/merge.py:25`, `tools/convert.py:31` | MIT | **Copy verbatim** | zero (silot)) | All below 20 tokens. Mutual exclusions say the way out (“use one or another”). It is the way that the rule 8 requests |
+| List valid alternatives in the error message | `kordoc`, `video-audio-mcp` | `kordoc/src/mcp.ts:52` (extensions allowed); `video-audio-mcp/server.py:838` (37 effects `xfade`) | MIT | **ADAPT** | ~1 h | The pattern is the correct one (reglance) 8). **Change:** if the alternatives fit in `Literal`, the error left — the catalogue already listed them `video-audio-mcp` lists 37 effects **three times**: docstring (`:778-812`), validation (`:825-836`) and error (`:838`) |
+| Along with an installation instruction, **an alternative that the model can now execute** | `kordoc` | `src/render/rasterize.ts:34-36` (`format: "svg"` + `output_path`) | MIT | **ADAPT** | ~2 h | The only good output seen before a missing unit. FileX rule: if a capacity is missing, **the message lists the destinations that are available**, and the installation instruction — if it is issued — goes behind, not in front |
+| `KordocError` as a type marker for the heal | `kordoc` | `src/utils.ts:23-28` | MIT | **ADAPT** | ~2 h | The idea (allowlist **by type**, not by text pattern) is good. **Change:** add the fields `code`, `hint`, `path` instead of putting everything inside `message`, that is what forces the `classifyError` fragile below |
+| `classifyError` by coincidence **message substrings** | `kordoc` | `src/utils.ts:166-181` | MIT | **REJECT** | — | Trail by construction: 9 branches over `err.message`, korean patterns, **don't look `err.code` of Node** (`ENOENT`/`EACCES`/`EISDIR` fall `PARSE_ERROR`), and a change in writing breaks the classification in silence. **FileX carries the code inside the exception** |
+| `sanitizeError` binary: `KordocError` verbatim / anything else → constant | `kordoc` | `src/utils.ts:34-37` | MIT | **REJECT** | — | The two ends are bad: **filters absolute routes** when it is `KordocError` (`mcp.ts:45`, `:46`, `:71`, `:120`, `:129`) and **destroys all information** when it is not. The regime of healing depends on what kind it was instituted, not what information is safe |
+| Download `result.code` when building the MCP response | `kordoc` | `src/mcp.ts:207` (uses `result.fileType` and `result.error`, drops `result.code`) | MIT | **REJECT** | — | **The machine surface exposes less structure than the human surface**: CLI does issue the codes in `--format json` (`cli.ts:176-183`). It's exactly the reverse of how it should be |
+| Re-ship the `stderr` engine crude | the four | `video-audio-mcp/server.py:36` and `:344` (**two gears in the concatenated**, in 9 tools); `ffmpeg-mcp-lite/tools/convert.py:64`; `image-worker-mcp/src/tools/sharp.ts:310` | MIT | **REJECT** | — | Rule 8. **It's unanimous and unanimously wrong.** A `e.stderr` FFmpeg is banner + `configuration:` with ~50 flags + libav versions: 1,5–3 KB, 500–1 000 tokens due to failure |
+| Return the error as a string with `isError: false` | `video-audio-mcp`, `markitdown_mcp_server` | the 27 tools for `video-audio-mcp`; `markitdown_mcp_server/server.py:40-41` | MIT | **REJECT** | — | Rule 9 in its purest form `markitdown_mcp_server` the exception **injected where the document would go**, preceded by «Here is the converted document in markdown format» (`server.py:72-82`). The only way the agent has to distinguish success from failure is to look for the word "Error" in an English phrase |
+| Re-send `npm install` / `pip install` to model | `kordoc` | `src/index.ts:196-200`, `src/ocr/image-ocr.ts:86-89`, `src/render/rasterize.ts:34-36` | MIT | **REJECT** | — | The same sin as docling-mcp (`pip install openai-whisper`, measured on `bench/mcp-ergonomia.md` §4.2). The comment `image-ocr.ts:85` says the design **deliberately** that he may go through the healed, and inconsistency is real: four `tryImport` almost identical, **three lances `new Error` and lose track, one throws `KordocError` and preserves it** (`ocr/engine.ts:333-336`, `ocr/pdf-ocr.ts:184-187`, `pdf/formula/pipeline.ts:310-313`) |
 
-### 1.F Detección de formato, pruebas y utillaje
+### 1.F Format, Test and Use Detection
 
-| Componente | Repo | Fichero:línea | Licencia | Veredicto | Coste de adopción | Qué resuelve en FileX |
+| Component | Repo | File: line | License | Verdict | Adoption Cost | What solves in FileX |
 |---|---|---|---|---|---|---|
-| `isHeif` — detección por **magic bytes** del box `ftyp` de ISO-BMFF, no por extensión ✔ | `image-worker-mcp` | `src/tools/sharp.ts:96-99` | MIT | **COPIAR TAL CUAL** | 15 min | El nombre del fichero lo escribe un agente: no se puede confiar en la extensión. Seis firmas (`ftypheic`, `ftypheix`, `ftyphevc`, `ftyphevx`, `ftypmif1`, `ftypmsf1`) en offset 4..12. Es el antídoto exacto al antipatrón de `filesystem/index.ts:280-295` |
-| `conftest.py` que **genera el material de prueba con el propio motor** + `pytest.skip` si falta ✔ | `ffmpeg-mcp-lite` | `tests/conftest.py:17-40` | MIT | **COPIAR TAL CUAL** | ~2 h | Tres decisiones correctas de golpe: **cero binarios versionados** (`video-audio-mcp` versiona un `sample.mp4` de 10 MB), **propiedades conocidas** contra las que assertar de verdad (320×240, 2 s, 440 Hz), y una suite honesta en CI sin dependencias |
-| Un fichero de test por herramienta ✔ | `ffmpeg-mcp-lite` | `tests/test_{audio,compress,convert,frames,info,merge,subtitles,trim}.py` | MIT | **COPIAR TAL CUAL** | cero (disciplina) | Disciplina de cobertura. **~10 de ~31 tests son de error esperado (`pytest.raises`)**, casi un tercio: es la proporción a imitar |
-| Fixture que hace `monkeypatch` de la **instancia viva** del config, no del módulo | `ffmpeg-mcp-lite` | `tests/test_frames.py:10-20` | MIT | **COPIAR TAL CUAL** | 15 min | Escrito por alguien que se comió el bug: `monkeypatch.setenv` + reasignar `config.config` **no funciona** para un módulo que hizo `from ..config import config`. FileX tendrá esto idéntico con el singleton de motor caliente |
-| Tests que verifican **propiedades del artefacto** con `ffprobe` (duraciones, sumas de concatenación) | `video-audio-mcp` | `tests/test_video_functions.py:471-495`, `:530`, `:553`, `:582`, `:628`, `:680-700` | MIT | **ADAPTAR** | ~1 día | **Es la profundidad de assert que a `ffmpeg-mcp-lite` le falta**: allí solo `test_info.py:15-29` mira dentro del resultado. **Combinar:** el `conftest.py` de uno con los asserts del otro. Sin eso, una suite no distingue «convirtió» de «escribió un fichero de 0 bytes» |
-| Shim `.d.ts` mínimo para el subpath WASM de `libheif-js` | `image-worker-mcp` | `src/libheif-js.d.ts:1-11` | MIT | **SOLO REFERENCIA** | — | FileX es Python; la técnica no aplica. Lo que sí traslada: `sharp` prebuilt **no trae libheif por la licencia HEVC**, así que HEIC necesita un decodificador aparte. Dato de planificación para la matriz de formatos |
-| Puente libheif → sharp por píxeles crudos | `image-worker-mcp` | `src/tools/sharp.ts:102-141` | MIT | **SOLO REFERENCIA** | — | El `channels: 4` está **hardcodeado con el comentario admitiendo la suposición** (`:133`: `// Assuming RGBA, common for HEIF decoders`). Se lee para entender el camino, no se copia |
-| Procesar solo `decodedImages[0]` de un HEIC | `image-worker-mcp` | `src/tools/sharp.ts:110` | MIT | **DESCARTAR** | — | Ignora bursts y Live Photos, que es **precisamente lo que un HEIC de iPhone suele contener**. Y hay un bug encadenado: al fijar `inputFormat = 'heic'` (`:127`), sin `format` explícito el `outputFormat` cae a `'heic'`, que no matchea ningún `case` (`:226-243`) → **convertir un HEIC sin especificar salida siempre falla** (`:244-245`) |
-| Binarios de prueba versionados en el repo | `video-audio-mcp` | `tests/sample.mp4` (10 498 677 bytes) | MIT | **DESCARTAR** | — | Y encima referencia un `SAMPLE_VIDEO_2 = "sample2.mp4"` (`tests/test_video_functions.py:45`) **que no existe en el repo**, con el `shutil.rmtree` del teardown comentado (`:114-118`): la suite deja basura |
-| `upload_image` — leer una ruta arbitraria y **subirla a un bucket** sin comprobar que sea una imagen | `image-worker-mcp` | `src/tools/upload.ts:69-99`, `:129` | MIT | **DESCARTAR** | — | Un `imagePath: '~/.aws/credentials'` se lee y se sube. **La lectura arbitraria en el caso texto es una fuga hacia el contexto; aquí es una fuga hacia fuera de la máquina.** Ironía a aprender: los backends de nube **sí** tienen guard de sobrescritura (`s3.ts:56-74`), y el disco local del usuario no tiene ninguno |
-| `normalizeFilePath` presentado como saneado de rutas | `image-worker-mcp` | `src/utils.ts:72-89` | MIT | **DESCARTAR** | — | **No es una función de seguridad**: solo des-escapa caracteres de shell, un parche para cuando el modelo pega una ruta copiada de una terminal. En Windows **corrompe rutas legítimas con backslash**. El módulo `path` de Node ni se importa en todo `src/` |
-| `fetchImageFromUrl` sin `AbortController`, sin límite de bytes, sin bloqueo de rangos privados | `image-worker-mcp` | `src/utils.ts:94-127` (`:116-117` hace `arrayBuffer()` de lo que sea) | MIT | **DESCARTAR** | — | El mismo SSRF de markitdown-mcp medido en `bench/mcp-ergonomia.md` §6, y en una herramienta también sin `openWorldHint` |
+| `isHeif` — detection **magic bytes** of the box `ftyp` ISO-BMFF, not by extension ✔ | `image-worker-mcp` | `src/tools/sharp.ts:96-99` | MIT | **Copy verbatim** | 15 min | The file name is written by an agent: you can't trust the extension. Six signatures (`ftypheic`, `ftypheix`, `ftyphevc`, `ftyphevx`, `ftypmif1`, `ftypmsf1`) in offset 4..12. It's the exact antidote to the antipatron `filesystem/index.ts:280-295` |
+| `conftest.py` that **generates the test material with the motor itself** + `pytest.skip` if you're missing ✔ | `ffmpeg-mcp-lite` | `tests/conftest.py:17-40` | MIT | **Copy verbatim** | ~2 h | Three right decisions at once: **zero binary versioned** (`video-audio-mcp` versiona `sample.mp4` of 10 MB), **known properties** against those who truly assert (320×240, 2 s, 440 Hz), and an honest suite in IC without dependencies |
+| A test file by tool ✔ | `ffmpeg-mcp-lite` | `tests/test_{audio,compress,convert,frames,info,merge,subtitles,trim}.py` | MIT | **Copy verbatim** | zero (discipline) | Coverage disciplining. **~10 of ~31 tests are expected error (`pytest.raises`)**, almost a third: it is the proportion to imitate |
+| Fixture that makes `monkeypatch` of the **living** of the config, not of the module | `ffmpeg-mcp-lite` | `tests/test_frames.py:10-20` | MIT | **Copy verbatim** | 15 min | Written by someone who ate the bug: `monkeypatch.setenv` + reassignment `config.config` **it doesn't work** for a module you made `from ..config import config`. FileX will have this identical with the hot motor singleton |
+| Tests that verify **property of the artifact** with `ffprobe` (durations, sums of concatenation) | `video-audio-mcp` | `tests/test_video_functions.py:471-495`, `:530`, `:553`, `:582`, `:628`, `:680-700` | MIT | **ADAPT** | ~1 day | **It's the depth of asserting that a `ffmpeg-mcp-lite` I'm missing**: there alone `test_info.py:15-29` look inside the result. **Combine:** the `conftest.py` one with the asserts of the other. Without that, a suite does not distinguish “converted” from “write a file of 0 bytes» |
+| Shim `.d.ts` minimum for WASM subpath `libheif-js` | `image-worker-mcp` | `src/libheif-js.d.ts:1-11` | MIT | **REFERENCE** | — | FileX is Python; the technique does not apply. What does it move: `sharp` prebuilt **does not bring libheif by the HEVC license**, so HEIC needs a separate decoder. Planning data for the format matrix |
+| Libheif bridge → sharp by crude pixels | `image-worker-mcp` | `src/tools/sharp.ts:102-141` | MIT | **REFERENCE** | — | The `channels: 4` is **hardcoded with the comment admitting the assumption** (`:133`: `// Assuming RGBA, common for HEIF decoders`). It reads to understand the way, it does not copy |
+| Processing alone `decodedImages[0]` of a HEIC | `image-worker-mcp` | `src/tools/sharp.ts:110` | MIT | **REJECT** | — | Ignora bursts and Live Photos, which is **precisely what an iPhone HEIC usually contains**. And there's a bug in chains: when fixing `inputFormat = 'heic'` (`:127`), without `format` explicit `outputFormat` falls `'heic'`, that doesn't match any `case` (`:226-243`) → **converting a HEIC without specifying output always fails** (`:244-245`) |
+| Test binaries versioned in the repo | `video-audio-mcp` | `tests/sample.mp4` (10 498 677 bytes) | MIT | **REJECT** | — | And above reference a `SAMPLE_VIDEO_2 = "sample2.mp4"` (`tests/test_video_functions.py:45`) **that does not exist in the repo**, with the `shutil.rmtree` of the commented teardown (`:114-118`): the suite leaves trash |
+| `upload_image` — read an arbitrary route **get her up to a bucket** without checking it to be an image | `image-worker-mcp` | `src/tools/upload.ts:69-99`, `:129` | MIT | **REJECT** | — | A `imagePath: '~/.aws/credentials'` reads and goes up. **Arbitrary reading in the text case is a leak to the context; here is a leak out of the machine.** Irony to learn: the cloud backends **yes** have overwrite guard (`s3.ts:56-74`), and the local user disk has none |
+| `normalizeFilePath` presented as healed of routes | `image-worker-mcp` | `src/utils.ts:72-89` | MIT | **REJECT** | — | **It's not a security function**: only de-scap shell characters, a patch for when the model hits a copied route from a terminal **corrupt legitimate routes with backslash**. The module `path` node doesn't care about everything `src/` |
+| `fetchImageFromUrl` without `AbortController`, without bytes limit, without blocking private ranges | `image-worker-mcp` | `src/utils.ts:94-127` (`:116-117` does `arrayBuffer()` of whatever) | MIT | **REJECT** | — | The same SSRF markitdown-mcp measured in `bench/mcp-ergonomia.md` §6, and in a tool also without `openWorldHint` |
 
-### 1.G Recuento
+### 1.G Account
 
-| Veredicto | Filas |
+| Verdict | Rows |
 |---|---:|
-| **COPIAR TAL CUAL** | 22 |
-| **ADAPTAR** | 27 |
-| **SOLO REFERENCIA** | 11 |
-| **DESCARTAR** | 30 |
-| **Total catalogado** | **90** |
+| **Copy verbatim** | 22 |
+| **ADAPT** | 27 |
+| **REFERENCE** | 11 |
+| **REJECT** | 30 |
+| **Total catalogued** | **90** |
 
-Reparto por repo de origen: `servers` (filesystem + everything + fetch) **40**, `ffmpeg-mcp-lite` **15**,
-`image-worker-mcp` **12**, `kordoc` **9**, `video-audio-mcp` **4**, `markitdown_mcp_server` **3**, `markitdown`
-oficial de Microsoft **1**, filas compartidas por varios repos **4**, sin precedente **2**.
+Cast by source: `servers` (filesystem + everything + fetch) **40**, `ffmpeg-mcp-lite` **15**,
+`image-worker-mcp` **12**, `kordoc` **9**, `video-audio-mcp` **4**, `markitdown_mcp_server` **3**, `markitdown` microsoft Officer **1**, rows shared by several reposses **4**, without precedent **2**.
 
-Dos filas de la sección 1.D («devolver la imagen como `ImageContent`» y «umbral contenido/asa») están contadas como
-DESCARTAR porque el precedente se descarta, pero **son huecos, no piezas**: no hay nada que llevarse y el trabajo es
-propio de FileX.
+Two rows from the section 1.D (“return the image as `ImageContent`» and "umbral content/asa") are counted as DISCARTAR because the precedent is discarded, but **they're hollow, not pieces**: there's nothing to take and the job is FileX's own.
 
 ---
 
-## 2. Las 6 preguntas transversales de `PRUEBAS-MCP-REFS.md` §4
+## 2. The 6 cross-cutting questions `PRUEBAS-MCP-REFS.md` §4
 
-Cada afirmación va marcada **LEÍDO** (hay dato en el análisis de código, con cita) o **PENDIENTE** (hace falta
-ejecutar, y va al entregable `bench/mcp-refs-ejecucion.md`).
+Each statement is marked **Read** (there is data in code analysis, with quote) or **PENDING** (you need to run, and you go to the delivery `bench/mcp-refs-ejecucion.md`).
 
-### Pregunta 1 — ¿Qué se devuelve tras convertir un binario?
+### Question 1 — What is returned after converting a binary?
 
-**Respondida por la lectura. Es la pregunta que mejor ha quedado cerrada.**
+**Answered by reading, it's the question that has been best closed.**
 
-- **LEÍDO** — Los tres repos multimedia devuelven **el asa, no el contenido**, y llegaron ahí **por necesidad
-  física, no por diseño**: `video-audio-mcp/server.py:33` y las otras 26, `ffmpeg-mcp-lite/tools/convert.py:66`,
+- **Read** — The three multimedia reposs return **the asa, not the content**, and they came there **for physical necessity, not for design**: `video-audio-mcp/server.py:33` and the other 26, `ffmpeg-mcp-lite/tools/convert.py:66`,
   `image-worker-mcp/src/tools/sharp.ts:278-297`.
-- **LEÍDO** — La regla 1 de FileX **no necesita defenderse en el caso binario**: `tests/sample.mp4` son 10 498 677
-  bytes → ~14 M de caracteres en base64 → millones de tokens. Dos órdenes de magnitud por encima de cualquier
-  ventana. En texto el asa era una optimización de 2 368×; en binario es la única opción.
-- **LEÍDO** — La regla 2 («el asa es una ruta en disco, no una clave en memoria») queda confirmada por unanimidad:
-  **ninguno de los cuatro repos tiene caché de asas en memoria**, y el artefacto ya existe en disco como producto de
-  la conversión. En binario el asa es gratis.
-- **LEÍDO** — **Ninguno la construye bien.** Es prosa, con la redacción cambiando según el camino interno; el único
-  objeto estructurado es el de `image-worker-mcp` (`sharp.ts:278-297`) y lleva base64 dentro; solo
-  `ffmpeg-mcp-lite/tools/compress.py:71-81` mide algo del **fichero producido**.
-- **PENDIENTE** — Medir con `tiktoken` cuántos tokens devuelve realmente cada herramienta tras convertir un vídeo
-  del corpus, para comparar con los 85 259 de markitdown y los 36 de docling ya medidos.
-- **PENDIENTE** — Confirmar el bug inferido de `overwrite_output`: `video-audio-mcp` no pasa `-y` en las llamadas
-  vía `ffmpeg-python` y sí en los siete `subprocess` crudos (`server.py:898`, `:915`, `:956`, `:1001`, `:1022`,
-  `:1434`, `:1547`). **Repetir la misma conversión a la misma ruta debería fallar.** Inferido del código, no
-  ejecutado.
+- **Read** — The rule 1 of FileX **you don't need to defend yourself in the binary case**: `tests/sample.mp4` are 10 498 677 bytes → ~14 M of characters in base64 → millions of tokens. Two orders of magnitude above any window. In text the handle was an optimization of 2 368×; in binary is the only option.
+- **Read** — The rule 2 («asa is a disk route, not a memory key”) is confirmed unanimously:
+  **none of the four repos has a cache of asses in memory**, and the device already exists on disk as a product of conversion. In binary the asa is free.
+- **Read** — **None of them build it well.** It is prose, with the wording changing according to the internal way; the only structured object is that of `image-worker-mcp` (`sharp.ts:278-297`) and it carries base64 inside; only
+  `ffmpeg-mcp-lite/tools/compress.py:71-81` measure something **file produced**.
+- **PENDING** — Measure with `tiktoken` how many tokens actually returns each tool after converting a video of the corpus, to compare with the 85 259 of markitdown and 36 of docling already measured.
+- **PENDING** — Confirm the inferred bug `overwrite_output`: `video-audio-mcp` fails `-y` on the road calls `ffmpeg-python` and yes in the seven `subprocess` raw (`server.py:898`, `:915`, `:956`, `:1001`, `:1022`,
+  `:1434`, `:1547`). **Repeating the same conversion to the same route should fail.** Inferred code, not executed.
 
-### Pregunta 2 — ¿Cuántas herramientas saturan al modelo?
+### Question 2 — How many tools saturate the model?
 
-**Respondida a medias: el coste está estimado, el efecto sobre la elección del modelo no se ha probado.**
+**Responded to averages: the cost is estimated, the effect on the choice of the model has not been proven.**
 
-- **LEÍDO** — El caso extremo existe y son **27 herramientas planas** (`grep @mcp.tool` = 27 ✔). Coste de catálogo
-  **estimado por caracteres en ≈3 610 tokens**, frente a **≈811 de las 8 de `ffmpeg-mcp-lite`** cubriendo el 80 %
-  del mismo dominio. **4,5× más barato.**
-  > ⚠️ **MEDIDO después, y las estimaciones se quedaron cortas por más del doble.** `RESULTADOS-MCP.md` §4 sondeó
-  > los catálogos reales con `tiktoken`/`o200k_base`: **7.964 tokens** las 27 y **2.322** las 8. La razón por la que
-  > la estimación fallaba está en el propio aviso de la línea siguiente: no contaba el envoltorio JSON Schema.
-  > **Las cifras vigentes son las de `RESULTADOS-MCP.md` §4.** La proporción, en cambio, aguanta: 3,4× en vez de 4,5×.
-- **LEÍDO, con reserva** — Estas dos cifras son **estimaciones por caracteres (nombre + firma + docstring ÷ 4)**,
-  declaradas como tales en el análisis de origen, y son **cotas inferiores**: el catálogo real añade el envoltorio
-  JSON Schema. Las cifras de contraste (5 280 tokens / 19 herramientas de docling) sí están medidas.
-- **LEÍDO** — La saturación no es solo de tokens: **cinco nombres empiezan por `set_video_audio_track_…`** y
-  compiten en el espacio de decisión del modelo, cuando `convert_video_properties` (`server.py:114`) ya los cubre
-  todos con 11 argumentos.
-- **LEÍDO** — La herramienta más cara del catálogo es `concatenate_videos`: **≈480 tokens solo de docstring**
-  (`server.py:778-812`), porque enumera los 37 efectos `xfade` uno a uno — y los repite dos veces más.
-- **PENDIENTE, y es lo que la fase 1 no puede responder** — **El efecto en la *elección* del modelo.** Ningún dato
-  de lectura dice si con 27 herramientas el modelo elige peor. Requiere ejecutar el servidor y darle tareas
-  ambiguas. Es la medida que justifica o refuta el objetivo de 4 herramientas de la regla 5.
-- **PENDIENTE** — Medir el catálogo real de los dos servidores con `tiktoken` para convertir las estimaciones en
-  cifras.
+- **Read** — The extreme case exists and are **27 flat tools** (`grep @mcp.tool` = 27 ✔). Catalogue Cost
+  **estimated by characters ≈3 610 tokens**, compared with **≈811 of the 8 of `ffmpeg-mcp-lite`** covering the 80 % of the same domain. **4,5× cheaper.**
+  > ⚠️ **MEASURED LATER, AND THE STORIES WERE STEPS BY MORE TWO.** `RESULTADOS-MCP.md` §4 sounded real catalogs with `tiktoken`/`o200k_base`: **7.964 tokens** the 27 and **2.322** the 8. The reason the estimate failed is in the following line's own notice: it did not count the JSON Schema wrapper.
+  > **The current figures are those of `RESULTADOS-MCP.md` §4.** The proportion, however, stands: 3,4× instead of 4,5×.
+- **LEIDO, with reserve** — These two figures are **character estimates (name + signature + docstring ÷ 4)**, declared as such in the analysis of origin, and are **lower**: the actual catalogue adds the JSON Schema wrapper. Contrast figures (5 280 tokens / 19 docling tools) yes are measures.
+- **Read** — Saturation is not just tokens: **five names start by `set_video_audio_track_…`** and compete in the model's decision space, when `convert_video_properties` (`server.py:114`) already covers them all with 11 arguments.
+- **Read** — The most expensive tool in the catalog is `concatenate_videos`: **≈480 tokens only docstring** (`server.py:778-812`), because he lists the 37 effects `xfade` one to one — and repeats them twice more.
+- **PENDING, and that's what the phase 1 he can't answer** — **The effect on the *election* model.** No reading data says if with 27 tools the model chooses worse. It requires running the server and giving it ambiguous tasks. It is the measure that justifies or refutes the goal of 4 rule tools 5.
+- **PENDING** — Measure the actual catalog of the two servers with `tiktoken` to convert estimates into figures.
 
-### Pregunta 3 — ¿Cómo se agrupa el dominio?
+### Question 3 — How the domain is grouped?
 
-**Respondida por la lectura, y con ganador claro.**
+**Responded by reading, and with clear winner.**
 
-- **LEÍDO** — `video-audio-mcp`: **plano**. Las 27 en el espacio de nombres global de un `FastMCP` (`server.py:10`).
-  Los comentarios de sección (`:245`, `:330`, `:483`, `:773`, `:1221`) y las cuatro categorías del README
-  **no llegan al protocolo**: el cliente recibe las 27 o ninguna.
-- **LEÍDO** — `ffmpeg-mcp-lite`: **un fichero por herramienta bajo `tools/`, registro explícito en un `server.py`
-  de 29 líneas** ✔. Agrupa por **intención del usuario** (convertir, comprimir, recortar, extraer, unir), no por
-  parámetro de ffmpeg. **Es la forma que FileX necesita.**
-- **LEÍDO** — Ninguno de los cuatro tiene **grupos cargables** como el argumento `conversion` de docling-mcp, que en
-  `bench/mcp-ergonomia.md` §3.2 recortó el catálogo un 83 % (5 280 → 880 tokens) y el arranque de 6,0 s a 1,8 s.
-- **LEÍDO** — La separación `services/` frente a `tools/` de `image-worker-mcp` **no es la que parecía**:
-  `services/` son backends de subida a nube, no lógica de conversión. `resize_image` no tiene costura ninguna —
-  `ImageProcessor` (`sharp.ts:60-315`) mezcla E/S, decodificación, transformación y **serialización de la respuesta
-  MCP** (`:278-297`), y no es extraíble sin arrastrar el SDK.
-- **PENDIENTE** — Si los grupos cargables merecen la pena en FileX depende de si el catálogo real de 4 herramientas
-  se acerca a los ≈1 000 tokens presupuestados. Se sabrá al medirlo.
+- **Read** — `video-audio-mcp`: **plain**. The 27 in the space of global names of a `FastMCP` (`server.py:10`).
+  Section comments (`:245`, `:330`, `:483`, `:773`, `:1221`) and the four categories of the README
+  **they don't get to the protocol**: the client receives the 27 or none.
+- **Read** — `ffmpeg-mcp-lite`: **a file by tool under `tools/`, explicit record in an `server.py` of 29 lines** ✔. Glug by **intention of the user** (convert, compress, trim, extract, unite), not by FFmpeg parameter. **It's the way FileX needs.**
+- **Read** — None of the four have **loadable groups** as the argument `conversion` of docling-mcp, which in
+  `bench/mcp-ergonomia.md` §3.2 he cut the catalog 83 % (5 280 → 880 tokens) and startup 6,0 s a 1,8 s.
+- **Read** — Separation `services/` compared with `tools/` of `image-worker-mcp` **it's not the one that looked like**:
+  `services/` are cloud-high backends, not conversion logic. `resize_image` it's got no seam —
+  `ImageProcessor` (`sharp.ts:60-315`) E/S mix, decoding, transformation and **serialization of the MCP response** (`:278-297`), and is not removable without dragging the SDK.
+- **PENDING** — If the loadable groups deserve to be worth at FileX depends on whether the actual catalog of 4 tools approaching the ≈1 000 budgeted tokens, it will be known when measuring.
 
-### Pregunta 4 — ¿Cómo se confina el sistema de ficheros?
+### Question 4 — How the file system is confined?
 
-**Respondida por la lectura, y es el mayor hallazgo del carril.**
+**Responded by reading, and is the greatest find of the lane.**
 
-- **LEÍDO** — La lista blanca de raíces con denegación por defecto y resolución canónica **existe, está probada y es
-  reutilizable**: `path-validation.ts:11-86` (86 líneas de lógica pura) + `lib.ts:99-140`, con ~1 000 líneas de
-  tests. **No hay que diseñarla desde cero** (§3.2).
-- **LEÍDO** — El orden importa y es copiable: **predicado léxico antes de tocar el disco** (`lib.ts:107-111` ✔),
-  luego `realpath` y **segunda aplicación del predicado sobre la ruta real** (`:116`, `:118`), y **devolver la ruta
-  canónica**, no la pedida (`:121`).
-- **LEÍDO** — La referencia **documenta sus propios huecos como tests**: TOCTOU en lectura
-  (`__tests__/path-validation.test.ts:932` — se valida `readable.txt`, se sustituye por un enlace a un fichero de
-  fuera, y la lectura devuelve `SECRET CONTENT`), padres enlazados (`:784`) y escritura (`:679`). Mitiga en
-  escritura con `'wx'` + `rename` atómico; **no hay mitigación equivalente para lectura**.
-- **LEÍDO** — **FileX tiene el TOCTOU peor que la referencia.** Allí la ventana son microsegundos; en FileX, entre
-  validar la ruta y que ffmpeg termine de leerla pasan **minutos**, y la lectura la hace **otro proceso que no sabe
-  nada de la allowlist**. Estrategia: copiar la entrada al staging privado tras validarla y pasar al binario externo
-  solo la ruta del staging.
-- **LEÍDO** — De los cuatro repos de conversión, **tres no tienen confinamiento de ninguna clase**. El único que
-  tiene algo es `ffmpeg-mcp-lite`, y **solo en la salida y solo en 5 de 8 herramientas**, con fuga en
-  `merge.py:38-39` y `subtitles.py:72-73`; **la entrada no está confinada en ninguno de los ocho**.
-- **LEÍDO** — Tres huecos de Windows que la referencia **no** cubre: comparación case-sensitive (falso negativo, no
-  bypass), nombres de dispositivo reservados (`CON`, `NUL`, `AUX`, `COM1-9`, `LPT1-9` — cero apariciones en todo el
-  directorio) y ADS (`fichero.txt:oculto`).
-- **PENDIENTE** — Probar `../../` y rutas absolutas contra cada servidor de multimedia y contrastar con lo que hace
-  `filesystem`. La lectura predice que los tres de multimedia caen; falta confirmarlo.
-- **PENDIENTE, marcado ya en origen** — Que el SDK Python del MCP exponga `session.list_roots()` y la notificación
-  equivalente está **[no verificado]** en los dos análisis. Es un bloqueante del diseño de roots.
+- **Read** — The white list of roots with defect denial and canonical resolution **exists, is tested and is reusable**: `path-validation.ts:11-86` (86 lines of pure logic) + `lib.ts:99-140`, with ~1 000 test lines. **Don't have to design it from scratch** (§3.2).
+- **Read** — The order matters and is copyable: **preached lexicon before playing the album** (`lib.ts:107-111` ✔), later `realpath` and **second application of the preacher on the royal route** (`:116`, `:118`), and **return the canonical route**, not asked (`:121`).
+- **Read** — The reference **documents your own gaps as tests**: TOCTOU on reading (`__tests__/path-validation.test.ts:932` — validated `readable.txt`, replaced by a link to an outside file, and the reading returns `SECRET CONTENT`), linked parents (`:784`) and writing (`:679`). Mitiga in writing `'wx'` + `rename` at the; **there is no equivalent mitigation for reading**.
+- **Read** — **FileX has the TOCTOU worse than the reference.** There the window is microseconds; in FileX, between validating the route and that FFmpeg finishes reading it pass **minutes**, and the reading makes it **another process that knows nothing about the allowlist**. Strategy: copy the entry to the private staging after validating it and pass to the external binary only the staging route.
+- **Read** — Of the four reposses of conversion, **three have no confinement of any kind**. The only one who has something is `ffmpeg-mcp-lite`, and **only at the output and only at 5 of 8 tools**, with escape
+  `merge.py:38-39` and `subtitles.py:72-73`; **the entrance is not confined to any of the eight**.
+- **Read** — Three Windows Hollows That Reference **no** covers: case-sensitive comparison (negative phony, not bypass), reserved device names (`CON`, `NUL`, `AUX`, `COM1-9`, `LPT1-9` — zero appearances across the directory) and ADS (`fichero.txt:oculto`).
+- **PENDING** — Try `../../` and absolute routes against each multimedia server and contrast with what it does
+  `filesystem`. Reading predicts that the three of the media fall; it is not confirmed.
+- **PENDING, already marked in origin** — That the MCP SDK Python exposes `session.list_roots()` and the equivalent notification is **[not verified]** in the two analyses. It is a blocker of the design of roots.
 
-### Pregunta 5 — ¿Qué mensaje de error llega al modelo?
+### Question 5 — What error message arrives at the model?
 
-**Respondida por la lectura, y el resultado es unánime y malo.**
+**Responded by reading, and the result is unanimous and bad.**
 
-- **LEÍDO** — **Los cuatro repos reenvían el `stderr` crudo del motor.** `video-audio-mcp` llega a **concatenar dos
-  volcados completos de ffmpeg** en una sola cadena (`server.py:344`), en nueve herramientas. 1,5–3 KB por fallo,
-  500–1 000 tokens.
-- **LEÍDO** — **`video-audio-mcp` devuelve `isError: false` en todos sus fallos, siempre**, porque atrapa
-  `Exception` y devuelve una cadena que empieza por «Error». Ninguna excepción propaga nunca. La única forma que
-  tiene el agente de distinguir éxito de fracaso es **buscar una palabra inglesa dentro de una frase**.
-- **LEÍDO** — **`ffmpeg-mcp-lite` lo hace bien en la forma** (`raise` → `isError: true`, `convert.py:63-64`) y mal
-  en el contenido (`stderr.decode()` entero dentro).
-- **LEÍDO** — **La mejor pieza del carril es de kordoc y es exclusiva del MCP**: `describeError` (`mcp.ts:84-100`
-  ✔), tabla `errno` → frase en lenguaje natural **sin la ruta**. La CLI no la tiene. Es la confirmación práctica de
-  que el modelo necesita otro texto que la persona.
-- **LEÍDO** — El pecado de docling-mcp (`pip install openai-whisper`) **tiene precedente en kordoc, tres veces**
-  (`index.ts:198`, `image-ocr.ts:88`, `rasterize.ts:35`), y el comentario de `image-ocr.ts:85` dice que es
-  deliberado. Pero **una de las tres apunta a la solución**: `rasterize.ts:34-36` acompaña la instrucción de
-  instalación con una alternativa in-band que el modelo puede ejecutar ahora mismo.
-- **LEÍDO** — Los mensajes de la referencia oficial **tampoco se pueden copiar**: distinguen «prohibido» de «no
-  existe» (`lib.ts:131` vs `:135`), publican la allowlist completa y filtran rutas resueltas de fuera del sandbox
-  (`:119`).
-- **PENDIENTE** — Los textos exactos de kordoc (§E.5 del análisis de multimedia) están **reconstruidos del código,
-  con longitudes por conteo de caracteres, no medidas en ejecución**. Marcado así en origen.
-- **PENDIENTE** — El volumen real en tokens de un fallo de ffmpeg reenviado (los 500–1 000 son estimación).
+- **Read** — **The four reposses forwarded the `stderr` engine crude.** `video-audio-mcp` reaches **to fit two full FFmpeg dumps** in a single chain (`server.py:344`), in nine tools. 1,5–3 KB by default, 500–1 000 tokens.
+- **Read** — **`video-audio-mcp` returns `isError: false` in all his faults, always**, 'Cause he's got a thing
+  `Exception` and returns a chain that begins with “Error”. No exception ever propagates. The only way the agent has to distinguish success from failure is to **to search for an English word in a sentence**.
+- **Read** — **`ffmpeg-mcp-lite` does well in the way** (`raise` → `isError: true`, `convert.py:63-64`) and bad in the content (`stderr.decode()` in the whole).
+- **Read** — **The best piece of the lane is kordoc and is exclusive of the MCP**: `describeError` (`mcp.ts:84-100` ✔), table `errno` → phrase in natural language **without the route**. The CLI does not have it. It is the practical confirmation that the model needs another text than the person.
+- **Read** — The sin of docling-mcp (`pip install openai-whisper`) **has precedent in kordoc, three times** (`index.ts:198`, `image-ocr.ts:88`, `rasterize.ts:35`), and the commentary `image-ocr.ts:85` he says he's deliberate, but **one of the three points to the solution**: `rasterize.ts:34-36` accompany the installation instruction with an unbanded alternative that the model can execute right now.
+- **Read** — Messages from the official reference **neither can they be copied**: distinguish «prohibited» from «no exists»» (`lib.ts:131` vs `:135`), publish the full allowlist and filter resolute routes from outside the sandbox (`:119`).
+- **PENDING** — The exact texts of kordoc (§E.5 of the multimedia analysis **reconstructed from the code, with lengths per count of characters, not measures in execution**. Marked thus in origin.
+- **PENDING** — The actual volume in tokens of a resented FFmpeg failure (the 500–1 000 estimates).
 
-### Pregunta 6 — ¿Se puede devolver una imagen como contenido?
+### Question 6 — You can return an image as a content?
 
-**Es la única de las seis que la lectura NO ha podido responder. No hay precedente.**
+**It's the only one in six that the reading has not been able to answer.**
 
-- **LEÍDO** — `image-worker-mcp` era el único candidato y **no emite `ImageContent`**: `grep "type: 'image'"` sobre
-  `src/` → **0 resultados** ✔. Devuelve base64 como **texto plano dentro de un JSON**, con el prefijo
-  `data:${mimeType};base64,` que `bufferToBase64` antepone (`utils.ts:63-65`) y que hace la cadena **inválida** para
-  el campo `data` de un `ImageContent` MCP.
-- **LEÍDO** — **El peor de los dos mundos**: el modelo paga el coste en tokens de la imagen y no obtiene la
-  capacidad multimodal. El contrato está fijado por sus propios tests (`tests/tools/sharp.test.ts:364` asserta
+- **Read** — `image-worker-mcp` was the only candidate and **no emit `ImageContent`**: `grep "type: 'image'"` on
+  `src/` → **0 results** ✔. Returns base64 as **plain text inside a JSON**, with the prefix
+  `data:${mimeType};base64,` that `bufferToBase64` before (`utils.ts:63-65`) and that makes the chain **invalid** for the field `data` of a `ImageContent` MCP.
+- **Read** — **The worst of the two worlds**: the model pays the cost in tokens of the image and does not obtain the multimodal capacity. The contract is fixed by its own tests (`tests/tools/sharp.test.ts:364` asserta
   `startsWith('data:image/jpeg;base64,')`).
-- **LEÍDO** — **No hay ningún límite de tamaño en todo el repo.** Verificado en negativo: sin `maxSize`, sin umbral
-  en bytes, sin truncado, sin fallback. `constants.ts` son 11 líneas y no contiene ningún cap. El único freno es un
-  booleano `outputImage` con default `false` (`sharp.ts:50`) que **decide el modelo**: puesto a `true` sobre un PNG
-  de 5 MB, se serializa el 100 % del base64 —**además indentado con `null, 2`** (`:293`)— y se manda por stdio.
-- **LEÍDO** — Lo único que mantiene pequeña la salida en la práctica es un accidente: los defaults
-  `DEFAULT_WIDTH = 800` / `DEFAULT_HEIGHT = 600`. Y ni eso es fiable: si el modelo pasa solo `width`, `height` queda
-  `undefined` y el default no aplica (`sharp.ts:159-165`).
-- **PENDIENTE, y es la única medida nueva que hace falta** — **Calcular la frontera.** Un thumbnail de 800×600 JPEG
-  q80 ronda los 60 KB → ~80 KB de base64 → **decenas de miles de tokens**. Incluso el caso «bueno» es caro. Hay que
-  medirlo con `tiktoken` sobre imágenes reales del corpus para fijar el cap en constantes, y comparar el coste de un
-  `ImageContent` real contra el de la misma imagen como bloque de imagen nativo del cliente.
-- **PENDIENTE** — Confirmar en ejecución que el SDK Python acepta `ImageContent` con base64 puro y qué hace el
-  cliente con él.
+- **Read** — **There is no size limit in the entire repo.** Verified in negative: without `maxSize`, without a doorway, without truncated, without failureback. `constants.ts` are 11 lines and no cap. The only brake is a boolean `outputImage` with default `false` (`sharp.ts:50`) that **decide the model**: post to `true` about a PNG 5 MB, the serialization is 100 % of the base64 —**also indented with `null, 2`** (`:293`)— and it's sent by stdio.
+- **Read** — The only thing that keeps the output small in practice is an accident: the defaults
+  `DEFAULT_WIDTH = 800` / `DEFAULT_HEIGHT = 600`. And that's not reliable: if the model goes by itself `width`, `height` remains
+  `undefined` and the default does not apply (`sharp.ts:159-165`).
+- **PENDING, and it is the only new measure that needs to be** — **Calculate the border.** A thumbnail of 800×600 JPEG q80 rounds 60 KB → ~80 KB base64 → **tens of thousands of tokens**. Even the “good” case is expensive. It should be measured with `tiktoken` about actual images of the corpus to fix the cap in constants, and compare the cost of a
+  `ImageContent` against the same image as native image block of the client.
+- **PENDING** — Confirm in execution that the SDK Python accepts `ImageContent` with pure base64 and what does the customer do with it.
 
 ---
 
-## 3. Contradicciones y correcciones
+## 3. Contradictions and Corrections
 
-Seis. Ninguna suavizada. Las tres primeras afectan a decisiones, no a redacción.
+Six. No softness, the first three affect decisions, not writing.
 
-### 3.1 `modelcontextprotocol/servers` NO es MIT — y el proyecto entero lo da por MIT
+### 3.1 `modelcontextprotocol/servers` It is NOT MIT — and the whole project gives it for MIT
 
-**Contradicción con `PRUEBAS-MCP-REFS.md` §2 y §3.1, con `analysis/00-mcp-filesystem.md` §0 y con
+**Contradiction with `PRUEBAS-MCP-REFS.md` §2 and §3.1, with `analysis/00-mcp-filesystem.md` §0 and with
 `analysis/00-licencias.md`.**
 
-Los tres documentos afirman que la referencia oficial del protocolo es **MIT**. `PRUEBAS-MCP-REFS.md` §2 lo repite
-tres veces («es MIT, y estaba a un `ls` de distancia»; «Es MIT, es la referencia oficial»). El análisis de filesystem
-lo usa como fundamento de todos sus veredictos de copia.
+The three documents claim that the official reference to the protocol is **MIT**. `PRUEBAS-MCP-REFS.md` §2 he repeats it three times ('it's MIT, and he was at one `ls` “It is MIT, it is the official reference”). The filesystem analysis uses it as the basis of all its copy verdicts.
 
-**El fichero de licencia del clon dice otra cosa** (`repos/mcp-refs/servers/LICENSE:1-5`, verificado):
+**The clone's license file says something else** (`repos/mcp-refs/servers/LICENSE:1-5`, verified):
 
-> *The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0
-> ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0.
-> Documentation contributions (excluding specifications) are licensed under CC-BY-4.0. Contributions for which
-> relicensing consent has been obtained are licensed under Apache-2.0. Contributions made by authors who originally
-> licensed their work under the MIT License and who have not yet granted explicit permission to relicense remain
-> licensed under the MIT License.*
+> *The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0.
+> Documentation contributions (excluding specifications) are licensed under CC-BY-4.0. Contributions for which relicensing consent has been obtained are licensed under Apache-2.0. Contributions made by authors who originally licensed their work under the MIT License and who have not yet granted explicit permission to relicense remain licensed under the MIT license.*
 
-Y los `package.json` no declaran licencia: `"license": "SEE LICENSE IN LICENSE"` en la raíz, en `src/filesystem/` y
-en `src/everything/` (verificado).
+And the `package.json` do not declare license: `"license": "SEE LICENSE IN LICENSE"` in the root, in `src/filesystem/` and in `src/everything/` (verified).
 
-**Consecuencias prácticas, que son menores pero reales:**
+**Practical consequences, which are minor but real:**
 
-1. **No invalida ningún veredicto de esta tabla.** Apache-2.0 es permisiva y compatible con lo que FileX quiere
-   hacer, igual que MIT.
-2. **Sí cambia las obligaciones.** Apache-2.0 exige conservar el aviso de licencia, marcar los ficheros modificados
-   y propagar el `NOTICE` si existe; MIT solo exige el aviso de copyright. **La licencia por fichero es ambigua**
-   (depende de si el autor original consintió el relicenciamiento), así que lo seguro es **tratar todo lo tomado de
-   `servers/` como Apache-2.0**, cuyas obligaciones son un superconjunto de las de MIT.
-3. **`analysis/00-licencias.md` no lista `modelcontextprotocol/servers` en absoluto.** Es el repo del que este
-   documento propone copiar más piezas. **Hay que añadirlo a esa tabla** — no lo hago yo porque este trabajo escribe
-   un solo fichero.
-4. **La documentación de `everything/docs/features.md` es CC-BY-4.0**, no código. Las filas de la tabla maestra que
-   citan `docs/features.md` describen capacidades del protocolo, no texto reutilizable; ninguna implica copia.
+1. **Does not invalidate any verdicts of this table.** Apache-2.0 is permissive and compatible with what FileX wants to do, just like MIT.
+2. **Yes, it changes obligations.** Apache-2.0 requires the retention of the license notice, the marking of the modified files and the propagation of the license `NOTICE` if it exists; MIT only requires copyright notice. **The license per file is ambiguous** (depends on whether the original author consented to relict), so it is safe to do so **treat everything taken from
+   `servers/` like Apache-2.0**, whose obligations are a super-set of MIT.
+3. **`analysis/00-licencias.md` don't list `modelcontextprotocol/servers` at all.** It is the repo of which this document proposes to copy more pieces. **You have to add it to that table** — I don't do it because this job writes a single file.
+4. **Documentation `everything/docs/features.md` it's CC-BY-4.0**, no code. The rows of the master table that quote `docs/features.md` describe protocol capabilities, not reusable text; no copy implies.
 
-### 3.2 `PLAN-ORQUESTADOR.md` §4.6 sigue diciendo que la lista blanca «hay que inventarla», y es falso
+### 3.2 `PLAN-ORQUESTADOR.md` §4.6 he continues to say that the white list "must invent it", and it is false
 
-**Contradicción viva, no corregida en el documento de destino.**
+**Living contradiction, not corrected in the target document.**
 
-`PLAN-ORQUESTADOR.md:266-271`, bajo el epígrafe **«Seguridad — lo que hay que inventar»**, afirma: *«Ninguno de los
-seis orquestadores recibe una ruta del sistema de ficheros… No hay de dónde copiar esto: lista blanca de raíces,
-denegar por defecto, resolución canónica (`realpath`) antes de decidir»*. Lo mismo en `ANALISIS-COMPLETO.md:593`.
+`PLAN-ORQUESTADOR.md:266-271`, under the heading **«Security — what needs to be invented»**, claims: *«None of the six orchestrators receive a file system path... There is no where to copy this: white root list, deny by default, canonical resolution (`realpath`) before deciding»*. Same in `ANALISIS-COMPLETO.md:593`.
 
-Está **desmentido dos veces** (`PRUEBAS-MCP-REFS.md` §2 y `analysis/00-mcp-filesystem.md` §0) y **sigue en pie en el
-plan de construcción**, que es el documento que se lee al implementar el hito 4. La afirmación de que «ninguno de los
-seis orquestadores» la resuelve es cierta y sigue siéndolo — el error es la conclusión: la referencia no estaba entre
-los orquestadores, estaba en `mcp-refs/`.
+Is **denyed twice** (`PRUEBAS-MCP-REFS.md` §2 and `analysis/00-mcp-filesystem.md` §0) and **remains on the construction plan**, that is the document read when implementing the milestone 4. The claim that “no one of the six orchestrators” solves it is true and remains true—the error is the conclusion: the reference was not among the orchestrators, it was in `mcp-refs/`.
 
-**Precisión que ninguno de los dos desmentidos hace del todo:** la corrección es **parcial, no total**.
+**Precision that neither of the two demented makes of the whole:** the correction is **partial, not total**.
 
-- **Falso** que haya que inventar la lista blanca: `path-validation.ts:11-86` + `lib.ts:99-140` la resuelven, con
-  ~1 000 líneas de tests.
-- **Cierto** que hay que inventar el **error indistinguible entre «prohibido» y «no existe»**: la referencia oficial
-  hace lo contrario, con cuatro mensajes distinguibles, la allowlist completa interpolada y las rutas de fuera del
-  sandbox impresas (`lib.ts:110`, `:119`, `:131`, `:135`).
-- **Cierto**, y es lo que ninguno de los dos documentos dice, que **lo genuinamente nuevo de FileX no es el
-  confinamiento sino lo que hay detrás**: elegir rutas de escritura, **lanzar procesos externos** sobre ellas
-  (option injection con nombres como `--outdir=/etc`, límites de recursos del hijo, aislamiento de LibreOffice y
-  ghostscript) y **procesar contenido hostil** (zip bombs en `.docx`/`.xlsx`/`.epub`, zip slip, XXE en SVG/OOXML).
-  De eso no hay nada que copiar en ningún repo de los seis, y es un problema distinto y más pequeño que «diseñar la
-  lista blanca desde cero».
+- **False** that the white list should be invented: `path-validation.ts:11-86` + `lib.ts:99-140` they solve it, with ~1 000 test lines.
+- **True** that we must invent the **indistinguishable error between «prohibited» and «there is no»**: the official reference does the opposite, with four distinguishable messages, the full allowlist interpolated and the out-of-the-print sandbox routes (`lib.ts:110`, `:119`, `:131`, `:135`).
+- **True**, and that's what neither of the documents says, **FileX's genuinely new is not the confinement but what's behind**: choose writing routes, **launch external processes** about them (option injection with names like `--outdir=/etc`, limits of the child's resources, isolation of LibreOffice and Ghostscript) and **process hostile content** (zip bombs in `.docx`/`.xlsx`/`.epub`, zip slip, XXE in SVG/OOXML).
+  There is nothing to copy from any row of the six, and it is a different and smaller problem than "designing the white list from zero».
 
-### 3.3 `00-mcp-patrones.md` presenta como modélico un `cleanup_memory()` que `bench/mcp-ergonomia.md` midió roto
+### 3.3 `00-mcp-patrones.md` presents as a modélic a `cleanup_memory()` that `bench/mcp-ergonomia.md` he's got a broken-up
 
-**Contradicción directa entre dos documentos vigentes de FileX.**
+**Direct contradiction between two existing FileX documents.**
 
-`analysis/00-mcp-patrones.md` pone a docling-mcp como el ejemplo a seguir e incluye en el bloque de código:
+`analysis/00-mcp-patrones.md` puts docling-mcp as the example to follow and includes in the code block:
 
 ```python
 cleanup_memory()      # libera los modelos tras convertir
 ```
 
-y lo eleva a regla: *«**4.** Liberar los modelos GPU tras el trabajo (`cleanup_memory()`), o el sidecar acapara los
-12 GB de la 3060 indefinidamente.»*
+and raises it to rule: *«**4.** Release GPU models after work (`cleanup_memory()`), or the sidecar is holding the 12 GB of the 3060 indefinitely.»*
 
-`bench/mcp-ergonomia.md`, regla 14, **lo midió y dice lo contrario**: *«docling-mcp instancia
-`LocalDocumentConverter()` en **cada** llamada (3 conversiones → 3 × `Creating DocumentConverter` en `stderr`),
-pagando ~2 s de reconstrucción del pipeline por conversión, mientras su `cleanup_memory()` es un `gc.collect()` que
-no libera la VRAM. Lo peor de ambos mundos.»*
+`bench/mcp-ergonomia.md`, rule 14, **he measured it and says otherwise**: *«docling-mcp instance
+`LocalDocumentConverter()` in **each** call (3 conversions → 3 × `Creating DocumentConverter` in `stderr`), paying ~2 s of reconstruction of the pipeline by conversion, while its `cleanup_memory()` is a `gc.collect()` that does not release the VRAM. The worst of both worlds.»*
 
-**Resolución: manda la medida.** La regla 4 de `00-mcp-patrones.md` es correcta como **objetivo** y falsa como
-**cita**: `cleanup_memory()` de docling-mcp no es la implementación de referencia, es el contraejemplo. La forma
-correcta está en la regla 14 medida: motor a nivel de módulo, reutilizado, y **descarga por temporizador explícito**,
-no un `gc.collect()` tras cada llamada.
+**Resolution: Send the measure.** The rule 4 of `00-mcp-patrones.md` it's correct **objective** and false as
+**date**: `cleanup_memory()` docling-mcp is not the implementation of reference, it is the counterexample. The correct form is in the rule 14 measurement: module level motor, reused, and **download by explicit timer**, not a `gc.collect()` after every call.
 
-Lo mismo, en menor grado, con el resto de la presentación de docling-mcp en `00-mcp-patrones.md` como «lo resuelve
-bien»: su asa es un `dict` del proceso que muere con el servidor (regla 2), y una clave inválida **devuelve la lista
-completa de claves vivas** (regla 10). Es el mejor de los medidos en el eje del asa y no un modelo global.
+The same, to a lesser degree, with the rest of the docling-mcp presentation in `00-mcp-patrones.md` as “it solves it well”: his asa is a `dict` the process that dies with the server (regla 2), and invalid key **returns the full list of live keys** (rule 10). It is the best of the measured in the ase axis and not a global model.
 
-**Matiz nuevo que aporta el carril binario, y que `00-mcp-patrones.md` no puede saber:** la regla 14 **no aplica a la
-mitad binaria del catálogo**. ffmpeg es un proceso externo por llamada, sin estado caliente ni VRAM que liberar.
-El régimen de motor caliente es **por motor, no por servidor**: aplica a OCR, ASR y superresolución; no a ffmpeg ni
-a ImageMagick.
+**New matrix that brings the binary lane, and that `00-mcp-patrones.md` he can't know:** the rule 14 **does not apply to the binary half of the catalog**. FFmpeg is an external process by call, without hot status or VRAM to release.
+The hot engine regimen is **by motor, not by server**: applies to OCR, ASR and superresolution; not to FFmpeg or ImageMagick.
 
-### 3.4 Los dos análisis dan respuestas incompatibles a «cómo se devuelve la salida»
+### 3.4 The two analyses give answers incompatible to "how the output is returned»
 
-**Contradicción entre `00-mcp-filesystem.md` §B.4 y `00-mcp-multimedia.md` §"Regla 2".** No la ve ninguno de los dos,
-porque cada uno leyó un carril.
+**Contradiction between `00-mcp-filesystem.md` §B.4 and `00-mcp-multimedia.md` §"Rule 2".** He doesn't see it either of us, because each one read a lane.
 
-- **`00-mcp-filesystem.md` §B.4** clasifica `resource_link` como *«**la respuesta correcta** para un conversor. En
-  vez de devolver 40 MB en base64 dentro del `CallToolResult` (o una ruta que el cliente quizá no puede leer), se
-  devuelve un enlace a un recurso»*, con prioridad **Alta**, y lo llama *«literalmente el caso de uso de FileX con
-  gzip en vez de una conversión»*.
-- **`00-mcp-multimedia.md`** concluye lo contrario: *«El asa debe ser una ruta en disco… Confirmada por unanimidad y
-  sin excepciones»*, y como argumento añadido que en binario el artefacto **ya existe en disco**.
+- **`00-mcp-filesystem.md` §B.4** classifies `resource_link` as *«**the correct answer** instead of returning 40 MB in base64 inside `CallToolResult` (or a route that the client may not read), a link to a resource is returned»*, with priority **High**, and he calls it *«literally the case of use of FileX with gzip instead of a conversion»*.
+- **`00-mcp-multimedia.md`** concludes otherwise: *«The handle must be a disc route... confirmed unanimously and without exceptions»*, and as an added argument that in binary the artifact **already exists on disk**.
 
-**El código resuelve la contradicción, y a favor del segundo.** Verificado en
-`everything/tools/gzip-file-as-resource.ts:94-121`: el recurso de sesión se registra con
-`const blob = compressedBuffer.toString("base64")` (`:96`), y con `outputType:"resource"` ese blob **va entero dentro
-del `CallToolResult`** (`:113-119`). Es decir: el patrón que §B.4 propone para no devolver 40 MB en base64
-**devuelve 40 MB en base64** en una de sus dos ramas, y en la otra (`resourceLink`) deja el blob completo en memoria
-del servidor esperando a que el cliente lo lea — momento en el que lo leerá también como base64.
+**The code solves the contradiction, and in favor of the second.** Verified in
+`everything/tools/gzip-file-as-resource.ts:94-121`: the sessional appeal is recorded with
+`const blob = compressedBuffer.toString("base64")` (`:96`), and with `outputType:"resource"` that blob **it's all in `CallToolResult`** (`:113-119`). I mean, the pattern that §B.4 proposes not to return 40 MB in base64
+**returns 40 MB in base64** in one of his two branches, and in the other (`resourceLink`) leave the full blob in memory of the server waiting for the client to read it — when it will also read it as base64.
 
-**Resolución para FileX:**
+**Resolution for FileX:**
 
-1. **Por defecto, y para todo artefacto binario: asa = ruta en disco.** No negociable, por el argumento físico de la
-   pregunta 1.
-2. **`resource_link` sí, como capa adicional y sin blob**, apuntando a un recurso que el cliente lee bajo demanda,
-   **solo por debajo de un cap explícito de bytes** — y ese cap es el mismo que falta calcular en la pregunta 6.
-3. **`resource` con blob embebido: nunca** para salidas binarias.
+1. **By default, and for all binary artefacts: asa = route on disk.** Not negotiable, by the physical argument of the question 1.
+2. **`resource_link` yes, as an additional layer and without blob**, pointing to a resource that the client reads on demand,
+   **only below an explicit byte cap** — and that cap is the same as missing the question 6.
+3. **`resource` with blobs embedded: never** for binary outputs.
 
-El valor de §B.4 no se pierde: lo que aporta de verdad son los **recursos de sesión** (`resources/session.ts:32-80`)
-como forma de no ensuciar el disco del usuario ni obligar al LLM a elegir una ruta de escritura. Esa parte sigue en
-pie y está en la tabla como **ADAPTAR**.
+The value of §B.4 it is not lost: what it really brings is **meeting resources** (`resources/session.ts:32-80`) as a way of not getting the user's disk dirty or forcing the LLM to choose a writing route. That part is still standing and is on the table as **ADAPT**.
 
-### 3.5 `PLAN-ORQUESTADOR.md` §4.4 se contradice consigo mismo: catálogo generado frente a cuatro herramientas
+### 3.5 `PLAN-ORQUESTADOR.md` §4.4 contradicts itself: catalog generated compared with four tools
 
-En el mismo apartado, dos viñetas:
+In the same section, two vineyards:
 
-> - **Generada desde el registro**, no escrita a mano — patrón del `McpToolCatalog` de Stirling-PDF, que escanea sus
->   endpoints y los publica como herramientas. Un motor nuevo aparece como herramienta sin tocar la capa MCP.
-> - **Pocas herramientas**: `convert`, `inspect`, `list_targets`, `batch`.
+> - **Generated from the registry**, not handwritten — pattern of `McpToolCatalog` stirling-PDF, which scans its endpoints and publishes them as tools. A new engine appears as a tool without touching the MCP layer.
+> - **Few tools**: `convert`, `inspect`, `list_targets`, `batch`.
 
-**Son incompatibles tal como están escritas.** «Un motor nuevo aparece como herramienta» es exactamente el mecanismo
-que produce las 27 herramientas planas de `video-audio-mcp`, y el criterio de aceptación del hito 4 («añadir un motor
-no toca la capa MCP») presiona en la misma dirección. El carril binario es la evidencia de dónde acaba eso: 27
-herramientas **7.964 tokens medidos** frente a 8 con **2.322** cubriendo el mismo dominio, **porque una agrupa por
-parámetro del motor y la otra por intención del usuario**. (Cifras de `RESULTADOS-MCP.md` §4, medidas con `tiktoken`;
-las ≈3 610 / ≈811 que se estimaron por caracteres en la fase de lectura eran cotas inferiores.)
+**They are incompatible as they are written.** «A new engine appears as a tool» is exactly the mechanism that produces the 27 flat tools of `video-audio-mcp`, and the criterion for acceptance of the milestone 4 («add an engine does not touch the MCP layer”) press in the same direction. The binary lane is the evidence of where that ends: 27 tools **7.964 tokens measured** compared with 8 with **2.322** covering the same domain, **'Cause one group by one
+motor parameter and the other per user intention**. (Figures `RESULTADOS-MCP.md` §4, measures with `tiktoken`;
+the ≈3 610 / ≈811 which were estimated by characters in the reading phase were lower.)
 
-**Resolución, y es una decisión de diseño que hay que tomar antes del hito 4:** del registro se genera **el contenido
-de los esquemas** —los `Literal`/`enum` de formatos de origen y destino, la lista de motores disponibles, la matriz
-de conversión—, **no el número de herramientas**. Las herramientas siguen siendo cuatro, escritas a mano; un motor
-nuevo aparece como un valor más en un `enum`, no como una herramienta. Eso satisface las dos viñetas y el criterio de
-aceptación del hito 4 sin violar la regla 5.
+**Resolution, and it's a design decision to be made before the milestone 4:** of the registry is generated **the content of the schemes** —the `Literal`/`enum` of source and destination formats, the list of available engines, the conversion matrix—, **not the number of tools**. The tools remain four, handwritten; a new engine appears as a value in a `enum`, not as a tool. That satisfies the two vineyards and the criterion of
+acceptance of the milestone 4 without violating the rule 5.
 
-Refuerzo desde el código: `ffmpeg-mcp-lite` acota el espacio con `Literal` en la firma
-(`compress.py:12-14`, `audio.py:12`, `frames.py:14`) y con eso **el mensaje de error que enumera alternativas sobra**.
-Un `enum` generado desde el registro es la versión FileX de eso.
+Reinforcement from the code: `ffmpeg-mcp-lite` tilt the space with `Literal` at the firm (`compress.py:12-14`, `audio.py:12`, `frames.py:14`) and with that **the error message that lists leftover alternatives**.
+A `enum` generated from the record is the FileX version of that.
 
-### 3.6 Errores de hecho en los documentos de origen (menores, pero no se repiten como hechos)
+### 3.6 In fact, errors in the source documents (menors, but do not repeat as facts)
 
-Verificados por mí en el clon. Ninguno cambia un veredicto.
+No one changes a verdict.
 
-| Documento | Dice | Es | Evidencia |
+| Document | Says | Is | Evidence |
 |---|---|---|---|
-| `PRUEBAS-MCP-REFS.md` §3.3 | `ffmpeg-mcp-lite/tools/` tiene 6 ficheros (`audio, compress, convert, frames, info, merge`) y `tests/` 6 | **8 herramientas y 8 ficheros de test**: faltan `trim.py`/`test_trim.py` y `subtitles.py`/`test_subtitles.py` | `ls` del clon; `server.py:5-24` registra las 8 ✔ |
-| `PRUEBAS-MCP-REFS.md` §3.3 | *«`tests/` … **Ninguno de los otros MCP de conversión tiene suite de pruebas.**»* | **Falso.** `video-audio-mcp/tests/test_video_functions.py` son **763 líneas y 29 tests**, e `image-worker-mcp` tiene `tests/` con 6 ficheros, incluidos **2 de integración con un `.heic` real**. El análisis de multimedia ya lo desmiente en su §A.7 («Sí tiene tests, y el enunciado de esta tarea decía que no») | `00-mcp-multimedia.md` §A.7, §B.2 |
-| `PRUEBAS-MCP-REFS.md` §3.3 | Sigue siendo cierto que el `tests/` de `ffmpeg-mcp-lite` es «el activo más valioso del repo» | **Matizado.** Lo valioso es su `conftest.py`; **la profundidad de sus asserts es peor** que la de `video-audio-mcp`: solo `test_info.py:15-29` mira dentro del resultado, mientras que `video-audio-mcp` verifica duraciones con `ffprobe`. Lo copiable es la **combinación** de los dos | tabla §1.F |
-| `00-mcp-multimedia.md` cabecera §B | *«470 líneas de `src/`, 8 herramientas, 9 ficheros»* | **710 líneas y 13 ficheros** en `src/` (8 herramientas = 644 líneas; + `config.py` 23, `server.py` 29, tres `__init__`/`__main__`) | `wc -l` sobre el clon ✔ |
-| `00-mcp-multimedia.md` §A.5 | *«Se valida existencia con `os.path.exists()` en 8 sitios»* y a continuación **lista 11 líneas** | **11 apariciones**, repartidas en 9 herramientas. La cifra «8» del texto es un desliz; las citas son correctas | `grep -c` = 11 ✔ |
-| `PRUEBAS-MCP-REFS.md` §1 y `00-mcp-multimedia.md` | Volúmenes: 2 494 / 1 204 / 3 400 líneas frente a «`server.py` 1 649» y «`src/` 470» | **No se contradicen, miden cosas distintas**: los primeros son totales de repo (verificados: 2 494, 1 204, 3 400, 1 501 ✔), los segundos son del núcleo. Conviene no mezclarlos al citar | `wc -l` ✔ |
+| `PRUEBAS-MCP-REFS.md` §3.3 | `ffmpeg-mcp-lite/tools/` has 6 files (`audio, compress, convert, frames, info, merge`) and `tests/` 6 | **8 tools and tools 8 test files**: missing `trim.py`/`test_trim.py` and `subtitles.py`/`test_subtitles.py` | `ls` of the clone; `server.py:5-24` registers 8 ✔ |
+| `PRUEBAS-MCP-REFS.md` §3.3 | *«`tests/` … **None of the other conversion MCP have test suite.**»* | **False.** `video-audio-mcp/tests/test_video_functions.py` are **763 lines and 29 tests**, and `image-worker-mcp` has `tests/` with 6 files, including **2 integration with a `.heic` actual**. The analysis of multimedia already disproves it in its §A.7 («If you have tests, and the statement of this task said no») | `00-mcp-multimedia.md` §A.7, §B.2 |
+| `PRUEBAS-MCP-REFS.md` §3.3 | It's still true that he `tests/` of `ffmpeg-mcp-lite` is “the most valuable asset of the repo» | **Matized.** The valuable is your `conftest.py`; **the depth of their asserts is worse** that I should `video-audio-mcp`: only `test_info.py:15-29` looks inside the result, while `video-audio-mcp` verifies durations with `ffprobe`. The copy is the **combination** of the two | table §1.F |
+| `00-mcp-multimedia.md` header §B | *«470 lines `src/`, 8 tools, 9 files»* | **710 lines and 13 files** in `src/` (8 tools = 644 lines; + `config.py` 23, `server.py` 29, three `__init__`/`__main__`) | `wc -l` about the clone ✔ |
+| `00-mcp-multimedia.md` §A.5 | *«Valid existence with `os.path.exists()` in 8 sites»* and then **list 11 lines** | **11 apparitions**, distributed in 9 tools. The number «8» the text is a slip; quotations are correct | `grep -c` = 11 ✔ |
+| `PRUEBAS-MCP-REFS.md` §1 and `00-mcp-multimedia.md` | Volumes: 2 494 / 1 204 / 3 400 lines compared with «`server.py` 1 649» and «`src/` 470» | **Don't contradict, measure different things**: the first are total repo (verified: 2 494, 1 204, 3 400, 1 501 ✔), the seconds are from the core. It is important not to mix them when quoting | `wc -l` ✔ |
 
 ---
 
-## 4. Orden de adopción recomendado
+## 4. Recommended adoption order
 
-Ligado a `PLAN-ORQUESTADOR.md` §7. El hito 4 es la capa MCP, pero **tres de estas piezas hay que llevárselas antes**,
-porque son estructurales y reescribirlas después cuesta más.
+Linked to `PLAN-ORQUESTADOR.md` §7. The milestone 4 it's the MCP layer, but **three of these pieces must be taken away before**, because they are structural and rewrite them afterwards costs more.
 
-### Antes del hito 4 — decisiones que condicionan el núcleo
+### Before the milestone 4 — decisions that condition the core
 
-| # | Qué | De dónde | Por qué ahora |
+| # | What | From where | Why now |
 |---:|---|---|---|
-| 1 | **Troceado `tools/<dominio>.py` + registro explícito, funciones sin decorador** | `ffmpeg-mcp-lite/server.py:1-29` | Es la forma del núcleo, no de la capa MCP. Adoptarlo en el **hito 1** hace que la CLI, el watcher y la API compartan las mismas funciones sin refactor. Coste ~2 h ahora; días si se pospone |
-| 2 | **`isHeif` y, en general, detección por magic bytes** | `image-worker-mcp/src/tools/sharp.ts:96-99` | El **hito 3** (contrato de verificación) exige «firma real del fichero, no la extensión». Esta es la pieza literal, y también la necesita la **entrada** para elegir motor |
-| 3 | **`conftest.py` con fixtures generados por el motor + un fichero de test por herramienta + asserts con `ffprobe`** | `ffmpeg-mcp-lite/tests/conftest.py:17-40` combinado con `video-audio-mcp/tests/test_video_functions.py:471-495` | El **hito 3** es «reproducir los tres fallos de los competidores y detectarlos». Sin asserts sobre propiedades del artefacto no se puede. La suite se monta antes de tener qué probar |
-| 4 | **`ParseWarning` + enum de códigos de aviso** | `kordoc/src/types.ts:249-277`, `pdf/parser.ts:257-263` | El canal de avisos tiene que existir **en el núcleo** para que el hito 3 pueda emitir «convirtió, pero perdió la pista de subtítulos». Si se añade en el hito 4 hay que tocar todos los motores |
+| 1 | **Troceado `tools/<dominio>.py` + explicit record, functions without decorators** | `ffmpeg-mcp-lite/server.py:1-29` | It is the form of the core, not the MCP layer. Adopt it in the **milestone 1** makes CLI, watcher and API share the same functions without refactor ~2 h now; days if postponed |
+| 2 | **`isHeif` and, in general, detection by magic bytes** | `image-worker-mcp/src/tools/sharp.ts:96-99` | The **milestone 3** (verification contract) demands "real file signature, not extension". This is the literal piece, and also the need for the file **input** to choose engine |
+| 3 | **`conftest.py` with fixtures generated by the engine + a test file by tool + asserts with `ffprobe`** | `ffmpeg-mcp-lite/tests/conftest.py:17-40` combined with `video-audio-mcp/tests/test_video_functions.py:471-495` | The **milestone 3** is “reproduce the three faults of the competitors and detect them”. Without asserts about artefact properties you can’t. The suite is mounted before you have to try |
+| 4 | **`ParseWarning` + enum of warning codes** | `kordoc/src/types.ts:249-277`, `pdf/parser.ts:257-263` | The channel of warnings must exist **in the core** for the milestone 3 I can issue “it turned, but lost the subtitle track”. If added to the milestone 4 you have to touch all the engines |
 
-### Hito 4 — la capa MCP, en este orden
+### Milestone 4 — the MCP layer, in this order
 
-| # | Qué | De dónde | Por qué en esta posición |
+| # | What | From where | Why in this position |
 |---:|---|---|---|
-| 5 | **El confinamiento completo**: predicado puro, léxico-antes-que-E/S, doble validación, ruta canónica, rama ENOENT, allowlist con original y resuelta, fail-closed al arrancar | `filesystem/path-validation.ts:11-86`, `lib.ts:99-140`, `index.ts:41-88` | **Primero, y es lo primero de todo el hito.** El criterio de aceptación del hito 4 lo exige explícitamente. Es ~1 día de porte a Python, no un diseño desde cero (§3.2). Todo lo demás asume que existe |
-| 6 | **Mensaje de error opaco único** + el detalle a stderr | trabajo propio; **lo contrario** de `lib.ts:110,119,131,135` | Va pegado al punto 5: si se implementa el confinamiento con los mensajes de la referencia, se hereda el oráculo. Media hora **si se hace a la vez**; una auditoría si se hace después |
-| 7 | **Staging privado y copia de la entrada tras validarla** | trabajo propio; el TOCTOU está catalogado en `__tests__/path-validation.test.ts:679,784,932` | Es lo que cierra la ventana de minutos que FileX tiene y la referencia no. El binario externo nunca ve una ruta que el agente controle |
-| 8 | **Las 4 herramientas con `Literal`/`enum` generados desde el registro** (§3.5) y salida confinada con nombre derivado | `ffmpeg-mcp-lite/tools/compress.py:12-14`, `config.py:13-21`, `convert.py:35-36` | Resuelve las dos viñetas contradictorias de `PLAN-ORQUESTADOR.md` §4.4. Y con `output_path` opcional: si falta, se deriva dentro de la raíz de salida y **la respuesta siempre dice cuál se usó** |
-| 9 | **Asa como objeto estructurado** con `structuredContent`, incluyendo propiedades medidas **del fichero producido** | `image-worker-mcp/sharp.ts:278-297` (campos) + `ffmpeg-mcp-lite/compress.py:71-81` (métricas) + `everything/docs/features.md:19` (canal) | Un MP4 de 0 bytes, uno sin pista de audio y uno correcto son tres «éxitos» indistinguibles con el contrato de los cuatro repos. **Un solo canal**, nunca `content` y `structuredContent` con la misma carga |
-| 10 | **`inspect` = `ffprobe` recortado** | `ffmpeg-mcp-lite/tools/info.py:46-88` | Es la regla 3 aplicada al binario y está prácticamente escrito. De miles de tokens a cientos |
-| 11 | **`describeError` + anotaciones de herramienta** | `kordoc/src/mcp.ts:84-100`; `filesystem/index.ts:370,400,425,629` | Las dos piezas de mejor relación valor/coste del catálogo entero: ~1 h y ~30 min. Cierran el criterio de aceptación «un error de motor llega como mensaje accionable, nunca como `stderr` crudo» |
-| 12 | **`raise` siempre**, con validación previa de mensajes cortos | `ffmpeg-mcp-lite/tools/convert.py:63-64`, `trim.py:28` | Disciplina, coste cero. Es lo único que tres de los cuatro repos hacen mal de forma sistemática |
+| 5 | **The complete confinement**: preached pure, lexico-ante-that-E/S, double validation, canon route, ENOENT branch, allowlist with original and resolute, fail-closed when booting | `filesystem/path-validation.ts:11-86`, `lib.ts:99-140`, `index.ts:41-88` | **First, and it's the first thing in the whole milestone.** The criterion of acceptance of the milestone 4 it demands it explicitly ~1 Python Day, not a design from scratch (§3.2). Everything else assumes that there is |
+| 6 | **Unique opaque error message** + the detail to stderr | work; **the opposite** of `lib.ts:110,119,131,135` | It's stuck to the point 5: if the confinement is implemented with the messages of the reference, the oracle is inherited **if it is done at once**; an audit if done later |
+| 7 | **Private Staging and Copying of the Entrance after Validating** | own work; the TOCTOU is listed in `__tests__/path-validation.test.ts:679,784,932` | It's what closes the minutes window that FileX has and the reference no. The external binary never sees a route that the agent controls |
+| 8 | **The 4 tools with `Literal`/`enum` generated from the registry** (§3.5) and confined output with derivative name | `ffmpeg-mcp-lite/tools/compress.py:12-14`, `config.py:13-21`, `convert.py:35-36` | Solve the two contradictory vineyards of `PLAN-ORQUESTADOR.md` §4.4. And with `output_path` optional: if missing, it is derived within the output root and **the answer always says what was used** |
+| 9 | **Asa as a structured object** with `structuredContent`, including measurement properties **of the produced file** | `image-worker-mcp/sharp.ts:278-297` (fields) + `ffmpeg-mcp-lite/compress.py:71-81` (metrics) + `everything/docs/features.md:19` (channel) | A MP4 of 0 bytes, one without audio track and one correct one are three "exitos" indistinguishable with the contract of the four reposses. **One channel**, never `content` and `structuredContent` with the same load |
+| 10 | **`inspect` = `ffprobe` cut** | `ffmpeg-mcp-lite/tools/info.py:46-88` | It's the rule 3 applied to the binary and is practically written, from thousands of tokens to hundreds |
+| 11 | **`describeError` + tool annotations** | `kordoc/src/mcp.ts:84-100`; `filesystem/index.ts:370,400,425,629` | The two pieces of best value/cost ratio of the entire catalog: ~1 h and ~30 min. They close the acceptance criterion “a motor error arrives as an actionable message, never as `stderr` raw» |
+| 12 | **`raise` always**, with previous validation of short messages | `ffmpeg-mcp-lite/tools/convert.py:63-64`, `trim.py:28` | Discipline, cost zero. It is the only thing that three of the four reposs do wrong systematically |
 
-### Después del hito 4 — lo que depende de medir o de otro hito
+### After the milestone 4 — which depends on measuring or another milestone
 
-| # | Qué | Cuándo | Por qué no antes |
+| # | What | When | Why not before |
 |---:|---|---|---|
-| 13 | **Roots del protocolo**, intersecando con una allowlist de servidor inmutable | Hito 4 tardío o hito 7 | Bloqueado por un **PENDIENTE**: hay que confirmar `session.list_roots()` en el SDK Python. Hasta entonces, la allowlist se configura a mano |
-| 14 | **Progress notifications y/o Tasks** | Hito 6 (sidecar), donde las conversiones pasan de segundos a minutos | En los hitos 1–4 ffmpeg e ImageMagick responden en segundos. El coste dominante pasa a ser el tiempo cuando entran OCR y ASR |
-| 15 | **Elicitation** (contraseña de PDF, confirmación de sobrescritura, coste de GPU) | Hito 6 | Necesita casos reales de ambigüedad. Antes es infraestructura sin uso |
-| 16 | **`ImageContent` con cap de bytes** | Tras medir la pregunta 6 | **No hay precedente y no hay cifra.** Implementarlo sin el cap medido es repetir el fallo de `image-worker-mcp` |
-| 17 | **`resource_link` sin blob, bajo el mismo cap** | Tras el punto 16 | Depende de la misma medida (§3.4) |
-| 18 | **`fetchSafely` + `validateDataURI` + bloqueo de rangos privados y revalidación de redirecciones** | Solo si FileX acepta URLs | La regla 13 dice red desactivada por defecto. Si no se activa, no hace falta |
-| 19 | **Caché idempotente** | Hito 4 tardío | **Ningún repo de los seis tiene caché de ningún tipo**: hay que diseñarla desde cero. Y el matiz binario importa: hashear un MP4 de 4 GB cuesta segundos de E/S, así que la clave es `(tamaño + mtime + inode) + parámetros + versión del motor`, con el hash de contenido solo por debajo de un umbral — **corrige a `PLAN-ORQUESTADOR.md` §4.4 y a la regla 3 de `00-mcp-patrones.md`, que piden hash de contenido sin condición** |
+| 13 | **Protocol Roots**, intersecting with an unchanging server allowlist | Milestone 4 late or milestone 7 | Blocked by a **PENDING**: you have to confirm `session.list_roots()` up to then, the allowlist is hand-set |
+| 14 | **Progress notifications and/or Tasks** | Milestone 6 (sidecar), where conversions pass from seconds to minutes | In the milestones 1–4 FFmpeg and ImageMagick respond in seconds. The dominant cost becomes time when OCR and ASR enters |
+| 15 | **Elicitation** (PDF password, overwriting confirmation, GPU cost) | Milestone 6 | It needs real cases of ambiguity. It is previously unused infrastructure |
+| 16 | **`ImageContent` with bytes cap** | After measuring the question 6 | **There is no precedent and no number.** Implementing it without the measured cap is repeating the failure `image-worker-mcp` |
+| 17 | **`resource_link` without blob, under the same cap** | After the point 16 | Depends on the same measure (§3.4) |
+| 18 | **`fetchSafely` + `validateDataURI` + private range lock and redirect revalidation** | Only if FileX accepts URLs | The rule 13 says network deactivated by default. If not activated, it is not necessary |
+| 19 | **I'm the one who's got a gun** | Milestone 4 late | **No row of the six has any cache of any kind**: we have to design it from scratch. And the binary matt matters: to have a MP4 of 4 GB costs seconds of E/S, so the key is `(tamaño + mtime + inode) + parámetros + versión del motor`, with the hash of content only below a threshold — **corrects `PLAN-ORQUESTADOR.md` §4.4 and the rule 3 of `00-mcp-patrones.md`, that ask for hash of content without condition** |
 
-### Si solo se hacen tres cosas
+### If only three things are done
 
-1. **Portar el confinamiento de `filesystem` a Python** (puntos 5, 6, 7). Es el único trabajo del carril que estaba
-   presupuestado como «diseñar desde cero» y resulta ser un porte.
-2. **Adoptar la estructura de `ffmpeg-mcp-lite`** (punto 1). Es la forma del proyecto entero, no solo de la capa MCP,
-   y cuesta dos horas si se hace en el hito 1.
-3. **Copiar `describeError` y el canal de avisos de kordoc** (puntos 4 y 11). Son las dos piezas que resuelven lo que
-   los cuatro repos de conversión, sin excepción, resuelven mal.
+1. **Portar the confinement `filesystem` Python** (points 5, 6, 7). It is the only lane work that was budgeted as "designing from scratch" and turns out to be a porte.
+2. **Adopting the structure of `ffmpeg-mcp-lite`** (point 1). It is the form of the entire project, not just the MCP layer, and it costs two hours if done in the milestone 1.
+3. **Copy `describeError` and the channel of kordoc warnings** (points 4 and 11). They are the two pieces that solve what the four reposses of conversion, without exception, solve badly.
 
 ---
 
-## 5. Qué queda pendiente de ejecución
+## 5. What remains to be implemented
 
-Resumen de los **PENDIENTE** de §2, para el entregable `bench/mcp-refs-ejecucion.md` (fase 2). Todos son Python o
-Node, ligeros, **sin GPU**.
+Summary of **PENDING** of §2, for the delivery `bench/mcp-refs-ejecucion.md` (phase 2). They're all Python or Node, light, **without GPU**.
 
-| # | Medida | Contra qué | Responde a |
+| # | Measured | Against what | Answer to |
 |---:|---|---|---|
-| 1 | Catálogo real con `tiktoken` de `video-audio-mcp` (27) y `ffmpeg-mcp-lite` (8) | Convierte las estimaciones ≈3 610 / ≈811 en cifras | Pregunta 2 |
-| 2 | Tokens devueltos tras convertir un vídeo del corpus | Comparar con los 85 259 de markitdown y los 36 de docling | Pregunta 1 |
-| 3 | **Efecto de 27 herramientas en la *elección* del modelo** ante tareas ambiguas | Es lo único que la lectura no puede responder | Pregunta 2 |
-| 4 | `../../` y rutas absolutas contra los tres servidores de multimedia | La lectura predice que los tres caen | Pregunta 4 |
-| 5 | Repetir la misma conversión a la misma ruta en `video-audio-mcp` | Confirmar el bug de `overwrite_output` inferido | Pregunta 1 |
-| 6 | Coste en tokens de un `ImageContent` real frente al asa, sobre imágenes del corpus | **Fijar el cap de bytes.** No hay precedente ni cifra | Pregunta 6 |
-| 7 | `session.list_roots()` y `notifications/roots/list_changed` en el SDK Python | Bloqueante del diseño de roots | Pregunta 4 |
-| 8 | Soporte de Tasks (SEP-1686) en el SDK Python | Antes de comprometerse con la capacidad | §1.B |
+| 1 | Real catalogue with `tiktoken` of `video-audio-mcp` (27) and `ffmpeg-mcp-lite` (8) | Converts estimates ≈3 610 / ≈811 in figures | Question 2 |
+| 2 | Tokens returned after converting a corpus video | Compare with 85 259 of markitdown and 36 of docling | Question 1 |
+| 3 | **Effect of 27 tools in the *election* model** to ambiguous tasks | It's the only thing reading can't answer | Question 2 |
+| 4 | `../../` and absolute routes against the three multimedia servers | Reading predicts the three fall | Question 4 |
+| 5 | Repeat the same conversion to the same route `video-audio-mcp` | Confirm the bug `overwrite_output` inferred | Question 1 |
+| 6 | Cost in tokens of a `ImageContent` compared with the handle, on images of the corpus | **Fix the bytes cap.** There is no precedent or number | Question 6 |
+| 7 | `session.list_roots()` and `notifications/roots/list_changed` in the SDK Python | Loading of the roots design | Question 4 |
+| 8 | Tasks Support (SEP)-1686) in the SDK Python | Before committing to capacity | §1.B |
 
-Reglas de contención de `PRUEBAS-MCP-REFS.md` §5 que siguen vigentes para esa fase: `.mcp.json` **de proyecto**,
-jamás la global; **un venv por servidor Python** (`mcp~=1.8.0` y `mcp>=2.0.0` no coexisten); no tocar `.venv-ai`,
-`.venv-paddle` ni `.venv-mcp-md`.
+Rules of containment `PRUEBAS-MCP-REFS.md` §5 which remain in force for that phase: `.mcp.json` **project**, never the global; **a venv per Python server** (`mcp~=1.8.0` and `mcp>=2.0.0` do not coexist; do not touch `.venv-ai`,
+`.venv-paddle` nor `.venv-mcp-md`.

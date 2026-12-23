@@ -1,144 +1,93 @@
-# B7 y B20 — una heurística de degradación severa, y el residuo de B12
+# Severe degradation and page curvature (B7, B20)
 
-worker1, carril GPU, ronda 10, `edicius2002/filex-gpu`. Rama al día con `main`
-(`8ec82ed`), ronda 8 fusionada. **Todo MEDIDO salvo donde se marca `INFERIDO` o
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/severidad-y-curvatura.md)
+
+worker1, lane GPU, round 10, `edicius2002/filex-gpu`. Rama a day with `main` (`8ec82ed`), round 8 merged. **All MEASURED except where it is marked `INFERIDO` or
 `PENDIENTE`.**
 
-- Datos crudos: `bench/salidas-severidad-y-curvatura/json/*.json`
-- Instrumentos: `b7_heuristica.py`, `b7_tiempo.py`, `b8_psm_sweep_deskew.py`,
-  `repro_abl_r5_sinonda.py`, `b20_psm_sweep.py` (todos reproducibles, ver
+- Raw data: `bench/salidas-severidad-y-curvatura/json/*.json`
+- Instruments: `b7_heuristica.py`, `b7_tiempo.py`, `b8_psm_sweep_deskew.py`,
+  `repro_abl_r5_sinonda.py`, `b20_psm_sweep.py` (all reproducible, see
   `MANIFIESTO.md`)
 
 ---
 
-## 1 · B7 — la heurística de degradación severa
+## 1 · B7 — the heuristic of severe degradation
 
-### 1.1 El dataset: nada nuevo, dos fuentes ya medidas combinadas
+### 1.1 The dataset: nothing new, two sources already combined measures
 
-No se repite ninguna celda. `b7_heuristica.py` combina:
+No cell repeats. `b7_heuristica.py` blend:
 
-- **72 celdas** de `bench/psm-y-rasterizador.md` §2.1 (n=9, deterministas): 12
-  `--psm` de Tesseract × 6 documentos (`d2`, `d3`, `d4`, `d4c`, `d4e`, `d4f`),
-  con CER y bytes de cada celda ya publicados. Esta tabla **ya contiene**, con
-  `rc=0` en las tres, las tres patologías de la trampa 25: silencio (0 B),
-  cuenta atómica (2-25 B) y alucinación (hasta 2 377 B).
-- **40 celdas propias** de la ronda 8 (`b8_tesseract.json` + `b8_rapidocr.json`):
-  la familia `d4` (200/280 ppp, base/deskew) con **dos motores** sobre **los
-  mismos 20 rásteres** — la variable de motor que este encargo pide.
+- **72 cells** of `bench/psm-y-rasterizador.md` §2.1 (n=9, determinists): 12
+  `--psm` of Tesseract × 6 documents (`d2`, `d3`, `d4`, `d4c`, `d4e`, `d4f`), with CER and bytes of each cell already published **already contains**, with
+  `rc=0` in the three, the three pathologies of the pitfall 25: silence (0 B), atomic account (2-25 B) and hallucination (up to 2 377 B).
+- **40 cells of their own** of the round 8 (`b8_tesseract.json` + `b8_rapidocr.json`):
+  the family `d4` (200/280 dpi, base/deskew) with **two engines** on **the same 20 rasters** — the motor variable that this order asks.
 
-112 celdas en total, referencia conocida por documento (79 caracteres para
-`d2`/`d3`, 610 para la familia `d4`, trampa 9).
+112 total cells, reference known for document (79 characters
+`d2`/`d3`, 610 for the family `d4`, pitfall 9).
 
-### 1.2 La señal candidata
+### 1.2 The candidate signal
 
 ```
 razon = bytes_salida / bytes_referencia
 ```
 
-No usa nada interno del motor: sirve igual para Tesseract (con `--psm` de
-salida) y para RapidOCR (que no tiene `--psm`). Se calibra aquí contra la
-referencia **conocida** — la misma práctica que ya usó este proyecto para R1,
-R6 y `k` antes de convertirlos en regla de adaptador (calibrar con verdad
-conocida, y resolver el proxy sin verdad conocida como un problema aparte,
-ver §1.5).
+It does not use anything internal of the engine: it serves as well for Tesseract (con `--psm` and for RapidOCR (which does not have `--psm`). It is calibrated here against the reference **well known** — the same practice that already used this project R1, R6 and `k` before turning them into adapter rule (to cover with known truth, and to solve the truthless proxy known as a separate problem, see §1.5).
 
-### 1.3 ¿Existe el umbral? — MEDIDO: sí, y son DOS, con hueco limpio
+### 1.3 Is there a threshold? — MEASURED: Yes, and are DOS, with a clean gap
 
-Antes de elegir un valor, se tabula qué separa cada corte (trampa 51). Con las
-112 celdas ordenadas por `razon`:
+Before choosing a value, it is tabulated that separates each cut (pitfall 51). With the 112 cells ordered by `razon`:
 
-| clase | n | rango de `razon` |
+| class | n | range `razon` |
 |---|---:|---|
 | **SILENCIO** (0 B) | 19 | `0,000` |
-| **ATÓMICA** (2-25 B, CER≥90) | 25 | `0,003 – 0,041` |
-| — **hueco limpio** — | 0 | `0,041 – 0,118` (anchura 0,077) |
+| **ATOMIC** (2-25 B, CER≥90) | 25 | `0,003 – 0,041` |
+| — **clean room** — | 0 | `0,041 – 0,118` (width 0,077) |
 | **NORMAL/DEGRADADO** | 60 | `0,118 – 1,152` |
-| — **hueco limpio** — | 0 | `1,152 – 1,683` (anchura 0,531) |
-| **ALUCINACIÓN** | 8 | `1,683 – 3,897` |
+| — **clean room** — | 0 | `1,152 – 1,683` (width 0,531) |
+| **ALUCINATION** | 8 | `1,683 – 3,897` |
 
-**Los dos huecos SÍ existen** y ninguno de los 112 puntos cae dentro de
-ninguno de los dos: no hace falta elegir un valor «generoso», cualquier corte
-dentro de `[0,041 ; 0,118]` y dentro de `[1,152 ; 1,683]` separa exactamente
-las mismas celdas. Ejemplo de regla: `razon < 0,08` o `razon > 1,4` → marcar
-para reintento con otro motor.
+**The two gaps YES exist** and none of the 112 points fall within either of them: you don't need to choose a "generous" value, any cut within `[0,041 ; 0,118]` and inside `[1,152 ; 1,683]` separates the exact same cells. Example of rule: `razon < 0,08` or `razon > 1,4` → mark for re-entry with another engine.
 
-### 1.4 Lo que la señal NO separa — MEDIDO, y es la mitad honesta
+### 1.4 What the signal does NOT separate — MEASURE, and it is the honest half
 
-Dentro de la banda «NORMAL/DEGRADADO» (0,118 a 1,152) el CER va de **0,00 % a
-91,60 %**. La señal está construida sobre CANTIDAD de salida, no sobre su
-CORRECCIÓN, y eso es exactamente lo que se puede esperar de un conteo de
-bytes: `d4` con `psm 1/3/4` da 107 B (17,5 % de la referencia) con 84,56 % de
-CER — una lectura mala mala pero de longitud «plausible», indistinguible por
-esta señal de una lectura excelente de 610 B. **La señal cierra dos de las
-tres patologías del R3 original (inanición y alucinación) y es ciega a la
-tercera (contenido incorrecto de longitud plausible).**
+Inside the band "NORMAL/DEGRADADO» (0,118 to 1,152) the CER is **0,00 % to 91,60 %**. The signal is built on output QUALITY, not on its CORRECTION, and that is exactly what you can expect from a byte count: `d4` with `psm 1/3/4` gives 107 B (17,5 % of reference) with 84,56 % CER — a bad but "plausible" read, indistinguishable by this sign of an excellent reading 610 B. **The signal closes two of the
+three pathologies of R3 original (inanition and hallucination) and is blind to the third (incorrect content of plausible length)).**
 
-### 1.5 Variar el MOTOR rompe el hallazgo — MEDIDO (trampa 78, otra vez)
+### 1.5 Variation of the ENGINE breaks the finding — MEASURED (pitfall 78, again)
 
-Las **20 celdas de RapidOCR caen las 20 en la banda NORMAL/DEGRADADO**
-(`razon` 0,120 a 1,056), **con CER de 0,2 % a 88,6 %**. Es decir: **la señal
-nunca dispara para RapidOCR en este dataset**, ni siquiera en su peor caso
-(`escaneado_d4e`, 49,7-88,6 % de CER) — porque RapidOCR, a diferencia de
-Tesseract, **nunca produce silencio ni cuenta atómica ni alucinación en esta
-familia**: cuando lee mal, produce un texto de longitud parecida a la
-correcta pero equivocado. **La heurística calibrada sobre las patologías de
-Tesseract es ciega al modo de fallo de RapidOCR entero.** Es la misma forma
-que el hallazgo de `-deskew` en la ronda 8: una señal calibrada con un solo
-motor describe a ese motor.
+The **20 RapidOCR cells fall 20 in the NORMAL/DEGRADATE band** (`razon` 0,120 to 1,056), **with CER 0,2 % to 88,6 %**. That is: **signal never shoots for RapidOCR on this dataset**, not even in his worst case (`escaneado_d4e`, 49,7-88,6 % of CER) — because RapidOCR, unlike Tesseract, **never produces silence or atomic account or hallucination in this family**: when reading bad, it produces a text of length similar to that of
+correct but wrong. **The heuristic calibrated on Tesseract pathologies is blind to the entire RapidOCR failure mode.** It's the same way that the finding of `-deskew` in the round 8: a single motor calibrated signal describes that engine.
 
-**Consecuencia de diseño:** esta señal sirve como **red de seguridad barata**
-(atrapa inanición y alucinación en cualquier motor que las produzca, a coste
-de una resta y una división) pero **no sustituye** a una señal de calidad de
-contenido — el R3 original («cómo detectar degradación severa para disparar
-el segundo motor») sigue sin una respuesta que cubra el caso de RapidOCR, y
-sigue **PENDIENTE**.
+**Consequences of design:** this signal serves as **security net cheap** (catches starvation and hallucination in any engine that produces them, at the cost of a subtraction and a division) but **no substitute** to a quality of content signal — the R3 original (“How to detect severe degradation to shoot the second engine”) continues without a response covering the case of RapidOCR, and
+go on **PENDING**.
 
-### 1.6 El proxy sin verdad conocida — PENDIENTE, declarado y no fingido
+### 1.6 The unrecognized proxy — PENDING, declared and not faked
 
-`bytes_referencia` aquí es conocido porque el corpus es de calibración. En
-producción no hay referencia. La familia de proxys que ya tiene precedente en
-el proyecto es «cajas detectadas» (`corpus-d4.md` §7.6, `cajas-rapidocr.md`):
-número/área de cajas que devuelve el propio detector, estable en ~12 cajas y
-~20 % de área de página en los documentos legibles de esta familia. **No se
-ha probado aquí** si sustituir `bytes_referencia` por una función de las
-cajas detectadas conserva los dos huecos de §1.3 — es la mitad de ingeniería
-que falta antes de llevar esto a un adaptador, y se declara así en vez de
-suponerlo.
+`bytes_referencia` here it is known because the corpus is calibration. In production there is no reference. The family of proxys that already has precedent in the project is "detected boxes» (`corpus-d4.md` §7.6, `cajas-rapidocr.md`):
+number/area of boxes returning the detector itself, stable in ~12 boxes and ~20 % page area in the readable documents of this family. **It hasn't been tested here** if substitute `bytes_referencia` by a function of the detected boxes preserves the two gaps of §1.3 — is the half of engineering that is missing before taking this to an adapter, and it is declared that instead of assuming it.
 
-### 1.7 El tiempo como señal candidata — MEDIDO: no se sostiene en esta vía
+### 1.7 Time as a candidate sign — MEASURED: does not hold on to this track
 
-Se midió el tiempo de Tesseract (`--psm 3`) sobre los 20 rásteres de la
-familia `d4` de la ronda 8, en una sola tanda (n=5 por celda, dos testigos de
-ruido: deriva ×1,00, nivel ×1,45 sobre el umbral de referencia — etiquetada
-`limpia`, aunque la CPU rondaba 75-83 % por el carril CPU en paralelo).
+Tesseract's time was measured (`--psm 3`) on the 20 family rasters `d4` of the round 8, in a single batch (n=5 by cell, two noise witnesses: drift ×1,00, level ×1,45 on the reference threshold — tagged
+`limpia`, although the CPU was around 75-83 % by the CPU lane in parallel).
 
-**El signo no es el esperable, y es inconsistente.** De las 4 celdas
-catastróficas de la ronda 8 (silencio con `-deskew`), **3 de 4 son MÁS
-RÁPIDAS que su par sin deskear**, no más lentas:
+**The sign is not the expectable, and it is inconsistent.** Of the 4 catastrophic cells of the round 8 (silence with `-deskew`), **3 of 4 they're MORE RAPID than their par without desking**, not slower:
 
-| documento | ppp | base (ms, mediana n=5) | deskew=silencio (ms, mediana n=5) | razón deskew/base |
+| document | dpi | base (ms, median n=5) | deskew=silencio (ms, median n=5) | reason deskew/base |
 |---|---:|---:|---:|---:|
 | `escaneado_d4` | 200 | 466,0 | 304,6 | **0,65** |
 | `escaneado_d4` | 280 | 587,4 | 628,9 | 1,07 |
 | `escaneado_d4c` | 200 | 534,8 | 327,4 | **0,61** |
 | `escaneado_d4c` | 280 | 1173,8 | 834,7 | **0,71** |
-| `escaneado_d4e` | 200 | 880,8 (silencio) | 287,3 (silencio) | **0,33** |
-| `escaneado_d4e` | 280 | 1665,2 (silencio) | 579,0 (silencio) | **0,35** |
+| `escaneado_d4e` | 200 | 880,8 (silence) | 287,3 (silence) | **0,33** |
+| `escaneado_d4e` | 280 | 1665,2 (silence) | 579,0 (silence) | **0,35** |
 
-**Tesseract no tarda más en fallar: tarda MENOS** — parece rendirse antes
-cuando el análisis de maquetación no encuentra nada que segmentar, el efecto
-contrario al `d3`/`d2` ×4,5 citado en el encargo. **Esa cifra es de
-Ghostscript (`-sDEVICE=ocr`), un camino de código distinto** (motor
-compilado dentro de `gsdll64.dll`, sin el mismo analizador de página que el
-binario `tesseract.exe`): no se refuta, **no se transfiere**. Y hay un
-segundo problema, más de fondo: la variación DENTRO de una misma celda llega
-a ×2,3 (`escaneado_d4b`@280 base: 656-1517 ms en 5 repeticiones) con la CPU
-compartida — **el tiempo, en esta máquina y ahora mismo, no tiene el suelo de
-ruido necesario para ser una señal fiable**, ni siquiera como razón dentro de
-la tanda. **Se descarta el tiempo como señal de severidad para este
-adaptador.**
+**Tesseract does not take long to fail: it takes MENOS** — seems to be surrendered before when machetation analysis finds nothing to segment, the opposite effect to `d3`/`d2` ×4,5 quoted in the order. **That's Ghostscript (`-sDEVICE=ocr`), a different code path** (motor compiled inside `gsdll64.dll`, without the same page analyzer as the binary `tesseract.exe`): not refuted, **not transferred**. And there's a
+second problem, more fundamental: the variation of the same cell reaches the ×2,3 (`escaneado_d4b`@280 base: 656-1517 ms in 5 repetitions) with the shared CPU — **time, on this machine and right now, does not have the noise floor necessary to be a reliable signal**, not even as a reason inside the batch. **Time is discarded as a sign of severity for this adapter.**
 
-### 1.8 Regla propuesta para B7
+### 1.8 Proposed rule B7
 
 ```
 razon = bytes_salida / bytes_esperados   (bytes_esperados: PENDIENTE de definir
@@ -146,148 +95,93 @@ razon = bytes_salida / bytes_esperados   (bytes_esperados: PENDIENTE de definir
 severo_por_cantidad = razon < 0.08 or razon > 1.4
 ```
 
-**Esto es necesario pero no suficiente**: atrapa inanición y alucinación en
-cualquier motor (§1.3), es ciego a contenido incorrecto de longitud plausible
-y en particular al modo de fallo entero de RapidOCR (§1.5), y depende de un
-proxy de `bytes_esperados` que no está resuelto (§1.6). El tiempo no aporta
-nada aquí (§1.7).
+**This is necessary but not enough**: catches starvation and hallucination in any engine (§1.3), is blind to incorrect content of plausible length and in particular to the entire RapidOCR fault mode (§1.5), and depends on a proxy `bytes_esperados` that is not resolved (§1.6). Time doesn't bring anything here (§1.7).
 
 ---
 
-## 2 · B20 — el residuo de B12: la ablación con un tercer `--psm`, y el límite del instrumento
+## 2 · B20 — the residue of B12: the ablation with a third `--psm`, and the limit of the instrument
 
-### 2.1 La ablación, con `psm 6` añadido — MEDIDO, reproducción bit a bit
+### 2.1 The ablation, with `psm 6` added — MEASURED, bit-to-bit reproduction
 
-`corpus-d5.md` §5.1 mide `realista_d5` (onda=20) contra `abl_r5_sinonda`
-(mismos parámetros, onda=0) sólo con `psm 3` y `psm 11`. Reproducido aquí
-`abl_r5_sinonda` importando `gen_corpus_d5.py` sin tocarlo (JPEG intermedio
-**idéntico bit a bit**, `sha256` `64b3a792…`, el PDF difiere sólo por el
-`/CreationDate` que estampa `magick`, trampa 22) y añadido `psm 6` — la
-tercera clase real de comportamiento de Tesseract (`k-oem-acantilados.md`
-§B24: auto-layout≡3, bloque único=6, disperso≡11):
+`corpus-d5.md` §5.1 measures `realista_d5` (wave=20) against `abl_r5_sinonda` (same parameters, wave=0) only with `psm 3` and `psm 11`. Reproduced here
+`abl_r5_sinonda` importing `gen_corpus_d5.py` without touching it (intermediate JPEG
+**identical bit**, `sha256` `64b3a792…`, the PDF differs only by
+`/CreationDate` that's what I'm saying `magick`, pitfall 22) and added `psm 6` — the third real class of Tesseract behavior (`k-oem-acantilados.md` §B24: auto-layout≡3, single block=6, dispersed≡11):
 
-| `--psm` | `realista_d5` (onda 20) | `abl_r5_sinonda` (onda 0) | Δ (quitar la onda) |
+| `--psm` | `realista_d5` (wave 20) | `abl_r5_sinonda` (wave 0) | Δ (look the wave) |
 |---|---:|---:|---:|
-| 3 (auto-layout) | 31,71 | 89,77 | **+58,06** (empeora) |
-| **6 (bloque único, nuevo)** | 30,03 | 43,96 | **+13,93** (empeora) |
-| 11 (disperso) | 27,01 | 21,14 | **−5,87** (mejora) |
+| 3 (auto-layout) | 31,71 | 89,77 | **+58,06** (gets worse) |
+| **6 (unique block, new)** | 30,03 | 43,96 | **+13,93** (gets worse) |
+| 11 (dispersed) | 27,01 | 21,14 | **−5,87** (improvement) |
 
-Los valores de `psm 3` y `psm 11` **reproducen exactos** los publicados
-(31,71/89,77 y 27,01/21,14): la tanda es fiable.
+The values of `psm 3` and `psm 11` **reproduce exact** published (31,71/89,77 and 27,01/21,14): the batch is reliable.
 
-**El «sale al revés» NO es exclusivo de `psm 3`: lo comparten 2 de las 3
-clases reales.** `psm 6`, una clase de comportamiento distinta (siempre peor
-que las otras dos, `k-oem-acantilados.md`), **también empeora** al quitar la
-curvatura, aunque menos (+13,93 frente a +58,06). Sólo `psm 11` (texto
-disperso) mejora. **La formulación correcta no es «es cosa de `psm 3`»: es
-«en 2 de las 3 clases reales, quitar la curvatura empeora la lectura, y sólo
-la clase de texto disperso se benefícia»** — más matizado que ambas lecturas
-extremas («es del documento» o «es sólo de un `--psm`»).
+**The "sale on the contrary" is NOT exclusive `psm 3`: shared by 2 of the 3 real class.** `psm 6`, a different kind of behavior (always worse than the other two, `k-oem-acantilados.md`), **also worsening** by removing the curvature, even less (+13,93 compared with +58,06). Only `psm 11` (text dispersed) improvement. **The correct formulation is not “it’s a matter of `psm 3`»: is «in 2 of the 3 real classes, removing the curvature makes reading worse, and only
+the kind of text scattered is beneficial»** — more nuanced than both extreme readings ('it's from the document' or 'it's just from a `--psm`»).
 
-### 2.2 El límite del instrumento — MEDIDO por derivación, no por cita
+### 2.2 The limit of the instrument — MEASURED by derivation, not by appointment
 
-`corpus-d5.md` §5 dice que la sonda de curvatura «satura por encima de ~3,5°
-de giro y con polvo ≥0,35», y que eso es del INSTRUMENTO, no del objeto —
-correcto, y aquí se verifica el mecanismo con los parámetros exactos del
-propio código en vez de repetir la cifra aproximada.
+`corpus-d5.md` §5 says the curvature probe "satura above ~3,5° with the dust and the spin ≥0,35», and that is from INSTRUMENT, not the object — correct, and here the mechanism is verified with the exact parameters of the code itself rather than repeating the approximate number.
 
-`sonda_degradacion.py` busca el desplazamiento entre franjas verticales con
-`for lag in range(-60, 61)`: una ventana de búsqueda de **±60 px**, sobre
-franjas separadas `xs = [120 … 1020]`, un recorrido horizontal de **900 px**.
-El propio comentario del código ya medía «a −4° y 900 px de recorrido son
-63 px» de desplazamiento lineal por el giro — por encima de la ventana. El
-ángulo exacto en el que el desplazamiento por GIRO (no por curvatura) iguala
-la ventana de búsqueda es:
+`sonda_degradacion.py` search for the displacement between vertical stripes with
+`for lag in range(-60, 61)`: a search window **±60 px**, on separate strips `xs = [120 … 1020]`, a horizontal path **900 px**.
+The code's own comment was already "a −4° and 900 px of travel are 63 px» linear scrolling by the spin — above the window. The exact angle in which the scroll by GIRO (not by curvature) equals the search window is:
 
 ```
 θ_saturación = arctan(60 / 900) ≈ 3,81°
 ```
 
-**Esto no es una medida del objeto: es el punto donde la ventana de búsqueda
-del instrumento deja de contener la respuesta**, derivado de sus propios
-parámetros (`±60`, recorrido `900`). Afina el «~3,5°» ya publicado (que era
-una cita aproximada) a un valor exacto y explica POR QUÉ ese es el límite,
-no sólo QUE lo es. El límite de polvo (≥0,35, «la correlación se engancha a
-la iluminación, no al renglón») es un fallo de robustez frente a ruido de la
-misma sonda, cualitativo, y no se remide aquí — se mantiene como estaba,
-etiquetado como límite del instrumento.
+**This is not a measure of the object: it is the point where the search window of the instrument stops containing the answer**, derived from its own parameters (`±60`, route `900`). Affine the «~3,5°» already published (which was an approximate quote) to an exact value and explains why that is the limit, not only what it is. The dust limit (≥0,35, «correlation is attached to lighting, not to the line") is a failure of robustness compared with noise
+the same probe, qualitative, and not reminiscent here — remains as it was, labeled as the limit of the instrument.
 
-### 2.3 Qué es del objeto y qué es del instrumento, declarado celda a celda
+### 2.3 What is the object and what is of the instrument, declared cell to cell
 
-| documento | columna «curvatura (residuo)» | qué es |
+| document | column «curvature (residue)» | description |
 |---|---|---|
-| `realista_d5{,a,b,e}` | 1,9 – 7,3 px | **del objeto** — dentro de la ventana (giros de −0,52° a −2,14°, ≪ 3,81°) |
-| `abl_r5_sinonda` (control) | 0,4 px | **del objeto** — confirma que sin onda no hay curvatura falsa |
-| `patologico_d5` (polvo 0,35) | — | **del instrumento** — la correlación se engancha al ruido, no al renglón |
-| `escaneado_d4` (±4°) | — | **del instrumento** — 4° > 3,81°, el giro por sí solo excede la ventana de búsqueda |
+| `realista_d5{,a,b,e}` | 1,9 – 7,3 px | **object** — inside the window (drawns of −0,52° to −2,14°, ≪ 3,81°) |
+| `abl_r5_sinonda` (control) | 0,4 px | **object** — confirms that no wave is no false curvature |
+| `patologico_d5` (dust 0,35) | — | **of the instrument** — the correlation is attached to the noise, not the line |
+| `escaneado_d4` (±4°) | — | **of the instrument** — 4° > 3,81°, the spin alone exceeds the search window |
 
-**Ninguna fila de `patologico_*` ni `escaneado_d4` en esa columna es medida**,
-tal y como ya declaraba `corpus-d5.md` — aquí queda además **por qué**, no
-sólo que sea así.
+**No row of `patologico_*` nor `escaneado_d4` in that column is measured**, as already declared `corpus-d5.md` — here, too **why**, not only that it is.
 
 ---
 
-## 3 · Si sobró tiempo — la mitad de B8: barrido de `--psm`
+## 3 · If you spared time — half of it B8: sweep of `--psm`
 
-**Cerrado.** Las 4 celdas catastróficas de la ronda 8 (`escaneado_d4`/`d4c` ×
-200/280 ppp, `-deskew`, silencio con `psm 3`) se repitieron con `psm 6` y
-`psm 11` sobre los mismos rásteres: **las 12 celdas (4 documentos × 3 `--psm`)
-dan 0 bytes, `rc=0`.** No es «cosa de `psm 3`»: **es Tesseract en general
-sobre estos rásteres deskeados**, en las tres clases reales de
-comportamiento. Cierra el `PENDIENTE` de la ronda 8 sin ambigüedad.
+**Closed.** The 4 catastrophic cells of the round 8 (`escaneado_d4`/`d4c` × 200/280 dpi, `-deskew`, silence with `psm 3`) they repeated with `psm 6` and
+`psm 11` about the same rasters: **the 12 cells (4 documents × 3 `--psm`) give 0 bytes, `rc=0`.** It's not "thing of the `psm 3`»: **is Tesseract in general about these unscrewed sterlings**, in the three real behavior classes `PENDIENTE` of the round 8 without ambiguity.
 
-**No abordado — declarado, no fingido:** construir corpus para los tres
-casos de R1 sin representante (varias imágenes, imagen parcial,
-texto+escaneo mezclados). Sigue exactamente como quedó en la ronda 8: **21 de
-23 PDF son «una sola imagen a página completa», 0 representan los otros
-tres.** Es trabajo de corpus nuevo y no cupo en esta ronda.
+**Not addressed — declared, not faked:** to build corpus for the three cases R1 without representative (various images, partial image, mixed text+ scan). Follow exactly as was left in the round 8: **21 of 23 PDF are “one image to a full page», 0 represent the other three.** It's new and non-payful corpus work in this round.
 
 ---
 
-## 4 · Estado de la máquina y las cuatro declaraciones
+## 4 · State of the machine and the four statements
 
-- **Intérprete**: `.venv-mcp-filex` (Windows, Python 3.11.9) para lo que
-  toca `filex`/evaluación; `.venv-ai` (Windows, Python, pypdfium2, torch
-  2.6.0+cu124) para `geometria()` (pypdfium2) y para regenerar
-  `abl_r5_sinonda`. Ninguna parte de esta ronda tocó la GPU: `B7` y `B20`
-  son CPU pura (Tesseract, ImageMagick, Ghostscript vía `gen_corpus_d5.py`) —
-  **no se tomó el lock de GPU**, no hacía falta.
-- **Entorno**: worker2 corría en paralelo el carril CPU de la ronda 10
-  (`N9`/`C5`/`C35`/`C36`); la CPU osciló 62-96 % durante esta sesión. Se
-  declara con cada medida de tiempo (§1.7); no afecta a `razon` ni al barrido
-  de `--psm` (deterministas, no sensibles al reloj). Docker no se usó esta
-  ronda (ningún bloque lo necesita).
-  Ni `filex/verificador.py`, `filex/motores.py`, `filex/api.py`,
-  `filex/nucleo.py`, `filex/huella.py`, `filex/sondeo.py` (de worker2) se
-  tocaron.
-- **Qué quedó fuera**: el proxy de `bytes_esperados` sin verdad conocida
-  (§1.6, PENDIENTE); una señal de severidad que cubra el modo de fallo de
-  RapidOCR (§1.5, PENDIENTE — sigue siendo la pregunta original de R3); el
-  límite de polvo de la sonda de curvatura no se re-verificó por derivación
-  (§2.2, se mantiene como estaba); construir corpus para los tres casos de
-  R1 sin representante (§3, declarado, no intentado).
-- **No se generó ningún `bench/salidas-*` sin `MANIFIESTO.md`** ni sin
-  `git add`; los rásteres regenerables (`img/`, `tmp/` de esta sesión) van al
-  `.gitignore` con el comentario que dice qué los reproduce.
+- **Interpreter**: `.venv-mcp-filex` (Windows, Python 3.11.9) for what it's up to `filex`/evaluation; `.venv-ai` (Windows, Python, pypdfium2, torch 2.6.0+cu124) for `geometria()` (pypdfium2) and to regenerate
+  `abl_r5_sinonda`. No part of this round touched the GPU: `B7` and `B20` are CPU pure (Tesseract, ImageMagick, Ghostscript via `gen_corpus_d5.py`) —
+  **he didn't take the GPU lock**, I didn't need to.
+- **Environment**: worker2 ran in parallel the CPU lane of the round 10 (`N9`/`C5`/`C35`/`C36`); the CPU waved 62-96 % during this session. It is declared with each measure of time (§1.7); does not affect `razon` not the sweep of `--psm` (determinists, not sensitive to the clock. Docker did not use this round (no block needs it).
+  Nor `filex/verificador.py`, `filex/motores.py`, `filex/api.py`,
+  `filex/nucleo.py`, `filex/huella.py`, `filex/sondeo.py` (de worker2) were touched.
+- **What was left out of it**: the proxy `bytes_esperados` without a known truth (§1.6, PENDING); a sign of severity that covers the RapidOCR failure mode (§1.5, PENDING — remains the original question of R3); the dust limit of the curvature probe was not re-verified by derivation (§2.2, remains as it was; build corpus for the three cases R1 without representative (§3, declared, not tried).
+- **No one was generated `bench/salidas-*` without `MANIFIESTO.md`** and without
+  `git add`; regenerable rays (`img/`, `tmp/` from this session) go to
+  `.gitignore` with the comment that says what reproduces them.
 
-## 5 · Verificación
+## 5 · Verification
 
 - `ci/integridad.py`: **`Todo en orden`** (`.venv-mcp-filex`, Python 3.11.9).
-  Se registró este informe y se corrigió el recuento de emojis de
-  `ESTADO-Y-REPARTO.md` tras mover `B20` (🔴→🟢): `6 ⚫ · 10 🔴 · 10 🟡 · 91 🟢` →
-  `6 ⚫ · 9 🔴 · 10 🟡 · 92 🟢` (`B7` se queda en 🟡, sin cambio de color).
-- `pytest pruebas/ -q`: **454 passed, 3 skipped, 0 failed, 127 subtests** en
-  241,3 s (`.venv-mcp-filex`, Windows, Python 3.11.9). **CPU compartida con el
-  carril CPU de worker2 durante toda la corrida (75-100 %, hasta 28 procesos
-  Python simultáneos)** — a diferencia de la ronda 8, esta vez **0 fallos por
-  contención** (trampa 101: la contención hace más lenta la tanda, 241 s
-  frente a los ~160 s de una máquina tranquila, pero no siempre produce
-  fallos — sólo los hace más probables).
+  This report was recorded and the emoji count was corrected
+  `ESTADO-Y-REPARTO.md` after moving `B20` (🔴→🟢): `6 ⚫ · 10 🔴 · 10 🟡 · 91 🟢` →
+  `6 ⚫ · 9 🔴 · 10 🟡 · 92 🟢` (`B7` stays in 🟡, without color change).
+- `pytest pruebas/ -q`: **454 passed, 3 skipped, 0 failed, 127 subtests** in 241,3 s (`.venv-mcp-filex`, Windows, Python 3.11.9). **CPU shared with the worker2 CPU lane during the entire cumshot (75-100 %, up to 28 Python processes simultaneously)** — unlike the round 8, this time **0 detention** (pitfall 101: containment slows the batch, 241 compared with the ~160 s of a quiet machine, but it does not always produce
+  failures — only makes them more likely).
 
-## 6 · Ficheros de esta sesión
+## 6 · Files from this session
 
-Todo en `bench/salidas-severidad-y-curvatura/`, con `MANIFIESTO.md`:
+Everything in `bench/salidas-severidad-y-curvatura/`, with `MANIFIESTO.md`:
 `repro_abl_r5_sinonda.py`, `b20_psm_sweep.py`, `b7_heuristica.py`,
 `b7_tiempo.py`, `b8_psm_sweep_deskew.py`, `json/*.json`, `texto/*.txt`.
 
-**Commiteado en `edicius2002/filex-gpu`. No se ha empujado ni abierto PR.**
+**Committed in `edicius2002/filex-gpu`. No PR has been pushed or opened.**

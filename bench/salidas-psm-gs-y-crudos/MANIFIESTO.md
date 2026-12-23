@@ -1,30 +1,23 @@
 # MANIFIESTO — `bench/salidas-psm-gs-y-crudos/`
 
-Salidas de `C24` (ronda 9, worker2): qué `--psm` usa el Tesseract embebido en Ghostscript,
-inferido por huella de comportamiento. Ver `bench/psm-gs-y-crudos.md` §1.
+Outputs of `C24` (round 9, worker2): what `--psm` use the Tesseract embedded in Ghostscript, inferred by behavioral footprint. See `bench/psm-gs-y-crudos.md` §1.
 
-**Orden que reproduce todo el directorio** (script versionado, `_huella_psm_gs.py`):
+**Order that reproduces the entire directory** (versioned script, `_huella_psm_gs.py`):
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe bench/salidas-psm-gs-y-crudos/_huella_psm_gs.py
 ```
 
-## Ficheros de resultado (versionados, son JSON/texto barato — regla §6)
+## Results files (versions, JSON/expensive text) — rule §6)
 
-| Fichero | Qué contiene |
+| File | What's in it |
 |---|---|
-| `control_a_estimating.json` | Control A: si `gs -sDEVICE=ocr` emite «Estimating resolution» (no lo emite — declara `-r` real, no un `pHYs` mentiroso). |
-| `curva_psm_gs.json` | Control B: la curva completa `d2`/`d3` × 5 resoluciones (75/100/150/200/300 ppp) × {`gs`, `psm 3`, `psm 6`, `psm 11`}, con `rc`, CER y recuento de caracteres por celda (control C: el `rc` de cada celda, para no confundir silencio con «no arrancó», trampa 25). |
-| `escaneado_d{2,3}_{75,100,150,200,300}ppp_psm{3,6,11}.txt` (30 ficheros) | Salida cruda de Tesseract 5.5.0 standalone por celda de la curva B — evidencia de las cifras de `curva_psm_gs.json`. |
+| `control_a_estimating.json` | Control A: Yes `gs -sDEVICE=ocr` issues “Estimating resolution” (do not issue it—declares `-r` real, not a `pHYs` lying liar). |
+| `curva_psm_gs.json` | Control B: the full curve `d2`/`d3` × 5 resolutions (75/100/150/200/300 dpi) × {`gs`, `psm 3`, `psm 6`, `psm 11`}, with `rc`, CER and counting of characters per cell (control C: the `rc` of each cell, not to confuse silence with “not to tear off”, pitfall 25). |
+| `escaneado_d{2,3}_{75,100,150,200,300}ppp_psm{3,6,11}.txt` (30 files) | Raw output of Tesseract 5.5.0 standalone per cell of curve B — evidence of figures `curva_psm_gs.json`. |
 
-Los 5 PNG intermedios (`escaneado_d{2,3}_{res}ppp.png`) que generó el script **no se han
-versionado**: son regenerables al vuelo con la orden de arriba (`magick -density`, la misma
-invocación que usa el resto de este informe) y no aportan nada que el `.txt` correspondiente
-no diga ya.
+The 5 Intermediate PNG (`escaneado_d{2,3}_{res}ppp.png`) that generated the script **they haven't changed**: are regenerable to the flight with the order above (`magick -density`, the same invocation used by the rest of this report) and they don't bring anything to it `.txt` don't say that.
 
-## Notas
+## Notes
 
-- No hay `sha256` por fichero: son textos de bytes bajos (0–2 067 B) y el contenido íntegro
-  vale más que su hash. El `curva_psm_gs.json` es la fuente de verdad de las cifras citadas
-  en `bench/psm-gs-y-crudos.md` §1 y en las correcciones de `bench/invocacion-aristas.md`
-  (pendiente 7) y `bench/psm-y-rasterizador.md` (§6.5 y §7).
+- There is no `sha256` by file: are texts of low bytes (0–2 067 B) and the full content is better than your hash `curva_psm_gs.json` is the source of truth of the figures quoted in `bench/psm-gs-y-crudos.md` §1 and corrections to the Convention `bench/invocacion-aristas.md` (pending 7) and `bench/psm-y-rasterizador.md` (§6.5 and §7).

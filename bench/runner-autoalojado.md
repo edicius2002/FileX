@@ -1,34 +1,33 @@
-# C44 — el runner autoalojado con aprobación manual: diseño, mecanismo del lock y el premio medido a medias
+# Manual approval for the self-hosted runner (C44)
 
-Informe de **worker1** (carril GPU). Encargo: `ENCARGO-C44.md`, adelantado a la ronda 6 porque
-dependía de `N29` (cerrado en `bench/vivo-y-residuos.md`).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/runner-autoalojado.md)
 
-**Recordatorio del propio encargo, y se cumplió:** *«no arranques ninguna tanda de GPU: el
-maestro va a estar verificando la ronda 5»*. Nada de lo medido aquí toca el lock por defecto ni
-la tarjeta de verdad — ver §2 para el detalle exacto de cómo se evitó.
+Report on **worker1** (GPU lane: `ENCARGO-C44.md`, in advance of the round 6 because it depended on `N29` (closed in `bench/vivo-y-residuos.md`).
 
----
-
-## 0. Alcance — qué es mío y qué no, tal como lo fija el encargo
-
-| Sí es mío | Hecho aquí |
-|---|---|
-| El diseño de seguridad, sondeado con `gh api` | §1 |
-| Los ficheros de *workflow* y los cambios en `ci/` | §3 |
-| La pregunta del lock, medida | §2 |
-| Qué módulos corren sobre Windows | §4 |
-
-| NO es mío, y no lo hice | Por qué se sabe que no |
-|---|---|
-| Registrar el runner, instalar el servicio | No hay ningún `./config.cmd`/`./run.cmd` en este commit, ni un token pedido |
-| Cambiar ajustes del repositorio en GitHub | Todas las llamadas de `gh api` de este informe son `GET`. Ninguna es `PATCH`/`PUT`/`POST`. Ver §1.3 |
-| Empujar o abrir PR | `git log` de esta rama no tiene ningún `push`; se para en el commit |
+**Reminder of the commission itself, and it was fulfilled:** *«no boots any GPU batch: the teacher will be checking the round 5»*. Nothing measured here touches the default lock or the real card — see §2 for the exact detail of how it was avoided.
 
 ---
 
-## 1. El diseño de seguridad — sondeado, no deducido
+## 0. Scope — what is mine and what is not, as the order sets
 
-### 1.1 Qué tiene el repositorio configurado HOY (`gh api`, `2026-09-02`)
+| Yes, it's mine | Done here |
+|---|---|
+| The security design, probe with `gh api` | §1 |
+| Files from *workflow* and changes in `ci/` | §3 |
+| Lock question, measure | §2 |
+| What modules run on Windows | §4 |
+
+| It's not mine, and I didn't | Why you know that you don't |
+|---|---|
+| Register the runner, install the service | There's no `./config.cmd`/`./run.cmd` in this commit, not a token ordered |
+| Change repository settings in GitHub | All calls `gh api` of this report are `GET`. None of it `PATCH`/`PUT`/`POST`. See §1.3 |
+| Push or open PR | `git log` of this branch has no `push`; is stopped in the commit |
+
+---
+
+## 1. Security design — probe, undeduced
+
+### 1.1 What has the HOY setup repository (`gh api`, `2026-09-02`)
 
 ```
 $ gh auth status
@@ -60,146 +59,83 @@ $ gh api repos/edicius2002/filex/environments
 {"total_count":0,"environments":[]}
 ```
 
-**MEDIDO**, las nueve líneas. Lectura:
+**MEASURED**, the nine lines. Reading:
 
-- **Repositorio público, sin ninguna protección de rama en `main`.** Ortogonal a C44
-  (no cambia con quién puede correr Actions), pero es una superficie de riesgo que ya
-  estaba ahí y que el runner autoalojado no crea ni empeora — se declara porque es lo
-  que había, no porque C44 la cierre.
-- **`allowed_actions: "all"`** — cualquier acción de cualquier repositorio de GitHub
-  puede usarse en un *workflow* de este repo. No es el eje de C44 (no decide QUIÉN
-  puede disparar un job en el runner), pero es la superficie que un *workflow*
-  malicioso *ya mergeado* podría usar; se deja anotado y fuera de alcance.
-- **`default_workflow_permissions: "read"`** — el `GITHUB_TOKEN` que recibe cualquier
-  job es de sólo lectura por defecto. Bueno: aunque un job del runner autoalojado se
-  viera comprometido, el token que lleva dentro no puede escribir en el repositorio
-  sin que un *workflow* lo pida explícitamente (`permissions: contents: write`, que
-  **ninguno** de los dos jobs de `windows-gpu.yml` pide — ver §3).
-- **0 *runners*, 0 *secrets*.** Confirma que no hay nada que romper por accidente:
-  no hay un *runner* ya registrado que un cambio mío pudiera desconfigurar, ni un
-  secreto que un job mal diseñado pudiera filtrar.
-- **`fork-pr-contributor-approval` = `first_time_contributors`. Ésta es la pieza que
-  decide si el diseño de C44 es aceptable, y HOY no lo es por sí sola.** Con este
-  valor, un colaborador externo necesita aprobación la PRIMERA vez; **la segunda PR
-  del mismo autor corre sin que nadie la mire** — incluidos los *jobs* en el
-  *runner* autoalojado. Un atacante paciente manda un PR inofensivo (una errata),
-  espera a que lo aprueben, y el SEGUNDO PR ya no pide aprobación de ningún tipo.
-  **Éste es el hueco exacto que hace que "aprobación manual" no sea un adorno.**
+- **Public repository, without any branch protection `main`.** Ortogonal a C44 (does not change with who Actions can run), but it is a risk area that was already there and that the auto-lodge runner does not create or get worse — it is declared because it was what was there, not because C44 the closing.
+- **`allowed_actions: "all"`** — any action of any GitHub repository can be used in a *workflow* this is not the axis of this C44 (does not decide WHO can shoot a job in the runner), but it is the surface that a *workflow* malicious *already merged* could use; it is scored and out of reach.
+- **`default_workflow_permissions: "read"`** — the `GITHUB_TOKEN` that receives any job is only reading by default. Well: although a job of the self-helped runner was compromised, the token that carries inside cannot write in the repository without a *workflow* explicitly ask (`permissions: contents: write`, that
+  **none** of the two jobs `windows-gpu.yml` ask — see §3).
+- **0 *runners*, 0 *secrets*.** Confirm there's nothing to break by accident:
+  there is no *runner* since a change of mine could disfigure, not a secret that a misdesigned job could leak.
+- **`fork-pr-contributor-approval` = `first_time_contributors`. This is the piece that decides if the design C44 it's acceptable, and HOY's not alone.** With this value, an external collaborator needs approval the FIRST; **the second PR of the same author runs without anyone looking at her** — including *jobs* in the
+  *runner* A patient attacker sends an harmless PR (a mistake), waits for approval, and the SECOND PR no longer asks for approval of any kind.
+  **This is the exact gap that makes "hand approval" not an ornament.**
 
-### 1.2 El mecanismo exacto que impone la aprobación — dos capas, no una
+### 1.2 The exact mechanism that imposes approval — two layers, not one
 
-**Capa 1 — el ajuste del repositorio (`fork-pr-contributor-approval`).** Gatea el
-*workflow run ENTERO* (todos los *jobs*) cuando lo dispara un `pull_request` de alguien
-sin permiso de escritura. El valor de HOY, `first_time_contributors`, está **MEDIDO**
-(§1.1, `GET` directo). Los otros dos valores posibles del campo
-—`first_time_contributors_new_to_github` y `all_outside_collaborators`— son
-**PENDIENTE de confirmar en vivo**: salen de la documentación pública de la API de
-GitHub, no de una respuesta de este repositorio. No hay forma de sondear el `enum`
-completo sin un `PUT` (aunque sea con un valor inválido, para leer el error de
-validación), y un `PUT` es exactamente lo que este encargo prohíbe — así que se deja
-como lectura de documentación, marcada como tal, en vez de disfrazarla de medida.
-**El único de los tres que cierra el hueco de §1.1, según esa misma documentación, es
-`all_outside_collaborators`**: pide aprobación en CADA PR de un no-colaborador, sin
-excepción de "primera vez".
+**Layer 1 — the adjustment of the repository (`fork-pr-contributor-approval`).** Gate the
+*workflow run ENTERO* (all *jobs*) when he shoots it, `pull_request` of someone without writing permission, `first_time_contributors`, is **MEASURED** (§1.1, `GET` direct). The other two possible values of the field —`first_time_contributors_new_to_github` and `all_outside_collaborators`— are
+**PENDING to confirm live**: they come out of the public documentation of the GitHub API, not from an answer of this repository. There is no way to sound the `enum` complete without a `PUT` (even if it is with an invalid value, to read the validation error), and a `PUT` is exactly what this commission prohibits — so it is left as a reading of documentation, marked as such, instead of disguised as a measure.
+**The only one of the three that closes the gap §1.1, according to the same documentation, it is
+`all_outside_collaborators`**: asks for approval in CADA PR of a non-coworker, without exception "first time".
 
-**Cambio propuesto, NO aplicado:**
+**Proposed change, NOT implemented:**
 
 ```
 gh api --method PUT repos/edicius2002/filex/actions/permissions/fork-pr-contributor-approval \
   -f approval_policy=all_outside_collaborators
 ```
 
-**Capa 2 — un `environment` con revisores obligatorios, en el propio *workflow*.**
-**PENDIENTE de confirmar en vivo, igual que el `enum` de arriba** — no hay ningún
-`environment` en este repositorio hoy (0 configurados, no hay nada que listar con
-`gh api repos/edicius2002/filex/environments` más allá de una lista vacía) y crear
-uno para probarlo sería el mismo tipo de cambio de ajustes que el encargo prohíbe.
-Lo que sigue es documentación de GitHub, marcada como tal: un *job* con `environment`
-apuntando a un entorno con *"Required reviewers"* configurado se PAUSA hasta que
-alguien de la lista lo aprueba en la UI de Actions, para cualquier disparador — no
-sólo `pull_request` de *fork*. Si eso se sostiene, esta capa protege incluso si la
-Capa 1 se relaja sin querer; **si no se sostiene, el diseño de §3 pasa a depender
-solo de la Capa 1**, y hay que decirlo con la misma claridad el día que alguien lo
-compruebe con un *runner* de verdad.
+**Layer 2 — a `environment` with mandatory reviewers, in the same *workflow*.**
+**PENDING to confirm live, just like the `enum` top** — there's no
+`environment` in this repository today (0 set up, there's nothing to list with
+`gh api repos/edicius2002/filex/environments` beyond an empty list) and creating one to prove it would be the same type of change of adjustments that the order prohibits.
+What follows is GitHub documentation, marked as such: *job* with `environment` aiming at an environment with *"Required reviewers"* configured to PAUSA until someone on the list approves it at the IU of Actions, for any trigger — not only `pull_request` of *fork*. If that holds, this layer protects even if the Layer 1 relaxes without wanting; **if not supported, design §3 it's up to dependency
+only from the Layer 1**, and we have to say it with the same clarity the day someone checks it out with a *runner* I really do.
 
-**Este entorno NO existe todavía y no lo crea este *commit*.** GitHub crea un
-`environment` vacío —sin revisores, es decir **sin protección real**— la primera vez
-que un *workflow* lo referencia, si nadie lo ha configurado antes a mano. Es la
-diferencia entre "el YAML dice `environment:`" y "el `environment` protege algo", y
-hay que decirla en voz alta porque es exactamente el tipo de defecto silencioso que
-las trampas 27/33/44 de `CLAUDE.md` ya enseñaron a temer: un campo que parece una
-defensa y no lo es hasta que alguien completa la otra mitad.
+**This environment does not exist yet and does not believe it *commit*.** GitHub creates a
+`environment` empty — without mirrors, that is to say **without real protection**— the first time a *workflow* I refer to it, if no one has set it up earlier by hand. It is the difference between "YAML says `environment:`" and "the `environment` protects something," and we have to say it out loud because it is exactly the kind of silent defect that pitfalls 27/33/44 of `CLAUDE.md` they taught to fear: a field that seems to be a
+defense and it's not until someone completes the other half.
 
-**Pasos que HAY que dar antes de registrar el *runner*, y que no son míos:**
+**Steps I've got to give before I search *runner*, and they're not mine:**
 
-1. `Settings → Environments → New environment` → nombre exacto `aprobacion-manual-gpu`.
-2. Marcar *"Required reviewers"* y añadir al menos una persona (recomendado: el
-   propio dueño del repositorio, que es quien tiene la máquina).
-3. Cambiar `fork-pr-contributor-approval` a `all_outside_collaborators` (comando de
-   arriba).
-4. **Sólo entonces** registrar el *runner* (token de `gh api
-   repos/edicius2002/filex/actions/runners/registration-token`, que tampoco se pidió
-   aquí) con las etiquetas `self-hosted, Windows, gpu, filex` — las tres primeras las
-   pone la propia instalación del *runner*; `gpu` y `filex` hay que añadirlas a mano
-   al registrar.
+1. `Settings → Environments → New environment` → name exact `aprobacion-manual-gpu`.
+2. Brand *"Required reviewers"* and add at least one person (recommended: the owner of the repository, who has the machine).
+3. Change `fork-pr-contributor-approval` to `all_outside_collaborators` (command above).
+4. **Only then** register *runner* (token de `gh api repos/edicius2002/filex/actions/runners/registration-token`, which was not asked here either) with the labels `self-hosted, Windows, gpu, filex` — the first three puts them the installation itself *runner*; `gpu` and `filex` you have to add them by hand when registering.
 
-**Orden importante:** registrar el *runner* ANTES del paso 1–3 dejaría una ventana —
-aunque sea de minutos— en la que un `pull_request` ya podría disparar un *job* sin
-aprobación real (la Capa 1 en `first_time_contributors` no basta, y la Capa 2 sin
-revisores tampoco). El encargo pide diseñar esto con cuidado precisamente para que
-nadie registre el *runner* primero y lo arregle después.
+**Important order:** register *runner* BEFORE THE STORE 1–3 I would leave a window — even if it is minutes — in which one `pull_request` I could already shoot a *job* without real approval (the Layer 1 in `first_time_contributors` it's not enough, and the Layer 2 without reviewers, or not). The order asks to design this carefully so that no one registers the *runner* first and I'll fix it later.
 
-### 1.3 Qué NO se cambió, con la prueba de que no se cambió
+### 1.3 What was NOT changed, with test that it didn't change
 
-Todas las llamadas de `gh api` de esta sesión —las nueve de §1.1 y un par más de
-exploración que no dieron información útil (`fork-pr-workflows-approval`, nombre de
-endpoint equivocado, `404`; `runner-groups`, que no aplica a una cuenta personal;
-`selected-actions`, `409` porque `allowed_actions` ya es `all`)— son `GET`. **Ninguna
-es `--method PUT/POST/PATCH/DELETE`.** MEDIDO por inspección directa: es literalmente
-lo que se transcribe en §1.1, no una promesa aparte.
+All calls `gh api` of this session — the nine of §1.1 and a couple more explorations that did not provide useful information (`fork-pr-workflows-approval`, name of wrong endpoint, `404`; `runner-groups`, not applicable to a personal account;
+`selected-actions`, `409` because `allowed_actions` it's already `all`)— are `GET`. **None of it `--method PUT/POST/PATCH/DELETE`.** MEAN BY Direct Inspection: It is literally what is transcribed into §1.1, not a promise apart.
 
 ---
 
-## 2. La pregunta del lock — MEDIDO, con control positivo y negativo
+## 2. Lock Question — MEASURED, with positive and negative control
 
-**Decisión: el *job* de CI se NIEGA a correr los módulos de GPU si el lock está
-tomado. No espera indefinidamente.**
+**Decision: the *job* IC is NIEGA to run the GPU modules if the lock is taken. It does not wait indefinitely.**
 
-### 2.1 Por qué, con número
+### 2.1 Why, with number
 
-- `FILEX_GPU_ESPERA` (el que usa `Lock.__enter__` en producción) vale **900 s** por
-  defecto — pensado para que un lote humano no se corte a media conversión. Un
-  *runner* de CI heredando ese valor podría quedarse **15 minutos** parado encima de
-  un lote real sin decir nada útil, y un lote humano puede durar **hasta 40 minutos
-  entre configuraciones** (trampa 100) — hay una probabilidad nada despreciable de
-  que el *job* de CI pierda contra el reloj de todos modos, sólo que 15 minutos más
-  tarde y más caro.
-- Tomar y soltar el lock es barato: **~0,6 ms / ~1,1 ms** de mediana (ver abajo), así
-  que reintentar cada 250 ms durante una espera corta no cuesta nada por sí mismo —
-  lo caro es la ESPERA, no el reintento.
-- Recuperar un huérfano real cuesta **0,171 s** en esta máquina — rápido comparado con
-  cualquier espera razonable, así que un *job* de CI que SÍ muere a mitad (GitHub lo
-  cancela, el *runner* se cae) no dejará el lock inservible para el siguiente
-  intento, ni para un *worker* humano.
+- `FILEX_GPU_ESPERA` (the one that uses `Lock.__enter__` in production **900 s** by default — thought for a human lot to be cut to half-conversion
+  *runner* of IC inheriting that value could remain **15 minutes** standing on top of a real lot without saying anything useful, and a human lot can last **up to 40 minutes between configurations** (pitfall 100) — there's a no-speakable probability that *job* IC loses against the clock anyway, only 15 minutes later and more expensive.
+- Taking and dropping the lock is cheap: **~0,6 ms / ~1,1 ms** medium (see below), so reinvent each 250 during a short wait costs nothing for itself — the expensive is the WAIT, not the restart.
+- Recovering a real orphan costs **0,171 s** on this machine — fast compared to any reasonable waiting, so a *job* I think YES dies in the middle (GitHub cancels, the *runner* it falls) will not leave the lock unsuitable for the next attempt, nor for a *worker* human.
 
-**Mecanismo:** `ci/lock_preflight.py`, que comprueba el lock con una espera corta
-(30 s por defecto) y lo SUELTA de inmediato si lo consigue — no lo sostiene durante
-todo el *job*; cada módulo de prueba que de verdad toca la tarjeta sigue tomando el
-suyo por su cuenta, con `FILEX_GPU_ESPERA=30` fijado para todo el paso (ver
-`windows-gpu.yml`, que también corta ahí el tiempo de espera de cada módulo
-individual, no sólo el del preflight).
+**Mechanism:** `ci/lock_preflight.py`, that checks the lock with a short wait (30 s by default) and the SUELTA immediately if it gets it — it does not hold it throughout the *job*; every test module that really touches the card keeps taking yours on its own, with `FILEX_GPU_ESPERA=30` set for the whole step (see
+`windows-gpu.yml`, which also cuts the waiting time of each individual module, not only the preflight).
 
-### 2.2 Medido, con lock AISLADO — cero interferencia con la máquina real
+### 2.2 Measured, with lock SLED — zero interference with the real machine
 
-**Metodología, igual que N29:** todas las medidas de esta sección usan un fichero de
-lock aislado (`ruta=`), nunca `%TEMP%/filex-gpu.lock`. Ninguna llamada usa
-`with gpu.Lock(...)` (que invoca `guardia()` y por tanto `nvidia-smi`); se usa
-`.tomar()`/`.soltar()` directos. **Cero consultas a `nvidia-smi`, cero contacto con
-el lock real, cero uso de la tarjeta** — script y datos en
+**Methodology, just like N29:** all the measures in this section use an isolated lock file (`ruta=`), never `%TEMP%/filex-gpu.lock`. No call uses
+`with gpu.Lock(...)` (which calls `guardia()` and therefore `nvidia-smi`); is used
+`.tomar()`/`.soltar()` direct. **Zero consultations `nvidia-smi`, zero contact with the real lock, zero use of the card** — script and data in
 `bench/salidas-runner-autoalojado/sonda_lock_ci.py` /
 `bench/salidas-runner-autoalojado/sonda_lock_ci.json`.
 
-**Coste de tomar/soltar (n=9, lock aislado):**
+**Cost of taking/solving (n=9, lock isolated):**
 
 ```
 tomar:  mediana 618,5 µs  (primer intento 9 424,3 µs -- Windows Defender
@@ -207,34 +143,25 @@ tomar:  mediana 618,5 µs  (primer intento 9 424,3 µs -- Windows Defender
 soltar: mediana 1 144,8 µs
 ```
 
-**Control NEGATIVO — dueño vivo, de verdad (proceso hijo real, no un PID
-inventado): NO se roba.** Trampa 36: un "no interfiere" sin un caso en que sí
-interfiera no significa nada.
+**NEGATIVE Control — a living owner, real (actual child process, not an invented PID): NO stealing.** Pitfall 36: a "no interfere" without a case in which it interferes means nothing.
 
 ```json
 {"robo_indebido": false, "dt_s": 1.014, "pid_dueno_vivo": 33592}
 ```
 
-Con `espera=1.0`, el intento devuelve `False` a los 1,014 s — coincide con el tope
-pedido, ni antes (no hay falso robo) ni mucho después (no se queda colgado).
+With `espera=1.0`, the attempt returns `False` to the 1,014 s — matches the top order, or before (there is no false robbery) or long after (it is not hung).
 
-**Control POSITIVO — dueño muerto DE VERDAD (`taskkill /F /T` sobre un proceso hijo
-real, exactamente el mecanismo de la trampa 47: `finally` no se ejecuta): SE
-recupera, y rápido.**
+**POSITIVE Control — Dead Owner of VERDAD (`taskkill /F /T` about a real child process, exactly the mechanism of the pitfall 47: `finally` not executed): SE recovers, and fast.**
 
 ```json
 {"recupero": true, "dt_s": 0.171, "pid_muerto": 33248,
  "campos_lock_antes": ["hijo-ci", "33248", "33248", "python.exe", "...", "..."]}
 ```
 
-**0,171 s** — la mayor parte es el propio `tasklist` que `_vivo_win32` invoca (esta
-máquina es Windows; en un *runner* Linux sería `_vivo_posix`, MEDIDO en
-`bench/vivo-y-residuos.md` a <5 ms). Esto es la prueba de que **N29 no es sólo
-teoría para este encargo**: es literalmente el mecanismo que hace posible decir "si
-el *job* de CI muere a mitad, el siguiente intento no se queda esperando para
-siempre" con un número detrás, no una promesa.
+**0,171 s** — most of it is the own `tasklist` that `_vivo_win32` invokes (this machine is Windows; in a *runner* Linux would be `_vivo_posix`, Measured on
+`bench/vivo-y-residuos.md` to <5 ms). This is test that **N29 it's not just theory for this assignment**: is literally the mechanism that makes it possible to say "if the *job* IC dies in the middle, the next attempt does not stay forever" with a number behind, not a promise.
 
-### 2.3 Y el preflight en sí, probado en las dos ramas (aislado)
+### 2.3 And the preflight itself, tested in the two branches (oiled))
 
 ```
 $ GPU_LOCK=<aislado> python ci/lock_preflight.py --espera 3
@@ -246,33 +173,25 @@ OCUPADA: ... no consiguió el lock en 2 s -- se omiten los módulos de GPU ...
 rc=2
 ```
 
-**MEDIDO**, las dos ramas del `if inputs.correr_gpu` / `steps.lock.outcome` que usa
+**MEASURED**, the two branches of the `if inputs.correr_gpu` / `steps.lock.outcome` that uses
 `windows-gpu.yml`.
 
 ---
 
-## 3. Los *workflows* y los cambios en `ci/`
+## 3. The *workflows* and changes in `ci/`
 
-### 3.1 `.github/workflows/windows-gpu.yml` — nuevo
+### 3.1 `.github/workflows/windows-gpu.yml` — new
 
-Dos *jobs*, deliberadamente separados por DOS mecanismos distintos (para que un solo
-fallo de diseño no tire a los dos — ver el comentario de cabecera del propio fichero
-para el razonamiento completo):
+Two *jobs*, deliberately separated by DOS different mechanisms (so that a single design failure does not pull the two – see the header comment of the file itself for full reasoning):
 
-- **`medir-interno`**: dispara en `push`/`workflow_dispatch`, y en `pull_request`
-  **sólo si el PR es del propio repositorio** — los dos primeros ya exigen permiso de
-  escritura, impuesto por la plataforma, no por este YAML.
-- **`pr-con-aprobacion`**: dispara en `pull_request` de fuera del repositorio.
-  `environment: aprobacion-manual-gpu` (§1.2). Corre SIEMPRE sin los módulos de GPU
-  (`test_gpu_lock`, `test_hito2`), sea cual sea el estado de la aprobación — tercera
-  capa, más estrecha que la aprobación misma (trampa 33: exclusión + límite del daño
-  si la exclusión falla).
+- **`medir-interno`**: shoot `push`/`workflow_dispatch`, and in `pull_request`
+  **only if the PR is the repository itself** — the first two already require writing permission, imposed by the platform, not by this YAML.
+- **`pr-con-aprobacion`**: shoot `pull_request` from outside the repository.
+  `environment: aprobacion-manual-gpu` (§1.2). Run SIEMPRE without GPU modules (`test_gpu_lock`, `test_hito2`), whatever the state of approval — third layer, narrower than the approval itself (pitfall 33: exclusion + damage limit if exclusion fails).
 
-`correr_gpu` (entrada de `workflow_dispatch`, por defecto `false`) es la única forma
-de activar los dos módulos que tocan el lock real, y sólo existe en el *job* que ya
-exige permiso de escritura para dispararse.
+`correr_gpu` (entrance `workflow_dispatch`, by default `false`) is the only way to activate the two modules that touch the real lock, and it only exists in the *job* that already requires writing permission to shoot.
 
-**Validado (lo único que se puede validar sin el *runner*):**
+**Validation (the only thing that can be validated without the *runner*):**
 
 ```
 $ python -c "import yaml; yaml.safe_load(open('.github/workflows/windows-gpu.yml'))"
@@ -280,44 +199,29 @@ YAML válido
 jobs: ['medir-interno', 'pr-con-aprobacion']
 ```
 
-Un primer intento tenía un `run: & "$env:FILEX_PY" ...` en una sola línea, que YAML
-interpreta como un ANCLA (`&` al principio de un escalar sin comillas) y no como el
-operador de invocación de PowerShell — **MEDIDO, el `yaml.safe_load` lo rechazó con
-`ScannerError`** antes de llegar a ningún *runner*. Arreglado pasando esos pasos a
-bloque `run: |` (dentro de un bloque literal, `&` en mitad de la primera línea ya
-no se lee como inicio de escalar). No es ninguna trampa ya conocida del proyecto:
-es una nueva, de la misma familia que la 19 —un lenguaje anfitrión con reglas de
-caracteres especiales que chocan con las del lenguaje que lleva dentro— pero sobre
-YAML+PowerShell, no sobre heredocs de shell.
+A first attempt had a `run: & "$env:FILEX_PY" ...` in one line, that YAML interprets as an ANCLA (`&` at the beginning of a scaler without quotation marks) and not as the invocation operator of PowerShell — **MEASURED, `yaml.safe_load` rejected him with
+`ScannerError`** before you reach any *runner*. Fixed by passing those steps to block `run: |` (inside a literal block, `&` in the middle of the first line is no longer read as a start of climbing). It is no known pitfall of the project:
+is a new one, from the same family as the 19 —a host language with special character rules that clash with the language that it carries within—but about YAML+PowerShell, not about shell heredocs.
 
-**Lo que NO se puede validar sin el *runner*, y se declara PENDIENTE:** que
-`ci/sonda_windows.py` importe y corra igual dentro del *job* real (rutas del
-*checkout* del *runner*, permisos del servicio, variable `vars.FILEX_PY` sin fijar
-todavía), que el `environment` bloquee de verdad una vez configurado, y que el
-*preflight* del lock se comporte igual compitiendo con un *worker* humano real en vez
-de con un proceso de prueba aislado.
+**What can NOT be validated without *runner*, and declared itself a:** that
+`ci/sonda_windows.py` and run the same within *job* (Rots of the
+*checkout* of the *runner*, service permits, variable `vars.FILEX_PY` without fixing yet), than the `environment` actually locks once configured, and the
+*preflight* the lock behaves the same as competing with a *worker* real human instead of with an isolated test process.
 
-### 3.2 `ci/sonda_windows.py` — nuevo, espejo de `ci/sonda_linux.py`
+### 3.2 `ci/sonda_windows.py` — new, mirror `ci/sonda_linux.py`
 
-Mismo mecanismo exacto (tope POR MÓDULO, `rc` registrado, nunca deducido — trampas 52
-y 25), pero **no congela `ci/windows-apto.json` por sí mismo**: acepta `--json` y, sin
-él, no escribe nada. La razón está en el propio docstring del fichero y se repite
-aquí porque es el corazón de §4: escribir esa lista desde una máquina que no es el
-*runner* sería repetir la trampa 104 con los papeles cambiados.
+Same exact mechanism (take by MOU), `rc` registered, never deduced — pitfalls 52 and 25), but **not freeze `ci/windows-apto.json` by himself**: accepts `--json` and without it, he doesn't write anything §4: write that list from a machine that is not the
+*runner* would be to repeat the pitfall 104 with the papers changed.
 
-### 3.3 `ci/lock_preflight.py` — nuevo
+### 3.3 `ci/lock_preflight.py` — new
 
-El mecanismo de §2, extraído a su propio fichero para que sea reusable fuera de este
-*workflow* (por ejemplo, si algún día `bench/lib/harness.sh` migra al mismo patrón —
-sigue **PENDIENTE**, trampa 90/96, y no es de este encargo).
+The mechanism of §2, extracted to your own file to be reusable outside of this
+*workflow* (for example, if one day `bench/lib/harness.sh` migrate to the same pattern — follow **PENDING**, pitfall 90/96, and it's not on this charge).
 
-### 3.4 `ci/integridad.py` — NO tocado, y una consecuencia declarada
+### 3.4 `ci/integridad.py` — Not touched, and a declared consequence
 
-No hizo falta cambiar ninguna comprobación. Pero **crear `bench/runner-autoalojado.md`
-sube a FALLO la comprobación `informes-registrados`**, porque ese informe no está
-citado en `ESTADO-Y-REPARTO.md` — y `ESTADO-Y-REPARTO.md` es un fichero "maestro" que
-**«nadie escribe salvo el agente de consolidación»** (regla de contención del propio
-fichero), así que no lo edito yo. **MEDIDO, antes y después:**
+No need to change any checks, but **create a `bench/runner-autoalojado.md` get FAILURE up the check `informes-registrados`**, because that report is not quoted in `ESTADO-Y-REPARTO.md` — and `ESTADO-Y-REPARTO.md` is a "master" file that
+**«nobody writes except the consolidation agent»** (file containment rule), so I don't edit it myself. **MEASURED, before and after:**
 
 ```
 ANTES (sin este informe):
@@ -329,28 +233,22 @@ DESPUÉS (con este informe):
 FALLA: informes-registrados
 ```
 
-(El texto "todos citados" del segundo bloque es el propio `ci/integridad.py`: su
-`detalle` se calcula sobre el TOTAL, no sobre los citados — la lista de
-`problemas` de abajo, con el nombre del fichero sin citar, es la que de verdad
-dice qué falta. No es un fichero mío y no lo cambié por esto.)
+(The text "all quoted" of the second block is the same `ci/integridad.py`: his
+`detalle` is calculated on TOTAL, not on the ones quoted — the list of
+`problemas` from below, with the name of the file without quoting, it is the one that really says what is missing. It is not a file of mine and I did not change it for this.)
 
-Es un FALLO **esperado y correcto**, no un defecto de la comprobación: la cierra
-quien consolide esta ronda, registrando la fila en `ESTADO-Y-REPARTO.md`. Declararlo
-aquí es la alternativa a que alguien lo descubra por sorpresa en la próxima
-`ci/integridad.py` y no sepa si es un fallo nuevo o el gasto ya conocido de este
-informe.
+It's a FAILURE **expected and correct**, not a check defect: it closes the one who consolidates this round, registering the row in `ESTADO-Y-REPARTO.md`. Declaring it here is the alternative to someone discovering it by surprise in the next
+`ci/integridad.py` and do not know if it is a new fault or the already known expense of this report.
 
 ---
 
-## 4. El premio — módulos aptos en Windows, medido LOCAL, declarado como tal
+## 4. The prize — modules suitable in Windows, measured LOCAL, declared as such
 
-**Esto NO es la lista del *runner*. El *runner* no existe.** Es Windows, con
-`D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, en la máquina de
-desarrollo — exactamente la distinción que pide el encargo, y la trampa 104 aplicada
-en el sentido correcto esta vez: no se publica esto como si fuera lo que dirá el
+**This is NOT the list of the *runner*. The *runner* does not exist.** It's Windows, with
+`D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, in the development machine — exactly the distinction that the commission asks, and the pitfall 104 applied in the right sense this time: this is not published as if it is what the
 *runner*.
 
-### 4.1 MEDIDO, 15 de 17 módulos, sin tocar el lock real ni la tarjeta
+### 4.1 MEASURED, 15 of 17 modules, without touching the real lock or card
 
 ```
 $ python ci/sonda_windows.py --tope 90 --excluir test_gpu_lock --excluir test_hito2 \
@@ -379,84 +277,53 @@ test_watcher_n              APTO        19      0      0     2.1
 APTOS 15 de 15 · 387 pruebas · 3 saltadas · 156.9 s en total
 ```
 
-Por qué se excluyeron esos dos, EXPLÍCITO en la salida (no un hueco silencioso): son
-los únicos dos módulos de los 17 que tocan `filex.gpu.Lock` con el fichero por
-DEFECTO (no aislado) o invocan `ffmpeg -c:v hevc_nvenc` de verdad —confirmado por
-`grep`, no supuesto—, y el encargo de esta ronda pide explícitamente no tocar la GPU.
+Why these two were excluded, EXPLITTO at the output (not a silent gap): they are the only two modules of the 17 that they touch `filex.gpu.Lock` with the file by DEFECTO (not isolated) or invoke `ffmpeg -c:v hevc_nvenc` indeed —confirmed by
+`grep`, not supposed—and the commission of this round explicitly asks not to touch the GPU.
 
-### 4.2 Los 2 excluidos, con su dato — de ESTA MISMA sesión, no de otra máquina
+### 4.2 The 2 excluded, with its data — from THIS SAME session, not from another machine
 
-`test_gpu_lock` y `test_hito2` **sí corrieron**, hoy, en esta máquina, dentro del
-cierre de `N29` (`bench/vivo-y-residuos.md` §1.4): **39/39 en aislamiento** y dentro
-de los **434 passed** de la suite integral completa. No se repiten aquí para no
-volver a tocar el lock real en esta sesión — citarlos de la sesión anterior, en vez
-de fingir que no existen, es la diferencia entre una exclusión declarada y un hueco.
+`test_gpu_lock` and `test_hito2` **yes, they ran**, today, on this machine, inside the closing `N29` (`bench/vivo-y-residuos.md` §1.4): **39/39 in isolation** and inside the **434 passed** from the complete suite. They do not repeat here to not touch the real lock again in this session — quoting them from the previous session, instead of pretending that they do not exist, is the difference between a declared exclusion and a gap.
 
-### 4.3 El número honesto, y sus dos mitades
+### 4.3 The honest number, and his two halves
 
-- **MEDIDO hoy, local, sin GPU:** 15 de 15 módulos ejecutados, **387 pruebas, 0
-  fallos**.
-- **MEDIDO hoy, mismo intérprete, misma máquina, GPU incluida (sesión anterior,
-  mismo día):** 2 módulos más, **39 pruebas adicionales, 0 fallos** (parte de los
-  434 de `bench/vivo-y-residuos.md`).
-- **Total Windows-local, hoy:** 17 de 17 módulos, sin combinarlos en una sola cifra
-  falsa: son dos medidas de dos momentos, declaradas por separado a propósito.
-- **PENDIENTE, y no se puede cerrar sin el *runner*:** si esta lista se sostiene en
-  el entorno REAL del *runner* — otro *checkout*, quizá otra versión de Docker
-  Desktop, la variable `vars.FILEX_PY` sin fijar todavía, el servicio corriendo con
-  otro usuario de Windows. La trampa 104 es exactamente la distancia entre "corre en
-  mi Windows" y "corre en el *runner*", y aquí no hay forma honesta de cerrarla sin
-  el segundo.
+- **MEASURED Today, local, without GPU:** 15 of 15 modules implemented, **387 tests, 0 failures**.
+- **MEASURED Today, same interpreter, same machine, included GPU (previous session, same day):** 2 modules plus, **39 additional test, 0 failures** (part of the 434 of `bench/vivo-y-residuos.md`).
+- **Total Windows-local, today:** 17 of 17 modules, without combining them in a single false figure: two measures of two moments, declared separately on purpose.
+- **PENDING, and you can't close without the *runner*:** if this list is held in the REAL environment of *runner* — another *checkout*, maybe another version of Docker Desktop, the variable `vars.FILEX_PY` without fixing yet, the service running with another Windows user 104 is exactly the distance between "cut on my Windows" and "cut on the *runner*", and here's no honest way to close it without
+  the second.
 
-**No se escribe `ci/windows-apto.json`.** El primer congelado legítimo de esa lista
-lo produce el *job* `medir-interno` corriendo en el *runner* de verdad —está
-diseñado para eso en §3.1— y publicarlo aquí, medido en la máquina equivocada, sería
-repetir la trampa 104 con los papeles exactamente cambiados: la advertencia que el
-propio encargo cita.
+**No writing `ci/windows-apto.json`.** The first legitimate freeze on that list is produced by the *job* `medir-interno` running in the *runner* really — it's designed for that in §3.1— and post it here, measured in the wrong machine, would be repeating the pitfall 104 with the papers exactly changed: the warning that the commission itself quotes.
 
 ---
 
-## 5. Qué queda PENDIENTE, listado completo
+## 5. What's left, complete listing
 
-- **Todo lo que exige el *runner* de verdad**: registrarlo, instalarlo como
-  servicio, fijar `vars.FILEX_PY`, confirmar que `windows-gpu.yml` corre sin errores
-  de sintaxis/entorno reales (sólo se validó con `yaml.safe_load`, no con un
+- **All that demands *runner* I really do**: register, install as a service, fix `vars.FILEX_PY`, confirm that `windows-gpu.yml` run without real syntax/entourage errors (only validated `yaml.safe_load`, not with a
   *runner*).
-- **Los dos ajustes de GitHub de §1.2**, en el orden que ahí se indica.
-- **El primer `ci/windows-apto.json`**, medido en el *runner*, no aquí.
-- **Migrar `bench/lib/harness.sh` al mismo patrón de `lock_preflight.py`** — mismo
-  pendiente que trampa 90/96, no es de este encargo.
-- **Registrar `bench/runner-autoalojado.md` en `ESTADO-Y-REPARTO.md`** — lo hace
-  quien consolide, no yo (§3.4).
+- **The two GitHub settings §1.2**, in the order indicated therein.
+- **The first `ci/windows-apto.json`**, measured in *runner*, not here.
+- **Migrate `bench/lib/harness.sh` to the same pattern `lock_preflight.py`** — same slope as pitfall 90/96, it's not this order.
+- **Register `bench/runner-autoalojado.md` in `ESTADO-Y-REPARTO.md`** — it's the one who consolidates, not me (§3.4).
 
 ---
 
-## 6. Aceptación
+## 6. Acceptance
 
-**No se re-ejecutó la suite completa de `pruebas/`** en esta ronda, a propósito: el
-encargo pide expresamente no tocar la GPU, y la suite completa incluye
-`test_gpu_lock`/`test_hito2`, que sí la tocan (§4.2). Lo que SÍ se verificó, todo en
-esta máquina, con `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`
-(3.11.9, `sys.platform == "win32"`), Docker levantado:
+**The complete suite of the `pruebas/`** in this round, by the way: the order expressly asks not to touch the GPU, and the complete suite includes
+`test_gpu_lock`/`test_hito2`, they do touch her (§4.2). What YES was verified, all in this machine, with `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe` (3.11.9, `sys.platform == "win32"`), Docker up:
 
-- `ci/sonda_windows.py` sobre 15 módulos: **387 passed, 0 failed** (§4.1).
-- `ci/integridad.py`: **9/9 antes** de este informe, **8/9 después** — el noveno es
-  el `informes-registrados` esperado y explicado en §3.4, no una regresión.
-- `python -m py_compile` sobre los tres ficheros `.py` nuevos: sin error.
-- `yaml.safe_load` sobre `windows-gpu.yml`: válido (§3.1).
-- Ningún fichero de `filex/` se tocó — **cero riesgo de regresión de producto** en
-  esta ronda, sólo `ci/`, `.github/workflows/` y `bench/`.
+- `ci/sonda_windows.py` on 15 modules: **387 passed, 0 failed** (§4.1).
+- `ci/integridad.py`: **9/9 before** of this report, **8/9 after** — the ninth is the `informes-registrados` expected and explained in §3.4, not a regression.
+- `python -m py_compile` about the three files `.py` new: without mistake.
+- `yaml.safe_load` on `windows-gpu.yml`: valid (§3.1).
+- No file `filex/` it's touched — **zero risk of product regression** in this round, only `ci/`, `.github/workflows/` and `bench/`.
 
-**Estado de la máquina:** GPU sin tocar por este encargo — cero llamadas a
-`nvidia-smi`, cero uso del lock por defecto, ningún motor cargado. Todo lo que
-`sonda_lock_ci.py` hizo en §2.2 fueron operaciones de FICHERO sobre rutas
-aisladas (`.tomar()`/`.soltar()`, nunca `with gpu.Lock(...)`, que es lo único que
-invoca `guardia()`/`nvidia-smi`) — ni una consulta a la tarjeta en toda la sesión.
+**Machine state:** GPU without touching for this task — zero calls
+`nvidia-smi`, zero use of the default lock, no loaded engine. Everything
+`sonda_lock_ci.py` did it §2.2 were FICHERO operations on isolated routes (`.tomar()`/`.soltar()`, never `with gpu.Lock(...)`, that is the only thing that calls `guardia()`/`nvidia-smi`) — not a card query in the entire session.
 
 ---
 
-## 7. Entrega
+## 7. Delivery
 
-Commiteado en `edicius2002/filex-gpu`. No se empujó, no se abrió PR, no se cambió
-ningún ajuste de GitHub, no se registró ningún *runner* — los cuatro, tal como pide
-el encargo.
+Committed in `edicius2002/filex-gpu`. It didn't push, PR didn't open, no GitHub adjustment was changed, no record was registered *runner* — the four, as requested by the commission.

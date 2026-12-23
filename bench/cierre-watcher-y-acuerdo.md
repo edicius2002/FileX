@@ -1,85 +1,63 @@
-# Cierre — worker9, carril CPU/Docker nuevo (`edicius2002/filex-cpu-cierre`)
+# Folder watcher and agreement checks on the CPU and Docker runner
 
-**Rama:** `edicius2002/filex-cpu-cierre`, base `main`. **Entorno:** Windows 10, sin GPU (no se
-tocó el lock). Docker Desktop levantado durante toda la tanda (`docker info` antes de empezar,
-imagen `filex-c13:latest` ya presente localmente). Venvs en `D:\Work\research\FileX\` (el
-*worktree* no trae ninguno; no se instaló nada en ellos).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/cierre-watcher-y-acuerdo.md)
 
-Dos filas sin relación entre sí, en el orden que pedía el encargo: `C46` primero (§1),
-`C42` después (§2).
+**Branch:** `edicius2002/filex-cpu-cierre`, base `main`. **Environment:** Windows 10, without GPU (not touched the lock). Docker Desktop raised throughout the batch (`docker info` before you start, image `filex-c13:latest` already present locally). Venvs en `D:\Work\research\FileX\` (the
+*worktree* he brings none; nothing was installed in them).
+
+Two rows without relationship between themselves, in the order that requested the commission: `C46` first (§1),
+`C42` after (§2).
 
 ---
 
-## 1 · `C46` — las dos guardas del acuerdo `spa`/`eng` — **MEDIDO**
+## 1 · `C46` — the two guards of the agreement `spa`/`eng` — **MEASURED**
 
-### 1.1 Punto de partida, citado, no redescubierto
+### 1.1 Starting point, quoted, not rediscovered
 
-`bench/acuerdo-y-cruce.md` §2 midió el acuerdo `spa`/`eng` (`difflib.SequenceMatcher(None, spa,
-eng).ratio()`) sobre 8 documentos y lo refutó como regla: **2 mecanismos diagnosticados** rompen
-la separación en 4 de los 8 documentos —
+`bench/acuerdo-y-cruce.md` §2 measured the deal `spa`/`eng` (`difflib.SequenceMatcher(None, spa, eng).ratio()`) on 8 and refuted it as a rule: **2 diagnostic mechanisms** break the separation 4 of the 8 documents —
 
-- **Silencio.** `d3` y `d4e` dan 0 caracteres en las dos pasadas (`--psm 3`); `difflib` compara
-  dos cadenas vacías y da `1,000` — «acuerdo perfecto» sobre un CER real del 100 %.
-- **Sustitución acentuada.** `d4a` (CER `spa` 0,17 %) y `d4c` (CER `spa` 1,68 %) leen casi
-  perfectamente en español, pero `eng` no omite los diacríticos: **sustituye letras** (`ó`→`é`,
-  `ñ`→`N`/`fh`…), y `difflib` penaliza esa sustitución como si fueran dos caracteres arbitrarios
-  — acuerdo 0,735 y 0,542, ambos por debajo del umbral de 0,80.
+- **Silence.** `d3` and `d4e` give 0 characters in the two past (`--psm 3`); `difflib` compares two empty chains and da `1,000` — «perfect agreement» about a real CER 100 %.
+- **Incentived replacement.** `d4a` (CER `spa` 0,17 %) and `d4c` (CER `spa` 1,68 %) read almost perfectly in Spanish, but `eng` do not omit diacritics: **replace letters** (`ó`→`é`,
+  `ñ`→`N`/`fh`…), and `difflib` penalizes that substitution as if it were two arbitrary characters — agreement 0,735 and 0,542, both below the threshold 0,80.
 
-El propio informe deja escrito el precedente a replicar para las dos guardas que faltan:
-**longitud mínima no vacía** (`filex/verificador.py:5383`, `P9_TOKENS_MIN = 8`) y **una
-comparación que no penalice sustituciones de un carácter acentuado** — con el aviso explícito de
-que normalizar con NFC/NFKD **ya se probó y no sube el acuerdo de `d4a` por encima de 0,73**
-(§2.2 de ese informe): hacía falta una métrica distinta, no una normalización de la entrada.
+The report itself writes the precedent to replicate for the two missing guards:
+**minimum length not empty** (`filex/verificador.py:5383`, `P9_TOKENS_MIN = 8`) and **a comparison that does not penalize substitutions of a accentuated character** — with explicit warning that it normalizes with NFC/NFKD **already tested and not raise the agreement `d4a` above 0,73** (§2.2 of that report: a different metric was required, not a normalization of the entry.
 
-### 1.2 Las dos guardas implementadas
+### 1.2 The two guards implemented
 
-Script propio (no se toca `bench/salidas-acuerdo-y-cruce/_c20_acuerdo.py`, es de otro carril):
+Own Script (not touched `bench/salidas-acuerdo-y-cruce/_c20_acuerdo.py`, it's from another lane):
 `bench/salidas-c46-guardas/_c46_guardas.py`.
 
-**Guarda 1 — `GUARDA_TOKENS_MIN = 8`.** Mismo patrón que `P9_TOKENS_MIN`: una constante nombrada,
-comprobada ANTES de comparar. Si `spa` o `eng` normalizados (`norm_acentos`, ver 1.3) tienen menos
-de 8 tokens, el veredicto es `no_aplica` con motivo explícito, no un acuerdo fabricado. Con
-margen amplio: los documentos afectados por el silencio dan **0 tokens**; el resto da entre
-**12 y 96** — no hay ningún caso cerca del umbral que obligara a calibrarlo más fino.
+**Save 1 — `GUARDA_TOKENS_MIN = 8`.** Same pattern as `P9_TOKENS_MIN`: a constant named, checked BEFORE comparing `spa` or `eng` standardized (`norm_acentos`, see 1.3) they have less than 8 tokens, the verdict is `no_aplica` on an explicit basis, not a manufactured agreement. With wide margin: documents affected by silence give **0 tokens**; the rest of the
+**12 and 96** — there is no case near the threshold that will force it to calibrate it more thin.
 
-**Guarda 2 — distancia de edición ponderada (`acuerdo_ponderado`), no `difflib`.** Levenshtein de
-alineamiento completo con el coste de **sustitución** reducido (0,3 en vez de 1,0) cuando **uno
-de los dos caracteres alineados** es una vocal acentuada o `ñ` — inserción/borrado siguen
-costando 1,0 siempre, porque son ellos los que de verdad indican texto que falta o sobra, no una
-letra mal leída en la misma posición. `acuerdo = 1 − distancia_ponderada / max(len(spa), len(eng))`,
-acotado a `[0, 1]` porque ningún coste supera 1,0.
+**Save 2 — weighted editing distance (`acuerdo_ponderado`), no `difflib`.** Levenshtein full alignment with cost of **replacement** reduced (0,3 instead of 1,0) when **one of the two characters aligned** is a accented vowel or `ñ` — insertion/boarding continue to cost 1,0 always, because they really indicate text missing or left, not a bad letter read in the same position. `acuerdo = 1 − distancia_ponderada / max(len(spa), len(eng))`,
+acquitted `[0, 1]` because no cost exceeds 1,0.
 
-Control de sanidad antes de tocar Docker (aislado, sobre cadenas sintéticas):
+Health control before playing Docker (oiled, on synthetic chains):
 
-| Caso | `acuerdo_ponderado` |
+| Case | `acuerdo_ponderado` |
 |---|---:|
-| Idénticas | 1,000 |
-| `sensación` vs `sensacién` (sustitución acentuada, 1 carácter) | 0,967 |
-| `sol` vs `sel` (sustitución SIN acento, 1 carácter) | 0,667 |
+| Identic | 1,000 |
+| `sensación` vs `sensacién` (accentuated replacement, 1 character) | 0,967 |
+| `sol` vs `sel` (replacement NO accent, 1 character) | 0,667 |
 | `año` vs `ano` (ñ→n) | 0,900 |
 
-Confirma la propiedad que pedía el encargo: una sustitución acentuada cuesta poco; una
-sustitución de letras sin acento (que sí es una discrepancia real) sigue costando lo normal.
+Confirms the property that requested the order: a accented replacement costs little; a replacement of letters without accent (which is a real discrepancy) continues to cost the normal.
 
-### 1.3 Método de remedición — idéntico al original, sin variarlo
+### 1.3 Method of remediation — identical to the original, without varying
 
-Tesseract 5.5.0 **standalone** dentro de `filex-c13` (no el Tesseract embebido en
-`gswin64c.exe`), `--psm 3` fijo, `docker run --rm --init --entrypoint timeout --workdir /work`
-con rutas relativas (mismas dos disciplinas ya documentadas: `--init` porque sin él `timeout`
-queda de PID 1 y `docker run` da `rc=125` sin ejecutar nada; `--workdir` + ruta relativa porque
-con ruta absoluta `tesseract` fallaba con «could not create TXT output file»). Los mismos 8
-documentos, a los mismos ppp nativos (`magick -density N -units PixelsPerInch`). CER = verdad,
-vía `bench/scripts/ocr_eval.py::norm_acentos` (NFC + minúsculas + `[a-z0-9áéíóúüñ ]`, la métrica
-CANÓNICA acentuada desde el 2026-08-28) contra la referencia de cada documento (los cuatro
-legado, 79 caracteres sin tildes; la familia `escaneado_d4`, 610 caracteres con 35 acentuados).
+Tesseract 5.5.0 **standalone** inside `filex-c13` (not Tesseract embedded in
+`gswin64c.exe`), `--psm 3` fixed, `docker run --rm --init --entrypoint timeout --workdir /work` with relative routes (mismes two disciplines already documented: `--init` because without him `timeout` remains of PID 1 and `docker run` gives `rc=125` without running anything; `--workdir` + relative route because with absolute route `tesseract` failed with “could not create TXT output file” 8 documents, to the same native dpi (`magick -density N -units PixelsPerInch`). CER = truth,
+via `bench/scripts/ocr_eval.py::norm_acentos` (NFC + lowercases + `[a-z0-9áéíóúüñ ]`, the CANIONIC metric accentuated from the 2026-08-28) against the reference of each document (the four legacy, 79 characters without tildes; family `escaneado_d4`, 610 characters 35 accentuated).
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe bench/salidas-c46-guardas/_c46_guardas.py
 ```
 
-### 1.4 MEDIDO: las dos guardas cierran los dos mecanismos diagnosticados, 4 de 4
+### 1.4 MEASURED: the two guards close the two diagnostic mechanisms, 4 of 4
 
-| Documento | ppp | acuerdo viejo (`difflib`) | acuerdo nuevo (ponderado) | tokens spa/eng | veredicto | CER `spa` | CER `eng` |
+| Document | dpi | previous agreement (`difflib`) | new agreement (pondered) | tokens spa/eng | verdict | CER `spa` | CER `eng` |
 |---|---:|---:|---:|---:|---|---:|---:|
 | `patologico_escaneado` | 200 | 1,000 | 1,000 | 12/12 | `bueno` | 0,00 % | 0,00 % |
 | `escaneado_d1` | 150 | 1,000 | 1,000 | 12/12 | `bueno` | 0,00 % | 0,00 % |
@@ -90,111 +68,86 @@ D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe bench/salidas-c46-guar
 | `escaneado_d4` | 200 | 0,312 | 0,646 | 62/60 | `ruido` | 50,34 % | 59,06 % |
 | `escaneado_d4e` | 200 | **1,000** | — | **0/0** | **`no_aplica`** | 100,00 % | 100,00 % |
 
-(Umbral de clasificación conservado del original: `≥0,80` = `bueno`, `≤0,70` = `ruido`.)
+(Conserved classification threshold of the original: `≥0,80` = `bueno`, `≤0,70` = `ruido`.)
 
-**Los cuatro documentos que rompían la separación quedan corregidos:**
+**The four documents breaking the separation are corrected:**
 
-- `d3`/`d4e`: la guarda 1 los saca de la comparación en vez de darles `1,000` fabricado —
-  **`no_aplica` en vez de `bueno` falso**.
-- `d4a`/`d4c`: la guarda 2 los sube de la zona `ruido`/`banda` (0,735 y 0,542) a `bueno` limpio
-  (0,969 y 0,935), en línea con su CER real (0,17 % y 1,68 %).
-- `d4` sigue correctamente en `ruido` (0,646, CER 50,34 %/59,06 %) — el margen entre el `ruido`
-  más alto (0,646) y el `bueno` más bajo entre los seis documentos comparables (0,935) es de
-  **0,289**, muy por encima de la banda ambigua 0,70-0,80 del método original, y ningún
-  documento cae ya en esa banda.
+- `d3`/`d4e`: keep it 1 he pulls them out of comparison instead of giving them `1,000` manufactured —
+  **`no_aplica` instead of `bueno` false**.
+- `d4a`/`d4c`: keep it 2 the rise of the area `ruido`/`banda` (0,735 and 0,542) to `bueno` clean (0,969 and 0,935), online with your real CER (0,17 % and 1,68 %).
+- `d4` it continues correctly in `ruido` (0,646, CER 50,34 %/59,06 %) — the margin between the `ruido` higher (0,646) and the `bueno` lower than the six comparable documents (0,935) is of
+  **0,289**, far above the ambiguous band 0,70-0,80 of the original method, and no document already falls into that band.
 
-### 1.5 `escaneado_d2` — anomalía preexistente, verificada leyendo el texto, no una tercera guarda
+### 1.5 `escaneado_d2` — pre-existing anomaly, verified reading the text, not a third save
 
-`d2` acuerda alto (0,975) con un CER `spa` del 30,38 % — a primera vista una lectura falsa
-adicional. **No es uno de los dos mecanismos que el encargo pedía cerrar** (el informe original
-no lo menciona en §2.2) y **ya estaba así antes de esta ronda** (0,983 en la medición de
-`bench/acuerdo-y-cruce.md`): las dos guardas no lo tocan ni lo empeoran.
+`d2` remember tall (0,975) with a CER `spa` of the 30,38 % — at first sight an additional false reading. **It's not one of the two mechanisms that the commission asked to close** (the original report does not mention it in §2.2) and **I was already like this before this round** (0,983 in measurement
+`bench/acuerdo-y-cruce.md`): the two guards don't touch him or get worse.
 
-Se inspeccionó el texto en vez de suponer (regla del proyecto: sondear, no deducir):
+The text was inspected instead of assuming (the project's rule: probe, not deduce):
 
 ```
 --- spa ---                          --- eng ---
 DOCUMENTO ESCANEADO                  DOCUMENTO ESCANEADO
-                                      
+
 que solo existe como pixeles.        que solo existe como pixeles.
-                                      
+
 Ín OCR.                              n OCR.
-                                      
+
 Texto                                Texto
-                                      
+
 Debe recuperarse co!                 Debe recuperarse cor
 ```
 
-El contenido real está presente y es correcto: lo que cambia es el **orden de las líneas** que
-`--psm 3` (segmentación automática de página) decidió, más un par de bordes cortados (`co!`/`cor`
-en vez de `con`). Las dos pasadas de idioma leen el MISMO reordenamiento — no hay invención de
-contenido divergente entre `spa` y `eng`, que es justo lo que el acuerdo está diseñado para
-detectar (`filex/verificador.py`, comentario de P9: *"el ACUERDO entre dos pasadas de OCR con
-idiomas distintos... = texto reconocido... = invención"*). Como control de contraste, se leyó
-también `d4` (el único `ruido` real de los 6 comparables): ahí `spa` y `eng` sí DIVERGEN —
-`"Debe recuperarse co!"` frente a algo como `"eo sobre vemtión volúmanes..."` en `spa` contra
-`"recnicn sobre weiroan wokumarss..."` en `eng` — palabras inventadas y distintas entre los dos
-idiomas, el patrón de alucinación real.
+The actual content is present and correct: what changes is the **order of the lines** that
+`--psm 3` (automatic segmentation of page) decided, plus a couple of cut edges (`co!`/`cor` instead of `con`). The two language passes read the SAME reordering — there is no invention of divergent content between `spa` and `eng`, that is just what the deal is designed to detect (`filex/verificador.py`, comment P9: *"the agreement between two passes of OCR with different languages... = recognized text... = invention"*). As a contrast control, it was read
+also `d4` (the only `ruido` real of the 6 comparable): there `spa` and `eng` yes, I do —
+`"Debe recuperarse co!"` compared with something like `"eo sobre vemtión volúmanes..."` in `spa` against
+`"recnicn sobre weiroan wokumarss..."` in `eng` — invented and different words between the two languages, the actual hallucination pattern.
 
-**Conclusión sobre `d2`:** el acuerdo lo clasifica correctamente como «no alucinado», que es lo
-que mide. El CER alto de `d2` es un problema DISTINTO (orden de líneas bajo `--psm 3`), fuera del
-alcance de las dos guardas de este encargo y del propio informe original. Se deja **declarado, no
-resuelto** — no es una guarda nueva improvisada sin pedirla.
+**Conclusion on `d2`:** the agreement correctly classifies it as “not hallucinated”, which is what it measures. The high CER `d2` is a DISTINCT problem (low line order) `--psm 3`), outside the scope of the two guards of this commission and the original report itself **declared, unresolved** — it's not a new improvised guard without asking for it.
 
-### 1.6 Resultado que decide la regla
+### 1.6 Outcome of the rule
 
-**Con las dos guardas puestas, el acuerdo separa `bueno`/`ruido`/`no_aplica` correctamente en
-los 8 de 8 documentos** (6 con veredicto bien clasificado contra el CER, con margen de 0,289
-entre clases, y 2 correctamente excluidos por la guarda 1 en vez de fabricar un acuerdo). La
-única salvedad honesta es `d2` (§1.5): el acuerdo clasifica su ausencia de alucinación bien, pero
-un CER del 30 % bajo la etiqueta `bueno` puede leerse como una lectura "falsa" si el criterio de
-verdad que se usa es CER-estricto en vez de alucinación-estricta — se declara la evidencia de las
-dos lecturas y **no se decide aquí cuál es la correcta**, porque es una decisión de diseño de
-`filex/verificador.py`, no de esta medición.
+**With the two guards set, the agreement separates `bueno`/`ruido`/`no_aplica` correctly in the 8 of 8 documents** (6 with well-qualified verdict against the CER, with margin 0,289 between classes, and 2 properly excluded by the guard 1 instead of making an agreement). The only honest health is `d2` (§1.5): the agreement classifies his absence of hallucination well, but a CER 30 % under the label `bueno` can be read as a "false" reading if the criterion
+the truth used is CER-strict instead of hallucination-strict — the evidence of the two readings is declared **you don't decide here which is the right one**, because it's a design decision
+`filex/verificador.py`, not of this measurement.
 
-**Propuesta de regla** (no aplicada — `filex/verificador.py` es de quien lo mantenga):
+**Proposed rule** (not implemented — `filex/verificador.py` it's the one who keeps it from):
 
 ```python
-# Sustituto de P9_TOKENS_MIN + P3, para spa/eng fuera de Ghostscript.
+# Substitute of P9_TOKENS_MIN + P3, for spa/eng outside Ghostscript.
 GUARDA_ACUERDO_TOKENS_MIN = 8       # mismo patron, P9_TOKENS_MIN
 COSTE_SUST_ACENTO = 0.3             # bench/salidas-c46-guardas/_c46_guardas.py
 COSTE_SUST_NORMAL = 1.0
 UMBRAL_BUENO = 0.80
 UMBRAL_RUIDO = 0.70
 
-# veredicto:
-#   tok_spa < GUARDA_ACUERDO_TOKENS_MIN o tok_eng < ... -> "no_aplica"
-#   acuerdo_ponderado(spa, eng) >= UMBRAL_BUENO           -> "bueno"
-#   acuerdo_ponderado(spa, eng) <= UMBRAL_RUIDO            -> "ruido"
-#   si no                                                  -> "banda" (no decide)
+# verdict:
+#   tok_spa < GUARDA_ACUERDO_TOKENS_MIN or tok_eng < ... -> "no_aplica"
+#   acuerdo_ponderado(spa, eng) >= UMBRAL_BUENO           -> "good"
+#   acuerdo_ponderado(spa, eng) <= UMBRAL_RUIDO            -> "noise"
+#   if not - rigid "banda" (does not decide)
 ```
 
-Datos, script y `MANIFIESTO.md` en `bench/salidas-c46-guardas/`.
+Data, script and `MANIFIESTO.md` in `bench/salidas-c46-guardas/`.
 
 ---
 
-## 2 · `C42` — `test_watcher_n` en `ext4` nativo de WSL2 — **MEDIDO, sigue sin reproducir**
+## 2 · `C42` — `test_watcher_n` in `ext4` native WSL2 — **MEASURED, it continues to be unplayed**
 
-### 2.1 Estado real antes de empezar — más avanzado que lo que describía el encargo
+### 2.1 Real state before beginning — more advanced than what the commission described
 
-El encargo (redactado citando `bench/ci-y-contrato.md`) da por buenos **tres** intentos previos:
-`DrvFs` de este *worktree*, `tmpfs` de `/tmp` en WSL2, `overlay2` de un contenedor Docker — y pide
-un cuarto, en `ext4` nativo.
+The commission (reduced by quoting `bench/ci-y-contrato.md`) it's for good **three** previous attempts:
+`DrvFs` of this *worktree*, `tmpfs` of `/tmp` in WSL2, `overlay2` of a Docker container — and ask for a room, in `ext4` native.
 
-**Ese cuarto intento ya está commiteado en `main`** (`bench/huella-y-runner.md` §2.1, commit
-`42f090d`, ancestro de esta rama — verificado con `git merge-base --is-ancestor`): con
-`TMPDIR=/home/edicius/ext4-tmp` (ext4 real, confirmado por su autor con `mount`) pero **el código
-ejecutándose desde `/mnt/c/...` (DrvFs)** y Python 3.14.4, dio **19/19 en verde (2 saltadas)**.
-Sigue sin reproducir. Este dato se declara aquí en vez de repetir el mismo experimento sin
-saberlo — la trampa 95 del proyecto (*"antes de creerte un bloqueo, mira si ya está resuelto"*)
-aplicada al revés: antes de repetir un trabajo, mira si ya se hizo.
+**That fourth attempt is already committed in `main`** (`bench/huella-y-runner.md` §2.1, commit
+`42f090d`, ancestor of this branch — verified with `git merge-base --is-ancestor`): with
+`TMPDIR=/home/edicius/ext4-tmp` (ext4 real, confirmed by his author with `mount`) but **the code running from `/mnt/c/...` (DrvFs)** and Python 3.14.4, returned **19/19 in green (2 jumped)**.
+This fact is declared here instead of repeating the same experiment without knowing it — the pitfall 95 of the project (*"before you believe a block, look if it's already solved"*) applied backwards: before repeating a job, see if it's already done.
 
-**Lo que ese cuarto intento NO hizo, y es justo lo que este encargo pide explícito**: mover TODO
-el repositorio (código + corpus) al sistema de ficheros de WSL2, no solo el `TMPDIR`. Esa es la
-diferencia real entre el intento de `huella-y-runner.md` y el de aquí — no es un quinto intento
-redundante, es el primero que cierra esa distinción.
+**What that fourth attempt did NOT do, and it is just what this commission asks for explicit**: move ALL the repository (code + corpus) to the file system WSL2, not just the `TMPDIR`. That's the real difference between the attempt to `huella-y-runner.md` and here — it is not a fifth redundant attempt, it is the first to close that distinction.
 
-### 2.2 Confirmado `ext4` GENUINO por tres vías independientes, antes de correr nada
+### 2.2 Confirmed `ext4` GENUINE for three independent tracks, before running anything
 
 ```
 $ wsl.exe -e bash -c 'mount | grep -E " / | /home"'
@@ -208,17 +161,14 @@ Filesystem     Type  1K-blocks     Used Available Use% Mounted on
 /dev/sdf       ext4 1055762868 13807900 988251496   2% /
 ```
 
-Las tres coinciden: `ext4` real (`stat -f` reporta la familia `ext2/ext3`, que es como `statfs`
-identifica ext2/3/4 — no hay ambigüedad con `mount` y `df -T` diciendo `ext4` explícito al lado).
-`/home/edicius` está en el MISMO punto de montaje que `/` (no hay una línea `/home` separada en
-`mount`): es la raíz nativa de la instalación de Ubuntu en WSL2, no un `/mnt/c/...`.
+All three match: `ext4` actual (`stat -f` reports the family `ext2/ext3`, that's like `statfs` identify ext2/3/4 — there's no ambiguity with `mount` and `df -T` saying `ext4` explicit side).
+`/home/edicius` is at the SAME assembly point that `/` (there's no line `/home` separate
+`mount`): is the native root of Ubuntu installation in WSL2, not a `/mnt/c/...`.
 
-### 2.3 Copia real del repositorio dentro de `ext4`, sin `git clone` (evita punteros LFS)
+### 2.3 Royal copy of the repository inside `ext4`, without `git clone` (avoid LFS pointers)
 
-`git clone` habría traído los ficheros de `corpus/` que `test_watcher_n` necesita (`tipico.png`,
-`trivial.wav`, `patologico_bom.csv`) como punteros de Git LFS si el remoto de WSL2 no tuviera el
-almacén local (trampa 34) — se copiaron los ficheros REALES ya presentes en el *worktree* de
-Windows (verificados no-punteros por tamaño: `tipico.png` 42 855 B, no 130 B):
+`git clone` I would have brought the files from `corpus/` that `test_watcher_n` needs to need (`tipico.png`,
+`trivial.wav`, `patologico_bom.csv`) as Git LFS pointers if the remote WSL2 did not have the local store (pitfall) 34) — the REALES files already present in the *worktree* Windows (non-pointed verifieds per size: `tipico.png` 42 855 B, no 130 B):
 
 ```
 $ wsl.exe -e bash -c '
@@ -233,17 +183,14 @@ $ wsl.exe -e bash -c '
 3,0 MiB copiados
 ```
 
-Solo el subconjunto que `pruebas/test_watcher_n.py` importa (`filex.cerrojo`, `filex.trabajo`,
-`filex.watcher` y su cadena de imports, **toda en la biblioteca estándar** — verificado leyendo
-los `import`/`from` de `nucleo.py`, `formatos.py`, `servicio.py`, `confinamiento.py`: sin
-dependencias de terceros, consistente con `pyproject.toml` — trampa 80). No hizo falta ningún
-venv dentro de WSL2: `python3` del sistema (3.14.4) basta.
+Just the subset that `pruebas/test_watcher_n.py` it matters (`filex.cerrojo`, `filex.trabajo`,
+`filex.watcher` and its import chain, **all in the standard library** — verified by reading `import`/`from` of `nucleo.py`, `formatos.py`, `servicio.py`, `confinamiento.py`: without third party units, consistent with `pyproject.toml` — pitfall 80). No venv needed inside WSL2: `python3` system (3.14.4) sufficient.
 
-### 2.4 Hallazgo de método, antes de fiarse del primer resultado: `TMPDIR` por defecto en WSL2 es `tmpfs`, no `ext4`
+### 2.4 Method Finding, before you set the first result: `TMPDIR` by default WSL2 is `tmpfs`, no `ext4`
 
-`pruebas/test_watcher_n.py` crea sus directorios de trabajo con `tempfile.mkdtemp(prefix=...)`
-**sin `dir=`** en las clases que importan (`BarridoDeHuerfanos`, `PacienciaDelWatcher`,
-`CoherenciaDeclarada`), lo que resuelve a `tempfile.gettempdir()`. Comprobado en esta WSL2:
+`pruebas/test_watcher_n.py` creates your work directory with `tempfile.mkdtemp(prefix=...)`
+**without `dir=`** in the classes that matter (`BarridoDeHuerfanos`, `PacienciaDelWatcher`,
+`CoherenciaDeclarada`), which solves `tempfile.gettempdir()`. Checked in this WSL2:
 
 ```
 $ wsl.exe -e bash -c 'python3 -c "import tempfile; print(tempfile.gettempdir())"; mount | grep " /tmp "'
@@ -251,12 +198,9 @@ $ wsl.exe -e bash -c 'python3 -c "import tempfile; print(tempfile.gettempdir())"
 tmpfs on /tmp type tmpfs (rw,nosuid,nodev,nr_inodes=1048576)
 ```
 
-Una primera corrida SIN fijar `TMPDIR` habría probado el watcher sobre `tmpfs`, no sobre `ext4`
-— exactamente el sistema de ficheros que el segundo intento (ronda anterior) ya descartó. Se
-corrigió ANTES de reportar nada: `export TMPDIR=/home/edicius/filex-c42-ext4-tmp` (mismo punto de
-montaje `ext4`, verificado con `stat -f` sobre esa ruta exacta antes de usarla).
+A first run SIN Fix `TMPDIR` would have tried the watcher over `tmpfs`, not about `ext4` — exactly the file system that the second attempt (previous round) already discarded. It was corrected BEFORE reporting anything: `export TMPDIR=/home/edicius/filex-c42-ext4-tmp` (same assembly point `ext4`, verified with `stat -f` on that exact route before using it).
 
-### 2.5 MEDIDO: tres corridas limpias, código y `TMPDIR` los dos en `ext4` real — sigue sin reproducir
+### 2.5 MEASURED: three clean runs, code and `TMPDIR` both of you `ext4` real — Still Not Play
 
 ```
 $ wsl.exe -e bash -c '
@@ -268,90 +212,51 @@ Ran 19 tests in 0,111s / 0,328s / 0,094s / 0,107s (cuatro corridas)
 OK (skipped=2)          — las cuatro veces
 ```
 
-**19/19 en verde, 2 saltadas por el motivo correcto** (`no hay wsl.exe: no se puede medir POSIX`
-— dentro de WSL2 no hay `wsl.exe` que invocar; `el primitivo de Windows solo existe allí` —
-`os.replace(p,p)` de Windows no aplica en Linux), verificado leyendo el mensaje de cada
-`skipTest`, no solo el recuento (trampa 38: registrar que la condición se dio, no solo el
-resultado). Repetido cuatro veces (una con `-v` completo, tres de control) — **cero fallos, cero
-intermitencia**, sobre el sistema de ficheros MÁS estricto de los cinco entornos probados hasta
-ahora: código, corpus y directorios temporales, los tres en `ext4` genuino.
+**19/19 in green, 2 jumped for the right reason** (`no hay wsl.exe: no se puede medir POSIX` — inside WSL2 there is no `wsl.exe` to invoke; `el primitivo de Windows solo existe allí` —
+`os.replace(p,p)` Windows does not apply in Linux), verified by reading the message of each
+`skipTest`, not just the count (tramp) 38: record that the condition was given, not only the result. Repeated four times (one with `-v` complete, three control) — **zero failures, zero intermitence**, about the strictest file system of the five proven environments so far: code, corpus and temporary directories, all three in `ext4` genuine.
 
-### 2.6 Balance de los cinco intentos — la hipótesis del sistema de ficheros pierde apoyo otra vez
+### 2.6 Balance of the five attempts — the file system hypothesis loses support again
 
-| # | Entorno | Código en | `TMPDIR`/temporales en | Resultado |
+| # | Environment | Code in | `TMPDIR`/temporary | Result |
 |---|---|---|---|---|
-| 1 | `DrvFs` de este *worktree* | DrvFs | DrvFs | sin reproducir |
-| 2 | `tmpfs` de `/tmp` en WSL2 | (no declarado en el informe original) | `tmpfs` | sin reproducir |
-| 3 | `overlay2` de un contenedor Docker | overlay2 | overlay2 | sin reproducir |
-| 4 | `ext4` (`bench/huella-y-runner.md` §2.1) | **DrvFs** | `ext4` (`TMPDIR` fijado) | sin reproducir |
-| 5 | `ext4` (aquí) | **ext4** | `ext4` (`TMPDIR` fijado, verificado) | sin reproducir |
+| 1 | `DrvFs` of this *worktree* | DrvFs | DrvFs | without reproducing |
+| 2 | `tmpfs` of `/tmp` in WSL2 | (not stated in the original report) | `tmpfs` | without reproducing |
+| 3 | `overlay2` of a Docker container | overlay2 | overlay2 | without reproducing |
+| 4 | `ext4` (`bench/huella-y-runner.md` §2.1) | **DrvFs** | `ext4` (`TMPDIR` fixed-wing fixed) | without reproducing |
+| 5 | `ext4` (here) | **ext4** | `ext4` (`TMPDIR` fixed, verified) | without reproducing |
 
-**Cinco entornos, cinco resultados limpios, cero reproducciones.** El intento 5 es el único que
-pone TODO —código, corpus y temporales— sobre el mismo `ext4` genuino a la vez, y tampoco
-reproduce. La hipótesis de trabajo original (*"la estabilidad se comporta distinto en `ext4`"*)
-queda, con este quinto dato, más débil de lo que ya estaba tras el cuarto: no es una diferencia de
-DÓNDE vive el código frente a dónde vive el temporal, ni de si el sistema de ficheros del código
-es DrvFs o `ext4` — con las dos variables controladas y en `ext4` real, el fallo sigue sin
-aparecer.
+**Five environments, five clean results, zero reproductions.** I'm trying 5 is the only one who puts ALL—code, corpus and temporal—on the same `ext4` genuine at the same time, and does not reproduce. The original working hypothesis (*"stability behaves differently `ext4`"*) with this fifth data, weaker than was already behind the room: it is not a difference from DÓNDE the code lives compared with where the time is living, or if the file system of the code
+it's DrvFs or `ext4` — with the two controlled variables and in `ext4` the bug still doesn't appear.
 
-**Lo que queda sin descartar, exactamente como dejó declarado el intento 4, y ninguno de los cinco
-lo cubre**: `glibc`/kernel de `ubuntu-latest`, las opciones de montaje concretas del runner, el
-propio **Python 3.11.16** (los intentos 4 y 5 corrieron con 3.14.4 — no hay `python3.11` instalado
-en esta WSL2 compartida, y no se instaló nada, por la misma razón que el intento 4 declaró: no es
-un entorno propio de esta rama, y el proyecto pide no instalar donde no hace falta), o
-contención/paralelismo específico del runner de GitHub Actions.
+**What remains undisposed, exactly as he left the attempt declared 4, and none of the five covers it**: `glibc`/kernel `ubuntu-latest`, the concrete mounting options of the runner, the own **Python 3.11.16** (attempts 4 and 5 ran with them 3.14.4 — there is no `python3.11` installed in this WSL2 shared, and nothing was installed, for the same reason as the attempt 4 he said: it is not
+a proper environment of this branch, and the project asks not to install where it is not necessary, or specific containment/parallelism of the runner of GitHub Actions.
 
-### 2.7 Decisión: se mantiene declarado, no forzado
+### 2.7 Decision: remains declared, not forced
 
-**No se escribe ningún `skipUnless` nuevo** ni se toca `ci/linux-apto.json` (instrucción explícita
-del encargo). No se ha visto el fallo con los propios ojos en ningún entorno — la regla del
-proyecto (trampa 44, y la disciplina que los cuatro intentos anteriores ya se impusieron) sigue
-siendo la correcta: sin verlo, no hay nada que blindar honestamente.
+**No writing `skipUnless` new** and it's not your turn `ci/linux-apto.json` (explicit instruction of the order). No fault has been seen with the eyes in any environment — the rule of the project (pitfall 44, and the discipline that the four previous attempts have already been imposed) remains the right one: without seeing it, there is nothing to honestly armor.
 
-**Limpieza:** la copia de trabajo (`/home/edicius/filex-c42-ext4`, `/home/edicius/filex-c42-ext4-tmp`)
-se borró al terminar — no forma parte del entregable, es una copia efímera para el experimento
-(no se tocó `/home/edicius/ext4-tmp`, que es del intento anterior y no es mío).
+**Cleaning:** the working copy (`/home/edicius/filex-c42-ext4`, `/home/edicius/filex-c42-ext4-tmp`) it was deleted after it was finished — it is not part of the deliverable, it is an ephemeral copy for the experiment (it was not touched `/home/edicius/ext4-tmp`, that is from the previous attempt and is not mine).
 
 ---
 
-## 3 · Verificación de este PR
+## 3 · Verification of this PR
 
-- **MEDIDO — suite integral**, `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q`:
-  **460 passed, 3 skipped, 130 subtests passed, 0 failed**, en 256,59 s. Una sola corrida —limpia
-  al primer intento, sin necesidad de una segunda para descartar ruido de máquina (regla del
-  proyecto: la segunda corrida es para DESAMBIGUAR un rojo, no un trámite fijo).
-- **Intérprete:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe` = **3.11.9**, el
-  mismo que sella `filex/sondeo/*.json` (no se tocó ningún fichero de sondeo ni de huella en esta
-  rama). El **3.14.4** del §2 es un entorno de WSL2 completamente aparte, sin relación con el
-  sellado ni con la suite de Windows.
-- **Entorno:** Windows 10, *worktree* en `C:\`. Docker Desktop **UP** durante toda la tanda
-  (`docker info` antes de `C46`; sin contenedores huérfanos después — cada `docker run` de
-  `_c46_guardas.py` lleva `--rm`, y no se lanzó ninguno sin `--rm`/`--init`). WSL2 se usó
-  únicamente para `C42` (§2), en un proceso aislado que no toca la suite de Windows ni el sondeo.
-  Corpus **LFS descargado** (no punteros): verificado por tamaño antes de copiar nada a WSL2.
-- **Qué quedó fuera y por qué:** la anomalía de `escaneado_d2` en `C46` (§1.5, CER alto con
-  acuerdo `bueno` — no es uno de los dos mecanismos de este encargo, declarada y no forzada a una
-  tercera guarda); el `--psm` de Tesseract 5.5.0 dentro de `filex-c13` (no se barrió, mismo motivo
-  que la ronda 7: mezclaría dos preguntas — trampa 78); en `C42`, Python 3.11 dentro de WSL2 (no
-  hay binario instalado en esta WSL2 compartida y no se instaló nada) y el propio runner de GitHub
-  (fuera del alcance de esta máquina).
-- **Estado de la máquina:** sin contención visible durante la tanda — la suite corrió limpia a la
-  primera, sin el patrón de fallos por contención que otras rondas declaran (trampa 101). Docker y
-  WSL2 activos simultáneamente sin degradar los tiempos de Tesseract de forma anómala (1,0-3,5 s
-  por pasada, consistente con las cifras de la ronda 7).
-- **`ci/integridad.py`:** `PYTHONIOENCODING=utf-8 ...\python.exe ci/integridad.py` → **9/9 en
-  verde** (`Todo en orden.`) en el momento de ejecutarlo, **antes de escribir este informe y su
-  `MANIFIESTO.md`**. Una vez añadidos `bench/cierre-watcher-y-acuerdo.md` y
-  `bench/salidas-c46-guardas/` (con su `MANIFIESTO.md`), la comprobación `informes-registrados`
-  de ese script exige que el nombre de este fichero aparezca citado en `ESTADO-Y-REPARTO.md` —
-  y **"Nadie escribe en los maestros salvo el agente de consolidación"** (`ESTADO-Y-REPARTO.md`
-  §4, "Contención, en una frase"), regla que este worktree no tiene autorización para saltarse.
-  **Se declara así, sin forzarlo**: es de esperar que `ci/integridad.py` marque
-  `informes-registrados` en rojo hasta que la consolidación registre esta entrega, tal como le
-  pasó a `bench/huella-y-runner.md` en el commit `42f090d` de worker2 (citado en §2.1) antes de
-  que el maestro lo verificara.
+- **MEASURED — Integral suite**, `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q`:
+  **460 passed, 3 skipped, 130 subtests passed, 0 failed**, in 256,59 s. A single run — clean at first attempt, without a second to rule out machine noise (regulatory of the project: the second run is for DESAMBIGUAR a red, not a fixed procedure).
+- **Interpreter:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe` = **3.11.9**, the same as seals `filex/sondeo/*.json` (no sound file was touched or fingerprinted on this branch **3.14.4** of the §2 is an environment of WSL2 completely apart, without connection to the sealing or the Windows Suite.
+- **Environment:** Windows 10, *worktree* in `C:\`. Docker Desktop **UP** all the way through the (`docker info` before `C46`; without orphan containers later — each `docker run` of
+  `_c46_guardas.py` take a ride `--rm`, and none were thrown without `--rm`/`--init`). WSL2 used only for `C42` (§2), in an isolated process that does not touch the Windows suite or the probe.
+  Corpus **LFS downloaded** (not pointers): verified by size before copying anything to WSL2.
+- **What was left out and why:** the anomaly `escaneado_d2` in `C46` (§1.5, CER high with agreement `bueno` — is not one of the two mechanisms of this commission, declared and not forced to a third guard); the `--psm` of Tesseract 5.5.0 inside `filex-c13` (it didn't swept, same reason as the round 7: mix two questions — pitfall 78); in `C42`, Python 3.11 inside WSL2 (there is no binary installed in this WSL2 shared and nothing was installed) and the GitHub runner himself
+  (out of the scope of this machine).
+- **Machine state:** without visible containment during the batch — the suite ran clean to the first, without the pattern of containment failures that other rounds declare (pitfall 101). Docker and WSL2 simultaneously without degrading Tesseract times in an abnormal way (1,0-3,5 s by pass, consistent with the figures of the round 7).
+- **`ci/integridad.py`:** `PYTHONIOENCODING=utf-8 ...\python.exe ci/integridad.py` → **9/9 in green** (`Todo en orden.`) at the time of executing it, **before writing this report and its
+  `MANIFIESTO.md`**. Once added `bench/cierre-watcher-y-acuerdo.md` and
+  `bench/salidas-c46-guardas/` (with its `MANIFIESTO.md`), the check `informes-registrados` of that script requires that the name of this file be quoted in `ESTADO-Y-REPARTO.md` — and **"No one writes in the teachers except the consolidation agent"** (`ESTADO-Y-REPARTO.md` §4, "Containment, in a sentence"), rule that this worktree has no permission to step.
+  **It declares itself like this, without forcing it**: it's to be expected that `ci/integridad.py` marque
+  `informes-registrados` in red until the consolidation registers this delivery, as it happened to `bench/huella-y-runner.md` in the commit `42f090d` de worker2 (quoted in §2.1) before the master checked it out.
 
-## 4. Entrega
+## 4. Delivery
 
-`worker9`, carril CPU/Docker nuevo. Commit en `edicius2002/filex-cpu-cierre`. No se empuja ni se
-abre PR — lo hace el maestro.
+`worker9`, CPU/Docker lane. Commit on `edicius2002/filex-cpu-cierre`. No PR is pushed or open — the teacher does.

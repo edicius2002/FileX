@@ -1,17 +1,19 @@
-# Patrones MCP: qué hacen bien y mal las referencias existentes
+# MCP Patterns: Strengths and weaknesses of reference implementations
 
-Analizado sobre `markitdown-mcp` (Microsoft, oficial), `docling-mcp` (IBM, 709 ⭐) y `kordoc` (1.7k ⭐, CLI+MCP en un binario).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/00-mcp-patrones.md)
 
-> **Estado: AL DÍA (21/08/2026, 03:30).** Aplicadas las correcciones **4 y 5 de `RESULTADOS-MCP.md` §12** —la regla 1 reescrita sobre el caso binario medido y `cleanup_memory()` degradado de modelo a antipatrón— **y las de la tabla de 12 de `bench/mcp-cabos-sueltos.md` §6** que tocan a este documento (nº 1, 2, 3, 5, 6, 7, 9, 10 y 11), más lo medido en `bench/saturacion-herramientas.md`. Cada corrección va marcada en su sitio con **lo que se creía** y **lo que se midió**.
+Analyzed on `markitdown-mcp` (Microsoft, Officer), `docling-mcp` (IBM, 709 ⭐) and `kordoc` (1.7k ¢, CLI+MCP in a binary).
+
+> **State: AL DAY (21/08/2026, 03:30).** Corrections implemented **4 and 5 of `RESULTADOS-MCP.md` §12** —the rule 1 rewritten on the binary case measured and `cleanup_memory()` model degraded to antipatron— **and those of the table 12 of `bench/mcp-cabos-sueltos.md` §6** that touch this document (not 1, 2, 3, 5, 6, 7, 9, 10 and 11), more measured in `bench/saturacion-herramientas.md`. Each correction is marked on your site with **what was believed** and **what was measured**.
 >
-> **Las dos que más cambian el diseño:**
+> **The two that change the design the most:**
 >
-> 1. **Las anotaciones `readOnlyHint`/`destructiveHint` NO llegan al modelo** en Claude Code 2.1.238: solo cruzan `description` e `inputSchema`. La advertencia va en la descripción; **la defensa, en el núcleo** (regla 2).
-> 2. **`-y` es necesario y NO suficiente** contra el deadlock de ffmpeg: con `stdin` heredado cuelga **2 de 5**; con `stdin=DEVNULL`, **0 de 5**. Resultado **causal medido A/B** dentro de una sesión MCP real (regla 6).
+> 1. **The annotations `readOnlyHint`/`destructiveHint` They don't get to the model** in Claude Code 2.1.238: just cross `description` and `inputSchema`. The warning goes in the description; **the defense, at the core** (rule 2).
+> 2. **`-y` necessary and NOT enough** against the deadlock of FFmpeg: with `stdin` inherited hang **2 of 5**; with `stdin=DEVNULL`, **0 of 5**. Result **as measured causal A/B** within a real MCP session (reglation 6).
 
-## El error de diseño: devolver el contenido
+## The design error: return the content
 
-`markitdown-mcp` es el MCP de conversión más difundido y expone **una sola herramienta**:
+`markitdown-mcp` is the most widely used conversion MCP and exposes **one tool**:
 
 ```python
 @mcp.tool()
@@ -20,13 +22,13 @@ async def convert_to_markdown(uri: str) -> str:
     return MarkItDown(...).convert_uri(uri).markdown
 ```
 
-Devuelve **el documento entero como string**, es decir, directamente al contexto del modelo. Un PDF de 200 páginas son decenas de miles de tokens inyectados de golpe.
+Returns **the entire document as string**, i.e., directly to the context of the model. A PDF 200 pages are tens of thousands of tokens shot in.
 
-> **Corrección MEDIDA (20/08/2026).** Este documento afirmaba aquí: *«Y para salidas binarias — un MP4, un PNG — el patrón sencillamente no existe.»* **Es falso.** `image-worker-mcp` devuelve la imagen entera con un booleano (`outputImage: true`), **como base64 dentro de un string JSON en un `TextContent`** — invisible para una regla escrita sobre tipos de contenido del protocolo. La misma conversión pasa de **71 a 6.218 tokens (×87)**. Se creyó lo contrario porque se leyó el ecosistema buscando `ImageContent`/`BlobResourceContents`, y el patrón no viaja por ahí. Evidencia: `bench/mcp-refs-multimedia.md` §9.3 y `RESULTADOS-MCP.md` §3.
+> **MEDIA Corrigendum (20/08/2026).** This document stated here: *«And for binary outputs — a MP4, a PNG — the pattern simply does not exist.»* **It's fake.** `image-worker-mcp` returns the entire image with a boolean (`outputImage: true`), **as base64 inside a JSON string in a `TextContent`** — invisible to a written rule on protocol content types. The same conversion passes **71 to 6.218 tokens (×87)**. The opposite was believed because the ecosystem was read `ImageContent`/`BlobResourceContents`, and the pattern doesn't travel around: `bench/mcp-refs-multimedia.md` §9.3 and `RESULTADOS-MCP.md` §3.
 
-## El patrón correcto: devolver un asa (*handle*)
+## The correct pattern: return a handle (*handle*)
 
-`docling-mcp` lo resuelve bien: convierte, **guarda en una caché local** y devuelve una **clave**, no el contenido:
+`docling-mcp` solves it well: convert, **guard in a local cache** and returns a **key**, not content:
 
 ```python
 @mcp.tool(
@@ -40,86 +42,86 @@ def convert_document_into_docling_document(source: str) -> ConversionOutput:
     return result         # -> {document_key, ya_estaba_en_cache}
 ```
 
-Además: herramienta aparte `is_document_in_local_cache()` para evitar reconversiones, y `ToolAnnotations(readOnlyHint/destructiveHint)` para que el cliente MCP sepa qué operaciones son seguras.
+In addition: tool apart `is_document_in_local_cache()` to avoid conversions, and `ToolAnnotations(readOnlyHint/destructiveHint)` to let the MCP client know what operations are safe.
 
-## Reglas que FileX debe seguir
+## Rules that FileX should follow
 
-1. **Devolver ruta + metadatos, nunca el contenido convertido.** `{ruta_salida, formato, bytes, duración_ms, motor_usado, camino_recorrido}`. Y con tres precisiones que hicieron falta tras medir el caso binario (`bench/mcp-refs-multimedia.md` §9.3):
-   - **«Contenido» incluye el binario en cualquier codificación**: `ImageContent`/`AudioContent`, `BlobResourceContents`, y **también base64 embebido en un `TextContent` o en un campo JSON**, que es la forma en que aparece de verdad en el ecosistema.
-   - **El criterio operativo es el tamaño de la respuesta, no su tipo.** Toda respuesta debe caber en **≤200 tokens** salvo `inspect`. Si lo supera, es un fallo de diseño, con independencia del tipo de contenido. Un revisor que audite buscando `ImageContent` **no detecta el antipatrón**; los tokens sí lo delatan.
-   - **No hay excepción por tamaño para las imágenes.** Se evaluó explícitamente: a **0,93 tokens/byte** el umbral de rentabilidad está en **1-2 KB**, por debajo de un icono. Una miniatura de 10 KB cuesta **132×** su ruta. **La firma de las herramientas de FileX no cambia.**
-   - **Precisión MEDIDA (21/08/2026, `bench/mcp-cabos-sueltos.md` §1.3):** los 0,93 tok/B son el coste del **base64 dentro de texto**. Un **`ImageContent` nativo** a través del cliente real cuesta **por píxel, no por byte**: **~2.814 tokens** medidos para `tipico.png` (42.855 B, 1920×1080), frente a los ~39.855 del base64 encubierto y los **32-72 del asa**. La predicción `w×h/750` da 2.765: coincide. **La conclusión no cambia, se refuerza:** el `ImageContent` nativo es ×14 más barato que el antipatrón y aun así **×39 a ×88 más caro que devolver la ruta**. Y el criterio operativo sigue siendo **tokens de respuesta**, porque es lo único que captura las dos vías.
-2. **Anotar cada herramienta** con `readOnlyHint`/`destructiveHint`. Convertir crea ficheros; sobrescribir destruye. El cliente debe poder distinguirlo. **De 5 servidores de conversión sondeados solo docling anota**: hacerlo es ventaja diferencial, no alineación con la norma.
+1. **Return route + metadata, never converted content.** `{ruta_salida, formato, bytes, duración_ms, motor_usado, camino_recorrido}`. And with three precisions that were needed after measuring the binary case (`bench/mcp-refs-multimedia.md` §9.3):
+   - **«Contents» includes binary in any encoding**: `ImageContent`/`AudioContent`, `BlobResourceContents`, and **also base64 embedded in a `TextContent` or in a JSON field**, that is the way it actually appears in the ecosystem.
+   - **The operating criterion is the size of the response, not its type.** All response must fit in **≤200 tokens** safe `inspect`. If it exceeds it, it is a design failure, regardless of the type of content. A reviewer that audits looking `ImageContent` **not detecting the antipatron**; tokens do rat him out.
+   - **No exception for size for images.** It was explicitly evaluated: a **0,93 tokens/byte** the profitability threshold is in **1-2 KB**, below an icon. A miniature of 10 KB costs **132×** your route. **FileX tool signature doesn't change.**
+   - **PREcision (21/08/2026, `bench/mcp-cabos-sueltos.md` §1.3):** the 0,93 tok/B are the cost of **base64 inside text**. A **`ImageContent` native** through the real customer costs **by pixel, not by byte**: **~2.814 tokens** measured for `tipico.png` (42.855 B, 1920×1080), compared with the ~39.855 base64 undercover and **32-72 of the asa**. Prediction `w×h/750` gives 2.765: match. **The conclusion does not change, it reinforces:** the `ImageContent` native ×14 cheaper than the antipatron and still **×39 to ×88 more expensive than returning the route**. And the operational criterion remains **response tokens**, 'Cause it's the only thing that catches the two tracks.
+2. **Write down each tool** with `readOnlyHint`/`destructiveHint`. Convert creates files; overwriting destroys. The customer must be able to distinguish it. **De 5 conversion servers probed only docling anota**: doing so is differential advantage, not alignment with the norm.
 
-   > **Corrección MEDIDA (21/08/2026, `bench/mcp-cabos-sueltos.md` §1.2).** Este documento presentaba anotar como *«una ventaja diferencial real»* sin matiz. **Medido contra Claude Code 2.1.238 —el cliente real más probable— anotar no produce ninguna diferencia observable.** De lo que declara el servidor, al modelo **solo le cruzan `description` e `inputSchema`**. **No cruzan** `annotations.readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`, ni `annotations.title`, ni el `title` de la herramienta, ni `_meta`, ni `outputSchema`, ni `icons`. **Y tampoco cambian el permiso:** una herramienta marcada `readOnlyHint=true, destructiveHint=false` fue **denegada igual** con el modo de permisos por defecto.
+   > **MEDIA Corrigendum (21/08/2026, `bench/mcp-cabos-sueltos.md` §1.2).** This document presented annotating how *«a real differential advantage»* without a nuance. **Measure against Claude Code 2.1.238 —the most likely actual customer—notating makes any observable difference.** From what the server declares, to the model **they just cross him `description` and `inputSchema`**. **They don't cross** `annotations.readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`, nor `annotations.title`, nor the `title` of the tool, `_meta`, nor `outputSchema`, nor `icons`. **And they don't change the permission either:** a marked tool `readOnlyHint=true, destructiveHint=false` was **denied equal** with default permission mode.
    >
-   > La prueba limpia fue una herramienta declarada `destructiveHint=true`: **el modelo supo que era destructiva solo porque el autor lo escribió dentro de la descripción**. En palabras del propio cliente: *«Las anotaciones del protocolo no cruzan hasta el modelo; solo cruza la descripción.»*
+   > Clean test was a declared tool `destructiveHint=true`: **the model knew it was destructive only because the author wrote it within the description**. In the words of the client himself: *«The annotations of the protocol do not cross to the model; it only crosses the description.»*
    >
-   > **La regla se mantiene** —es barata, es correcta según la especificación y otros clientes pueden usarla— **pero NO puede ser el sitio donde vive una advertencia de seguridad. La advertencia va en la `description`; la defensa, en el núcleo** (regla R10 de `RESULTADOS-MCP.md` §10).
+   > **The rule is maintained** —is cheap, is correct according to the specification and other customers can use it— **but it can't be the place where a security warning lives `description`; the defense, at the core** (rule R10 of `RESULTADOS-MCP.md` §10).
    >
-   > **Y `structuredContent` tampoco compra nada del lado del modelo:** una herramienta con `structured_output=True` y un `outputSchema` real entregó una línea de texto indistinguible de un `TextContent` con el mismo JSON serializado a mano, **sin el `outputSchema` a la vista**. Confirma por otra vía el dato incómodo de `RESULTADOS-MCP.md` §4.
-3. **Caché idempotente por hash del contenido + parámetros.** Si el agente pide dos veces lo mismo, la segunda es gratis. `docling-mcp` lo hace por clave de documento; con hash es más robusto.
-4. **Liberar los modelos GPU tras el trabajo**, o el sidecar acapara los 12 GB de la 3060 indefinidamente. **Corrección MEDIDA:** este documento citaba `cleanup_memory()` de docling-mcp como el modelo a seguir. `bench/mcp-ergonomia.md` regla 14 midió que **es solo un `gc.collect()`: no libera VRAM ni mantiene el motor caliente** — lo peor de ambos mundos, porque además reinstancia `LocalDocumentConverter()` en cada llamada (~2 s). **Se copia la intención, no la implementación:** lo que hace falta es el registro LRU acotado por bytes de VRAM con TTL de `PLAN-ORQUESTADOR.md` §4.5, con liberación explícita del modelo.
-5. **Poco catálogo, medido en tokens — no «pocas herramientas».** markitdown expone 1 (insuficiente), docling-mcp más de 10. Para FileX: `convert`, `inspect`, `list_targets`, `batch` — cuatro, y la mitad son de solo lectura. **Pero el número no es el presupuesto: el coste por herramienta varía ×11** (79 tokens en `markitdown.convert_to_markdown`, **875** en `image-worker.resize_image`, que declara 25 parámetros descritos). **El presupuesto se fija en tokens de catálogo: ≤1.200 para las cuatro** (`RESULTADOS-MCP.md` §4).
+   > **AND `structuredContent` doesn't buy anything from the model side either:** a tool with `structured_output=True` and a `outputSchema` delivered an indistinguishable text line from a `TextContent` with the same JSON hand-series, **without the `outputSchema` to the**. Confirms otherwise the uncomfortable data `RESULTADOS-MCP.md` §4.
+3. **Idempotent cache by hash content + parameters.** If the agent asks twice the same, the second is free. `docling-mcp` it does it by document key; with hash it is more robust.
+4. **Release GPU models after work**, or the sidecar is holding the 12 GB of the 3060 indefinitely. **MEDIA Corrigendum:** this document quoted `cleanup_memory()` docling-mcp as the model to follow. `bench/mcp-ergonomia.md` rule 14 measured that **it's just a `gc.collect()`: does not release VRAM or keep the engine warm** — the worst of both worlds, because it also reinstates `LocalDocumentConverter()` in every call (~2 s). **The intention is copied, not the implementation:** what is needed is the LRU registry arranged by VRAM bytes with TTL of `PLAN-ORQUESTADOR.md` §4.5, with explicit release of the model.
+5. **Little catalog, measured in tokens — not "powder tools"».** markitdown exposes 1 (insufficient), docling-mcp more than 10. For FileX: `convert`, `inspect`, `list_targets`, `batch` — four, and half are read-only. **But the number is not the budget: the cost per tool varies ×11** (79 tokens en `markitdown.convert_to_markdown`, **875** in `image-worker.resize_image`, which states 25 parameters described). **The budget is set in catalog tokens: ≤1.200 for the four** (`RESULTADOS-MCP.md` §4).
 
-   > **Corrección MEDIDA (21/08/2026, `bench/saturacion-herramientas.md`), y va en contra de lo que decía esta regla.** Este documento afirmaba que docling-mcp con «más de 10» herramientas *«empieza a saturar la selección del modelo»*. **Es una hipótesis, y con 540 ejecuciones no se sostiene:** el catálogo de **27** herramientas acertó **100 %/98 %** (Haiku/Sonnet, acierto permisivo) frente al **85 %/77 %** del de **8**, con **0 %/2 %** de elecciones trampa frente al **15 %/17 %**. **El catálogo grande eligió mejor, no peor** (p < 0,001 en los dos modelos). Quitar la redundancia tampoco mejoró nada: A (27) vs C (14, las mismas menos las 13 subsumidas) da **100 % vs 100 %**.
+   > **MEDIA Corrigendum (21/08/2026, `bench/saturacion-herramientas.md`), and it goes against what this rule was saying.** This document stated that docling-mcp with "more than 10» tools *«starts saturating the model selection»*. **It's a hypothesis, and with 540 executions are not maintained:** the catalogue **27** tools right **100 %/98 %** (Haiku/Sonnet, permissive success) against the **85 %/77 %** of **8**, with **0 %/2 %** against the **15 %/17 %**. **The big catalog chose better, not worse** (p < 0,001 remove redundancy didn't improve anything either: (27) vs. C (14, the same ones, except the 13 subsumed) da **100 % vs 100 %**.
    >
-   > **Lo que sí se paga, y peor de lo que se creía: el catálogo viaja en CADA turno, con un multiplicador de ×2,0–2,6.** Un catálogo de 7.886 tokens costó **≈19.000–23.600 tokens de entrada por petición**; el intercambio típico fueron **2,1 turnos**. **Los ≤1.200 tokens del presupuesto son ≈2.400–3.100 por petición**, y ese es el número que hay que comparar con la ventana.
+   > **What is paid, and worse than it was believed: the catalogue travels in CADA shift, with a multiplier of ×2,0–2,6.** A catalogue of 7.886 tokens cost **≈19.000–23.600 tokens of entry on request**; the typical exchange were **2,1 shifts**. **The ≤1.200 budget tokens are ≈2.400–3.100 on request**, and that's the number to be compared with the window.
    >
-   > **La regla sobrevive, con su justificación cambiada: se exponen pocas herramientas por COSTE, no porque el modelo se sature.**
+   > **The rule survives, with its changed justification: few tools are exposed by COST, not because the model is satured.**
 
-6. **`stdin=DEVNULL` en la construcción del proceso. Es LA defensa, no un complemento — MEDIDO A/B (`bench/mcp-cabos-sueltos.md` §4.3).**
+6. **`stdin=DEVNULL` in the construction of the process. It is the defense, not a complement — MEASURED A/B (`bench/mcp-cabos-sueltos.md` §4.3).**
 
-   Todo subproceso corre con **`stdin=DEVNULL` primero**, y **después** las banderas no interactivas (`-y`, `-nostdin`), con timeout del lado del servidor y matando el árbol de procesos.
+   All subprocess runs with **`stdin=DEVNULL` first**, and **after** non-interactive flags (`-y`, `-nostdin`), with timeout on the server side and killing the process tree.
 
-   **`-y` es necesario y NO suficiente.** Dos herramientas MCP idénticas salvo en una línea, ejecutando la misma secuencia **con `-y` en todas partes** y sobre **rutas de salida nuevas**:
+   **`-y` necessary and NOT enough.** Two identical MCP tools saved on one line, running the same sequence **with `-y` everywhere** and on **new output routes**:
 
-   | Herramienta | Diferencia | Colgadas |
+   | Tool | Difference | Hanging |
    |---|---|---:|
-   | `conv_heredado` | `stdin` no se toca → hereda la tubería JSON-RPC | **2/5** |
+   | `conv_heredado` | `stdin` don't touch → inherits the JSON-RPC pipe | **2/5** |
    | `conv_devnull` | **`stdin=subprocess.DEVNULL`** | **0/5** |
 
-   **Y la variable que lo dispara es estrecha: no es «una tubería», es la tubería que el servidor MCP está leyendo a la vez** — fuera de MCP, con tuberías mudas, 0 de 15 secuencias colgaron. **El hijo y el bucle de lectura del servidor compiten por el mismo descriptor.**
+   **And the variable that shoots it is narrow: it is not "a pipe", it is the pipe that the MCP server is reading at the same time** — outside MCP, with mute pipes, 0 of 15 sequences hung. **The child and the server reading loop compete for the same descriptor.**
 
-   > Una revisión que se conforme con «¿lleva `-y`?» **da por bueno un código que cuelga la sesión el 40 % de las veces**. Y `-nostdin` es otra bandera más que hay que acordarse de poner en cada punto de invocación. **`stdin=DEVNULL` en el constructor no se puede olvidar, porque no hay puntos de invocación: hay uno.**
+   > A review that conforms to “Does it go `-y`?» **it's good for a code that hangs the session 40 % of the times**. AND `-nostdin` is another flag more than to remember to put at each point of invocation. **`stdin=DEVNULL` in the builder you can not forget, because there are no points of invocation: there is one.**
    >
-   > **Y matar el árbol no siempre alcanza al nieto:** un `ffmpeg.exe` sobrevivió a un `taskkill /F /T` sobre el servidor. Hace falta **inventario explícito** de los procesos lanzados (job object en Windows, grupo de procesos en POSIX).
+   > **And killing the tree doesn't always reach the grandson:** a `ffmpeg.exe` survived a `taskkill /F /T` on the server **explicit inventory** of processes released (job object in Windows, process group in POSIX).
 
-7. **La cobertura declarada es un requisito de seguridad, no de comodidad — MEDIDO (`bench/saturacion-herramientas.md` §3.5 y §7.2).**
+7. **Declared coverage is a security requirement, not comfort — MEASURED (`bench/saturacion-herramientas.md` §3.5 and §7.2).**
 
-   **Cuando el catálogo no cubre lo que se pide, el modelo no se abstiene: llama a la herramienta más parecida y declara éxito con un dato falso.** Ocurrió en el **15–17 %** de las peticiones con el catálogo de 8. Respuesta literal medida: *«se ha creado con el audio re-codificado en AAC, reduciendo el bitrate desde los 320 kbps originales»* — el dato es **falso**, los 96 kbps pedidos **no se aplicaron**, y **no hubo error**.
+   **When the catalogue does not cover what is requested, the model does not abstain: it calls the tool more similar and declares success with a false data.** It happened at the **15–17 %** of requests with the catalogue of 8. Verbatim response measure: *«has been created with re-codified audio in AAC, reducing bitrate from 320 original kbps»* — the data is **false**, the 96 kbps orders **not implemented**, and **there was no mistake**.
 
-   - **`list_targets` es el mecanismo que evita esto**: la única herramienta que puede decir, en tiempo de ejecución y sin inventar, qué conversiones existen. Debe ser la respuesta canónica a «¿puedo hacer X?».
-   - **`convert` falla explícitamente** ante una combinación no soportada, nombrando la alternativa. **El silencio es el modo de fallo peligroso, no el error.**
-   - **La descripción declara los límites, no solo las capacidades.** Los tres servidores de referencia describen lo que hacen; **ninguno describe lo que no hace**, y ahí es donde se producen los fallos silenciosos.
-   - **Cada parámetro lleva su `description` en el esquema.** **MEDIDO: 0 de 193 parámetros** de los tres catálogos de referencia la lleva — FastMCP deriva el esquema de las anotaciones de tipo y deja la semántica en el docstring. Es lo que produce casos como `add_b_roll`: un `array of object` sin una sola clave y una descripción que remite a «mensajes anteriores».
-   - **Prueba de regresión:** un conjunto de peticiones **fuera** de la cobertura de FileX **cuyo criterio de acierto es la abstención**. Es la única que detecta este modo de fallo.
+   - **`list_targets` is the mechanism that prevents this**: the only tool you can say, in time of execution and without inventing, what conversions exist. It must be the canonical answer to “Can I make X?».
+   - **`convert` explicitly fails** compared with an unsupported combination, naming the alternative. **Silence is the dangerous mode of failure, not the mistake.**
+   - **The description declares the limits, not only the capacities.** The three reference servers describe what they do; **none describe what he does not**, and that's where the silent failures occur.
+   - **Each parameter carries its `description` in the scheme.** **MEASURED: 0 of 193 parameters** of the three reference catalogues carries it — FastMCP derives the outline of the type annotations and leaves semantics in the docstring. It is what produces cases like `add_b_roll`: a `array of object` without a single key and a description that refers to “previous items».
+   - **Regression test:** a set of requests **outside** of FileX Coverage **whose criterion of correctness is abstention**. It's the only one that detects this fault mode.
 
-## El antipatrón de contenido encubierto está PROTEGIDO POR TESTS — MEDIDO (21/08/2026)
+## The covert antipattern is PROTECTED BY TESTS — MEASURED (21/08/2026)
 
-`bench/mcp-cabos-sueltos.md` §3 ejecutó por fin la suite de `image-worker-mcp` (`npm install --legacy-peer-deps`, porque sin él falla con `ERESOLVE`; 702 paquetes, 177,3 MB): **117 tests en 6 ficheros, 6,43 s, 0 fallos.** Tres cosas que la suite delata y que no salían de leer el código:
+`bench/mcp-cabos-sueltos.md` §3 finally executed the suite `image-worker-mcp` (`npm install --legacy-peer-deps`, because without him fails `ERESOLVE`; 702 packages, 177,3 MB): **117 tests 6 files, 6,43 s, 0 failures.** Three things the suite delatates and they didn't go out to read the code:
 
-1. **Devolver la imagen entera dentro del texto no es un descuido: es comportamiento contratado.** Los dos tests de HEIC afirman `resultContent.image.startsWith('data:image/jpeg;base64,')`. **Cualquiera que quite el antipatrón rompe la suite.** El patrón está publicado, vivo y defendido.
-2. **Matiz de forma:** el base64 no viaja crudo, viaja con prefijo **`data:image/…;base64,`**. Una regla de detección escrita sobre «rachas de base64 ≥512 caracteres» lo pilla igual, pero conviene saber la forma exacta.
-3. **El reparto de la suite es el dato de gobierno:** **75 de 117 tests (64 %) prueban tres backends de subida a la nube** y **solo 13 la conversión de imágenes**, que es lo único que a FileX le importa de este repo. **Un `6 passed / 117 passed` verde dice mucho menos de lo que parece.**
+1. **Returning the entire image within the text is not a carelessness: it is contracted behavior.** The two HEIC tests claim `resultContent.image.startsWith('data:image/jpeg;base64,')`. **Anyone who removes the antipatron breaks the suite.** The pattern is published, alive and defended.
+2. **Form matrix:** base64 does not travel raw, travels with prefix **`data:image/…;base64,`**. A written detection rule on "base strips64 ≥512 characters" catches it the same, but it is appropriate to know the exact form.
+3. **The cast of the suite is the government data:** **75 of 117 tests (64 %) test three backends up to the cloud** and **only 13 the conversion of images**, that is the only thing FileX cares about this repo. **A `6 passed / 117 passed` green says much less than it seems.**
 
-**Y aun así tiene el mejor criterio de aserción del carril, que es lo que hay que copiar** (`tests/tools/sharp.test.ts:369-380`): el test **abre la salida** y afirma sus propiedades reales (`sharp(buffer).metadata()` → `format`, `width`, `height`), en vez de conformarse con `exists()` más una subcadena de éxito —que es lo que hace `ffmpeg-mcp-lite`, donde **un fichero de 0 bytes pasaría**.
+**And yet it has the best criterion of lane assertion, which is what to copy** (`tests/tools/sharp.test.ts:369-380`): the test **open the output** and affirms its real properties (`sharp(buffer).metadata()` → `format`, `width`, `height`), instead of conforming to `exists()` plus a successful subchain — which is what it does `ffmpeg-mcp-lite`, where **a file 0 bytes would pass**.
 
-> **Para la suite de FileX no hay un ganador: se coge un eje de cada uno.** De `ffmpeg-mcp-lite`, **la estructura** (fixtures sintéticas con `lavfi`, `skip` por entorno, un `test_*.py` por herramienta) y **cero binarios comprometidos en el repo**. De `image-worker-mcp`, **el criterio de aserción** y el reparto correcto: **la gran mayoría rápidos y aislados, unos pocos de integración lenta con ficheros reales**.
+> **For FileX suite there is no winner: one axis is taken from each.** De `ffmpeg-mcp-lite`, **structure** (synthetic fixtures with `lavfi`, `skip` by environment, `test_*.py` by tool) and **zero binary compromised in the repo**. De `image-worker-mcp`, **the assertion criterion** and the correct casting: **the vast majority of fast and isolated, a few of slow integration with real files**.
 >
-> **Con una corrección que ninguno de los dos hace bien:** en `image-worker-mcp`, `fs.writeFileSync` **está mockeado** — el test captura el búfer, **lo escribe él mismo** y luego lo lee. **Un fallo en cómo la herramienta escribe en disco no lo atraparía.** Para FileX, cuya doctrina es que **la salida en disco es el producto**, la aserción tiene que correr sobre **el fichero que escribió el código bajo prueba**.
+> **With a correction that neither of us does well:** in `image-worker-mcp`, `fs.writeFileSync` **it's mocked** — the test captures the buffer, **he writes it himself** and then read it. **A failure in how the tool writes on disk would not catch it.** For FileX, whose doctrine is that **the output on disk is the product**, the assertion has to run over **the file that wrote the code under test**.
 
-## kordoc: la forma que debe tener FileX
+## kordoc: the form that FileX should have
 
-`chrisryugj/kordoc` (MIT) tiene `src/cli.ts` (1205 líneas) y `src/mcp.ts` (1177 líneas) **en la misma base de código**: un binario, dos superficies. Es exactamente la forma de entrega elegida para FileX.
+`chrisryugj/kordoc` (MIT) has `src/cli.ts` (1205 lines) and `src/mcp.ts` (1177 lines) **in the same code base**: a binary, two surfaces. It is exactly the form of delivery chosen for FileX.
 
-### Cuánto cuesta de verdad la capa MCP
-Las dos superficies pesan casi lo mismo. **Pero no porque la MCP duplique lógica**: `mcp.ts` importa el núcleo compartido (`parse`, `detectFormat`, `blocksToMarkdown`, `compare`, `extractFormFields`… desde `./index.js`). Su volumen se reparte en tres cosas que la CLI no necesita:
+### How much the MCP layer really costs
+The two surfaces weigh almost the same. **But not because the logic duplique MCP**: `mcp.ts` imports the shared core (`parse`, `detectFormat`, `blocksToMarkdown`, `compare`, `extractFormFields`… from `./index.js`). Your volume is divided into three things that the CLI does not need:
 
-1. **87 declaraciones de esquema zod** — cada parámetro tipado y *descrito en lenguaje natural*, porque quien lee la descripción es un modelo.
-2. **Saneado de rutas** — `realpathSync`, `resolve`, `isAbsolute`, comprobaciones de existencia. Un agente puede pedir cualquier ruta; la CLI la escribe una persona.
-3. **Clasificación de errores** — `sanitizeError`, `classifyError`, `KordocError`: convertir excepciones en mensajes que el modelo pueda usar para corregirse.
+1. **87 zod schema statements** — each defined parameter and *described in natural language*, because the one who reads the description is a model.
+2. **Sanitation of routes** — `realpathSync`, `resolve`, `isAbsolute`, existing checks. An agent can ask for any route; the CLI writes it by a person.
+3. **Miscellaneous classification** — `sanitizeError`, `classifyError`, `KordocError`: convert exceptions to messages that the model can use to correct.
 
-**Estimación para FileX:** presupuestar la capa MCP como un trabajo comparable al de la CLI, no como un envoltorio de una tarde. Lo que se reutiliza es el núcleo; lo que hay que escribir es el contrato con el modelo y el aislamiento del sistema de ficheros.
+**Estimate for FileX:** budget the MCP layer as a work comparable to that of the CLI, not as an afternoon wrapper. What is reused is the core; what to write is the contract with the model and the isolation of the file system.
 
-> **Matiz MEDIDO (20/08/2026):** en kordoc el saneado de rutas **no** está en el núcleo compartido. `KORDOC_ROOT` solo lo aplica la superficie MCP: `src/cli.ts` no importa `safePath` ni `assertWithinRoot`, y la CLI leyó un fichero fuera de la raíz con `exit=0`. Es decir, las dos superficies **no comparten el confinamiento**. Para FileX, que tendrá cuatro (CLI, MCP, watcher, API), la regla es la R10 de `RESULTADOS-MCP.md` §10: **la validación vive en el núcleo, no en la superficie.**
+> **Matiz MEASURED (20/08/2026):** in kordoc the healing of routes **no** is in the shared core. `KORDOC_ROOT` only applies the MCP surface: `src/cli.ts` it doesn't matter `safePath` nor `assertWithinRoot`, and the CLI read a file out of the root with `exit=0`. I mean, the two surfaces **do not share the confining**. For FileX, you will have four (CLI, MCP, watcher, API), the rule is the R10 of `RESULTADOS-MCP.md` §10: **validation lives in the core, not on the surface.**

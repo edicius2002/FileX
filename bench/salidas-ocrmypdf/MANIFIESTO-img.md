@@ -1,26 +1,24 @@
-# Manifiesto — rasterizaciones intermedias de `salidas-ocrmypdf`
+# Manifesto — intermediate rasterizations of `salidas-ocrmypdf`
 
-**Generado:** 2026-08-20  
-**Ficheros:** 134  ·  **Peso original:** 229.5 MB
+**Generation:** 2026-08-20
+**Files:** 134  ·  **Original weight:** 229.5 MB
 
-Estos PNG son **andamiaje regenerable**, no evidencia. Se retiraron del repositorio para no
-versionar 230 MB de intermedios: el hallazgo que sostienen (el arnés de la fase 2 rasterizaba a
-200 ppp un PDF cuya imagen incrustada es de 100 ppp) está respaldado por las salidas de texto en
-`texto/` (317 ficheros) y los `.json` de CER, que sí se conservan.
+These PNGs are **regenerable scaffolding**, they've withdrawn from the repository to not version 230 MB of Intermediates: the finding they hold (the arne of the phase 2 I was rasterization 200 dpi a PDF whose image is embedded 100 dpi) is supported by text outputs in
+`texto/` (317 files) and files `.json` of CER, which are preserved.
 
-## Cómo regenerarlos
+## How to regenerate them
 
 ```bash
-# desde la raiz del proyecto, dentro de WSL
+# from the project's root, within WSL
 bash bench/salidas-ocrmypdf/20_rasterizar.sh        # img/
 bash bench/salidas-ocrmypdf/40_matriz_ppp_deskew.sh # img2/ (matriz de ppp)
-# variante Windows:
+# variant Windows:
 bash bench/salidas-ocrmypdf/21_rasterizar_win.sh
 ```
 
-## Inventario
+## Inventory
 
-| Fichero | Bytes | sha256 |
+| File | Bytes | sha256 |
 |---|---:|---|
 | `img/base__escaneado_d1.png` | 750351 | `ea1dc1d090438cc2c026c6caf4a45238cc52a946d7ee4aac5feb443ffe523724` |
 | `img/base__escaneado_d2.png` | 434296 | `abdb6c3e938de98b675fd8d368d9e0c9c8a40d5b916229b38aae113bc008f86f` |

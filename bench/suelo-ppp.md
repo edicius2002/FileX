@@ -1,71 +1,48 @@
-# B21 + B22 — suelo y barrido de 100–150 ppp
+# OCR resolution sweep from 100 to 150 dpi
 
-## Estado y condiciones de medida
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/suelo-ppp.md)
 
-**MEDIDO:** 336 celdas limpias: siete configuraciones no-Tesseract × cuatro
-documentos × (nativo y 100–150 ppp) × mediana n=9. Cada fila JSON declara `metrica:
-acentos`, vector `rc`, dispositivo, entrada, píxeles y pHYs. La referencia se toma de
-`d4_texto.BLOQUES`: 610 caracteres de origen y 596 tras normalización acentuada.
+## State and conditions of action
 
-Los adaptadores de imagen recibieron `ndarray` BGR de tres canales; Docling recibió PDF
-con escala explícita. GPU `cuda:0`, orden d5a→d5c→d5→d5b y lock fichero+mutex por
-configuración. Los PNG regenerables y sus SHA-256 constan en `salidas-suelo-ppp/MANIFIESTO.md`.
+**MEASURED:** 336 clean cells: seven non-Tesseract configurations × four documents × (native and 100–150 dpi) × median n=9. Each JSON row declares `metrica: acentos`, vector `rc`, device, input, pixels, and pHYs. The reference comes from
+`d4_texto.BLOQUES`: 610 characters of origin and 596 after accentuated normalization.
 
-## B21 — el suelo de 100 ppp es del motor, no global
+The image adapters received `ndarray` Three-channel BGR; Docling received explicit-scale PDF. GPU `cuda:0`, order d5a→d5c→d5→d5b and lock+mutex file by configuration. Regenerable PNGs and their SHA-256 they are in `salidas-suelo-ppp/MANIFIESTO.md`.
 
-**MEDIDO, siete configuraciones.** Se compara CER a 100 ppp menos CER al ppp nativo;
-positivo empeora. ±0,16 puntos es la cuantización de la referencia, por lo que se marca
-igual cuando no hay señal por encima de ella.
+## B21 — the floor 100 dpi is engine, not global
 
-| Configuración | Peor / mejor / igual | Diferencias por documento d5a, d5c, d5, d5b (pp) |
+**MEASURED, seven configurations.** It compares CER to 100 dpi minus CER to native dpi;
+positive. ±0,16 points is the quantization of the reference, so it is marked equal when there is no signal above it.
+
+| Configuration | Worse / better / equal | Differences by document d5a, d5c, d5, d5b (pp) |
 |---|---:|---|
-| RapidOCR v5 defecto | 4 / 0 / 0 | +0,7; +9,1; +4,4; +9,6 |
-| RapidOCR v6 defecto | 4 / 0 / 0 | +0,7; +0,2; +0,2; +9,1 |
+| RapidOCR v5 defect | 4 / 0 / 0 | +0,7; +9,1; +4,4; +9,6 |
+| RapidOCR v6 defect | 4 / 0 / 0 | +0,7; +0,2; +0,2; +9,1 |
 | RapidOCR v6 +R6 | 3 / 0 / 1 | +0,7; +17,8; −0,1; +8,9 |
-| Docling + RapidOCR torch defecto | 2 / 1 / 1 | 0,0; +0,4; −2,2; +7,2 |
+| Docling + RapidOCR torch defect | 2 / 1 / 1 | 0,0; +0,4; −2,2; +7,2 |
 | PaddleOCR v6 medium | 1 / 1 / 2 | 0,0; +0,5; −0,3; +0,1 |
 | EasyOCR CRAFT + latin_g2 | 0 / 3 / 1 | −2,3; +0,1; −1,1; −4,6 |
 | Docling + RapidOCR torch +R6 | 0 / 4 / 0 | −9,0; −17,9; −9,4; −7,0 |
 
-**Arrepentimiento MEDIDO:** mi conclusión inicial, «el suelo no se sostiene», generalizaba
-desde RapidOCR. Es falsa como regla global. RapidOCR aporta 11 peor y 0 mejor; EasyOCR y
-Docling +R6 aportan 7 mejor y 0 peor. El saldo global (14 peor / 9 mejor / 5 igual) es un
-empate engañoso: la media destruye la interacción motor×documento. El ejemplo más claro es
-d5c: 100 ppp cuesta +17,8 puntos en RapidOCR v6 +R6 y gana −17,9 en Docling +R6.
+**Repentance:** my initial conclusion, “the floor is not sustained,” generalized from RapidOCR. It is false as a global rule 11 worse and 0 better; EasyOCR and Docling +R6 contribute 7 better and better 0 worse (14 worse / 9 best / 5 equal) is a misleading tie: the media destroys motor×document interaction. The clearest example is d5c: 100 dpi costs +17,8 points in RapidOCR v6 +R6 and win −17,9 in Docling +R6.
 
-## B22 — la curva no es suave
+## B22 — the curve is not soft
 
-**MEDIDO, siete configuraciones, n=9.** No hay un óptimo global cercano a 125 ppp. En
-RapidOCR v6 +R6, d5c pasa de 0,7 % a 80 ppp a 18,5 % a 100, 9,7 % a 120, 0,8 % a 125,
-0,3 % a 130 y 5,0 % a 135. Las salidas son deterministas: son picos aislados de detección,
-no ruido. Elegir un ppp sin conocer esos picos es una lotería.
+**MEASURED, seven configurations, n=9.** There is no global optimal near to 125 dpi. In RapidOCR v6 +R6, d5c passes from 0,7 % to 80 dpi a 18,5 % to 100, 9,7 % to 120, 0,8 % to 125, 0,3 % to 130 and 5,0 % to 135. The outputs are deterministic: they are isolated beaks of detection, not noise. Choosing a dpi without knowing those beaks is a lottery.
 
-**Refutación MEDIDA de mi hipótesis de tamaño efectivo:** el detector sí usa mínimo 736 y
-redondea a múltiplos de 32, pero no explica los picos. d5a y d5c a 100 ppp aterrizan ambos
-en 736×1024 y dan respectivamente 1,0 % y 18,5 %. El pico pertenece al par
-documento×ppp, no al tamaño efectivo. La siguiente sonda útil son las cajas detectadas.
+**MEASURED rebuttal of my actual-size hypothesis:** the detector does use the minimum 736 and round to multiples of 32, but it does not explain the peaks. d5a and d5c a 100 dpi landing both on 736×1024 and give respectively 1,0 % and 18,5 %. The beak belongs to the pair document×dpi, not to the effective size. The next useful probe are the detected boxes.
 
-**MEDIDO:** d5b no es una curva de picos: en RapidOCR v6 +R6 permanece entre 3,5 y 24,3 %.
-Es un régimen persistentemente malo y no debe entrar en un recuento de picos con umbral fijo.
+**MEASURED:** d5b is not a peak curve: in RapidOCR v6 +R6 stays between 3,5 and 24,3 %.
+It is a persistently bad regimen and should not enter a tale of peaks with fixed threshold.
 
-**PENDIENTE:** Tesseract psm 3 y psm 11 no forman parte de estas 336 celdas; B22 para esos
-dos controles todavía no se ha medido.
+**PENDING:** Tesseract psm 3 and psm 11 they're not part of these 336 cells; B22 for those two controls has not yet been measured.
 
-## Operación e integración
+## Operation and integration
 
-**MEDIDO:** desprender una tarea salva la tarea, no la secuencia. Con el bucle entre
-configuraciones dentro de un turno, el barrido se detuvo 40 minutos tras cada relevo. Un
-conductor único, desprendido, con Python reiniciado y lock tomado/liberado por configuración,
-cerró las restantes sin retener GPU innecesariamente.
+**MEASURED:** detach a task saves the task, not the sequence. With the loop between configurations within a turn, the sweep stopped 40 A single driver, untapped, with Python restarted and lock taken/free by configuration, closed the remaining without holding GPU unnecessaryly.
 
-**MEDIDO:** cuatro configuraciones lanzadas desde WSL fallaron por entorno. Paddle falló
-ruidosamente con `WinError 1` en `filelock` y EasyOCR con `UnicodeEncodeError` de `█`;
-ambas rc=1. Docling falló silenciosamente: rc de proceso 0, pero las 48 celdas de cada
-configuración tenían rc=1, texto vacío y CER 100 %, por `FileNotFoundError` hacia
-`\\wsl.localhost`. `expanduser('~')` en Windows toma `USERPROFILE`, que estaba heredado a
-UNC. Con `USERPROFILE`/`HOME` locales de Windows y `PYTHONUTF8=1`, las cuatro relanzadas
-cerraron correctamente.
+**MEASURED:** four configurations released from WSL failed by environment. Paddle noisyly failed with `WinError 1` in `filelock` and EasyOCR with `UnicodeEncodeError` of `█`;
+both rc=1. Docling quietly failed: process rc 0, but the 48 cells of each configuration had rc=1, empty text and CER 100 %, by `FileNotFoundError` towards
+`\\wsl.localhost`. `expanduser('~')` in Windows takes `USERPROFILE`, that was inherited from UNC `USERPROFILE`/`HOME` Windows and local `PYTHONUTF8=1`, the four relaunched closed correctly.
 
-**Regla propuesta, PENDIENTE de implementar:** una configuración con 100 % de celdas a CER
-100 % se marca corrida fallida hasta inspeccionar su rc por celda y sus textos; no se publica
-como resultado. El rc del proceso no distingue «no leyó nada» de «no se ejecutó».
+**Proposed rule, PENDING of implementing:** a configuration with 100 % from cells to CER 100 % the failed run until the inspection of his rc by cell and his texts; it is not published as a result. The rc of the process does not distinguish “no read anything” from “no execution”».

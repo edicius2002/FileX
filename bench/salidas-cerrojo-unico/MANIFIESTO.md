@@ -1,47 +1,36 @@
-# Salidas del agente P — `bench/cerrojo-unico.md`
+# Outputs from Agent P — `bench/cerrojo-unico.md`
 
-**Ninguna salida binaria.** Todo es `.py`, `.json` y logs de texto, así que se
-versiona entero (`CLAUDE.md` §6). El único directorio desechable que usan los
-arneses se crea con `mkdtemp`, se lista antes y después (R21) y se borra dentro
-del propio arnés.
+**No binary output.** Everything is `.py`, `.json` and text logs, so it's versioned whole (`CLAUDE.md` §6). The only disposable directory that uses harnesses is created with `mkdtemp`, be ready before and after (R21) and it gets erased inside the harness itself.
 
-**No se usó la GPU.** El encargo no la necesita; `nvidia-smi` no se llamó ni una
-vez, y no se tomó el lock de GPU porque no había nada que proteger.
+**No GPU was used.** The order doesn't need it; `nvidia-smi` was not called once, and it was not taken the GPU lock because there was nothing to protect.
 
-Todo se ejecuta desde la raíz del *worktree*, con `python` 3.11.9 en el PATH.
-**Antes de nada: `git lfs checkout`**, o `corpus/imagen/tipico.png` pesa 130 B y
-el arnés de coste no puede convertir nada (trampa 34 propuesta por N-b).
+Everything runs from the root of the *worktree*, with `python` 3.11.9 in the PATH.
+**Before anything: `git lfs checkout`**, or `corpus/imagen/tipico.png` weighing 130 B and the cost harness can not convert anything (pitfall 34 proposed by N-b).
 
-| Fichero | Qué mide | Orden exacta |
+| File | What it measures | Order exact |
 |---|---|---|
-| `sonda_maquina.py` / `.json` / `logs/sonda_maquina.log` | §2.1: `Local\` frente a `Global\`, exclusión entre dos procesos, `taskkill /F`, metadatos y coste del mutex | `python bench/salidas-cerrojo-unico/sonda_maquina.py` |
-| `sonda_namespace.py` / `.json` / `logs/sonda_namespace.log` | §2.2: que el objeto vive **de verdad** en `\BaseNamedObjects`, por `NtOpenMutant` con ruta absoluta y control negativo | `python bench/salidas-cerrojo-unico/sonda_namespace.py` |
-| `sonda_dacl.py` / `.json` / `logs/sonda_dacl.log` | §2.3: el SDDL real del mutex con descriptor por defecto y con descriptor explícito | `python bench/salidas-cerrojo-unico/sonda_dacl.py` |
-| `sonda_wsl.py` / `.json` / `logs/sonda_wsl.log` | §3: si el candado cruza a WSL2, en las **dos** direcciones, con control positivo dentro de WSL2 | `python bench/salidas-cerrojo-unico/sonda_wsl.py` (necesita `wsl.exe -d Ubuntu` con `python3`) |
-| `sonda_enlaces.py` / `.json` / `logs/sonda_enlaces.log` | §4: b4 — enlace duro, enlace simbólico y unión de directorio; y el coste de la identidad NTFS | `python bench/salidas-cerrojo-unico/sonda_enlaces.py` |
-| `coste_cerrojo_unico.py` / `coste.json` / `logs/coste_cerrojo_unico.log` | §5: las cinco configuraciones, el desglose y la conversión de referencia, **todo en la misma tanda**, con los dos testigos de ruido | `python bench/salidas-cerrojo-unico/coste_cerrojo_unico.py` |
+| `sonda_maquina.py` / `.json` / `logs/sonda_maquina.log` | §2.1: `Local\` compared with `Global\`, exclusion between two processes, `taskkill /F`, metadata and mutex cost | `python bench/salidas-cerrojo-unico/sonda_maquina.py` |
+| `sonda_namespace.py` / `.json` / `logs/sonda_namespace.log` | §2.2: that the object lives **I really do** in `\BaseNamedObjects`, by `NtOpenMutant` with absolute route and negative control | `python bench/salidas-cerrojo-unico/sonda_namespace.py` |
+| `sonda_dacl.py` / `.json` / `logs/sonda_dacl.log` | §2.3: the real mutex SDDL with default descriptor and with explicit descriptor | `python bench/salidas-cerrojo-unico/sonda_dacl.py` |
+| `sonda_wsl.py` / `.json` / `logs/sonda_wsl.log` | §3: if the lock crosses WSL2, in the **two** addresses, with positive control inside WSL2 | `python bench/salidas-cerrojo-unico/sonda_wsl.py` (needs to need `wsl.exe -d Ubuntu` with `python3`) |
+| `sonda_enlaces.py` / `.json` / `logs/sonda_enlaces.log` | §4: b4 — hard link, symbolic link and directory union; and the cost of the NTFS identity | `python bench/salidas-cerrojo-unico/sonda_enlaces.py` |
+| `coste_cerrojo_unico.py` / `coste.json` / `logs/coste_cerrojo_unico.log` | §5: the five configurations, breakdown and reference conversion, **all in the same batch**, with the two noise witnesses | `python bench/salidas-cerrojo-unico/coste_cerrojo_unico.py` |
 
-## Cómo se reproduce el antes y el después sin tocar `git`
+## How the before and after are reproduced without touching `git`
 
-Las dos mitades nuevas se apagan con una variable, igual que el
-`FILEX_CERROJO_DESTINO` de N-b, para poder comparar **dentro de la misma tanda**:
+The two new halves are switched off with a variable, just like the
+`FILEX_CERROJO_DESTINO` of N-b, to be able to compare **inside the same batch**:
 
 ```
 FILEX_CERROJO_MUTEX=0      python -m pytest pruebas/test_cerrojo_unico.py -q
 FILEX_CERROJO_IDENTIDAD=0  python -m pytest pruebas/test_cerrojo_unico.py -q
 ```
 
-La primera deja `1 failed` (b1, `test_dos_directorios_de_candados_distintos_siguen_excluyendose`);
-la segunda, `2 failed` (b4, las dos de `EnlaceComoDestino`). Sin ninguna de las
-dos: `11 passed`.
+The first one leaves `1 failed` (b1, `test_dos_directorios_de_candados_distintos_siguen_excluyendose`);
+the second, `2 failed` (b4, the two of them `EnlaceComoDestino`). No one's either: `11 passed`.
 
-## Nota sobre una sonda que falló, y se deja como falló
+## Note on a probe that failed, and it's left as it failed
 
-`sonda_namespace.py` intenta **enumerar** `\BaseNamedObjects` con
-`NtQueryDirectoryObject`. El primer intento devolvió **0 objetos y ningún
-error** —sin `argtypes`, `BOOLEAN` de NT es de un byte y no el `BOOL` de
-cuatro—; el segundo, ya con las firmas declaradas, devuelve
-`NTSTATUS=0x00000105` en la primera llamada. **Dos intentos y se para**
-(`CLAUDE.md` §3). El veredicto no depende de ella: lo da `NtOpenMutant` con la
-ruta absoluta, que es más directo y trae su propio control negativo
-(`0xC0000034` sobre un nombre inventado).
+`sonda_namespace.py` try **list** `\BaseNamedObjects` with
+`NtQueryDirectoryObject`. The first attempt returned **0 objects and no error** —without `argtypes`, `BOOLEAN` NT is from a byte and not the `BOOL` of four; the second, already with the declared signatures, returns
+`NTSTATUS=0x00000105` in the first call. **Two attempts and stop** (`CLAUDE.md` §3). The verdict does not depend on it: it gives `NtOpenMutant` with the absolute route, which is more direct and brings its own negative control (`0xC0000034` on a name invented).

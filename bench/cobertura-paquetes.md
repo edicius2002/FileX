@@ -1,26 +1,17 @@
-# Verificación de imágenes y documentos empaquetados
+# Verification of packaged images and documents
 
-**MEDIDO el 22/12/2026** en Windows x64, Python 3.11.18, ImageMagick
-7.1.2-38 y Docker 29.7.2 con `filex-c13@3def4d4b4071`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/cobertura-paquetes.md)
+
+**MEASURED on 22/12/2026** in Windows x64, Python 3.11.18, ImageMagick 7.1.2-38 and Docker 29.7.2 with `filex-c13@3def4d4b4071`.
 
 ```sh
 python -X utf8 -m unittest pruebas.test_verificacion_cobertura
 python -m filex certificar --repetir
 ```
 
-Frente a 0.1.0, 20 salidas de imagen y 24 conversiones documentales pasaron
-de parciales a completas. Las 16 pruebas del módulo incluyen controles de
-geometría, compresión RLE8, máscara ICO, transparencia GIF, estructura XML,
-relaciones entre archivos y conservación de signos y cifras de las celdas.
+Compared with 0.1.0, 20 image outputs and 24 documentary conversions passed from partial to complete 16 module tests include geometry controls, compression RLE8, ICO mask, GIF transparency, XML structure, file relationships and sign conservation and cell figures.
 
-Al comparar el texto de documentos se normalizan Unicode y espacios. Esto
-permite detectar pérdida de caracteres y cambios de orden, pero no evalúa
-maquetación ni separaciones entre palabras. Hubo cuatro diferencias al convertir
-HTML a DOCX, EPUB y ODT y al convertir EPUB a DOCX. Pandoc había incorporado
-un título o fecha al cuerpo. Solo se acepta ese prefijo si coincide con el
-metadato de origen, aparece en la posición y estructura previstas y todo el
-cuerpo esperado sigue presente.
+When comparing the document text, Unicode and spaces are normalized. This allows detecting loss of characters and order changes, but does not evaluate layout or separation between words. There were four differences when converting HTML to DOCX, EPUB and ODT and converting EPUB to DOCX. Pandoc had incorporated a title or date to the body. Only that prefix is accepted if it matches the metadata of origin, appears in the planned position and structure and the whole of the
+body expected remains present.
 
-**PENDIENTE** · Cinco conversiones de Calibre con MOBI o AZW3 mantienen
-verificación parcial. Las variantes de documentos que no permiten extraer
-texto comparable requieren comprobación independiente.
+**PENDING** · Five conversions from Calibre to MOBI or AZW3 partial verification. Variants of documents that do not allow to extract comparable text require independent verification.

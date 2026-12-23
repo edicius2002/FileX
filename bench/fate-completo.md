@@ -1,154 +1,94 @@
-# `C28`: los 12 restantes del techo de 15/56, y `C16` ampliada con alias — n=69→95
+# FATE coverage and remaining C28 and C16 cases
 
-**Encargo R1 · worker11, carril CPU/Docker nuevo, `edicius2002/filex-fate-completo`.**
-Continuación directa de `bench/fate-y-aristas.md` (worker2, ronda 11). Dos tareas: ir a
-buscar en FATE los 12 formatos de `C28` que el techo de worker2 ya dejaba medido
-(`firmas-cierre.md` §4.4: FATE cierra como mucho 15 de 56, y de esos 15 solo 3 tenían
-dato de rebote) y ampliar la muestra de `C16` (69 de 445) con **alias** — formatos cuyo
-demuxer/coder tiene un nombre distinto al del subdirectorio de FATE que los contiene.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/fate-completo.md)
 
-**Máquina:** *worktree* `C:\Users\krato\orca\workspaces\FileX\filex-fate-completo`.
-Windows 10, Python 3.11.9. **No se tocó la GPU** — todo el trabajo es ffmpeg/ImageMagick
-en CPU. Docker (`29.4.3`) arriba con `filex-convertx`, `filex-snapotter(+pg,+redis)` y
-`filex-gotenberg8` sanos (`docker ps -a` comprobado antes de empezar), aunque esta ronda
-no necesitó ningún contenedor — todo el trabajo es sobre binarios nativos
-(`ffmpeg`/`ffprobe`/`magick`). **El corpus FATE** (`D:\Work\research\fate-suite`, 1,3 GB,
-2 529 ficheros, 303 subdirectorios) se referenció por ruta absoluta, no se copió, no se
-versionó, no entró en `corpus/`.
+**Task R1 · worker11, CPU/Docker lane new, `edicius2002/filex-fate-completo`.** Direct continuation of `bench/fate-y-aristas.md` (worker2, round 11). Two tasks: go and find FATE 12 formats `C28` that the worker2 roof already left measured (`firmas-cierre.md` §4.4: FATE closes at a very close 15 of 56, and those 15 only 3 had bounce data) and expand the sample `C16` (69 of 445) with **alias** — formats whose formats
+demuxer/coder has a name other than the subdirectory of FATE that contains them.
 
-**Fecha:** 03/09/2026.
+**Machine:** *worktree* `C:\Users\krato\orca\workspaces\FileX\filex-fate-completo`.
+Windows 10, Python 3.11.9. **It didn't touch the GPU** — all work is FFmpeg/ImageMagick at CPU. Docker (`29.4.3`) up with `filex-convertx`, `filex-snapotter(+pg,+redis)` and
+`filex-gotenberg8` healthy (`docker ps -a` checked before start), although this round did not require any container — all work is about native binary (`ffmpeg`/`ffprobe`/`magick`). **The corpus FATE** (`D:\Work\research\fate-suite`, 1,3 GB, 2 529 files, 303 subdirectories) referred by absolute route, did not copy, did not version, did not enter `corpus/`.
+
+**Date:** 03/09/2026.
 
 ---
 
-## 1 · `C28` — los 12 restantes del techo de 15/56
+## 1 · `C28` — the 12 other than the roof 15/56
 
-`firmas-cierre.md` §4.4 midió que, de los 56 destinos que "ningún motor local sabe
-escribir", **FATE cierra como mucho 15** (11 `AVERROR_ENCODER_NOT_FOUND` + 4 que el
-motor dice directamente que no sabe escribir), **y ni siquiera bien**: FATE es un
-corpus para *decodificar*, no una muestra *escrita* con la que medir el marcador de
-escritura. De esos 15, worker2 ya tenía dato de rebote de la muestra de `C16` para 3
-(`oma` VIVO, `vc1` VIVO, `evc` MUERTO), sin ir a buscar los 12 restantes:
+`firmas-cierre.md` §4.4 he measured that, of the 56 destinations that "no local engine can write", **FATE closes at a very close 15** (11 `AVERROR_ENCODER_NOT_FOUND` + 4 that the engine says directly that it does not know how to write), **and not even good**: FATE is a corpus para *decoding*, not a sample *written* with which to measure the writing marker 15, worker2 already had rebound data from the sample `C16` for 3
+(`oma` VIVO, `vc1` VIVO, `evc` DEAD), without going to look for the 12 remaining:
 `ac4 avs3 bit c2 cavs cvg dzi lbc nia nii pml rcv`.
 
-### 1.1 Los 4 que no son del dominio de FATE — declarado, no un fallo
+### 1.1 The 4 that are not from the domain of FATE — declared, not a failure
 
-`dzi`, `nia`, `nii` y `pml` son la clase "el motor no lo sabe escribir" de vips —
-Deep Zoom Image (pirámide de teselas), NIfTI (imagen médica ×2) y paleta de GIMP. **No
-son códecs de audio/vídeo**: FATE es el corpus de conformidad de ffmpeg y **no tiene ni
-subdirectorio ni un solo fichero de ninguno de los tres tipos** entre sus 2 529.
-`os.path.isdir` da `False` para los tres nombres, y no hay alias razonable que buscar —
-un fichero NIfTI o una pirámide DZI no tienen "otro nombre" en un corpus de vídeo. Es
-un dato, no un hueco de método.
+`dzi`, `nia`, `nii` and `pml` are the "motor does not know how to write" vips — Deep Zoom Image (Tessera pyramid), NTI ×2) GIMP palette. **They are not audio/video codecs**: FATE is the corpus in accordance with FFmpeg and **has no subdirectory or a single file of any of the three types** between its 2 529.
+`os.path.isdir` gives `False` for the three names, and there are no reasonable aliases to search — a NIfTI file or a Pyramid DZI do not have "another name" in a video corpus. It is a data, not a method gap.
 
-### 1.2 Los 8 de ffmpeg — 2 VIVOS directos, 5 no encontrados, 1 colisión declarada
+### 1.2 The 8 of FFmpeg — 2 Direct VIEWS, 5 not found, 1 collision declared
 
-Mismo método exacto que `c16_semi_entrada_fate.py` (trampa 79): destinos
-`["mkv","wav","png"]` en ese orden, basta uno vivo, tope 25 s, criterio `rc==0 &&
-bytes>0` (trampa 75). Primero se buscó el alias de codec REAL de cada formato —ya
-sondeado por worker2 en `bench/invocacion-aristas.md` L151 (`bit→g729`, `c2→codec2`,
-`cavs→cavs`, `cvg→adpcm_psx`, `lbc→ilbc`, `rcv→wmv3`)— y luego se buscó ese alias en
-FATE, por directorio y, si no había, por extensión en el corpus entero:
+Same exact method `c16_semi_entrada_fate.py` (pitfall 79): targets
+`["mkv","wav","png"]` in that order, enough one alive, tope 25 s, criterion `rc==0 && bytes>0` (pitfall 75). First, the codec REAL alias of each format was sought — already probed by worker2 in `bench/invocacion-aristas.md` L151 (`bit→g729`, `c2→codec2`,
+`cavs→cavs`, `cvg→adpcm_psx`, `lbc→ilbc`, `rcv→wmv3`)— and then he searched for that alias in FATE, by directory and, if not, by extension in the entire corpus:
 
-| Formato | Codec real | ¿Directorio en FATE? | ¿Extensión `.<fmt>` en FATE? | Resultado |
+| Format | Royal codec | Directory in FATE? | Extension `.<fmt>` in FATE? | Result |
 |---|---|---|---|---|
-| `cavs` | cavs | **SÍ** (`cavs/`) | — | **VIVA** |
-| `rcv` | wmv3 | no (pero el codec vive en `vc1/`) | **SÍ**, 2 ficheros en `vc1/` | **VIVA** |
-| `bit` | g729 | no | **SÍ, 231 ficheros** | **COLISIÓN, declarada — ver 1.2.1** |
-| `ac4` | ac4 | no | no | no encontrado |
-| `avs3` | avs3 | no | no | no encontrado |
-| `c2` | codec2 | no | no | no encontrado |
-| `cvg` | adpcm_psx | no (`argo-asf/` existe pero es OTRO formato de Argonaut) | no | no encontrado |
-| `lbc` | ilbc | no | no | no encontrado |
+| `cavs` | cavs | **YES** (`cavs/`) | — | **VIVA** |
+| `rcv` | wmv3 | no (but the codec lives in `vc1/`) | **YES**, 2 files in `vc1/` | **VIVA** |
+| `bit` | g729 | no | **YES, 231 files** | **COLISION, declared — see 1.2.1** |
+| `ac4` | ac4 | no | no | not found |
+| `avs3` | avs3 | no | no | not found |
+| `c2` | codec2 | no | no | not found |
+| `cvg` | adpcm_psx | no (`argo-asf/` exists but it is OTRO format of Argonaut) | no | not found |
+| `lbc` | ilbc | no | no | not found |
 
-**`cavs` — VIVA, con un matiz que el propio directorio ya escondía.** `cavs/` tiene dos
-ficheros: `cavs.mpg` (2 048 000 B, un `mpeg` con la pista `Video: cavs` limpia) y
-`bunny.mp4` (177 752 B, un flujo `cavsvideo` crudo). El script, por diseño, toma el MÁS
-PEQUEÑO —`bunny.mp4`— y la conversión a `.mkv` sale `rc=0`, 465 243 B: **VIVA por el
-criterio barato.** Pero `ffprobe` sobre ese mismo fichero avisa *«weighted prediction
-not yet supported»* y *«no frame decoded»* **55 veces** en el log de la conversión, y el
-`.mkv` resultante sólo tiene 60 fotogramas para 2 s a 30 fps con decenas de ellos
-fallidos. Se comprobó aparte con `cavs.mpg` (el fichero más grande del mismo
-directorio): **decodifica limpio, 0 avisos, mismo `rc=0`.** **El heurístico "coge el
-fichero más pequeño" puede elegir la muestra más degradada del directorio** — el
-criterio barato (`rc==0 && bytes>0`) no lo distingue, y ambos cuentan como VIVA, pero
-uno es una lectura completa y el otro una lectura parcial con frames perdidos. Dato
-para quien reutilice el método: **el tamaño mínimo no es proxy de "mejor calidad de
-muestra"**.
+**`cavs` — VIVA, with a nuance that the directory itself already hid.** `cavs/` has two files: `cavs.mpg` (2 048 000 B, one `mpeg` with the track `Video: cavs` clean) and
+`bunny.mp4` (177 752 B, a flow `cavsvideo` raw). The script, by design, takes the MÁS PEQUEÑO —`bunny.mp4`— and conversion to `.mkv` returns `rc=0`, 465 243 B: **VIVA for the cheap criterion.** But `ffprobe` about that same file *«weighted prediction not yet supported»* and *«no frame decoded»* **55 times** in the log of conversion, and
+`.mkv` resulting only has 60 frames for 2 s a 30 fps with dozens of them failed `cavs.mpg` (the largest file in the same directory): **decoding clean, 0 warnings, same `rc=0`.** **The heuristic "gets the smallest file" can choose the most degraded sample in the directory** — cheap criterion (`rc==0 && bytes>0`) he doesn't distinguish it, and both count as VIVA, but
+one is a complete reading and the other a partial reading with lost frames. Dato for those who reuse the method: **the minimum size is not proxy of "Best sample quality"**.
 
-**`rcv` — VIVA, limpia.** No hay directorio `rcv/`, pero el codec que declara ese
-destino (`wmv3`, sondeado por worker2) SÍ tiene ficheros reales con esa extensión
-exacta dentro de `vc1/`: `SMM0005.rcv` y `SMM0015.rcv`. `ffprobe` natural (sin forzar)
-ya los detecta como demuxer `vc1test`, stream `Video: wmv3 (Main)` — coincide con el
-codec esperado. La conversión a `.mkv` da `rc=0`, 410 350 B, **0 avisos de "no frame
-decoded" ni "not supported"** en el log: lectura limpia.
+**`rcv` — VIVA, clean.** There is no directory `rcv/`, but the codec that declares that fate (`wmv3`, probe by worker2) YES has real files with that exact extension inside `vc1/`: `SMM0005.rcv` and `SMM0015.rcv`. `ffprobe` natural (without force) already detects them as demuxer `vc1test`, stream `Video: wmv3 (Main)` — match the codec expected. Conversion to `.mkv` gives `rc=0`, 410 350 B, **0 "no frame warnings
+decoded or "not supported""** in log: clean reading.
 
-#### 1.2.1 `bit` — 231 candidatos por extensión, 0 genuinos: la trampa 70/73 otra vez
+#### 1.2.1 `bit` — 231 candidates by extension, 0 genuine: the pitfall 70/73 again
 
-Buscar `*.bit` en FATE devuelve **231 ficheros**, pero están todos en
-`hevc-conformance/`, `vvc-conformance/` y `mp3-conformance/`: son bitstreams crudos de
-**HEVC, VVC y MP3**, no de G.729. `.bit` es la extensión GENÉRICA que estos tres
-conjuntos de conformidad usan para "bitstream crudo sin contenedor", y coincide por
-casualidad con la extensión que el muxer `bit` de ffmpeg usa para G.729. **Se verificó
-con `ffprobe` antes de usar ninguno**: sobre `mp3-conformance/si.bit`, autodetección
-natural (sin forzar formato) lo identifica como **HEVC** (`Video: hevc (Main),
-2560x1600`) — el contenido real gana la probabilidad sobre la extensión. Forzando `-f
-g729` sobre el MISMO fichero, ffprobe "acepta" leerlo como G.729 (`Audio: g729, 8000
-Hz, mono`) **sin ningún error** — lo cual no prueba nada: G.729 es un formato crudo sin
-cabecera ni marcador, así que CUALQUIER secuencia de bytes "se deja" interpretar como
-G.729 muestra a muestra. **Es la misma familia que la trampa 73 (`3ds`/TIFF) y la 70
-(`.pcd`/`mpegaudio`): una extensión compartida no prueba el mismo formato**, y aquí el
-propio formato (crudo, sin marcador) hace que ni siquiera un intento forzado sirva de
-control. Se declara: **`bit` sigue sin fichero genuino en FATE**, y no se cuenta como
-acierto.
+Search `*.bit` in FATE returns **231 files**, but they're all in
+`hevc-conformance/`, `vvc-conformance/` and `mp3-conformance/`: are raw bitstreams of
+**HEVC, VVC and MP3**, not G.729. `.bit` is the generic extension that these three sets of conformity use for "bitstream raw without container", and coincides by chance with the extension that the muxer `bit` FFmpeg uses for G.729. **It was checked with `ffprobe` before using any**: on `mp3-conformance/si.bit`, natural self-detection (without force formatting) identifies it as **HEVC** (`Video: hevc (Main),
+2560x1600`) — el contenido real gana la probabilidad sobre la extensión. Forzando `-f g729` sobre el MISMO file, ffprobe "acepta" leerlo como G.729 (`Audio: g729, 8000 Hz, mono`) **sin ningún error** — lo cual no prueba nada: G.729 es un formato crudo sin cabecera ni marcador, así que CUALQUIER secuencia de bytes "se deja" interpretar como G.729 muestra a muestra. **Es la misma familia que la trampa 73 (`3ds`/TIFF) and the 70
+(`.pcd`/`mpegaudio`): a shared extension does not test the same format**, and here the same format (cross, without marking) makes not even a forced attempt to serve as a control: **`bit` remains unmarried in FATE**, and it doesn't count as a right.
 
-### 1.3 Balance de los 12
+### 1.3 Balance of the 12
 
-| Resultado | n | Formatos |
+| Result | n | Formats |
 |---|---:|---|
-| **VIVA** (fichero real, decodifica) | **2** | `cavs`, `rcv` |
-| No encontrado en FATE (ni directorio ni extensión) | **5** | `ac4`, `avs3`, `c2`, `cvg`, `lbc` |
-| Colisión de extensión declarada, no genuino | **1** | `bit` |
-| Fuera del dominio de FATE (formato de vips) | **4** | `dzi`, `nia`, `nii`, `pml` |
+| **VIVA** (real file, decode) | **2** | `cavs`, `rcv` |
+| Not found in FATE (ni directory or extension) | **5** | `ac4`, `avs3`, `c2`, `cvg`, `lbc` |
+| Declared extension collision, not genuine | **1** | `bit` |
+| Outside FATE domain (vips format)) | **4** | `dzi`, `nia`, `nii`, `pml` |
 
-**Con esto, los 15 completos del techo de `firmas-cierre.md` §4.4 quedan con dato
-directo, uno a uno**: `oma` VIVO, `vc1` VIVO, `evc` MUERTO (rebote de `C16`, worker2) +
-`cavs` VIVO, `rcv` VIVO (este informe) = **5 con lectura real confirmada** (4 vivas, 1
-muerta), y **10 sin fichero real aprovechable en FATE** (5 no encontrados, 1 colisión,
-4 fuera de dominio). **El pendiente §8.2 de `firmas-cierre.md` ("ir a buscar los 12
-restantes") queda cerrado.** Esto **no** cambia el techo declarado —FATE sigue sin
-aportar capacidad de ESCRITURA para ninguno de los 56, y "ni siquiera bien" seguía
-siendo la frase correcta incluso para `cavs`/`rcv`: confirma que el codec de LECTURA
-existe y funciona, no que ffmpeg pueda ESCRIBIR ese destino—. Lo que cierra es la
-pregunta "¿hay más ficheros reales que mirar?", y la respuesta es no para 10 de los 12.
+**With this, the 15 completes of the roof `firmas-cierre.md` §4.4 they're left with direct data, one by one**: `oma` VIVO, `vc1` VIVO, `evc` DEAD (rebound of `C16`, worker2) +
+`cavs` VIVO, `rcv` VIVO (this report) = **5 with confirmed actual reading** (4 living, 1 and dead), and **10 without real file profitable in FATE** (5 not found, 1 collision, 4 out of domain). **The slope §8.2 of `firmas-cierre.md` ("go get the 12 remain closed.** This **no** changes the declared roof —FATE still does not provide ESCRITURA capacity for any of the 56, and "not even good" was still
+being the right sentence even for `cavs`/`rcv`: confirms that the LECTURA codec exists and works, not that FFmpeg can Wraith that destination. What closes is the question "Is there more real files to look?", and the answer is not to 10 of the 12.
 
 ---
 
-## 2 · `C16` — la muestra de alias: n=69 → n=95
+## 2 · `C16` — the sample of aliases: n=69 → n=95
 
-`c16_semi_entrada_fate.py` (worker2) empareja por **nombre de directorio idéntico al
-nombre del formato** — 69 de 445. El encargo pide ir más allá con **alias conocidos**:
-formatos cuyo demuxer/decoder en ffmpeg o ImageMagick tiene un nombre distinto del
-subdirectorio de FATE que realmente los contiene.
+`c16_semi_entrada_fate.py` (worker2) pairs by **directory name identical to format name** — 69 of 445. The order asks to go beyond **aka known**:
+formats whose demuxer/decoder in FFmpeg or ImageMagick has a name other than the subdirectory of FATE that actually contains them.
 
-### 2.1 Método: cada candidato se verifica ANTES de gastarlo en la tanda
+### 2.1 Method: Each candidate verifies BEFORE spending on the batch
 
-Un fuzzy-match ingenuo (normalizar guiones/underscores y buscar subcadena) sobre los
-376 formatos restantes (291 ffmpeg + 85 ImageMagick) devuelve **79 candidatos**, y la
-mayoría son ruido por coincidencia de subcadena (`nfo` "encaja" dentro de
-`h264-conformance` porque contiene la subcadena `nfo` en "co**nfo**rmance"; `mac`
-"encaja" con `smacker`; etc.). **Cada candidato se sondeó con `ffprobe` SIN forzar
-formato** antes de usarlo — si el demuxer que ffmpeg detecta de verdad en el fichero
-más pequeño del directorio candidato coincide con el nombre del alias, se acepta; si
-no, se descarta. Esto es la misma disciplina que ya pagó la trampa 73/70 en la sección
-1: un nombre parecido no prueba el mismo formato.
+A naive fuzzy-match (normalize scripts/underscores and search for subchain) on the 376 remaining formats (291 ffmpeg + 85 ImageMagick) returns **79 candidates**, and most are noise by subchain coincidence (`nfo` "fits in" inside
+`h264-conformance` because it contains the subchain `nfo` in "co"**nope**rmance"; `mac` ""suits" with `smacker`; etc..). **Each candidate smiled with `ffprobe` SIN FORCE format** before using it — if the demuxer that FFmpeg actually detects in the smaller file of the candidate directory matches the name of the alias, it is accepted; if not, it is discarded. This is the same discipline that already paid the pitfall 73/70 in the section
+1: a name similar does not prove the same format.
 
-**24 candidatos de ffmpeg pasaron la sonda** (23 con autodetección natural + `mvi`,
-más `asf_o` que se declara aparte por necesitar forzado):
+**24 FFmpeg candidates passed the probe** (23 with natural self-detection + `mvi`, more `asf_o` that is declared apart for need of forced):
 
-| Alias | Directorio de FATE | Demuxer autodetectado (sin forzar) |
+| Alias | Directory of FATE | Self-detected demuxer (without force)) |
 |---|---|---|
 | `cavsvideo` | `cavs/` | `cavsvideo` ✓ |
-| `vc1test` | `vc1/` (fichero `.rcv`, no `.vc1`) | `vc1test` ✓ |
+| `vc1test` | `vc1/` (file `.rcv`, no `.vc1`) | `vc1test` ✓ |
 | `roq` | `idroq/` | `roq` ✓ |
 | `anm` | `deluxepaint-anm/` | `anm` ✓ |
 | `c93` | `cyberia-c93/` | `c93` ✓ |
@@ -161,7 +101,7 @@ más `asf_o` que se declara aparte por necesitar forzado):
 | `amr` | `amrnb/` | `amr` ✓ |
 | `ipmovie` | `interplay-mve/` | `ipmovie` ✓ |
 | `dsicin` | `delphine-cin/` | `dsicin` ✓ |
-| `ans` | `ansi/` | `tty` (subtitipo, mismo demuxer de texto — aceptado) |
+| `ans` | `ansi/` | `tty` (subtitype, same demuxer text — accepted) |
 | `psxstr` | `psx-str/` | `psxstr` ✓ |
 | `film_cpk` | `film/` | `film_cpk` ✓ |
 | `bethsoftvid` | `bethsoft-vid/` | `bethsoftvid` ✓ |
@@ -170,136 +110,84 @@ más `asf_o` que se declara aparte por necesitar forzado):
 | `ea_cdata` | `ea-cdata/` | `ea_cdata` ✓ |
 | `tiertexseq` | `tiertex-seq/` | `tiertexseq` ✓ |
 | `mvi` | `motion-pixels/` | `mvi` ✓ |
-| `asf_o` | `asf/` | `asf` (NO `asf_o` — ver 2.2) |
+| `asf_o` | `asf/` | `asf` (NO `asf_o` — see 2.2) |
 
-Y **2 candidatos de ImageMagick**, buscados por EXTENSIÓN en el corpus entero (no hay
-convenio de directorio-por-formato en ImageMagick): `heic` (6 ficheros reales en
-`heif-conformance/`, `magick identify` los reconoce como HEIC de verdad) y `3gp` (4
-ficheros reales en `aac/CT_DecoderCheck/`, contenedores 3GP legítimos de las pruebas de
-audio AAC). Un tercer candidato, `.raw` (3 ficheros), se **descartó como colisión**:
-`magick identify` los intenta leer como DNG (`error/dng.c/ReadDNGImage`) y falla — son
-un volcado de audio TrueHD y dos rásteres de filtro, no una imagen RAW de cámara.
+AND **2 candidates for ImageMagick**, searched for EXTENSION in the entire corpus (there is no directory-per-format agreement in ImageMagick): `heic` (6 real files in
+`heif-conformance/`, `magick identify` recognizes them as true HEIC) and `3gp` (4 real files in `aac/CT_DecoderCheck/`, legitimate 3GP containers of AAC audio testing). A third candidate, `.raw` (3 files), **discarded as collision**:
+`magick identify` he's trying to read them as a DNG (`error/dng.c/ReadDNGImage`) and fails — are a TrueHD audio dump and two filter graphs, not a RAW camera image.
 
-**Candidatos investigados y rechazados, declarados para que nadie los repita:** `dtshd`
-(forzando `-f dtshd` sobre el `.dts` más pequeño de `dts/`, ffprobe da *"chunk size too
-big"* / *"Invalid data found"* — no es DTS-HD, es DTS core) y `.raw` de ImageMagick
-(arriba). Los ~55 candidatos restantes del fuzzy-match no se investigaron uno a uno —
-son coincidencias de subcadena sin base semántica (`mac→smacker`, `dat→ea-cdata`,
-`raw→quickdraw`...) y perseguirlos todos habría sido gastar la tanda en ruido conocido.
+**Appeared and rejected, no one repeats them:** `dtshd` (forcing `-f dtshd` on the `.dts` smaller than `dts/`, ffprobe da *"chunk size too big"* / *"Invalid data found"* — it's not DTS-HD, it's DTS core) and `.raw` of ImageMagick (up) ~55 remaining fuzzy-match candidates were not investigated one by one — they are subchain matches without semantic base (`mac→smacker`, `dat→ea-cdata`,
+`raw→quickdraw`...) and chase them all would have been spending the batch in known noise.
 
-### 2.2 `asf_o` — el único forzado, y la única MUERTA nueva de ffmpeg
+### 2.2 `asf_o` — the only forced, and the only new dead of FFmpeg
 
-Ningún fichero de `asf/` autodetecta el demuxer legacy `asf_o`: todos resuelven de
-forma natural al demuxer moderno `asf`. Para probar `asf_o` de verdad hace falta
-forzarlo (`-f asf_o`), y se declara así explícitamente — no es la misma medida que un
-alias que se detecta solo. **Resultado: MUERTA.** `ffmpeg -f asf_o -i bug821-2.asf
-out.mkv` falla en los tres destinos con *"Invalid data found when processing input"*.
-Es un dato genuino, no un fallo de método: el parser legacy de ASF, en esta build, no
-admite el mismo fichero que el parser moderno sí lee — coherente con que `asf_o` sea
-código heredado y menos permisivo.
+No file `asf/` autodetecta el demuxer legacy `asf_o`: all solve naturally to modern demuxer `asf`. To try `asf_o` you really need to force him (`-f asf_o`), and explicitly declared — it is not the same measure as an alias that is detected only. **Outcome: DEATH.** `ffmpeg -f asf_o -i bug821-2.asf out.mkv` flaws in the three destinations with *"Invalid data found when processing input"*.
+It is a genuine data, not a method failure: ASF's legacy parser, in this build, does not support the same file as the modern parser does read — consistent with which `asf_o` be inherited code and less permissive.
 
-### 2.3 Resultado, nivel 1 (semiarista de entrada)
+### 2.3 Outcome, level 1 (semi-edge entrance)
 
-Mismo criterio que `c16_semi_entrada_fate.py`: destinos `["mkv","wav","png"]` para
-ffmpeg (uno vivo basta), `["png"]` para ImageMagick, tope 25 s.
+Same criterion as `c16_semi_entrada_fate.py`: targets `["mkv","wav","png"]` for FFmpeg (one alive is enough), `["png"]` for ImageMagick, top 25 s.
 
-| | n | VIVA | MUERTA | % viva |
+| | n | VIVA | MUERTA | % live |
 |---|---:|---:|---:|---:|
-| ffmpeg (alias) | 24 | 23 | 1 (`asf_o`, forzado) | 95,8 % |
-| imagemagick (alias) | 2 | 1 (`heic`) | 1 (`3gp`, sin pista de vídeo) | 50,0 % |
+| FFmpeg (aliases)) | 24 | 23 | 1 (`asf_o`, forced) | 95,8 % |
+| ImageMagick (aliases)) | 2 | 1 (`heic`) | 1 (`3gp`, without video track) | 50,0 % |
 | **alias, total** | **26** | **24** | **2** | **92,3 %** |
-| Muestra original de worker2 (69) | 69 | 67 | 2 | 97,1 % |
+| Original worker2 sample (69) | 69 | 67 | 2 | 97,1 % |
 | **COMBINADO** | **95** | **91** | **4** | **95,8 %** |
 
-**La cifra se mueve, y se publica movida**: de 97,1 % (n=69) a 95,8 % (n=95). Sigue
-**muy por encima** del 48,6 % de Escenario B y del 77,5 % de Escenario C (cota
-superior), y el movimiento es pequeño (1,3 puntos) para un incremento del 38 % en `n`
-— no hay indicio de que el sesgo de cobertura (formatos con mejor soporte en ffmpeg)
-se esté rompiendo con esta ampliación: los 24 alias de ffmpeg son en su mayoría
-formatos de VIDEOJUEGOS ANTIGUOS (Interplay, Delphine, Bethsoft, Cyberia, Chronomaster,
-Argonaut, Tiertex, Sega FILM, Westwood) — la MISMA categoría de "formato con caso de
-prueba dedicado en FATE porque alguna vez alguien necesitó decodificarlo", así que el
-sesgo de §2.2 de `fate-y-aristas.md` sigue aplicando igual de fuerte a la muestra
-ampliada. **No es un dato que rompa el sesgo declarado: lo confirma con más `n`.**
+**The figure moves, and it's published in a move**: of 97,1 % (n=69) to 95,8 % (n=95). Go on
+**over** of the 48,6 % of Scenario B and of 77,5 % scenario C (top box), and the movement is small (1,3 points) for an increase in the 38 % in `n` — there is no indication that the sesgo of coverage (forms with better support in FFmpeg) is breaking with this expansion: the 24 aliases of FFmpeg are mostly formats of VIDEOJUEGOS ANTIGUOS (Interplay, Delphine, Bethsoft, Cyberia, Chronomaster,
+Argonaut, Tiertex, Sega FILM, Westwood) — SAME category "dedicated test case format in FATE because someone once needed to decode it," so biasing §2.2 of `fate-y-aristas.md` continues to apply equally strong to the extended sample. **It is not a data that breaks the declared bias: it confirms it with more `n`.**
 
-`asf_o` (MUERTA) y `evc` (MUERTA, ya conocida) son las únicas dos muertes con causa
-DIAGNOSTICADA (parser legacy más estricto; códec joven sin decodificador en esta
-build); las otras dos MUERTAS de la muestra original de worker2 no tienen diagnóstico
-adicional en este informe.
+`asf_o` (DEATH) and `evc` (DEATH, already known) are the only two deaths with DIAGNOSTICADA cause (parser legacy stricter; young codec without decoder in this build); the other two DEATHs of the original worker2 sample do not have any additional diagnosis in this report.
 
-### 2.4 Nivel 2 (aristas, 6 destinos por origen) sobre los 24 orígenes vivos de alias
+### 2.4 Level 2 (edges, 6 destinations by origin) on 24 living origins of aliases
 
-Mismo método que `c16_muestra_aristas_fate.py`: 6 destinos fijos que cruzan familia
-(`mkv/gif/png/mp3/wav/flac` para ffmpeg, `png/jpg/webp/bmp/tiff/gif` para ImageMagick),
-criterio barato `rc==0 && bytes>0` (trampa 75), **no** el contrato de 5 puntos.
+Same method as `c16_muestra_aristas_fate.py`: 6 fixed destinations that cross family (`mkv/gif/png/mp3/wav/flac` for FFmpeg, `png/jpg/webp/bmp/tiff/gif` for ImageMagick), cheap criterion `rc==0 && bytes>0` (pitfall 75), **no** the contract 5 points.
 
-| | n orígenes | n aristas | buenas | % |
+| | n origins | n edges | good | % |
 |---|---:|---:|---:|---:|
-| Alias (este informe) | 24 | 144 | 96 | 66,7 % |
-| Muestra original (worker2) | 67 | 402 | 269 | 66,9 % |
+| Alias (this report)) | 24 | 144 | 96 | 66,7 % |
+| Original sample (worker2) | 67 | 402 | 269 | 66,9 % |
 | **COMBINADO** | **91** | **546** | **365** | **66,85 %** |
 
-**24/24 orígenes de alias tienen al menos un destino bueno de los 6 probados**
-(tautológico en parte: los destinos de nivel 1 —`mkv`/`wav`/`png`— son subconjunto de
-los 6 de nivel 2, así que todo VIVO de nivel 1 hereda al menos un destino bueno en
-nivel 2). **La tasa de arista se mantiene prácticamente idéntica** (66,9 % → 66,85 %
-combinado) — el patrón "mkv casi universal, png/gif caen en orígenes de audio puro" que
-worker2 ya documentó se reproduce en la muestra de alias sin sorpresas.
+**24/24 origins of aliases have at least a good destination of 6 tested** (tautological in part: the level destinations 1 —`mkv`/`wav`/`png`— are subset of the 6 level 2, so all level OLD 1 inherited at least a good destination at level 2). **The rate of edges remains virtually identical** (66,9 % → 66,85 % combined) — the "mkv almost universal, png/gif fall into pure audio origins" pattern that
+worker2 already documented is reproduced in the sample of aliases without surprises.
 
-### 2.5 Lo que esto cambia — y lo que NO
+### 2.5 What this changes — and what NOT
 
-**Sigue sin cerrar el 54,78 % entero.** 95 de 445 formatos "no_materializables" tienen
-ahora dato real (21,3 %, frente al 15,5 % de la muestra de worker2), y quedan **350**
-sin ningún fichero real conocido en FATE. El fuzzy-match de esta ronda encontró 26
-alias nuevos sobre 376 candidatos posibles (6,9 % de tasa de acierto del método) —
-**extrapolando** esa tasa (sin medirla: es una proyección, no una medición) a los 350
-restantes daría del orden de 24 alias más por encontrar con el mismo esfuerzo, pero
-**no se ha hecho esa búsqueda exhaustiva** y no se inventa esa precisión aquí. Lo que
-SÍ es un resultado firme: **con n=95 (más del doble de la muestra original), la tasa de
-semiarista viva sigue en el rango 95-97 %** y la tasa de arista sigue en ~67 % — el
-Escenario B (48,6 %) sigue pareciendo demasiado pesimista para el estrato de FATE, y el
-sesgo de cobertura declarado por worker2 (formatos maduros) se sostiene con más datos,
-no se diluye.
+**Still not closing 54,78 % whole.** 95 of 445 formats "no_materializables" now have real data (21,3 %, compared with the 15,5 % of the worker sample2), and remain **350** without any real file known in FATE. The fuzzy-match of this round found 26 new aliases about 376 potential candidates (6,9 % of the correct rate of the method) —
+**extrapolating** that rate (without measuring it: it is a projection, not a measurement) to the 350 to the other 24 aliases more to find the same effort, but
+**no such comprehensive search has been undertaken** and that precision is not invented here: **with n=95 (more than double the original sample), the living semi-edge rate remains in the range 95-97 %** and the rate of interest is still in ~67 % — scenario B (48,6 %) still seems too pessimistic for the FATE stratum, and the worker-declared sessage2 (mature forms) is maintained with more data,
+it's not diluted.
 
 ---
 
-## 3 · Verificación
+## 3 · Verification
 
-**Intérprete:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, Python
-3.11.9, `win32`.
+**Interpreter:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, Python 3.11.9, `win32`.
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q
 ```
 
-**Resultado:** `459 passed, 4 skipped, 130 subtests passed` en 292,02 s. Sin fallos.
+**Result:** `459 passed, 4 skipped, 130 subtests passed` in 292,02 s. No faults.
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe ci/integridad.py
 ```
 
-**Resultado:** las 9 comprobaciones en `OK` (`citas`, `inventario`, `un-emoji-por-fila`,
+**Result:** the 9 checks `OK` (`citas`, `inventario`, `un-emoji-por-fila`,
 `trampas`, `informes-registrados`, `manifiestos`, `secretos`, `binarios`, `en-curso`).
 
-**Qué quedó fuera de la verificación y por qué:** esta ronda **no tocó ningún fichero
-de `filex/`** — es investigación de bancos (`bench/`) sobre motores externos
-(ffmpeg, ImageMagick) y el corpus FATE. Ninguna GPU, ningún contenedor Docker
-(se comprobó `docker ps -a` al empezar por disciplina, pero ningún script de esta
-ronda invoca `docker run`). No hay código de producto que verificar más allá de la
-suite existente, que se corre sin cambios para confirmar que nada se rompió por
-accidente.
+**What was left out of the check and why:** this is round **he didn't touch any files `filex/`** — is bank research (`bench/`) on external motors (FFmpeg, ImageMagick) and the FATE corpus. No GPU, no Docker container (checked `docker ps -a` when starting with discipline, but no script in this round invokes `docker run`). No product code to verify beyond the
+existing suite, which runs unchanged to confirm that nothing was broken by accident.
 
-**Estado de la máquina:** Windows 10, CPU sin carga reportada de otros carriles en el
-momento de esta tanda (no se comprobó `wmic cpu get loadpercentage` explícitamente —
-las tandas de este informe son ffmpeg/ImageMagick de segundos por celda, no minutos, y
-ninguna celda se acercó al tope de 25 s). Sin GPU tomada. Docker arriba y sano pero no
-usado por ningún script de esta ronda.
+**Machine state:** Windows 10, CPU without charge reported from other lanes at the time of this batch (not checked `wmic cpu get loadpercentage` explicitly — the sodas of this report are FFmpeg/ImageMagick of seconds per cell, no minutes, and no cell approached to top 25 s). No GPU taken. Docker up and healthy but not used by any script of this round.
 
 ---
 
-## 4 · Salidas en disco
+## 4 · Outputs on disk
 
-`bench/salidas-fate-completo/` — ver `MANIFIESTO.md`, con `sha256`, tamaños y las
-órdenes exactas. Sin binarios: los directorios temporales de cada script se crean y se
-borran al terminar (`tmp_c28_12/`, `tmp16b/`, `tmp16c/`, `tmp16im/`). El corpus FATE se
-referenció por ruta absoluta y no se tocó ni se copió.
+`bench/salidas-fate-completo/` — see `MANIFIESTO.md`, with `sha256`, sizes and exact orders. No binaries: the temporary directories of each script are created and deleted when finished (`tmp_c28_12/`, `tmp16b/`, `tmp16c/`, `tmp16im/`). The FATE corpus was referred by absolute route and was not touched or copied.

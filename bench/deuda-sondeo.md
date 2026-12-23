@@ -1,224 +1,168 @@
-# Las dos deudas de `filex/sondeo.py`
+# Two outstanding issues in the engine probe implementation
 
-**Agente D1 · 2026-08-23 · a solas** (lo que se toca aquí caduca el sondeo de
-todo el proyecto a la vez). Sin GPU.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/deuda-sondeo.md)
 
-**Resumen:** la deuda 1 se cierra con una huella de tres componentes sobre el
-**AST normalizado**, granular **por motor**, que valida contra la historia real
-del repositorio. La deuda 2 **queda refutada en magnitud: 0 de 129 pruebas
-dependen del estado del sondeo en disco**, medido moviendo 153 aristas debajo de
-ellas sin que se inmute ni una. Las **210 aristas `real` siguen intactas**, con
-la misma firma `sha256` antes y después.
+**Agent D1 · 2026-08-23 · alone** (what is played here decodes the probe of the whole project at the same time.
+
+**Summary:** debt 1 closes with a three-component print on the
+**AST standardized**, granular **per engine**, that validates against the real history of the repository 2 **is refuted in magnitude: 0 of 129 tests depend on the condition of the disc probing**, measured moving 153 the edges under them without being immaculate or one **210 edges `real` they're still intact**, with the same signature `sha256` before and after.
 
 ---
 
-## 1. Lo que había, medido antes de tocar nada
+## 1. What was there, measured before touching anything
 
-| Testigo | Valor | Cómo |
+| Witness | Value | How |
 |---|---|---|
 | Suite | **123 passed, 6 skipped** (129), 67,39 s | `python -m pytest pruebas/ -q` |
 | Grafo | **210 `real`, 5 `nominal`, 0 `sin_sondear`** (215) | `sondear_todos()` |
-| Firma del grafo | `b72858bdf750c2c2707ad572c59736c71998f5eca27b2f343599f8a9351d91be` | `sha256` de las 215 aristas `motor\|o>d\|param\|estado` |
-| Sondeo en disco | 5 ficheros, **171 `real` + 2 `nominal`** | `filex/sondeo/*.json` |
+| Signature of the graph | `b72858bdf750c2c2707ad572c59736c71998f5eca27b2f343599f8a9351d91be` | `sha256` of the 215 edges `motor\|o>d\|param\|estado` |
+| Sounds on disk | 5 files, **171 `real` + 2 `nominal`** | `filex/sondeo/*.json` |
 
-Las 210 no salen todas del disco: **57 las declara el CÓDIGO** con evidencia de
-`referencia.json` y `sonda.json`, y **153 las superpone el disco**. Ese reparto
-es el que hace medible todo lo que sigue.
+The 210 they don't all come out of the disk: **57 declares them the CODIGO** with evidence of
+`referencia.json` and `sonda.json`, and **153 the disk superposes**. That cast is the one that makes everything measurable.
 
 ---
 
-## 2. DEUDA 1 — el sondeo caduca al cambiar el código
+## 2. DEUDA 1 — the probe expires when changing the code
 
-> **PENDIENTE:** meter una huella del código que decide la arista —`motores.py`
-> y `verificador.py`— junto al `build`.
+> **PENDING:** put a print of the code that decides the edge —`motores.py` and `verificador.py`— next to `build`.
 
-### 2.1 La trampa, y por qué no se cae en ella
+### 2.1 The pitfall, and why don't you fall into it
 
-Comparar una huella como se compara el `build` habría invalidado los cinco
-ficheros de golpe: **el grafo caería de 210 aristas `real` a 57**. Y sería
-además incorrecto, porque esas medidas **se tomaron con el código de ahora**
-(§3.3). Lo que hay que hacer es **sellarlas**, no tirarlas. Hecho.
+Compare a print as compared `build` would have invalidated the five hit files: **the graph would fall from 210 edges `real` to 57**. And it would also be incorrect, because those measures **they took the code now** (§3.3). What to do is **sealing them**, don't throw them away.
 
-### 2.2 Huella de QUÉ: tres componentes, y cada uno con su granularidad
+### 2.2 WHAT'S Fingerprint: three components, and each with its granularity
 
-Vive en **`filex/huella.py`**. Se hashea el **AST normalizado**, no el fichero:
-`ast.dump(..., include_attributes=False)` sin docstrings, y los comentarios ya no
-existen en un AST. Así, **mover una función de sitio o arreglar una falta de
-ortografía no caduca nada**.
+Lives in **`filex/huella.py`**. He's done **AST standardized**, not the file:
+`ast.dump(..., include_attributes=False)` without docstrings, and comments no longer exist in an AST, **move a site function or fix a lack of spelling does not expire anything**.
 
-| Componente | Qué hashea | Granularidad |
+| Component | What a hashea | Granularity |
 |---|---|---|
-| `motor` | La CLASE del motor y sus bases **dentro de `filex`**, en orden de MRO | **Por motor** |
-| `invocacion` | `filex/invocacion.py` entero | Global (200 líneas) |
-| `contrato` | Las funciones de `verificador.py` **alcanzables desde `verificar()`** | Por contrato |
+| `motor` | The engine CLASE and its bases **inside `filex`**, in order of MRO | **Per engine** |
+| `invocacion` | `filex/invocacion.py` whole | Global (200 lines) |
+| `contrato` | The functions of `verificador.py` **achievable from `verificar()`** | Contract |
 
-Se comparan **por separado**, y **lo que no coincide no se aplica: se degrada a
-`sin_sondear`**, nunca a `nominal` — una medida que ya no vale no es prueba de
-que la arista esté muerta.
+They're compared **separately**, and **which does not match does not apply: it is degraded to
+`sin_sondear`**, never `nominal` — a measure that is no longer worth is not test that the edge is dead.
 
-**Las bases entran porque hacen falta:** `PandocEnContenedor` es un cascarón de
-30 líneas y la lógica vive en `_EnContenedor`; una huella que solo mirase la
-subclase no vería el cambio. Y aun compartiendo esa base, **los tres motores
-documentales salen con huellas de `motor` distintas** (`dda90b2e…`, `28a9e681…`,
-`9f5c1c38…`), que es justo lo que se quería.
+**The bases come in because they need to:** `PandocEnContenedor` it's a shell of a 30 lines and logic lives in `_EnContenedor`; a footprint that only looks at the subclass would not see the change, and even sharing that base, **the three documentary engines are released with traces of `motor` different** (`dda90b2e…`, `28a9e681…`,
+`9f5c1c38…`), that's just what you wanted.
 
-### 2.3 El `contrato`: por qué el cierre de llamadas y no el fichero
+### 2.3 The `contrato`: why the call closure and not the file
 
-El encargo lo plantea bien: *«`verificador.py` tiene más de 5.000 líneas: un
-cambio en la regla de fidelidad de audio no debería caducar las aristas de
-imagen»*. **La respuesta no necesita un mapa a mano** —que se queda obsoleto en
-silencio, que es exactamente el fallo que veníamos a arreglar—: **la fidelidad no
-decide la arista**, `verificar()` no la llama, y el cierre estático de llamadas
-lo dice solo.
+The commission is well suited: *«`verificador.py` has more than 5.000 lines: a change in the audio fidelity rule should not expire the image edges»*. **The answer does not need a map by hand** —that remains obsolete in silence, which is exactly the fault that we came to fix—: **the fidelity does not decide the edge**, `verificar()` don't call her, and the static shutdown of calls
+he says it just.
 
-**MEDIDO** sobre `filex/verificador.py` (5.241 líneas, 166 nombres de nivel
-superior contando funciones, clases **y constantes**):
+**MEASURED** on `filex/verificador.py` (5.241 lines, 166 top-level names counting functions, classes **and constant**):
 
-| | Nombres | Líneas de nivel superior |
+| | Names | Top-level lines |
 |---|---|---|
-| **En** el cierre de `verificar()` — caducan el sondeo | **114 (68,7 %)** | 3.181 (71,8 %) |
-| **Fuera** — no caducan nada | **52** | 1.250 |
+| **In** the closing `verificar()` — the probing | **114 (68,7 %)** | 3.181 (71,8 %) |
+| **Outside** — nothing expires | **52** | 1.250 |
 
-Lo más gordo que queda fuera: `fidelidad_video` (149 líneas), `fidelidad_imagen`
-(124), `main` (121), `fidelidad_pdf` (93), `png_tinta_cajas` (87),
+The fattest thing left out: `fidelidad_video` (149 lines), `fidelidad_imagen` (124), `main` (121), `fidelidad_pdf` (93), `png_tinta_cajas` (87),
 `fidelidad_vectorial` (66), `svg_textos` (61), **`fidelidad_audio` (56)**,
 `verificar_fidelidad` (53).
 
-El cierre incluye **las constantes de módulo**, y no es un adorno:
-`EXT_TABULARES` es una constante nueva y su llegada cambió el veredicto de 8
-aristas.
+The closure includes **module constants**, and it's not an ornament:
+`EXT_TABULARES` is a new constant and its arrival changed the verdict 8 edges.
 
-### 2.4 ¿Entra `invocacion.py`? **SÍ — y la lista del docstring estaba corta por los dos lados**
+### 2.4 Enters `invocacion.py`? **YES — and the docstring list was cut on both sides**
 
-El docstring nombraba «`motores.py` y `verificador.py`». **Le faltaban dos cosas:**
+The docstring named «`motores.py` and `verificador.py`». **Two things were missing:**
 
-1. **`filex/invocacion.py` SÍ decide la arista.** Es el punto único de
-   invocación: fija `stdin=DEVNULL`, el tope, el matar-el-árbol y el
-   `arrancado` con el que se distingue «el motor rechazó» de «el binario no
-   está». Cambiar cualquiera de esos mueve el `rc` de **toda** arista.
-   Entra como componente propio, global. **El coste de esa globalidad está
-   medido y es cero: `invocacion.py` ha cambiado 0 veces desde el commit
-   inicial `a35ef8f`** (`git log -- filex/invocacion.py` da un solo commit).
+1. **`filex/invocacion.py` I'll decide the edge.** It is the unique point of invocation: fixed `stdin=DEVNULL`, the top, the kill-the-tree and the
+   `arrancado` with the one that distinguishes “the engine rejected” from “the binary is not”. Changing any of those moves the `rc` of **all** edge.
+   The component is global. At the time of the measurement, `git log -- filex/invocacion.py` showed only the initial commit `6e66406`. The [history rewrite map](salidas-publicacion/commit-map-20260831.txt) records its former identifier `a35ef8f`.
 
-2. **`motores.py` no es donde vive la mayoría del código de motor.** **3 de los
-   5 ficheros de sondeo** —`doc_libreoffice`, `doc_pandoc`, `doc_calibre`— los
-   decide `filex/motor_contenedor.py`, que el docstring ni menciona. Hashear la
-   **clase y su MRO** cubre los dos ficheros sin nombrar ninguno, y cubrirá al
-   siguiente motor que se descubra sin tocar nada.
+2. **`motores.py` it's not where most engine code lives.** **3 of the 5 probing files** —`doc_libreoffice`, `doc_pandoc`, `doc_calibre`— decide `filex/motor_contenedor.py`, that the docstring doesn't mention
+   **class and his MRO** covers the two files without naming any, and will cover the next engine untouched.
 
-Y un matiz de la cita original: *«se arreglaron la sonda **y la invocación**»* —
-esa «invocación» **no fue `invocacion.py`**, fue la construcción del `argv` en
-`motores.py` (el `-map 0:v:0` de `*→gif`). Los dos sitios entran en la huella,
-pero por componentes distintos.
+And a nuance of the original date: *«the probe was fixed **and invocation**»* — that "invocation"» **it wasn't `invocacion.py`**, was the construction of the `argv` in
+`motores.py` (the `-map 0:v:0` of `*→gif`). The two sites enter the footprint, but by different components.
 
-### 2.5 La huella, validada contra la HISTORIA del repositorio
+### 2.5 The print, validated against the repository's HISTORY
 
-No basta con que la huella cambie: tiene que cambiar **cuando toca**. MEDIDO
-recorriendo los commits reales con `git show`:
+It's not enough for the print to change: it has to change **when it's time to play**. MEASURED by visiting the actual commits with `git show`:
 
-**Componente `contrato`, sobre `filex/verificador.py`:**
+**Component `contrato`, on `filex/verificador.py`:**
 
-| commit | huella de alcance | |
+| commit | range footprint | |
 |---|---|---|
 | `c2f6a59` | `7e3e6c6fe4140d26` | |
-| `67320b6` | `c18aef206f16668d` | ← cambia |
-| `9f99cae` | `6af6b556299be217` | ← **cambia: es el commit que arregló la sonda y movió 8 aristas** |
-| `HEAD` | `6af6b556299be217` | (igual) |
+| `67320b6` | `c18aef206f16668d` | ← change |
+| `9f99cae` | `6af6b556299be217` | ← **change: it's the commit that fixed the probe and moved 8 edges** |
+| `HEAD` | `6af6b556299be217` | (equal) |
 
-**Componente `motor`, sobre `filex/motores.py`:**
+**Component `motor`, on `filex/motores.py`:**
 
 | commit | ImageMagick | Ghostscript | FFmpeg |
 |---|---|---|---|
 | `89b1e9d` | `ecd3f0f7…` | `3804e729…` | `f55a23cd…` |
 | `8fa3dfe` | `09196dd9…` | `e522f4c5…` | `98992b23…` |
 | `2450766` | `09196dd9…` | `e522f4c5…` | `98992b23…` |
-| `67320b6` | `09196dd9…` | `e522f4c5…` | **`a4a7346a…`** ← solo ffmpeg |
+| `67320b6` | `09196dd9…` | `e522f4c5…` | **`a4a7346a…`** ← just FFmpeg |
 | `HEAD` | `09196dd9…` | `e522f4c5…` | `a4a7346a…` |
 
-**La fila `67320b6` es la prueba de la granularidad sobre un caso real:** ese
-commit arregló `*→gif` con `-map 0:v:0`, y `ffmpeg.json` dice en su propia nota
-que las cinco aristas `*→gif` **hubo que resondearlas** por ello. La huella mueve
-**solo ffmpeg**; ImageMagick y Ghostscript, que comparten fichero, no se enteran.
-Una huella de FICHERO habría caducado los tres.
+**The row `67320b6` is the test of granularity on a real case:** that commit fixed `*→gif` with `-map 0:v:0`, and `ffmpeg.json` says in his own note that the five edges `*→gif` **we had to resonate them** the print moves
+**just FFmpeg**; ImageMagick and Ghostscript, who share files, don't find out.
+A FICHERO print would have expired the three.
 
-**Y el control de ruido, sobre el mismo `verificador.py` de HEAD:**
+**And the noise control, over it `verificador.py` of HEAD:**
 
-| perturbación | `sha256` del fichero crudo | huella elegida |
+| disturbance | `sha256` of the raw file | chosen print |
 |---|---|---|
-| editar un **comentario** | `d1b63439…` → `d02befe2…` **caducaría las 215** | `6af6b556…` → `6af6b556…` **no caduca nada** |
-| tocar **`fidelidad_audio`** | (cambia) | `6af6b556…` → `6af6b556…` **no caduca nada** |
+| editing **commentary** | `d1b63439…` → `d02befe2…` **I'd like to see the 215** | `6af6b556…` → `6af6b556…` **nothing** |
+| play **`fidelidad_audio`** | (change) | `6af6b556…` → `6af6b556…` **nothing** |
 
-### 2.6 De extremo a extremo: se toca `motores.py` de verdad
+### 2.6 From end to end: touch `motores.py` I really do
 
-Con `filex/motores.py` editado en el disco y el grafo reconstruido en un
-subproceso (**restaurado después con `sha256` idéntico**):
+With `filex/motores.py` edited on disk and the graph reconstructed in a subprocess (**restored later with `sha256` identical**):
 
-| escenario | grafo | `diagnostico()` |
+| stage | graph | `diagnostico()` |
 |---|---|---|
-| **A.** control, sin tocar | 210 `real`, 5 `nominal` | `caducados: {}` |
-| **B.** editar un **comentario** | **210 `real`**, 5 `nominal` | `caducados: {}` |
-| **C.** `-quality 85` → `90` en ImageMagick | **148 `real`, 62 `sin_sondear`** | `{'imagemagick': ['motor']}` |
+| **A.** control, without touching | 210 `real`, 5 `nominal` | `caducados: {}` |
+| **B.** editing **commentary** | **210 `real`**, 5 `nominal` | `caducados: {}` |
+| **C.** `-quality 85` → `90` in ImageMagick | **148 `real`, 62 `sin_sondear`** | `{'imagemagick': ['motor']}` |
 
-En **C** caducan **exactamente las 62 aristas de ImageMagick que vienen del
-disco** —le quedan sus 5 declaradas en código— y **ffmpeg (83), Ghostscript (4)
-y `doc_pandoc` (24) no se mueven**. El diagnóstico **nombra el componente**, que
-es lo que convierte «no se aplicó» en algo accionable.
+In **C** expire **exactly 62 ImageMagick edges coming from the disk** —he's got his left 5 declared in code—and **ffmpeg (83), Ghostscript (4) and `doc_pandoc` (24) they don't move**. Diagnosis **names the component**, which is what makes “not applied” a “actable”.
 
-### 2.7 Coste
+### 2.7 Cost
 
-| | MEDIDO |
+| | MEASURED |
 |---|---|
-| Primera huella del proceso (parsea `verificador.py` entero) | **168,93 ms** |
-| Los 6 motores, en frío, todo incluido | **162,04 ms** |
-| Los 6 motores, en caliente (mediana de n=9) | **0,0028 ms** |
-| Contra un `FileX()` **en caliente** (~750 ms) | **21,6 %, una sola vez por proceso** |
-| Contra un `FileX()` **en frío** (~23,6 s) | **0,7 %** |
+| First footprint of the process (parsea `verificador.py` whole) | **168,93 ms** |
+| The 6 engines, cold, all inclusive | **162,04 ms** |
+| The 6 motors, hot (median n=9) | **0,0028 ms** |
+| Against a `FileX()` **warm** (~750 ms) | **21,6 %, once a single time per process** |
+| Against a `FileX()` **cold** (~23,6 s) | **0,7 %** |
 
-Se paga **una vez por proceso**. Dos optimizaciones dejaron el frío en un tercio
-de lo que costaba al principio (478,72 ms): parsear cada fuente **una** vez —
-`de_alcance` la parseaba dos— y cachear las clases **por fichero**, porque
-`inspect.getsource` vuelve a barrer el fichero entero en cada llamada.
+Pay **once a process**. Two optimizations left the cold in a third of what was at first (478,72 ms): parsing each source **a** time —
+`de_alcance` I was just parsing two—and cachearing the classes **by file**, because
+`inspect.getsource` back to sweep the entire file in each call.
 
-### 2.8 Lo que esta huella **NO** protege
+### 2.8 What's this print **NO** protects
 
-Declararlo es parte del diseño: *una huella que caduca por todo se acaba
-desactivando, y entonces no protege nada*.
+Declaring it is part of the design: *a footprint that expires all over just deactivates, and then it doesn't protect anything*.
 
-1. **No es por CATEGORÍA.** El cierre de `verificar()` incluye todas las sondas
-   —`_wav` y `_png` viven las dos ahí—, así que **tocar la sonda de audio caduca
-   también las aristas de imagen**. Separarlo exigiría un mapa
-   categoría→funciones mantenido a mano, y **un mapa que se queda obsoleto sin
-   avisar es peor que un falso positivo que se paga resondeando**. Es la
-   concesión consciente de este diseño.
-2. **El cierre es ESTÁTICO.** Una llamada por `getattr`, por tabla de despacho
-   construida en ejecución o por `importlib` no se ve. Se compensa siendo
-   conservador —entra todo nombre **referenciado**, se llame o no— pero no es una
-   garantía.
-3. **No ve fuera de `filex`.** Otra versión de Python o de una biblioteca cambia
-   el resultado sin mover la huella. El `build` es del MOTOR, no del intérprete:
-   **PENDIENTE**.
-4. **No ve los DATOS.** `referencia.json` y el `corpus/` pueden cambiar bajo una
-   medida sin que la huella se entere.
-5. **Un fichero sin `huella` se aplica igual** (regla de legado, §3.3). Se
-   aplica **y se declara** en `sondeo.diagnostico()["sin_huella"]`.
-6. **Una huella editada a mano la anula entera.** Es dato en un JSON que un
-   agente con prisa puede copiar del error. Contra eso solo hay la prueba de
-   §5 y decirlo aquí.
+1. **It's not about CATEGORY.** The closing of the `verificar()` includes all probes —`_wav` and `_png` both live there—so, **play the audio probe caduca also the image edges**. Separating it would require a map category→functions maintained by hand, and **a map that gets obsolete without warning is worse than a false positive that is paid resonating**. It is the conscious concession of this design.
+2. **The closure is STATISTIC.** A call for `getattr`, by board of dispatch built in execution or by `importlib` it is compensated as conservative — in all name **referenced**, it's called or not—but it's not a guarantee.
+3. **He doesn't see out of it `filex`.** Another version of Python or a library changes the result without moving the print `build` it's from the ENGINE, not the interpreter:
+   **PENDING**.
+4. **He doesn't see the DATA.** `referencia.json` and the `corpus/` can change under a measure without the print being heard.
+5. **A file without a file `huella` applies equally** (legacy rule, §3.3). Applicable **and declared** in `sondeo.diagnostico()["sin_huella"]`.
+6. **A hand-published print the entire annula.** It is a fact in a JSON that a broker in a hurry can copy of the error. Against that there is only the test §5 and say it here.
 
 ---
 
-## 3. El sellado de los cinco ficheros
+## 3. The seal of the five files
 
-### 3.1 Qué se hizo
+### 3.1 Procedure
 
-Copia de seguridad primero, y solo entonces se insertó un campo `huella` (y una
-`nota_huella` que explica el sellado) entre `informe` y `aristas`. **Ni una
-entrada de arista tocada:** `git diff --stat` da **31 inserciones y 1 supresión**
-en los cinco ficheros, y la supresión es la llave final del JSON por el salto de
-línea. Copia en el directorio de trabajo del agente; `sha256` de antes y después
-en el guion `sellar.py`.
+Backup first, and only then did a field be inserted `huella` (and a
+`nota_huella` which explains the sealing) between `informe` and `aristas`. **Not a twisted edge entrance:** `git diff --stat` gives **31 inserts and insertions 1 suppression of termination** in the five files, and the removal is the final key of the JSON by the line step. Copy in the agent's work directory; `sha256` before and after on the script `sellar.py`.
 
-| fichero | aristas | `sha256` antes → después |
+| file | edges | `sha256` before → after |
 |---|---|---|
 | `doc_calibre.json` | 8 | `114ebbee8d796406` → `a119aa29747f6e53` |
 | `doc_libreoffice.json` | 16 | `adbf91fcbcf30de1` → `3545ead3b3fecef9` |
@@ -226,164 +170,111 @@ en el guion `sellar.py`.
 | `ffmpeg.json` | 71 | `a790331eb6fe267b` → `933b09a76fc50f58` |
 | `imagemagick.json` | 62 | `bb046b26be04f905` → `50594d85f9441878` |
 
-**Después del sellado el grafo es idéntico al bit:** 210 `real`, 5 `nominal`,
-firma `b72858bd…` — **la misma cadena de 64 caracteres que antes de empezar.**
+**After sealing the graph is identical to the bit:** 210 `real`, 5 `nominal`, firm `b72858bd…` — **the same chain 64 characters that before starting.**
 
-### 3.2 EL FALLO QUE HAY QUE REPORTAR: un fichero NO se midió con el código vigente
+### 3.2 THE SIGN IF YOU HAVE TO REPORT: A file was NOT measured with the current code
 
-El encargo pedía comprobarlo antes de darlo por hecho, y **la comprobación sale
-que no**:
+The order was to check it out before it was done, and **the check comes out that it doesn't**:
 
 ```
 filex/sondeo/*.json   mtime 10:36 – 11:04   commit 67320b6 (11:12:25)
 filex/verificador.py  mtime 11:15           commit 9f99cae (11:18:51)  <-- POSTERIOR
 ```
 
-**`verificador.py` cambió DESPUÉS de que se escribieran los cinco ficheros de
-sondeo**, y el componente `contrato` lo detecta: `c18aef20…` en `67320b6` frente
-a `6af6b556…` en `9f99cae` (§2.5). Literalmente, **los cinco ficheros se
-midieron con un contrato que ya no existe**.
+**`verificador.py` changed after the five probe files were written**, and component `contrato` detects it: `c18aef20…` in `67320b6` compared with `6af6b556…` in `9f99cae` (§2.5). Literally, **the five files were measured with a contract that no longer exists**.
 
-`motores.py`, `motor_contenedor.py` e `invocacion.py` **sí** son los de entonces:
-`motores.py` no cambia desde `67320b6`, `motor_contenedor.py` tiene *mtime* 10:18
-—anterior a los JSON— e `invocacion.py` no cambia desde el commit inicial.
+`motores.py`, `motor_contenedor.py` and `invocacion.py` **yes** it's the ones from then on:
+`motores.py` it doesn't change since `67320b6`, `motor_contenedor.py` has *mtime* 10:18 —before the JSON—e `invocacion.py` does not change from the initial commit.
 
-### 3.3 Por qué se sellan igual, y no es indulgencia
+### 3.3 Why they sealed equally, and it is not indulgence
 
-Tres razones, y la primera es la que decide:
+Three reasons, and the first one is the one that decides:
 
-1. **El cambio de `9f99cae` es MONOTÓNAMENTE MÁS PERMISIVO.** Leído el diff
-   entero, hace dos cosas y las dos van en la misma dirección:
-   `punto3_propiedades` convierte un `fallo` en `aviso` (`if not n:` →
-   `if not n and /ObjStm: aviso; elif not n: fallo`), y `_datos` **deja de**
-   aplicar D1/D2 a las extensiones no tabulares. **Un contrato que acepta más
-   no puede convertir un `real` en falso.** El riesgo va en el otro sentido:
-   que algo marcado `nominal` antes del arreglo fuese en realidad `real`.
-2. **Y por ese otro sentido la exposición es CERO.** En el disco solo hay **2
-   entradas `nominal`**, las dos de ffmpeg, y las dos por `rc`, no por
-   contrato: `mov>gif` («no se pudo preparar una fuente .mov») y `mkv>m4a`
-   («rc=-2 del propio ffmpeg… **no es tolerancia del contrato**»). El arreglo
-   del contrato no las toca.
-3. **Corroboración del propio autor:** el mensaje de `9f99cae` —escrito
-   *después* del arreglo— reporta «Grafo: 210 real, 5 nominal, 0 sin sondear».
-   **Son las mismas tres cifras que se miden hoy.**
+1. **The change of `9f99cae` is MOST PERMISSION.** Read the whole diff, do two things and both go in the same direction:
+   `punto3_propiedades` converts `fallo` in `aviso` (`if not n:` →
+   `if not n and /ObjStm: aviso; elif not n: fallo`), and `_datos` **stop** to implement D1/D2 to non- tabular extensions. **A contract that accepts more cannot convert `real` false.** Risk goes in the other sense:
+   that something marked `nominal` before the arrangement was actually `real`.
+2. **And for that other sense the exhibition is CERO.** On the record there's only one **2 inputs `nominal`**, both of them FFmpeg, and both of them for `rc`, not by contract: `mov>gif` («a .mov source could not be prepared”) and `mkv>m4a` («rc=-2 of the FFmpeg… **is not contract tolerance**»). The contract arrangement does not touch them.
+3. **Corroboration of the author himself:** the message `9f99cae` —written
+   *after* of the settlement—reports “Graph: 210 actual, 5 nominal, 0 without sounding».
+   **It's the same three figures that are measured today.**
 
-Las razones 1 y 2 son **ARGUMENTADAS sobre el diff**, no medidas por resondeo;
-la 3 es MEDIDA por su autor. Resondear las 215 para elevarlas a MEDIDO cuesta
-horas de contenedor y queda **PENDIENTE**; el próximo resondeo lo cerrará solo,
-porque ya reescribirá la huella.
+The reasons 1 and 2 are **Supported by the diff**, not measurements by resonating;
+the 3 is MEASURED by its author. Resondear las 215 to raise them to MEASURED costs container hours and remains **PENDING**; the next resonating will close it alone, because it will rewrite the print.
 
-### 3.4 La regla de legado, y por qué existe
+### 3.4 The rule of legacy, and why it exists
 
-**Un fichero sin campo `huella` se aplica igual, y se declara.** Es deliberado:
-degradar por prudencia costaba **153 aristas medidas con este mismo código** a
-cambio de nada. Perder trabajo bueno por no saber leerlo no es prudencia. La
-regla es transitoria —los cinco están sellados— y mientras exista, quien la use
-sale nombrado en `sondeo.diagnostico()["sin_huella"]`, que es lo que la convierte
-en una decisión en vez de en el agujero que veníamos a tapar.
+**A file without a field `huella` applies equally, and declares.** It's deliberate:
+degraded by prudence **153 edges measures with this same code** losing good work for not reading it is not prudence. The rule is temporary — the five are sealed — and as long as there is, the one who uses it is named in `sondeo.diagnostico()["sin_huella"]`, that's what makes her a decision instead of the hole we came to cover.
 
 ---
 
-## 4. DEUDA 2 — **REFUTADA en magnitud: 0 de 129**
+## 4. DEUDA 2 — **REFUTED en magnitude: 0 of 129**
 
-> **PENDIENTE:** o las pruebas fijan su propio sondeo, o se declara que la suite
-> no vale mientras se sondea.
+> **PENDING:** or the tests set their own probe, or it is declared that the suite is not worth while it is probed.
 
-### 4.1 La medida que decide
+### 4.1 The measure that decides
 
-Cuatro pasadas completas de las 129, perturbando el sondeo del disco **sin tocar
-`filex/sondeo/`** (un plugin de pytest reescribe `sondeo._DIR` o `sondeo.cargar`
-en memoria, cargado antes de recolectar la primera prueba):
+Four full passes of the 129, disturbing the disc probing **without touching
+`filex/sondeo/`** (a pytest plugin rewrites `sondeo._DIR` or `sondeo.cargar` in memory, loaded before collecting the first test):
 
-| perturbación | aristas movidas | resultado |
+| disturbance | moved edges | result |
 |---|---|---|
-| ninguna (control) | 0 | **123 passed, 6 skipped** |
-| **`_DIR` a un directorio VACÍO** | **153** (210 `real` → 57; 155 `sin_sondear`) | **123 passed, 6 skipped** |
-| quitar las **2 entradas `nominal`** del disco | 2 | **123 passed, 6 skipped** |
-| declarar **`nominal` las 215** | 215 | **34 failed**, 87 passed, 8 skipped |
+| none (control)) | 0 | **123 passed, 6 skipped** |
+| **`_DIR` to a directory** | **153** (210 `real` → 57; 155 `sin_sondear`) | **123 passed, 6 skipped** |
+| remove the **2 inputs `nominal`** of the disc | 2 | **123 passed, 6 skipped** |
+| declare **`nominal` the 215** | 215 | **34 failed**, 87 passed, 8 skipped |
 
-**Con 153 aristas moviéndose debajo, la suite no se inmuta ni en una prueba.**
+**With 153 edges moving under, the suite is not immuted into a test.**
 
-El control de que la perturbación muerde es explícito y hacía falta —«123 con el
-disco vacío» no prueba nada si el plugin no se cargó—: con `_DIR` vacío,
-`sondeo.resumen()` pasa de cinco motores a `{}` y el grafo cae a
+The control that the disturbance bites is explicit and needed —«123 with the empty disk» does not prove anything if the plugin did not load: `_DIR` empty,
+`sondeo.resumen()` passes from five engines to `{}` and the graph falls to
 `{'sin_sondear': 155, 'real': 57, 'nominal': 3}`.
 
-### 4.2 Por qué son cero, que es lo que hay que entender
+### 4.2 Why are they zero, which is what needs to be understood
 
-Dos mecanismos, ninguno accidental:
+Two mechanisms, no accidental:
 
-1. **Las pruebas que miran TABLAS ya estaban aisladas.** `test_hito5.py` usa
-   `_forzado(cls)`, que rellena `m.aristas = m._aristas()` **sin llamar a
-   `sondear()`** — y `sondeo.aplicar` solo se invoca desde `sondear()`. Las
-   pruebas que afirman `epub→pdf` es `REAL` en Calibre y `NOMINAL` en
-   LibreOffice leen la tabla del CÓDIGO, no el disco. Estaba resuelto y no
-   escrito.
-2. **Las pruebas de INTEGRACIÓN solo necesitan que exista *un* camino.** Con el
-   sondeo vacío las aristas quedan `sin_sondear`, que cuesta `+2` pero **se
-   puede usar**. El grafo sigue resolviendo, la conversión sigue ocurriendo y el
-   contrato sigue diciendo lo mismo.
+1. **The tests that look at TABLAS were already isolated.** `test_hito5.py` uses
+   `_forzado(cls)`, that is filled `m.aristas = m._aristas()` **without calling
+   `sondear()`** — and `sondeo.aplicar` only invoked from `sondear()`. The test they claim `epub→pdf` is `REAL` in Calibre and `NOMINAL` in LibreOffice read the table of the CODE, not the album. It was solved and not written.
+2. **INTEGRATION tests only need to exist *a* road.** With the empty probe the edges remain `sin_sondear`, which costs `+2` but **can be used**. The graph keeps solving, the conversion is still happening and the contract continues to say the same.
 
-### 4.3 Dónde sí está la ventana, y por eso el cerrojo se ofrece igual
+### 4.3 Where the window is, and that's why the lock is offered the same
 
-Los 34 fallos de la cuarta fila delimitan el riesgo: **lo que rompe la suite no
-es que falte sondeo, es que el sondeo diga `nominal`**, porque eso suma coste
-infinito y borra el camino. Y eso explica **exactamente** el fallo que se OBSERVÓ
-el 22/08 —el grafo pasando de 142 a 190 `real` con un fichero escribiéndose a
-mitad—: lo que tumbó aquella prueba no fue el salto de 142 a 190, fue que en el
-mismo fichero **llegaron entradas `nominal`** que antes no estaban.
+The 34 fourth row failures define the risk: **what breaks the suite is not that you need to probe, is that the probe says `nominal`**, because that sums up infinite cost and erases the way **exactly** the failure that was observed 22/08 —the graph passing from 142 to 190 `real` with a file writing in the middle: what invalidated that test was not the step 142 to 190, was in the
+same file **inputs arrived `nominal`** that before they were gone.
 
-Hoy ese riesgo es teórico: solo hay 2 entradas `nominal` en disco y ninguna es
-portante (fila 3 de la tabla). **34 de 129 es la cota superior del radio de
-explosión, no una medida de lo que pasa.**
+Today that risk is theoretical: there is only one 2 inputs `nominal` in disc and none is portante (fila 3 of the table). **34 of 129 is the top of the blast radio, not a measure of what happens.**
 
-Queda `sondeo.congelar()` / `descongelar()`: una instantánea del disco por
-proceso, una lectura por motor, que cierra la ventana entera.
-**Deliberadamente NO es el comportamiento por defecto y NO se ha metido en la
-suite.** Dos razones: con 0 de 129 no hay nada que arreglar, y **congelar por
-sistema le escondería un sondeo recién escrito a quien quiere justamente eso**,
-que es el caso normal de la CLI. Se ofrece para cuando el margen se estreche.
+Remains `sondeo.congelar()` / `descongelar()`: a process-based disk snapshot, a motor reading, which closes the entire window.
+**Deliberately it is NOT default behavior and has NOT gotten into the suite.** Two reasons: 0 of 129 there's nothing to fix, and **freeze by system would hide a freshly written probe from who wants that rightly**, which is the normal case of the CLI. It is offered by when the margin is narrowed.
 
-### 4.4 Veredicto sobre las dos salidas que planteaba el docstring
+### 4.4 Verdict on the two outputs that the docstring proposed
 
-- *«las pruebas fijan su propio sondeo»* — **no hace falta hoy**: el mecanismo
-  queda disponible y probado, sin imponerlo.
-- *«se declara que la suite no vale mientras se sondea»* — **es FALSO y no debe
-  declararse**: la suite vale mientras se sondea, y hay 3 pasadas de 129 que lo
-  dicen. Declarar una limitación que no existe cuesta lo mismo que una que sí:
-  la próxima persona se cree las dos.
+- *«the tests set their own probing»* — **I don't need to do it today**: the mechanism is available and tested, without imposing it.
+- *«it is declared that the suite is not worth while it is smiling»* — **it is FALSE and must not be declared**: the suite is worth while it's ringing, and there's 3 past 129 to declare a limitation that does not exist costs the same as one that does:
+  next person believes both of us.
 
 ---
 
-## 5. Lo que queda vigilando
+## 5. What's left guarding
 
-`pruebas/test_sondeo.py`, **28 pruebas**, ninguna con GPU ni con motor externo.
-La que salda de verdad la deuda 1 es
-`SelladoDelDisco::test_ningun_motor_disponible_tiene_el_sondeo_caducado`: si
-alguien toca la clase de un motor, `invocacion.py` o el contrato de
-`verificador.py` **y no resondea**, la suite se pone roja **nombrando el motor y
-el componente**, en vez de heredar en silencio 20 medidas falsas de 21.
+`pruebas/test_sondeo.py`, **28 tests**, no with GPU or external motor.
+The one that truly pays off the debt 1 is
+`SelladoDelDisco::test_ningun_motor_disponible_tiene_el_sondeo_caducado`: if someone plays the kind of engine, `invocacion.py` or contract
+`verificador.py` **and it doesn't resonate**, the suite gets red **by name of the engine and the component**, instead of inheriting in silence 20 false measures of 21.
 
-**Suite después: `151 passed, 6 skipped` = 157.** Las 129 de antes siguen en
-verde una a una; las 28 nuevas son mías. **Ninguno de los cuatro ficheros de
-prueba existentes se ha tocado.**
+**Suite after: `151 passed, 6 skipped` = 157.** The 129 from before they remain in green one to one; 28 new ones are mine. **None of the four existing test files have been touched.**
 
 ---
 
-## 6. Propuesta de trampa nueva para `CLAUDE.md` (NO aplicada)
+## 6. Proposed new pitfall for `CLAUDE.md` (NOT implemented)
 
-> 32. **Una medida caduca por CÓDIGO, no solo por `build`, y el fichero no tenía
->     forma de saberlo — MEDIDO** (`bench/deuda-sondeo.md`). 21 aristas medidas
->     `nominal` quedaron obsoletas al arreglarse la sonda: **20 de 21 salieron
->     `real` al resondear**. La arista mínima viable tiene **seis** dimensiones,
->     no cinco: `(origen, destino, motor, parametrización, build, huella del
->     código)`. **Pero la huella hay que elegirla, y un `sha256` del fichero no
->     vale:** editar un comentario de `verificador.py` mueve el `sha256` crudo y
->     **caducaría las 215 aristas**, mientras que el AST normalizado del cierre
->     de llamadas de `verificar()` **no se mueve** — y sí se mueve, en el commit
->     exacto que arregló la sonda. Granularidad medida: cambiar `-quality 85` por
->     `90` caduca **62 aristas de ImageMagick y 0 de las otras 148**. Y hay un
->     corolario que se salta solo: **el módulo que decide una arista casi nunca
->     es el que uno nombraría** — 3 de los 5 ficheros de sondeo los decide
->     `motor_contenedor.py`, que no aparecía en la lista de la deuda; hashea la
->     **clase y su MRO**, no ficheros por su nombre.
+> 32. **A measure expires by HOWN, not just by `build`, and the file had no way of knowing — MEASURED** (`bench/deuda-sondeo.md`). 21 edges measures
+>     `nominal` they were obsolete when the probe was fixed: **20 of 21 they're out
+>     `real` to resonate**. The minimum viable edge has **six** dimensions, not five: `(origen, destino, motor, parametrización, build, huella del código)`. **But the print needs to be chosen, and a `sha256` file is not worth:** edit a comment `verificador.py` move it `sha256` raw and
+>     **I'd like to see the 215 edges**, while the standard AST of the closing of calls `verificar()` **it's not moving** — and it moves, in the exact commit that fixed the probe. Measured granularity: change `-quality 85` by
+>     `90` caduca **62 edges of ImageMagick and 0 of the other 148**. And there's a chorus that steps on its own: **the module that decides an edge is almost never the one that would name** — 3 of the 5 probing files decide them
+>     `motor_contenedor.py`, that did not appear on the debt list; has done the
+>     **class and his MRO**, no files by name.

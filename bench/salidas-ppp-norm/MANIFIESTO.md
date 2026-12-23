@@ -1,43 +1,39 @@
-# MANIFIESTO — `bench/salidas-ppp-norm/` (agente P1)
+# MANIFIESTO — `bench/salidas-ppp-norm/` (agent P1)
 
-Informe: **`bench/ppp-y-normalizacion.md`**. Fecha: 2026-08-21, 11:10–13:40.
+Report: **`bench/ppp-y-normalizacion.md`**. Date: 2026-08-21, 11:10–13:40.
 
-**Qué se versiona:** los `.py`, los `.sh`, los `.json` de resultados, los `.txt` de
-salida de OCR, los `.log` y `tablas.md`. **Qué NO:** las imágenes rasterizadas, los pesos
-descargados y los PDF derivados — **675 MB regenerables, borrados al terminar**, con la
-orden exacta de cada uno abajo.
+**What's the version:** the `.py`, the `.sh`, the `.json` of results, `.txt` OCR output, the `.log` and `tablas.md`. **What's not:** the rasterized images, the downloaded weights and the PDF derivatives — **675 Regenerable MB, deleted at end**, with the exact order of each one down.
 
 ---
 
-## 1. Lo que queda en disco
+## 1. What's left on disk
 
-| directorio | contenido | tamaño aprox. |
+| directory | contents | size approx. |
 |---|---|---|
-| `json/` | 22 ficheros de resultados (`*__cer.json`, `survey_cuda.json`, `probe_norm.json`, `sonda_detector_*.json`, `geometria_pn.json`) | 548 KB |
-| `texto/` | salidas de OCR crudas, una por (configuración, imagen) | 479 KB |
-| `logs/` | los registros completos de las seis tandas | 508 KB |
-| raíz | 10 scripts + `tablas.md` + este fichero | 90 KB |
+| `json/` | 22 results files (`*__cer.json`, `survey_cuda.json`, `probe_norm.json`, `sonda_detector_*.json`, `geometria_pn.json`) | 548 KB |
+| `texto/` | raw OCR outputs, one by (configuration, image) | 479 KB |
+| `logs/` | the complete records of the six tandas | 508 KB |
+| root | 10 scripts + `tablas.md` + this file | 90 KB |
 
-## 2. Lo que se borró, y cómo se regenera
+## 2. What was erased, and how it regenerates
 
-| borrado | tamaño | orden exacta que lo reproduce |
+| deleted | size | exact order that reproduces it |
 |---|---:|---|
-| `modelos/` (pesos ONNX de RapidOCR: v4/v5/v6 × mobile/server/small/medium/tiny) | **564 MB** | se descargan solos: cualquier tanda con `RO_ROOT=D:/Work/research/FileX/bench/salidas-ppp-norm/modelos`. **Van ahí a propósito, para no escribir dentro de `.venv-ai`** |
-| `img/` (17 rasterizaciones de `escaneado_d4`, 100–400 ppp) | 21 MB | `python preparar_pn.py 100,125,150,175,200,225,250,280,320,360,400 escaneado_d4` + `python preparar_pn.py 255,260,265,270,275,300 escaneado_d4` |
-| `img_docs/` (`d3`, `d4c`, `d4f`) | 19 MB | `python preparar_pn.py 100,150,200,240,280,336,400 escaneado_d4f` · `… 150,200,250,280,320 escaneado_d4c` · `… 75,100,125,140,160,200,280 escaneado_d3`, con `IMGDIR=…/img_docs` |
-| `img_docs2/` (`patologico` + refinamiento de `d4`) | 39 MB | `IMGDIR=…/img_docs2 python preparar_pn.py 100,150,200,250,280,320,400 patologico_escaneado` + copiar `img/ppp{0250,0255,0260,0265,0270,0275,0280,0300}__escaneado_d4.png` |
-| `img_pg/` (12 rasterizaciones de los tres PDF derivados) | 14 MB | ver §3 |
-| `img_b10/` (15 documentos a ppp nativos + patrón oro) | 13 MB | ver §4 |
-| `img_b10r/` (6 documentos, subconjunto del cribado) | 6,8 MB | copia de 6 ficheros de `img_b10/` |
-| `tmp/` (JPEG extraído + 3 PDF derivados) | 412 KB | ver §3 |
+| `modelos/` (ONNX weights of RapidOCR: v4/v5/v6 × mobile/server/small/medium/tiny) | **564 MB** | are downloaded alone: any batch with `RO_ROOT=D:/Work/research/FileX/bench/salidas-ppp-norm/modelos`. **They're going there on purpose, not to write inside `.venv-ai`** |
+| `img/` (17 rasterizations `escaneado_d4`, 100–400 dpi) | 21 MB | `python preparar_pn.py 100,125,150,175,200,225,250,280,320,360,400 escaneado_d4` + `python preparar_pn.py 255,260,265,270,275,300 escaneado_d4` |
+| `img_docs/` (`d3`, `d4c`, `d4f`) | 19 MB | `python preparar_pn.py 100,150,200,240,280,336,400 escaneado_d4f` · `… 150,200,250,280,320 escaneado_d4c` · `… 75,100,125,140,160,200,280 escaneado_d3`, with `IMGDIR=…/img_docs` |
+| `img_docs2/` (`patologico` + refinement `d4`) | 39 MB | `IMGDIR=…/img_docs2 python preparar_pn.py 100,150,200,250,280,320,400 patologico_escaneado` + copy `img/ppp{0250,0255,0260,0265,0270,0275,0280,0300}__escaneado_d4.png` |
+| `img_pg/` (12 rasterizations of the three PDF derivatives) | 14 MB | see §3 |
+| `img_b10/` (15 documents to native dpi + gold standard) | 13 MB | see §4 |
+| `img_b10r/` (6 documents, subset of the screening) | 6,8 MB | copy 6 files for `img_b10/` |
+| `tmp/` (JPEG extracted + 3 PDF derivatives) | 412 KB | see §3 |
 
-## 3. Los tres PDF derivados de §2.4 del informe — cómo se construyen
+## 3. The three PDFs derived from §2.4 of the report — how they are built
 
-**Mismo mapa de bits, tres tamaños de página.** Es el experimento que prueba que los ppp
-no son la unidad.
+**Same bit map, three page sizes.** It's the experiment that proves that ppps are not unity.
 
 ```bash
-# 1) extraer el JPEG incrustado de escaneado_d4.pdf (100 545 B, 1294x1716)
+# 1) extract the JPEG embedded from escaneado_d4.pdf (100 545 B, 1294x1716)
 python - <<'EOF'
 import pypdfium2 as pdfium
 d = pdfium.PdfDocument(r"D:\Work\research\FileX\corpus\pdf\escaneado_d4.pdf")
@@ -49,29 +45,29 @@ for obj in p.get_objects(filter=(pdfium.raw.FPDF_PAGEOBJ_IMAGE,)):
 d.close()
 EOF
 
-# 2) empaquetarlo a tres densidades — MISMA orden que gen_corpus_d4.py
+# 2) packaging it to three densities — MISMA commands gen_corpus_d4.py
 for D in 100 200 400; do
   magick tmp/d4_extraido.jpg -units PixelsPerInch -density $D tmp/d4_pg$D.pdf
 done
 
-# 3) rasterizar a las anchuras 647 / 1294 / 1812 / 2588 px en cada geometria
+# 3) rasterize to widths 647 / 1294 / 1812 / 2588 px in every geometry
 IMGDIR=.../img_pg python preparar_pn.py  50,100,140,200 d4_pg100
 IMGDIR=.../img_pg python preparar_pn.py 100,200,280,400 d4_pg200
 IMGDIR=.../img_pg python preparar_pn.py 200,400,560,800 d4_pg400
 ```
 
-| fichero | bytes | sha256 |
+| file | bytes | sha256 |
 |---|---:|---|
 | `tmp/d4_extraido.jpg` | 100 545 | `60e57028a4b90c652690785c9c695da45156c4cec5d83f576e6a7838481e569d` |
 | `tmp/d4_pg100.pdf` | 103 372 | `64761b6ba9b822d1a43e78cfefdfd2ca2a19229987d02d21357fe8b5fbec808e` |
 | `tmp/d4_pg200.pdf` | 103 369 | `ff074c2b6ffe7d5b9f1ca689b9cbf5bfc63d39d883e79821157888aff6263a58` |
 | `tmp/d4_pg400.pdf` | 103 369 | `4f19a0c7484d4ce51e156094a073546940a1f3609ca031817b9ce391c41a2d51` |
 
-> **Los `sha256` de los PDF NO son reproducibles**: ImageMagick estampa `/CreationDate` y
-> **no honra `SOURCE_DATE_EPOCH`** (ya documentado en `corpus/pdf/MANIFIESTO-d4.md` §3;
-> aquí se reconfirma). El **JPEG interior sí lo es**, y es lo que decide el resultado.
+> **The `sha256` of PDFs are NOT reproducible**: ImageMagick print `/CreationDate` and
+> **no honor `SOURCE_DATE_EPOCH`** (already documented in `corpus/pdf/MANIFIESTO-d4.md` §3;
+> here it is reconfirmed **JPEG interior is**, and that's what decides the result.
 
-## 4. El corpus de B10 y las rasterizaciones del patrón oro
+## 4. The corpus de B10 and the rations of the gold standard
 
 ```bash
 IMGDIR=.../img_b10 python preparar_pn.py nativo \
@@ -79,8 +75,8 @@ IMGDIR=.../img_b10 python preparar_pn.py nativo \
   escaneado_d4 escaneado_d4a escaneado_d4b escaneado_d4c escaneado_d4e escaneado_d4f
 IMGDIR=.../img_b10 python preparar_pn.py 150 tipico_texto
 
-# El patron oro se LEE, no se toca. Solo se le aplica la misma conversion a gris
-# que al resto del arnes, para que la unica variable sea el origen del rasterizado.
+# The gold standard is LEE, it is not touched. It is only applied the same conversion to gray
+# that the rest of the arnes, so that the only variable is the origin of the rasterized.
 O=bench/salidas-referencia/pdf
 magick $O/patologico_escaneado_pdf-to-p1.png -colorspace Gray -alpha remove \
        -background white -flatten img_b10/oro__patologico_escaneado_p1.png
@@ -89,7 +85,7 @@ magick $O/tipico_texto_pdf-to-p1.jpg  … img_b10/oro__tipico_texto_p1jpg.png
 magick $O/trivial_pdf-to-p1.png       … img_b10/oro__trivial_p1.png
 ```
 
-## 5. Orden de ejecución de las seis tandas
+## 5. Order of execution of the six tandas
 
 ```bash
 bash run_a_barrido.sh        # barrido de ppp sobre d4, 4 configuraciones, n=9   [GPU]
@@ -98,7 +94,7 @@ bash run_d_b10.sh            # D1 cribado n=1 · D2 validacion n=9 · D3 docling
 bash run_f_resto.sh          # patologico + refinamiento 250-300 de PaddleOCR    [GPU]
 bash run_e_easy_docling.sh   # docling barrido + EasyOCR con muestreador de VRAM [GPU]
 
-# sondas de instrumentacion, CPU, sin lock (no producen ninguna cifra de CER):
+# instrumentation probes, CPU, without lock (do not produce any CER number):
 python probe_norm.py
 python sonda_detector.py rapidocr  .../img "ppp*__escaneado_d4.png"   # .venv-ai
 python sonda_detector.py paddleocr .../img "ppp*__escaneado_d4.png"   # .venv-paddle
@@ -106,9 +102,9 @@ python sonda_detector.py paddleocr .../img "ppp*__escaneado_d4.png"   # .venv-pa
 python tablas_pn.py > /dev/null   # regenera tablas.md desde json/
 ```
 
-## 6. sha256 de lo que se versiona
+## 6. sha256 of what is versiona
 
-| fichero | sha256 |
+| file | sha256 |
 |---|---|
 | `d4_texto.py` | `fa4b8d5d74980b29f0e640911c42ea07e59ca3910f364bd599407cb79c3cf011` |
 | `ocr_eval_d4.py` | `350354b261aef60b018b196204648c4c27effc0683f93a4fbcb5f2d551a30d82` |
@@ -126,22 +122,18 @@ python tablas_pn.py > /dev/null   # regenera tablas.md desde json/
 | `run_e_easy_docling.sh` | `5461459e3308bbe625eac3b42102eb99ef13e90a842774d3b1754955c3a3efab` |
 | `run_f_resto.sh` | `2ad4322ab41d8bae2098424af8ab89fac0c3f41c1d085380e00efe3a72af7888` |
 
-**`ocr_eval_d4.py` y `d4_texto.py` son copias BYTE A BYTE de
-`bench/salidas-corpus-d4/`** — los `sha256` coinciden con los originales, comprobado.
-Son el evaluador que produjo las cifras de d4 y por tanto el único comparable con ellas.
+**`ocr_eval_d4.py` and `d4_texto.py` are copies BYTE A BYTE of
+`bench/salidas-corpus-d4/`** — the `sha256` match the originals, checked.
+They are the evaluator who produced the d4 figures and therefore the only one comparable to them.
 
-## 7. Lo que NO se tocó
+## 7. What was NOT touched
 
-- `bench/scripts/ocr_eval.py`, `ocr_motor.py`, `gen_corpus_ocr.sh`, `verificador.py`
-  (este último lo lleva P3): **intactos**, fecha del 19 de agosto.
-- `bench/salidas-referencia/referencia.json` y `bench/salidas-referencia/pdf/`: **solo
-  lectura**, fecha del 19 de agosto.
-- `bench/salidas-corpus-d4/`, `corpus/`, `analysis/`, los documentos maestros y los
-  informes de los demás agentes: **sin tocar**.
-- `.venv-ai/Lib/site-packages/rapidocr/models/`: **sus 10 ficheros conservan la fecha del
-  19 de agosto**. Los pesos nuevos fueron a `bench/salidas-ppp-norm/modelos/` vía
-  `Global.model_root_dir`, y los de PaddleX a `~/.paddlex/official_models/` — los dos
-  **fuera de los venv**.
-- **Verificado al terminar:** `.venv-ai` → `torch 2.6.0+cu124`, `cuda True`,
+- `bench/scripts/ocr_eval.py`, `ocr_motor.py`, `gen_corpus_ocr.sh`, `verificador.py` (the last one takes it P3): **intact**, date of 19 August.
+- `bench/salidas-referencia/referencia.json` and `bench/salidas-referencia/pdf/`: **just reading**, date of 19 August.
+- `bench/salidas-corpus-d4/`, `corpus/`, `analysis/`, of the documents and reports of other actors: **without touching**.
+- `.venv-ai/Lib/site-packages/rapidocr/models/`: **his 10 files keep the date of the 19 August**. New weights went to `bench/salidas-ppp-norm/modelos/` via
+  `Global.model_root_dir`, and the PaddleXs to `~/.paddlex/official_models/` — both
+  **outside the venv**.
+- **Verified at the end:** `.venv-ai` → `torch 2.6.0+cu124`, `cuda True`,
   `NVIDIA GeForce RTX 3060`, `onnxruntime 1.22.0`, `docling 2.120.3`.
-  `.venv-paddle` → `paddle 3.2.0` compilado con CUDA, 1 dispositivo, `paddleocr 3.7.0`.
+  `.venv-paddle` → `paddle 3.2.0` compiled with CUDA, 1 device, `paddleocr 3.7.0`.

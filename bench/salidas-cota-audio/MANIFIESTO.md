@@ -1,48 +1,31 @@
 # MANIFIESTO — `bench/salidas-cota-audio/`
 
-**Ningún informe de `bench/` cita este directorio** (`grep -rl "salidas-cota-audio" bench/*.md`
-no da resultados). Es un intento de N28 **abandonado y con error**, de la misma tanda que
-`bench/patron-multifichero.md` (commit `8765303`, "WIP N28/C22"): un primer enfoque para
-calcular cotas de bitrate por (códec, build) que se descartó a favor del enfoque más simple
-que sí llegó a informe (`bench/patron-multifichero.md` §N28, luego a su vez refutado y
-retirado por `bench/bitrate-por-pista.md`, commit `d2bcb7b`). Se declara aquí en vez de en
-`ci/evidencia-irreproducible.txt` porque **no es evidencia forense de terceros**: es un
-experimento propio de FileX, incompleto, y sí es regenerable (ver abajo).
+**No report of the `bench/` cita this directory** (`grep -rl "salidas-cota-audio" bench/*.md` it doesn't give results). It's an attempt N28 **abandoned and mistaken**, of the same batch
+`bench/patron-multifichero.md` (commit `8765303`, "WIP N28/C22"): a first approach to calculating bitrate scores by (code, build) that was downloaded in favor of the simplest approach that did come to report (`bench/patron-multifichero.md` §N28, then in turn refuted and withdrawn by `bench/bitrate-por-pista.md`, commit `d2bcb7b`). He declares himself here instead of in
+`ci/evidencia-irreproducible.txt` because **it's not forensic evidence of third parties**: is a proper experiment of FileX, incomplete, and it is regenerable (see below)).
 
-| Fichero | Tamaño (B) | SHA-256 | Orden |
+| File | Size (B)) | SHA-256 | Command |
 |---|---:|---|---|
-| `medir.py` | 5 929 | `ce1e442e9165067d2217245db26a23cea9b061865c5bb525d26134ed0194a406` | Fuente escrito a mano, commit `8765303`. |
-| `ejecucion.log` | 787 | `869986b2d9f96c9623d88c74b4e0995167b6049752ef222576f4e2e7e01a7702` | `python3 bench/salidas-cota-audio/medir.py` (stderr capturado). |
-| `matriz_parcial.json` | 143 859 | `088a38939414f90d6bcd57be6a4ad0b63c0a048cf73ba6edd08829365c499af3` | Salida parcial de la misma orden: el script escribe este fichero **antes** de fallar. |
+| `medir.py` | 5 929 | `ce1e442e9165067d2217245db26a23cea9b061865c5bb525d26134ed0194a406` | Hand-written source, commit `8765303`. |
+| `ejecucion.log` | 787 | `869986b2d9f96c9623d88c74b4e0995167b6049752ef222576f4e2e7e01a7702` | `python3 bench/salidas-cota-audio/medir.py` (stderr captured). |
+| `matriz_parcial.json` | 143 859 | `088a38939414f90d6bcd57be6a4ad0b63c0a048cf73ba6edd08829365c499af3` | Partial output of the same order: the script writes this file **before** of failure. |
 
-**MEDIDO el 01/09/2026 (worker2, tres intentos independientes):** se reejecutó
-`python3 bench/salidas-cota-audio/medir.py` tres veces (con timeout de 180 s y de 60 s).
-Las tres reproducen exactamente el mismo error, en el mismo sitio:
+**MEASURED on 01/09/2026 (worker2, three independent attempts):** she's gone
+`python3 bench/salidas-cota-audio/medir.py` 3 times (with timeout 180 and 60 s).
+The three reproduce the exact same error, in the same place:
 
 ```
 ValueError: max() iterable argument is empty
 ```
 
-en `tabla()` (`medir.py:54`). **Corrección sobre un borrador anterior de este mismo
-manifiesto:** `matriz_parcial.json` **NO sale byte a byte idéntico** entre ejecuciones —
-verificado con `sha256sum` antes/después de cada reejecución, el hash cambia siempre
-(ej. `088a3893…` → `7daf429c…`) porque el fichero incluye un campo `ms` (tiempo de cada
-invocación de `ffmpeg`) que no es determinista. Lo que SÍ es determinista y se comprobó
-en las tres pasadas: 96 filas, la misma clasificación por `rc` (0/48 `libopus` con
-`bytes>0`, 48/48 `aac` con `bytes>0`) y el mismo `ValueError` en la misma línea. Tras cada
-reejecución se restauró el fichero a su versión commiteada con
+in `tabla()` (`medir.py:54`). **Correction on an earlier draft of this same manifest:** `matriz_parcial.json` **The output differs at the byte level** between executions — verified with `sha256sum` before/after each refurbishment, the hash always changes (e.g.. `088a3893…` → `7daf429c…`) because the file includes a field `ms` (time of each invocation of `ffmpeg`) which is not deterministic, which is YES is deterministic and it was verified
+in the three pasts: 96 rows, same ranking by `rc` (0/48 `libopus` with
+`bytes>0`, 48/48 `aac` with `bytes>0`) and the same `ValueError` in the same line. After each refurbishment the file was restored to its commiteada version with
 `git checkout -- bench/salidas-cota-audio/matriz_parcial.json`.
 
-**Causa raíz (leída en el código, no adivinada):** `tabla()` calcula, para cada códec en
-`("aac","libopus")`, `rs=[x["factor_max"] for x in filas if x["codec"]==codec and
-x.get("factor_max")]` y luego `max(rs)`. Para `libopus` todas las filas de la matriz
-terminan sin `factor_max` (el códec de audio Opus dentro de contenedor `.webm` con vídeo
-`libx264` falla sistemáticamente en la combinación usada por `matriz()`, dejando
-`rs = []` para ese códec), así que `max([])` revienta. El bug es de construcción, no de
-entorno ni de recursos.
+**Root cause (read in the code, not guessed)):** `tabla()` calculate, for each codec in
+`("aac","libopus")`, `rs=[x["factor_max"] for x in filas if x["codec"]==codec and x.get("factor_max")]` and then `max(rs)`. For `libopus` all rows of the matrix end without `factor_max` (the audio codec Opus inside container `.webm` with video
+`libx264` systematically fails in the combination used by `matriz()`, leaving
+`rs = []` for that codec, so `max([])` the bug is of construction, not of environment or of resources.
 
-**PENDIENTE, declarado explícitamente:** no se corrige `medir.py` en esta tanda —no es del
-alcance de C41, que es documentar, no reescribir arneses ajenos— y el enfoque que este
-script perseguía (cotas por códec/build) quedó descartado por el propio proyecto a favor del
-criterio más simple de `bitrate-por-pista.md`. Este directorio se conserva como traza de un
-camino explorado y abandonado, tal como pide CLAUDE.md ("reportar los fallos como fallos").
+**PENDING, explicitly declared:** not corrected `medir.py` in this batch — it is not the scope of C41, that is to document, not rewrite other Arneses—and the approach that this script pursued (cotas por codec/build) was discarded by the project itself in favor of the simplest criterion of `bitrate-por-pista.md`. This directory is preserved as a path explored and abandoned, as requested by CLAUDE.md ("report failures as failures").

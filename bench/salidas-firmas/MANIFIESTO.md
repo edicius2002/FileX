@@ -1,61 +1,58 @@
-# `bench/salidas-firmas/` — datos crudos de F1 (el vocabulario de firmas del contrato)
+# `bench/salidas-firmas/` — raw data F1 (the vocabulary of contract signatures)
 
-**Todo lo que queda aquí es TEXTO** (scripts, `.json` de resultados y logs): **1,9 MB**.
-No hay una sola salida binaria versionada. Los ficheros que los censos escriben —los
-423 formatos de salida, las 598 aristas reejecutadas y las semillas— **se generan y se
-borran dentro de un directorio desechable** (`%TEMP%/…/scratchpad/f1`, fijado con la
-variable de entorno `F1_TMP`) y **nunca tocan la raíz del repositorio ni `bench/`**.
+**All that's left here is TEXT** (scripts, `.json` of results and logs): **1,9 MB**.
+There is no single versioned binary output. Files that the censuses write —the 423 output formats, output formats 598 edges with refurbished and seeds— **are generated and deleted within a disposable directory** (`%TEMP%/…/scratchpad/f1`, fixed with the environment variable `F1_TMP`) and **never touch the root of the repository or `bench/`**.
 
-**No se ha modificado nada de `bench/salidas-aristas/`**: se lee `muestra.json`,
-`semi_entrada.json`, `semi_salida*.json` y se importa `verificador_congelado.py`.
-Tampoco se ha tocado `bench/salidas-referencia/referencia.json`, ni `corpus/`, ni
-`repos/`, ni ningún documento maestro. **No se ha usado la GPU ni se ha pedido su lock.**
+**Nothing has been changed `bench/salidas-aristas/`**: read `muestra.json`,
+`semi_entrada.json`, `semi_salida*.json` and it matters `verificador_congelado.py`.
+It's not touched either `bench/salidas-referencia/referencia.json`, nor `corpus/`, nor
+`repos/`, nor any master document. **The GPU has not been used or its lock has been ordered.**
 
 ---
 
-## Instrumentos
+## Instruments
 
-| Fichero | Qué hace | Orden exacta |
+| File | What it does | Order exact |
 |---|---|---|
-| `_analiza_muestra.py` | Lee (sin tocar) `bench/salidas-aristas/muestra.json` y recalcula el punto de partida de E1: cuántos destinos tenían el punto 1 evaluable y **por qué** no lo tenían los demás | `python bench/salidas-firmas/_analiza_muestra.py` |
-| `_formatos.py` | Extrae de los 20 adaptadores de ConvertX los formatos de entrada y salida y construye los tres proxies de demanda (patrón oro, SnapOtter, nº de adaptadores) | `python bench/salidas-firmas/_formatos.py` |
-| `_censo_firmas.py` | **El censo empírico en Windows**: escribe cada formato de salida de ffmpeg / ImageMagick / Ghostscript 2-3 veces con contenidos distintos y mide qué posiciones de los 64 primeros bytes coinciden | `set F1_TMP=<dir desechable>` · `python bench/salidas-firmas/_censo_firmas.py local` |
-| `_cont_firmas.py` | Lo mismo dentro de `filex-convertx` para graphicsmagick, pandoc, calibre, libreoffice, vips, inkscape, potrace, assimp, dasel, libjxl, libheif, vtracer, resvg y dvisvgm | `docker cp bench/salidas-firmas/_cont_firmas.py filex-convertx:/tmp/f1/` · `docker cp bench/salidas-firmas/formatos.json filex-convertx:/tmp/f1/` · `docker exec filex-convertx python3 /tmp/f1/_cont_firmas.py` · `docker cp filex-convertx:/tmp/f1/cont_firmas.json bench/salidas-firmas/firmas_censo_contenedor.json` |
-| `_cont_pandoc3.py` | **Control de sesgo de semilla**: repite los 64 destinos de pandoc con una tercera semilla que empieza por prosa en vez de por un título | `docker cp bench/salidas-firmas/_cont_pandoc3.py filex-convertx:/tmp/f1/` · `docker exec filex-convertx python3 /tmp/f1/_cont_pandoc3.py` · `docker cp filex-convertx:/tmp/f1/pandoc3.json bench/salidas-firmas/pandoc3.json` |
-| `_clasifica.py` | Junta los dos censos y agrupa los 502 destinos por prefijo común | `python bench/salidas-firmas/_clasifica.py` |
-| `_categorias.py` | **Las tres categorías**, con la curación (y su motivo) de los cuatro sesgos del método | `python bench/salidas-firmas/_categorias.py` |
-| `_vocabulario.py` | Inventario del vocabulario viejo frente al nuevo | `python bench/salidas-firmas/_vocabulario.py` |
-| `_valida_tabla.py` | **La prueba de falsos positivos ancha**: escribe los 385 destinos locales y pasa el punto 1 sobre cada salida legítima | `python bench/salidas-firmas/_valida_tabla.py` |
-| `_regresion53.py` | **El listón**: las 53 salidas del patrón oro con los dos motores, más los fallos fabricados | `python bench/salidas-firmas/_regresion53.py` |
-| `_remuestra.py` | Reejecuta **la misma muestra de E1** (498 + 100) y mide el punto 1 con el vocabulario viejo y con el nuevo | `python bench/salidas-firmas/_remuestra.py` |
-| `_analiza_remuestra.py` | La cifra del informe y el reparto del 88 % | `python bench/salidas-firmas/_analiza_remuestra.py` |
-| `_g6.py` | Aplica la regla **G6** a las 598 filas ya medidas rematerializando solo las 188 semillas de entrada, sin volver a convertir | `python bench/salidas-firmas/_g6.py` |
-| `_categoria3.py` | La pregunta de diseño: los 22 destinos en los que `magick` entrega un PNG, y el punto ciego del crudo sin cabecera | `python bench/salidas-firmas/_categoria3.py` |
-| `_coste.py` | Coste del vocabulario ampliado, con los dos testigos de ruido | `python bench/salidas-firmas/_coste.py` |
-| `_inventario_cont.sh` | `command -v` de los 24 binarios dentro del contenedor | `docker cp … filex-convertx:/tmp/inv.sh` · `docker exec filex-convertx sh /tmp/inv.sh` |
+| `_analiza_muestra.py` | Lee (no touching)) `bench/salidas-aristas/muestra.json` and recalculate the starting point of E1: how many destinations had the point 1 and evaluation **why** they didn't have it | `python bench/salidas-firmas/_analiza_muestra.py` |
+| `_formatos.py` | Extrae from the 20 convertX adapters input and output formats and builds the three demand proxies (golden pattern, SnapOtter, not adapters)) | `python bench/salidas-firmas/_formatos.py` |
+| `_censo_firmas.py` | **Empirical census in Windows**: writes each FFmpeg output format / ImageMagick / Ghostscript 2-3 times with different contents and measure which positions of the 64 first bytes match | `set F1_TMP=<dir desechable>` · `python bench/salidas-firmas/_censo_firmas.py local` |
+| `_cont_firmas.py` | Same thing inside `filex-convertx` for graphicsmagick, Pandoc, caliber, LibreOffice, vips, inkscape, potrace, assimp, dasel, libjxl, libheif, vtracer, resvg and dvisvgm | `docker cp bench/salidas-firmas/_cont_firmas.py filex-convertx:/tmp/f1/` · `docker cp bench/salidas-firmas/formatos.json filex-convertx:/tmp/f1/` · `docker exec filex-convertx python3 /tmp/f1/_cont_firmas.py` · `docker cp filex-convertx:/tmp/f1/cont_firmas.json bench/salidas-firmas/firmas_censo_contenedor.json` |
+| `_cont_pandoc3.py` | **Seed bias control**: repeat them 64 Pandoc destinations with a third seed that begins by prose instead of by a title | `docker cp bench/salidas-firmas/_cont_pandoc3.py filex-convertx:/tmp/f1/` · `docker exec filex-convertx python3 /tmp/f1/_cont_pandoc3.py` · `docker cp filex-convertx:/tmp/f1/pandoc3.json bench/salidas-firmas/pandoc3.json` |
+| `_clasifica.py` | Together the two censuses and groupings 502 destinations by common prefix | `python bench/salidas-firmas/_clasifica.py` |
+| `_categorias.py` | **The three categories**, with the healing (and its motive) of the four biases of the method | `python bench/salidas-firmas/_categorias.py` |
+| `_vocabulario.py` | Inventory of old vocabulary compared with the new | `python bench/salidas-firmas/_vocabulario.py` |
+| `_valida_tabla.py` | **The Test of Fake-Black Positives**: writes the 385 local destinations and pass the point 1 on each legitimate output | `python bench/salidas-firmas/_valida_tabla.py` |
+| `_regresion53.py` | **The slack**: the 53 gold standard outputs with the two engines, plus the faults manufactured | `python bench/salidas-firmas/_regresion53.py` |
+| `_remuestra.py` | Reejecuta **the same sample E1** (498 + 100) and measure the point 1 with the old vocabulary and with the new | `python bench/salidas-firmas/_remuestra.py` |
+| `_analiza_remuestra.py` | The report figure and the distribution of the 88 % | `python bench/salidas-firmas/_analiza_remuestra.py` |
+| `_g6.py` | Apply the rule **G6** at 598 rows already measures rematerializing only the 188 input seeds, without re-examine | `python bench/salidas-firmas/_g6.py` |
+| `_categoria3.py` | The design question: the 22 destinations where `magick` delivers a PNG, and the blind spot of the headless crude | `python bench/salidas-firmas/_categoria3.py` |
+| `_coste.py` | Extended vocabulary end, with the two noise witnesses | `python bench/salidas-firmas/_coste.py` |
+| `_inventario_cont.sh` | `command -v` of the 24 binaries inside the container | `docker cp … filex-convertx:/tmp/inv.sh` · `docker exec filex-convertx sh /tmp/inv.sh` |
 
-## Resultados
+## Results
 
-| Fichero | Contenido | Sección del informe |
+| File | Contents | Report section |
 |---|---|---|
-| `formatos.json` | Los 895 formatos de entrada y 502 de salida, por adaptador, con los tres proxies de demanda | §1 |
-| `firmas_censo_local.json` | Censo empírico de ffmpeg (202), ImageMagick (183) y Ghostscript (18): cabeceras en hexadecimal de cada muestra | §2 |
-| `firmas_censo_contenedor.json` | Ídem para los 14 motores del contenedor | §2 |
-| `pandoc3.json` | El control de tres semillas sobre los 64 destinos de pandoc | §2.3 |
-| `clasificacion.json` | Los 502 destinos con su prefijo común, su longitud y las cabeceras de dos muestras | §2 |
-| `categorias.json` | **Los 502 destinos en las tres categorías**, con vocabulario viejo y nuevo, y el motivo de cada veredicto | §3 |
-| `vocabulario.json` | Los 24 nombres viejos, los 147 nuevos y las 338 extensiones | §4 |
-| `valida_tabla.json` | 385 destinos locales escritos y pasados por el punto 1 | §6.2 |
-| `regresion53.json` | Las 53 salidas del patrón oro × 2 motores, más 9 fallos fabricados | §6.1 |
-| `remuestra.json` | Las 598 aristas de E1 reejecutadas, con firma vieja, firma nueva y veredicto del punto 1 | §5 |
-| `resumen_remuestra.json` | La cifra, el reparto del 88 % y la lista de sospechosos | §5 |
-| `g6.json` | Las 19 aristas de la muestra en las que G6 se dispara, con la firma de la entrada de cada uno de los 188 formatos | §5.4 |
-| `categoria3.json` | Los 22 destinos que devuelven un PNG y el experimento del crudo | §7 |
-| `coste.json` | Coste de `firma_real` viejo/nuevo y del contrato sobre las 53 | §6.3 |
-| `muestra_inventario.json` | Los 257 destinos y 188 orígenes distintos de la muestra de E1 | §5 |
-| `log-*.txt` | La salida por pantalla de cada tanda, incluidos los testigos de ruido | — |
+| `formatos.json` | The 895 input and input formats 502 for the output, by adapter, with the three proxies of demand | §1 |
+| `firmas_censo_local.json` | Empirical census of FFmpeg (202), ImageMagick (183) and Ghostscript (18): hexadecimal headers of each sample | §2 |
+| `firmas_censo_contenedor.json` | Idem for the 14 engines of container | §2 |
+| `pandoc3.json` | Control of three seeds over the 64 destinations of Pandoc | §2.3 |
+| `clasificacion.json` | The 502 destinations with their common prefix, length and two-sample headers | §2 |
+| `categorias.json` | **The 502 destinations in the three categories**, with old and new vocabulary, and the motive of each verdict | §3 |
+| `vocabulario.json` | The 24 old names, the 147 new and new 338 extensions | §4 |
+| `valida_tabla.json` | 385 local destinations written and passed by the point 1 | §6.2 |
+| `regresion53.json` | The 53 gold standard outputs × 2 engines, more 9 manufactured failures | §6.1 |
+| `remuestra.json` | The 598 edges of E1 with old signature, new signature and verdict of the point 1 | §5 |
+| `resumen_remuestra.json` | The figure, the distribution of the 88 % and the list of suspects | §5 |
+| `g6.json` | The 19 edges of the sample in which G6 it shoots, with the signature of the entrance of each of the 188 formats | §5.4 |
+| `categoria3.json` | The 22 destinations that return a PNG and the experiment of crude | §7 |
+| `coste.json` | Cost of `firma_real` old/new and contract on 53 | §6.3 |
+| `muestra_inventario.json` | The 257 destinations and 188 origins other than the sample of E1 | §5 |
+| `log-*.txt` | The screen output of each round, including the noise witnesses | — |
 
-## Reproducción completa
+## Full reproduction
 
 ```
 set F1_TMP=%TEMP%\f1
@@ -80,12 +77,7 @@ python bench/salidas-firmas/_categoria3.py
 python bench/salidas-firmas/_coste.py
 ```
 
-**Nada de esto necesita GPU.** El censo local tarda ~4 min, el del contenedor ~13 min
-(LibreOffice y Calibre son el 90 %), la reejecución de la muestra ~12 min.
+**None of this needs GPU.** Local census takes ~4 min, the container ~13 min (LibreOffice and Calibre are the 90 %), the refurbishment of the sample ~12 min.
 
-**Semillas.** El censo usa tres imágenes de ruido con semillas y geometrías distintas
-(64×48, 100×70, 37×23), tres vídeos con distinto patrón, duración **y pista de audio**,
-tres audios (seno 440 Hz, ruido blanco, seno 110 Hz), dos subtítulos y dos PDF. Las
-razones de que sean distintos hasta ese punto están en §2.2 del informe: con dos senos
-de la misma fase, los formatos de PCM crudo salían con un «marcador» de 64 bytes que era
-la señal.
+**Seeds.** The census uses three images of noise with different seeds and geometries (64×48, 100×70, 37×23), three videos with different pattern, duration **and audio track**, three audios (synthesis 440 Hz, white noise, breast 110 Hz), two subtitles and two PDFs. The reasons for them being different to that point are in §2.2 of the report: with two breasts of the same phase, raw PCM formats came out with a "marker" of the 64 bytes that was
+the signal.

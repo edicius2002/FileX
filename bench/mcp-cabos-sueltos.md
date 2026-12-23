@@ -1,48 +1,40 @@
-# Los cinco cabos sueltos de la línea MCP, cerrados
+# Five open questions from the MCP evaluation
 
-**Fecha:** 21 de agosto de 2026. Máquina: Windows 10 Home 19045, 12 núcleos, Python 3.11.9,
-Node v22.23.2, WSL2 (Ubuntu, Python 3.14.4). **Sin GPU.**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/mcp-cabos-sueltos.md)
 
-Este informe cierra los cinco cabos que `RESULTADOS-MCP.md` §13 y sus tres informes dejaron
-abiertos. Código y datos crudos: **`bench/salidas-mcp-cabos/`**.
+**Date:** 21 August 2026. Machine: Windows 10 Home 19045, 12 cores, Python 3.11.9, Node v22.23.2, WSL2 (Ubuntu, Python 3.14.4). **Without GPU.**
 
-> **Convención del proyecto.** Cada afirmación va marcada **MEDIDO** (hay una salida literal
-> en `bench/salidas-mcp-cabos/*.json`, `*.jsonl`, `*.log` o `*.txt` que la respalda) o
-> **PENDIENTE** (no se ha ejecutado). Donde el resultado contradice a un documento del
-> proyecto, se dice y se señala el documento.
+This report closes the five corporals `RESULTADOS-MCP.md` §13 and their three reports left open. Code and raw data: **`bench/salidas-mcp-cabos/`**.
 
-> **`.mcp.json`.** Se hizo copia en `bench/salidas-mcp-cabos/mcp.json.bak` antes de tocarla, se
-> añadió un servidor de prueba **solo de proyecto**, y se restauró al terminar. `git status`
-> la da limpia. **`~/.claude.json` no se tocó en ningún momento.**
+> **Convention on the draft.** Each statement is marked **MEASURED** (there's a literal output in `bench/salidas-mcp-cabos/*.json`, `*.jsonl`, `*.log` or `*.txt` backing it) or
+> **PENDING** (where the result contradicts a project document, the document is said and noted.
+
+> **`.mcp.json`.** It made a copy in `bench/salidas-mcp-cabos/mcp.json.bak` before touching it, a test server was added **project only**, and it was restored after it was finished. `git status` the clean dam. **`~/.claude.json` it was not touched at any time.**
 
 ---
 
-## 0. Resumen ejecutivo
+## 0. Executive summary
 
-| Cabo | Veredicto | Lo que más cambia |
+| Cape Verde | Verdict | What changes the most |
 |---|---|---|
-| **1 — `mcp 2.0.0` contra clientes reales** | **CERRADO. Sobrevive, y con holgura** | Claude Code negocia **2025-11-25, no 2026-07-28**. Toda la maquinaria de `NoBackChannelError` / `InputRequiredResult` **no llega a ejercitarse hoy**. Pero **las anotaciones no llegan al modelo**: solo cruzan `description` e `inputSchema` |
-| **2 — El patrón condicional de roots** | **CERRADO. Escrito y demostrado en los 4 casos** | El resolver decide si pregunta: devolver el marcador `ListRoots()` dispara el `-32021`; devolver un `ListRootsResult` construido a mano lo esquiva. **Nunca aborta** |
-| **3 — Suite de `image-worker-mcp`** | **CERRADO. 117 tests, 6 ficheros, 6,43 s, 0 fallos** | Sus 2 tests de HEIC **sí verifican la salida** (`sharp().metadata()`), que es justo lo que le falta a `ffmpeg-mcp-lite`. Pero **consagran en un test el antipatrón de contenido encubierto** |
-| **4 — El deadlock en las otras 23** | **CERRADO, y peor de lo que se creía** | 6 de 6 representantes cuelgan con la salida preexistente. Y **`-y` no basta**: medido A/B, `stdin` heredado cuelga **2 de 5** con todas las banderas correctas; con `stdin=DEVNULL`, **0 de 5** |
-| **5 — La ventana TOCTOU real** | **CERRADO. R8 CONFIRMADA, con el mecanismo corregido** | La ventana es **el 99,6 % de la conversión** (9.758 ms de 9.794 ms). El vector que funciona **no es sustituir el fichero** —lo deniegan Windows y POSIX por vías distintas— sino **escribir en sitio**, que funciona en las dos. Copiar cuesta **0,12 %** de la conversión… salvo en `inspect`, donde cuesta **1,32×** |
+| **1 — `mcp 2.0.0` against real customers** | **Survive, and with soot** | Claude Code negotiates **2025-11-25, no 2026-07-28**. All machinery of the `NoBackChannelError` / `InputRequiredResult` **he doesn't get to work out today**. But **the annotations do not reach the model**: just cross `description` and `inputSchema` |
+| **2 — The Probation Pattern of roots** | **CLOSED. Written and proven in the 4 cases** | The solution decides if you ask: return the marker `ListRoots()` shoot the `-32021`; return a `ListRootsResult` hand-built. **Never abort** |
+| **3 — Suite `image-worker-mcp`** | **CLOSED. 117 tests, 6 files, 6,43 s, 0 failures** | Yours 2 HEIC tests **yes, they verify the output** (`sharp().metadata()`), that is just what is missing `ffmpeg-mcp-lite`. But **the anti-pattern of covert content is in a test** |
+| **4 — The deadlock in the others 23** | **CLOSED, AND WORRIED TO BE THOUGHT** | 6 of 6 representatives hang with the pre-existing output **`-y` it's not enough**: as measured A/B, `stdin` inherited hang **2 of 5** with all the correct flags; with `stdin=DEVNULL`, **0 of 5** |
+| **5 — The actual TOCTOU window** | **CLOSED. R8 CONFIRMADA, with the corrected mechanism** | The window is **the 99,6 % of conversion** (9.758 ms 9.794 ms). The vector that works **is not to replace the file** —they deny it Windows and POSIX by different channels—but they deny it **write on site**, that works in the two. Copying costs **0,12 %** of conversion... except in `inspect`, where it costs **1,32×** |
 
 ---
 
-## 1. Cabo 1 — `mcp 2.0.0` contra clientes reales
+## 1. Cape Verde 1 — `mcp 2.0.0` against real customers
 
-`bench/sdk-mcp-capacidades.md` recomienda `mcp>=2.0.0` y su §1.4 avisa de que todo el informe
-es Python contra Python. Aquí se enfrenta a **Claude Code 2.1.238**, un cliente escrito en
-TypeScript sobre el SDK oficial de Node.
+`bench/sdk-mcp-capacidades.md` recommended `mcp>=2.0.0` and its §1.4 he says the whole report is Python against Python **Claude Code 2.1.238**, a client written in TypeScript about Node's official SDK.
 
-**Montaje.** Servidor MCP mínimo sobre `mcp 2.0.0` (`cabo1_srv_2x.py`, venv `.venv-mcp-sdk-2x`)
-con cinco herramientas, un recurso y un prompt. Registra en `cabo1_srv_log.jsonl` todo lo que
-puede saber del cliente. Se dio de alta en la `.mcp.json` **del proyecto** y se ejercitó con
+**Amount.** Minimum MCP server on `mcp 2.0.0` (`cabo1_srv_2x.py`, venv `.venv-mcp-sdk-2x`) with five tools, a resource and a prompt `cabo1_srv_log.jsonl` all you can know about the client `.mcp.json` **of the project** and exercised with
 `claude -p … --mcp-config <fichero del proyecto> --strict-mcp-config`.
 
-### 1.1 El servidor sobrevive, y el protocolo que se negocia NO es el moderno
+### 1.1 The server survives, and the protocol that is negotiated is NOT the modern
 
-**MEDIDO** (`cabo1_srv_log.jsonl`, evento `llamada:filex_radiografia`):
+**MEASURED** (`cabo1_srv_log.jsonl`, event `llamada:filex_radiografia`):
 
 ```json
 {"protocolo_negociado": "2025-11-25",
@@ -56,177 +48,128 @@ puede saber del cliente. Se dio de alta en la `.mcp.json` **del proyecto** y se 
  "sdk_mcp": "2.0.0"}
 ```
 
-Cinco lecturas, todas MEDIDO:
+Five readings, all of the media:
 
-1. **Un servidor sobre `mcp 2.0.0` habla sin fricción con el cliente real.** Cero errores,
-   cero avisos de deprecación en el intercambio, las herramientas responden. **La
-   recomendación de `bench/sdk-mcp-capacidades.md` §2.6 aguanta la prueba de fuego.**
-2. **Se negocia `2025-11-25`, la era clásica.** Claude Code 2.1.238 va **una era por detrás**
-   del `LATEST_PROTOCOL_VERSION` del SDK de Python. Esto es lo más importante del cabo, y ver
-   §1.5.
-3. **El cliente declara `roots` con `listChanged: true` y `elicitation: {}`.** No declara
-   `sampling`. La capacidad de la que depende R13 **está ahí**.
-4. **Manda un root, y es el directorio del proyecto**: `file:///D:/Work/research/FileX`
-   (`llamada:filex_roots_efectivos`). La intersección con la lista inmutable del servidor
-   (`D:\Work\research\FileX\corpus`) dio `INTERSECADO → ["D:\\Work\\research\\FileX\\corpus"]`:
-   el cliente es **más ancho** que el servidor, así que gana el servidor. **R13 funcionando
-   contra un cliente real.**
-5. **Manda `progress_token` en cada llamada**, más una extensión propia
-   `claudecode/toolUseId`. El canal de progreso está disponible sin pedirlo.
+1. **A server on `mcp 2.0.0` speaks without friction with the real client.** Zero errors, zero precation notices in exchange, tools respond. **Recommendation `bench/sdk-mcp-capacidades.md` §2.6 hold the fire test.**
+2. **Negotiation `2025-11-25`, the classic era.** Claude Code 2.1.238 go **one was behind** of the `LATEST_PROTOCOL_VERSION` Python's SDK. This is the most important thing in the end, and see §1.5.
+3. **The client declares `roots` with `listChanged: true` and `elicitation: {}`.** No
+   `sampling`. The capacity of which it depends R13 **it's there**.
+4. **Send a root, and it's the project directory**: `file:///D:/Work/research/FileX` (`llamada:filex_roots_efectivos`). Intersection with the server's unchanging list (`D:\Work\research\FileX\corpus`) returned `INTERSECADO → ["D:\\Work\\research\\FileX\\corpus"]`:
+   the client is **wider** that the server, so win the server. **R13 working against a real client.**
+5. **Manda `progress_token` in every call**, more an extension of its own
+   `claudecode/toolUseId`. The progress channel is available without asking for it.
 
-### 1.2 Lo que se pierde por el camino: **las anotaciones no llegan al modelo**
+### 1.2 What is lost in the way: **the annotations do not reach the model**
 
-Es el hallazgo del cabo. Se le preguntó al propio Claude Code qué veía en su catálogo
-(`cabo1_claude_run2.json`, respuesta literal guardada). **MEDIDO:**
+It is the find of the corporal. Claude Code himself was asked what he saw in his catalogue (`cabo1_claude_run2.json`, verbatim response saved). **MEASURED:**
 
-| Lo que el servidor declara | ¿Llega al modelo? |
+| What the server declares | Get to the model? |
 |---|---|
-| `description` | **Sí**, literal |
-| `inputSchema` (`parameters`) | **Sí**, literal |
+| `description` | **Yes**, verbatim |
+| `inputSchema` (`parameters`) | **Yes**, verbatim |
 | `annotations.readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint` | **No** |
-| `annotations.title` y el `title` de la herramienta | **No** |
+| `annotations.title` and the `title` tool | **No** |
 | `_meta` (`{"filex/marca": "cabo1", …}`) | **No** |
 | `outputSchema` | **No** |
 | `icons` | **No** |
 
-La prueba limpia es `filex_destructiva`, declarada `destructiveHint=true, openWorldHint=true`.
-El modelo supo que era destructiva **solo porque el autor lo escribió dentro de la
-descripción**. Palabras del propio cliente:
+Clean test is `filex_destructiva`, declared `destructiveHint=true, openWorldHint=true`.
+The model knew it was destructive **only because the author wrote it within the description**. Words of the client:
 
-> «El caso de `filex_destructiva` lo demuestra sin ambigüedad. […] Si esa frase no estuviera en
-> la descripción, para mí sería indistinguible de una herramienta de solo lectura. **Las
-> anotaciones del protocolo no cruzan hasta el modelo; solo cruza la descripción.**»
+> «The case of `filex_destructiva` it shows it without ambiguity. [...] If that phrase was not in the description, for me it would be indistinguishable from a single reading tool. **The annotations of the protocol do not cross to the model; it only crosses the description.**»
 
-**Y tampoco cambian el permiso.** Con el modo de permisos por defecto, `filex_radiografia`
-—marcada `readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false`—
-fue **denegada igual** (`cabo1_permisos.json`):
+**And they don't change the permission either.** With default permission mode, `filex_radiografia` —marked `readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=false`— was **denied equal** (`cabo1_permisos.json`):
 
 ```json
 "permission_denials": [{"tool_name": "mcp__filex-cabo1__filex_radiografia", "tool_input": {}}]
 ```
 
-> **Qué cambia en las reglas.** `RESULTADOS-MCP.md` §9.1 mantiene «anotar `readOnlyHint` /
-> `destructiveHint`» como regla confirmada, con el argumento de que **0 de 3** servidores de
-> multimedia anotan y que anotar sería «una ventaja diferencial real». **Eso hay que matizarlo:
-> medido contra el cliente real más probable, anotar no produce ninguna diferencia observable —
-> ni en lo que ve el modelo, ni en el permiso.** La regla sigue valiendo (es barata, es
-> correcta según la especificación, y otros clientes pueden usarla), pero **no puede ser el
-> sitio donde vive una advertencia de seguridad**. Lo que el modelo lee es la `description`; lo
-> que impide una operación prohibida es el núcleo (R10).
+> **What changes in rules.** `RESULTADOS-MCP.md` §9.1 maintains “anotar” `readOnlyHint` /
+> `destructiveHint`» as a confirmed rule, with the argument that **0 of 3** multimedia servers score and score would be “a real differential advantage». **That's what we need to kill:
+> measured against the most likely actual customer, annoting does not produce any observable difference — nor in what the model sees, nor in the permission.** The rule is still worth (it is cheap, it is correct according to the specification, and other customers can use it), but **it can't be the place where a security warning lives**. What the model reads is the `description`; which prevents a forbidden operation is the core (R10).
 
-### 1.3 `ImageContent` sí es un canal distinto — y cuesta por píxel, no por byte
+### 1.3 `ImageContent` yes it is a different channel — and it costs by pixel, not by byte
 
-**MEDIDO.** `filex_imagen` devuelve un `ImageContent` nativo. Dos observaciones:
+**MEASURED.** `filex_imagen` returns a `ImageContent` native. Two observations:
 
-- Con un PNG de **1×1**, el modelo recibió un marcador de error de la API de visión
-  (`invalid_request_error: Could not process image`) — **no** una cadena base64. El bloque se
-  enrutó **como imagen**, y falló por ser demasiado pequeña.
-- Con `corpus/imagen/tipico.png` (**42.855 B, 1920×1080**), el modelo **vio la imagen**:
-  describió el degradado azul→amarillo y el texto «FileX test» (`cabo1_claude_run3.json`).
+- With a PNG **1×1**, the model received a vision API error marker (`invalid_request_error: Could not process image`) — **no** a base chain64. The block was ruined **as image**, and failed to be too small.
+- With `corpus/imagen/tipico.png` (**42.855 B, 1920×1080**), model **saw the image**:
+  described the blue degraded→yellow and text «FileX test» (`cabo1_claude_run3.json`).
 
-**El coste, medido en A/B con el mismo prompt** (`cabo1_ab_imagen.json` /
+**Cost, measured in A/B with the same prompt** (`cabo1_ab_imagen.json` /
 `cabo1_ab_texto.json`, `usage.cache_creation_input_tokens`):
 
-| Llamada | `cache_creation_input_tokens` |
+| Call | `cache_creation_input_tokens` |
 |---|---:|
 | `filex_imagen(tipico.png)` | **12.016** |
-| `filex_estructurada` (texto de 58 B) | **9.202** |
-| **diferencia atribuible al `ImageContent`** | **≈ 2.814 tokens** |
+| `filex_estructurada` (text 58 B) | **9.202** |
+| **difference attributable to `ImageContent`** | **≈ 2.814 tokens** |
 
-La predicción por el modelo de coste por píxel `w×h/750` da **2.765** para 1920×1080. Coincide.
+Prediction for the cost model per pixel `w×h/750` gives **2.765** for 1920×1080. Coincide.
 
-> **Esto matiza una cifra viva de `RESULTADOS-MCP.md` §2 (pregunta 6).** Los **0,93 tokens por
-> byte** allí medidos son el coste del **base64 dentro de texto** — el patrón de *contenido
-> encubierto* de §3. Para el **`ImageContent` nativo a través de un cliente real** el coste no
-> depende de los bytes sino de los píxeles:
+> **This kills a living figure of `RESULTADOS-MCP.md` §2 (question 6).** The **0,93 tokens by byte** there measured are the cost of **base64 inside text** — the pattern of *covert content* of §3. For the **`ImageContent` native through a real customer** the cost does not depend on the bytes but on the pixels:
 >
-> | Vía | `tipico.png` (42.855 B, 1920×1080) |
+> | Via | `tipico.png` (42.855 B, 1920×1080) |
 > |---|---:|
-> | base64 dentro de `TextContent` (0,93 tok/B) | ~39.855 tok |
-> | **`ImageContent` nativo (medido)** | **~2.814 tok** |
-> | asa (ruta + metadatos) | **32-72 tok** |
+> | base64 inside `TextContent` (0,93 tok/B) | ~39.855 tok |
+> | **`ImageContent` native (measure)** | **~2.814 tok** |
+> | asa (rut + metadata) | **32-72 tok** |
 >
-> **La conclusión no cambia, se refuerza en el sitio correcto.** El `ImageContent` nativo es
-> ×14 más barato que el antipatrón encubierto, y aun así **×39 a ×88 más caro que devolver la
-> ruta**. Sigue sin haber umbral que justifique devolver la imagen. Y sigue siendo cierto que
-> el criterio operativo debe ser **tokens de respuesta**: es lo único que captura las dos vías.
+> **The conclusion does not change, it is reinforced in the right place.** The `ImageContent` native ×14 cheaper than the covert antipattern, and yet **×39 to ×88 more expensive than returning the route**. There is still no threshold that justifies returning the image. And it remains true that the operating criterion should be **response tokens**: it's the only thing that captures the two tracks.
 
-### 1.4 `structuredContent` no compra nada del lado del modelo
+### 1.4 `structuredContent` don't buy anything from the model side
 
-**MEDIDO.** `filex_estructurada` declara `structured_output=True` y un `outputSchema` real. Lo
-que llegó al modelo fue una línea de texto:
+**MEASURED.** `filex_estructurada` declares `structured_output=True` and a `outputSchema` what came to the model was a line of text:
 
 ```json
 {"formato":"png","ancho":1,"alto":1,"ruta":"D:/tmp/x.png"}
 ```
 
-Indistinguible de un `TextContent` con el mismo JSON serializado a mano, y sin el
-`outputSchema` a la vista. **Confirma por otra vía el «dato incómodo» de `RESULTADOS-MCP.md`
-§4:** `outputSchema` presente no significa contrato de salida útil; aquí ni siquiera llega.
+Indistinguishable from a `TextContent` with the same JSON hand-series, and without the
+`outputSchema` to the. **Confirms on another way the " uncomfortable data" `RESULTADOS-MCP.md` §4:** `outputSchema` present does not mean useful output contract; here does not even arrive.
 
-### 1.5 Las dos consecuencias operativas del protocolo `2025-11-25`
+### 1.5 The two operational consequences of the protocol `2025-11-25`
 
-**MEDIDO, y desactiva —por ahora— el riesgo principal de `mcp 2.0.0`:**
+**MEASURED, and disable — for now — the main risk of `mcp 2.0.0`:**
 
-1. **`session.list_roots()` funciona** contra Claude Code, porque en `2025-11-25` sí hay canal
-   de vuelta. El `NoBackChannelError` de `sdk-mcp-capacidades.md` §2.3 es real, pero **hoy no
-   se dispara con este cliente**.
-2. **`Resolve(ListRoots)` usa la vía clásica** (petición servidor→cliente a mitad de llamada),
-   no `InputRequiredResult`. Es decir: **el cuerpo de la herramienta NO se ejecuta dos veces**
-   con este cliente. La regla de idempotencia de `sdk-mcp-capacidades.md` §2.4 sigue siendo
-   necesaria —el cliente se actualizará— pero **no es urgente**.
+1. **`session.list_roots()` works** against Claude Code, because in `2025-11-25` there's a channel back `NoBackChannelError` of `sdk-mcp-capacidades.md` §2.3 it's real, but **today you don't shoot with this client**.
+2. **`Resolve(ListRoots)` use the classic track** (request server→half-call client), no `InputRequiredResult`. That is: **the body of the tool is NOT executed twice** with this client `sdk-mcp-capacidades.md` §2.4 remains necessary — the client will be updated — but **it's not urgent**.
 
-> **La recomendación queda reforzada, no debilitada:** construir sobre `mcp>=2.0.0` es lo
-> correcto **precisamente porque** negocia hacia abajo. FileX se escribe una vez y funciona en
-> las tres eras. Lo que hay que quitar del plan es la urgencia: el código de
-> `Resolve(ListRoots)` hay que escribirlo, pero el camino que hoy se ejercita es el clásico.
+> **The recommendation is strengthened, not weakened:** build on `mcp>=2.0.0` it's the right thing **precisely because** FileX is written once and works in the three eras. What needs to be removed from the plan is the urgency: the code
+> `Resolve(ListRoots)` you have to write it, but the way that you exercise today is the classic.
 
-### 1.6 Un detalle operativo que FileX va a sufrir al distribuirse
+### 1.6 An operating detail that FileX will suffer when distributing
 
-**MEDIDO** (`cabo1_claude_mcp_list.txt`). Al añadir el servidor a `.mcp.json`, `claude mcp list`
-respondió:
+**MEASURED** (`cabo1_claude_mcp_list.txt`). Adding the server to `.mcp.json`, `claude mcp list` responded:
 
 ```
 filex-cabo1: … - ⏸ Pending approval (run `claude` to approve)
 ```
 
-**Cualquier cambio en la `.mcp.json` del proyecto vuelve a poner el servidor en «pendiente de
-aprobación»**, y la aprobación es interactiva. Para FileX significa que un `filex init` que
-escriba la `.mcp.json` **no deja el servidor conectado**: hace falta un paso humano. Conviene
-decirlo en la documentación de instalación en vez de que lo descubra el usuario.
+**Any change in the `.mcp.json` the project puts the server back in “approval dependent»**, and the approval is interactive. For FileX means that a `filex init` that writes the `.mcp.json` **does not leave the connected server**: a human step is needed. It should be said in the installation documentation instead of the user discovering it.
 
-*(En la misma ejecución, los dos servidores preexistentes —`markitdown` y `docling`— fallaron
-el health-check con `connection timed out after 30000ms`. Se comprobaron a mano y arrancan; el
-timeout de 30 s del comprobador es corto para ellos. No afecta a este cabo.)*
+*(In the same execution, the two pre-existing servers —`markitdown` and `docling`— failed the health-check with `connection timed out after 30000ms`. They were checked by hand and started; timeout 30 s of the verifier is short for them. It does not affect this end.)*
 
-### 1.7 Lo que este cabo NO cerró — **dos de ellos, cerrados el 22/08 en `bench/mcp-cabos-2.md`**
+### 1.7 What this end did not close — **two of them, closed the 22/08 in `bench/mcp-cabos-2.md`**
 
-> **`resources` / `prompts` («cero lecturas, no se pidió»): CERRADO, y el matiz importa.** El **cliente sí** los enumera —`resources/list` y `prompts/list`, n=1 cada uno, justo después de `tools/list`—; no era que no preguntara, es que no se le había pedido al modelo que los usara. **Pero el MODELO no los ve**: responde «NINGUNO». **Declararlos es coste sin retorno** (§3 de aquel informe).
+> **`resources` / `prompts` («zero readings, not asked for»: CLOSED, and the nuance matters.** The **client** the lists —`resources/list` and `prompts/list`, n=1 each, right after `tools/list`—; it wasn't that I didn't ask, it was that the model had not been asked to use them. **But the MODEL doesn't see them**: responds "NONE». **Declaring them is cost without return** (§3 of that report).
 >
-> **`notifications/roots/list_changed`: capacidad MEDIDA.** Claude Code 2.1.238 declara `roots.listChanged: true` en su `initialize`, así que FileX puede **cachear los roots por sesión e invalidar con la notificación**. *Observar una emisión real* sigue PENDIENTE (§2 de aquel informe).
+> **`notifications/roots/list_changed`: capacity.** Claude Code 2.1.238 declares `roots.listChanged: true` in its `initialize`, so FileX can **cachear the roots per session and invalidate with notification**. *Watch a real emission* still pending (§2 of that report).
 
-- **PENDIENTE:** si Claude Code emite `notifications/roots/list_changed`. No hay forma de
-  cambiar los roots a mitad de una sesión headless.
-- **PENDIENTE:** si Claude Code expone recursos (`resources/list`) y prompts (`prompts/list`)
-  al modelo. El servidor los declara y registró **cero** lecturas, pero tampoco se le pidió
-  que los usara.
-- **Observación con reserva:** en esta versión las herramientas MCP le llegaron al modelo
-  **diferidas** (solo el nombre; descripción y esquema hasta una búsqueda explícita). Si eso es
-  el comportamiento general, el «coste de catálogo» de `RESULTADOS-MCP.md` §4 **no se paga por
-  adelantado** en este cliente. Es una observación de una sola sesión y depende de la
-  configuración; **marcada PENDIENTE** de una medición dedicada.
+- **PENDING:** if Claude Code issues `notifications/roots/list_changed`. There's no way to change the roots in the middle of a headless session.
+- **PENDING:** if Claude Code exposes resources (`resources/list`) and prompts (`prompts/list`) the server declares and recorded **zero** readings, but he was not asked to use them either.
+- **Observation with reservation:** in this version the MCP tools came to the model
+  **deferred** (only the name; description and scheme to an explicit search). If that is the general behavior, the " catalog cost" of `RESULTADOS-MCP.md` §4 **not paid in advance** in this client. It is a one-session observation and depends on the configuration; **marked PENDING** of a dedicated measurement.
 
 ---
 
-## 2. Cabo 2 — El patrón condicional de roots
+## 2. Cape Verde 2 — The Probation Pattern of roots
 
-`bench/sdk-mcp-capacidades.md` §2.6 dejó **PENDIENTE** el patrón exacto: `Resolve(ListRoots)`
-como dependencia dura **aborta la llamada entera** con `-32021` si el cliente no declara roots,
-que es lo contrario de lo que exige **R13**.
+`bench/sdk-mcp-capacidades.md` §2.6 left **PENDING** the exact pattern: `Resolve(ListRoots)` as a hard dependency **abort the entire call** with `-32021` if the customer does not declare roots, it is the opposite of what it demands **R13**.
 
-### 2.1 Dónde está la palanca
+### 2.1 Where's the lever
 
-Leído en `mcp/server/mcpserver/resolve.py:568-575` del SDK instalado:
+Read in `mcp/server/mcpserver/resolve.py:568-575` SDK installed:
 
 ```python
 if _is_marker(result):            # ListRoots() / Elicit() / Sample()
@@ -235,8 +178,7 @@ else:                                                #    _require_capability ->
     outcome = _accepted(result)   # <- un valor plano se acepta sin comprobar nada
 ```
 
-**El resolver decide si pregunta.** Y el resolver puede recibir el `Context`. Ese es el patrón
-que faltaba, y son **ocho líneas** (`cabo2_roots.py`):
+**The solution decides if you ask.** And the solution can receive `Context`. That's the missing pattern, and they're **eight lines** (`cabo2_roots.py`):
 
 ```python
 def roots_o_nada(ctx: Context) -> ListRoots | ListRootsResult:
@@ -249,7 +191,7 @@ def roots_o_nada(ctx: Context) -> ListRoots | ListRootsResult:
 RootsOpcionales = Annotated[ListRootsResult, Resolve(roots_o_nada)]
 ```
 
-La herramienta lo consume igual que la versión dura:
+The tool consumes it just as the hard version:
 
 ```python
 @server.tool()
@@ -257,27 +199,25 @@ def convert(roots: RootsOpcionales, ctx: Context) -> str:
     raices = raices_efectivas(RAICES_INMUTABLES, roots)   # interseca, o degrada
 ```
 
-### 2.2 Demostrado en los cuatro casos
+### 2.2 Demonstrated in the four cases
 
-`cabo2_srv.py` expone tres herramientas idénticas salvo en cómo piden los roots, y `cabo2_cli.py`
-las ejercita en las dos eras × (cliente con roots / sin roots). **MEDIDO**
-(`cabo2_resultados.json`):
+`cabo2_srv.py` exposes three identical tools except in how they ask for the roots, and `cabo2_cli.py` exercises in the two eras × (client with roots / without roots). **MEASURED** (`cabo2_resultados.json`):
 
-| Protocolo | Cliente declara roots | `t_dura` (dependencia dura) | `t_condicional` (el patrón nuevo) | `t_cuerpo` (`session.list_roots()`) | `t_ping_final` |
+| Protocol | Client declares roots | `t_dura` (hard dependence) | `t_condicional` (the new pattern) | `t_cuerpo` (`session.list_roots()`) | `t_ping_final` |
 |---|---|---|---|---|---|
-| **2026-07-28** | **sí** | ✔ INTERSECADO (343 ms) | ✔ INTERSECADO (7 ms) | ✘ `NoBackChannelError` | ✔ pong |
-| **2026-07-28** | **no** | ✘ **`MCPError(-32021)` — aborta** (2 ms) | ✔ **DEGRADADO** (8 ms) | ✔ DEGRADADO (3 ms) | ✔ pong |
-| **2025-11-25** | **sí** | ✔ INTERSECADO (11 ms) | ✔ INTERSECADO (4 ms) | ✔ INTERSECADO (4 ms) | ✔ pong |
-| **2025-11-25** | **no** | ✘ **`MCPError(-32021)` — aborta** (3 ms) | ✔ **DEGRADADO** (5 ms) | ✔ DEGRADADO (2 ms) | ✔ pong |
+| **2026-07-28** | **yes** | ✔ INTERSECADO (343 ms) | ✔ INTERSECADO (7 ms) | ✘ `NoBackChannelError` | ✔ pong |
+| **2026-07-28** | **no** | ✘ **`MCPError(-32021)` — abort** (2 ms) | ✔ **DEGRADED** (8 ms) | ✔ DEGRADED (3 ms) | ✔ pong |
+| **2025-11-25** | **yes** | ✔ INTERSECADO (11 ms) | ✔ INTERSECADO (4 ms) | ✔ INTERSECADO (4 ms) | ✔ pong |
+| **2025-11-25** | **no** | ✘ **`MCPError(-32021)` — abort** (3 ms) | ✔ **DEGRADED** (5 ms) | ✔ DEGRADED (2 ms) | ✔ pong |
 
-El error literal de la vía dura, en las dos eras:
+The literal error of the way lasts, in the two eras:
 
 ```
 MCPError(-32021, "Client did not declare the roots capability required by resolver
                   '__main__:pedir_roots_duro'", {'requiredCapabilities': {'roots': {}}})
 ```
 
-Y la intersección, idéntica en las cuatro configuraciones:
+And the intersection, identical in the four configurations:
 
 ```
 servidor : ["…\salidas-mcp-cabos\raiz_srv"]
@@ -285,83 +225,68 @@ cliente  : ["file:///…/raiz_srv/sub", "file:///…/raiz_fuera"]
 efectiva : ["…\salidas-mcp-cabos\raiz_srv\sub"]      <- raiz_fuera descartada
 ```
 
-Sin roots del cliente: `efectiva == ["…\raiz_srv"]`, la lista inmutable del servidor **intacta**.
-Eso es R13 literal.
+No customer roots: `efectiva == ["…\raiz_srv"]`, the unchanging list of the server **intact**.
+That's it R13 verbatim.
 
-**Y funciona contra el cliente real**, no solo contra el de Python: §1.1, paso
-`llamada:filex_roots_efectivos`, con Claude Code mandando su root de proyecto.
+**And it works against the real client**, not just Python's: §1.1, step
+`llamada:filex_roots_efectivos`, with Claude Code sending its project root.
 
-### 2.3 Tres cosas que hay que saber al portarlo
+### 2.3 Three things to know when you're carrying it
 
-**MEDIDO, todo en `cabo2_resultados.json` y los `cabo2_stderr_*.txt`:**
+**MEASURED, everything in `cabo2_resultados.json` and the `cabo2_stderr_*.txt`:**
 
-1. **`t_cuerpo` confirma §2.3 de `sdk-mcp-capacidades.md`**: en 2026-07-28,
-   `ctx.session.list_roots()` muere con `NoBackChannelError` incluso con el cliente
-   declarando roots. **No es alternativa al resolver en la era moderna.** En 2025-11-25 sí
-   funciona.
-2. **La sesión sobrevive siempre.** `t_ping_final` respondió `pong` en las cuatro
-   configuraciones, incluidas las dos en que `t_dura` abortó. El `-32021` mata la llamada, no
-   el proceso — al contrario que el `ValidationError` de `mcp 1.8.x` ante un cliente 2.0.0.
-3. **El resolver corre una vez por herramienta que lo pida, no una por sesión.** En
-   2025-11-25 con roots, el cliente respondió **3 veces** a `roots/list` para 3 llamadas; en
-   2026-07-28, **2 veces** para las 2 llamadas que llegaron a preguntar. Si FileX pide roots en
-   `convert`, `inspect` y `batch`, cada llamada paga su viaje de ida y vuelta. **Cachearlos por
-   sesión, invalidando con `list_changed`, es trabajo propio del servidor.**
+1. **`t_cuerpo` confirms §2.3 of `sdk-mcp-capacidades.md`**: in 2026-07-28,
+   `ctx.session.list_roots()` dies with `NoBackChannelError` even with the client declaring roots. **It is no alternative to solving in the modern era.** In 2025-11-25 it works.
+2. **The session survives always.** `t_ping_final` responded `pong` in the four configurations, including the two in which `t_dura` he aborted `-32021` kills the call, not the process — unlike the `ValidationError` of `mcp 1.8.x` to a customer 2.0.0.
+3. **The solution runs once for a tool that asks, not one per session.** In 2025-11-25 with roots, the client responded **3 times** to `roots/list` for 3 calls; 2026-07-28, **2 times** for the 2 calls that came to ask. If FileX asks for roots in
+   `convert`, `inspect` and `batch`, every call pays your journey back and forth. **Catch them per session, invalidating `list_changed`, is the server's own work.**
 
-### 2.4 Un detalle de diseño: cliente con roots pero lista vacía
+### 2.4 A design detail: customer with roots but empty list
 
-La implementación trata **«el cliente declara la capacidad pero manda cero roots»** como
-`DEGRADADO`, no como «intersección vacía → no se permite nada». Es una decisión, no una
-medición: la alternativa (denegar todo) convertiría un cliente mal configurado en un servidor
-inútil. Queda explícita en `cabo2_roots.py::raices_efectivas` para que se pueda revisar.
+Implementation deals **«the customer declares the capacity but sends zero roots»** as
+`DEGRADADO`, not as “empty intersection → is a decision, not a measurement: the alternative (to give up everything) would turn a misconfigured client into a useless server. It is explicit in `cabo2_roots.py::raices_efectivas` so that it can be revised.
 
-> **Veredicto: R13 pasa de IMPLEMENTABLE a IMPLEMENTADA.** El «PENDIENTE» de
-> `bench/sdk-mcp-capacidades.md` §2.6 y el de `RESULTADOS-MCP.md` §10 (fila R13) quedan
-> cerrados. El código de referencia es `bench/salidas-mcp-cabos/cabo2_roots.py`, 120 líneas
-> con comentarios.
+> **Verdict: R13 from IMPLEMENTABLE to IMPLEMENTATION.** The "PENDING"
+> `bench/sdk-mcp-capacidades.md` §2.6 and the `RESULTADOS-MCP.md` §10 (row R13) the reference code is closed `bench/salidas-mcp-cabos/cabo2_roots.py`, 120 lines with comments.
 
 ---
 
-## 3. Cabo 3 — La suite de `image-worker-mcp`
+## 3. Cape Verde 3 — The suite `image-worker-mcp`
 
-`bench/mcp-refs-multimedia.md` §8.1 la dejó sin ejecutar por el `npm install`.
+`bench/mcp-refs-multimedia.md` §8.1 left her unexecuted by the `npm install`.
 
-### 3.1 Lo que costó ponerla en marcha
+### 3.1 What it took to get her started
 
-**MEDIDO** (`iwm_npm_install.log`):
+**MEASURED** (`iwm_npm_install.log`):
 
-- `npm install` **falla de entrada**: `@rushstack/eslint-config@3.7.0` pide
-  `eslint ^6 || ^7 || ^8` y el proyecto fija `eslint 9.25.1`. `ERESOLVE`. El repo se publica
-  con `pnpm-lock.yaml`, y npm no perdona lo que pnpm sí.
-- Con `--legacy-peer-deps`: **702 paquetes, 2 minutos, 177,3 MB en 22.880 ficheros.** Dentro de
-  `repos/`, que está en `.gitignore`.
+- `npm install` **input failure**: `@rushstack/eslint-config@3.7.0` requests
+  `eslint ^6 || ^7 || ^8` and the fixed project `eslint 9.25.1`. `ERESOLVE`. The repo is published
+  with `pnpm-lock.yaml`, and npm doesn't forgive what pnpm does.
+- With `--legacy-peer-deps`: **702 packages, 2 minutes, 177,3 MB 22.880 files.** Inside
+  `repos/`, that's in `.gitignore`.
 
-### 3.2 La suite
+### 3.2 The suite
 
-**MEDIDO** (`iwm_vitest.log`): **117 tests en 6 ficheros, 6,43 s, `6 passed / 117 passed`,
-cero fallos.**
+**MEASURED** (`iwm_vitest.log`): **117 tests 6 files, 6,43 s, `6 passed / 117 passed`, zero judgements.**
 
-| Fichero | Tests | Qué prueba |
+| File | Tests | What test |
 |---|---:|---|
-| `tests/services/gcloud.test.ts` | 27 | subida a Google Cloud Storage, **todo con mocks** |
-| `tests/services/cloudflare.test.ts` | 24 | subida a R2, **todo con mocks** |
-| `tests/services/s3.test.ts` | 24 | subida a S3, **todo con mocks** |
-| `tests/utils.test.ts` | 18 | validadores puros, **sin mocks** |
-| `tests/tools/sharp.test.ts` | **13** | la conversión de verdad — **aquí están los 2 de HEIC** |
-| `tests/tools/upload.test.ts` | 11 | orquestación, **8 `vi.mock`** |
+| `tests/services/gcloud.test.ts` | 27 | uploaded to Google Cloud Storage, **all with mocks** |
+| `tests/services/cloudflare.test.ts` | 24 | up to R2, **all with mocks** |
+| `tests/services/s3.test.ts` | 24 | up to S3, **all with mocks** |
+| `tests/utils.test.ts` | 18 | pure validators, **without mocks** |
+| `tests/tools/sharp.test.ts` | **13** | the conversion of truth — **here are the 2 of HEIC** |
+| `tests/tools/upload.test.ts` | 11 | orchestration, **8 `vi.mock`** |
 
-> **El primer dato es de reparto, y es el interesante:** **75 de 117 tests (64 %) prueban las
-> tres nubes**, que `RESULTADOS-MCP.md` §2 ya identificó como «backends de subida, no lógica de
-> conversión». **Solo 13 tests prueban la conversión de imágenes**, que es lo único que a FileX
-> le importa de este repo. Un `Test Files 6 passed` verde dice mucho menos de lo que parece.
+> **The first data is cast, and it's interesting:** **75 of 117 tests (64 %) test the three clouds**, that `RESULTADOS-MCP.md` §2 already identified as "uploadbackends, not conversion logic». **Only 13 tests test the conversion of images**, that is the only thing FileX cares about this repo `Test Files 6 passed` green says much less than it seems.
 
-### 3.3 Los dos tests de HEIC: el mejor criterio de aserción del carril
+### 3.3 The two HEIC tests: the best lane assertion criterion
 
-El fixture es `tests/assets/image1.heic`, **2.994.394 B**, un binario comprometido en el repo.
-Los dos tests **desactivan los mocks** (`vi.doUnmock('sharp')`, `vi.doUnmock('libheif-js')`,
-`vi.resetModules()`) y descodifican el HEIC de verdad: **1.977 ms** y **1.461 ms**.
+The fixture is `tests/assets/image1.heic`, **2.994.394 B**, a binary committed in the repo.
+The two tests **deactivate the mocks** (`vi.doUnmock('sharp')`, `vi.doUnmock('libheif-js')`,
+`vi.resetModules()`) and decoding the HEIC for real: **1.977 ms** and **1.461 ms**.
 
-Y verifican la salida **abriéndola** (`tests/tools/sharp.test.ts:369-380`):
+And check the output **opening it** (`tests/tools/sharp.test.ts:369-380`):
 
 ```ts
 const writtenBuffer = nodeFs.readFileSync(outputJpegPath);
@@ -371,7 +296,7 @@ expect(metadata.width).toBe(60);
 expect(metadata.height).toBe(40);
 ```
 
-Y el segundo hace lo mismo **descodificando el base64 de la respuesta**:
+And the second one does the same thing **decoding the basis64 of the response**:
 
 ```ts
 const outputBuffer = Buffer.from(base64Data, 'base64');
@@ -379,134 +304,102 @@ const metadata = await sharpActual(outputBuffer).metadata();
 expect(metadata.format).toBe('png');
 ```
 
-> **Esto es exactamente el criterio que `bench/mcp-refs-multimedia.md` §8.1 pedía y que a
-> `ffmpeg-mcp-lite` le falta.** Allí `test_convert.py:20-23` se conforma con
-> `"Converted successfully" in result` y `output_path.exists()`, y **un fichero de 0 bytes
-> pasaría**. Aquí no pasa: el test abre el fichero escrito y afirma formato y geometría reales.
+> **This is exactly the criterion that `bench/mcp-refs-multimedia.md` §8.1 and to
+> `ffmpeg-mcp-lite` I'm missing.** There `test_convert.py:20-23` it is shaped with
+> `"Converted successfully" in result` and `output_path.exists()`, and **a file 0 bytes would pass**. Here it does not happen: the test opens the written file and affirms actual format and geometry.
 
-### 3.4 El contraste con `ffmpeg-mcp-lite/tests/`, que es la plantilla candidata
+### 3.4 The contrast with the `ffmpeg-mcp-lite/tests/`, which is the candidate
 
-**MEDIDO** (esta ejecución frente a la de `mcp-refs-multimedia.md` §8.1):
+**MEASURED** (against the `mcp-refs-multimedia.md` §8.1):
 
 | | `ffmpeg-mcp-lite` | `image-worker-mcp` |
 |---|---|---|
-| Tests | 32 (**29 pasan, 3 fallan**) | **117 (117 pasan)** |
-| Duración | **53,19 s** | **6,43 s** |
-| Ficheros de prueba | **sintéticos con `lavfi`**, cero binarios en el repo | **un HEIC de 2,99 MB comprometido** |
-| Aserción típica | `exists()` + subcadena de éxito | **abre la salida y afirma formato y geometría** |
-| Aislamiento | proceso real de ffmpeg | `vi.mock` de `fs` y `sharp`, **desactivados a mano** en los 2 de integración |
-| `skip` por entorno | **sí** (`pytest.skip` si falta ffmpeg) | **no** |
+| Tests | 32 (**29 pass, 3 flaws**) | **117 (117 pass)** |
+| Duration | **53,19 s** | **6,43 s** |
+| Test files | **synthetic with `lavfi`**, zero binary in the repo | **a HEIC 2,99 MB committed** |
+| Typical assertion | `exists()` + success subchain | **opens the output and affirms format and geometry** |
+| Isolation | real process of FFmpeg | `vi.mock` of `fs` and `sharp`, **hand-off** in the 2 integration |
+| `skip` environment | **yes** (`pytest.skip` if you're missing FFmpeg) | **no** |
 
-> **Veredicto para la suite de FileX: no hay un ganador, hay que coger un eje de cada uno.**
+> **Verdict for FileX Suite: There is no winner, you have to take a shaft from each.**
 >
-> - **De `ffmpeg-mcp-lite`, la ESTRUCTURA:** fixtures sintéticas (`conftest.py:17-61`), `skip`
->   por entorno (`:37-38`), un `test_*.py` por herramienta. Se mantiene el veredicto **COPIAR
->   TAL CUAL** de `mcp-refs-multimedia.md` §8.
-> - **De `image-worker-mcp`, el CRITERIO DE ASERCIÓN:** todo test termina abriendo la salida y
->   afirmando sus propiedades reales. Se mantiene el «corrige el criterio de aserción», y
->   **ahora hay un ejemplar concreto que copiar** (`sharp.test.ts:369-380`), no solo la idea.
-> - **Y su velocidad viene de mockear.** 117 tests en 6,4 s frente a 32 en 53,2 s es sobre todo
->   que 104 de los 117 no tocan disco ni códecs. Ese reparto —**la gran mayoría rápidos y
->   aislados, unos pocos de integración lenta con ficheros reales**— es la forma correcta, y es
->   la única de las dos suites que lo tiene.
+> - **De `ffmpeg-mcp-lite`, STRUCTURE:** synthetic fixtures (`conftest.py:17-61`), `skip` environment (`:37-38`), a `test_*.py` by tool **Copy verbatim** of `mcp-refs-multimedia.md` §8.
+> - **De `image-worker-mcp`, the CRITERIO OF ASERTION:** every test ends by opening the output and affirming its real properties. It keeps the “correct the assertion criterion”, and
+>   **now there is a concrete copy to copy** (`sharp.test.ts:369-380`), not just the idea.
+> - **And his speed comes from mocking.** 117 tests 6,4 compared with 32 in 53,2 it's mostly that 104 of the 117 they don't play disks or codecs —**the vast majority of fast and isolated, a few of slow integration with real files**— is the right way, and it's the only one of the two suites that has it.
 
-### 3.5 Tres cosas que la suite delata del código, y que no salían de la lectura
+### 3.5 Three things the suite gave up the code, and they didn't come out of the reading
 
-**MEDIDO:**
+**MEASURED:**
 
-1. **El antipatrón de contenido encubierto está PROTEGIDO POR TESTS.** Los dos tests de HEIC
-   afirman `resultContent.image.startsWith('data:image/jpeg;base64,')`. Es decir: devolver la
-   imagen entera dentro del texto **no es un descuido, es comportamiento contratado**, y
-   cualquiera que lo quite rompe la suite. Refuerza `RESULTADOS-MCP.md` §3: el patrón está
-   publicado, vivo y defendido.
-2. **Matiz de forma sobre §3 de `RESULTADOS-MCP.md`:** el base64 no viaja crudo, viaja con
-   prefijo **`data:image/…;base64,`**. Una regla de detección escrita sobre «rachas de base64»
-   lo pilla igual (el detector `_base64_dentro_del_texto()` del arnés busca rachas ≥512), pero
-   conviene saber la forma exacta.
-3. **La verificación de los tests es de la respuesta y del búfer, no del camino de escritura.**
-   `fs.writeFileSync` está mockeado; el test captura el búfer, **lo escribe él mismo** y luego
-   lo lee. Un fallo en cómo la herramienta escribe en disco **no lo atraparía**. Para FileX,
-   cuya doctrina es que la salida en disco es el producto, la aserción tiene que correr sobre
-   **el fichero que escribió el código bajo prueba**, no sobre un búfer reescrito por el test.
+1. **The covert antipattern is PROTECTED BY TESTS.** The two HEIC tests claim `resultContent.image.startsWith('data:image/jpeg;base64,')`. That is to say, return the entire image within the text **it's not a carelessness, it's contracted behavior**, and anyone who takes it breaks the suite `RESULTADOS-MCP.md` §3: the pattern is published, alive and defended.
+2. **Shape Matiz on §3 of `RESULTADOS-MCP.md`:** base64 does not travel raw, travels with prefix **`data:image/…;base64,`**. A written detection rule on "base64" catches it the same (the detector) `_base64_dentro_del_texto()` of the harness seeks to streaks ≥512), but it is appropriate to know the exact form.
+3. **Test verification is from the response and the buffer, not from the writing path.**
+   `fs.writeFileSync` is mocked; the test captures the buffer, **he writes it himself** and then read it. A bug in how the tool writes on disk **I wouldn't catch him**. For FileX, whose doctrine is that the output on disk is the product, the assertion has to run on
+   **the file that wrote the code under test**, not about a bufer rewritten by the test.
 
 ---
 
-## 4. Cabo 4 — El deadlock en las otras 23 — **ALCANCE CERRADO el 22/08/2026**
+## 4. Cape Verde 4 — The deadlock in the others 23 — **FLAST CLOSED 22/08/2026**
 
-> **Las 20 que aquí quedaron «cubiertas por la clasificación, no por ejecución» se ejecutaron** (`bench/mcp-cabos-2.md` §1): **26 de 26 cuelgan, cero excepciones.** De la primera pasada, 18 colgaron directamente y 3 respondieron en <105 ms con la salida basura **intacta** — fallos *tempranos* por entradas del arnés, no defensas del código: dos por una fuente sin pista de audio y una por `target_format="mkv"`, que ffmpeg no conoce (el nombre válido es `matroska`). Corregida la causa, **las tres cuelgan**. **Y el matiz que delimita el enmascaramiento: `_run_ffmpeg_with_fallback` convierte el deadlock en error SOLO cuando ffmpeg falla antes de llegar al muxer.**
+> **The 20 that were “covered by the classification, not by execution” were executed** (`bench/mcp-cabos-2.md` §1): **26 of 26 hang up, zero exceptions.** From the first pass, 18 they hung directly and 3 responded <105 ms with the garbage output **intact** — failures *early* for harness inputs, no code defenses: two for a source without audio track and one for `target_format="mkv"`, that FFmpeg does not know (the valid name is `matroska`). Corrected the cause, **the three hang**. **And the nuance that delimits the masking: `_run_ffmpeg_with_fallback` convert the deadlock into SOLO error when FFmpeg fails before reaching the muxer.**
 
-`bench/mcp-refs-multimedia.md` §4.1 reprodujo el bloqueo end-to-end en **una** de las 27
-herramientas y dejó las otras 23 en **PENDIENTE**.
+`bench/mcp-refs-multimedia.md` §4.1 reproduced the end-to-end block **a** of the 27 tools and left the other 23 in **PENDING**.
 
-### 4.1 Método: agrupar y probar un representante — y por qué es legítimo
+### 4.1 Method: grouping and testing a representative — and why it is legitimate
 
-**Se agrupó y se probó por grupos, no una por una.** La justificación tiene dos patas, y la
-primera es exhaustiva:
+**He snarled and tested by groups, not one by one.** Justification has two legs, and the first one is exhaustive:
 
-**(a) La clasificación de las 27 es exhaustiva y automática, no muestral.**
-`cabo4_clasificar.py` recorre el **AST** de `server.py` (no `grep`), localiza los 27
-`@mcp.tool()`, y para cada uno cuenta las invocaciones alcanzables **siguiendo también los
-helpers de módulo que llama**. Resultado (`cabo4_clasificacion.json`), que **reproduce
-exactamente** el recuento manual de `mcp-refs-multimedia.md` §4.1:
+**((a) Classification of 27 is exhaustive and automatic, not samplel.**
+`cabo4_clasificar.py` it's a tour of the **AST** of `server.py` (no `grep`), locates the 27
+`@mcp.tool()`, and for each one counts the achievable invocations **following also the module helpers you call**. Result (`cabo4_clasificacion.json`), that **reproduces exactly** the manual count `mcp-refs-multimedia.md` §4.1:
 
-| Grupo | n | Mecanismo | `overwrite_output()` | `-y` | `stdin=` |
+| Group | n | Mechanism | `overwrite_output()` | `-y` | `stdin=` |
 |---|---:|---|---:|---:|---:|
-| **G1** — vía `_run_ffmpeg_with_fallback` (`server.py:332-348`) | **9** | ffmpeg-python, 2 `.run()` por llamada | **0** | 0 | **0** |
-| **G2** — ffmpeg-python en el cuerpo | **15** | 1 a 6 `.run()` según la herramienta | **0** | 0 | **0** |
-| **G3** — mixtas (`concatenate_videos`, `add_b_roll`) | **2** | ffmpeg-python **y** `subprocess` | **0** | **7** | **0** |
-| **G4** — no toca ffmpeg (`health_check`) | **1** | — | — | — | — |
+| **G1** — via `_run_ffmpeg_with_fallback` (`server.py:332-348`) | **9** | ffmpeg-python, 2 `.run()` by call | **0** | 0 | **0** |
+| **G2** — FFmpeg-python in the body | **15** | 1 to 6 `.run()` according to the tool | **0** | 0 | **0** |
+| **G3** — mixed (`concatenate_videos`, `add_b_roll`) | **2** | ffmpeg-python **and** `subprocess` | **0** | **7** | **0** |
+| **G4** — don't play FFmpeg (`health_check`) | **1** | — | — | — | — |
 
-**Cero `overwrite_output()` en todo el fichero. Cero `stdin=` en todo el fichero.** Las 27 están
-cubiertas por la clasificación; lo que se muestrea es solo la *ejecución*.
+**Zero `overwrite_output()` in the entire file `stdin=` in the entire file.** The 27 are covered by the classification; what is shown is only the *run*.
 
-**(b) La condición de disparo es una propiedad del estado del disco, no de la herramienta.**
-Todas las invocaciones de G1, G2 y la rama ffmpeg-python de G3 construyen el proceso igual: sin
-`overwrite_output()` y sin fijar `stdin`. Lo único que las diferencia es *qué* ffmpeg ejecutan.
-Por eso basta con probar un representante por grupo **en las dos condiciones** —salida
-preexistente y salida nueva— para aislar la variable.
+**((b) The shooting condition is a state property of the disk, not the tool.** All the invocations of G1, G2 and the FFmpeg-python branch of G3 build the process the same: without
+`overwrite_output()` and without fixing `stdin`. The only thing that makes the difference is *what* FFmpeg execute.
+That's why one representative can be tested by group **under the two conditions** —pre-existing output and new output—to isolate the variable.
 
-**Diseño defensivo del arnés** (`cabo4_deadlock.py`, regla 4 del encargo): JSON-RPC crudo por
-stdio sin SDK; lector de `stdout` en hilo **demonio** con cola; **timeout duro por llamada**;
-`taskkill /F /T /PID` sobre el **árbol** al vencer; **una sesión nueva por caso**; e inventario
-de `ffmpeg.exe` antes y después de cada caso para detectar huérfanos.
+**Defensive design of harness** (`cabo4_deadlock.py`, rule 4 of the order: JSON-RPC raw by stdio without SDK; reader `stdout` in thread **daemon** with tail; **hard timeout by call**;
+`taskkill /F /T /PID` on the **tree** to beat; **a new session on a case-by-case basis**; and inventory `ffmpeg.exe` before and after each case to detect orphans.
 
-### 4.2 Resultado: 6 de 6 cuelgan, y los controles responden en menos de 700 ms
+### 4.2 Result: 6 of 6 hang up, and the controls respond in less than 700 ms
 
-**MEDIDO** (`cabo4_resultados.json`, timeout 40 s):
+**MEASURED** (`cabo4_resultados.json`, timeout 40 s):
 
-| Caso | Grupo | Salida preexistente | Veredicto | ms |
+| Case | Group | Pre-existing output | Verdict | ms |
 |---|---|---|---|---:|
-| `health_check` | G4 | — | RESPONDE | 11,6 |
-| `set_video_resolution` | G1 | **sí** | **DEADLOCK** | >40.000 |
-| `set_video_codec` | G1 | **sí** | **DEADLOCK** | >40.000 |
-| `set_video_resolution` | G1 | no | RESPONDE | **694,9** |
-| `convert_video_properties` | G2 | **sí** | **DEADLOCK** | >40.000 |
-| `trim_video` | G2 | **sí** | **DEADLOCK** | >40.000 |
-| `convert_video_properties` | G2 | no | RESPONDE | **553,6** |
-| `concatenate_videos` (2 vídeos → rama `subprocess`) | G3 | **sí** | **DEADLOCK** | >40.000 |
-| `concatenate_videos` (1 vídeo → rama ffmpeg-python `:851`) | G3 | **sí** | **DEADLOCK** | >40.000 |
+| `health_check` | G4 | — | RESPONDS | 11,6 |
+| `set_video_resolution` | G1 | **yes** | **DEADLOCK** | >40.000 |
+| `set_video_codec` | G1 | **yes** | **DEADLOCK** | >40.000 |
+| `set_video_resolution` | G1 | no | RESPONDS | **694,9** |
+| `convert_video_properties` | G2 | **yes** | **DEADLOCK** | >40.000 |
+| `trim_video` | G2 | **yes** | **DEADLOCK** | >40.000 |
+| `convert_video_properties` | G2 | no | RESPONDS | **553,6** |
+| `concatenate_videos` (2 videos → branch `subprocess`) | G3 | **yes** | **DEADLOCK** | >40.000 |
+| `concatenate_videos` (1 video → branch FFmpeg-python `:851`) | G3 | **yes** | **DEADLOCK** | >40.000 |
 
-> **El mecanismo queda confirmado y su alcance acotado: las 24 herramientas que llegan a ffmpeg
-> solo por ffmpeg-python (9 de G1 + 15 de G2) cuelgan la sesión MCP entera en cuanto la ruta de
-> salida ya existe.** El contraste es de tres órdenes de magnitud: 554-695 ms si la salida es
-> nueva, infinito si existe.
+> **The mechanism is confirmed and its scope is: 24 tools that arrive at FFmpeg only by FFmpeg-python (9 of G1 + 15 of G2) the entire MCP session hangs as soon as the output route already exists.** The contrast is of three orders of magnitude: 554-695 ms if the output is new, infinite if there is.
 >
-> Se reprodujo end-to-end en **5 herramientas distintas** (`set_video_resolution`,
-> `set_video_codec`, `convert_video_properties`, `trim_video`, `concatenate_videos`), más la
-> `convert_video_format` del informe anterior: **6 de las 26 que tocan ffmpeg**. Las 20
-> restantes quedan cubiertas por la clasificación exhaustiva de §4.1(a), **no por ejecución**;
-> eso sigue siendo **PENDIENTE** en sentido estricto, y así se marca.
+> It reproduced end-to-end in **5 different tools** (`set_video_resolution`,
+> `set_video_codec`, `convert_video_properties`, `trim_video`, `concatenate_videos`), more
+> `convert_video_format` of the previous report: **6 of the 26 that play FFmpeg**. The 20 remaining covered by the exhaustive classification §4.1(to), **not for implementation**;
+> that's still **PENDING** in a strict sense, and so it is marked.
 
-Sobre el «éxito huérfano»: en un caso (`trim_video`) sobrevivió **un `ffmpeg.exe` huérfano** al
-`taskkill /F /T` del servidor; el arnés lo detectó por el inventario y lo mató aparte. Ese es el
-mismo fenómeno de `RESULTADOS-MCP.md` §8.1 —los 13 minutos de `ffmpeg-mcp-lite`— y **confirma
-que matar el árbol del servidor no siempre alcanza al nieto.**
+About the “orphaned success”: in a case (`trim_video`) survived **a `ffmpeg.exe` orphan** to the
+`taskkill /F /T` the harness detected it by the inventory and killed it apart. That is the same phenomenon of `RESULTADOS-MCP.md` §8.1 —the 13 minutes `ffmpeg-mcp-lite`— and **confirms that killing the server tree doesn't always reach the grandson.**
 
-### 4.3 El hallazgo que no se buscaba: **`-y` NO basta**
+### 4.3 The finding that was not sought: **`-y` It's not enough**
 
-`concatenate_videos` con 2 vídeos toma la rama de `subprocess`, y **sus 7 invocaciones pasan
-`-y`** (`server.py:891, :908, :961, :994, :1016` y las dos de xfade). Según la teoría de §4.1
-no debería colgarse nunca. Se repitió el caso tres veces (`cabo4_g3_repeticiones.json`):
+`concatenate_videos` with 2 videos take the branch of `subprocess`, and **his 7 invocations pass
+`-y`** (`server.py:891, :908, :961, :994, :1016` and the two of xfade). According to the theory of §4.1 never should be hanged (`cabo4_g3_repeticiones.json`):
 
 ```
 1  DEADLOCK  (60,2 s)
@@ -514,103 +407,75 @@ no debería colgarse nunca. Se repitió el caso tres veces (`cabo4_g3_repeticion
 3  DEADLOCK  (60,2 s)
 ```
 
-**Intermitente, 2 de 3.** El diagnóstico en caliente (`cabo4_g3_diagnostico.py`) fotografió el
-árbol de procesos cada 10 s durante 71 s. El proceso colgado es, literalmente:
+**Intermittent, 2 of 3.** The hot diagnosis (`cabo4_g3_diagnostico.py`) photographed the process tree each 10 s 71 s. The hanging process is literally:
 
 ```
 ffmpeg -i …/trivial.mp4 -vf scale=640:480 -r 24.0 -c:v libx264 -c:a aac -y
        C:\Users\krato\AppData\Local\Temp\tmp5t42s7nw\norm_0.mp4
 ```
 
-**Con `-y`, y sobre una ruta temporal recién creada que no existía.** El prompt de
-sobrescritura no puede ser la causa. Un clip de 5 s y 552 KB que normalmente tarda **~330 ms**
-llevaba **71 s** sin terminar.
+**With `-y`, and on a newly created temporary route that did not exist.** The overwriting prompt cannot be the cause. A clip 5 s and 552 KB that normally takes **~330 ms** I was wearing a car **71 s** without ending.
 
-Se aislaron las variables con tres controles:
+Variables with three controls were isolated:
 
-**Control 1 — una sola invocación de ffmpeg, fuera de MCP** (`cabo4_ffmpeg_control.json`,
-5 repeticiones por caso, salida siempre preexistente, `stdout`/`stderr` drenados con hilos y
-`stdin` **mantenido abierto y mudo**):
+**Control 1 — a single invocation of FFmpeg, outside of MCP** (`cabo4_ffmpeg_control.json`, 5 repeats per case, always pre-existing output, `stdout`/`stderr` drained with threads and
+`stdin` **kept open and mute**):
 
-| Caso | Colgadas | Mediana |
+| Case | Hanging | Median |
 |---|---:|---:|
-| **sin `-y`**, `stdin` = tubería abierta | **5/5** | — |
-| con `-y`, `stdin` = tubería abierta | 0/5 | 191 ms |
-| con `-y -nostdin`, `stdin` = tubería | 0/5 | 184 ms |
-| sin `-y`, `stdin=DEVNULL` | 0/5 | 42 ms (sale con *«Not overwriting - exiting»*) |
-| con `-y`, `stdin=DEVNULL` | 0/5 | 185 ms |
+| **without `-y`**, `stdin` = open pipe | **5/5** | — |
+| with `-y`, `stdin` = open pipe | 0/5 | 191 ms |
+| with `-y -nostdin`, `stdin` = pipe | 0/5 | 184 ms |
+| without `-y`, `stdin=DEVNULL` | 0/5 | 42 ms (sale with *«Not overwriting - successing»*) |
+| with `-y`, `stdin=DEVNULL` | 0/5 | 185 ms |
 
-*(Nota metodológica: la primera versión de este control usaba `p.wait()` sin drenar las
-tuberías y colgaba en 4 de 5 casos — el bloqueo era del arnés, no de ffmpeg. La segunda usaba
-`communicate()`, que **cierra `stdin`** y hacía que ffmpeg leyera EOF y decidiera solo. Se
-documentan las dos porque son la trampa exacta en la que cae quien mida esto.)*
+*(Methodological Note: The first version of this control used `p.wait()` without draining the pipes and hanging in 4 of 5 cases — the blockade was harness, not FFmpeg. The second used
+`communicate()`, that **closes `stdin`** and he made FFmpeg read EOF and decide alone. Both are documented because they are the exact pitfall in which the one who measures this falls.)*
 
-**Control 2 — la secuencia completa de `concatenate_videos`, fuera de MCP**
-(`cabo4_secuencia.json`): las mismas 3 invocaciones con `-y`, 5 repeticiones, `stdin` = tubería
-muda **o** `DEVNULL`. **0 de 10 secuencias colgadas en los dos modos.** Una tubería cualquiera
-no basta para reproducirlo.
+**Control 2 — the complete sequence of `concatenate_videos`, outside MCP** (`cabo4_secuencia.json`): the same 3 invocations with `-y`, 5 repetitions, `stdin` = pipe mute **or** `DEVNULL`. **0 of 10 sequences hung in the two modes.** A pipe that is not enough to reproduce it.
 
-**Control 3 — el A/B decisivo, DENTRO de una sesión MCP real** (`cabo4_srv_stdin.py` +
-`cabo4_stdin_ab.json`). Un servidor MCP mínimo escrito para esto, con dos herramientas idénticas
-salvo en una línea de la construcción del proceso, ejecutando la misma secuencia con `-y` en
-todas partes y rutas de salida nuevas:
+**Control 3 — the A/B decisive, INSIDE of a real MCP session** (`cabo4_srv_stdin.py` +
+`cabo4_stdin_ab.json`). A minimum MCP server written for this, with two identical tools except in a process building line, running the same sequence with `-y` everywhere and new output routes:
 
-| Herramienta | Diferencia | Colgadas | Detalle |
+| Tool | Difference | Hanging | Detail |
 |---|---|---:|---|
-| `conv_heredado` | `stdin` **no se toca** → hereda la tubería JSON-RPC | **2/5** | `norm_0` colgó a los 20,3 s y a los 27,7 s |
-| `conv_devnull` | **`stdin=subprocess.DEVNULL`** | **0/5** | 5/5 completas |
+| `conv_heredado` | `stdin` **don't touch** → inherits the JSON-RPC pipe | **2/5** | `norm_0` hung up on the 20,3 and the 27,7 s |
+| `conv_devnull` | **`stdin=subprocess.DEVNULL`** | **0/5** | 5/5 passed |
 
-> **MEDIDO, y es el resultado más transferible del cabo:**
+> **MEASURED, and is the most transferable result of the corporal:**
 >
-> **`-y` es necesario pero NO suficiente. El `stdin` heredado cuelga procesos ffmpeg que tienen
-> todas las banderas correctas y escriben sobre rutas que no existen.**
+> **`-y` it is necessary but not enough `stdin` inherited hangs FFmpeg processes that have all the correct flags and write about routes that do not exist.**
 >
-> Y la variable que lo dispara es más estrecha de lo que parecía: no es «una tubería», es **la
-> tubería que el servidor MCP está leyendo a la vez**. Los controles 1 y 2 usan tuberías mudas y
-> no cuelgan nunca; el control 3, con la tubería JSON-RPC viva, cuelga 2 de 5. El hijo y el
-> bucle de lectura del servidor compiten por el mismo descriptor.
+> And the variable that shoots it is narrower than it seemed: it is not a pipe, it is **the pipe that the MCP server is reading at once**. The controls 1 and 2 use mute pipes and never hang; control 3, with the live JSON-RPC pipe, hang 2 of 5. The child and the server reading loop compete for the same descriptor.
 >
-> **Esto convierte la nota de orden de `RESULTADOS-MCP.md` §8.1 —«el orden importa:
-> `stdin=DEVNULL` primero, las banderas después»— en un resultado causal medido, y le cambia el
-> estatus: no es una preferencia de estilo, es la única de las dos defensas que cierra el fallo
-> entero.** Una revisión que se conforme con «¿lleva `-y`?» da por bueno un código que cuelga la
-> sesión el 40 % de las veces.
+> **This converts the order note `RESULTADOS-MCP.md` §8.1 —«the order matters:
+> `stdin=DEVNULL` first, the flags later”—in a measured causal result, and changes the status: it is not a style preference, it is the only one of the two defenses that closes the entire flaw.** A review that conforms to “Does it go `-y`?» it's good for a code that hangs the session 40 % of the times.
 >
-> **Y `-nostdin` tampoco basta por sí solo.** En el control 1 empata con `-y`, pero es otra
-> bandera más que hay que acordarse de poner en cada punto de invocación — que es justo lo que
-> `video-audio-mcp` demuestra que no ocurre. **Solo `stdin=DEVNULL` en el constructor del
-> proceso no se puede olvidar en un punto de invocación, porque no hay puntos de invocación:
-> hay uno.**
+> **AND `-nostdin` it's not enough for itself either.** In control 1 inexpensive with `-y`, but it is another flag more than to remember to put at each point of invocation — which is just what
+> `video-audio-mcp` proves it doesn't happen. **Only `stdin=DEVNULL` in the process builder you can not forget at a point of invocation, because there are no points of invocation:
+> there's one.**
 
-### 4.4 Qué cambia en las reglas
+### 4.4 What changes in rules
 
-- **`RESULTADOS-MCP.md` §8.1 (regla nueva) y §9.5 de `mcp-refs-multimedia.md`: CONFIRMADAS y
-  REFORZADAS.** El «alcance verificado» pasa de 1 herramienta a 6, y la clasificación de las 27
-  pasa de recuento manual a AST reproducible.
-- **Se añade la razón:** `stdin=DEVNULL` no es «además de» las banderas, es **la** defensa; las
-  banderas son higiene. El orden de la regla queda justificado con un A/B.
-- **`taskkill /F /T` sobre el servidor no garantiza matar al nieto.** Un `ffmpeg.exe` sobrevivió.
-  FileX necesita **inventario explícito de los procesos que lanza** (job object en Windows,
-  grupo de procesos en POSIX), no confiar en la relación padre-hijo.
+- **`RESULTADOS-MCP.md` §8.1 (new rule) and §9.5 of `mcp-refs-multimedia.md`: CONFIRMADAS AND REFORZADAS.** The “verified reach” passes from 1 tool to 6, and classification of 27 passes from manual count to reproducible AST.
+- **Add the reason:** `stdin=DEVNULL` is not “in addition to” the flags, it is **the** the flags are hygiene. The order of the rule is justified with an A/B.
+- **`taskkill /F /T` on the server does not guarantee to kill the grandson.** A `ffmpeg.exe` survived.
+  FileX needs to need **explicit inventory of processes that launch** (job object in Windows, process group in POSIX), not trust in the parent-child relationship.
 
 ---
 
-## 5. Cabo 5 — La ventana TOCTOU real de FileX
+## 5. Cape Verde 5 — The actual TOCTOU window of FileX
 
-**R8** («copiar la entrada a un *staging* privado antes de pasarla a un motor externo») se
-justificaba así: la ventana entre validar la ruta y que ffmpeg termine de leerla son **minutos**,
-y quien lee es **otro proceso que no conoce la lista blanca**. Aquí se mide.
+**R8** («copy the input to a *staging* private before moving to an external motor”) was justified as follows: the window between validating the route and that FFmpeg finishes reading it are **minutes**, and who reads is **other process that does not know the white list**. Here it is measured.
 
-### 5.1 La ventana: es el 99,6 % de la conversión
+### 5.1 The window: it's the 99,6 % of conversion
 
-**Método** (`cabo5_toctou.py`): mientras ffmpeg convierte, una sonda intenta `os.replace()`
-sobre la entrada cada 5 ms. Mientras el motor la tiene abierta, en Windows el renombrado falla;
-el primer éxito marca la liberación. Nada toca `corpus/`: todo se copia antes a un directorio de
-trabajo.
+**Method** (`cabo5_toctou.py`): while FFmpeg converts, a probe tries `os.replace()` on the entrance 5 ms. While the engine is open, in Windows the renowned fails;
+the first success marks liberation. Nothing touches `corpus/`: everything is copied before a work directory.
 
-**MEDIDO** (`cabo5_toctou.json`):
+**MEASURED** (`cabo5_toctou.json`):
 
-| Caso | Bytes | Conversión total | El motor **abre** a los | Entrada **inmovilizada** | % de la conversión |
+| Case | Bytes | Total conversion | The engine **open it** to the | Input **immobilized** | % of conversion |
 |---|---:|---:|---:|---:|---:|
 | `trivial.png` → webp | 316 | 63,6 ms | 31,0 ms | **28,5 ms** | 44,8 % |
 | `tipico.mp4` → remux (`-c copy`) | 16.246.490 | 342,7 ms | 38,5 ms | **283,2 ms** | 82,6 % |
@@ -618,80 +483,61 @@ trabajo.
 | `fuente_4k.mp4` → remux (`-c copy`) | 127.932.819 | 401,9 ms | 52,7 ms | **329,5 ms** | 82,0 % |
 | `fuente_4k.mp4` → 720p x264 CPU | 127.932.819 | 1.893,4 ms | 23,3 ms | **1.862,8 ms** | 98,4 % |
 
-> **La ventana es, en la práctica, la conversión entera.** El motor abre la entrada a los
-> **23-53 ms** y no la suelta hasta terminar. En una conversión que dure minutos, la ventana
-> dura minutos. **El orden de magnitud que R8 daba por supuesto está medido.**
+> **The window is, in practice, the entire conversion.** The engine opens the entrance to the
+> **23-53 ms** and don't let it go until it's over. **The order of magnitude that R8 of course it's measured.**
 >
-> Y hay una **segunda ventana, previa y más peligrosa de lo que parece**: los **23-53 ms** entre
-> que el proceso arranca y abre el fichero. Ahí no hay ningún bloqueo, en ningún sistema.
+> And there's a **second window, previous and more dangerous than it seems**: the **23-53 ms** between the process starts and opens the file. There is no blockage in any system.
 
-### 5.2 Pero el vector clásico NO funciona — y el que funciona sí
+### 5.2 But the classic vector does NOT work — and the one that works does
 
-Que la entrada esté abierta mucho tiempo no dice nada por sí solo: hay que saber **qué** puede
-hacer un tercero durante ese tiempo. Se probaron cuatro vectores a los 3 s de una
-transcodificación x264 de `tipico.mp4` (`cabo5_envenenamiento.py`), y los mismos cuatro en
-**Linux/WSL2** con un lector en streaming (`cabo5_linux.py`).
+That the entrance is open for a long time doesn't say anything on its own: you have to know **what** can make a third party during that time. Four vectors were tested to the 3 of a x264 transcoding `tipico.mp4` (`cabo5_envenenamiento.py`), and the same four in
+**Linux/WSL2** with a streaming reader (`cabo5_linux.py`).
 
-**MEDIDO. Windows** (`cabo5_envenenamiento.json`; conversión limpia de referencia:
+**MEASURED. Windows** (`cabo5_envenenamiento.json`; clean reference conversion:
 8.136 ms, 15.450.077 B, `sha 00084f42c41d40d2`):
 
-| Vector | ¿Permitido? | Error del sistema | ¿Cambió la salida? |
+| Vector | Allowed? | System Error | Changed the output? |
 |---|---|---|---|
-| (a) `os.replace(entrada, otro)` | **NO** | `PermissionError 5: Acceso denegado` | idéntica |
-| (b) `os.remove(entrada)` | **NO** | `PermissionError 32: … utilizado por otro proceso` | idéntica |
-| (c) **escritura EN SITIO** (`r+b`, 64 KB de ceros al 60 %) | **SÍ** | — | **`sha 5db86bacf3802092`, 15.502.924 B — DISTINTA** |
-| (d) renombrar el **directorio padre** | **NO** | `PermissionError 5: Acceso denegado` | idéntica |
+| (to) `os.replace(entrada, otro)` | **NO** | `PermissionError 5: Acceso denegado` | identical |
+| (b) `os.remove(entrada)` | **NO** | `PermissionError 32: … utilizado por otro proceso` | identical |
+| (c) **writing in SITE** (`r+b`, 64 KB from zero to zero 60 %) | **YES** | — | **`sha 5db86bacf3802092`, 15.502.924 B — Argument** |
+| ((d) Rename the **directory father** | **NO** | `PermissionError 5: Acceso denegado` | identical |
 
-**MEDIDO. Linux / WSL2** (`cabo5_linux.json`, fichero de 8 MiB, lector que abre, lee la mitad,
-duerme 3 s y termina de leer):
+**MEASURED. Linux / WSL2** (`cabo5_linux.json`, file for 8 MiB, reader who opens, reads half, sleeps 3 and finish reading):
 
-| Vector | ¿Permitido? | Qué leyó el motor |
+| Vector | Allowed? | What read the engine |
 |---|---|---|
-| (a) `os.replace` | **SÍ** | `sha b16bd32b101132fd` — **el ORIGINAL** |
-| (b) `os.remove` | **SÍ** | `sha b16bd32b101132fd` — **el ORIGINAL** |
-| (c) **escritura EN SITIO** | **SÍ** | **`sha 1e73901850ea8117` — EL ENVENENADO** |
-| (d) renombrar el directorio padre | **SÍ** | `sha b16bd32b101132fd` — **el ORIGINAL** |
+| (to) `os.replace` | **YES** | `sha b16bd32b101132fd` — **the ORIGINAL** |
+| (b) `os.remove` | **YES** | `sha b16bd32b101132fd` — **the ORIGINAL** |
+| (c) **writing in SITE** | **YES** | **`sha 1e73901850ea8117` — THE SENT** |
+| ((d) Rename the parent directory | **YES** | `sha b16bd32b101132fd` — **the ORIGINAL** |
 
-> **El resultado es el mismo en los dos sistemas por dos razones opuestas, y eso es lo que le da
-> fuerza.**
+> **The result is the same in both systems for two opposite reasons, and that's what gives it strength.**
 >
-> - En **Windows**, el bloqueo obligatorio del sistema **deniega** sustituir, borrar y mover.
-> - En **POSIX** las tres **se permiten**, pero el descriptor abierto del motor sigue apuntando
->   al inodo original, así que **lee lo mismo de todas formas**.
-> - **En los dos, el único vector que cambia lo que el motor lee es escribir EN SITIO sobre el
->   mismo inodo.** Y en los dos funciona.
+> - In **Windows**, the mandatory system blockage **deniega** replace, delete and move.
+> - In **POSIX** all three **allowable**, but the engine's open descriptor keeps pointing at the original inode, so **read the same thing anyway**.
+> - **In both, the only vector that changes what the engine reads is to write EN SITE about the same inododo.** And both of them work.
 >
-> **Esto corrige el mecanismo con el que estaba escrita R8, y la refuerza.** La justificación
-> decía «sustituir la entrada por otra cosa mientras el motor lee»; medido, **ese vector concreto
-> no funciona en ninguna de las dos plataformas durante la ventana de lectura**. Lo que funciona
-> es la modificación en sitio: la ruta sigue siendo la validada, el inodo sigue siendo el
-> validado, `realpath` sigue dando lo mismo, **y los bytes son otros**. Ninguna validación de
-> rutas —por buena que sea— lo detecta, porque no hay nada que detectar en la ruta.
+> **This corrects the mechanism with which it was written R8, and reinforces it.** The justification reads, "to replace the entrance for something else while the engine reads"; measured, **that concrete vector doesn't work on either of the two platforms during the reading window**. What works is the modification on site: the route remains validated, the inodo remains validated, `realpath` keep giving the same, **and bytes are others**. No validation
+> routes — as good as it is — detects it, because there is nothing to detect on the route.
 >
-> **Y salió con `returncode = 0`.** ffmpeg convirtió el fichero envenenado y declaró éxito. Un
-> verificador que compruebe «la salida es un MP4 válido con la duración esperada» lo da por
-> bueno: la salida es coherente consigo misma. Es el mismo tipo de fallo que el WebP ampliado
-> ×9,75 de `RESULTADOS-MCP.md` §7, y refuerza el mismo punto: **la coherencia interna de la
-> salida no prueba que la entrada fuera la que se validó.**
+> **And he went out with `returncode = 0`.** FFmpeg turned the poisoned file and declared success. A verifier that checks “the output is a MP4 valid with the expected duration" gives it good: the output is consistent with itself. It is the same type of failure as the expanded WebP ×9,75 of `RESULTADOS-MCP.md` §7, and reinforces the same point: **internal consistency of output does not prove that the entry was the one that was validated.**
 
-**Dónde sí funciona el vector clásico:** en los **23-53 ms** anteriores a que el motor abra el
-fichero (§5.1). Ahí (a) y (d) sí funcionan, en las dos plataformas. Es una ventana corta, pero
-la propia R8 la cierra igual, y por eso el staging debe hacerse **inmediatamente después de
-validar**, no «en algún momento antes de llamar al motor».
+**Where does the classic vector work:** in the **23-53 ms** before the engine opens the file (§5.1). There (a) and (d) do work, on both platforms. It is a short window, but the same R8 closes the same, and that's why staging should be made **immediately after validation**, not «at some point before calling the engine».
 
-### 5.3 Cuánto cuesta la mitigación
+### 5.3 How much mitigation costs
 
-**MEDIDO** (`cabo5_toctou.json`, `shutil.copyfile`, mediana de 5):
+**MEASURED** (`cabo5_toctou.json`, `shutil.copyfile`, median of 5):
 
-| Fichero | Bytes | Copia al staging | Velocidad |
+| File | Bytes | Copy to staging | Speed |
 |---|---:|---:|---:|
-| `trivial.png` | 316 | **1,0 ms** | (por debajo de la resolución útil del reloj) |
+| `trivial.png` | 316 | **1,0 ms** | (below the useful resolution of the watch) |
 | `tipico.mp4` | 16.246.490 | **10,0 ms** | 1.625 MB/s |
 | `fuente_4k.mp4` | 127.932.819 | **78,6 ms** | 1.628 MB/s |
 
-Frente a la operación:
+Compared with the operation:
 
-| Operación | Coste de la operación | Copia | **Copia / operación** | Reducción de la ventana |
+| Operation | Cost of operation | Copy | **Copy / operation** | Reduction of the window |
 |---|---:|---:|---:|---:|
 | `trivial.png` → webp | 63,6 ms | 1,0 ms | **1,6 %** | 28,5 ms → ~1 ms (**×28**) |
 | `tipico.mp4` → x264 CPU | 9.794,5 ms | 10,0 ms | **0,10 %** | 9.758 ms → 10 ms (**×976**) |
@@ -699,153 +545,128 @@ Frente a la operación:
 | `fuente_4k.mp4` → 720p x264 | 1.893,4 ms | 78,6 ms | **4,2 %** | 1.863 ms → 79 ms (**×24**) |
 | `fuente_4k.mp4` → remux `-c copy` | 401,9 ms | 78,6 ms | **19,6 %** | 330 ms → 79 ms (**×4,2**) |
 
-> **La pregunta del encargo era: «si copiar cuesta más que convertir, R8 necesita matizarse».
-> Para convertir, no cuesta más: el peor caso medido es el 19,6 %, y el caso central es el
-> 0,10 %.** La copia va a **1,6 GB/s**, más rápido de lo que ffmpeg lee para remuxear
-> (~300 MB/s). **R8 se confirma, y su precio está medido: entre el 0,1 % y el 20 % de la
-> operación, a cambio de reducir la ventana entre ×4 y ×976.**
+> **The question of the order was: “If copying costs more than converting, R8 needs to be nuanced».
+> To convert, it costs no more: the worst case measured is the 19,6 %, and the central case is the 0,10 %.** The copy goes to **1,6 GB/s**, faster than FFmpeg reads to remuxate (~300 MB/s). **R8 is confirmed, and its price is measured: between the 0,1 % and the 20 % in exchange for reducing the window between the ×4 and ×976.**
 
-### 5.4 Donde R8 **sí** necesita una excepción explícita: `inspect`
+### 5.4 Where R8 **yes** needs an explicit exception: `inspect`
 
-`inspect` no recorre el fichero: lee cabeceras. **MEDIDO** (`cabo5_inspect.json`, mediana de 5):
+`inspect` does not run the file: lee headers. **MEASURED** (`cabo5_inspect.json`, median of 5):
 
-| Fichero | Bytes | `ffprobe` | Copia | **Copia / `inspect`** |
+| File | Bytes | `ffprobe` | Copy | **Copy / `inspect`** |
 |---|---:|---:|---:|---:|
 | `trivial.png` | 316 | 36,1 ms | 1,0 ms | 0,03 |
 | `tipico.mp4` | 16.246.490 | 44,6 ms | 10,0 ms | 0,22 |
 | `patologico_16bit.tif` | 72.001.016 | 70,2 ms | 45,6 ms | 0,65 |
 | **`fuente_4k.mp4`** | **127.932.819** | **57,8 ms** | **76,1 ms** | **1,32** |
 
-> **MEDIDO: para `inspect` sobre un fichero de 122 MB, copiar al staging cuesta un 32 % MÁS que
-> la propia operación.** El punto de cruce está alrededor de los **90-100 MB** en esta máquina:
-> `ffprobe` tarda 36-70 ms **casi con independencia del tamaño**, mientras que la copia crece
-> linealmente.
+> **MEASURED: `inspect` about a file 122 MB, copying to the staging costs a 32 % MORE than the operation itself.** The crossing point is around the **90-100 MB** on this machine:
+> `ffprobe` it's late 36-70 ms **almost regardless of size**, while copying grows linearly.
 >
-> **Matiz propuesto para R8**, que es el único que sale de este cabo:
+> **Proposed matrix R8**, that is the only one who comes out of this:
 >
-> > R8 se aplica a **toda operación que entregue la ruta a un motor externo que vaya a leer el
-> > contenido**. Para `inspect`, donde el motor solo lee cabeceras y la ventana es de decenas de
-> > ms, el staging **duplica el coste de la operación sin reducir la ventana en la misma
-> > proporción**. La alternativa para ese camino es hacer la lectura de metadatos **en proceso**
-> > —que `bench/coste-verificacion.md` ya midió **145× más barata** que invocar `ffprobe`— con lo
-> > que desaparecen a la vez el motor externo, la ventana y la necesidad de staging.
+> > R8 applies to **any operation that delivers the route to an external engine that will read the content**. For `inspect`, where the engine only reads headers and the window is tens of ms, the staging **double the cost of the operation without reducing the window in the same ratio**. The alternative to that path is to read metadata **in process** —that `bench/coste-verificacion.md` already **145× cheaper** to invoke `ffprobe`— with him
+> > that disappear at the same time the external motor, the window and the need for staging.
 >
-> Nótese que esto **converge con una corrección ya aplicada**: `RESULTADOS-MCP.md` §12 quitó
-> «(`ffprobe`)» del contrato de verificación por coste. Aquí se llega al mismo sitio por
-> seguridad. **El camino de `inspect` no debe salir del proceso.**
+> Note that this **converged with a correctness already applied**: `RESULTADOS-MCP.md` §12 take it off «(`ffprobe`)» the contract for verification by cost. Here you arrive at the same site for security. **The way `inspect` you must not leave the process.**
 
-### 5.5 ¿Sirven `O_NOFOLLOW`, `dir_fd=` y el descriptor abierto en vez del staging?
+### 5.5 Sir `O_NOFOLLOW`, `dir_fd=` and the descriptor opened instead of staging?
 
-La nota del encargo apuntaba a que Python permite lo que Node no. **Se comprobó, y la respuesta
-es NO, por dos razones independientes.**
+The note on the order pointed out that Python allows what Node does. **It was checked, and the answer is NO, for two independent reasons.**
 
-**Razón 1 — en Windows no existen. MEDIDO** (`cabo5_toctou.json → alternativas_posix`,
-Python 3.11.9, `win32`):
+**Reason 1 — in Windows do not exist** (`cabo5_toctou.json → alternativas_posix`, Python 3.11.9, `win32`):
 
-| Primitiva | Windows | WSL2 (Linux, Python 3.14.4) |
+| Primitive | Windows | WSL2 (Linux, Python 3.14.4) |
 |---|---|---|
-| `os.O_NOFOLLOW` | **no existe** | sí |
-| `os.O_PATH` | **no existe** | sí |
-| `os.supports_dir_fd` | **conjunto vacío** | 17 funciones (`open`, `stat`, `rename`, `unlink`…) |
-| `os.supports_fd` | solo `stat` y `truncate` | amplio |
-| `/proc/self/fd`, `/dev/fd` | **no existen** | sí |
-| `st_dev` / `st_ino` no nulos | **sí** (`553714096` / `562949955168582`) | sí |
+| `os.O_NOFOLLOW` | **does not exist** | yes |
+| `os.O_PATH` | **does not exist** | yes |
+| `os.supports_dir_fd` | **vacuum set** | 17 functions (`open`, `stat`, `rename`, `unlink`…) |
+| `os.supports_fd` | only `stat` and `truncate` | comprehensive |
+| `/proc/self/fd`, `/dev/fd` | **there are no** | yes |
+| `st_dev` / `st_ino` no, no | **yes** (`553714096` / `562949955168582`) | yes |
 
-FileX se entrega en Windows. **La mitad del arsenal POSIX no está disponible ahí**, y una regla
-de confinamiento que solo funciona en un sistema operativo no es una regla.
+FileX is delivered on Windows. **Half of the POSIX arsenal is not available there**, and a rule of confinement that only works on an operating system is not a rule.
 
-**Razón 2 — y esta vale también en Linux: el descriptor no cierra el vector que funciona.**
-Mantener el fd abierto y comprobar `st_dev`/`st_ino` protege contra **sustituir el fichero** —
-que es exactamente el vector que §5.2 midió como **inoperante en las dos plataformas**. No
-protege contra **escribir en sitio**, que es el que sí funciona: el inodo es el mismo, `st_dev`
-y `st_ino` no cambian, y los bytes sí.
+**Reason 2 — and this is also worth in Linux: the descriptor does not close the vector that works.** Keep the fd open and check `st_dev`/`st_ino` against protection against **replace the file** — which is exactly the vector that §5.2 he measured it like **inoperating on both platforms**. It does not protect against **write on site**, that is the one that does work: the inodo is the same, `st_dev` and `st_ino` they don't change, and the bytes do.
 
-**Razón 3 — no hay forma de entregarle un descriptor a un motor externo.** ffmpeg, LibreOffice
-e ImageMagick reciben **una ruta**. En Linux se podría pasar `/proc/self/fd/N`, pero eso es
-volver a abrir por ruta (y LibreOffice no lo acepta); en Windows no existe el equivalente.
+**Reason 3 — there's no way to hand over a descriptor to an external motor.** FFmpeg, LibreOffice and ImageMagick receive **a route**. In Linux you could pass `/proc/self/fd/N`, but that is reopening by route (and LibreOffice does not accept it); in Windows there is no equivalent.
 
-> **Veredicto: las primitivas POSIX son un COMPLEMENTO de la validación, no un sustituto del
-> staging.**
+> **Verdict: the POSIX primitives are a validation COMPLEMENT, not a substitute for staging.**
 >
-> - **Dónde sí valen:** en el momento de **validar**, para cerrar la carrera de symlinks
->   (`O_NOFOLLOW` + `dir_fd` recorriendo la ruta segmento a segmento). Ahí son mejores que
->   `realpath`. Es lo que R7 pide y en Linux se puede hacer bien.
-> - **Dónde no valen:** para proteger la **lectura** que hace otro proceso. Ahí la única defensa
->   medida es **copiar los bytes a un sitio donde el atacante no llegue**, que es R8 literal.
+> - **Where they are worth:** at the time of **validate**, to close the symlinks race (`O_NOFOLLOW` + `dir_fd` to the segment route
+>   `realpath`. It's what R7 ask and in Linux you can do well.
+> - **Where they're not worth:** to protect **read** that makes another process. There the only defense measure is **copy the bytes to a place where the attacker does not arrive**, which is R8 verbatim.
 
-### 5.6 Qué cambia en las reglas
+### 5.6 What changes in rules
 
-| Regla | Estado tras este cabo |
+| Rule | State after this |
 |---|---|
-| **R8** (staging privado) | **CONFIRMADA**, con el mecanismo corregido (escritura en sitio, no sustitución), la ventana medida (99,6 % de la conversión) y el precio medido (0,1 %-19,6 %). **Se le añade la excepción de `inspect`** (§5.4) |
-| **R7** (resolver enlaces en cada llamada) | Confirmada, y **se le puede añadir** `O_NOFOLLOW` + `dir_fd` **en Linux**; en Windows no hay equivalente y hay que quedarse con `realpath` por llamada |
-| Contrato de verificación (`PLAN-ORQUESTADOR.md` §4.2) | **Se le abre un hueco nuevo:** una entrada envenenada en sitio produce una salida **internamente coherente** y `returncode 0`. Los cuatro puntos del contrato la dan por buena. La defensa no es un quinto punto de verificación, es **hacer el hash de la entrada en el staging y no volver a mirar el original** |
+| **R8** (staging private) | **CONFIRMADA**, with the corrected mechanism (show, non-replacement), the measured window (99,6 % of conversion) and the measured price (0,1 %-19,6 %). **Add the exception to `inspect`** (§5.4) |
+| **R7** (resolve links in each call) | Confirmed, and **can be added** `O_NOFOLLOW` + `dir_fd` **on Linux**; in Windows there is no equivalent and you have to stay with `realpath` by call |
+| Verification contract (`PLAN-ORQUESTADOR.md` §4.2) | **It opens a new gap:** a poisoned entry in place produces an output **in-house coherent** and `returncode 0`. The four points of the contract are good. The defense is not a fifth verification point, it is **make the hash of the entrance in the staging and never look again at the original** |
 
 ---
 
-## 6. Qué cambia, en una tabla
+## 6. What changes, in a board
 
-| # | Documento y sitio | Qué dice hoy | Qué mide este informe |
+| # | Document and site | What do you say today | What's the status of this report |
 |---|---|---|---|
-| 1 | `RESULTADOS-MCP.md` §9.1, fila «Anotar `readOnlyHint`/`destructiveHint`» | Regla **confirmada**; anotar sería «una ventaja diferencial real» | **MATIZAR.** Contra Claude Code 2.1.238 las anotaciones **no llegan al modelo ni cambian el permiso** (§1.2). La regla sigue siendo correcta, pero **la advertencia de seguridad tiene que ir en la `description`, y la defensa en el núcleo** |
-| 2 | `RESULTADOS-MCP.md` §2 (pregunta 6): «0,93 tokens por byte» | Cifra única para «inyectar contenido» | **PRECISAR.** 0,93 tok/B es la vía **base64 dentro de texto**. La vía `ImageContent` nativo cuesta **por píxel**: 2.814 tok medidos para 1920×1080 (§1.3). La conclusión —no hay umbral— no cambia |
-| 3 | `RESULTADOS-MCP.md` §10, fila **R13** | «**PENDIENTE:** verificar `list_roots()` en el SDK Python» | **CERRADA.** Patrón condicional escrito y demostrado en 4 configuraciones + contra el cliente real (§2). Código: `cabo2_roots.py` |
-| 4 | `bench/sdk-mcp-capacidades.md` §2.6, los dos PENDIENTE | Patrón condicional sin escribir; clientes reales sin probar | **CERRADOS los dos** (§1 y §2) |
-| 5 | `bench/sdk-mcp-capacidades.md` §2.4 (idempotencia por el doble paso de `Resolve`) | Regla obligatoria | **SIGUE SIENDO NECESARIA, PERO NO URGENTE.** Claude Code negocia 2025-11-25, donde `Resolve` usa la vía clásica y el cuerpo corre **una** vez (§1.5) |
-| 6 | `bench/mcp-refs-multimedia.md` §8.1, «PENDIENTE: no se ejecutó la suite de `image-worker-mcp`» | Pendiente | **EJECUTADA.** 117 tests, 6,43 s, 0 fallos; los 2 de HEIC verifican la salida abriéndola (§3) |
-| 7 | `RESULTADOS-MCP.md` §8.1 / §11: `ffmpeg-mcp-lite/tests` como plantilla | «la estructura tal cual, corrigiendo el criterio de aserción» | **CONFIRMADO, y ahora hay el ejemplar concreto** que copiar para la aserción (`sharp.test.ts:369-380`), más el reparto correcto: muchos rápidos con mocks, pocos de integración lenta (§3.4) |
-| 8 | `RESULTADOS-MCP.md` §8.1: «Reproducido end-to-end en **una**; el resto PENDIENTE» | 1 de 27 | **6 de 26 reproducidas**, clasificación de las 27 por AST, y controles de las dos condiciones (§4.2) |
-| 9 | `RESULTADOS-MCP.md` §8.1: «`stdin=DEVNULL` primero, las banderas después» | Nota de orden | **RESULTADO CAUSAL MEDIDO.** Con `-y` en todas partes y rutas nuevas, `stdin` heredado cuelga **2/5**; `stdin=DEVNULL`, **0/5** (§4.3). `-y` es necesario y **no suficiente** |
-| 10 | `RESULTADOS-MCP.md` §10, **R8** | Justificada por «sustituir la entrada mientras el motor lee» | **CONFIRMADA con el mecanismo corregido.** Sustituir **no funciona** en Windows (bloqueo) ni en Linux (el fd sigue en el inodo viejo); **escribir en sitio sí, en las dos** (§5.2). Ventana: **99,6 %** de la conversión. Precio: **0,1 %-19,6 %** |
-| 11 | `RESULTADOS-MCP.md` §10, **R8** (alcance) | Sin excepciones | **AÑADIR EXCEPCIÓN.** Para `inspect` sobre ficheros grandes el staging cuesta **1,32×** la operación (§5.4). La salida correcta es leer metadatos **en proceso**, lo que ya pedía `bench/coste-verificacion.md` por coste |
-| 12 | `RESULTADOS-MCP.md` §13, «Repetir la fase B del TOCTOU en Linux/WSL» | Pendiente | **PARCIALMENTE CERRADO** para el caso de lectura por un motor externo (§5.2, `cabo5_linux.json`). **Sigue PENDIENTE** la carrera de symlinks contra `filesystem` en Linux, que es otra cosa |
+| 1 | `RESULTADOS-MCP.md` §9.1, row «Encore `readOnlyHint`/`destructiveHint`» | Rule **confirmed**; annotation would be “a real differential advantage» | **MATIZAR.** Contra Claude Code 2.1.238 the annotations **they don't get to the model or change the permit** (§1.2). The rule is still correct, but **the security warning has to go on the `description`, and defense in the core** |
+| 2 | `RESULTADOS-MCP.md` §2 (question 6): «0,93 tokens by byte» | Single Figure for “injecting content» | **PRECISAR.** 0,93 tok/B is the way **base64 inside text**. The road `ImageContent` native **by pixel**: 2.814 tok measured for 1920×1080 (§1.3). The conclusion—there is no threshold—does not change |
+| 3 | `RESULTADOS-MCP.md` §10, row **R13** | «**PENDING:** verify `list_roots()` in the SDK Python» | **CLOSED.** Conditional pattern written and proven in 4 configurations + against the actual client (§2). Code: `cabo2_roots.py` |
+| 4 | `bench/sdk-mcp-capacidades.md` §2.6, the two PENDING | Unwritten conditional pattern; actual customers without testing | **TWO** (§1 and §2) |
+| 5 | `bench/sdk-mcp-capacidades.md` §2.4 (idempotence for double step `Resolve`) | Mandatory rule | **I'm still in need, but I'm not in the mood.** Claude Code negotiates 2025-11-25, where `Resolve` use the classic pathway and the body runs **a** time (§1.5) |
+| 6 | `bench/mcp-refs-multimedia.md` §8.1, «PENDING: the suite was not executed `image-worker-mcp`» | Pending | **EJECUTADA.** 117 tests, 6,43 s, 0 failures; 2 HEIC checks the output opening it (§3) |
+| 7 | `RESULTADOS-MCP.md` §8.1 / §11: `ffmpeg-mcp-lite/tests` as a template | «the structure as correcting the criterion of assertion» | **CONFIRMADO, and now there is the concrete copy** to copy for assertion (`sharp.test.ts:369-380`), more the correct cast: many fast with mocks, few slow integration (§3.4) |
+| 8 | `RESULTADOS-MCP.md` §8.1: «Reproduced end-to-end in **a**; the rest of the PENDING» | 1 of 27 | **6 of 26 reproduced**, classification 27 by AST, and controls of the two conditions (§4.2) |
+| 9 | `RESULTADOS-MCP.md` §8.1: «`stdin=DEVNULL` first, the flags later» | Note of order | **RESULT CAUSAL MEASURED.** With `-y` everywhere and new routes, `stdin` inherited hang **2/5**; `stdin=DEVNULL`, **0/5** (§4.3). `-y` necessary and **not enough** |
+| 10 | `RESULTADOS-MCP.md` §10, **R8** | Justified by “replace the entrance while the engine reads» | **CONFIRMADA WITH THE REGARDED Mechanism.** Replace **it doesn't work** in Windows (lock) or Linux (fd remains in the old inodo); **write on site yes, in both** (§5.2). Window: **99,6 %** of conversion: **0,1 %-19,6 %** |
+| 11 | `RESULTADOS-MCP.md` §10, **R8** (scope) | No exceptions | **ADD EXCEPTION.** For `inspect` about large files the staging costs **1,32×** the operation (§5.4). The right way out is to read metadata **in process**, what I already asked for `bench/coste-verificacion.md` cost |
+| 12 | `RESULTADOS-MCP.md` §13, «Repeat phase B of TOCTOU in Linux/WSL» | Pending | **CLOSED PARCIALM** for the reading case by an external motor (§5.2, `cabo5_linux.json`). **Still pending** the race of symlinks against `filesystem` in Linux, which is something else |
 
 ---
 
-## 7. Lo que sigue pendiente
+## 7. What remains outstanding
 
-| Pendiente | Por qué importa | De dónde sale |
+| Pending | Why it matters | Where's she coming from |
 |---|---|---|
-| Las **20 herramientas de `video-audio-mcp` no ejecutadas** | La clasificación por AST las cubre; la ejecución no. Es exhaustividad, no duda sobre el mecanismo | §4.2 |
-| Si Claude Code emite `notifications/roots/list_changed` | Decide si FileX puede cachear los roots por sesión | §1.7 |
-| Si Claude Code expone **recursos y prompts** al modelo | Si no lo hace, declararlos es coste sin retorno | §1.7 |
-| Si las herramientas MCP llegan **diferidas** de forma general | Cambiaría el modelo de coste de catálogo de `RESULTADOS-MCP.md` §4 | §1.7 |
-| El **efecto de un catálogo grande sobre la elección** del modelo | Sigue sin medirse en todo el proyecto | heredado |
-| La carrera de **symlinks en Linux** contra `servers/filesystem` | En Windows el 79 % de los intentos falló por bloqueo de fichero | heredado |
-| El punto de cruce exacto **`inspect` vs staging** en otras máquinas | Aquí está en ~90-100 MB; depende del disco | §5.4 |
+| The **20 tools for `video-audio-mcp` not executed** | The AST classification covers them; the execution is not. It is exhaustive, no doubt about the mechanism | §4.2 |
+| If Claude Code issues `notifications/roots/list_changed` | Decide if FileX can cache the roots by session | §1.7 |
+| If Claude Code exposes **resources and prompts** to model | If you don't, declaring them is cost without return | §1.7 |
+| If MCP tools arrive **deferred** in general | Change the cost model of catalog `RESULTADOS-MCP.md` §4 | §1.7 |
+| The **effect of a large catalog on the choice** model | It remains unmeasured throughout the project | inherited |
+| The race **symlinks in Linux** against `servers/filesystem` | In Windows the 79 % of attempts failed by file block | inherited |
+| The exact crossing point **`inspect` vs staging** in other machines | Here it is in ~90-100 MB; depending on the disk | §5.4 |
 
 ---
 
-## 8. Índice de la evidencia
+## 8. Evidence Index
 
-Todo en **`bench/salidas-mcp-cabos/`**.
+Everything in **`bench/salidas-mcp-cabos/`**.
 
-| Ruta | Contenido |
+| Path | Contents |
 |---|---|
-| `mcp.json.bak` | Copia de `.mcp.json` previa a tocarla; la restauración se hizo desde aquí |
-| `cabo1_srv_2x.py` | Servidor MCP sobre `mcp 2.0.0` con anotaciones, `_meta`, `ImageContent`, salida estructurada, recurso y prompt |
-| `cabo1_escribir_mcpjson.py` | Alta y baja del servidor en la `.mcp.json` **del proyecto** (`add` / `restore`) |
-| `cabo1_solo.mcp.json` | Config de proyecto usada con `--mcp-config --strict-mcp-config` |
-| `cabo1_srv_log.jsonl` | **La radiografía del cliente real**: protocolo, `clientInfo`, capacidades, roots, `request_meta` |
-| `cabo1_claude_run1..3.json`, `cabo1_permisos.json` | Sesiones de Claude Code: roots, anotaciones vistas, `ImageContent`, denegación de permiso |
-| `cabo1_ab_imagen.json` / `cabo1_ab_texto.json` | A/B del coste en tokens de `ImageContent` frente a texto |
-| `cabo1_claude_mcp_list.txt` | `claude mcp list` con el servidor en «⏸ Pending approval» |
-| **`cabo2_roots.py`** | **El patrón condicional + la intersección R13. Es el entregable del cabo 2** |
-| `cabo2_srv.py` / `cabo2_cli.py` / `cabo2_resultados.json` | Servidor de contraste (dura / condicional / cuerpo) y la matriz 2 eras × 2 clientes |
-| `cabo2_stderr_*.txt` | Trazas del servidor en las cuatro configuraciones |
-| `iwm_npm_install.log` / `iwm_vitest.log` | `npm install --legacy-peer-deps` (702 paquetes) y los 117 tests |
-| `cabo4_clasificar.py` / `cabo4_clasificacion.json` | Clasificación **exhaustiva por AST** de las 27 herramientas |
-| `cabo4_deadlock.py` / `cabo4_resultados.json` | Arnés con timeout duro y muerte del árbol; 9 casos, 6 deadlocks |
-| `cabo4_g3_repeticiones.*`, `cabo4_g3_diagnostico.*` | La intermitencia 2/3 y la fotografía del árbol de procesos colgado |
-| `cabo4_ffmpeg_control.*`, `cabo4_secuencia.*` | Controles a nivel de ffmpeg: `-y`, `-nostdin`, `stdin=DEVNULL` |
-| **`cabo4_srv_stdin.py` / `cabo4_stdin_ab.json`** | **El A/B decisivo dentro de una sesión MCP: 2/5 frente a 0/5** |
-| `cabo4_stderr_*.txt` | Trazas de cada sesión de `video-audio-mcp` |
-| `cabo5_toctou.py` / `cabo5_toctou.json` | Ventana medida, coste del staging, disponibilidad de las primitivas POSIX |
-| **`cabo5_envenenamiento.py` / `.json`** | **Los cuatro vectores en Windows. (c) envenena la salida con `returncode 0`** |
-| **`cabo5_linux.py` / `.json`** | **Los mismos cuatro en WSL2. Mismo resultado por la razón opuesta** |
-| `cabo5_inspect.py` / `cabo5_inspect.json` | El único caso en que copiar cuesta más que la operación |
+| `mcp.json.bak` | Copy of `.mcp.json` before touching it; the restoration was made from here |
+| `cabo1_srv_2x.py` | MCP Server on `mcp 2.0.0` with annotations, `_meta`, `ImageContent`, structured output, resource and prompt |
+| `cabo1_escribir_mcpjson.py` | High and low server on the `.mcp.json` **of the project** (`add` / `restore`) |
+| `cabo1_solo.mcp.json` | Config of project used with `--mcp-config --strict-mcp-config` |
+| `cabo1_srv_log.jsonl` | **The real client's X-ray**: protocol, `clientInfo`, abilities, roots, `request_meta` |
+| `cabo1_claude_run1..3.json`, `cabo1_permisos.json` | Claude Code Sessions: roots, annotations, `ImageContent`, denial of leave |
+| `cabo1_ab_imagen.json` / `cabo1_ab_texto.json` | A/B of the cost in tokens of `ImageContent` compared with text |
+| `cabo1_claude_mcp_list.txt` | `claude mcp list` with the server in «» |
+| **`cabo2_roots.py`** | **Conditional pattern + intersection R13. It's the Cape's handover 2** |
+| `cabo2_srv.py` / `cabo2_cli.py` / `cabo2_resultados.json` | Contrast server (during/conditional/body) and matrix 2 eras × 2 clients |
+| `cabo2_stderr_*.txt` | Server Traces in the Four Settings |
+| `iwm_npm_install.log` / `iwm_vitest.log` | `npm install --legacy-peer-deps` (702 packages) and packages 117 tests |
+| `cabo4_clasificar.py` / `cabo4_clasificacion.json` | Classification **comprehensive by AST** of the 27 tools |
+| `cabo4_deadlock.py` / `cabo4_resultados.json` | Harnesses with hard timeout and tree death; 9 cases, 6 deadlocks |
+| `cabo4_g3_repeticiones.*`, `cabo4_g3_diagnostico.*` | Intermitence 2/3 and the photography of the hanging process tree |
+| `cabo4_ffmpeg_control.*`, `cabo4_secuencia.*` | Controls at FFmpeg level: `-y`, `-nostdin`, `stdin=DEVNULL` |
+| **`cabo4_srv_stdin.py` / `cabo4_stdin_ab.json`** | **The A/B decisive within a MCP session: 2/5 compared with 0/5** |
+| `cabo4_stderr_*.txt` | Traces of each session `video-audio-mcp` |
+| `cabo5_toctou.py` / `cabo5_toctou.json` | Custom window, staging cost, availability of the POSIX primitives |
+| **`cabo5_envenenamiento.py` / `.json`** | **The four vectors in Windows. (c) poisons the output with `returncode 0`** |
+| **`cabo5_linux.py` / `.json`** | **Same four in WSL2. Same result for the opposite reason** |
+| `cabo5_inspect.py` / `cabo5_inspect.json` | The only case you copy costs more than the operation |
 
-**Limpieza.** Los directorios de trabajo (`cabo4_trabajo`, `cabo4_ffmpeg`, `cabo5_trabajo`,
-`cabo5_env`, `cabo5_staging`) sumaban **515 MB** y **se han borrado**; el directorio de salidas
-ocupa **338 KB**. El `node_modules` de `image-worker-mcp` (**177,3 MB**, 22.880 ficheros) se
-conserva dentro de `repos/`, que está en `.gitignore`, para que la suite se pueda reejecutar.
+**Cleaning.** Work directories (`cabo4_trabajo`, `cabo4_ffmpeg`, `cabo5_trabajo`,
+`cabo5_env`, `cabo5_staging`) total **515 MB** and **they've been wiped out**; the output directory occupies **338 KB**. The `node_modules` of `image-worker-mcp` (**177,3 MB**, 22.880 files) is kept inside `repos/`, that's in `.gitignore`, so that the suite can be removed.

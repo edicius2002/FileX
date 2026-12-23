@@ -1,4 +1,4 @@
-<title>Ecosistema de conversión de archivos</title>
+<title>FileX | File conversion ecosystem</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -270,52 +270,52 @@ footer b{color:var(--ink-2);font-weight:500}
 
 <header class="masthead">
   <div class="eyebrow">
-    <span>Investigación previa · FileX</span>
-    <span><b>22</b> repositorios clonados y auditados</span>
-    <span>19 ago 2026</span>
+    <span>Pre-research · FileX</span>
+    <span><b>22</b> cloned and audited repositories</span>
+    <span>19 aug 2026</span>
   </div>
-  <h1>El ecosistema de conversión<br>está partido en dos mitades</h1>
-  <p class="standfirst">Los conversores universales con tracción <strong>ignoran por completo la GPU y el protocolo MCP</strong>. Los motores que sí usan GPU no convierten nada fuera de documentos. Nadie ha unido las dos mitades, y nadie encadena conversiones. Ahí está FileX.</p>
+  <h1>Two approaches to<br>file conversion</h1>
+  <p class="standfirst">In the 22 projects surveyed in August 2026, widely used general-purpose converters lacked GPU and MCP support. GPU-enabled tools focused on documents. FileX explored combining these capabilities with multi-step conversion.</p>
 </header>
 
 <div style="max-width:52rem;margin:2rem auto;padding:1.25rem 1.5rem;border:2px solid #c0392b;border-radius:8px;background:rgba(192,57,43,.06)">
-  <p style="margin:0 0 .6rem;font-weight:700;font-size:1.05rem">⛔ Instantánea del 19 de agosto de 2026 — conservada como historia, no como estado actual</p>
-  <p style="margin:0 0 .6rem">Este informe es la <b>síntesis ejecutiva de la investigación previa</b>, anterior a construir FileX. Se conserva sin reescribir porque documenta <b>qué se creía antes de medir</b>. El repositorio siguió midiendo después, y <b>cuatro de sus afirmaciones centrales quedaron corregidas por el propio proyecto</b>:</p>
+  <p style="margin:0 0 .6rem;font-weight:700;font-size:1.05rem">Historical snapshot · 19 August 2026. Later findings appear below.</p>
+  <p style="margin:0 0 .6rem">This early study predates the implementation of FileX. Subsequent measurements corrected four of the initial conclusions.</p>
   <ul style="margin:0 0 .6rem;padding-left:1.2rem">
-    <li><b>«8,4× en HEVC por NVENC»</b> — cierto para <i>un fichero largo suelto</i> (×7,68 remedido), pero <b>en un lote de clips cortos la ventaja se diluye a ×4,10</b>. Un «×N» sin la duración de la entrada no es un número. <i>(<code>bench/hito2-nvenc.md</code> §5; trampa 76.)</i></li>
-    <li><b>«salida idéntica carácter a carácter» entre CPU y GPU</b> — <b>REFUTADO</b>: 5 de 21 celdas difieren, y la CPU es mejor en dos y peor en tres. <i>(Trampa 11.)</i></li>
-    <li><b>«en la dificultad 3 fallan los tres motores de OCR»</b> — <b>REFUTADO</b>: era un ×2 de interpolación del arnés. A ppp nativos, PaddleOCR resuelve ese documento con <b>2,5 % de CER</b>. <i>(Trampa 6.)</i></li>
-    <li><b>«marker hereda el bloqueo de Surya»</b> — la premisa análoga se refutó el 03/09/2026: el entorno es de CPU y <code>marker_single</code> lanza igual un contenedor con <code>--gpus device=0</code>. <i>(<code>CLAUDE.md</code> §2.)</i></li>
+    <li><b>«8,4× in HEVC for NVENC»</b> — true to <i>a long file loose</i> (×7,68 but remedied), but <b>in a lot of short clips the advantage is diluted to ×4,10</b>. A «×N» without the length of the entry is not a number. <i>(<code>bench/hito2-nvenc.md</code> §5; pitfall 76.)</i></li>
+    <li><b>«identical output character» between CPU and GPU</b> — <b>REFUTED</b>: 5 of 21 cells differ, and the CPU is better in two and worse in three. <i>(Pitfall 11.)</i></li>
+    <li><b>«in difficulty 3 the three OCR engines fail»</b> — <b>REFUTED</b>: was a ×2 dpi natives, PaddleOCR solves that document with <b>2,5 % of CER</b>. <i>(Pitfall 6.)</i></li>
+    <li><b>«marker inherits the blockade of Surya»</b> — the analogous premise was refuted 03/09/2026: the environment is CPU and <code>marker_single</code> throws a container like a <code>--gpus device=0</code>. <i>(<code>CLAUDE.md</code> §2.)</i></li>
   </ul>
-  <p style="margin:0">Las cifras de este informe <b>casi no llevan marca MEDIDO/PENDIENTE</b>, al contrario que el resto del repositorio. Para las cifras vigentes, con su <code>n</code> y el informe del que salen, ve a <b><code>BENCHMARKS.md</code></b>; para el estado de la tesis, a <b><code>HUECOS.md</code></b>. El pie remite a <code>repos/</code>, que <b>no se publica</b> (son clones de terceros, y está en <code>.gitignore</code>).</p>
+  <p style="margin:0">For measurements, sample sizes and sources, see <a href="BENCHMARKS.md">the benchmarks</a> and <a href="HUECOS.md">the revised findings</a>.</p>
 </div>
 
 
 <div class="stats">
-  <div class="stat"><span class="n"><em>0</em>/7</span><span class="l">orquestadores con búsqueda de camino</span></div>
-  <div class="stat"><span class="n"><em>86</em></span><span class="l">estrellas del MCP de conversión más popular</span></div>
-  <div class="stat"><span class="n"><em>2,93</em>×</span><span class="l">más cobertura con los mismos motores</span></div>
-  <div class="stat"><span class="n"><em>8,4</em>×</span><span class="l">HEVC por NVENC (clip largo suelto)</span></div>
+  <div class="stat"><span class="n"><em>0</em>/7</span><span class="l">orchestrators with road search</span></div>
+  <div class="stat"><span class="n"><em>86</em></span><span class="l">most popular MCP conversion stars</span></div>
+  <div class="stat"><span class="n"><em>2,93</em>×</span><span class="l">more coverage with the same engines</span></div>
+  <div class="stat"><span class="n"><em>8,4</em>×</span><span class="l">HEVC for NVENC (loose long clip))</span></div>
 </div>
 
 <!-- ================= 01 ================= -->
 <section>
   <div class="sec-head"><span class="sec-num">01</span><div>
-    <h2>La fractura</h2>
-    <p class="lede col">Se auditó el código fuente de 22 repositorios, no sus README. El patrón aparece de inmediato.</p>
+    <h2>The fracture</h2>
+    <p class="lede col">The review covered the source code of 22 repositories.</p>
   </div></div>
 
   <div class="tscroll">
     <table>
       <thead><tr>
-        <th>Proyecto</th><th class="num">Estrellas</th><th>Licencia</th>
-        <th>GPU</th><th>MCP</th><th>Multi-salto</th><th class="num">Commits/30d</th>
+        <th>Project</th><th class="num">Stars</th><th>License</th>
+        <th>GPU</th><th>MCP</th><th>Multi-salt</th><th class="num">Commits/30d</th>
       </tr></thead>
       <tbody>
-        <tr><td class="nm">Stirling-PDF</td><td class="num">89 900</td><td>MIT con excepciones</td><td class="no">no</td><td class="wa">de pago</td><td class="no">no</td><td class="num">100+</td></tr>
+        <tr><td class="nm">Stirling-PDF</td><td class="num">89 900</td><td>MIT with exceptions</td><td class="no">no</td><td class="wa">payment</td><td class="no">no</td><td class="num">100+</td></tr>
         <tr><td class="nm">ConvertX</td><td class="num">18 517</td><td>AGPL-3.0</td><td class="no">no</td><td class="no">no</td><td class="no">no</td><td class="num">8</td></tr>
-        <tr><td class="nm">VERT</td><td class="num">15 380</td><td>AGPL-3.0</td><td class="no">imposible</td><td class="no">no</td><td class="no">no</td><td class="num">1</td></tr>
-        <tr class="hi"><td class="nm">SnapOtter</td><td class="num">2 226</td><td>AGPL + comercial</td><td class="yes">parcial</td><td class="no">no</td><td class="no">no</td><td class="num">100+</td></tr>
+        <tr><td class="nm">VERT</td><td class="num">15 380</td><td>AGPL-3.0</td><td class="no">impossible</td><td class="no">no</td><td class="no">no</td><td class="num">1</td></tr>
+        <tr class="hi"><td class="nm">SnapOtter</td><td class="num">2 226</td><td>AGPL + commercial</td><td class="yes">partial</td><td class="no">no</td><td class="no">no</td><td class="num">100+</td></tr>
         <tr><td class="nm">transmute</td><td class="num">1 298</td><td class="yes">MIT</td><td class="no">no</td><td class="no">no</td><td class="no">no</td><td class="num">15</td></tr>
         <tr><td class="nm">gotenberg</td><td class="num">12 886</td><td class="yes">MIT</td><td class="no">no</td><td class="no">no</td><td class="no">no</td><td class="num">—</td></tr>
         <tr><td class="nm">morphos</td><td class="num">1 300</td><td class="yes">MIT</td><td class="no">no</td><td class="no">no</td><td class="no">no</td><td class="num">0</td></tr>
@@ -323,168 +323,165 @@ footer b{color:var(--ink-2);font-weight:500}
     </table>
   </div>
 
-  <p class="prov"><b>Procedencia:</b> métricas por <code>gh api</code> sobre cada repo · columnas GPU/MCP/multi-salto por barrido de <code>grep</code> sobre el código clonado, excluyendo tests, <code>node_modules</code> y falsos positivos.</p>
+  <p class="prov"><b>Proceedings:</b> metrics per <code>gh api</code> on each row · GPU/MCP/multi-salt columns by sweeping <code>grep</code> about cloning code, excluding tests, <code>node_modules</code> and false positives.</p>
 
   <div class="findings two">
     <div class="finding">
-      <span class="tag">La mitad que no acelera</span>
-      <h3>571 000 líneas de Java sin una sola llamada a CUDA</h3>
-      <p>Stirling-PDF, ConvertX, VERT, transmute, gotenberg y morphos suman <strong>cero</strong> ficheros con CUDA o NVENC. Convierten vídeo con FFmpeg ya integrado y no piden la GPU ni una vez.</p>
+      <span class="tag">Half that doesn't accelerate</span>
+      <h3>571 000 java lines without a single call to CUDA</h3>
+      <p>Stirling-PDF, ConvertX, VERT, transmute, gotenberg and morphos suman <strong>zero</strong> files with CUDA or NVENC. Convert video with FFmpeg already integrated and do not ask for the GPU once.</p>
     </div>
     <div class="finding">
-      <span class="tag">La mitad que sí acelera</span>
-      <h3>Docling, Surya, Marker, MinerU y faster-whisper viven en la GPU</h3>
-      <p>Entre 5 y 37 ficheros con CUDA cada uno, selección de dispositivo, control de precisión y tamaños de lote. Pero <strong>ninguno convierte un MP4 ni redimensiona un PNG</strong>: solo hacen documento a texto.</p>
+      <span class="tag">Half of it does accelerate</span>
+      <h3>Docling, Surya, Marker, MinerU and faster-whisper live on GPU</h3>
+      <p>Between 5 and 37 files with CUDA each, device selection, precision control and lot sizes. But <strong>none converts MP4 nor does a PNG redimension</strong>: only document to text.</p>
     </div>
   </div>
 
   <div class="callout">
-    <span class="k">Único cruce, y a medias</span>
-    <p>SnapOtter (creado hace cinco meses, 100+ commits al mes) es el único proyecto que cruza la línea: acelera eliminación de fondo, upscaling y transcripción. Pero su OCR está <strong>bloqueado en CPU por diseño</strong>, no tiene MCP ni CLI, y su núcleo comercial exige licencia de pago.</p>
+    <span class="k">Single cross, and half</span>
+    <p>SnapOtter (created five months ago, 100+ commits per month) is the only project that crosses the line: accelerates fund removal, upscaling and transcription. But your OCR is <strong>blocked on CPU by design</strong>, does not have MCP or CLI, and its commercial core requires payment license.</p>
   </div>
 </section>
 
 <!-- ================= 02 ================= -->
 <section>
   <div class="sec-head"><span class="sec-num">02</span><div>
-    <h2>Tres hallazgos que solo aparecen leyendo el código</h2>
-    <p class="lede col">Los metadatos de GitHub y los README dicen otra cosa en los tres casos.</p>
+    <h2>Three findings that only appear reading the code</h2>
+    <p class="lede col">GitHub and README metadata say something else in all three cases.</p>
   </div></div>
 
-  <h3>ConvertX elige siempre el conversor equivocado</h3>
-  <p>Su despachador recorre 20 motores buscando cuál soporta el par origen–destino. El <code>break</code> rompe el bucle interno, nunca el externo:</p>
-<pre><code>for (converterName in properties) {          <span class="cm">// bucle EXTERNO</span>
-  for (const key in converterObj.properties.from) {
-    if (from.includes(fileType) &amp;&amp; to.includes(convertTo)) {
-      converterFunc = converterObj.converter;
-      <span class="hl">break;</span>                                <span class="cm">// rompe SOLO el interno</span>
+  <h3>ConvertX always chooses the wrong converter</h3>
+  <p>His dispatcher runs through 20 engines looking for which the origin-destination pair supports <code>break</code> breaks the inner loop, never the external:</p>
+<pre><code>for (converterName in properties) {          <span class="cm">// EXTERNAL loop</span>
+  for (const key in converterObj.properties.from) { if (from.includes(fileType) &amp; strangeramp; to.include(convertTo)) { converterFunc = converterObj.converter;
+      <span class="hl">break;</span>                                <span class="cm">// breaks ON ONLY the inside</span>
     }
   }
-}                                            <span class="cm">// el externo sigue: gana el ÚLTIMO</span></code></pre>
-  <p style="margin-top:15px">El orden del registro es prioridad declarada —el código lleva un comentario «Prioritize Inkscape for EMF files»— pero funciona como <strong>prioridad inversa</strong>. Para <code>png→jpg</code> coinciden vips, ImageMagick, GraphicsMagick y FFmpeg; <strong>gana FFmpeg</strong>, el peor de los cuatro para imagen fija. Y como <code>converterName</code> es la variable del bucle, al terminar vale la última clave del registro: el log dice casi siempre <code>markitDown</code>, sea cual sea el motor real.</p>
-  <p class="prov"><b>Verificado en:</b> <code>ConvertX/src/converters/main.ts:213-229</code> · orden del registro en <code>main.ts:56-200</code></p>
+}                                            <span class="cm">// the external follows: wins the ONE</span></code></pre>
+  <p style="margin-top:15px">Registration order is declared a priority — the code has a comment "Prioritize Inkscape for EMF files" — but it works as a matter of urgency <strong>reverse priority</strong>. For <code>png→jpg</code> vips match, ImageMagick, GraphicsMagick and FFmpeg; <strong>win FFmpeg</strong>, the worst of the four for fixed image <code>name</code> is the variable of the loop, when the last key of the log is finished: log says almost always <code>markitDown</code>, whatever the real engine is.</p>
+  <p class="prov"><b>Verified in:</b> <code>ConvertX/src/converters/main.ts:213-229</code> · registration order <code>main.ts:56-200</code></p>
 
-  <h3>SnapOtter rechaza activamente su propio OCR en GPU</h3>
-  <p>No es un valor por defecto conservador: es una validación que <strong>lanza excepción</strong> si el runtime reporta cualquier dispositivo que no sea CPU.</p>
-<pre><code>function validateReadinessResult(result, runtime) {
-  if (
+  <h3>SnapOtter actively rejects his own OCR on GPU</h3>
+  <p>It is not a conservative default value: it is a validation that <strong>raises an exception</strong> if the runtime reports any device other than CPU.</p>
+<pre><code>function validateReadinessResult(result, runtime) { if (
     ...
-    <span class="hl">result.device !== "cpu" ||</span>            <span class="cm">// rechaza cualquier resultado en GPU</span>
+    <span class="hl">result.device!=" ||</span>            <span class="cm">// rejects any results on GPU</span>
     ...
   ) throw new Error("Accurate OCR runtime returned a malformed readiness result");
 }</code></pre>
-  <p style="margin-top:15px">Su README lo confirma: «OCR deliberately uses the same portable CPU runtime on CPU-only and NVIDIA hosts». Priorizan reproducibilidad sobre velocidad. Su transcripción, además, empaqueta solo <code>faster-whisper-small</code> para no inflar la imagen Docker.</p>
-  <p class="prov"><b>Verificado en:</b> <code>SnapOtter/packages/ai/src/ocr-runtime-dispatcher.ts:1028-1040</code> · <code>packages/ai/python/transcribe.py:36</code></p>
+  <p style="margin-top:15px">Your README confirms: "OCR deliberately uses the same portable CPU runtime on CPU-only and NVIDIA hosts". Prioritizes reproducibility on speed. Its transcription, plus, packs only <code>faster-whisper-small</code> to not inflate the Docker image.</p>
+  <p class="prov"><b>Verified in:</b> <code>SnapOtter/packages/ai/src/ocr-runtime-dispatcher.ts:1028-1040</code> · <code>packages/ai/python/transcribe.py:36</code></p>
 
-  <h3>El líder del mercado ya construyó MCP — y lo puso detrás de una suscripción</h3>
-  <p>La API de GitHub reporta que Stirling-PDF no tiene MCP. El repositorio dice lo contrario: hay un servidor MCP completo con catálogo de herramientas, ejecutor, filtro de clave de API y configuración de seguridad. Vive en <code>app/proprietary/</code>, uno de los <strong>diez directorios excluidos</strong> del MIT del repositorio, bajo una licencia que exige suscripción para uso en producción.</p>
-  <p style="margin-top:15px">Esto reencuadra el hueco: no es que nadie lo haya pensado, es que <strong>quien lo pensó lo está monetizando</strong>. Valida que el ángulo vale dinero y advierte de que la ventana no es infinita.</p>
-  <p class="prov"><b>Verificado en:</b> <code>Stirling-PDF/LICENSE</code> (10 exclusiones) · <code>app/proprietary/LICENSE</code> · <code>app/proprietary/src/main/java/stirling/software/proprietary/mcp/</code></p>
+  <h3>The market leader already built MCP — and put it behind a subscription</h3>
+  <p>GitHub API reports that Stirling-PDF does not have MCP. The repository says otherwise: there is a full MCP server with tool catalog, executor, API key filter and security settings. Lives in <code>app/proprietary/</code>, one of the <strong>10 directories excluded</strong> of the repository MIT, under a license that requires subscription for production.</p>
+  <p style="margin-top:15px">This cuts the gap: it's not that anyone thought about it, it's that <strong>who thought it was monetizing it</strong>. Validate that the angle is worth money and warn that the window is not infinite.</p>
+  <p class="prov"><b>Verified in:</b> <code>Stirling-PDF/LICENSE</code> (10 exclusions) · <code>app/proprietary/LICENSE</code> · <code>app/proprietary/src/main/java/stirling/software/proprietal/mcp/</code></p>
 
   <div class="callout">
-    <span class="k">La idea que sí merece copiarse</span>
-    <p>Su <code>McpToolCatalog</code> no declara herramientas a mano: escanea los endpoints REST existentes y los publica como herramientas MCP, excluyendo los verbos destructivos. <strong>En FileX, el catálogo MCP debe generarse desde el registro de conversores</strong>: un motor nuevo aparece como herramienta sin tocar la capa MCP.</p>
+    <span class="k">The idea that does deserve to be copied</span>
+    <p>Your <code>McpToolCatalog</code> does not declare hand tools: scans existing REST endpoints and publishes them as MCP tools, excluding destructive verbs. <strong>In FileX, the MCP catalog must be generated from the converter log</strong>: a new engine appears as a tool without touching the MCP layer.</p>
   </div>
 </section>
 
 <!-- ================= 03 ================= -->
 <section>
   <div class="sec-head"><span class="sec-num">03</span><div>
-    <h2>El grafo: 2,93× de cobertura sin añadir un solo motor</h2>
-    <p class="lede col">Todo el ecosistema hace lo mismo: buscar un motor que convierta A en B directamente. Si no existe, la conversión no existe.</p>
+    <h2>The graph: 2,93× coverage without adding a single engine</h2>
+    <p class="lede col">The entire ecosystem does the same thing: looking for an engine that converts A into B directly. If there is no conversion, there is no conversion.</p>
   </div></div>
 
-  <p>Se extrajeron por parseo las tablas <code>from</code>/<code>to</code> de los 20 adaptadores de ConvertX —las que el código consulta en ejecución— y se comparó el despacho de un salto contra un grafo dirigido recorrido hasta tres saltos.</p>
+  <p>Tables were extracted by parseo <code>from</code>/<code>to</code> of the 20 convertX adapters — those that the code consults in execution — and compared the dispatch of a leap against a graph led up to three leaps.</p>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Estrategia</th><th class="num">Pares (origen, destino) alcanzables</th></tr></thead>
+      <thead><tr><th>Strategy</th><th class="num">Couples (origin, destination) achievable</th></tr></thead>
       <tbody>
-        <tr><td>Un salto — ConvertX, transmute, SnapOtter, todos</td><td class="num">152 584</td></tr>
-        <tr class="hi"><td>Grafo dirigido, hasta 3 saltos</td><td class="num">447 398</td></tr>
-        <tr><td>Conversiones nuevas que hoy no puede hacer nadie</td><td class="num">294 814</td></tr>
+        <tr><td>A step — ConvertX, transmute, SnapOtter, all</td><td class="num">152 584</td></tr>
+        <tr class="hi"><td>Targeted graph, up to 3 steps</td><td class="num">447 398</td></tr>
+        <tr><td>New conversions that cannot be made today</td><td class="num">294 814</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Conversión</th><th>Hoy</th><th>Con grafo</th></tr></thead>
+      <thead><tr><th>Conversion</th><th>Today</th><th>With graph</th></tr></thead>
       <tbody>
-        <tr><td class="nm">epub → png</td><td class="no">imposible</td><td class="yes">2 saltos</td></tr>
-        <tr><td class="nm">docx → webp</td><td class="no">imposible</td><td class="yes">2 saltos</td></tr>
-        <tr><td class="nm">tex → docx</td><td class="no">imposible</td><td class="yes">2 saltos</td></tr>
-        <tr><td class="nm">cbz → pdf</td><td class="yes">ya directo</td><td>igual</td></tr>
-        <tr><td class="nm">heic → avif</td><td class="yes">ya directo</td><td>igual</td></tr>
+        <tr><td class="nm">epub → png</td><td class="no">impossible</td><td class="yes">2 steps</td></tr>
+        <tr><td class="nm">docx → webp</td><td class="no">impossible</td><td class="yes">2 steps</td></tr>
+        <tr><td class="nm">tex → docx</td><td class="no">impossible</td><td class="yes">2 steps</td></tr>
+        <tr><td class="nm">cbz → pdf</td><td class="yes">already direct</td><td>equal</td></tr>
+        <tr><td class="nm">heic → avif</td><td class="yes">already direct</td><td>equal</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="callout">
-    <span class="k">Salvedad honesta</span>
-    <p>447 398 es un <strong>límite superior de alcanzabilidad, no una promesa de fidelidad</strong>. Encadenar degrada: pasar por un formato rasterizado destruye el texto seleccionable, y algunos pares declarados son nominales. Por eso el grafo necesita <strong>coste por arista</strong> —velocidad, pérdida de calidad, si preserva texto— y no solo conectividad. Aun descontando agresivamente, el margen sobre 152 584 es enorme, y es puramente algorítmico: no requiere ni un motor más.</p>
+    <span class="k">Honestly saving</span>
+    <p>447 398 is a <strong>upper limit of attainability, not a promise of fidelity</strong>. Chain degrada: Passing through a rasterized format destroys the selectable text, and some declared pairs are nominal. Therefore the graph needs <strong>cost per glass</strong> —speed, loss of quality, if you preserve text—and not just connectivity. Even aggressively, the margin over 152 584 is enormous, and it is purely algorithmic: it does not require a motor.</p>
   </div>
 
-  <h3>Dónde está realmente la cobertura</h3>
-  <p><strong>FFmpeg e ImageMagick juntos cubren 675 de los 896 formatos de entrada: el 75 %.</strong> El «1000+ formatos» del marketing son, en esencia, dos binarios. Los demás motores importan por sus formatos exclusivos, no por su volumen.</p>
+  <h3>Where is really the coverage</h3>
+  <p><strong>FFmpeg and ImageMagick together cover 675 of the 896 input formats: the 75 %.</strong> The «1000+ marketing formats are essentially two binary. Other engines import by their exclusive formats, not by their volume.</p>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Motor</th><th class="num">Entradas</th><th class="num">Salidas</th><th class="num">Exclusivas</th><th>Sin él se pierde</th></tr></thead>
+      <thead><tr><th>Engine</th><th class="num">Inputs</th><th class="num">Outputs</th><th class="num">Exclusive</th><th>Without him he loses himself</th></tr></thead>
       <tbody>
-        <tr><td class="nm">ffmpeg</td><td class="num">473</td><td class="num">202</td><td class="num">422</td><td>todo el audio y el vídeo</td></tr>
-        <tr><td class="nm">imagemagick</td><td class="num">245</td><td class="num">183</td><td class="num">78</td><td>formatos de imagen heredados</td></tr>
-        <tr><td class="nm">graphicsmagick</td><td class="num">167</td><td class="num">130</td><td class="num">29</td><td>metadatos y variantes TIFF</td></tr>
-        <tr><td class="nm">pandoc</td><td class="num">40</td><td class="num">58</td><td class="num">31</td><td>markup académico y bibliografías</td></tr>
-        <tr><td class="nm">libreoffice</td><td class="num">41</td><td class="num">22</td><td class="num">29</td><td>ofimática heredada (doc, abw, cwk)</td></tr>
-        <tr><td class="nm">vips</td><td class="num">45</td><td class="num">23</td><td class="num">17</td><td>imagen científica y microscopía</td></tr>
-        <tr><td class="nm">calibre</td><td class="num">26</td><td class="num">20</td><td class="num">16</td><td>ebooks y cómic (azw4, cbr, djvu)</td></tr>
+        <tr><td class="nm">ffmpeg</td><td class="num">473</td><td class="num">202</td><td class="num">422</td><td>all the audio and video</td></tr>
+        <tr><td class="nm">imagemagick</td><td class="num">245</td><td class="num">183</td><td class="num">78</td><td>image formats inherited</td></tr>
+        <tr><td class="nm">graphicsmagick</td><td class="num">167</td><td class="num">130</td><td class="num">29</td><td>TIF metadata and variants</td></tr>
+        <tr><td class="nm">pandoc</td><td class="num">40</td><td class="num">58</td><td class="num">31</td><td>academic markup and bibliographies</td></tr>
+        <tr><td class="nm">libreoffice</td><td class="num">41</td><td class="num">22</td><td class="num">29</td><td>inherited ophthalm (doc, abw, cwk)</td></tr>
+        <tr><td class="nm">vips</td><td class="num">45</td><td class="num">23</td><td class="num">17</td><td>scientific image and microscopy</td></tr>
+        <tr><td class="nm">calibre</td><td class="num">26</td><td class="num">20</td><td class="num">16</td><td>ebooks and comics (azw4, cbr, djvu)</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="prov"><b>Método:</b> parseo de <code>export const properties</code> en <code>ConvertX/src/converters/*.ts</code> · 896 formatos de entrada únicos, 503 de salida · BFS a profundidad 3 sobre el grafo resultante · cifras confirmadas por una segunda extracción independiente vía AST.</p>
+  <p class="prov"><b>Method:</b> parseo <code>export const properties</code> in <code>ConvertX/src/converters/*.ts</code> · 896 unique input formats, 503 output · BFS to depth 3 on the resulting graph · figures confirmed by a second independent extraction via AST.</p>
 
-  <h3>El agujero que nadie menciona: ConvertX no convierte hojas de cálculo</h3>
-  <p>Búsqueda de <code>xlsx</code>, <code>xls</code> y <code>ods</code> en sus 20 adaptadores: <strong>cero apariciones</strong>, ni como entrada ni como salida. Tampoco <code>ppt</code> ni <code>odp</code>. La causa está en <code>libreoffice.ts</code>, que registra <strong>únicamente la familia <code>text:</code></strong> pese a que el binario <code>soffice</code> al que llama convierte hojas de cálculo y presentaciones sin problema.</p>
-  <p style="margin-top:15px"><strong>Corrección tras la prueba en ejecución:</strong> el motor <em>sí sabe</em> hacerlo. Forzando la conversión por API, ConvertX usa <code>calc_pdf_Export</code> y produce un PDF con texto seleccionable correcto. Lo que falla es el catálogo: como la tabla no declara <code>xlsx</code>, <strong>su interfaz web nunca ofrece esa opción</strong>. Un proyecto de 18 500 estrellas esconde una función que ya tiene.</p>
-  <p style="margin-top:15px">Sigue siendo la mejor ilustración de por qué aquí todo se extrajo del código y después se ejecutó: <strong>las cifras de cobertura del sector describen tablas declaradas, y esas tablas se equivocan en las dos direcciones</strong> — prometen formatos que no funcionan y ocultan otros que sí.</p>
-  <p class="prov"><b>Verificado en:</b> <code>ConvertX/src/converters/libreoffice.ts:6,51</code> — únicas familias declaradas · <code>grep</code> de <code>xlsx|xls|ods|ppt|odp</code> sobre <code>src/converters/*.ts</code></p>
+  <h3>The hole that no one mentions: ConvertX does not convert spreadsheets</h3>
+  <p>Search <code>xlsx</code>, <code>xls</code> and <code>ods</code> in its 20 adapters: <strong>zero appearances</strong>, not as an entry or as an output <code>ppt</code> nor <code>odp</code>. The cause is in <code>libreoffice.ts</code>, of the <strong>only the family <code>text:</code></strong> despite the binary <code>soffice</code> to which he calls converts spreadsheets and presentations without problem.</p>
+  <p style="margin-top:15px"><strong>Correction after the test in execution:</strong> the engine <em>yes, you know</em> forcing API conversion, ConvertX uses <code>calc_pdf_Export</code> and produces a PDF with correct selectable text. What fails is the catalog: as the table does not declare <code>xlsx</code>, <strong>your web interface never offers that option</strong>. A project 18 500 stars hides a function that already has.</p>
+  <p style="margin-top:15px">It remains the best illustration of why everything was extracted from the code here and then executed: <strong>the sector coverage figures describe declared tables, and these tables are wrong in the two directions</strong> — promises formats that do not work and hide others that do.</p>
+  <p class="prov"><b>Verified in:</b> <code>ConvertX/src/converters/LibreOffice.ts:6,51</code> — only declared families · <code>grep</code> of <code>xlsx</code> on <code>src/converters/*.ts</code></p>
 </section>
 
 <!-- ================= 04 ================= -->
 <section>
   <div class="sec-head"><span class="sec-num">04</span><div>
-    <h2>Medido en la máquina de referencia</h2>
+    <h2>Measured in reference machine</h2>
     <p class="lede col">RTX 3060 12 GB, compute capability 8.6, driver 572.61 · Windows 10 · Docker 29.4.3 · Python 3.11.9 · Node 22 · Go 1.22.5</p>
   </div></div>
 
-  <h3>NVENC: qué acelera y qué no</h3>
-  <p>Medianas de 9 ejecuciones en entorno tranquilo. <code>h264_nvenc</code> y <code>hevc_nvenc</code> funcionan; <code>av1_nvenc</code> <strong>falla con <code>No capable devices found</code></strong> pese a aparecer en <code>ffmpeg -encoders</code>, porque Ampere tiene decodificador AV1 pero no codificador.</p>
+  <h3>NVENC: What speeds up and what not</h3>
+  <p>Mid-size 9 executions in a quiet environment. <code>h264_nvenc</code> and <code>hevc_nvenc</code> they're working; <code>av1_nvenc</code> <strong>flaws with <code>No capable devices found</code></strong> despite appearing in <code>FFmpeg - encoders</code>, because Ampere has decoder AV1 but not encoder.</p>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Caso</th><th class="num">CPU</th><th class="num">GPU</th><th class="num">Aceleración</th></tr></thead>
+      <thead><tr><th>Case</th><th class="num">CPU</th><th class="num">GPU</th><th class="num">Acceleration</th></tr></thead>
       <tbody>
         <tr class="hi"><td>1080p <strong>HEVC</strong> <code>medium</code> vs <code>p4</code></td><td class="num">16 598 ms</td><td class="num">1 978 ms</td><td class="num"><strong>8,39×</strong></td></tr>
-        <tr><td>1080p H.264, transcode real vídeo+audio</td><td class="num">5 248 ms</td><td class="num">1 762 ms</td><td class="num">2,98×</td></tr>
+        <tr><td>1080p H.264, real video transcode+audio</td><td class="num">5 248 ms</td><td class="num">1 762 ms</td><td class="num">2,98×</td></tr>
         <tr><td>1080p H.264 <code>medium</code> vs <code>p4</code></td><td class="num">5 407 ms</td><td class="num">1 973 ms</td><td class="num">2,74×</td></tr>
         <tr><td>4K H.264 <code>medium</code> vs <code>p4</code></td><td class="num">11 427 ms</td><td class="num">4 286 ms</td><td class="num">2,67×</td></tr>
-        <tr><td>720p patológico, 2 pistas de audio</td><td class="num">1 358 ms</td><td class="num">628 ms</td><td class="num">2,16×</td></tr>
+        <tr><td>720p pathological, 2 audio tracks</td><td class="num">1 358 ms</td><td class="num">628 ms</td><td class="num">2,16×</td></tr>
       </tbody>
     </table>
   </div>
 
   <div class="callout">
-    <span class="k">Corrección sobre la primera versión de este informe</span>
-    <p>Publicó <strong>3,3× para H.264</strong> a partir de una única ejecución sin calentamiento. Con n=9 la cifra real es <strong>2,7–3,0×</strong>. El hallazgo grande estaba en otro sitio: <strong>HEVC rinde 8,4×</strong>, porque <code>hevc_nvenc</code> cuesta lo mismo que <code>h264_nvenc</code> mientras <code>libx265</code> es 3× más lento que <code>libx264</code>. <strong>Para FileX, HEVC es la salida donde la GPU se paga sola.</strong></p>
+    <span class="k">Correction on the first version of this report</span>
+    <p>Published <strong>3,3× for H.264</strong> from a single unheated execution=9 the real number is <strong>2,7–3,0×</strong>. The big find was somewhere else: <strong>HEVC yields 8,4×</strong>, because <code>hevc_nvenc</code> it costs the same thing <code>h264_nvenc</code> while <code>libx265</code> is 3× slower than <code>libx264</code>. <strong>For FileX, HEVC is the way out where GPU is paid alone.</strong></p>
   </div>
 
-  <h4>El coste que casi nadie mide: NVENC se pasa de bitrate</h4>
-  <p>La pérdida de calidad a igual bitrate es pequeña, pero <strong>NVENC no respeta el bitrate objetivo</strong>. A 2 Mbps entrega 2 214 kbps (+10,7 %) frente a los 2 026 de x264 (+1,3 %). El patrón se repite en los tres puntos medidos.</p>
+  <h4>The cost that almost no one measures: NVENC is passed from bitrate</h4>
+  <p>The loss of quality to equal bitrate is small, but <strong>NVENC does not respect the target bitrate</strong>. A 2 Mbps delivery 2 214 kbps (+10,7 %) compared with the 2 026 of x264 (+1,3 %). The pattern repeats itself in the three measured points.</p>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Codificador</th><th class="num">Objetivo</th><th class="num">Bitrate real</th><th class="num">Desvío</th><th class="num">VMAF</th></tr></thead>
+      <thead><tr><th>Codifier</th><th class="num">Objective</th><th class="num">Real bitrate</th><th class="num">Disengagement</th><th class="num">VMAF</th></tr></thead>
       <tbody>
         <tr><td class="nm">libx264 medium</td><td class="num">2M</td><td class="num">2 026</td><td class="num yes">+1,3 %</td><td class="num">89,70</td></tr>
         <tr><td class="nm">h264_nvenc p4</td><td class="num">2M</td><td class="num">2 214</td><td class="num no">+10,7 %</td><td class="num">88,71</td></tr>
@@ -494,85 +491,85 @@ footer b{color:var(--ink-2);font-weight:500}
       </tbody>
     </table>
   </div>
-  <p style="margin-top:15px">Traducción para FileX: si el usuario pide «comprime este vídeo a 2 Mbps», NVENC devuelve un fichero un 10 % más grande de lo pedido. <strong>El grafo debe contabilizarlo como coste de la arista</strong>, no tratar CPU y GPU como equivalentes.</p>
+  <p style="margin-top:15px">Translation for FileX: if the user asks to "compress this video to 2 Mbps», NVENC returns a file 10 % larger than the order. <strong>The graph must be counted as a cost of the edge</strong>, do not treat CPU and GPU as equivalents.</p>
 
-  <h4>La tubería GPU completa no sirve</h4>
-  <p>Decodificar también en GPU con <code>-hwaccel cuda -hwaccel_output_format cuda</code> para evitar la copia de memoria <strong>no aporta nada</strong>: entre −13 % y +3 %, dentro del ruido. Y <strong>con escalado es un 34 % peor</strong> que decodificar en CPU.</p>
-  <p class="prov"><b>Corrección:</b> la primera versión de este informe afirmaba que «con decodificación también en GPU la ventaja crece». Era una suposición, no una medición, y es falsa.</p>
+  <h4>The complete GPU pipe is not used</h4>
+  <p>Decodify also on GPU with <code>-hwaccel cuda -hwaccel_output_format cuda</code> to avoid the memory copy <strong>nothing</strong>: between −13 % and +3 %, inside the noise <strong>with climbing is a 34 % worse</strong> to decode on CPU.</p>
+  <p class="prov"><b>Correction:</b> the first version of this report stated that “with decoding also on GPU the advantage grows”. It was a supposition, not a measurement, and it is false.</p>
 
   <div class="callout">
-    <span class="k">Regla de diseño derivada</span>
-    <p>Las capacidades se <strong>sondean en ejecución y se cachean</strong>, nunca se deducen de la lista de codificadores del binario. Un <code>av1_nvenc</code> fallido debe degradar solo a <code>libsvtav1</code> en CPU.</p>
+    <span class="k">Derived design rule</span>
+    <p>Capacity-building <strong>they're running and they're falling</strong>, never deduct from the binary encoder list <code>av1_nvenc</code> failed should degrade only to <code>libsvtav1</code> on CPU.</p>
   </div>
 
-  <h3>Arranque en frío: la medición que cambia la elección de lenguaje</h3>
-  <p>Media de 25 ejecuciones tras calentamiento. El calentamiento importa: sin él, Windows Defender inflaba el binario Go recién compilado de 41 ms a 110 ms.</p>
+  <h3>Cold Start: the measurement that changes the choice of language</h3>
+  <p>Average 25 heating up executions. Warming matters: without it, Windows Defender inflated the binary Go newly compiled 41 ms to 110 ms.</p>
 
   <div class="bars">
-    <div class="bar-row"><span class="lab">Go compilado</span><span class="bar-track"><span class="bar-fill" style="width:48%"></span></span><span class="val">41 ms</span></div>
-    <div class="bar-row"><span class="lab">cmd /c exit (suelo)</span><span class="bar-track"><span class="bar-fill" style="width:58%"></span></span><span class="val">49 ms</span></div>
-    <div class="bar-row"><span class="lab">Python desnudo</span><span class="bar-track"><span class="bar-fill" style="width:71%"></span></span><span class="val">60 ms</span></div>
-    <div class="bar-row"><span class="lab">ffmpeg -version</span><span class="bar-track acc"><span class="bar-fill acc" style="width:72%"></span></span><span class="val">61 ms</span></div>
-    <div class="bar-row"><span class="lab">magick (PNG 64×64)</span><span class="bar-track"><span class="bar-fill acc" style="width:86%"></span></span><span class="val">73 ms</span></div>
+    <div class="bar-row"><span class="lab">Compiled Go</span><span class="bar-track"><span class="bar-fill" style="width:48%"></span></span><span class="val">41 ms</span></div>
+    <div class="bar-row"><span class="lab">cmd /c success (floor)</span><span class="bar-track"><span class="bar-fill" style="width:58%"></span></span><span class="val">49 ms</span></div>
+    <div class="bar-row"><span class="lab">Python naked</span><span class="bar-track"><span class="bar-fill" style="width:71%"></span></span><span class="val">60 ms</span></div>
+    <div class="bar-row"><span class="lab">FFmpeg -version</span><span class="bar-track acc"><span class="bar-fill acc" style="width:72%"></span></span><span class="val">61 ms</span></div>
+    <div class="bar-row"><span class="lab">magick (PNG) 64×64)</span><span class="bar-track"><span class="bar-fill acc" style="width:86%"></span></span><span class="val">73 ms</span></div>
     <div class="bar-row"><span class="lab">Node.js</span><span class="bar-track"><span class="bar-fill" style="width:87%"></span></span><span class="val">74 ms</span></div>
     <div class="bar-row"><span class="lab">Python + stdlib</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="val">85 ms</span></div>
   </div>
 
   <ul class="plain" style="margin-top:24px">
-    <li>En Windows, <strong>crear un proceso cuesta ~49 ms haga lo que haga</strong>. Es el suelo, y no depende del lenguaje.</li>
-    <li>Elegir Go en vez de Python ahorra <strong>~44 ms</strong> por invocación. Real, pero modesto.</li>
-    <li>Cualquier conversión arranca además un motor externo: <strong>FFmpeg cuesta 61 ms solo en existir</strong>; ImageMagick 73 ms para un PNG de 64×64, de los cuales apenas 30 ms son trabajo útil.</li>
-    <li>Para el servidor MCP el arranque en frío es <strong>irrelevante</strong>: el proceso arranca una vez y permanece vivo.</li>
+    <li>On Windows, <strong>creating a process costs ~49 I'll do what I do</strong>. It's the ground, and it's not up to language.</li>
+    <li>Choosing Go instead of Python saves <strong>~44 ms</strong> by invocation. Real, but modest.</li>
+    <li>Any conversion also starts an external motor: <strong>FFmpeg costs 61 ms only in existence</strong>; ImageMagick 73 ms for a PNG 64×64, of which only 30 ms are useful work.</li>
+    <li>For the MCP server cold start is <strong>irrelevant</strong>: the process starts once and remains alive.</li>
   </ul>
 
   <div class="callout">
-    <span class="k">Conclusión</span>
-    <p>El lenguaje del núcleo controla ~40 ms de una invocación de 100–160 ms, y solo en la CLI. <strong>El argumento «Rust por el arranque» queda muy debilitado.</strong> La palanca real no es el lenguaje: es evitar procesos, manteniendo vivos el sidecar de IA y los motores caros.</p>
+    <span class="k">Conclusion</span>
+    <p>The language of the core controls ~40 ms of an invocation 100–160 ms, and only in the CLI. <strong>The Rust argument for booting is very weakened.</strong> The real lever is not the language: it is to avoid processes, keeping alive the IA sidecar and the expensive motors.</p>
   </div>
 
-  <h3>Presupuesto de VRAM: qué cabe de verdad en la 3060</h3>
-  <p>Medido con los modelos residentes y con inferencia activa. El dato que importa no es cuánto ocupa un modelo cargado, sino <strong>su pico durante la inferencia</strong>.</p>
+  <h3>VRAM Budget: What Really fits in the 3060</h3>
+  <p>Measured with the resident models and with active inference. The data that matters is not how much a loaded model occupies, but rather with active inferential <strong>your beak during inference</strong>.</p>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Componente</th><th class="num">Pico de inferencia</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Component</th><th class="num">Inference particle</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td class="nm">faster-whisper large-v3 (fp16)</td><td class="num">4 525 MiB</td><td class="yes">verificado, transcripción sin errores</td></tr>
-        <tr><td class="nm">faster-whisper distil-large-v3</td><td class="num">1 847 MiB</td><td class="yes">alternativa ligera</td></tr>
-        <tr><td class="nm">docling (maquetación y tablas)</td><td class="num">910 MiB</td><td class="yes">verificado</td></tr>
-        <tr><td class="nm">NVENC 4K</td><td class="num">743 MiB</td><td class="yes">verificado</td></tr>
-        <tr><td class="nm">NVENC 1080p</td><td class="num">209 MiB</td><td class="yes">verificado</td></tr>
-        <tr><td class="nm">surya</td><td class="num">sin dato</td><td class="no">no arrancó</td></tr>
+        <tr><td class="nm">faster-whisper large-v3 (fp16)</td><td class="num">4 525 MiB</td><td class="yes">verified, transcript without errors</td></tr>
+        <tr><td class="nm">faster-whisper distil-large-v3</td><td class="num">1 847 MiB</td><td class="yes">alternative light</td></tr>
+        <tr><td class="nm">docling (make-up and boards)</td><td class="num">910 MiB</td><td class="yes">verified</td></tr>
+        <tr><td class="nm">NVENC 4K</td><td class="num">743 MiB</td><td class="yes">verified</td></tr>
+        <tr><td class="nm">NVENC 1080p</td><td class="num">209 MiB</td><td class="yes">verified</td></tr>
+        <tr><td class="nm">southya</td><td class="num">no data</td><td class="no">he didn't start</td></tr>
       </tbody>
     </table>
   </div>
 
-  <p style="margin-top:18px">Con los tres residentes más un encode 4K simultáneo: <strong>8 557 MiB de pico y 3 731 libres</strong>. <strong>Disponible para FileX: ~8,7 GB.</strong> Cabe <code>large-v3</code> + docling + NVENC (6,2 GB) holgadamente; <strong>no caben dos <code>large-v3</code></strong> (9,1 GB). Con inferencia concurrente, whisper baja de 2,8× a 2,3× tiempo real: degrada, no falla.</p>
+  <p style="margin-top:18px">With the three residents plus a 4K encode simultaneously: <strong>8 557 MiB of peak and 3 731 free</strong>. <strong>Available for FileX: ~8,7 GB.</strong> Cabe <code>large-v3</code> + docling + NVENC (6,2 GB) harassed; <strong>no two <code>large-v3</code></strong> (9,1 GB). Concurrent inference, whisper low 2,8× to 2,3× real time: degraded, does not fail.</p>
 
   <div class="findings two">
     <div class="finding">
-      <span class="tag">Trampa 1 · silenciosa</span>
-      <h3><code>pip install surya-ocr</code> destruyó la instalación CUDA</h3>
-      <p>Degradó torch de <code>2.6.0+cu124</code> a <code>2.13.0+cpu</code> <strong>sin un solo error</strong>. Todo habría seguido corriendo, en CPU, sin que nada lo delatara. <strong>FileX debe verificar <code>torch.cuda.is_available()</code> en cada arranque del sidecar</strong> y negarse a anunciar aceleración que no tiene.</p>
+      <span class="tag">Pitfall 1 · silent</span>
+      <h3><code>pip install surya-ocr</code> destroyed the CUDA installation</h3>
+      <p>Degraded torch <code>2.6.0+cu124</code> to <code>2.13.0+cpu</code> <strong>without a single mistake</strong>. Everything would have kept running, on CPU, without anything delating it. <strong>FileX must verify <code>torch.cuda.is_available()</code> in every startup of the sidecar</strong> and refuse to announce acceleration that has no.</p>
     </div>
     <div class="finding">
-      <span class="tag">Trampa 2 · genera contenido falso</span>
-      <h3>Whisper alucina sobre audio sin voz</h3>
-      <p>Sobre un tono puro devolvió <code>Thanks for watching!</code>. El delator es <code>language_probability</code>: <strong>0,35–0,37 en audio no hablado frente a 0,91–0,97 en voz real</strong>. Sin ese filtro, FileX generaría subtítulos inventados y los presentaría como transcripción.</p>
+      <span class="tag">Pitfall 2 · generates false content</span>
+      <h3>Whisper hallucinates voiceless audio</h3>
+      <p>On a pure tone returned <code>Thanks for watching!</code>. The delator is <code>language_probability</code>: <strong>0,35–0,37 in audio not spoken compared with 0,91–0,97 in real voice</strong>. Without that filter, FileX would generate invented subtitles and present them as transcription.</p>
     </div>
   </div>
 
   <div class="callout">
-    <span class="k">Verificación funcional, no solo «no falló»</span>
-    <p>Docling recuperó el PDF escaneado del corpus —sin capa de texto, inclinado 1,7°, con ruido— con las <strong>3 de 3 frases exactas y distancia de edición 0</strong>. De hecho lo resolvían los <strong>seis</strong> motores probados, así que hubo que fabricar variantes más duras para que la prueba discriminara: 150 y 100 ppp, inclinación de 3-5°, contraste comprimido y JPEG de q60 a q25.</p>
+    <span class="k">Functional verification, not only « failed»</span>
+    <p>Docling recovered the scanned PDF of the corpus — no text layer, tilted 1,7°, with noise—with the <strong>3 of 3 exact sentences and editing distance 0</strong>. In fact, they solved it <strong>six</strong> tested engines, so we had to make tougher variants so that the test discriminated: 150 and 100 dpi, inclination of 3-5°, compressed contrast and JPEG from q60 to q25.</p>
   </div>
 
-  <h3>OCR en GPU: los tres candidatos, medidos</h3>
-  <p>Precisión sobre las variantes degradadas del mismo texto conocido, medida como tasa de error por carácter (CER). Medianas de 9 ejecuciones.</p>
+  <h3>GPU OCR: the three candidates, measured</h3>
+  <p>Precision on the degraded variants of the same known text, measured as error rate by character (CER) 9 runs.</p>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Motor</th><th class="num">Aceleración GPU</th><th class="num">VRAM</th><th class="num">CER dificultad 2</th><th class="num">CER dificultad 3</th></tr></thead>
+      <thead><tr><th>Engine</th><th class="num">GPU Acceleration</th><th class="num">VRAM</th><th class="num">CER difficulty 2</th><th class="num">CER difficulty 3</th></tr></thead>
       <tbody>
         <tr class="hi"><td class="nm">RapidOCR <code>backend=torch</code></td><td class="num">3,5–4,2×</td><td class="num">+1 344 MiB</td><td class="num">1,3 %</td><td class="num">65,8 %</td></tr>
         <tr><td class="nm">PaddleOCR</td><td class="num">8,9–11,7×</td><td class="num">+1 486 MiB</td><td class="num yes"><strong>0,0 %</strong></td><td class="num">75,9 %</td></tr>
@@ -582,77 +579,77 @@ footer b{color:var(--ink-2);font-weight:500}
   </div>
 
   <div class="callout">
-    <span class="k">Cómo leer esas aceleraciones</span>
-    <p>Los múltiplos grandes engañan. RapidOCR «solo» gana 3,5–4,2× porque <strong>su ruta en CPU ya es la más rápida</strong> (763 ms frente a los 6 660 ms de EasyOCR). Comparando el mejor CPU contra el mejor GPU, la ganancia real del ecosistema es <strong>3,9×</strong>, no 17×. Un motor lento que se acelera mucho sigue siendo un motor lento.</p>
+    <span class="k">How to read those accelerations</span>
+    <p>The big multiples deceive. “only” RapidOCR wins 3,5–4,2× because <strong>your route on CPU is already the fastest</strong> (763 compared with the 6 660 ms from EasyOCR). Compared to the best CPU against the best GPU, the real gain of the ecosystem is <strong>3,9×</strong>, no 17×. A slow motor that accelerates a lot is still a slow engine.</p>
   </div>
 
-  <p style="margin-top:20px"><strong>La elección es RapidOCR con <code>backend="torch"</code></strong>: reutiliza el torch ya instalado, así que su coste de infraestructura GPU es <strong>cero</strong> —ni <code>onnxruntime-gpu</code>, ni <code>paddlepaddle-gpu</code>, ni ruedas de runtime CUDA— y su salida es idéntica carácter a carácter a la de CPU. PaddleOCR es más preciso (0,0 % de CER) pero cuesta 3,73 GB, un segundo entorno virtual aislado y 24,8 s de carga: queda como ruta opcional de máxima precisión. EasyOCR se descarta: peor precisión y <strong>resultados no deterministas entre CPU y GPU</strong> en entradas degradadas.</p>
-  <p style="margin-top:15px">En la dificultad 3 <strong>fallan los tres</strong> (57–76 % de CER). Es un límite honesto: el OCR acelerado resuelve documentos degradados, no documentos destruidos.</p>
+  <p style="margin-top:20px"><strong>The choice is RapidOCR with <code>backend="torch"</code></strong>: reuse the torch already installed, so its infrastructure cost GPU is <strong>zero</strong> —nor <code>onnxruntime-gpu</code>, nor <code>paddlepaddle-gpu</code>, neither runtime CUDA wheels—and their output is identical character to CPU. PaddleOCR is more precise (0,0 % CER) but it costs 3,73 GB, a second isolated virtual environment and 24,8 loading s: it is as an optional route of maximum precision. EasyOCR is discarded: worse precision and <strong>non-deterministic results between CPU and GPU</strong> in degraded entries.</p>
+  <p style="margin-top:15px">In difficulty 3 <strong>the three of us fail</strong> (57–76 % CER). It is an honest limit: the accelerated OCR solves degraded documents, not destroyed documents.</p>
 
   <div class="findings two">
     <div class="finding">
-      <span class="tag">Trampa 3 · la peor de las tres</span>
-      <h3><code>onnxruntime-gpu</code> dice que usa la GPU cuando no la usa</h3>
-      <p><code>get_device()</code> devuelve <code>'GPU'</code> y <code>get_available_providers()</code> lista <code>CUDAExecutionProvider</code>… y todas las sesiones corren en CPU, porque la versión 1.29.0 exige CUDA 13 y falta <code>cublasLt64_13.dll</code>. <strong>La única comprobación válida es <code>session.get_providers()</code> sobre una sesión ya creada.</strong> Con la 1.22.0, compilada contra CUDA 12, funciona: 174,5 → 15,0 ms, <strong>11,6×</strong>.</p>
+      <span class="tag">Pitfall 3 · the worst of the three</span>
+      <h3><code>onnxruntime-gpu</code> says he uses the GPU when he doesn't use it</h3>
+      <p><code>get_device()</code> returns <code>'GPU'</code> and <code>get_available_providers()</code> list <code>CUDAExecutionProvider</code>… and all sessions run on CPU, because the version 1.29.0 demands CUDA 13 and lack <code>cublasLt64_13.dll</code>. <strong>The only valid check is <code>session.get_providers()</code> on a session already created.</strong> With the 1.22.0, compiled against CUDA 12, works: 174,5 → 15,0 ms, <strong>11,6×</strong>.</p>
     </div>
     <div class="finding">
       <span class="tag">Bug ajeno · docling 2.120.3</span>
-      <h3>Rellena dos de los tres <code>use_cuda</code></h3>
-      <p>Configura <code>EngineConfig.paddle.use_cuda</code> y <code>EngineConfig.torch.use_cuda</code> pero <strong>olvida <code>EngineConfig.onnxruntime.use_cuda</code></strong>, que es justo el backend por defecto. Aun con la CUDA EP funcional, Docling seguía haciendo OCR en CPU. Se sortea con <code>rapidocr_params</code>, pero es un motivo más para preferir el backend <code>torch</code>.</p>
+      <h3>Fill in two of the three <code>use_cuda</code></h3>
+      <p>Settings <code>EngineConfig.paddle.use_cuda</code> and <code>EngineConfig.torch.use_cuda</code> but <strong>forget it <code>EngineConfig.onnxruntime.use_cuda</code></strong>, which is just the default backend. Even with the functional EP CUDA, Docling continued to make OCR on CPU. It is drawn with <code>rapidocr_params</code>, but it's another reason to prefer the backend <code>torch</code>.</p>
     </div>
   </div>
 
-  <h3>Whisper: dónde está el umbral entre los dos modelos</h3>
-  <p><code>distil-large-v3</code> <strong>empata con <code>large-v3</code> (WER 0,00 %)</strong> en clips de 11 segundos, incluso con ruido blanco añadido y en banda telefónica de 8 kHz. Pero en un audio de 308 segundos produce <strong>4,4–4,6 % de WER</strong>: duplica y se salta fragmentos en las costuras de las ventanas de 30 s, y devuelve 29 arranques de frase donde había 28. <code>large-v3</code> clava 28 de 28 en ambas condiciones.</p>
-  <p style="margin-top:15px"><strong>Regla para FileX: <code>distil-large-v3</code> hasta 30 segundos, <code>large-v3</code> por encima.</strong> Ahorra 2 678 MiB de VRAM en el caso corto sin perder nada.</p>
+  <h3>Whisper: where the threshold is between the two models</h3>
+  <p><code>distil-large-v3</code> <strong>inexpensive with <code>large-v3</code> (WER 0,00 %)</strong> in clips of 11 seconds, even with white noise added and in telephone band 8 kHz, but in a audio 308 seconds produces <strong>4,4–4,6 % of WER</strong>: duplicates and steps fragments in the seams of windows 30 s, and return 29 phrase boots where there were 28. <code>large-v3</code> clava 28 of 28 both conditions.</p>
+  <p style="margin-top:15px"><strong>Rule for FileX: <code>distil-large-v3</code> up to 30 seconds, <code>large-v3</code> above.</strong> Save 2 678 VRAM's MiB in the short case without losing anything.</p>
 
   <div class="callout">
-    <span class="k">Corrección interna entre fases</span>
-    <p>La fase 1 midió Docling <strong>en frío</strong> y concluyó que la GPU aportaba poco, recomendando enrutar los PDF pequeños a CPU. En caliente, la GPU aporta <strong>5,6–6,4× en maquetación</strong>. Esa recomendación se contradecía consigo misma —el sidecar residente que la propia fase 1 propone mantiene los modelos calientes— y queda anulada: <strong>todo va a GPU</strong>.</p>
+    <span class="k">Internal correction between phases</span>
+    <p>The phase 1 he measured Docling <strong>cold</strong> and concluded that the GPU provided little, recommending to rot small PDFs to CPU. Hot, the GPU provides <strong>5,6–6,4× in machining</strong>. That recommendation was contradicted with itself — the resident sidecar that the phase itself was 1 it proposes to keep the models warm—and it is overwhelmed: <strong>everything goes to GPU</strong>.</p>
   </div>
 
-  <p style="margin-top:22px">Perfil completo conviviendo —whisper <code>large-v3</code> residente, Docling con OCR en GPU y NVENC simultáneos—: <strong>pico de 7 702 MiB con 4 586 libres</strong>, sin degradación del OCR. Cabe entero en la 3060 con margen.</p>
+  <p style="margin-top:22px">Complete profile living —whisper <code>large-v3</code> resident, Docling with OCR on GPU and NVENC simultaneously—: <strong>peak 7 702 MiB with 4 586 free</strong>, without degradation of the OCR 3060 with margin.</p>
 </section>
 
 <!-- ================= 05 ================= -->
 <section>
   <div class="sec-head"><span class="sec-num">05</span><div>
-    <h2>Los cuatro huecos</h2>
-    <p class="lede col">Ordenados por relación valor/coste, con la evidencia que los sostiene.</p>
+    <h2>The four gaps</h2>
+    <p class="lede col">Ordered by value/cost ratio, with the evidence that sustains them.</p>
   </div></div>
 
   <div class="gaps">
     <div class="gap">
       <span class="rank">1</span>
       <div>
-        <h3>Grafo de conversión multi-salto</h3>
-        <p>Cero de siete orquestadores implementan búsqueda de camino. El único indicio de que la necesidad existe está resuelto a mano dentro de un adaptador de transmute.</p>
+        <h3>Multi-high conversion rate</h3>
+        <p>Zero of seven orchestrators implement road search. The only indication that the need exists is solved by hand within a transmute adapter.</p>
       </div>
-      <div class="cost"><b>Coste: bajo</b>Puramente algorítmico. No añade dependencias ni motores. Resuelve de paso el bug de prioridad de ConvertX.</div>
+      <div class="cost"><b>Cute: low</b>Purely algorithmic. It does not add dependencies or engines. Pass the priority bug of ConvertX.</div>
     </div>
     <div class="gap">
       <span class="rank">2</span>
       <div>
-        <h3>NVENC en conversión de vídeo</h3>
-        <p>Ningún orquestador lo usa, ni siquiera los que ya integran FFmpeg. 3,3× medido en la RTX 3060 del banco de pruebas.</p>
+        <h3>NVENC in video conversion</h3>
+        <p>No orchestrator uses it, not even those already in Fmpeg. 3,3× measured in the RTX 3060 of the test bank.</p>
       </div>
-      <div class="cost"><b>Coste: muy bajo</b>Parámetros de invocación más sondeo de capacidades y degradación a CPU.</div>
+      <div class="cost"><b>Cute: very low</b>More capacity-building and degradation parameters for CPUs.</div>
     </div>
     <div class="gap">
       <span class="rank">3</span>
       <div>
-        <h3>MCP pensado para agentes</h3>
-        <p>El MCP de conversión más popular del mundo tiene 86 estrellas y 162 líneas: envuelve MarkItDown y devuelve el documento entero al contexto del modelo. Ninguno de los cuatro existentes usa GPU.</p>
+        <h3>MCP designed for agents</h3>
+        <p>The most popular conversion MCP in the world has 86 stars and 162 lines: wraps MarkItDown and returns the entire document to the model context. None of the existing four uses GPU.</p>
       </div>
-      <div class="cost"><b>Coste: medio</b>Comparable a la CLI: esquemas descritos para un modelo, saneado de rutas y clasificación de errores.</div>
+      <div class="cost"><b>Cost: half</b>Comparible to CLI: diagrams described for a model, healed of routes and classification of errors.</div>
     </div>
     <div class="gap">
       <span class="rank">4</span>
       <div>
-        <h3>OCR acelerado por GPU <span class="pill ok">resuelto y medido</span></h3>
-        <p>El hueco es real: SnapOtter lo bloquea en CPU por diseño, OCRmyPDF depende de Tesseract, y la OCR de Docling venía también en CPU. Surya 0.22.1 quedó descartada —ya no es un modelo en proceso, lanza un contenedor <code>vllm/vllm-openai</code> que reserva 10,4 GB de los 9,7 libres y no arranca; Marker hereda el bloqueo. <strong>Pero se encontró un camino sin coste de infraestructura</strong>: Docling con RapidOCR y <code>backend="torch"</code> hace OCR en GPU reutilizando el torch ya instalado.</p>
+        <h3>GPU-accelerated RCU <span class="pill ok">solved and measured</span></h3>
+        <p>The gap is real: SnapOtter blocks it on CPU by design, OCRmyPDF depends on Tesseract, and Docling's OCR also came on CPU. Surya 0.22.1 is discarded — it is no longer a model in process, launches a container <code>vllm/vllm-openai</code> which reserves 10,4 GB of 9,7 free and does not boot; Marker inherits the block. <strong>But a road was found without infrastructure cost</strong>: Docling with RapidOCR and <code>backend="torch"</code> makes OCR on GPU reusing the torch already installed.</p>
       </div>
-      <div class="cost"><b>Coste: bajo</b>Cero infraestructura GPU nueva. +1 555 MiB de VRAM, 3,1× frente a todo-CPU, salida idéntica carácter a carácter.</div>
+      <div class="cost"><b>Cute: low</b>New GPU infrastructure. +1 555 MiB de VRAM, 3,1× compared with all-CPU, identical output character to character.</div>
     </div>
   </div>
 </section>
@@ -660,132 +657,132 @@ footer b{color:var(--ink-2);font-weight:500}
 <!-- ================= 06 ================= -->
 <section>
   <div class="sec-head"><span class="sec-num">06</span><div>
-    <h2>Licencias: por qué transmute es la única base viable</h2>
-    <p class="lede col">Casi todo el terreno con tracción es AGPL. La decisión conviene tomarla ahora, porque no cuesta más trabajo.</p>
+    <h2>Licenses: Why transmute is the only viable basis</h2>
+    <p class="lede col">Almost all the terrain with traction is AGPL. The decision is right to take it now, because it doesn't cost more work.</p>
   </div></div>
 
-  <p><strong>Invocar un binario como proceso separado no contamina.</strong> Enlazar una librería GPL dentro de tu programa obliga a publicar tu programa como GPL; ejecutar <code>ffmpeg entrada.mp4 salida.webm</code> como proceso externo, no. Por eso todos los conversores serios son orquestadores de procesos —ConvertX usa <code>execFile</code> sin shell en todos sus adaptadores— y por eso FileX debe serlo también: preserva todas las opciones de negocio sin coste técnico, y además es inmune a inyección de shell.</p>
+  <p><strong>Invoking a binary as a separate process does not contaminate.</strong> Linking a GPL library within your program requires publishing your program as GPL; running <code>ffmpeg entrada.mp4 salida.webm</code> as an external process, no. That’s why all serious converters are process orchestrators —ConvertX uses <code>execFile</code> without shell in all its adapters—and that's why FileX should be too: it preserves all business options without technical cost, and is also immune to shell injection.</p>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Repositorio</th><th>Licencia</th><th>¿Copiar su código?</th></tr></thead>
+      <thead><tr><th>Repository</th><th>License</th><th>Copy your code?</th></tr></thead>
       <tbody>
-        <tr class="hi"><td class="nm">transmute</td><td>MIT</td><td><span class="pill ok">sin restricciones</span> la única base completa y permisiva</td></tr>
-        <tr><td class="nm">docling · markitdown · faster-whisper · gotenberg · kordoc</td><td>MIT</td><td><span class="pill ok">sin restricciones</span></td></tr>
-        <tr><td class="nm">marker · surya</td><td>Apache-2.0</td><td><span class="pill ok">con atribución</span> verificar aparte la licencia de los pesos</td></tr>
-        <tr><td class="nm">MinerU</td><td>Apache-2.0 + términos</td><td><span class="pill ok">utilizable</span> umbrales de 100 M usuarios / 20 M USD, irrelevantes</td></tr>
-        <tr><td class="nm">OCRmyPDF</td><td>MPL-2.0</td><td><span class="pill wa">copyleft por fichero</span></td></tr>
-        <tr><td class="nm">ConvertX · VERT</td><td>AGPL-3.0</td><td><span class="pill no">contamina incluso por red</span></td></tr>
-        <tr><td class="nm">SnapOtter</td><td>AGPL + comercial + CLA</td><td><span class="pill no">no</span> y alimentaría a un competidor comercial</td></tr>
-        <tr><td class="nm">Stirling-PDF</td><td>MIT con 10 exclusiones</td><td><span class="pill wa">el núcleo sí</span> su MCP requiere suscripción</td></tr>
+        <tr class="hi"><td class="nm">transmute</td><td>MIT</td><td><span class="pill ok">without restrictions</span> the only complete and permissive base</td></tr>
+        <tr><td class="nm">docling · markitdown · faster-whisper · dropenberg · kordoc</td><td>MIT</td><td><span class="pill ok">without restrictions</span></td></tr>
+        <tr><td class="nm">marker · surya</td><td>Apache-2.0</td><td><span class="pill ok">attribution</span> check the weights license separately</td></tr>
+        <tr><td class="nm">MinerU</td><td>Apache-2.0 + terms</td><td><span class="pill ok">usable</span> thresholds 100 M users / 20 M USD, irrelevant</td></tr>
+        <tr><td class="nm">OCRmyPDF</td><td>MPL-2.0</td><td><span class="pill wa">copyleft by file</span></td></tr>
+        <tr><td class="nm">ConvertX · VERT</td><td>AGPL-3.0</td><td><span class="pill no">contaminates even by network</span></td></tr>
+        <tr><td class="nm">SnapOtter</td><td>AGPL + commercial + CLA</td><td><span class="pill no">no</span> and feed a commercial competitor</td></tr>
+        <tr><td class="nm">Stirling-PDF</td><td>MIT with 10 exclusions</td><td><span class="pill wa">the core is</span> your MCP requires subscription</td></tr>
       </tbody>
     </table>
   </div>
 
-  <p class="prov"><b>Nota verificada:</b> el FFmpeg del banco de pruebas está compilado con <code>--enable-gpl --enable-libx264 --enable-libx265</code>: es un binario GPL. Basta con no empotrarlo ni redistribuirlo como parte de FileX. <b>Ghostscript</b> (AGPL) es el motor más agresivo del conjunto: seguro como proceso, pero conviene no redistribuirlo.</p>
+  <p class="prov"><b>Verified note:</b> FFmpeg of the test bank is compiled with <code>--enable-gpl --enable-libx264 --enable-libx265</code>: it is a GPL binary. It is enough not to draw it or redistribute it as part of FileX. <b>Ghostscript</b> (AGPL) is the most aggressive engine of the whole: safe as a process, but it is not appropriate to redistribute it.</p>
 </section>
 
 <!-- ================= cara a cara ================= -->
 <section>
   <div class="sec-head"><span class="sec-num">07</span><div>
-    <h2>El cara a cara: 96 conversiones reales</h2>
-    <p class="lede col">Corpus completo a través de SnapOtter y ConvertX, en serie, con la referencia nativa como patrón oro.</p>
+    <h2>Face to face: 96 real conversions</h2>
+    <p class="lede col">Complete Corpus through SnapOtter and ConvertX, in series, with native reference as gold standard.</p>
   </div></div>
 
   <div class="callout">
-    <span class="k">El hallazgo que justifica toda la arquitectura de FileX</span>
-    <p><strong>ConvertX entrega ficheros falsos con estado «Done».</strong> Su <code>png→avif</code> reporta éxito y produce un fichero <code>.avif</code> que en realidad <strong>es un PNG</strong>: bytes mágicos <code>89 50 4E 47</code>, 42 855 B frente a los 3 137 B del AVIF real de SnapOtter. El error de ImageMagick (<code>no encode delegate for AVIF</code>) es un <em>warning</em> con código de salida 0, y el motor cae de vuelta al formato origen sin avisar a nadie.</p>
+    <span class="k">The finding that justifies the entire architecture of FileX</span>
+    <p><strong>ConvertX delivers false files with state «Done».</strong> Your <code>png→avif</code> report success and produce a file <code>.avif</code> that actually <strong>it's a PNG</strong>: bytes magical <code>89 50 4E 47</code>, 42 855 B versus the 3 137 SnapOtter Real AVIF B. ImageMagick error (<code>no encode delegate for AVIF</code>) is a <em>warning</em> with output code 0, and the engine falls back to the source format without warning anyone.</p>
   </div>
 
   <div class="tscroll">
     <table>
-      <thead><tr><th>Prueba</th><th>SnapOtter</th><th>ConvertX</th></tr></thead>
+      <thead><tr><th>Test</th><th>SnapOtter</th><th>ConvertX</th></tr></thead>
       <tbody>
-        <tr><td>Cobertura de la matriz</td><td class="yes">18/19</td><td class="wa">15/19</td></tr>
-        <tr><td><code>png→avif</code></td><td class="yes">AVIF real, 3 137 B</td><td class="no">PNG renombrado, 42 855 B</td></tr>
-        <tr><td>MKV con 2 pistas de audio</td><td class="no">pierde una, en silencio</td><td class="no">pierde una, en silencio</td></tr>
-        <tr><td>TIFF 16 bits, 72 MB</td><td class="no">degrada a 8 bits sin avisar</td><td class="yes">conserva los 16 bits</td></tr>
-        <tr><td>CSV con BOM y comillas</td><td class="yes">impecable, consume el BOM</td><td class="no">imposible: <code>dasel</code> roto</td></tr>
-        <tr><td>Hojas de cálculo</td><td class="yes">sí</td><td class="wa">funciona, pero no lo ofrece</td></tr>
-        <tr><td>PDF→imagen</td><td class="yes">150 ppp</td><td class="wa">72 ppp fijos</td></tr>
-        <tr><td>Audio a 192 kbps</td><td class="yes">respeta lo pedido</td><td class="no">entrega 64 kbps</td></tr>
+        <tr><td>Coverage of the matrix</td><td class="yes">18/19</td><td class="wa">15/19</td></tr>
+        <tr><td><code>png→avif</code></td><td class="yes">Actual AVIF, 3 137 B</td><td class="no">PNG renamed, 42 855 B</td></tr>
+        <tr><td>MKV with 2 audio tracks</td><td class="no">loses one, in silence</td><td class="no">loses one, in silence</td></tr>
+        <tr><td>TIFF 16 bits, 72 MB</td><td class="no">degraded to 8 uninformed bits</td><td class="yes">preserves the 16 bits</td></tr>
+        <tr><td>CSV with BOM and quotation marks</td><td class="yes">impeccable, consumes the BOM</td><td class="no">impossible: <code>dasel</code> broken</td></tr>
+        <tr><td>Calculation sheets</td><td class="yes">yes</td><td class="wa">it works, but it doesn't offer it</td></tr>
+        <tr><td>PDF→image</td><td class="yes">150 dpi</td><td class="wa">72 fixed dpi</td></tr>
+        <tr><td>Audio to 192 kbps</td><td class="yes">respect the order</td><td class="no">delivery 64 kbps</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h3>La pista de audio: predicho y confirmado</h3>
-  <p>La referencia nativa había establecido que <code>ffmpeg -i entrada.mkv salida.mp4</code> <strong>descarta la segunda pista de audio en silencio</strong> por selección de flujos por defecto, y que con <code>-map 0</code> se conservan ambas. MP4 admite varias pistas: es fallo de uso, no del formato.</p>
-  <p style="margin-top:15px"><strong>Los dos competidores caen exactamente en ese fallo</strong>, y los dos reportan éxito. Envuelven FFmpeg sin <code>-map 0</code>. Es el hueco más claro que comparten.</p>
+  <h3>The audio track: predicted and confirmed</h3>
+  <p>The native reference had established that <code>FFmpeg -i entrada.mkv salida.mp4</code> <strong>discards the second audio track in silence</strong> by selection of default flows, and <code>-map 0</code> both of them are preserved. MP4 supports several tracks: it is usage failure, not format.</p>
+  <p style="margin-top:15px"><strong>The two competitors fall exactly in that failure</strong>, and both report success <code>-map 0</code>. It's the clearest gap they share.</p>
 
-  <h3>Y el <code>dasel</code> de ConvertX está roto</h3>
-  <p>Se invoca con sintaxis de la versión 1 (<code>--file</code>) contra un binario de la versión 2. <strong>Todas sus conversiones de datos son inalcanzables</strong>, no solo el CSV del corpus. Un adaptador declarado, contado en la matriz de formatos, y muerto en ejecución.</p>
+  <h3>And the <code>dasel</code> convertX is broken</h3>
+  <p>It is invoked with version syntax 1 (<code>--file</code>) against a version binary 2. <strong>All your data conversions are unreachable</strong>, not only the CSV of the corpus. A declared adapter, counted in the format matrix, and dead in execution.</p>
 
   <div class="callout">
-    <span class="k">La regla de diseño que sale de aquí</span>
-    <p>FileX necesita un <strong>contrato de verificación obligatorio después de cada conversión</strong>: firma real del fichero, flujos esperados frente a obtenidos, y propiedades declaradas frente a medidas. Los tres fallos más graves de esta comparativa —el AVIF que era PNG, la pista perdida y las degradaciones de bits, ppp y bitrate— los habría atrapado los tres.</p>
-    <p style="margin-top:12px">Con su corolario, que es menos obvio: <strong>un recurso alternativo sin verificación es peor que no tenerlo</strong>, porque convierte un fallo honesto en uno silencioso. Es literalmente lo que le pasa a ImageMagick dentro de ConvertX.</p>
+    <span class="k">The design rule that comes out of here</span>
+    <p>FileX needs a <strong>compulsory verification contract after each conversion</strong>: the actual signature of the file, expected flows against the obtained, and declared properties against measures. The three most serious flaws of this comparison — the AVIF that was PNG, the lost track and the degradations of bits, dpi and bitrate — would have caught them the three.</p>
+    <p style="margin-top:12px">With her choir, it's less obvious: <strong>an alternative resource without verification is worse than not having it</strong>, because it makes an honest mistake in a silent one. It is literally what happens to ImageMagick inside ConvertX.</p>
   </div>
 
-  <p class="prov"><b>Método:</b> 96 invocaciones reales, todas en serie sobre una VM de 2 vCPU · los tiempos solo comparan un competidor con el otro, nunca con los nativos · la dispersión llega a 9,2× en la misma conversión, así que toda diferencia menor de ~2× es ruido · el arranque en frío domina hasta 53× entre la primera llamada y la segunda.</p>
+  <p class="prov"><b>Method:</b> 96 real invocations, all in series on a VM of 2 vCPU · Times only compare one competitor to the other, never with the natives · scattering reaches 9,2× in the same conversion, so every minor difference ~2× is noise · cold start dominates to 53× between the first call and the second.</p>
 </section>
 
 
 <!-- ================= 08 ================= -->
 <section>
   <div class="sec-head"><span class="sec-num">08</span><div>
-    <h2>La decisión</h2>
-    <p class="lede col">Híbrido asimétrico: desde cero el núcleo, reutilizando todo lo demás.</p>
+    <h2>The decision</h2>
+    <p class="lede col">Asymmetric hybrid: from zero core, reusing everything else.</p>
   </div></div>
 
-  <p>Ningún candidato sirve como base tal cual. SnapOtter es AGPL con CLA y avanza a 100 commits al mes: un fork en solitario es insostenible. ConvertX es AGPL y su despacho es justo lo que hay que rehacer. Stirling-PDF es solo PDF, en Java, con el MCP de pago. VERT y morphos están parados. Gotenberg no es un conversor universal, es una dependencia excelente.</p>
-  <p>Queda <strong>transmute</strong>, MIT y bien estructurado — pero es una API web sin CLI, sin MCP, sin watcher y sin GPU. Adoptarlo entero obligaría a arrastrar su frontend y su capa k8s cuando FileX es local-first. <strong>Lo que sí se toma es su núcleo conceptual</strong>, probado y permisivo: el registro por reflexión con <code>can_register()</code>, la <code>ConverterInterface</code>, y adaptadores de nicho que nadie más tiene (fuentes tipográficas, subtítulos, datos tabulares, correo).</p>
-  <p>Lo que hay que escribir de cero es exactamente lo que <strong>nadie tiene</strong>.</p>
+  <p>No candidate serves as a basis such as SnapOtter is AGPL with CLA and advances to 100 commits a month: a solo fork is untenable. ConvertX is AGPL and its dispatch is just what needs to be redoed. Stirling-PDF is just PDF, in Java, with the payment MCP. VERT and morphos are standing. Gotenberg is not a universal converter, it is an excellent dependency.</p>
+  <p>Remains <strong>transmute</strong>, MIT and well structured — but it is a CLI-free web API, without MCP, without watcher and without GPU. Adopting it whole would force to drag your frontend and its k8s layer when FileX is local-first. <strong>What is taken is its conceptual core</strong>, tested and permissive: the record for reflection with <code>can_register()</code>, the <code>ConverterInterface</code>, and niche adapters that no one else has (type sources, subtitles, tabular data, mail).</p>
+  <p>What you have to write from scratch is exactly what <strong>nobody has</strong>.</p>
 
-  <h3>Lenguaje: Python primero, con la frontera de proceso correcta desde el día 1</h3>
+  <h3>Language: Python first, with the correct process border from day 1</h3>
 
   <div class="stack">
     <div class="layer core">
-      <div class="t">filex — CLI · MCP · watcher · API local</div>
-      <div class="d">Proceso único y persistente. El MCP arranca una vez, así que los 44 ms que ahorraría Go no se cobran donde importa.</div>
+      <div class="t">FileX — CLI · MCP · watcher · Local API</div>
+      <div class="d">The MCP starts once, so the 44 more than you would save Go don't collect where it matters.</div>
     </div>
     <div class="layer indent">
-      <div class="t">registro + grafo de conversión</div>
-      <div class="d">Nodos = formatos · aristas = (motor, coste) · Dijkstra elige el camino. Auto-descubrimiento con can_register(): en la máquina de referencia hay 4 de los ~12 motores, así que arrancar con capacidades reducidas es requisito, no detalle.</div>
+      <div class="t">registration + conversion graph</div>
+      <div class="d">Nodes = formats · edges = (motor, cost) · Dijkstra chooses the path can_register(): in the reference machine there is 4 of the ~12 engines, so rigging with reduced capabilities is requirement, not detail.</div>
     </div>
     <div class="layer indent">
-      <div class="t">motores externos — execFile, sin shell</div>
-      <div class="d">ffmpeg · magick · soffice · pandoc · calibre · vips · qpdf. Frontera de proceso: sin contaminación GPL, sin inyección, fallos aislados.</div>
+      <div class="t">external motors — execFile, without shell</div>
+      <div class="d">FFmpeg · magick · soffice · Pandoc · caliber · vips · qpdf. Process frontier: without GPL contamination, without injection, isolated failures.</div>
     </div>
     <div class="layer indent">
-      <div class="t">sidecar IA — proceso Python aparte</div>
-      <div class="d">docling · surya · faster-whisper large-v3. Modelos residentes en VRAM con descarga por inactividad. Separado porque torch y CUDA reservan enormes cantidades de espacio virtual: el mismo motivo que llevó a SnapOtter a aislarlo.</div>
+      <div class="t">steelcar IA — Python process apart</div>
+      <div class="d">docling · surya · faster-whisper large-v3. VRAM resident models with inactivity discharge. Separated because torch and CUDA reserve huge amounts of virtual space: the same reason that led SnapOtter to isolate it.</div>
     </div>
   </div>
 
-  <h4>Por qué Python y no Go o Rust</h4>
+  <h4>Why Python and not Go or Rust</h4>
   <ul class="plain">
-    <li><strong>El ecosistema que importa es Python.</strong> Docling, Marker, Surya, faster-whisper, PyMuPDF, Pillow, DuckDB. El cuarto diferenciador entero vive ahí; desde Go o Rust se accede por IPC, con coste y sin ganancia.</li>
-    <li><strong>La base reutilizable ya es Python</strong> y es MIT.</li>
-    <li><strong>El sidecar separado no es opcional en ningún lenguaje.</strong> Ese problema existe igual con un núcleo en Go.</li>
-    <li><strong>La deuda es acotada.</strong> Si algún día molesta el arranque de la CLI, se reescribe el despachador —unos cientos de líneas— en Go, dejando intactos el sidecar y los adaptadores.</li>
+    <li><strong>The ecosystem that matters is Python.</strong> Docling, Marker, Surya, faster-whisper, PyMuPDF, Pillow, DuckDB. The fourth entire differentiationer lives there; from Go or Rust you access by IPC, with cost and without gain.</li>
+    <li><strong>The reusable base is already Python</strong> and it's MIT.</li>
+    <li><strong>Separate sidecar is not optional in any language.</strong> That problem exists with a core in Go.</li>
+    <li><strong>Debt is tied up.</strong> If one day the CLI boots are disturbed, the dispatcher — a few hundred lines — is rewrite in Go, leaving the sidecar and adapters intact.</li>
   </ul>
-  <p style="margin-top:15px">Go sigue siendo defendible si la prioridad real fuese distribuir un binario único sin dependencias. Pero eso choca con el sidecar Python, que hay que instalar de todos modos para OCR y transcripción.</p>
+  <p style="margin-top:15px">Go is still defendable if the real priority was to distribute a single binary without dependencies. But that clashes with the Python sidecar, which must be installed anyway for OCR and transcription.</p>
 
-  <h3>Orden de construcción</h3>
+  <h3>Construction order</h3>
   <ol class="steps">
-    <li><strong>Registro, grafo y CLI</strong> con FFmpeg e ImageMagick — 76 % de la cobertura de formatos con dos motores.</li>
-    <li><strong>NVENC</strong> con sondeo de capacidades y degradación a CPU. 3,3× medido, coste casi nulo.</li>
-    <li><strong>Capa MCP generada desde el registro</strong>, devolviendo ruta y metadatos —nunca contenido—, con <code>readOnlyHint</code>/<code>destructiveHint</code> y caché idempotente por hash.</li>
-    <li><strong>Gotenberg en Docker</strong> para ofimática a PDF, evitando instalar LibreOffice en Windows.</li>
-    <li><strong>Sidecar IA</strong>: faster-whisper (<code>distil-large-v3</code> hasta 30 s, <code>large-v3</code> por encima) y Docling con RapidOCR en <code>backend="torch"</code>, que da OCR en GPU sin infraestructura añadida. PaddleOCR queda como ruta de máxima precisión, en su propio venv.</li>
-    <li><strong>Watcher y API HTTP local</strong>, que a esas alturas son superficies delgadas sobre el mismo núcleo.</li>
+    <li><strong>Registration, graph and CLI</strong> with FFmpeg and ImageMagick — 76 % of the coverage of formats with two engines.</li>
+    <li><strong>NVENC</strong> with capacity-building and degradation to CPU. 3,3× measured, almost zero cost.</li>
+    <li><strong>MCP Capa generated from the registry</strong>, returning route and metadata — never content — with <code>readOnlyHint</code>/<code>destructiveHint</code> and I fell off the hah.</li>
+    <li><strong>Gotenberg in Docker</strong> for office to PDF, avoiding installing LibreOffice on Windows.</li>
+    <li><strong>AI sidecar</strong>: faster-whisper (<code>distil-large-v3</code> up to 30 s, <code>large-v3</code> above) and Docling with RapidOCR in <code>backend="torch"</code>, which gives OCR on GPU without added infrastructure. PaddleOCR is as a maximum precision route, in its own venv.</li>
+    <li><strong>Local HTTP Watcher and API</strong>, that at those heights are thin surfaces on the same core.</li>
   </ol>
-  <p style="margin-top:20px">Los pasos 1 y 2 ya superan en cobertura y velocidad a todo lo analizado, salvo en OCR y ofimática.</p>
+  <p style="margin-top:20px">The steps 1 and 2 they already exceed in coverage and speed at all analysed except in OCR and ophthalmatic.</p>
 </section>
 
 <footer>
-  <p><b>Material de respaldo</b> — <code>repos/</code> 22 repositorios clonados (2,2 GB) · <code>analysis/</code> 20 documentos, uno por repositorio más cinco transversales · <code>corpus/</code> 17 ficheros de prueba con casos patológicos · <code>bench/results.md</code> mediciones reproducibles.</p>
-  <p style="margin-top:14px">Todas las cifras de este informe proceden de código clonado o de comandos ejecutados en la máquina, no de README ni de metadatos de GitHub. Donde ambos discrepaban, se indica.</p>
+  <p><b>Backup material</b> — <code>reposses/</code> 22 cloned repositories (2,2 GB) · <code>analysis/</code> 20 documents, one by repository plus five cross-sections · <code>corpus/</code> 17 test files with pathological cases · <code>bench/results.md</code> reproducible measurements.</p>
+  <p style="margin-top:14px">All the figures in this report are from cloned code or commands executed on the machine, not README or GitHub metadata. Where both differ, they are indicated.</p>
 </footer>
 
 </div>

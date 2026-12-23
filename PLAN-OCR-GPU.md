@@ -1,21 +1,16 @@
-# Integración y pruebas de OCR en FileX
+# OCR integration, accuracy, and performance
 
-**Piloto local actualizado el 23/12/2026** sobre [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0).
-La [guía de uso](GUIA-DE-USO.md#6-ocr-experimental) explica cómo extraer TXT con
-`filex ocr`. Las 232 entradas de la certificación de conversiones permanecen separadas
-del OCR. Este piloto mide páginas de referencia y comprueba el funcionamiento local.
-Queda pendiente certificar la precisión y el rendimiento en otros equipos.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/PLAN-OCR-GPU.md)
 
-## Comparación sobre la misma entrada
+The local OCR pilot was updated on 23 December 2026 using [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0) as its baseline. The [user guide](GUIA-DE-USO.md#6-experimental-ocr) explains how to extract text with `filex ocr`. This pilot evaluated reference pages separately from the 232 conversion entries in that baseline. Accuracy and speed on other machines remain unverified.
 
-Una pasada por combinación, con carga concurrente. Se comprobó la igualdad de las
-20 huellas SHA-256 entre las cinco pasadas. Se rasterizó la primera página de cada
-PDF a sus ppp nativos con Ghostscript 10.08.0. El [índice B11](bench/salidas-ocr-produccion/img_b11/indice.json)
-incluye 21 documentos. Se excluyó `tipico_texto` por carecer de referencia fiable.
-El [CER](bench/metrica-ocr.md) es la distancia de edición dividida por los caracteres
-de referencia normalizados con acentos. Se promedia por página. Cuanto menor, mejor.
+## Comparing engines on the same input
 
-| Motor | Dispositivo | Páginas | CER medio | Mediana por página | Arranque del trabajador |
+We ran each configuration once under concurrent load. All 20 SHA-256 digests matched across the five runs. Ghostscript 10.08.0 rasterized the first page of each PDF at its native resolution. The [B11 index](bench/salidas-ocr-produccion/img_b11/indice.json) contains 21 documents. We excluded `tipico_texto` because it lacked a reliable reference.
+
+[Character error rate (CER)](bench/metrica-ocr.md) divides the edit distance by the character count of the normalized reference text, retaining accents. We report the mean across pages. Lower values indicate greater accuracy.
+
+| Engine | Device | Pages | Mean CER | Median time per page | Worker startup |
 |---|---|---:|---:|---:|---:|
 | RapidOCR 3.9.2, ONNX Runtime 1.29.0 | CUDA | 20 | 9,00 % | 379 ms | 1,82 s |
 | RapidOCR 3.9.2, ONNX Runtime 1.29.0 | CPU | 20 | 9,01 % | 1.267 ms | 1,37 s |
@@ -23,31 +18,25 @@ de referencia normalizados con acentos. Se promedia por página. Cuanto menor, m
 | EasyOCR 1.7.2, PyTorch 2.9.1 | CPU | 20 | 26,16 % | 6.241 ms | 9,75 s |
 | Tesseract 5.5.0, spa+eng | CPU | 20 | 26,91 % | 489 ms | 0,13 s |
 
-El tiempo por página incluye la comunicación con el trabajador y la primera
-inferencia del lote. Excluye el arranque, la rasterización y el cálculo de la
-métrica. Tesseract lanza un ejecutable por página. La razón de medianas de
-RapidOCR fue 3,35× a favor de CUDA. En documentos cortos pesa el arranque.
-La muestra no permite prometer esa aceleración en el tiempo total.
+The time per page includes communication with the worker and the first inference of the lot. Excludes the start, rasterization and calculation of the metric. Tesseract launches an executable per page. RapidOCR median reason was 3,35× in favor of CUDA. In short documents the start weights.
+The sample does not allow to promise that acceleration in total time.
 
-RapidOCR y PaddleOCR obtuvieron CER cero en los tres controles históricos.
-En hojas difíciles la elección depende del documento. Estos son porcentajes de CER.
+RapidOCR and PaddleOCR obtained zero CER in the three historical controls.
+In difficult leaves the choice depends on the document. These are percentages of CER.
 
-| Muestra | RapidOCR CUDA | RapidOCR CPU | PaddleOCR | EasyOCR | Tesseract |
+| Sample | RapidOCR CUDA | RapidOCR CPU | PaddleOCR | EasyOCR | Tesseract |
 |---|---:|---:|---:|---:|---:|
 | escaneado_d4a | 7,4 | 7,4 | 0,2 | 0,3 | 0,2 |
 | escaneado_d4e | 77,5 | 77,5 | 80,9 | 72,8 | 100 |
 | escaneado_d4f | 15,9 | 15,9 | 0,5 | 17,6 | 2,0 |
 | realista_d5e | 34,2 | 34,2 | 34,2 | 38,4 | 90,4 |
 
-**Decisión experimental.** Usar RapidOCR Small + R6 por defecto. Mantener la
-elección manual del motor. La detección automática de páginas difíciles requiere
-otras pruebas. El CER solo se conoce si existe una transcripción de referencia.
+**Pilot decision.** Use RapidOCR Small + R6 by default. Keep the motor manual choice. Automatic detection of difficult pages requires other tests. The CER is only known if there is a reference transcript.
 
-## Cómo repetir las pruebas
+## How to repeat the tests
 
-Tras preparar los entornos y obtener el corpus de Git LFS, ejecuta desde la raíz
-del clon en PowerShell. Cada informe JSON incluye hashes y métricas por muestra.
-El comparador acepta `--repeticiones 3` para repetir cada página en el mismo proceso.
+After preparing the environments and obtaining the corpus of Git LFS, it runs from the clone root in PowerShell. Each JSON report includes hashes and metrics per sample.
+The Comparator accepts `--repeticiones 3` to repeat each page in the same process.
 
 ```powershell
 $py = ".\.venv-motores\python.exe"
@@ -56,17 +45,14 @@ $py = ".\.venv-motores\python.exe"
 & $py -X utf8 -m unittest pruebas.test_ocr pruebas.test_ocr_motores pruebas.test_hito6
 ```
 
-### Comparar los tres motores con CUDA
+### Compare the three engines with CUDA
 
-Las cifras de la primera tabla de EasyOCR y PaddleOCR corresponden a CPU. Para
-comparar las tres implementaciones de GPU se usan entornos distintos, los mismos
-pesos que en CPU y el comparador del clon. La CLI admite los tres motores con
-`--dispositivo cuda`. La selección automática de CUDA se conserva para RapidOCR.
-Tesseract 5.5.0 se mantiene como control en CPU.
+The figures in the first EasyOCR and PaddleOCR table correspond to CPU. To compare the three GPU implementations, different environments are used, the same weights as on CPU and the clone comparison. CLI supports the three engines with the same weights
+`--dispositivo cuda`. The automatic selection of CUDA is preserved for RapidOCR.
+Tesseract 5.5.0 remains as control on CPU.
 
-En Windows prepara primero los entornos de la [guía](GUIA-DE-USO.md#6-ocr-experimental).
-Los preparadores siguientes leen los modelos locales y dejan intactos los entornos
-de CPU. Requieren descargas adicionales de varios GB.
+In Windows, first prepares the environments of the [guide](GUIA-DE-USO.md#6-experimental-ocr).
+The following preparers read the local models and leave the CPU environments intact. They require additional downloads of several GB.
 
 ```powershell
 .\scripts\preparar-easy-gpu.ps1
@@ -75,274 +61,186 @@ $py = ".\.venv-motores\python.exe"
 & $py -X utf8 scripts/comparar_ocr.py --completo --dispositivo cuda --repeticiones 3 --esperar-gpu 300 --motor rapidocr=.venv-ocr/Scripts/python.exe --motor easyocr=.venv-ocr-easy-gpu/Scripts/python.exe --motor paddleocr=.venv-ocr-paddle-gpu/Scripts/python.exe
 ```
 
-El comparador procesa los motores uno por uno. Espera hasta el plazo indicado
-en segundos por motor para obtener el candado y comprobar la memoria libre.
-Comprueba la admisión de la imagen más grande antes de cargar pesos. Exige el
-proveedor solicitado en cada lectura. Si falla alguna combinación, el proceso
-termina con código distinto de cero. El campo `completo` solo cubre la selección
-indicada. Para comparar equipos, comprueba las huellas por documento, porque
-CUDA procesa primero las imágenes de mayor tamaño. El filtro opcional
-`--max-mpx 2.5` excluye `escaneado_d4f`. Aplica el mismo filtro a todas las
-pasadas que quieras comparar.
+The comparer processes the engines one by one. Wait until the time indicated in seconds by motor to obtain the lock and check the free memory.
+Check the admission of the larger image before loading weights. Demand the requested provider in each reading. If any combination fails, the process ends with code other than zero `completo` only covers the selected selection. To compare machines, check the prints by document, because CUDA first processes the larger images. The optional filter
+`--max-mpx 2.5` excludes `escaneado_d4f`. Apply the same filter to all pasts you want to compare.
 
-La mediana, el p95 y la primera lectura se informan por separado. El p95
-usa el rango más próximo. Las tres lecturas de cada página comparten proceso.
-El campo `pico_asignado_mib` procede del contador de tensores de PyTorch o
-Paddle y excluye la memoria que el controlador y otras bibliotecas administran
-por su cuenta. Un valor cero no acredita el uso de GPU.
+The median, p95 and the first reading are reported separately. The p95 uses the nearest range. The three readings of each page share process.
+The field `pico_asignado_mib` comes from the PyTorch or Paddle tensor counter and excludes the memory that the driver and other libraries manage on their own. A zero value does not credit the use of GPU.
 
-### Perfil de RapidOCR
+### RapidOCR Profile
 
-Para comprobar el proveedor real, proporciona una imagen con texto legible.
-La sonda instrumentaliza las sesiones de RapidOCR 3.9.2 en un proceso temporal
-y cuenta los nodos del perfil de ONNX Runtime. No conserva el texto ni el perfil.
+To check the actual provider, provide a readable text image.
+The probe instrumentalizes the RapidOCR sessions 3.9.2 in a temporary process and counts the nodes of the profile of ONNX Runtime. It does not retain the text or profile.
 
 ```powershell
 & $py -X utf8 scripts/sondar_ocr_cuda.py pagina.png
 ```
 
-En el control PNG de `escaneado_d1`, la sonda registró 190 operaciones CUDA de
-detección, 179 de clasificación y 181 de reconocimiento. Hubo además dos operaciones
-de reconocimiento en CPU. La VRAM libre pasó de 6.634 a 5.729 MiB entre dos lecturas
-globales. El pico y el consumo exclusivo del proceso siguen sin medirse.
+In the PNG control `escaneado_d1`, the probe recorded 190 CUDA detection operations, 179 classification and 181 there were also two reconnaissance operations on CPU. The free VRAM went from 6.634 to 5.729 MiB between two global readings. The peak and the exclusive consumption of the process remain unmeasured.
 
-En un PDF formado por `escaneado_d1` y `escaneado_d4`, la CLI conservó el orden y
-rechazó sobrescribir el TXT. Con CUDA produjo 626 caracteres. Al quedar 1.360 MiB
-libres, `auto` usó CPU con aviso y produjo 625. La petición obligatoria de CUDA
-se rechazó por memoria insuficiente.
+In a PDF `escaneado_d1` and `escaneado_d4`, the CLI retained the order and refused to overwrite the TXT. With CUDA 626 characters 1.360 Free MiB, `auto` used CPU with notice and produced 625. CUDA's mandatory request was rejected due to insufficient memory.
 
-## Segunda medición en la RTX 5060 Laptop
+## Second measurement on the RTX 5060 Laptop
 
-Se usó la orden de comparación con tres repeticiones. Cada combinación procesó las
-20 páginas completas, 60 lecturas en un trabajador por motor con reciclado sujeto
-a la admisión de memoria. La ejecución CPU se midió por separado. Se compararon
-las huellas de entrada por documento y se calculó el CER con acentos. Las cifras
-de esta ronda tienen su propio control para evitar mezclar tiempos entre pasadas.
+The comparison order was used with three repetitions. Each combination processed the 20 full pages, 60 readings on a recycled motor worker subject to memory admission. CPU execution was measured separately. The entry-by-document prints were compared and the CER was calculated with accents. The figures of this round have their own control to avoid mixing times between past.
 
-| Motor | CER medio | CER mediano | Mediana | p95 | Arranque |
+| Engine | Mean CER | Medium-term | Median | p95 | Startup |
 |---|---:|---:|---:|---:|---:|
 | RapidOCR CUDA | 9,00 % | 0,92 % | 380 ms | 464 ms | 8,29 s |
 | PaddleOCR CUDA | 10,37 % | 1,51 % | 237 ms | 296 ms | 4,76 s |
 | EasyOCR CUDA | 26,17 % | 20,55 % | 902 ms | 1.830 ms | 7,52 s |
 | RapidOCR CPU | 9,01 % | 0,92 % | 1.718 ms | 2.656 ms | 2,12 s |
 
-PaddleOCR 3.8.0 y PaddlePaddle 3.3.1 para CUDA 13 informaron el proveedor
-`gpu:0` y un pico de 435 MiB de tensores. En la mediana por lectura PaddleOCR
-tardó un 38 % menos que RapidOCR. RapidOCR obtuvo 1,37 puntos menos de CER medio.
-PaddleOCR mejoró `escaneado_d4f` (0,50 % frente a 15,94 % en RapidOCR), pero
-empeoró `escaneado_d5c` (27,52 % frente a 0,67 %). Cada uno de los tres motores
-completó las 60 lecturas GPU sin resultados vacíos. La distancia de edición
-por página se repitió en las tres lecturas de cada combinación.
+PaddleOCR 3.8.0 and PaddlePaddle 3.3.1 for CUDA 13 the supplier reported
+`gpu:0` and a peak 435 MiB of tensors. In the median reading PaddleOCR took a 38 % less than RapidOCR. RapidOCR got 1,37 points less than CER half.
+PaddleOCR improved `escaneado_d4f` (0,50 % compared with 15,94 % in RapidOCR), but it worsened `escaneado_d5c` (27,52 % compared with 0,67 %). Each of the three engines completed the 60 GPU readings without empty results. The editing distance per page was repeated in the three readings of each combination.
 
-EasyOCR 1.7.2 con PyTorch 2.9.1+cu130 y torchvision 0.24.1+cu130 cargó los
-pesos del detector y del reconocedor en CUDA. PyTorch informó 3.320 MiB de
-pico asignado. EasyOCR obtuvo menor CER que RapidOCR CUDA en `escaneado_d4a`
-(0,34 % frente a 7,38 %) y `escaneado_d4e` (73,15 % frente a 77,52 %).
-El error de esta última página amerita revisión manual con cualquiera de los dos.
+EasyOCR 1.7.2 with PyTorch 2.9.1+cu130 and torchvision 0.24.1+cu130 loaded the weights of the detector and the recognizer in CUDA. PyTorch reported 3.320 EasyOCR scored less CER than RapidOCR CUDA in the `escaneado_d4a` (0,34 % compared with 7,38 %) and `escaneado_d4e` (73,15 % compared with 77,52 %).
+The error of this last page amerita manual review with either.
 
-### Tiempo del comando completo con RapidOCR
+### Full command time with RapidOCR
 
-Se midió desde el lanzamiento de `python -m filex --raiz . ocr` hasta la salida
-del proceso, incluyendo Ghostscript a 200 ppp, carga del motor y publicación del
-TXT. Cada prueba usó un proceso nuevo con `--json` y dispositivo explícito.
-Se alternaron CPU, CUDA, CUDA, CPU, CPU y CUDA. El segundo PDF repite cinco
-veces las dos páginas del primero. Se comprobó el número de páginas y los
-caracteres del TXT contra los metadatos de cada página en las doce ejecuciones.
+It was measured since the launch `python -m filex --raiz . ocr` until the process is exited, including Ghostscript to 200 dpi, engine loading and publication of TXT. Each test used a new process with `--json` and explicit device.
+CPU, CUDA, CUDA, CPU, CPU and CUDA alternated. The second PDF repeats five times the two pages of the first one. The number of pages and characters of the TXT were checked against the metadata of each page in the twelve executions.
 
-| PDF | Mediana CPU | Mediana CUDA | Dispositivo más rápido |
+| PDF | Median CPU | Midsize CUDA | Faster device |
 |---|---:|---:|---|
-| 2 páginas | 5,86 s | 6,28 s | CPU |
-| 10 páginas | 20,09 s | 11,14 s | CUDA |
+| 2 pages | 5,86 s | 6,28 s | CPU |
+| 10 pages | 20,09 s | 11,14 s | CUDA |
 
-En este equipo resulta razonable usar CPU en documentos cortos y CUDA en lotes.
-Dos tamaños de muestra no determinan el punto de cruce para otros documentos.
-El modo automático aún decide por disponibilidad de memoria.
+In this machine it is reasonable to use CPU in short documents and CUDA in batches.
+Two sample sizes do not determine the crossing point for other documents.
+Automatic mode still decides for memory availability.
 
-### Comando completo con los tres motores en CUDA
+### Full command with the three engines in CUDA
 
-En una tanda independiente se ejecutó el mismo PDF de diez páginas con
-`--motor` explícito en la sesión de Windows con acceso a los tres entornos
-privados. Se verificaron el proveedor, las diez páginas y los recuentos
-de caracteres contra el TXT en cada ejecución.
+In an independent batch the same ten-page PDF was executed with
+`--motor` explicit in the Windows session with access to the three private environments. The provider, the ten pages and the characters counts against the TXT were checked in each execution.
 
-| Motor | Tres tiempos completos en segundos | Mediana |
+| Engine | Three full times in seconds | Median |
 |---|---|---:|
 | PaddleOCR | 31,68 · 12,43 · 12,88 | 12,88 s |
 | RapidOCR | 15,53 · 12,43 · 13,42 | 13,42 s |
 | EasyOCR | 37,98 · 21,22 · 19,60 | 21,22 s |
 
-Una ejecución adicional de RapidOCR fue rechazada antes de la inferencia por
-quedar 5.263 MiB libres. Se repitió al recuperar el margen. Hubo variaciones de
-carga y parte de la tanda coincidió con la suite local. La diferencia de
-0,54 s entre las dos mejores medianas es pequeña frente a esa variación.
-Se mantiene RapidOCR por defecto por su menor CER medio. PaddleOCR es una
-alternativa para medir en lotes donde importe la rapidez de lectura.
+An additional execution of RapidOCR was rejected before the remaining inference 5.263 Free MiB. It was repeated when the margin was recovered. There were load variations and part of the batch coincided with the local suite 0,54 s between the two best mediums is small compared with that variation.
+It keeps RapidOCR by default for its lesser average CER. PaddleOCR is an alternative to measure in batches where the read speed matters.
 
-## Banco sintético de 240 páginas
+## Synthetic benchmark of 240 pages
 
-**MEDIDO el 22/12/2026.** El banco `sintetico-1` complementa el B11. Genera
-240 textos diferentes en ocho plantillas, cada una combinada con seis condiciones
-y cinco variantes. La variante 0 se reserva para desarrollo (48 páginas) y las
-otras cuatro para evaluación (192). Comparten las plantillas y el vocabulario.
-Estas páginas controladas no equivalen a 240 documentos reales independientes.
-Se usan tres tipografías. Los textos y las alteraciones se generan con semillas
-fijas. Las imágenes se eliminan al salir.
+**MEASURED on 22/12/2026.** The bank `sintetico-1` complements B11. Genera 240 different texts in eight templates, each combined with six conditions and five variants 0 reserve for development (48 pages) and the other four for evaluation (192). Share templates and vocabulary.
+These controlled pages are not equivalent to 240 independent.
+Three typographs are used. Texts and alterations are generated with fixed seeds. Images are deleted when leaving.
 
-En Windows se usaron Arial, Times New Roman y Courier New, Pillow 13.0.0 y
-FreeType 2.14.3. También se admiten las tres fuentes Liberation de Linux.
-Un cambio de fuente o rasterizador puede modificar las imágenes. Compara por
-documento las huellas de píxeles codificados y referencia antes de juntar resultados.
-Se conservaron las mismas 240 huellas de entrada y referencia para cada motor.
+In Windows Arial, Times New Roman and Courier New, Pillow were used 13.0.0 and FreeType 2.14.3. The three Linux Liberation sources are also supported.
+A change of source or rasterizer can modify the images. Compare the encoded pixels and reference prints by document before you collect results.
+The same ones were retained 240 input and reference prints for each motor.
 
 ```powershell
 $py = ".\.venv-ocr\Scripts\python.exe"
 & $py -X utf8 scripts/banco_ocr.py --grupo todos --motor rapidocr --motor paddleocr --motor easyocr --dispositivo cuda --esperar-gpu 300
 ```
 
-El generador usa Pillow del entorno RapidOCR. Cada lectura ocurre en el entorno
-del motor seleccionado. Con `--grupo desarrollo` se ejecutan 48 controles rápidos.
-Para aislar una familia usa `--grupo evaluacion --tipo columnas`, por ejemplo.
-El informe JSON incluye hashes, versiones, métricas por caso y por grupo.
-El código de salida es distinto de cero si falla alguna combinación.
+The generator uses Pillow from the RapidOCR environment. Each reading occurs in the selected engine environment `--grupo desarrollo` executed 48 fast controls.
+To isolate a family uses `--grupo evaluacion --tipo columnas`, for example.
+The JSON report includes hashes, versions, metrics per case and group.
+The output code is different from zero if any combination fails.
 
-### Resultados de evaluación
+### Evaluation results
 
-Se hizo una lectura por página y motor en la RTX 5060 Laptop, en serie, con
-otros trabajos de CPU en paralelo. Se completaron 720 lecturas sin cadenas
-vacías. La mediana de tiempo usa las 240 páginas por motor y excluye arranque
-y generación. El resto de la tabla corresponde a las 192 de evaluación.
+A page and engine reading was made on the RTX 5060 Laptop, in series, with other CPU works in parallel. They were completed 720 empty-chain readings. The median time uses the 240 pages by motor and excludes start and generation. The rest of the table corresponds to the 192 evaluation.
 
-| Motor CUDA | CER medio | Error de palabras | Páginas con todas las cifras exactas | Mediana por página |
+| CUDA motor | Mean CER | Word Error | Pages with all the exact figures | Median time per page |
 |---|---:|---:|---:|---:|
 | RapidOCR | 7,48 % | 9,90 % | 175/192 | 323 ms |
 | PaddleOCR | 7,50 % | 9,97 % | 177/192 | 132 ms |
 | EasyOCR | 13,67 % | 21,99 % | 63/192 | 319 ms |
 
-El error de palabras usa la misma normalización acentuada que el CER. Las
-cifras se cotejan por separado en orden de aparición, con signos, puntuación
-decimal, fechas, horas y porcentajes. El recuento de páginas exactas exige que
-coincida la secuencia completa. No comprueba la posición visual de cada cantidad.
+The word error uses the same accented normalization as the CER. The numbers are copied separately in order of appearance, with signs, decimal score, dates, hours and percentages. The count of exact pages requires that the complete sequence be matched. It does not check the visual position of each quantity.
 
-| CER por familia, 24 páginas cada una | RapidOCR | PaddleOCR | EasyOCR |
+| CER for family, 24 pages each | RapidOCR | PaddleOCR | EasyOCR |
 |---|---:|---:|---:|
 | Agenda | 0,00 % | 0,02 % | 7,91 % |
-| Artículo | 0,52 % | 0,56 % | 7,14 % |
-| Bilingüe | 0,02 % | 0,02 % | 9,38 % |
-| Carta | 0,25 % | 0,29 % | 6,82 % |
-| Dos columnas | 54,98 % | 54,98 % | 56,95 % |
-| Factura | 0,08 % | 0,10 % | 3,99 % |
-| Inventario | 0,30 % | 0,27 % | 5,39 % |
-| Tabla | 3,73 % | 3,72 % | 11,81 % |
+| Article | 0,52 % | 0,56 % | 7,14 % |
+| Bilingual | 0,02 % | 0,02 % | 9,38 % |
+| Charter | 0,25 % | 0,29 % | 6,82 % |
+| Two columns | 54,98 % | 54,98 % | 56,95 % |
+| Bill | 0,08 % | 0,10 % | 3,99 % |
+| Inventory | 0,30 % | 0,27 % | 5,39 % |
+| Table | 3,73 % | 3,72 % | 11,81 % |
 
-Las condiciones incluyen imagen limpia, reducción, inclinación de cuatro grados,
-desenfoque, sombra y ruido. El promedio por página excluyendo los boletines de
-dos columnas fue 0,70 %, 0,71 % y 7,49 %, respectivamente. Esta exclusión es un
-diagnóstico posterior. La comparación principal conserva todas las páginas.
+The conditions include clean image, reduction, four-degree tilt, blur, shadow and noise. The average per page excluding two-reel newsletters was 0,70 %, 0,71 % and 7,49 %, respectively. This exclusion is a later diagnosis. The main comparison keeps all pages.
 
-**MEDIDO en una segunda ejecución de las 24 páginas de columnas** con
-`--grupo evaluacion --tipo columnas` y los mismos tres motores. La referencia
-principal recorre cada columna de arriba abajo. Al evaluar las mismas lecturas
-contra una referencia alternativa por filas, el CER bajó a 4,10 %, 4,10 % y
-10,12 %. Este contraste identifica el orden de lectura como prioridad. No se
-cambió la referencia original ni se reordenó la salida para mejorar el resultado.
+**MEASURED IN A SECOND IMPLEMENTATION OF THE 24 column pages** with
+`--grupo evaluacion --tipo columnas` and the same three engines. The main reference runs through each column above. When evaluating the same readings against an alternative reference by rows, the CER went down to 4,10 %, 4,10 % and 10,12 %. This contrast identifies the reading order as a priority. The original reference was not changed or the output was reordered to improve the result.
 
-### Orden de lectura por geometría
+### Reading order by geometry
 
-**MEDIDO · Ronda 1, 22/12/2026.** En [el trabajador](filex/sidecar.py) se
-comparan los márgenes y alturas de las cajas de texto. Si hay dos grupos de
-líneas separados y con recorrido vertical común, se lee primero la columna
-izquierda y después la derecha, dejando encabezado y pie fuera del cuerpo.
-Cuando faltan cajas, hay solapamiento o predominan celdas cortas o numéricas,
-se conserva el orden que entrega el motor.
+**MEASURED · Ronda 1, 22/12/2026.** In [the worker](filex/sidecar.py) the margins and heights of the text boxes are compared. If there are two groups of separate lines and with common vertical path, the left column is first read and then the right, leaving header and foot outside the body.
+When boxes are missing, there is overlap or there are short or numerical cells, the order that the engine delivers is preserved.
 
-La referencia sigue leyendo por columnas. Las 24 páginas de evaluación tuvieron
-las mismas huellas de imagen y de texto de referencia entre los tres motores.
-La columna anterior reproduce la medición histórica de esta misma familia.
+The reference continues to read by columns 24 evaluation pages had the same image and reference text prints between the three engines.
+The previous column reproduces the historical measurement of this same family.
 
-| Motor CUDA | CER anterior | CER actual | Error de palabras actual | Cifras exactas |
+| CUDA motor | Previous CER | Current CER | Current Word Error | Exact figures |
 |---|---:|---:|---:|---:|
 | RapidOCR | 54,98 % | 0,38 % | 2,28 % | 24/24 |
 | PaddleOCR | 54,98 % | 5,75 % | 8,60 % | 23/24 |
 | EasyOCR | 56,95 % | 33,20 % | 41,53 % | 16/24 |
 
-**Evaluación completa de esta ronda** · Una lectura por motor en cada una de
-las 192 páginas de evaluación. Coincidieron las huellas de las imágenes y las
-referencias entre motores. Ninguna lectura quedó vacía.
+**Complete evaluation of this round** · A motor reading in each of the 192 evaluation pages. They matched the prints of the images and the references between motors. No reading was empty.
 
-| Motor CUDA | CER | Error de palabras | Páginas con todas las cifras exactas |
+| CUDA motor | CER | Word Error | Pages with all the exact figures |
 |---|---:|---:|---:|
 | RapidOCR | 0,89 % | 2,22 % | 178/192 |
 | PaddleOCR | 1,35 % | 2,84 % | 179/192 |
 | EasyOCR | 10,26 % | 17,66 % | 66/192 |
 
-**Cifras por familia** · Páginas donde la secuencia completa de cifras
-coincidió con la referencia, incluidas fechas y signos. Cada grupo tiene 24
-páginas. Un CER bajo puede ocultar errores en los importes o las cantidades.
+**Figures by family** · Pages where the full sequence of figures coincided with the reference, including dates and signs. Each group has 24 pages. A low CER can hide errors in the amounts or amounts.
 
-| Familia | RapidOCR | PaddleOCR | EasyOCR |
+| Family | RapidOCR | PaddleOCR | EasyOCR |
 |---|---:|---:|---:|
 | Agenda | 23 | 24 | 5 |
-| Artículo | 23 | 23 | 13 |
-| Bilingüe | 24 | 24 | 9 |
-| Carta | 24 | 24 | 2 |
-| Dos columnas | 24 | 23 | 16 |
-| Factura | 23 | 24 | 14 |
-| Inventario | 16 | 15 | 0 |
-| Tabla | 21 | 22 | 7 |
+| Article | 23 | 23 | 13 |
+| Bilingual | 24 | 24 | 9 |
+| Charter | 24 | 24 | 2 |
+| Two columns | 24 | 23 | 16 |
+| Bill | 23 | 24 | 14 |
+| Inventory | 16 | 15 | 0 |
+| Table | 21 | 22 | 7 |
 
-En inventarios, RapidOCR y PaddleOCR tuvieron un CER del 0,33 % y aun así
-fallaron en al menos una cifra de ocho y nueve páginas respectivamente.
-La siguiente validación debe incluir cantidades y códigos de inventario
-con referencia independiente, además de importes en facturas.
+In inventories, RapidOCR and PaddleOCR had a CER from 0,33 % and yet failed at least eight and nine pages respectively.
+The following validation should include quantities and inventory codes with separate reference, in addition to invoice amounts.
 
-**Reproducibilidad del banco** · Al cambiar el PATH del proceso generador,
-Pillow 13.0.0 encontró RAQM y cambió la composición del texto. Las 192
-referencias siguieron iguales, pero cambiaron las 192 imágenes. Se excluyeron
-las lecturas con esos PNG. El banco ahora fija `ImageFont.Layout.BASIC` y
-declara la composición en el informe. Con las mismas fuentes y FreeType,
-las 192 huellas SHA-256 originales se reprodujeron tanto con RAQM disponible
-como sin él. Comparar las huellas de imagen y referencia antes de reunir lotes.
+**Reproductibility of the bank** · By changing the PATH from the generating process, Pillow 13.0.0 found RAQM and changed the composition of the text 192 references followed the same, but changed the 192 images. The readings were excluded with those PNGs. The bank now fixes `ImageFont.Layout.BASIC` and declares the composition in the report. With the same sources and FreeType, the 192 SHAPLORES-256 originals were reproduced both with available RAQM
+compare the prints and reference before gathering batches.
 
-**Efecto del orden con las mismas detecciones** · Para aislar el cambio,
-cada imagen se procesó una sola vez por motor y se puntuó el texto antes
-y después de reordenar las cajas. El CER anterior en esta prueba puede
-diferir del histórico, que procede de otra ejecución.
+**Effect of order with the same detections** · To isolate the change, each image was processed once by motor and the text was punctured before and after the boxes were reordered. The previous CER in this test may differ from the historical one, which comes from another execution.
 
-| Motor CUDA | CER antes en columnas | CER después | Páginas que mejoran | Empeoran | Cifras exactas antes y después |
+| CUDA motor | CER before in columns | CER after | Pages that improve | They're getting worse | Accurate figures before and after |
 |---|---:|---:|---:|---:|---:|
 | RapidOCR | 54,94 % | 0,38 % | 24/24 | 0 | 22 → 24 |
 | PaddleOCR | 54,96 % | 5,75 % | 22/24 | 0 | 21 → 23 |
 | EasyOCR | 56,34 % | 33,20 % | 11/24 | 0 | 16 → 16 |
 
-Las demás páginas de columnas quedaron idénticas. En los tres motores se
-conservó exactamente el texto de las otras 168 páginas, 144 de una columna
-y 24 tablas. Las 576 lecturas tuvieron texto. La comparación de RapidOCR y
-EasyOCR se completó en lotes tras varias esperas por memoria de GPU. Se
-comprobaron las huellas originales de cada imagen y referencia y se reunió
-una sola lectura por motor y página.
+The other column pages were identical. In the three engines the text of the other was retained exactly 168 pages, 144 of a column and 24 tables 576 the RapidOCR and EasyOCR comparison was completed in batches after several waits for GPU memory. The original prints of each image and reference were checked and a single reading was collected by motor and page.
 
-| Motor CUDA | CER global antes → después | Error global de palabras antes → después |
+| CUDA motor | Global CER Before → after | Global Word Error Before → after |
 |---|---:|---:|
 | RapidOCR | 7,71 % → 0,89 % | 10,20 % → 2,22 % |
 | PaddleOCR | 7,50 % → 1,35 % | 10,05 % → 2,84 % |
 | EasyOCR | 13,15 % → 10,26 % | 21,06 % → 17,66 % |
 
-El control
-de EasyOCR en CPU reprodujo los dos CER y los 11 cambios en estas 24 páginas.
-Su error de palabras después del cambio fue 41,67 % en CPU.
+EasyOCR control on CPU reproduced both CERs and the 11 changes in these 24 pages.
+His error of words after change was 41,67 % on CPU.
 
-El primer intento de PaddleOCR se interrumpió en
-`factura-desenfoque-4`. El motivo quedó indeterminado. La repetición en CUDA
-y el control en CPU leyeron los 157 caracteres de esa página sin errores.
-El comparador ya distingue admisión, inferencia, proveedor y respuesta inválida.
+PaddleOCR's first attempt was interrupted
+`factura-desenfoque-4`. The reason was undetermined. Repeat in CUDA and control on CPU read them 157 characters from that page without errors.
+The comparator already distinguishes intake, inference, supplier and invalid response.
 
-En desarrollo, RapidOCR pasó de 56,12 % a 0,18 % de CER en seis páginas de
-columnas. Las métricas de las otras 42 páginas se mantuvieron página por página,
-incluidas las seis tablas. Al comparar con la tabla histórica, cambiaron
-algunos resultados en páginas ruidosas. En tres de ellas el control de CPU
-reprodujo los errores incluso antes de reordenar las líneas.
-No se usaron los tiempos de esta ronda para comparar
-rendimiento porque el equipo ejecutaba otras tareas.
+In development, RapidOCR moved from 56,12 % to 0,18 % of CER in six pages of columns. Metrics of the other 42 pages were kept page by page, including the six tables. When comparing with the historical table, they changed some results on noisy pages. In three of them CPU control reproduced errors even before reordering the lines.
+The times of this round were not used to compare performance because the machine performed other tasks.
 
 ```powershell
 $py = ".\.venv-ocr\Scripts\python.exe"
@@ -353,91 +251,53 @@ foreach ($motor in "rapidocr","paddleocr","easyocr") {
 }
 ```
 
-**PENDIENTE** · Confirmar en documentos reales. Una tabla de dos columnas con
-frases largas en ambas celdas puede parecer un artículo. Las páginas con
-tres columnas o secciones entrelazadas requieren controles adicionales.
+**PENDING** · Confirm in real documents. A two-reel table with long sentences in both cells may look like an article. Pages with three columns or interlaced sections require additional controls.
 
-## C2 · Pliegos históricos de FoNDUE
+## C2 · Historical FoNDUE broadsheets
 
-El conjunto [FoNDUE Spanish chapbooks](https://github.com/DesenrollandoElCordel/FoNDUE-Spanish-chapbooks-Dataset/tree/7a8f90bc654bf4ca6d7cd7ee5a03623a42bbc70d)
-de Desenrollando el Cordel (Universidad de Ginebra, CC0) ofrece escaneos reales
-del siglo XIX con transcripciones corregidas manualmente por sus autores.
-Se reservó la totalidad de [test](https://github.com/DesenrollandoElCordel/FoNDUE-Spanish-chapbooks-Dataset/blob/7a8f90bc654bf4ca6d7cd7ee5a03623a42bbc70d/Split/test.txt)
-antes de medir la revisión `786d22e` de FileX. Son **cuatro pliegos**, tres en
-castellano (14 páginas) y uno en catalán (4 páginas). Son independientes de
-B11 y del banco sintético. No se conoce el material de entrenamiento completo
-de los motores. Las páginas de un mismo pliego comparten tipografía y disposición.
-Las 1.159 líneas contienen 27.714 caracteres y 5.466 palabras normalizados.
+The whole [FoNDUE Spanish chapbooks](https://github.com/DesenrollandoElCordel/FoNDUE-Spanish-chapbooks-Dataset/tree/7a8f90bc654bf4ca6d7cd7ee5a03623a42bbc70d) de Unrolling the Cordel (University of Geneva, CC0) offers real 19th century scans with manually corrected transcripts by its authors.
+The entirety of the [test](https://github.com/DesenrollandoElCordel/FoNDUE-Spanish-chapbooks-Dataset/blob/7a8f90bc654bf4ca6d7cd7ee5a03623a42bbc70d/Split/test.txt) before measuring the revision `786d22e` from FileX **four folds**, three in Spanish (14 pages) and one in Catalan (4 pages). They are independent of B11 and synthetic bench. The complete training material is not known
+the pages of the same fold share typography and layout.
+The 1.159 lines contain 27.714 characters 5.466 standardized words.
 
-Se validaron nombres y dimensiones contra cada XML de `Data/Groundtruth`.
-La referencia sigue las líneas en el orden de ALTO, incluidas las cifras de
-paginación. Se conserva la ortografía de época. El evaluador comprueba la
-huella conjunta de los 36 originales antes de decodificarlos. Convierte a PNG
-RGB a tamaño nativo, sin recortar ni corregir el contraste. Los PNG son
-temporales. El JSON local guarda huellas, versiones y recuentos por página.
-Omite texto, coordenadas y rutas. No se versionan los datos descargados.
+Names and dimensions were validated against each XML `Data/Groundtruth`.
+The reference follows the lines in the ALTO order, including the pageing figures. The period spelling is preserved. The evaluator checks the joint footprint of the 36 originals before decoded. Convert PNG RGB to native size, without cutting or correcting the contrast. PNGs are temporary. The local JSON keeps footprints, versions and counts per page.
+It allows text, coordinates and routes.
 
-### Medición en CPU
+### CPU measurement
 
-Una inferencia por página. El CER y el WER son medias por página de la
-distancia de edición dividida por la longitud de la referencia en caracteres
-o palabras. Se normaliza a NFC y minúsculas, sustituyendo puntuación y
-separadores por un espacio. Se retienen letras y números Unicode para conservar
-también la grafía catalana. La normalización difiere de la de B11.
+A page-only inference. The CER and WER are average per page of the editing distance divided by the length of the reference in characters or words. It is normalized to NFCs and tiny, replacing score and separators with a space. Unicode letters and numbers are retained to also preserve the Catalan graph. Normalization differs from that of B11.
 
-Para las cifras y las palabras con `áéíóúàèòïüñ` se suman las distancias de
-edición por página entre secuencias de elementos completos. Las inserciones
-cuentan incluso en páginas sin cifras. Un error en otra letra de una palabra
-acentuada también cuenta. La fecha se comprueba como frase completa normalizada
-en la primera página de Moreno 026. Las cifras son sobre todo numeración
-editorial. Un único ejemplo de fecha no basta para estimar fiabilidad en
-facturas o formularios. Las lecturas vacías incluyen cadenas de espacios.
+For the figures and words with `áéíóúàèòïüñ` the editing distances are added by page between sequences of complete elements. Insertions count even on pages without figures. An error in another letter of a accented word also counts. The date is checked as a complete phrase normalized on the first page of Moreno 026. The figures are above all numbering
+publishing. A single example of date is not enough to estimate reliability in invoices or forms. Empty readings include spaces chains.
 
-**Ronda 4, 22/12/2026.** Con Pillow 13.0.0 se verificaron las mismas 18
-huellas de PNG, JPEG, XML y referencia en ambos informes. Se comprobaron los
-proveedores CPU y las 36 lecturas, una por página y motor. El primer arranque
-de Tesseract en el entorno restringido no pudo acceder a Python 3.12 y no
-produjo lecturas. El lote se ejecutó con acceso al intérprete del entorno
-`.venv-ocr-tess`. Las pruebas coincidieron con otras cargas del equipo.
+**Round 4, 22/12/2026.** With Pillow 13.0.0 the same 18 PNG, JPEG, XML and reference prints in both reports. CPU and CPU providers were checked and 36 readings, one per page and engine. Tesseract’s first start in the restricted environment was unable to access Python 3.12 and did not produce readings. The lot was executed with access to the interpreter of the environment
+`.venv-ocr-tess`. The tests matched other loads of the machines.
 
-**Ronda 5, 22/12/2026.** Se iniciaron dos pasadas independientes sobre los
-18 originales con cuatro hilos por motor. EasyOCR requirió acceso al Python
-3.12 de su entorno. El primer intento falló antes de leer páginas. PaddleOCR
-y EasyOCR completaron las 18 lecturas en CPU cada uno. Se verificaron las huellas de JPEG, XML,
-PNG y referencia contra la ronda 4. Las pasadas coincidieron con otras cargas,
-por lo que se comparan las lecturas sin clasificar los motores por velocidad.
+**Round 5, 22/12/2026.** Two independent passes were started on the 18 original with four threads per motor. EasyOCR required access to the Python 3.12 the first attempt failed before reading pages. PaddleOCR and EasyOCR completed the first attempts 18 CPU readings each. JPEG, XML, PNG, and reference against the round were checked 4. The past coincided with other loads,
+so the readings are compared without classifying the engines by speed.
 
-| Motor CPU | CER medio | CER mediano | WER medio | Ediciones en cifras (17) | Ediciones en palabras con diacríticos (659) | Fecha exacta | Vacías |
+| CPU motor | Mean CER | Medium-term | WER half | Editions in figures (17) | Editions in words with diacritics (659) | Actual date | Empty |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | RapidOCR Small + R6, ONNX Runtime 1.29.0 | 45,78 % | 65,66 % | 58,77 % | 20 | 421 | 1/1 | 0/18 |
 | Tesseract 5.5.0, spa+eng | 21,44 % | 3,11 % | 33,20 % | 86 | 241 | 1/1 | 0/18 |
 | PaddleOCR, PP-OCRv6 small, PaddlePaddle 3.3.1 | 46,75 % | 65,64 % | 60,19 % | 35 | 420 | 1/1 | 0/18 |
 | EasyOCR 1.7.2 | 70,50 % | 71,12 % | 91,74 % | 159 | 518 | 1/1 | 0/18 |
 
-| Motor CPU | CER castellano (14) | WER castellano (14) | CER catalán (4) | WER catalán (4) |
+| CPU motor | CER Castor (14) | WER Castor (14) | CER Catalan (4) | WER Catalan (4) |
 |---|---:|---:|---:|---:|
 | RapidOCR | 40,78 % | 52,17 % | 63,30 % | 81,90 % |
 | Tesseract | 19,86 % | 31,81 % | 26,97 % | 38,07 % |
 | PaddleOCR | 42,05 % | 53,93 % | 63,19 % | 82,09 % |
 | EasyOCR | 71,48 % | 93,15 % | 67,05 % | 86,80 % |
 
-En esta colección de impresos a dos columnas, Tesseract tuvo el menor error
-medio de caracteres y palabras. RapidOCR tuvo menos ediciones de cifras.
-El CER superó el 50 % en 12 páginas con RapidOCR, 12 con PaddleOCR, 4 con
-Tesseract y 17 con EasyOCR. La peor página de los cuatro fue `Moreno_292_1`
-(83,74 %, 99,76 %, 101,46 % y 113,59 %, respectivamente). Las inserciones
-pueden elevar la distancia por encima del tamaño de la referencia.
-El CER de `Moreno_078_2` fue 71,9 % con RapidOCR y 1,5 % con Tesseract. Conviene revisar
-el orden de lectura en estas páginas. La distancia por sí sola no distingue
-entre líneas desordenadas y errores de reconocimiento. Esta muestra no
-justifica cambiar el motor predeterminado para todos los documentos.
+In this collection of two-stage prints, Tesseract had the least average error of characters and words. RapidOCR had fewer editions of figures.
+The CER overcame the 50 % in 12 pages with RapidOCR, 12 with PaddleOCR, 4 with Tesseract and 17 with EasyOCR. The worst page of the four was `Moreno_292_1` (83,74 %, 99,76 %, 101,46 % and 113,59 %, respectively). Insertions can raise the distance above the size of the reference.
+The CER `Moreno_078_2` was 71,9 % with RapidOCR and 1,5 % with Tesseract. It is worth checking the reading order in these pages. The distance itself does not distinguish between disordered lines and recognition errors. This sample does not justify changing the default engine for all documents.
 
-### Controles de orientación
+### Guidance controls
 
-Se tomaron las cuatro portadas de los originales como control a 0°. Se midieron
-por separado tras girarlas 90°, 180° y 270° en sentido antihorario. Cada
-fila compara las mismas cuatro referencias. Se verificaron las huellas de
-entrada entre motores por cada ángulo. No hubo lecturas vacías.
+The four front covers of the originals were taken as control of the 0°. They were measured separately after turning them 90°, 180° and 270° each row compares the same four references. The entry tracks between motors were checked for each angle. There were no empty readings.
 
 | Giro | CER RapidOCR | WER RapidOCR | CER Tesseract | WER Tesseract |
 |---|---:|---:|---:|---:|
@@ -446,35 +306,22 @@ entrada entre motores por cada ángulo. No hubo lecturas vacías.
 | 180° | 69,20 % | 96,44 % | 83,47 % | 125,72 % |
 | 270° | 69,15 % | 92,75 % | 41,77 % | 59,57 % |
 
-En las portadas el resultado depende del giro. El descenso de CER de
-Tesseract a 270° se concentra en `Varios_105_1` (55,65 % a 5,54 %) y
-`Moreno_292_1` (101,46 % a 74,76 %). Cuatro portadas no permiten elegir
-una rotación común para los documentos de entrada.
+On the covers the result depends on the turn. The CER descent from Tesseract to 270° concentrates on `Varios_105_1` (55,65 % to 5,54 %) and
+`Moreno_292_1` (101,46 % to 74,76 %). Four covers do not allow to choose a common rotation for input documents.
 
-**Control de página blanca.** La colección de pliegos carece de páginas en
-blanco. Se interrumpió la primera prueba auxiliar para liberar memoria.
-Tras los lotes principales, se pasó un PNG RGB blanco uniforme de 640 × 900
-píxeles por `filex.ocr._leer` en CPU, de un motor a la vez. Los cuatro
-devolvieron cero caracteres y el aviso «página sin texto reconocido».
-Estas cuatro lecturas sintéticas se excluyen de las métricas de FoNDUE.
+**White page control.** The fold collection is blank. The first auxiliary test was interrupted to release memory.
+After the main batches, a uniform white PNG RGB was passed 640 × 900 pixels by `filex.ocr._leer` on CPU, one motor at a time. The four returned zero characters and the " page without recognized text».
+These four synthetic readings are excluded from FoNDUE metrics.
 
-**Seguimiento.** Los giros de PaddleOCR y EasyOCR se midieron en R10.
-Reservar
-escaneos vacíos con ruido y documentos con fechas, importes y códigos de
-inventario para evaluar el uso administrativo.
+**Follow-up.** The spins of PaddleOCR and EasyOCR were measured in R10.
+Book empty scans with noise and documents with dates, amounts and inventory codes to evaluate administrative use.
 
-### Reproducción
+### Reproduction
 
-El evaluador escribe el informe al final de cada pasada. Si falla una lectura,
-el JSON puede contener filas previas con `completo=false`. Para comparar un
-motor en los originales se exige `completo=true`, 18 documentos distintos en
-el orden previsto, una lectura por documento, proveedor CPU y las mismas
-huellas de JPEG, XML, PNG y referencia que en la ronda 4.
+The evaluator writes the report at the end of each past. If a reading fails, the JSON can contain previous rows with `completo=false`. To compare a motor in the originals is required `completo=true`, 18 different documents in the order provided, a document reading, CPU supplier and the same JPEG, XML, PNG prints and reference as in the round 4.
 
-Desde PowerShell, con los entornos OCR locales ya preparados, esta descarga
-opcional guarda solo los 18 JPEG y sus 18 XML en una carpeta temporal nueva
-(13,9 MB). El evaluador también acepta una copia local de `Data/Groundtruth`.
-No requiere conexión para medir.
+From PowerShell, with the local OCR environments already prepared, this optional download saves only the 18 JPEG and its 18 XML in a new temporary folder (13,9 MB). The evaluator also accepts a local copy of the `Data/Groundtruth`.
+No connection required to measure.
 
 ```powershell
 $rev = '7a8f90bc654bf4ca6d7cd7ee5a03623a42bbc70d'
@@ -502,100 +349,57 @@ foreach ($motor in @("paddleocr","easyocr")) {
 & $py -X utf8 -m unittest pruebas.test_ocr_real
 ```
 
-Conserva solo los argumentos `--motor` que correspondan a entornos instalados.
-Con giro cero se miden los 18 originales. Con otros giros se usan únicamente
-las cuatro portadas rotadas en sentido antihorario. Estos controles derivados
-se informan aparte y no aumentan el tamaño de la muestra real.
+It only preserves the arguments `--motor` corresponding to installed environments.
+With zero spin, the 18 with other spins only the four rotated covers are used in the anti-horn sense. These derivative controls are reported separately and do not increase the size of the actual sample.
 
-## Ronda 6 · Cifras y orden en dos tablas históricas
+## Round 6 · Numbers and reading order in two historical tables
 
-**Medición en CPU del 22/12/2026.** Se usaron dos recortes reales de
-[A Century of Population Growth, U.S. Census Bureau, junio de 1909](https://www.census.gov/library/publications/1909/decennial/century-populaton-growth.html).
-Son las tablas 11 y 12 del [capítulo IV](https://www2.census.gov/library/publications/1909/decennial/century-populaton-growth-part05.pdf#page=7),
-páginas impresas 57 y 58, páginas 7 y 8 del PDF. Solo se usaron datos
-agregados de New England y Middle states. Cada bloque incluye diez estados
-y dos filas regionales, sin encabezados. El primero muestra población en
-doce censos de 1790 a 1900. El segundo muestra densidad en 1790 y 1900.
+**CPU measurement 22/12/2026.** Two real cuts were used [A Century of Population Growth, U.S. Census Bureau, June 1909](https://www.census.gov/library/publications/1909/decennial/century-populaton-growth.html).
+It's the tables 11 and 12 of the [chapter IV](https://www2.census.gov/library/publications/1909/decennial/century-populaton-growth-part05.pdf#page=7), printed pages 57 and 58, pages 7 and 8 only aggregate data from New England and Middle states were used. Each block includes ten states and two regional rows, without headers. The first shows population in twelve censuses of the 1790 to 1900. The second shows density in 1790 and 1900.
 
-Las 168 cantidades se transcribieron visualmente antes de ejecutar los motores.
-Los 24 subtotales de población se comprobaron sumando los estados de cada
-región y década. Las densidades no se suman. El [evaluador](scripts/evaluar_tablas_ocr.py)
-verifica la huella del PDF antes de rasterizar en gris a 300 ppp. Recorta
-los bloques y enmascara los bordes oblicuos de la tabla 11 sin enderezarla.
-Los cuatro controles adicionales aíslan cada fila regional en la misma imagen.
+The 168 quantities were translated visually before running the engines.
+The 24 population subtotals were checked adding the states of each region and decade. Densities are not added [evaluator](scripts/evaluar_tablas_ocr.py) check the PDF print before racsterizing in gray to 300 dpi. Cut the blocks and mask the oblique edges of the table 11 without straightening it.
+The four additional controls are isolating each regional row in the same image.
 
-| Bloque | Motor CPU | Cifras leídas | Presentes | En orden | Etiquetas únicas | Filas exactas |
+| Block | CPU motor | Led figures | Presents | In order | Unique Tags | Exactly Rows |
 |---|---|---:|---:|---:|---:|---:|
-| Población | RapidOCR | 145 | 140/144 | 56/144 | 12/12 | 2/12 |
-| Población | Tesseract | 162 | 70/144 | 70/144 | 8/12 | 0/12 |
-| Densidad | RapidOCR | 24 | 22/24 | 22/24 | 12/12 | 10/12 |
-| Densidad | Tesseract | 14 | 10/24 | 10/24 | 5/12 | 0/12 |
+| Population | RapidOCR | 145 | 140/144 | 56/144 | 12/12 | 2/12 |
+| Population | Tesseract | 162 | 70/144 | 70/144 | 8/12 | 0/12 |
+| Density | RapidOCR | 24 | 22/24 | 22/24 | 12/12 | 10/12 |
+| Density | Tesseract | 14 | 10/24 | 10/24 | 5/12 | 0/12 |
 
-Las cifras se extraen con el patrón del [banco sintético](scripts/banco_ocr.py).
-Se respetan signos, comas de millares y puntos decimales. Un espacio dentro
-de una cifra puede dividirla. «Presentes» cuenta coincidencias de cantidades
-completas, limitadas a las repeticiones de la referencia. «En orden» mide
-la subsecuencia común más larga, de izquierda a derecha y de arriba abajo.
-Puede omitir inserciones y no exige que el nombre de fila sea correcto.
+The figures are extracted with the pattern of the [synthetic bench](scripts/banco_ocr.py).
+Signs, thousands of commas and decimal points are respected. A space within a figure can divide it. “Press” counts matchings of full amounts, limited to the repetitions of the reference. “In order” measures the longest, left-to-right and top-down common sequence.
+You may omit inserts and do not require the row name to be correct.
 
-Una fila exacta exige que su etiqueta aparezca una sola vez y que todas las
-cifras desde ella hasta la siguiente etiqueta reconocida o el final coincidan
-en cantidad, contenido y orden. Se ignoran mayúsculas y espacios repetidos.
-Una etiqueta perdida puede perjudicar a la fila anterior. El criterio permite
-filas completas desplazadas. El JSON indica por separado si las etiquetas
-aparecen en el orden esperado y da el detalle por fila en orden de referencia.
-La evaluación usa texto plano y no verifica coordenadas de celdas.
+An exact row requires that your label appear once and that all the figures from it to the next recognized label or the end match in quantity, content and order.
+A lost label can harm the previous row. The criterion allows complete displaced rows. JSON indicates separately if the labels appear in the expected order and gives the detail in row in reference order.
+The evaluation uses plain text and does not verify cell coordinates.
 
-En población, las dos únicas filas exactas de RapidOCR fueron los subtotales.
-Al **aislar las filas regionales** conservó 22/24 cifras en orden y una de
-las dos filas completas. Tesseract conservó 9/24 y ninguna fila completa.
-En los controles de densidad se conservaron 4/4 y 0/4 cifras en orden,
-respectivamente. Estos controles reutilizan los bloques y no amplían la
-muestra. El CER auxiliar que devuelve el comparador combina bloques y
-controles y no mide la asociación entre filas y cantidades.
+In population, the only two exact rows of RapidOCR were the subtotals.
+To the **isolate regional ranks** preserved 22/24 figures in order and one of the two complete rows. Tesseract retained 9/24 and no full row.
+Density controls were retained 4/4 and 0/4 figures in order, respectively. These controls reuse the blocks and do not expand the sample. The auxiliary CER that returns the comparer combines blocks and controls and does not measure the association between rows and quantities.
 
-Se verificaron las seis huellas de imagen y referencia entre motores y los
-proveedores CPU de RapidOCR Small + R6 (ONNX Runtime 1.29.0) y Tesseract
-5.5.0 (spa+eng). Las doce lecturas devolvieron texto. El primer arranque
-de Tesseract falló por falta de acceso a Python 3.12 en el entorno restringido.
-Se repitió solo ese motor con acceso a su intérprete. Se usaron Ghostscript
-10.08.0 y Pillow 13.0.0. Hubo otras cargas en el equipo.
+The six prints of image and reference between motors and RapidOCR Small CPU suppliers were checked + R6 (ONNX Runtime 1.29.0) and Tesseract 5.5.0 (spa+eng). The twelve readings returned text. Tesseract’s first start failed due to lack of access to Python 3.12 in the restricted environment.
+Only that engine with access to its interpreter was repeated. Ghostscripts were used 10.08.0 and Pillow 13.0.0. There were other charges on the machine.
 
-**Límite.** La diferencia entre 140 cifras presentes y 56 en orden muestra
-por qué conviene revisar la asignación a filas al reutilizar el TXT. Son dos
-fragmentos de un solo libro en inglés, transcritos sin segunda anotación
-independiente. Quedan pendientes inventarios reales en castellano, códigos
-alfanuméricos, importes y fechas. Este ensayo no certifica esos usos.
+**Limit.** The difference between 140 figures present and 56 in order shows why it is appropriate to review the assignment to rows when reusing the TXT. They are two fragments of a single book in English, transcribed without second independent annotation. Real inventories are pending in Spanish, alphanumeric codes, amounts and dates. This essay does not certify those uses.
 
-### Ensayo de orden por filas
+### Order testing by row
 
-Al ver los errores de orden se probó una variante para tablas conocidas.
-El [ensayo](scripts/ensayar_filas_ocr.py) estima la inclinación a partir
-de pares de cajas y agrupa sus centros por altura. Dentro de cada fila
-ordena de izquierda a derecha. Ambos resultados usan una única lectura de
-RapidOCR en CPU por bloque. Se comprobó que mantienen las mismas líneas,
-incluidas las repeticiones, y que el orden habitual reproduce las métricas
-de la primera medición sobre las mismas imágenes.
+When seeing the order errors, a variant for known tables was tested.
+The [test](scripts/ensayar_filas_ocr.py) estimates the inclination from pairs of boxes and groups their centers by height. Within each row order from left to right. Both results use a single RapidOCR reading on CPU per block. It was found that they keep the same lines, including repeats, and that the usual order reproduces the metrics of the first measurement on the same images.
 
-| Bloque | Cantidades presentes | En orden habitual → por filas | Filas exactas habituales → por filas |
+| Block | Numbers present | In usual order → by rows | Precise standard rows → by rows |
 |---|---:|---:|---:|
-| Población | 140/144 | 56 → 140 | 2 → 9 de 12 |
-| Densidad | 22/24 | 22 → 22 | 10 → 10 de 12 |
+| Population | 140/144 | 56 → 140 | 2 → 9 of 12 |
+| Density | 22/24 | 22 → 22 | 10 → 10 of 12 |
 
-Se reutilizaron los dos bloques tras observar sus errores. El resultado
-es exploratorio y no cambia el TXT de producción. La variante presupone
-filas horizontales con poca inclinación. Falta contrastarla en tablas
-reservadas de otros documentos, comprobar importes, celdas vacías y
-renglones partidos, y detectar cuándo conviene conservar la lectura por
-columnas en prosa.
+The two blocks were reused after observing their errors. The result is exploratory and does not change the TXT of production. The variant presupposes horizontal rows with little inclination. It is missing to contrast it in tables reserved for other documents, check amounts, empty cells and matched lines, and detect when it is appropriate to keep reading by prose columns.
 
-### Repetir el ensayo de tablas
+### Repeat the table test
 
-La descarga opcional es de 2,77 MB. El ensayo admite una copia local del
-capítulo y se ejecuta sin red en los entornos OCR ya preparados. De forma
-predeterminada ejecuta Tesseract y después RapidOCR. Para medirlos por
-separado añade `--motor tesseract` o `--motor rapidocr`. Al comparar informes
-exige `completo=true` en cada motor y las mismas seis entradas en `muestras`.
+The optional download is from 2,77 MB. The test supports a local copy of the chapter and runs out of network in the already prepared OCR environments. By default, it runs Tesseract and then RapidOCR. To measure them separately adds `--motor tesseract` or `--motor rapidocr`. Comparing reports requires `completo=true` in each engine and the same six inputs `muestras`.
 
 ```powershell
 $pdf = Join-Path $env:TEMP ("censo-" + [guid]::NewGuid().ToString() + ".pdf")
@@ -609,54 +413,32 @@ $informe = Join-Path $env:TEMP ("filas-" + [guid]::NewGuid().ToString() + ".json
 & $py -X utf8 -m scripts.ensayar_filas_ocr $pdf $informe --gs .\.venv-motores\Library\bin\gswin64c.exe
 ```
 
-## Ronda 7 · Inventarios en castellano y prosa a dos columnas
+## Round 7 · Spanish inventories and two-column prose
 
-El 23/12/2026 se reservaron los inventarios de Bienes Nacionales de República
-Dominicana de [marzo de 2019, página 4](https://wp.bn.gob.do/wp-content/uploads/2024/05/Inventario-de-Almacen-Enero-Marzo-2019.pdf#page=4)
-y [marzo de 2024, página 2](https://wp.bn.gob.do/wp-content/uploads/2024/05/Inventario-de-Almacen-Enero-Marzo-2024.pdf#page=2).
-El [ensayo](scripts/evaluar_r7_ocr.py) verifica las huellas SHA-256 de los dos
-PDF y de las 101 filas de texto nativo extraídas con Ghostscript antes de
-ejecutar el OCR. Se fijaron los recortes y las divisiones de la tabla por
-inspección visual. Se excluyeron cabeceras, totales y pies de página.
-Ambos informes proceden del mismo organismo y tienen diseños similares.
-Son documentos digitales rasterizados a 300 ppp, sin ruido de escáner.
+The 23/12/2026 stocks of Dominican Republic National Property [March 2019, page 4](https://wp.bn.gob.do/wp-content/uploads/2024/05/Inventario-de-Almacen-Enero-Marzo-2019.pdf#page=4) and [March 2024, page 2](https://wp.bn.gob.do/wp-content/uploads/2024/05/Inventario-de-Almacen-Enero-Marzo-2024.pdf#page=2).
+The [test](scripts/evaluar_r7_ocr.py) check the SHA prints-256 of the two PDFs and of the 101 native text rows extracted with Ghostscript before running the OCR. Cuts and divisions of the table were fixed by visual inspection. Headers, totals and footers were excluded.
+Both reports come from the same body and have similar designs.
+They're digital documents rasterized to 300 dpi, no scanner noise.
 
-Cada recorte pasa una vez por RapidOCR en CPU. Se comparan el orden habitual
-y el ensayo por filas de la ronda 6 sin cambiar sus reglas. Se verifica que
-ambos devuelven las mismas cajas, incluidas las repeticiones. La cuadrícula
-de referencia solo interviene al puntuar. Se asigna cada caja por su centro
-y se exige una caja por celda ocupada con texto idéntico, incluidos espacios,
-signos y ceros iniciales. Una caja fusionada o partida puede penalizar el
-resultado aunque sus caracteres sean correctos. Una fila exacta exige las
-ocho celdas contiguas y en orden, incluida la descripción del producto.
-El recuento de celdas en orden usa la subsecuencia común más larga de
-posiciones exactas y distingue valores repetidos.
+Each cut passes once by RapidOCR on CPU. The usual order and the test are compared by rows of the round 6 without changing its rules. It is verified that both return the same boxes, including the repetitions. The reference grid only intervenes when you point. Each box is assigned by its center and a box is required by occupied cell with identical text, including spaces,
+initial signs and zeros. A merged or split box can penalize the result even if its characters are correct. An exact row requires the eight adjacent cells and in order, including the product description.
+The count of cells in order uses the longest common sequence of exact positions and distinguishes repeat values.
 
-| Inventario | Filas exactas habitual → por filas | Celdas exactas en orden habitual → por filas | Fechas | Códigos | Cantidades | Importes |
+| Inventory | Precise standard rows → by rows | Precise cell phones in regular order → by rows | Dates | Codes | Amounts | Imports |
 |---|---:|---:|---:|---:|---:|---:|
-| Marzo 2019 | 43 → 43 de 52 | 407 → 407 de 416 | 104/104 | 52/52 | 52/52 | 104/104 |
-| Marzo 2024 | 46 → 46 de 49 | 389 → 389 de 392 | 98/98 | 49/49 | 49/49 | 98/98 |
+| March 2019 | 43 → 43 of 52 | 407 → 407 of 416 | 104/104 | 52/52 | 52/52 | 104/104 |
+| March 2024 | 46 → 46 of 49 | 389 → 389 of 392 | 98/98 | 49/49 | 49/49 | 98/98 |
 
-Los dos órdenes empatan en 89 de 101 filas. Las 12 diferencias corresponden
-a descripciones de producto. En 2024 hubo 395 cajas para 392 celdas.
-Las fechas, códigos, cantidades e importes coincidieron en ambos órdenes.
-Se midió con RapidOCR 3.9.2, ONNX Runtime 1.29.0, Ghostscript 10.08.0 y
-Pillow 13.0.0.
+The two orders are tied in 89 of 101 the ranks 12 differences correspond to product descriptions. In 2024 there was a 395 boxes for 392 cells.
+The dates, codes, quantities and amounts coincided in both orders.
+He measured himself with RapidOCR 3.9.2, ONNX Runtime 1.29.0, Ghostscript 10.08.0 and Pillow 13.0.0.
 
-En el inventario sintético, ambos órdenes conservaron las seis filas de
-cuatro columnas, con 19 celdas ocupadas exactas y ninguna caja en los cinco
-huecos. El TXT no marca las columnas vacías. En la prosa sintética el orden
-habitual conservó la secuencia de las ocho posiciones por columnas. La
-variante por filas la alteró. Solo cuatro líneas coincidieron literalmente
-con la referencia y la subsecuencia de líneas exactas en orden bajó de
-cuatro a tres. Se mantiene el orden habitual en producción. Queda por probar
-un inventario escaneado de otra entidad con celdas partidas o vacías.
+In the synthetic inventory, both orders retained the six rows of four columns, with 19 exact occupied cells and no box in the five gaps. TXT does not mark the empty columns. In the synthetic prose the usual order retained the sequence of the eight positions per column. The row variant altered it. Only four lines literally coincided with the reference and the subsequent sequence of exact lines in order dropped from
+4-3. The usual order is maintained in production. A scanned inventory of another entity with either empty or split cells is to be tested.
 
-### Repetir la medición de inventarios
+### Repeat inventory measurement
 
-Desde la raíz del clon, con los entornos locales de OCR y Ghostscript
-preparados, se descargan 720 kB solo si faltan los PDF. El informe incluye
-huellas, versiones y recuentos sin conservar el texto de las lecturas.
+From the clone root, with the local environments of OCR and Ghostscript prepared, they are downloaded 720 kB only if the PDFs are missing. The report includes prints, versions and counts without retaining the text of the readings.
 
 ```powershell
 $dir = ".filex-cache/r7-ocr"
@@ -671,52 +453,31 @@ if ($LASTEXITCODE) { throw "Ensayo R7 incompleto" }
 & $py -X utf8 -m unittest pruebas.test_ocr_r7 pruebas.test_tablas_ocr
 ```
 
-## Ronda 8 · Inventario escaneado y orden de prosa
+## Round 8 · Scanned inventory and prose reading order
 
-El 23/12/2026 se tomó la primera página del
-[inventario de julio de 2018 de la Dirección General de Ganadería de República Dominicana](https://ganaderia.portales-dev.ogtic.gob.do/wp-content/uploads/2026/05/Inventario-en-Almacn-Julio-2018.pdf#page=1).
-Es un escaneo de CamScanner. Se reservaron las 13 primeras filas, por encima
-del sello y la firma. Para prosa en inglés se eligieron dos recortes de las
-páginas 1 y 9 del [capítulo IV del censo de 1909](https://www2.census.gov/library/publications/1909/decennial/century-populaton-growth-part05.pdf).
-El PDF ya se usó para las tablas de la ronda 6 en otra página.
+The 23/12/2026 took the first page of [july inventory 2018 of the Directorate General of the Dominican Republic](https://ganaderia.portales-dev.ogtic.gob.do/wp-content/uploads/2026/05/Inventario-en-Almacn-Julio-2018.pdf#page=1).
+It's a CamScanner scan 13 front rows, above the seal and the signature. For English prose two cuts of the pages were chosen 1 and 9 of the [chapter IV of the census 1909](https://www2.census.gov/library/publications/1909/decennial/century-populaton-growth-part05.pdf).
+The PDF was already used for the round tables 6 on another page.
 
-El [ensayo R8](scripts/evaluar_r8_ocr.py) comprueba los SHA-256 de los PDF
-y ejecuta RapidOCR una vez por recorte en CPU. Se usan las mismas cajas en
-ambos órdenes, sin ajustar reglas. Las divisiones de la cuadrícula y las
-cifras se tomaron por inspección visual. Las 13 multiplicaciones de cantidad
-por precio coinciden con sus totales al comprobarlas con decimales.
+The [test R8](scripts/evaluar_r8_ocr.py) check the SHAs-256 the PDFs and run RapidOCR once for cutting on CPU. The same boxes are used in both orders, without adjusting rules. The grid divisions and the figures were taken by visual inspection 13 multipliers of quantity per price match their totals by checking them with decimals.
 
-| Recorte | Posiciones ocupadas | En orden habitual | En orden por filas | Partidas | Ausentes |
+| Reorder | Occupied positions | In usual order | In order by rows | Outputs | Aussentants |
 |---|---:|---:|---:|---:|---:|
-| Ganadería a 400 ppp | 117 | 117 | 117 | 0 | 0 |
-| Prosa a dos columnas, p. 1 a 300 ppp | 16 | 16 | 9 | 0 | 0 |
-| Prosa a una columna, p. 9 a 300 ppp | 13 | 13 | 13 | 0 | 0 |
+| I'd win 400 dpi | 117 | 117 | 117 | 0 | 0 |
+| Prose to two columns, p. 1 to 300 dpi | 16 | 16 | 9 | 0 | 0 |
+| Prose to a column, p. 9 to 300 dpi | 13 | 13 | 13 | 0 | 0 |
 
-La tabla mide la subsecuencia común más larga de **posiciones**, incluso si
-el texto tiene errores. Se espera el orden por filas para el inventario y
-por columnas para la prosa. El centro de cada caja se asigna a una posición
-solo al puntuar. Dos o más centros en la misma posición ocupada cuentan como
-una celda partida, aunque también podrían indicar una duplicación.
-Los [controles](pruebas/test_ocr_r8.py) simulan una partición, un hueco
-ocupado, una omisión y una caja fuera de la cuadrícula.
+The table measures the longest common sequence of **positions**, even if the text has errors. Order by rows for inventory and columns for prose are expected. The center of each box is assigned to a position only when you point. Two or more centers in the same occupied position count as a starting cell, although they could also indicate a duplication.
+The [controls](pruebas/test_ocr_r8.py) simulate a partition, a busy gap, a default and a box outside the grid.
 
-En ambos órdenes se leyeron literalmente y en secuencia los 13 códigos
-institucionales, 26 importes (precios y totales), 26 fechas, 13 cantidades
-y 13 existencias. Se exigió una única caja por valor, incluidos signos y
-separadores. La columna de códigos de Bienes Nacionales tenía 13 huecos y
-ninguno recibió caja. El TXT sigue sin señalar los huecos. De las
-descripciones, las unidades y la prosa solo se evaluó la posición.
+In both orders they were read literally and in sequence 13 institutional codes, 26 amounts (prices and totals), 26 dates, 13 quantities and 13 stocks. A single box was required for value, including signs and separators. The National Property Code Column had 13 the TXT remains unmarked. From the descriptions, the units and the prose were only evaluated the position.
 
-Se conserva el orden habitual en producción. En esta muestra, ordenar por
-filas intercaló las dos columnas de prosa y no mejoró la tabla. Quedan por
-medir huecos intercalados en una misma columna, celdas de varias líneas y
-particiones reales en otros escaneos.
+The usual order in production is preserved. In this sample, order by rows intercalated the two prose columns and did not improve the table. They are to measure intercalated gaps in the same column, cells of several lines and actual partitions in other scans.
 
-### Repetir la medición R8
+### Repeat the measurement R8
 
-Se usaron RapidOCR 3.9.2, PP-OCRv6 small + R6, ONNX Runtime 1.29.0 con
-`CPUExecutionProvider`, Ghostscript 10.08.0 y Pillow 13.0.0. El JSON incluye
-versiones, huellas, recortes y recuentos, sin texto de las lecturas.
+RapidOCR was used 3.9.2, PP-OCRv6 small + R6, ONNX Runtime 1.29.0 with
+`CPUExecutionProvider`, Ghostscript 10.08.0 and Pillow 13.0.0. JSON includes versions, prints, cuts and counts, without reading text.
 
 ```powershell
 $dir = ".filex-cache/r8-ocr"
@@ -735,53 +496,33 @@ if ($LASTEXITCODE) { throw "Ensayo R8 incompleto" }
 & $py -X utf8 -m unittest pruebas.test_ocr_r8 pruebas.test_ocr_r7 pruebas.test_tablas_ocr
 ```
 
-## Ronda 9 · Cifras partidas, etiquetas multilínea y huecos entre códigos
+## Round 9 · Split numbers, multiline labels, and gaps between codes
 
-El 23/12/2026 se ampliaron los controles con tres recortes sin solapamiento
-con las tablas anteriores. Se usaron los dos PDF de R8. El
-[ensayo R9](scripts/evaluar_r9_ocr.py) vuelve a comprobar sus huellas y usa
-las mismas cajas en ambos órdenes. La referencia se transcribió visualmente.
-La selección fue exploratoria, incluida la búsqueda de particiones reales.
+The 23/12/2026 the controls were expanded with three unscrew cuts with the previous tables. The two PDFs were used R8. The [test R9](scripts/evaluar_r9_ocr.py) checks back your prints and uses the same boxes on both orders. The reference was visually transcribed.
+The selection was exploratory, including the search for real partitions.
 
-| Recorte | Posiciones esperadas | En orden habitual | Por filas | Con varias cajas | Sin caja |
+| Reorder | Expected positions | In usual order | By rows | With several boxes | No box |
 |---|---:|---:|---:|---:|---:|
-| Ganadería, p. 3 a 400 ppp | 133 | 133 | 133 | 0 | 0 |
-| Censo, tabla 11, sur, p. 7 a 300 ppp | 37 | 37 | 37 | 1 | 0 |
-| Censo, tabla 8, p. 4 a 300 ppp | 84 | 73 | 73 | 14 | 11 |
-| Prosa a dos columnas de R8, p. 1 a 300 ppp | 16 | 16 | 9 | 0 | 0 |
+| Livestock, p. 3 to 400 dpi | 133 | 133 | 133 | 0 | 0 |
+| Census, table 11, south, p. 7 to 300 dpi | 37 | 37 | 37 | 1 | 0 |
+| Census, table 8, p. 4 to 300 dpi | 84 | 73 | 73 | 14 | 11 |
+| Prose to two columns of R8, p. 1 to 300 dpi | 16 | 16 | 9 | 0 | 0 |
 
-El orden se mide con la subsecuencia común más larga de posiciones de R8.
-Los rótulos de Maryland y Virginia ocupan dos líneas cada uno. Cada línea
-tiene su propia posición antes de las cifras, sin añadir huecos ficticios.
-Las cifras se comparan literalmente, incluidos separadores y ceros iniciales.
-Se exige una sola caja para acreditar un acierto.
+The order is measured with the longest common sequence of positions R8.
+The Maryland and Virginia labels occupy two lines each. Each line has its own position before the figures, without adding fictitious gaps.
+Figures are literally compared, including separators and initial zeros.
+A single box is required to credit a hit.
 
-- **Inventario.** En las 14 primeras filas, ambos órdenes conservaron las
-  28 fechas, los 21 códigos, las 14 cantidades y las 14 existencias. De
-  28 importes acertaron 26. En dos, una coma se leyó como punto. Se respetó
-  el total impreso de la fila 10 (`26,599.98`) en la referencia aunque
-  4 × 6.650,00 da 26.600,00. Ninguno de los siete huecos de Bienes Nacionales
-  recibió caja, incluidos los dos entre los códigos de las filas 8 y 11.
-- **Población.** Se acertaron 25 de las 28 cifras de 1790 a 1820. Aunque
-  las 37 posiciones aparecen en orden, hay 38 cajas. Un centro adicional
-  cayó en una posición numérica. La coincidencia de la subsecuencia no
-  garantiza una lectura limpia.
-- **Superficie.** Se midió el orden de siete columnas y la exactitud de
-  los años y totales. Faltaron 11 años y el restante se leyó mal. Ninguno
-  de los 12 totales fue exacto en una sola caja. Nueve tenían varias cajas.
-  Solo uno se recuperó al concatenar los textos en el orden de lectura
-  (`820,` y `377` en la fila de 1800). Esta comprobación usa la cuadrícula
-  de referencia y no modifica la salida. Varias cajas también pueden
-  indicar ruido o duplicaciones, como comprueban los
-  [controles sin motor](pruebas/test_ocr_r9.py).
+- **Inventory.** In the 14 front rows, both orders kept the 28 dates, dates 21 codes, the 14 quantities and 14 stocks 28 acertified amounts 26. In two, a comma was read as a point. The total printed line was respected 10 (`26,599.98`) in the reference though 4 × 6.650,00 gives 26.600,00. None of the seven National Property gaps received a box, including the two between the row codes 8 and 11.
+- **Population.** They're right 25 of the 28 figures 1790 to 1820. Although 37 positions appear in order, there are 38 boxes. An additional center fell into a numerical position. The coincidence of the following does not guarantee a clean reading.
+- **Surface.** The order of seven columns and the accuracy of the years and totals were measured 11 years and the remaining one was misreaded 12 totals were exact in one box. Nine had several boxes.
+  Only one recovered when the texts were in the reading order (`820,` and `377` in the row 1800). This check uses the reference grid and does not modify the output. Several boxes can also indicate noise or duplication, as checked by [control without motor](pruebas/test_ocr_r9.py).
 
-El control de prosa vuelve a perder siete posiciones por filas. Se mantiene
-el orden habitual. El TXT sigue sin identificar huecos ni reconstruir celdas.
+Prosa control loses seven positions in rows again. The usual order is maintained. TXT still does not identify gaps or rebuild cells.
 
-### Repetir la medición R9
+### Repeat the measurement R9
 
-Se usaron las versiones de R8 y el proveedor de CPU. Con los PDF descargados
-según la sección anterior, ejecuta lo siguiente en PowerShell desde la raíz del clon.
+Versions used R8 and CPU supplier. With the PDFs downloaded according to the previous section, run the following in PowerShell from the clone root.
 
 ```powershell
 $dir = ".filex-cache/r9-ocr"
@@ -795,64 +536,43 @@ if ($LASTEXITCODE) { throw "Ensayo R9 incompleto" }
 & $py -X utf8 -m unittest pruebas.test_ocr_r9 pruebas.test_ocr_r8 pruebas.test_ocr_r7 pruebas.test_tablas_ocr
 ```
 
-## Ronda 11 · OCR en CPU
+## Round 11 · OCR on CPU
 
-**MEDIDO · 23/12/2026.** El banco ejecutó un arranque, una primera lectura
-y dos lecturas en caliente por motor y documento. Las celdas muestran la mediana
-en caliente en segundos y la RSS máxima muestreada en MiB, incluidos los hijos.
-Se usaron los pesos locales. Las 27 lecturas de las nueve series completas
-devolvieron texto. Hubo otras conversiones en el equipo durante las pruebas.
+**MEASURED · 23/12/2026.** The bank performed a start, a first reading and two warm reads by motor and document. Cells show the median hot in seconds and the maximum sampling RSS in MiB, including children.
+Local weights were used 27 readings of the nine full series returned text. There were other conversions on the machine during testing.
 
-| Motor | escaneado_d2 | escaneado_d1 | escaneado_d4f |
+| Engine | escaneado_d2 | escaneado_d1 | escaneado_d4f |
 |---|---:|---:|---:|
 | RapidOCR | 3,68 / 230 | 6,67 / 362 | 21,97 / 680 |
 | PaddleOCR | 7,51 / 526 | 12,71 / 731 | 37,25 / 1337 |
 | EasyOCR | 6,03 / 1185 | 14,32 / 1797 | 89,67 / 4366 |
 
-El intento inicial agotó el plazo conjunto de 480 s en EasyOCR con d4f.
-La celda recoge la repetición de ese documento con plazo propio de 360 s.
-Los informes están en `.filex-cache/r11/prueba-ocr.json` y `easy-d4f.json`.
-Para repetir, usar `scripts/medir_rendimiento_ocr.py` con `--lotes 1 --lecturas 2`
-y un `--motor nombre=python` por entorno. El intérprete del banco requiere psutil.
+The initial attempt was over the joint deadline 480 s in EasyOCR with d4f.
+The cell collects the repetition of that document with the time limit of its own 360 s.
+Reports are in `.filex-cache/r11/prueba-ocr.json` and `easy-d4f.json`.
+To repeat, use `scripts/medir_rendimiento_ocr.py` with `--lotes 1 --lecturas 2` and a `--motor nombre=python` by environment. The bank interpreter requires psubtle.
 
-**PENDIENTE.** Medir sin carga los lotes de 1, 10 y 50 páginas y veinte
-lecturas en caliente de cada tamaño. La muestra corta sólo confirma que los
-tres motores procesan los documentos. No permite comparar percentiles con R10.
+**PENDING.** Measure the batches without load 1, 10 and 50 pages and twenty warm reads of each size. The short sample only confirms that the three engines process the documents. It does not allow to compare percentiles with R10.
 
-**CLI.** La prueba de dos páginas comprueba el orden de las cifras al extraer
-la nueva capa de texto y la protección de una salida ya existente. Con el
-escaneo d2 del corpus a 100 ppp se releyeron 297 caracteres. Falta validar
-selección manual y geometría en documentos de otras fuentes. Los modos
-`--por-filas` y `--completar-texto` se activan a petición. Los ejemplos y
-límites se detallan en [la guía](GUIA-DE-USO.md#6-ocr-experimental).
+**CLI.** The two-page test checks the order of the figures when extracting the new text layer and protecting an existing output. With the d2 scan of the corpus to 100 dpi re-read 297 characters. Lack of validating manual selection and geometry in documents from other sources
+`--por-filas` and `--completar-texto` are activated on request. Examples and limits are detailed in [the guide](GUIA-DE-USO.md#6-experimental-ocr).
 
-**MEDIDO · Inventario de R8.** Con `--motor tesseract --paginas 1 --forzar-ocr`
-se generaron tres PDF buscables del mismo original. Ghostscript extrajo la
-capa de texto completa. Se buscaron los 13 totales de la referencia de
-[Ganadería](scripts/evaluar_r8_ocr.py) como cadenas completas, sin otros
-dígitos, comas ni puntos contiguos.
+**MEASURED · Inventory of R8.** With `--motor tesseract --paginas 1 --forzar-ocr` three PDFs were generated for the same original. Ghostscript extracted the full text layer 13 totals of reference [Livestock](scripts/evaluar_r8_ocr.py) like complete chains, without other digits, commas or contiguous points.
 
-| Resolución | Caracteres extraídos | Importes presentes | Exactos en su celda |
+| Resolution | Characters extracted | Imports present | Exactly in his cell |
 |---|---:|---:|---:|
-| 200 ppp | 8.724 | 5/13 | 2/13 |
-| 300 ppp | 9.503 | 11/13 | 11/13 |
-| 400 ppp | 7.837 | 13/13 | 13/13 |
+| 200 dpi | 8.724 | 5/13 | 2/13 |
+| 300 dpi | 9.503 | 11/13 | 11/13 |
+| 400 dpi | 7.837 | 13/13 | 13/13 |
 
-Para la última columna se usó `txtwrite` con `-dTextFormat=0`. Se proyectó
-el centro de cada `bbox` a la rejilla de R8 a 400 ppp y se exigió un solo
-fragmento con el valor exacto en la fila y columna de importe. La coincidencia
-en un visor y la calidad de las demás filas siguen sin medirse.
-En el recorte reservado de 13 filas a 400 ppp,
-RapidOCR conservó el orden de las 117 cajas y las 26 cifras de precio e
-importe tanto en el modo habitual como con el algoritmo de `--por-filas`.
-Las 13 celdas vacías quedaron sin caja. La prueba se limita a un inventario.
+For the last column used `txtwrite` with `-dTextFormat=0`. The center of each was projected `bbox` to the grid R8 to 400 dpi and a single fragment was required with the exact value in the row and column of amount. The match in a viewer and the quality of the other rows remain unmeasured.
+In the reserved cut 13 rows to 400 dpi, RapidOCR retained the order of the 117 boxes and boxes 26 price and amount figures in both the usual mode and the algorithm `--por-filas`.
+The 13 empty cells were left without a box. The test is limited to an inventory.
 
-## Ronda 10 · OCR en CPU
+## Round 10 · OCR on CPU
 
-El 23/12/2026 se compararon los giros de la portada `Moreno_078_1` con el
-control sin rotar de R5. Se comprobaron las huellas de los originales,
-las referencias y las imágenes giradas. Los ángulos son antihorarios.
-La muestra de un solo documento impide generalizar a otras páginas.
+The 23/12/2026 the spins of the cover were compared `Moreno_078_1` with unrevolved control R5. The prints of the originals, references and images rotated were checked. The angles are anti-horn.
+The sample of a single document prevents the generalization of other pages.
 
 | Giro | EasyOCR CER / WER | PaddleOCR CER / WER |
 |---|---|---|
@@ -861,62 +581,39 @@ La muestra de un solo documento impide generalizar a otras páginas.
 | 180° | 77,35 % / 102,97 % | 69,39 % / 98,02 % |
 | 270° | 86,53 % / 100,00 % | 69,59 % / 87,13 % |
 
-Ninguna de las ocho lecturas quedó vacía. Las inserciones pueden llevar el
-error de palabras por encima del 100 %. Con las cuatro portadas a 90°,
-EasyOCR registró 83,67 % de CER y 100 % de WER. Para repetir un giro se
-puede usar `python scripts/evaluar_ocr_real.py Groundtruth --giro 90 --motor paddleocr --portada Moreno_078_1`.
+None of the eight readings were left empty. Insertions can lead the error of words above the 100 %. With the four covers 90°, EasyOCR registered 83,67 % CER and 100 % WER. To repeat a spin you can use `python scripts/evaluar_ocr_real.py Groundtruth --giro 90 --motor paddleocr --portada Moreno_078_1`.
 
-**Márgenes.** El [control de blancos](scripts/evaluar_blancos_ocr.py)
-usa cuatro márgenes inferiores sin líneas anotadas y un PNG uniforme.
-Tesseract, RapidOCR, PaddleOCR y EasyOCR devolvieron cero caracteres y
-aviso en las veinte lecturas. Faltan páginas completas escaneadas en blanco.
-Ejemplo de ejecución con los originales locales y Pillow instalado en el
-intérprete del ensayo, `python -m scripts.evaluar_blancos_ocr Groundtruth --motor easyocr`.
+**Margins.** The [white control](scripts/evaluar_blancos_ocr.py) use four lower margins without annotated lines and a uniform PNG.
+Tesseract, RapidOCR, PaddleOCR and EasyOCR returned zero characters and notice in the twenty readings. Complete blank scans are missing.
+Example of execution with the original locals and Pillow installed in the essay interpreter, `python -m scripts.evaluar_blancos_ocr Groundtruth --motor easyocr`.
 
-**Perfiles locales.** Los cuatro motores de CPU con pesos locales superaron
-el control `TEXTO 2026` de Ghostscript y reutilizaron su perfil. Se compararon
-las huellas dentro de cada entorno. EasyOCR devolvió un error de ejecución
-en dos controles con `OMP_THREAD_LIMIT=2`. Se completaron dos lecturas de
-la CLI sin esa variable manteniendo dos hilos en OMP y MKL. La comprobación
-de perfil se repite antes del documento y no guarda transcripciones.
-El bloqueo de conexiones en el trabajador alcanza los sockets Python.
-Siguen pendientes la instalación limpia, el aislamiento de red del sistema
-y la medición de los perfiles CUDA.
+**Local profiles.** The four CPU engines with local weights exceeded control `TEXTO 2026` from Ghostscript and reused their profile. The prints were compared within each environment. EasyOCR returned an execution error in two controls with `OMP_THREAD_LIMIT=2`. Two readings of the CLI were completed without that variable keeping two threads in both WMP and MKL. The profile check is repeated before the document and does not store transcripts.
+The blocking of connections in the worker reaches the Python sockets.
+Clean installation, system network isolation and measurement of CUDA profiles are still pending.
 
-**Rendimiento bajo carga.** El [banco](scripts/medir_rendimiento_ocr.py)
-abrió tres trabajadores Tesseract 5.5.0 en CPU. Cada lote repitió el mismo
-escaneo `escaneado_d2` de 647 × 850 a 100 ppp. En 81 lecturas no hubo
-salidas vacías. La mediana y el percentil 95 del arranque fueron 603,01
-y 961,79 ms. En veinte lecturas calientes fueron 1.454,13 y 1.755,76 ms.
-El tiempo de cada lote incluye el arranque y excluye el rasterizado.
+**Performance under load.** The [benchmark](scripts/medir_rendimiento_ocr.py) opened three Tesseract workers 5.5.0 on CPU. Each lot repeated the same scan `escaneado_d2` of 647 × 850 to 100 dpi 81 readings were not empty outputs. Medium and percentile 95 the startup was 603,01 and 961,79 ms. In twenty warm reads were 1.454,13 and 1.755,76 ms.
+The time of each lot includes booting and excludes rasterization.
 
-| Páginas | Mediana por página | p95 por página | Total | RSS máxima muestreada |
+| Pages | Median time per page | p95 per page | Total | Maximum sampling RSS |
 |---:|---:|---:|---:|---:|
 | 1 | 2.006,12 ms | 2.006,12 ms | 2,968 s | 58,51 MiB |
 | 10 | 1.213,45 ms | 1.824,86 ms | 13,003 s | 58,53 MiB |
 | 50 | 1.361,99 ms | 2.067,32 ms | 74,549 s | 59,86 MiB |
 
-La memoria incluye los procesos hijos durante las lecturas. El muestreo
-puede perder picos. Había conversiones concurrentes. RapidOCR agotó el
-plazo del ensayo corto. Se requiere otra tanda sin carga para comparar
-motores, tamaños y VRAM en CUDA. Para repetir la medición con Ghostscript
-en PATH y psutil disponible en el intérprete del banco se puede ejecutar
+Memory includes the children's processes during readings. Sampling can lose peaks. There were concurrent conversions. RapidOCR exhausted the short test period. Another unloaded batch is required to compare engines, sizes and VRAM in CUDA. To repeat the measurement with Ghostscript in PATH and psutil available in the bank interpreter you can run
 `python scripts/medir_rendimiento_ocr.py --motor tesseract=.venv-ocr-tess/Scripts/python.exe --documentos escaneado_d2`.
 
-**Segunda tanda de Tesseract.** Tras terminar la suite y las conversiones,
-se repitió el banco completo con `OMP_THREAD_LIMIT=2` y sin limitar
-`--documentos`. Se completaron 243 lecturas y ninguna quedó vacía.
-La ocupación media de CPU del equipo por tanda fue del 39,4 %, 38,7 %
-y 27,5 % respectivamente. Los tiempos se refieren a tres documentos
-distintos. El contenido y la resolución varían juntos.
+**Second Tidal of Tesseract.** After finishing the suite and conversions, the full bank was repeated with `OMP_THREAD_LIMIT=2` and without limiting
+`--documentos`. They're complete 243 readings and none remained empty.
+The average CPU occupation of the machine by batch was of the 39,4 %, 38,7 % and 27,5 % the times refer to three different documents. The content and the resolution vary together.
 
-| Muestra | Mpx | ppp | Arranque mediana / p95 (ms) | Caliente mediana / p95 (ms) |
+| Sample | Mpx | dpi | Medium opening / p95 (ms) | Medium heat / p95 (ms) |
 |---|---:|---:|---:|---:|
 | d2 | 0,55 | 100 | 302,77 / 421,74 | 594,79 / 737,87 |
 | d1 | 1,26 | 150 | 313,07 / 323,88 | 606,44 / 709,27 |
 | d4f | 3,23 | 240 | 283,09 / 304,78 | 1.603,75 / 2.090,83 |
 
-| Muestra | Páginas | Mediana (ms) | p95 (ms) | Total con arranque (s) | RSS máxima (MiB) |
+| Sample | Pages | Midnight (ms) | p95 (ms) | Total with starter (s) | Maximum RSS (MiB) |
 |---|---:|---:|---:|---:|---:|
 | d2 | 1 | 536,25 | 536,25 | 0,958 | 58,49 |
 | d2 | 10 | 543,88 | 655,09 | 5,819 | 59,84 |
@@ -928,36 +625,28 @@ distintos. El contenido y la resolución varían juntos.
 | d4f | 10 | 1.573,39 | 1.659,38 | 15,902 | 70,60 |
 | d4f | 50 | 1.540,65 | 1.624,90 | 77,577 | 70,52 |
 
-**PDF.** Una página nativa, una escaneada y otra nativa conservaron ese
-orden en el TXT con 177, 81 y 177 caracteres. Se usó RapidOCR en CPU.
-La selección se limita antes de dibujar. El máximo es de 100 páginas,
-32.768 píxeles por lado, 50 Mpx por página y 500 Mpx por selección.
-La capa nativa se limita a 16 MiB. Un mínimo de diez caracteres
-alfanuméricos evita rasterizar la página y genera un aviso. Una página
-con imagen y pie de texto puede requerir `--forzar-ocr`.
+**PDF.** A native page, one scan and another native retained that order in the TXT with 177, 81 and 177 characters. RapidOCR was used on CPU.
+The selection is limited before drawing. The maximum is 100 pages, 32.768 pixels on the side, 50 Mpx per page and 500 Mpx by selection.
+The native layer is limited to 16 MiB. A minimum of ten alphanumeric characters avoids rasterization the page and generates a notice. A page with image and text foot may require `--forzar-ocr`.
 
-En el [ensayo de PDF buscable](scripts/comprobar_pdf_buscable.py),
-Tesseract generó una página con seis palabras a 144 ppp. Ghostscript
-extrajo todas en orden y se identificaron las seis por sus coordenadas
-con una desviación máxima de un píxel en el inicio y la línea de base.
-ImageMagick contó cero píxeles distintos sobre 1.200 × 600 en gris.
-Los controles rechazaron una cifra alterada y una capa desplazada.
-Quedan por comprobar la selección con ratón, la búsqueda en un visor y
-documentos reales antes de integrar esta salida en la CLI.
+In the [PDF essay for sale](scripts/comprobar_pdf_buscable.py), Tesseract generated a page with six words to 144 dpi. Ghostscript extracted all in order and identified six by their coordinates with a maximum deviation of a pixel at the beginning and base line.
+ImageMagick counted zero different pixels on 1.200 × 600 in gray.
+The controls rejected an altered number and a displaced layer.
+You will have to check the selection with mouse, search on a viewer and real documents before integrating this output into the CLI.
 
-## Equipo y límites
+## Equipment and limits
 
-**MEDIDO** en esta HP OMEN 16-am0xxx con Windows 11 Home x64 10.0.26300 y Python 3.11.18.
+**MEASURED** in this HP OMEN 16-am0xxx with Windows 11 Home x64 10.0.26300 and Python 3.11.18.
 
-| Recurso | Resultado | Consecuencia para la primera prueba |
+| Resource | Result | Consequences for the first test |
 |---|---|---|
-| CPU y RAM | Intel Core i7-14650HX, 16 núcleos, 24 hilos, 31,64 GiB utilizables | Comparar CPU con 4 y 8 hilos y un trabajador. |
-| Gráficos | Intel UHD y NVIDIA RTX 5060 Laptop, capacidad de cómputo 12.0 | Seleccionar el dispositivo NVIDIA de forma explícita y registrar el proveedor efectivo. |
-| Memoria NVIDIA | 8.151 MiB totales. Dos lecturas de 1.278 y 1.283 MiB libres | Aplazar la prueba CUDA hasta disponer de margen. Usar CPU en modo automático si está instalada. |
-| Controlador y toolkit | 592.27, CUDA 13.1 anunciada por `nvidia-smi`, toolkit activo 11.2.152 según `nvcc.exe` | Cargar DLL compatibles en el entorno privado de OCR y conservar intacto el toolkit global. |
-| Entorno | Sin RapidOCR, ONNX Runtime, PyTorch, PaddleOCR ni EasyOCR en `.venv-motores` | Preparar entornos opcionales independientes del conversor. |
+| CPU and RAM | Intel Core i7-14650HX, 16 cores, 24 threads, 31,64 GiB usable | Compare CPU with 4 and 8 threads and a worker. |
+| Figures | Intel UHD and NVIDIA RTX 5060 Laptop, computing capacity 12.0 | Select the NVIDIA device explicitly and register the effective supplier. |
+| NVIDIA Memory | 8.151 Totals. Two readings 1.278 and 1.283 Free MiB | Post the CUDA test until you have a margin. Use CPU in automatic mode if installed. |
+| Controller and toolkit | 592.27, CUDA 13.1 announced by `nvidia-smi`, active toolkit 11.2.152 according to `nvcc.exe` | Replace compatible DLLs with the private environment of OCR and preserve the global toolkit intact. |
+| Environment | Without RapidOCR, ONNX Runtime, PyTorch, PaddleOCR or EasyOCR in `.venv-motores` | Prepare optional environments independent of the converter. |
 
-Comprobación de solo lectura, sin carga de modelos. Las cifras libres cambian con la sesión.
+Testing only reading, without loading models. Free figures change with session.
 
 ```powershell
 Get-CimInstance Win32_ComputerSystem | Select-Object Model
@@ -970,73 +659,54 @@ nvcc.exe --version
 .\.venv-motores\python.exe -c "import importlib.util as u; print({n:bool(u.find_spec(n)) for n in ('rapidocr','onnxruntime','torch','paddleocr','easyocr')})"
 ```
 
-**MEDIDO en código** con las fórmulas de [sidecar.py](filex/sidecar.py) y margen de
-500 MiB. Son estimaciones de admisión en frío heredadas de la [RTX 3060 de 12.288 MiB](CLAUDE.md).
-El pico real de la 5060 queda **PENDIENTE**. La fila de 8,882 Mpx reproduce el tamaño
-del ráster de `escaneado_d4` a 400 ppp.
+**MEASURED** with formulas of [sidecar.py](filex/sidecar.py) and margin 500 MiB. These are estimates of cold admission inherited from the [RTX 3060 of 12.288 MiB](CLAUDE.md).
+The Royal Peak of the 5060 remains **PENDING**. The row of 8,882 Mpx reproduces the size of the raster `escaneado_d4` to 400 dpi.
 
-| Entrada | RapidOCR | PaddleOCR | EasyOCR |
+| Input | RapidOCR | PaddleOCR | EasyOCR |
 |---|---:|---:|---:|
 | 2,32 Mpx | 1.473 MiB | 2.370 MiB | 3.647 MiB |
-| 8,70 Mpx, A4 aproximado a 300 ppp | 2.033 MiB | 6.957 MiB | 10.537 MiB |
+| 8,70 Mpx, A4 approximate to 300 dpi | 2.033 MiB | 6.957 MiB | 10.537 MiB |
 | 8,882 Mpx | 2.033 MiB | 7.088 MiB | 10.734 MiB |
 
 ```powershell
 .\.venv-motores\python.exe -c "from filex import sidecar as s; print({k:[m.coste_previsto(x)+s.MARGEN_MIB for x in (2.32,8.70,8.882)] for k,m in s.MOTORES.items()})"
 ```
 
-La [guardia común](filex/gpu.py) exige por defecto 6.000 MiB libres y avisa por
-debajo de 7.500. La CLI mantiene el candado durante la vida del trabajador CUDA.
-Rechaza memoria desconocida en el arranque y aplica además la admisión por página.
+The [common guard](filex/gpu.py) requires by default 6.000 Free MiB and warn below 7.500. The CLI keeps the lock during the life of the CUDA worker.
+Rejects unknown memory at startup and also applies page admission.
 
-## Proyectos evaluados y referencias
+## Projects evaluated and references
 
-Fuentes consultadas el 22/12/2026. Las licencias corresponden al código principal.
-Verificar pesos y bibliotecas por separado antes de redistribuirlos.
+Sources consulted 22/12/2026. Licences are the main code.
+Verify separate pesos and libraries before redistributing them.
 
-| Proyecto y licencia | Aplicación propuesta |
+| Project and license | Proposed implementation |
 |---|---|
-| [RapidOCR](https://github.com/RapidAI/RapidOCR) · Apache-2.0 | Reutilizar la receta Small + R6 de FileX. La [matriz de modelos](https://github.com/RapidAI/RapidOCRDocs/blob/main/docs/model_list.md) recoge español. Comprobar los pesos escogidos por los selectores actuales `CH`, el diccionario y los acentos. El informe previo documenta que forzar `latin` falló con v6 Small. |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime) · MIT | Evaluar [1.29.0](https://github.com/microsoft/onnxruntime/releases/tag/v1.29.0), que enumera 120a en Windows x64 para CUDA 12.8 y 13.x y ofrece [wheel CPython 3.11](https://pypi.org/project/onnxruntime-gpu/1.29.0/). Verificar qué variante contiene el binario real. La máquina anterior tuvo una caída silenciosa a CPU con esa versión. |
-| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) · Apache-2.0 | Segundo candidato para documentos difíciles si se verifica PaddlePaddle GPU para Windows y esta arquitectura. Comparar precisión y memoria a 150 y 200 ppp antes de probar páginas mayores. |
-| [EasyOCR](https://github.com/JaidedAI/EasyOCR) · Apache-2.0 | Comparador en español e inglés para imágenes pequeñas. El modelo histórico supera la memoria total de esta GPU en A4 a 300 ppp. Usar una pareja compatible de [torch y torchvision](https://pytorch.org/get-started/previous-versions/). |
-| [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) · MPL-2.0 | Para PDF buscable, probar un [complemento que entrega texto y cajas](https://ocrmypdf.readthedocs.io/en/latest/plugins.html). [ocrmypdf-paddleocr](https://github.com/clefru/ocrmypdf-paddleocr) · MPL-2.0 sirve de referencia para GPU. Verificar compatibilidad de su API y dependencias antes de adoptarlo. |
+| [RapidOCR](https://github.com/RapidAI/RapidOCR) · Apache-2.0 | Reuse the Small Recipe + R6 of FileX [model matrix](https://github.com/RapidAI/RapidOCRDocs/blob/main/docs/model_list.md) collects Spanish. Check the weights chosen by the current selectors `CH`, the dictionary and the accents. The previous report documents that `latin` failed with v6 Small. |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) · MIT | Evaluate [1.29.0](https://github.com/microsoft/onnxruntime/releases/tag/v1.29.0), listed 120a in Windows x64 for CUDA 12.8 and 13.x and offers [wheel CPython 3.11](https://pypi.org/project/onnxruntime-gpu/1.29.0/). Verify which variant contains the actual binary. The previous machine had a silent fall to CPU with that version. |
+| [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) · Apache-2.0 | Second candidate for difficult documents if you check PaddlePaddle GPU for Windows and this architecture. Compare precision and memory to 150 and 200 dpi before testing larger pages. |
+| [EasyOCR](https://github.com/JaidedAI/EasyOCR) · Apache-2.0 | Spanish and English comparison for small images. The historical model exceeds the total memory of this GPU in A4 to 300 dpi. Use a compatible pair [torch and torchvision](https://pytorch.org/get-started/previous-versions/). |
+| [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) · MPL-2.0 | For PDF, try a [add-on delivery text and boxes](https://ocrmypdf.readthedocs.io/en/latest/plugins.html). [ocrmypdf-paddleocr](https://github.com/clefru/ocrmypdf-paddleocr) · MPL-2.0 serves as a reference for GPU. Verify compatibility of your API and dependencies before adopting it. |
 
-El preparador instala [RapidOCR 3.9.2](https://github.com/RapidAI/RapidOCR/releases/tag/v3.9.2)
-con ONNX Runtime. La [precarga de DLL](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
-usa el entorno privado en CUDA. [Tesseract](https://github.com/tesseract-ocr/tesseract)
-se probó como comparador de CPU. OCRmyPDF queda para una futura capa de texto.
+The preparer installs [RapidOCR 3.9.2](https://github.com/RapidAI/RapidOCR/releases/tag/v3.9.2) with ONNX Runtime [preload of DLL](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) use the private environment in CUDA. [Tesseract](https://github.com/tesseract-ocr/tesseract) was tested as a CPU comparison. OCRmyPDF remains for a future text layer.
 
-## Trabajo pendiente
+## Work pending
 
-- **Portabilidad.** Repetir la instalación desde cero en otros equipos con y
-  sin GPU. Comprobar la inferencia con red bloqueada. Crear perfiles de OCR
-  por modelo, hashes de pesos, rasterizador, adaptador, dispositivo y versiones.
-  Exigir una prueba corta en el equipo de destino antes de reutilizarlos.
-- **Calidad.** Investigar los casos difíciles, medir error de palabras, comprobar
-  cifras, fechas, tildes y rotaciones, y separar los conjuntos de ajuste y evaluación.
-  Los avisos actuales detectan páginas sin texto, pero pueden pasar errores de lectura.
-- **Velocidad y memoria.** Repetir tres arranques y veinte lecturas por tamaño
-  en condiciones controladas. Medir mediana, p95, tiempo total, RAM máxima y
-  VRAM libre mínima para lotes de 1, 10 y 50 páginas. El modo automático actual
-  elige por disponibilidad, sin estimar la ganancia de tiempo de cada documento.
-- **PDF.** Combinar texto e imagen en zonas distintas de la misma página.
-  Para PDF buscable, conservar cajas y
-  comprobar alineación, búsqueda, selección y fidelidad visual de cada página.
-- **Integraciones.** Una vez validado el contrato, ampliar a MCP y al monitor
-  de carpetas. Revisar cómo resuelve Windows los ejecutables externos antes
-  de admitir directorios de trabajo sin confianza.
+- **Portability.** Repeat the installation from zero on other machines with and without GPU. Check the inference with blocked network. Create OCR profiles by model, weight hashes, rasterizer, adapter, device and versions.
+  Requiring a short test on the target machine before reusing them.
+- **Quality.** Investigate difficult cases, measure word error, check numbers, dates, tilds and rotations, and separate adjustment and evaluation sets.
+  Current notices detect textless pages, but read errors can be passed.
+- **Speed and memory.** Repeat three boots and twenty readings by size in controlled conditions. Medium measurement, p95, total time, maximum RAM and minimum free VRAM for batches 1, 10 and 50 pages. The current automatic mode chooses for availability, without estimating the time gain of each document.
+- **PDF.** Combine text and image in different areas of the same page.
+  For PDF search, save boxes and check alignment, search, selection and visual fidelity of each page.
+- **Integrations.** Once the contract has been validated, expand to MCP and folder monitor. Check how Windows solves external executables before admitting untrustworthy work directories.
 
-## Apéndice de reproducción local
+## Local reproduction appendix
 
-En Windows 11 con Python 3.11.18, Ghostscript 10.08.0 y el corpus de Git LFS,
-el módulo de trabajadores pasó las 55 pruebas al regenerar los rásteres y activar
-la prueba real de CUDA bajo el candado. El siguiente control reproduce la parte
-sin GPU. Para los cinco tamaños de `escaneado_d4` los hashes originales
-cambiaron frente a Ghostscript 10.07.0. Al igualar solo el metadato Software
-y su CRC en memoria coincidieron los cinco.
+On Windows 11 with Python 3.11.18, Ghostscript 10.08.0 and the corpus of Git LFS, the worker module passed the 55 tests when regenerating the stresters and activating the actual CUDA test under the lock. The following control reproduces the part without GPU. For the five sizes `escaneado_d4` the original hashes changed compared with Ghostscript 10.07.0. Just like the metadata Software
+and their CRC in memory coincided the five.
 
-En la salida, cada línea de imagen indica resolución, megapíxeles, coincidencia en bruto y coincidencia al igualar el metadato. Después se simula una página de 8,70 Mpx con 1.269 MiB libres, sin modelo residente, y se ejecutan las pruebas del módulo. Los PNG se eliminan con el directorio temporal.
+At the output, each image line indicates resolution, megapixels, rough coincidence and matching the metadata. Then a page is simulated 8,70 Mpx with 1.269 Free MiB, without a resident model, and the module tests are executed. PNGs are removed with the temporary directory.
 
 ```powershell
 @'

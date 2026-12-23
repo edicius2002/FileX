@@ -1,72 +1,69 @@
-# Licencias: qué se puede reutilizar y bajo qué escenario
+# Licenses: what can be reused and under which scenario
 
-## Principio que sostiene toda la arquitectura
-**Invocar un binario como proceso separado no contamina.** Enlazar una librería GPL dentro de tu programa obliga a publicar tu programa como GPL; ejecutar `ffmpeg entrada.mp4 salida.webm` como proceso externo, no. Por eso todos los conversores serios del ecosistema son orquestadores de procesos, y por eso FileX debe serlo también: preserva todas las opciones de negocio sin coste técnico.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/00-licencias.md)
 
-Confirmado en el código: ConvertX usa `execFile` de `node:child_process` en todos sus adaptadores, con argumentos como array (sin shell). Es el patrón correcto y además inmune a inyección.
+## Scope of the review
 
-## Los repositorios clonados
+This historical survey records the licenses and integration patterns observed in the reference checkouts. Check the license and distribution terms of the exact version and build you plan to use. The table summarizes the original project's assessment and does not grant permission to reuse third-party code.
 
-| Repo | Licencia | ¿Copiar su código? |
+FileX invokes external tools as separate processes, for example `ffmpeg entrada.mp4 salida.webm`. The review found that ConvertX adapters use `execFile` from `node:child_process` with an argument array and no shell.
+
+## Reference repositories
+
+| Repo | License | Original assessment of code reuse |
 |---|---|---|
-| **transmute** | **MIT** | ✅ Sin restricciones |
-| **gotenberg** | **MIT** | ✅ Sin restricciones |
-| **morphos** | MIT | ✅ Sin restricciones |
-| **markitdown** | MIT | ✅ Sin restricciones |
-| **docling** / `-mcp` / `-serve` | MIT | ✅ Sin restricciones |
-| **faster-whisper** | MIT | ✅ Sin restricciones |
-| **kordoc** | MIT | ✅ Sin restricciones |
-| **modelcontextprotocol/servers** | **MIT/Apache-2.0 (transición)** | ✅ Sin restricciones de fondo, **con obligaciones de Apache-2.0** — ver nota |
-| **marker**, **surya** | Apache-2.0 | ✅ Con aviso de patentes y atribución |
-| **MinerU** | Apache-2.0 + términos | ✅ Atribuir si es servicio online |
-| **OCRmyPDF** | MPL-2.0 | ⚠️ Copyleft por fichero: publicar los ficheros MPL modificados |
-| **ConvertX** | AGPL-3.0 | ❌ Contamina incluso ofreciéndolo por red |
-| **VERT** | AGPL-3.0 | ❌ Igual |
-| **SnapOtter** | AGPL-3.0 + `packages/enterprise` propietario + CLA | ❌ Igual, y alimenta a un competidor comercial |
-| **Stirling-PDF** | MIT **con 10 directorios excluidos** | ⚠️ El núcleo sí; `app/proprietary/` (donde vive su MCP) requiere suscripción de pago |
+| **transmute** | **MIT** | ✅ No restrictions |
+| **gotenberg** | **MIT** | ✅ No restrictions |
+| **morphos** | MIT | ✅ No restrictions |
+| **markitdown** | MIT | ✅ No restrictions |
+| **docling** / `-mcp` / `-serve` | MIT | ✅ No restrictions |
+| **faster-whisper** | MIT | ✅ No restrictions |
+| **kordoc** | MIT | ✅ No restrictions |
+| **modelcontextprotocol/servers** | **MIT/Apache-2.0 (transition)** | ✅ No substantive restrictions, **with obligations of Apache-2.0** — note |
+| **marker**, **southya** | Apache-2.0 | ✅ With patent notice and attribution |
+| **MinerU** | Apache-2.0 + terms | ✅ Attribute if it is online service |
+| **OCRmyPDF** | MPL-2.0 | ⚠️ Copyleft by file: publish modified MPL files |
+| **ConvertX** | AGPL-3.0 | ❌ Contamine even offering it by network |
+| **VERT** | AGPL-3.0 | ❌ Equal |
+| **SnapOtter** | AGPL-3.0 + `packages/enterprise` owner + CLA | ❌ Same, and feed a commercial competitor |
+| **Stirling-PDF** | MIT **with 10 directories excluded** | ⚠️ The core is; `app/proprietary/` (where your MCP lives) requires payment subscription |
 
-### Nota sobre `modelcontextprotocol/servers` — corrección **MEDIDA** (20/08/2026)
+### Note on `modelcontextprotocol/servers` — correction **MEASURED** (20/08/2026)
 
-**Se creía MIT.** Todo el proyecto lo daba por MIT, y es el repo del que más piezas se propone copiar
-(el confinamiento completo de `src/filesystem`, ~1.000 líneas de tests). **Su `LICENSE` dice otra cosa**
-(`repos/mcp-refs/servers/LICENSE:1-5`, verificado):
+**It was believed MIT.** The whole project gave it for MIT, and it is the repo of which more pieces are proposed to copy (the complete confinement of `src/filesystem`, ~1.000 test lines). **Your `LICENSE` says another thing** (`repos/mcp-refs/servers/LICENSE:1-5`, verified):
 
-> *«The MCP project is undergoing a licensing transition from the MIT License to the Apache License,
-> Version 2.0»* — el código nuevo es Apache-2.0; **las contribuciones cuyo autor no consintió el
-> relicenciamiento siguen bajo MIT**; la documentación (no especificaciones) es CC-BY-4.0.
+> *«The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0»* — the new code is Apache-2.0; **contributions not consented to by the author remain under MIT**; documentation (not specifications) is CC-BY-4.0.
 
-Sus `package.json` no declaran licencia: `"license": "SEE LICENSE IN LICENSE"`.
+Yours `package.json` do not declare license: `"license": "SEE LICENSE IN LICENSE"`.
 
-**Qué cambia y qué no:**
+**What changes and what doesn't:**
 
-- **No invalida ningún veredicto de reutilización.** Apache-2.0 es permisiva y sirve igual que MIT.
-- **Sí cambia las obligaciones.** Apache-2.0 exige **preservar los avisos, marcar los ficheros
-  modificados y propagar el `NOTICE`**; MIT solo exige el aviso de copyright. Como la licencia efectiva
-  **por fichero es ambigua**, lo seguro es tratar todo lo tomado de `servers/` como Apache-2.0, cuyas
-  obligaciones son un superconjunto de las de MIT.
+- **Does not invalidate any reuse verdict.** Apache-2.0 is permissive and serves just like MIT.
+- **Yes, it changes obligations.** Apache-2.0 requires **preserve the notices, mark the modified files and spread the `NOTICE`**; MIT only requires copyright notice. As the effective license
+  **by file is ambiguous**, I'm sure it's all about it `servers/` like Apache-2.0, whose obligations are a super-set of MIT.
 
-Detalle en `analysis/00-mcp-componentes.md` §3.1 y `RESULTADOS-MCP.md` §12.
+Details in `analysis/00-mcp-componentes.md` §3.1 and `RESULTADOS-MCP.md` §12.
 
-## Los motores externos (binarios, no código)
+## External motors (binaries, non-code)
 
-| Motor | Licencia | Efecto al invocarlo como proceso |
+| Engine | License | Effect on invoking it as a process |
 |---|---|---|
-| FFmpeg (build GPL con x264/x265) | GPL | Ninguno sobre FileX. Distribuir el binario sí arrastra la GPL de ese binario. |
-| ImageMagick | Estilo Apache | Sin problema |
-| libvips | LGPL-2.1 | Sin problema (y menos aún como proceso) |
-| LibreOffice | MPL-2.0 | Sin problema |
-| Pandoc | GPL-2.0 | Ninguno como proceso |
-| Calibre | GPL-3.0 | Ninguno como proceso |
-| Tesseract | Apache-2.0 | Sin problema |
-| Ghostscript | AGPL | ⚠️ El más agresivo. Como proceso separado sigue siendo seguro, pero **evitar redistribuirlo**; hay licencia comercial de Artifex. |
-| qpdf | Apache-2.0 | Sin problema |
+| FFmpeg (build GPL with x264/x265) | GPL | None on FileX. Distributing the binary does drag the GPL from that binary. |
+| ImageMagick | Apache style | No problem |
+| libvips | LGPL-2.1 | No problem (and less as a process) |
+| LibreOffice | MPL-2.0 | No problem |
+| Pandoc | GPL-2.0 | None as a process |
+| Calibre | GPL-3.0 | None as a process |
+| Tesseract | Apache-2.0 | No problem |
+| Ghostscript | AGPL | ⚠️ The most aggressive. As a separate process, it is still safe, but **avoid redistributing it**; there is commercial license of Artifex. |
+| qpdf | Apache-2.0 | No problem |
 
-Nota verificada: tu ffmpeg está compilado con `--enable-gpl --enable-libx264 --enable-libx265`, es decir, es un binario **GPL**. Basta con no empotrarlo y no redistribuirlo como parte de FileX (o documentar su licencia si se empaqueta).
+Verified note: your FFmpeg is compiled with `--enable-gpl --enable-libx264 --enable-libx265`, I mean, it's a binary **GPL**. Just don't get it packed and don't redistribute it as part of FileX (or document your license if you package it).
 
-## Recomendación según escenario
+## Recommendation by scenario
 
-**Uso personal o proyecto abierto:** irrelevante. Usar lo que sea, incluido código AGPL.
+**Personal use or open project:** use whatever, including AGPL code.
 
-**Posible comercialización futura:** partir de **transmute (MIT)**, apoyarse en Docling, Marker, Surya, faster-whisper y MarkItDown (MIT/Apache), invocar todos los motores como procesos y **no copiar una sola línea de ConvertX, VERT o SnapOtter**. De ellos se pueden tomar ideas y tablas de formatos —que no son código— pero no implementación.
+**Possible future marketing:** from **transmute (MIT)**, support in Docling, Marker, Surya, faster-whisper and MarkItDown (MIT/Apache), invoke all engines as processes and **do not copy a single line of ConvertX, VERT or SnapOtter**. Of these, ideas and tables of formats — which are not code — can be taken but not implemented.
 
-Este camino no cuesta más trabajo que el otro. Es la razón por la que conviene decidirlo ahora y no después.
+This road does not cost more work than the other. It is the reason why it is appropriate to decide now and not later.

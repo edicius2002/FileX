@@ -1,63 +1,64 @@
-# Fase 2 — Mediciones en la máquina real
+# Phase 2 · Measurements on physical hardware
 
-Hardware: RTX 3060 12 GB (compute capability **8.6**, driver 572.61) · Windows 10 · Docker 29.4.3 · Python 3.11.9 · Node 22.23.2 · Go 1.22.5
-FFmpeg: build N-121159 con `--enable-gpl --enable-libx264 --enable-libx265 --enable-cuda-llvm`
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/results.md)
 
-## 1. NVENC — qué acelera de verdad la 3060
+Hardware: RTX 3060 12 GB (compute capability **8.6**, driver 572.61) · Windows 10 · Docker 29.4.3 · Python 3.11.9 · Node 22.23.2 · Go 1.22.5 FFmpeg: build N-121159 with `--enable-gpl --enable-libx264 --enable-libx265 --enable-cuda-llvm`
 
-| Codificador | Resultado |
+## 1. NVENC — what really speeds up the 3060
+
+| Codifier | Result |
 |---|---|
-| `h264_nvenc` | ✅ funciona |
-| `hevc_nvenc` | ✅ funciona |
+| `h264_nvenc` | ✅ works |
+| `hevc_nvenc` | ✅ works |
 | `av1_nvenc` | ❌ **`No capable devices found`** |
 
-`av1_nvenc` aparece listado en `ffmpeg -encoders` porque el binario se compiló con soporte, pero **Ampere (GA106) no tiene codificador AV1 por hardware** — solo decodificador (`av1_cuvid` sí está). Confirmado ejecutándolo, no asumido.
+`av1_nvenc` listed in `ffmpeg -encoders` because the binary was compiled with support, but **Ampere (GA106) he's got no coder AV1 by hardware** — only decoder (`av1_cuvid` yes, it is. Confirmed by executing it, not assumed.
 
-**Regla para FileX:** las capacidades deben **sondearse en tiempo de ejecución**, no deducirse de `ffmpeg -encoders`. Un intento fallido de `av1_nvenc` debe degradar automáticamente a `libsvtav1` en CPU.
+**Rule for FileX:** capacities **probation in time of execution**, not to be deduced from `ffmpeg -encoders`. A failed attempt `av1_nvenc` must automatically degrade to `libsvtav1` on CPU.
 
-### Transcodificación 1080p30, 30 s, 4 Mbps
-| Codificador | Tiempo |
+### Transcoding 1080p30, 30 s, 4 Mbps
+| Codifier | Time |
 |---|---|
 | `libx264 -preset medium` (CPU) | 12 852 ms |
 | `h264_nvenc -preset p4` (GPU) | **3 901 ms** |
 
-**Aceleración: 3,3×**, incluyendo decodificación y arranque del proceso. Con decodificación también en GPU (`-hwaccel cuda`) la ventaja crece.
+**Acceleration: 3,3×**, including decoding and start-up process. With decoding also on GPU (`-hwaccel cuda`) the advantage grows.
 
-## 2. Arranque en frío — el dato que decide el lenguaje del núcleo
+## 2. Cold Start — the Fact that Decides the Core Language
 
-Media de 25 ejecuciones **tras calentamiento** (crítico: sin calentar, Windows Defender inflaba el binario Go recién compilado de 41 ms a 110 ms).
+Average 25 runs **after heating** (critical: Without heating, Windows Defender inflated the newly compiled binary Go 41 ms to 110 ms).
 
-| Proceso | Tiempo | Sobre el suelo |
+| Process | Time | On the ground |
 |---|---|---|
-| `cmd /c exit` (suelo de creación de proceso en Windows) | 49 ms | — |
-| Go, binario compilado | **41 ms** | ~0 |
-| Python, intérprete desnudo | 60 ms | +19 ms |
+| `cmd /c exit` (process creation floor in Windows) | 49 ms | — |
+| Go, compiled binary | **41 ms** | ~0 |
+| Python, naked interpreter | 60 ms | +19 ms |
 | Node.js | 74 ms | +33 ms |
 | Python + `argparse,json,pathlib,subprocess` | 85 ms | +44 ms |
-| **`ffmpeg -version`** (solo arrancar el motor) | **61 ms** | +20 ms |
-| **`magick` convirtiendo un PNG 64×64** | **73 ms** | +32 ms |
+| **`ffmpeg -version`** (just start the engine) | **61 ms** | +20 ms |
+| **`magick` converting a PNG 64×64** | **73 ms** | +32 ms |
 
-### Interpretación — corrige la intuición habitual
-1. **En Windows, crear un proceso cuesta ~40-50 ms haga lo que haga.** Es el suelo, y no depende del lenguaje.
-2. **Elegir Go/Rust en vez de Python ahorra ~44 ms por invocación.** Real, pero modesto.
-3. **Cualquier conversión arranca además un motor externo**: ffmpeg cuesta 61 ms solo en existir, magick 73 ms para una imagen de 64×64 (de los cuales ~30 ms son trabajo útil).
+### Interpretation — corrects the usual intuition
+1. **In Windows, creating a process costs ~40-50 I'll do what I do.** It's the ground, and it's not up to language.
+2. **Choosing Go/Rust instead of Python saves ~44 ms by invocation.** Real, but modest.
+3. **Any conversion also starts an external motor**: FFmpeg costs 61 just in existence, magick 73 ms for a image of 64×64 (of which ~30 ms are useful work).
 
-Es decir: una invocación de CLI cuesta **núcleo + motor ≈ 100-160 ms**, y el lenguaje del núcleo solo controla ~40 ms de esa cifra.
+I mean, a CLI invocation costs **+ motor ≈ 100-160 ms**, and the language of the core only controls ~40 more than that figure.
 
-4. **Para el servidor MCP, el arranque en frío es casi irrelevante**: el proceso arranca una vez y permanece vivo. La ventaja de Rust/Go se cobra solo en la CLI y el watcher.
+4. **For the MCP server, cold startup is almost irrelevant**: the process starts once and remains alive. Rust/Go’s advantage is charged only in the CLI and watcher.
 
-**Conclusión:** el argumento "Rust por el arranque" es mucho más débil de lo que parecía. La palanca real no es el lenguaje, es **evitar procesos**: mantener vivos el sidecar de IA y los motores caros (LibreOffice tarda segundos en arrancar; Gotenberg existe precisamente para eso).
+**Conclusion:** the argument "Rust for booting" is much weaker than it seemed. The real lever is not language, it is **avoid processes**: keep the AI sidecar alive and the expensive engines (LibreOffice takes seconds to start; Gotenberg exists precisely for that).
 
-## 3. Corpus de prueba generado (`corpus/`)
-17 ficheros en 5 categorías, incluidos los casos patológicos que separan proyectos:
-- `pdf/patologico_escaneado.pdf` — **sin capa de texto** (verificado con `gswin64c -sDEVICE=txtwrite`: salida vacía), inclinado 1,7° y con ruido gaussiano. Caso OCR puro.
-- `pdf/tipico_texto.pdf` — con capa de texto extraíble (verificado). Contraste para decidir OCR vs extracción directa.
-- `video/patologico_2pistas.mkv` — 2 pistas de audio, para probar el mapeo de flujos.
-- `imagen/patologico_16bit.tif` — 4000×3000 a 16 bits, 72 MB. Prueba de memoria y de pérdida de profundidad de color.
-- `datos/patologico_bom.csv` — BOM UTF-8, comas dentro de campo, comillas escapadas, salto de línea embebido y caracteres no ASCII.
+## 3. Test Corpus generated (`corpus/`)
+17 files in 5 categories, including pathological cases separating projects:
+- `pdf/patologico_escaneado.pdf` — **without text layer** (verified with `gswin64c -sDEVICE=txtwrite`: empty output), tilted 1,7° with sound of gaussian.
+- `pdf/tipico_texto.pdf` — with removable (verified) text layer. Contrast to decide OCR vs direct extraction.
+- `video/patologico_2pistas.mkv` — 2 audio tracks, to test flow mapping.
+- `imagen/patologico_16bit.tif` — 4000×3000 to 16 bits, 72 MB. Memory and color loss test.
+- `datos/patologico_bom.csv` — BOM UTF-8, commas inside the field, eslayerd quotes, embedded line step and non-ASCII characters.
 
-## 4. Motores presentes y ausentes en la máquina
-Instalados: **ffmpeg** (con NVENC y GPL), **ImageMagick 7.1.2**, **Ghostscript 10.07**, Node 22, Go 1.22.5, CUDA toolkit 11.2, Docker, WSL2 (Ubuntu).
-Ausentes: **libvips, LibreOffice, Pandoc, Tesseract, qpdf, Calibre, Inkscape, DuckDB, uv, bun, cargo**.
+## 4. Motors present and absent in the machine
+Installed: **ffmpeg** (with NVENC and GPL), **ImageMagick 7.1.2**, **Ghostscript 10.07**, Node 22, Go 1.22.5, CUDA toolkit 11.2, Docker, WSL2 (Ubuntu).
+Aussentants: **libvips, LibreOffice, Pandoc, Tesseract, qpdf, Calibre, Inkscape, DuckDB, uv, bun, cargo**.
 
-Con ~4 de los ~12 motores del ecosistema presentes, `can_register()` (el patrón de transmute) deja de ser un detalle: **es la diferencia entre arrancar con capacidades reducidas o no arrancar**.
+With ~4 of the ~12 ecosystem engines present, `can_register()` (the transmute pattern) ceases to be a detail: **is the difference between starting with reduced capacities or not starting**.

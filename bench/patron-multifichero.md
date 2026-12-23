@@ -1,90 +1,63 @@
-# N28 y C22 — bitrate con audio y patrón multifichero
+# Audio bitrate and multi-file output patterns (N28, C22)
 
-**Tanda:** A · **recurso:** CPU; GPU no usada.  
-**Entorno efectivo:** WSL (`python3` y `ffmpeg` nativos), no Git Bash; los cuatro
-contenedores ya existentes se inspeccionaron con `docker ps -a` y no se creó
-ninguno. **Etiqueta:** SUCIA: la tanda convivió con la suite integral y no se
-levantaron los dos testigos de ruido, por lo que no se publican tiempos como
-medida de rendimiento. Las comprobaciones funcionales y cada `rc` sí quedan
-registrados.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/patron-multifichero.md)
 
-## N28 — el dato faltante cierra el lado alto
+**Batch:** A · **resource:** CPU; Unused GPU.
+**Cash:** WSL (`python3` and `ffmpeg` natives), not Git Bash; the four existing containers were inspected with `docker ps -a` and none was created. **Tag:** SWITCH: the batch lived with the integral suite and the two noise witnesses were not raised, so times are not published as a performance measure. Functional checks and each `rc` they're all left
+registered.
 
-**MEDIDO.** Antes del cambio, la sonda expone `bitrate_bps` del contenedor pero
-`None` en las pistas de vídeo y audio de los contenedores. Se reproduce la
-trampa 58: quitar un filtro de tipo no habría creado una magnitud que la sonda
-no publica.
+## N28 — the missing data closes the high side
 
-Se conserva `BITRATE_VIDEO_TOL = 0,60` y la desigualdad original: el lado bajo
-se compara contra el contenedor porque el audio sólo suma. Para el lado alto,
-`motores.FFmpeg` publica en `decidido` el valor de su `-b:a` como
-`bitrate_audio_bps` (por pista); V10 descuenta `n_audio × bitrate_audio_bps`
-únicamente cuando aquel dato existe. Sin él, se conserva el `informativo`:
-ninguna salida de un motor externo queda aprobada por una suposición.
+**MEASURED.** Before the change, the probe exposes `bitrate_bps` the container but
+`None` on the video and audio tracks of the containers 58: remove a filter type would not have created a magnitude that the probe does not publish.
 
-| Patología con audio | pistas | contenedor b/s | vídeo estimado tras resta | desvío | V10 antes | V10 con dato |
+Preserved `BITRATE_VIDEO_TOL = 0,60` and original inequality: the lower side is compared against the container because the audio only adds. For the high side,
+`motores.FFmpeg` publica en `decidido` the value of your `-b:a` as
+`bitrate_audio_bps` (by track); V10 discount `n_audio × bitrate_audio_bps` only when that data exists. Without it, the `informativo`:
+no output of an external motor is approved by an assumption.
+
+| Pathology with audio | tracks | container b/s | video estimated after subtraction | deviation | V10 before | V10 with data |
 |---|---:|---:|---:|---:|---|---|
-| `tipico_crf10_supra` | 1 | 14 185 114 | 14 057 114 | +4 585,70 % | informativo | fallo |
-| `tipico_diez_veces_mas` | 1 | 19 608 385 | 19 480 385 | +874,02 % | informativo | fallo |
-| `dos_pistas_crf10_supra` | 2 | 6 968 640 | 6 712 640 | +2 137,55 % | informativo | fallo |
-| `dos_pistas_diez_veces_mas` | 2 | 15 054 757 | 14 798 757 | +639,94 % | informativo | fallo |
+| `tipico_crf10_supra` | 1 | 14 185 114 | 14 057 114 | +4 585,70 % | information | failure |
+| `tipico_diez_veces_mas` | 1 | 19 608 385 | 19 480 385 | +874,02 % | information | failure |
+| `dos_pistas_crf10_supra` | 2 | 6 968 640 | 6 712 640 | +2 137,55 % | information | failure |
+| `dos_pistas_diez_veces_mas` | 2 | 15 054 757 | 14 798 757 | +639,94 % | information | failure |
 
-**Conclusión MEDIDA:** N28 se cierra: **4 de 4** celdas patológicas antes
-declaradas pasan a `V10 fallo`; junto a las 8 que ya atrapaba el lado bajo,
-son **12 de 12**. La prueba de regresión mantiene como no fallo los cuatro
-desvíos NVENC históricos, incluido +24,59 %; no se tocó GPU.
+**Conclusion MEASURED:** N28 close: **4 of 4** pathological cells previously declared pass to `V10 fallo`; next to the 8 that I already caught the lower side, they're **12 of 12**. The regression test keeps the four historical NVENC detours as non-failure, including +24,59 %; it didn't touch GPU.
 
-**Refutado:** «basta quitar el filtro de audio»; el defecto era ausencia de
-dato de pista. También queda refutada la necesidad de una nueva tolerancia:
-la de 60 % sigue siendo la decisión.
+**Refuted:** «the audio filter is enough to be removed”; the defect was the absence of track data. The need for a new tolerance is also refuted:
+of the 60 % remains the decision.
 
-## C22 — criterio para el quinto punto
+## C22 — criterion for the fifth point
 
-**Criterio MEDIDO:** una salida es multifichero legítima si sus ficheros extra
-aparecen **en el directorio de destino** y están declarados por formato
-(`m3u8`) o por el patrón de nombre (`%03d`). No se usa número de ficheros ni
-porcentaje de bytes como disparador: N9 es informativo. Todo fichero nuevo
-fuera del destino sigue siendo N5/N6, incluso con `multifichero: true`.
+**MEASURED CITY:** a output is legitimate multi-ficher if your extra files appear **in the destination directory** and are declared by format (`m3u8`) or by the name pattern (`%03d`). No file number or percentage of bytes used as a trigger: N9 any new file out of the destination is still N5/N6, even with `multifichero: true`.
 
-| Caso | rc | antes → después en trabajo | después en destino | punto 5 |
+| Case | rc | before → later on at work | to the post | point 5 |
 |---|---:|---|---|---|
-| HLS `h.m3u8` | 0 | sólo `destino` → igual | manifiesto 114 B + `h000.ts` 244 400 B | N7 y N9 informativos; 0 aviso/fallo |
-| Secuencia `f%03d.png` | 0 | sólo `destino` → igual | 20 PNG (`f001`…`f020`) | N9 informativo; 0 aviso/fallo |
+| HLS `h.m3u8` | 0 | only `destino` → equal | manifesto 114 B + `h000.ts` 244 400 B | N7 and N9 information; 0 notice/fall |
+| Sequence `f%03d.png` | 0 | only `destino` → equal | 20 PNG (`f001`…`f020`) | N9 information; 0 notice/fall |
 
-**Conclusión MEDIDA:** los dos casos fabricados cubren exactamente el hueco
-del patrón oro (que no contiene salidas multifichero) y añaden **0 falsos
-positivos**. La reproducción inicial dio N8 espurio porque el arnés medía el
-tamaño de un directorio; quedó **REFUTADO** y se corrigió para usar
-`censar_dir`, que representa directorios como `-1`, igual que el producto.
+**Conclusion MEASURED:** the two manufactured cases cover exactly the gap of the gold standard (which does not contain multi-ficher outputs) and add **0 false positives**. Initial reproduction gave N8 spurious because the harness measured the size of a directory; remained **REFUTED** and corrected to use
+`censar_dir`, which represents directories as `-1`, like the product.
 
-## Cambios y verificación
+## Changes and verification
 
-- `filex/motores.py`: publica `bitrate_audio_bps` en el `decidido` de la ruta
-  de vídeo.
-- `filex/verificador.py`: V10 descuenta esa tasa declarada por cada pista sólo
-  para decidir el exceso superior.
-- Pruebas nuevas: publicación del dato y detección superior con dos pistas.
-- **MEDIDO:** 19 pruebas dirigidas de bitrate/degradación pasan; `py_compile`
-  pasa; `git diff --check` no informa espacios erróneos.
-- **MEDIDO:** la suite completa se lanzó con
-  `python3 -m unittest discover -s pruebas -p 'test_*.py' -v` y no queda verde:
-  apareció `test_cancelacion.ContenedorReal.
-  test_cancelar_mata_el_contenedor_y_no_solo_el_cliente`. Segundo intento,
-  aislado: falla igual en 0,978 s con `AssertionError: True is not false: el
-  cliente murió y el CONTENEDOR siguió vivo`. Es ajeno a N28/C22 y no se
-  modifica en esta tanda.
-- **PENDIENTE:** testigos de ruido y medianas `n>=9`; esta tanda valida
-  semántica, no rendimiento.
+- `filex/motores.py`: public `bitrate_audio_bps` in the `decidido` video route.
+- `filex/verificador.py`: V10 discounted that rate declared by each track only to decide the higher excess.
+- New tests: publication of the data and superior detection with two tracks.
+- **MEASURED:** 19 directed bitrate/degradation tests pass; `py_compile` passes; `git diff --check` does not report erroneous spaces.
+- **MEASURED:** the complete suite was launched with
+  `python3 -m unittest discover -s pruebas -p 'test_*.py' -v` and there's no green left:
+  he showed up `test_cancelacion.ContenedorReal.test_cancelar_mata_el_contenedor_y_no_solo_el_cliente`. Segundo intento, aislado: falla igual en 0,978 s con `AssertionError: True is not false: el cliente murió y el CONTENEDOR siguió vivo`. This is unrelated to N28/C22 and it doesn't change in this batch.
+- **PENDING:** noise and median witnesses `n>=9`; this silk validated batch, not performance.
 
-## Salidas reproducibles
+## Reproductive outputs
 
-No se versionaron binarios regenerables. Los dos ficheros de salida son:
+Regenerable binary versions were not versioned. The two output files are:
 
-| fichero | tamaño | SHA-256 | orden |
+| file | size | SHA-256 | command |
 |---|---:|---|---|
 | `bench/salidas-patron-multi/reproducir.py` | 5 343 B | `2431a67b6ccb4780bfdafa8fd1520312dc8d32bed7035171378ed20b4f95374f` | `python3 bench/salidas-patron-multi/reproducir.py` |
-| `bench/salidas-patron-multi/resultado.json` | 9 756 B | `6945f7b51b5fb32859349eef1973c0e1e9f59716681e1efe5a31dfac7d8c209f` | salida de la orden anterior; tope explícito de 180 s por celda |
+| `bench/salidas-patron-multi/resultado.json` | 9 756 B | `6945f7b51b5fb32859349eef1973c0e1e9f59716681e1efe5a31dfac7d8c209f` | output from the previous order; explicit tope 180 s per cell |
 
-Cada celda registra `rc`, bytes, orden y `stderr`; se acepta como buena sólo
-con `rc == 0` y bytes positivos. Las cuatro de N28 y las dos de C22 cumplen
-ambas condiciones.
+Each cell records `rc`, bytes, order and `stderr`; accepted as good only with `rc == 0` and positive bytes N28 and the two of them C22 both conditions.

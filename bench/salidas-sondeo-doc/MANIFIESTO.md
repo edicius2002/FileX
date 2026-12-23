@@ -1,24 +1,15 @@
-# MANIFIESTO — `bench/salidas-sondeo-doc/` (agente S3)
+# MANIFIESTO — `bench/salidas-sondeo-doc/` (agent S3)
 
-**Las salidas binarias están BORRADAS** (`CLAUDE.md` §6). Aquí queda de
-cada una el tamaño, el `sha256` y la orden que la reproduce.
+**The binary outputs are BORRADA** (`CLAUDE.md` §6). Here's the size of each, the size `sha256` and the order reproduced.
 
-Lo que SÍ se versiona de este directorio: los arneses (`_*.py`), los
-`.json` de resultados, los `.log` y **las tres semillas escritas a mano**
-(`entradas/entrada.csv`, `.svg`, `.tex`), que son fuente y no salida.
+What Is Versiona from This Directory: The Arnes (`_*.py`), the
+`.json` of results, `.log` and **all three handwritten seeds** (`entradas/entrada.csv`, `.svg`, `.tex`), which are source and not output.
 
-> **AVISO: los `sha256` de las salidas de CALIBRE no reproducen — MEDIDO**
-> (`bench/sondeo-documental.md` §5). Con n=3, `mobi→epub` dio **tres
-> tamaños distintos** (18 333 / 24 270 / 30 876 B) y `epub→pdf` dio el
-> mismo tamaño con **tres `sha256` distintos**. El motivo está al miembro:
-> de los 11 ficheros del EPUB, **8 son idénticos byte a byte —incluido el
-> texto—** y cambian `content.opf`, `toc.ncx` (UUID) y `cover_image.jpg`,
-> que es una **portada generada**. Las salidas de **pandoc sí son byte a
-> byte reproducibles** (`md→html`: un solo `sha` en 3 ejecuciones).
-> **Para una salida de Calibre, lo que hay que comparar es el `sha256` del
-> miembro que lleva el texto, no el del fichero.**
+> **AVISO: the `sha256` of the CALIBRE outputs do not reproduce — MEASURED** (`bench/sondeo-documental.md` §5). With=3, `mobi→epub` returned **three different sizes** (18 333 / 24 270 / 30 876 (b) and `epub→pdf` gave the same size with **three `sha256` different**. The reason is for the member:
+> of the 11 EPUB files, **8 are identical byte to byte — including the text—** and change `content.opf`, `toc.ncx` ((USID) and `cover_image.jpg`, that is a **generated cover**. The outputs of **Pandoc are byte a byte reproducibles** (`md→html`: one `sha` in 3 runs).
+> **For a Calibre output, what to compare is the `sha256` of the member who carries the text, not the file.**
 
-**Reproducir, en este orden** (Docker levantado, imagen `filex-c13`):
+**Play, in this order** (Docker up, image `filex-c13`):
 
 ```
 python bench/salidas-sondeo-doc/_sonda23.py       # 23 aristas, ~190 s
@@ -29,13 +20,11 @@ python bench/salidas-sondeo-doc/_tabla_sondeo.py  # escribe filex/sondeo/doc_*.j
 python bench/salidas-sondeo-doc/_manifiesto.py
 ```
 
-`_sonda23.py` fabrica las semillas que le falten (`entrada.mobi` y
-`entrada.azw3`, desde `epub→mobi`/`epub→azw3`, C03/C04 de K1);
-`_sonda_p5.py` fabrica `entrada.xlsx` (Q01) y `entrada.pptx` (Q02). Las
-siete semillas de texto se REUSAN de `bench/salidas-hito5/entradas/` sin
-copiarlas.
+`_sonda23.py` manufactures the seeds that are missing (`entrada.mobi` and
+`entrada.azw3`, from `epub→mobi`/`epub→azw3`, C03/C04 of K1);
+`_sonda_p5.py` manufacture `entrada.xlsx` (Q01) and `entrada.pptx` (Q02). The seven text seeds are REUSAN `bench/salidas-hito5/entradas/` without copying them.
 
-| fichero | bytes | sha256 | reproduce |
+| file | bytes | sha256 | reproduces |
 |---|---:|---|---|
 | `out/S01_libreoffice_rtf2odt.odt` | 14176 | `a27bee30320014e9a12de597781226ad…` | `_sonda23.py --solo S01` |
 | `out/S02_libreoffice_rtf2docx.docx` | 5293 | `7a1e4a2fc7fc4808e3205ba1ec91f08d…` | `_sonda23.py --solo S02` |
@@ -87,24 +76,20 @@ copiarlas.
 | `out-d2/R_pandoc_docx2pdf.pdf` | 8163 | `1636913b7d49a89cb6c973ab75402d5c…` | `_d2.py` |
 | `out-d2/R_libreoffice_docx2pdf.pdf` | 22820 | `242ea9610ca6887b29325a344fa1a453…` | `_d2.py` |
 | `out-d2/R_libreoffice_docx2html.html` | 2399 | `b2b2b31ae926929df1e620001124e3f7…` | `_d2.py` |
-| `out-repro/calibre_mobi2epub_0.epub` | 18333 | `dcbf12e6db28ef66e2afbd2d192be735…` | `_repro.py` (**no reproducible**) |
-| `out-repro/calibre_mobi2epub_1.epub` | 30876 | `8753a096693ef0587f2453f46b7a1e14…` | `_repro.py` (**no reproducible**) |
-| `out-repro/calibre_mobi2epub_2.epub` | 24270 | `4551fb33235b3015777c518c29568223…` | `_repro.py` (**no reproducible**) |
-| `out-repro/calibre_epub2pdf_0.pdf` | 26817 | `a6b4a8819b61511b08ba5ac52cd21607…` | `_repro.py` (**no reproducible**) |
-| `out-repro/calibre_epub2pdf_1.pdf` | 26817 | `59b976b5c2025f196b0f159923ade6cd…` | `_repro.py` (**no reproducible**) |
-| `out-repro/calibre_epub2pdf_2.pdf` | 26817 | `4736aa96136ec70be042b73c67aabba6…` | `_repro.py` (**no reproducible**) |
-| `out-repro/pandoc_md2html_0.html` | 4525 | `7d4c69233c6cce6999d120bc311a7da9…` | `_repro.py` (**no reproducible**) |
-| `out-repro/pandoc_md2html_1.html` | 4525 | `7d4c69233c6cce6999d120bc311a7da9…` | `_repro.py` (**no reproducible**) |
-| `out-repro/pandoc_md2html_2.html` | 4525 | `7d4c69233c6cce6999d120bc311a7da9…` | `_repro.py` (**no reproducible**) |
+| `out-repro/calibre_mobi2epub_0.epub` | 18333 | `dcbf12e6db28ef66e2afbd2d192be735…` | `_repro.py` (**non-reproductive**) |
+| `out-repro/calibre_mobi2epub_1.epub` | 30876 | `8753a096693ef0587f2453f46b7a1e14…` | `_repro.py` (**non-reproductive**) |
+| `out-repro/calibre_mobi2epub_2.epub` | 24270 | `4551fb33235b3015777c518c29568223…` | `_repro.py` (**non-reproductive**) |
+| `out-repro/calibre_epub2pdf_0.pdf` | 26817 | `a6b4a8819b61511b08ba5ac52cd21607…` | `_repro.py` (**non-reproductive**) |
+| `out-repro/calibre_epub2pdf_1.pdf` | 26817 | `59b976b5c2025f196b0f159923ade6cd…` | `_repro.py` (**non-reproductive**) |
+| `out-repro/calibre_epub2pdf_2.pdf` | 26817 | `4736aa96136ec70be042b73c67aabba6…` | `_repro.py` (**non-reproductive**) |
+| `out-repro/pandoc_md2html_0.html` | 4525 | `7d4c69233c6cce6999d120bc311a7da9…` | `_repro.py` (**non-reproductive**) |
+| `out-repro/pandoc_md2html_1.html` | 4525 | `7d4c69233c6cce6999d120bc311a7da9…` | `_repro.py` (**non-reproductive**) |
+| `out-repro/pandoc_md2html_2.html` | 4525 | `7d4c69233c6cce6999d120bc311a7da9…` | `_repro.py` (**non-reproductive**) |
 
-## Las órdenes exactas
+## The exact orders
 
-* `sonda-p5.json` lleva el **`argv` literal** de cada caso, con el
-  `docker run`, los dos `--mount` y el tope de dentro.
-* `sonda23.json` **no lleva `argv` a propósito**: esas 23 conversiones
-  las hace `FileX.convertir()`, y la orden la construye
-  `filex.motor_contenedor._argv_docker`. Reproducirlas es llamar al
-  núcleo, no copiar una línea.
-* `d2.json` §A no invoca ningún motor: son tres ficheros escritos a mano
-  pasados por `filex.contrato.verificar()`.
-
+* `sonda-p5.json` take the **`argv` verbatim** of each case, with the
+  `docker run`, both `--mount` and the top of the inside.
+* `sonda23.json` **he's not wearing `argv` intentionally**: those 23 conversions make them `FileX.convertir()`, and the order builds it
+  `filex.motor_contenedor._argv_docker`. Replaying them is calling the core, not copying a line.
+* `d2.json` §A does not invoke any engine: there are three handwritten files passed by `filex.contrato.verificar()`.

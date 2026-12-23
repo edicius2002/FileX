@@ -1,592 +1,420 @@
-# El `pHYs` fuera de Tesseract: PaddleOCR, RapidOCR y EasyOCR son inmunes
+# PNG pHYs metadata in PaddleOCR, RapidOCR and EasyOCR
 
-**Encargo B19 (G4).** `bench/psm-y-rasterizador.md` §6.5 y §9 cerraron con este
-pendiente, y `bench/corpus-d5.md` §4.1 lo dejó como lo primero que había que
-comprobar:
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/phys-multimotor.md)
 
-> *«No se midió el efecto del `pHYs` sobre PaddleOCR, RapidOCR ni EasyOCR. Si vale 33
-> puntos en Tesseract, hay que comprobar si vale algo en los demás — y todo el corpus
-> de este proyecto está rasterizado con la variante `im`, es decir, sin declarar
-> resolución.»*
+**Task B19 (G4).** `bench/psm-y-rasterizador.md` §6.5 and §9 they closed with this slope, and `bench/corpus-d5.md` §4.1 he left it like the first thing he had to check:
 
-**Máquina:** RTX 3060 12 288 MiB (driver 572.61), 12 hilos, Windows 10, Python 3.11.9.
-**Fecha:** 2026-08-23, 06:30–07:50.
-**Dispositivo, fijado y declarado** (`CLAUDE.md` trampa 11): los tres motores GPU, en
-**`cuda`**, con el **lock de GPU tomado** (`G4-B19-phys-multimotor`, `G4-B19-via-color`,
-`G4-B19-canales2`). Tesseract, en **CPU**; su tanda **no tomó el lock** a propósito,
-para no bloquear al agente que trabaja en `filex/`.
+> *«The effect of the `pHYs` about PaddleOCR, RapidOCR and EasyOCR 33 points in Tesseract, you have to check if something is worthwhile in others — and the entire corpus of this project is rastered with the variant `im`, that is, without declaring a resolution.»*
 
-**Motores.** PaddleOCR 3.7.0 / paddlepaddle-gpu 3.2.0 (`PP-OCRv6_medium_det` +
-`_rec`, defectos del paquete) en `.venv-paddle`; RapidOCR 3.9.2 (`PP-OCRv6 small`,
-ONNX Runtime GPU 1.22.0, **con la corrección R6**) y EasyOCR 1.7.2 (CRAFT +
-`latin_g2`, torch 2.6.0+cu124) en `.venv-ai`; Tesseract 5.5.0.20241111 nativo de
-Windows con el `tessdata` de PDFgear vía `TESSDATA_PREFIX`, idioma por lista blanca
-(`CLAUDE.md` trampa 18). **No se instaló nada en ningún venv.**
+**Machine:** RTX 3060 12 288 MiB (driver) 572.61), 12 yarns, Windows 10, Python 3.11.9.
+**Date:** 2026-08-23, 06:30–07:50.
+**Device, fixed and declared** (`CLAUDE.md` pitfall 11): the three GPU engines, in
+**`cuda`**, with the **GPU lock taken** (`G4-B19-phys-multimotor`, `G4-B19-via-color`,
+`G4-B19-canales2`). Tesseract, in **CPU**; his batch **he didn't take the lock** by the way, not to block the agent who works in `filex/`.
 
-**Evaluador — declarado, como pide el encargo.** `bench/scripts/ocr_eval.py`
-**no se ha abierto ni usado**: es ciego a las tildes (`CLAUDE.md` trampa 10). Se usa
-`bench/salidas-corpus-d4/ocr_eval_d4.py` **copiado byte a byte** a
-`bench/salidas-phys-multi/ocr_eval_d4.py`
-(`sha256 350354b261aef60b018b196204648c4c27effc0683f93a4fbcb5f2d551a30d82`), junto con
+**Engines.** PaddleOCR 3.7.0 / paddlepaddle-gpu 3.2.0 (`PP-OCRv6_medium_det` +
+`_rec`, package defects) in `.venv-paddle`; RapidOCR 3.9.2 (`PP-OCRv6 small`, ONNX Runtime GPU 1.22.0, **with correction R6**) and EasyOCR 1.7.2 (CRAFT +
+`latin_g2`, torch 2.6.0+cu124) en `.venv-ai`; Tesseract 5.5.0.20241111 native Windows with the `tessdata` to PDFgear `TESSDATA_PREFIX`, language by whitelist (`CLAUDE.md` pitfall 18). **Nothing was installed in any venv.**
+
+**Assessor — declared, as requested by the commission.** `bench/scripts/ocr_eval.py`
+**not opened or used**: he's blind to the tilds (`CLAUDE.md` pitfall 10). Is used
+`bench/salidas-corpus-d4/ocr_eval_d4.py` **copied byte a byte** to
+`bench/salidas-phys-multi/ocr_eval_d4.py` (`sha256 350354b261aef60b018b196204648c4c27effc0683f93a4fbcb5f2d551a30d82`), along with
 `d4_texto.py` (`sha256 fa4b8d5d74980b29f0e640911c42ea07e59ca3910f364bd599407cb79c3cf011`).
-**La lectura que se publica aquí es `cer_acentos_pct`**: normalización NFC, minúsculas,
-se conserva `[a-z0-9áéíóúüñ ]`. La lectura `ascii` —idéntica a la de `ocr_eval.py`—
-está en el JSON de las 462 celdas. El envoltorio `ocr_eval_pm.py` **no reimplementa
-nada**: solo añade un mapa **cerrado** documento → referencia, en vez del
-`ref_de_nombre` que decide por la subcadena `"d4"` y que ya produjo un 94,94 % espurio.
+**The reading published here is `cer_acentos_pct`**: NFC normalization, tiny, is preserved `[a-z0-9áéíóúüñ ]`. The reading `ascii` —identical to that of `ocr_eval.py`— he's at the JSON of the 462 cells `ocr_eval_pm.py` **don't reimpress anything**: just add a map **closed** document → reference, instead of the
+`ref_de_nombre` which decides by the subchain `"d4"` and that it already produced 94,94 % spur.
 
-**462 celdas con mediana de n=9, las 462 deterministas, 0 fallidas**, más tres sondas
-de n=1 declaradas como sondas.
+**462 cells with median n=9, the 462 determinists, 0 failed**, plus three n probes=1 declared as probes.
 
 ---
 
-## 0. Veredicto, primero
+## 0. Verdict, first
 
-> **1 — MEDIDO: los tres motores son INMUNES al `pHYs`, y no es una deducción: es que
-> ninguno lo consulta.** En las **300 celdas** de la rejilla principal (3 motores × 2
-> vías × 50 rásteres), **las 18 filas (motor × documento) producen UN SOLO `md5` de
-> texto de salida**. No «CER parecido»: **la misma cadena de bytes**, con el `pHYs`
-> puesto a `unidad=0`, quitado del todo, o declarando 70, 100, 150, 200, 240, 250, 300
-> y 400 ppp sobre los **mismos IDAT**. **Recorrido de CER: 0,00 puntos en las 36 filas
-> (motor × vía × documento).** *(§3)*
+> **1 — MEASURED: The three engines are INMUNES `pHYs`, and it's not a deduction: it's that no one consults it.** In the **300 cells** of the main grid (3 engines × 2 ways × 50 rasters), **the 18 rows (motor × document) produce UN SOLO `md5` output text**. No «CER resemblance»: **the same chain of bytes**, with the `pHYs` post to `unidad=0`, taken away from the whole, or declaring 70, 100, 150, 200, 240, 250, 300
+> and 400 dpi on **IDAT**. **CER Tour: 0,00 points on 36 rows (motor × document).** *(§3)*
 
-> **2 — MEDIDO, sondeado en ejecución y no deducido: el metadato les llega delante y
-> no lo miran.** RapidOCR y EasyOCR abren el PNG con PIL, que **sí parsea el `pHYs`** y
-> lo deja en `img.info['dpi']` (unidad=1) o `img.info['aspect']` (unidad=0). Un
-> diccionario espía sobre ese `.info` registra que los dos motores lo consultan **cinco
-> veces por imagen** —`interlace`, `exif` (×2), `Raw profile type exif`,
-> `XML:com.adobe.xmp`— y **ni una sola vez `dpi` ni `aspect`**. PaddleOCR no llega ni a
-> eso: lee los bytes con `open('rb')` y decodifica con `cv2.imdecode`, y el
-> decodificador de OpenCV **no tiene ningún canal de salida para el `pHYs`**. *(§2)*
+> **2 — MEASURED, probe in execution and not deduced: the metadata comes before them and they do not look at it.** RapidOCR and EasyOCR open the PNG with PIL, which **yes, he stops `pHYs`** and leave it in `img.info['dpi']` (unit=1) or `img.info['aspect']` (unit=0). A spy dictionary about that `.info` registers that the two engines consult **five times per image** —`interlace`, `exif` (×2), `Raw profile type exif`,
+> `XML:com.adobe.xmp`— and **not once `dpi` nor `aspect`**. PaddleOCR does not even get to that: read the bytes with `open('rb')` and decodes with `cv2.imdecode`, and the OpenCV decoder **he doesn't have any output channel for the `pHYs`**. *(§2)*
 
-> **3 — MEDIDO, y es el control que hace válido lo anterior: los MISMOS ficheros SÍ
-> mueven a Tesseract.** 150 celdas, `rc = 0` en las 150. **10 de las 18 filas
-> (documento × `--psm`) cambian**, con un recorrido de hasta **47,15 puntos**
-> (`escaneado_d4`, `psm 3`), y el paso de «sin declarar» a «resolución verdadera»
-> vale **33,22 puntos** — **el número de G2, reproducido a la centésima sobre ficheros
-> generados por otra ruta.** *(§4)*
+> **3 — MEASURED, and it is the control that makes the above valid: the MISMOS files YES move to Tesseract.** 150 cells, `rc = 0` in the 150. **10 of the 18 ranks (document × `--psm`) change**, with a tour of **47,15 points** (`escaneado_d4`, `psm 3`), and the passage of "without declaring" to "true resolution" is worth **33,22 points** — **number of G2, reproduced to the hundredth on files
+> generated by another route.** *(§4)*
 
-> **4 — La consecuencia, sin rodeos: NINGUNA tabla de CER de Tesseract del proyecto es
-> comparable con una de PaddleOCR, RapidOCR o EasyOCR si no declara el `pHYs` de su
-> ráster** — y **la inmensa mayoría no lo declara**, porque todo el corpus está
-> rasterizado con `magick -density N`, que escribe `unidad=0`. La lista de secciones
-> afectadas, con sus cifras, está en §6. *(§6)*
+> **4 — The result, without a round: NINGUNA Table of Tesseract CER of the project is comparable to one of PaddleOCR, RapidOCR or EasyOCR if it does not declare the `pHYs` of his rabster** — and **the vast majority do not declare it**, because the whole corpus is rastered with `magick -density N`, write `unidad=0`. The list of affected sections, with their figures, is in §6. *(§6)*
 
-Y dos que no venían en el encargo, uno de ellos **refutando el marco con el que
-empecé**:
+And two additional findings, one of them **refuting the framework I started with**:
 
-> **5 — MEDIDO, y REFUTA mi propia premisa de que «la vía de entrada da igual».** Sobre
-> los 50 rásteres del corpus, en **escala de grises**, `ruta` y `array` dan el mismo
-> `md5` en **150 de 150 pares**. Pero eso es un **artefacto del corpus**: en gris
-> R=G=B y un intercambio RGB/BGR es invisible. Con un ráster **en color**, la vía deja
-> de ser neutra en **dos de los tres motores**: RapidOCR pierde **12,58 puntos** por la
-> ruta si el PNG está en **modo paleta**, y EasyOCR **nunca** coincide consigo mismo
-> entre ruta y array (3,36 puntos), porque construye su entrada de forma distinta en
-> cada rama. PaddleOCR es el único con 0,00. *(§5)*
+> **5 — MEASURED, and REFUT my own premise that "the way of entry does not matter».** On the 50 rabbis of the corpus, in **gray scale**, `ruta` and `array` give the same
+> `md5` in **150 of 150 pairs**. But that's a **artifact of the corpus**: in grey R=G=B and an exchange RGB/BGR is invisible **in color**, the track stops being neutral **two of the three engines**: RapidOCR loses **12,58 points** the route if the PNG is on **pallet mode**, and EasyOCR **never** matching itself between route and array (3,36 points), because it builds its entrance differently in
+> each branch. PaddleOCR is the only one with 0,00. *(§5)*
 
-> **6 — MEDIDO: `pHYs` con `unidad=0` y `pHYs` ausente son EXACTAMENTE lo mismo para
-> Tesseract — 18 de 18 filas con `md5` idéntico.** Nadie los había separado; el
-> proyecto hablaba de «no declara resolución» sin distinguir «no lo dice» de «no está».
-> **No son distintos, y ahora está medido.** *(§4.2)*
+> **6 — MEASURED: `pHYs` with `unidad=0` and `pHYs` are absent EXACTLY the same for Tesseract — 18 of 18 rows with `md5` identical.** No one had separated them; the draft spoke of "not a resolution" without distinguishing "it does not say" from "it is not"».
+> **They're not different, and now it's measured.** *(§4.2)*
 
 ---
 
-## 1. Cómo se midió
+## 1. How it was measured
 
-### 1.1 El diseño, y la decisión que lo hace interpretable
+### 1.1 The design, and the decision that makes it interpretable
 
 | | |
 |---|---|
-| documentos | `escaneado_d3` (100 ppp nativos, ref. **79 car.** ‡), `escaneado_d4` (200, 610), `escaneado_d4c` (200, 610), `escaneado_d4e` (200, 610), `escaneado_d4f` (**240**, 610) |
-| factores `k` | ×1,00 en los cinco **+ ×1,25 sobre `escaneado_d4`** (ráster remuestreado, 250 ppp) |
-| variantes de cabecera | `sin` (lo que escribe `magick`: `pHYs unidad=0`), `ninguno` (**trozo `pHYs` eliminado**), y `unidad=1` a **70, 100, 150, 200, 300, 400** ppp **más el valor VERDADERO** de cada ráster (240 en `d4f`, 250 en `d4`×1,25) |
-| vías de entrada | **`ruta`** (el motor abre el fichero) y **`array`** (`cv2.imread(..., IMREAD_COLOR)`, ndarray BGR) |
-| motores | PaddleOCR, RapidOCR, EasyOCR **en `cuda`** · Tesseract **en CPU**, `--psm 3`, `6` y `11` |
-| celdas | **300** (rejilla GPU) + **150** (control Tesseract) + **12** (tanda E, color) = **462**, mediana de **n=9** |
+| documents | `escaneado_d3` (100 native dpi, ref. **79 car.** ‡), `escaneado_d4` (200, 610), `escaneado_d4c` (200, 610), `escaneado_d4e` (200, 610), `escaneado_d4f` (**240**, 610) |
+| factors `k` | ×1,00 in the five **+ ×1,25 on `escaneado_d4`** (raster remuestre, 250 dpi) |
+| variants of header | `sin` (what he writes `magick`: `pHYs unidad=0`), `ninguno` (**piece `pHYs` deleted**), and `unidad=1` to **70, 100, 150, 200, 300, 400** dpi **plus the value VERDADER** of each rabster (240 in `d4f`, 250 in `d4`×1,25) |
+| input tracks | **`ruta`** (the engine opens the file) and **`array`** (`cv2.imread(..., IMREAD_COLOR)`, BGR Standardray) |
+| engines | PaddleOCR, RapidOCR, EasyOCR **in `cuda`** · Tesseract **on CPU**, `--psm 3`, `6` and `11` |
+| cells | **300** (GPU grid) + **150** (control Tesseract) + **12** (E-size, color) = **462**, median of **n=9** |
 
-**‡ `escaneado_d3` lleva la referencia de 79 caracteres** y cuantiza a **1,27 puntos
-por carácter** (`CLAUDE.md` trampa 9). Está dentro porque es el documento que más
-discrimina de todo el proyecto para RapidOCR y PaddleOCR (recorre de 2,53 a 75,95 a
-lo largo de `k`), y **toda conclusión que dependiera solo de él iría marcada**. No
-hace falta: **los otros cuatro llevan la referencia de 610 caracteres**, que cuantiza
-a 0,16, y dan el mismo resultado.
+**‡ `escaneado_d3` carries the reference 79 characters** and quantizes **1,27 points by character** (`CLAUDE.md` pitfall 9). It is within because it is the most discriminatory document for the whole project for RapidOCR and PaddleOCR (recorre de la de 2,53 to 75,95 along `k`), and **any conclusion that depended on him alone would be marked**. No need: **the other four carry the reference 610 characters**, which quantifies
+to 0,16, and give the same result.
 
-**La decisión de diseño: las variantes se generan por CIRUGÍA DE BYTES, no
-re-rasterizando.** `preparar_pm.py` rasteriza **una vez** por (documento, factor) con
-la orden del corpus —`magick -density N x.pdf[0] -colorspace Gray -alpha remove
--background white -flatten`— y después reescribe **solo el trozo `pHYs`**, recalculando
-el CRC y dejando los IDAT intactos. Así la identidad de los píxeles **no es una medida,
-es constructiva**, y aun así se comprueba: **50 de 50 ficheros con el `md5` de los IDAT
-idéntico al base**, y **6 de 6 raíces con un solo `md5` del array decodificado** por
-los tres caminos (`cv2` color, `cv2` gris, PIL). *(`sonda_pixeles_pm.py`,
+**The design decision: the variants are generated by BYTES CIRUGY, not re-rasterizing.** `preparar_pm.py` rasteriza **once** by (document, factor) with the order of the corpus —`magick -density N x.pdf[0] -colorspace Gray -alpha remove -background white -flatten`— and then rewrite **just the piece `pHYs`**, recalculating CRC and leaving IDAT intact. Thus the identity of pixels **it's not a measure,
+it's constructive**, and yet it is checked: **50 of 50 files with the `md5` IDAT identical to the base**, and **6 of 6 roots with one `md5` of the decodified array** on the three paths (`cv2` color, `cv2` gray, PIL). *(`sonda_pixeles_pm.py`,
 `json/sonda_pixeles.json`.)*
 
-Es la diferencia con el método de G2, que movía la resolución con la bandera
-`-c user_defined_dpi=N` de Tesseract: **aquí la variable es el fichero**, que es lo que
-un motor cualquiera puede leer, y no una bandera que solo Tesseract tiene.
+It's the difference with the method of G2, that moved the resolution with the flag
+`-c user_defined_dpi=N` of Tesseract: **here the variable is the file**, that is what a motor can read, and not a flag that only Tesseract has.
 
-### 1.2 Qué escribe cada variante, comprobado leyéndolo de vuelta
+### 1.2 What each variant writes, checked by reading it back
 
-| variante | `pHYs` en el fichero | `magick identify %x,%y %U` | `PIL.Image.open(...).info` |
+| variant | `pHYs` in the file | `magick identify %x,%y %U` | `PIL.Image.open(...).info` |
 |---|---|---|---|
-| `sin` (la del corpus) | `x=200 y=200 unidad=0` | `200,200 Undefined` | **`aspect: (200, 200)`** — *no* `dpi` |
-| `ninguno` | — (trozo ausente) | `72,72 Undefined` | *nada* |
+| `sin` (the remedy of the) | `x=200 y=200 unidad=0` | `200,200 Undefined` | **`aspect: (200, 200)`** — *no* `dpi` |
+| `ninguno` | — (piece absent) | `72,72 Undefined` | *nothing* |
 | `p0200` | `x=7874 y=7874 unidad=1` | `78,74 PixelsPerCentimeter` | **`dpi: (199.9996, 199.9996)`** |
 | `p0400` | `x=15748 unidad=1` | `157,48 PixelsPerCentimeter` | `dpi: (399.9992, 399.9992)` |
 
-**El valor 200 que `magick` mete con `unidad=0` es una relación de aspecto, no una
-densidad** — y PIL lo clasifica correctamente como `aspect`. Esto cierra el mecanismo
-que G2 describió: el fichero **lleva el número**, pero **declara no saber en qué
-unidad está**.
+**The value 200 that `magick` get in with it `unidad=0` it's a look relationship, not a density** — and PIL correctly classifies it as `aspect`. This closes the mechanism that G2 described: the file **take the number**, but **declares not to know which unit it is**.
 
-### 1.3 Testigos de ruido, con tope, y VRAM
+### 1.3 Noise witnesses, with a tope, and VRAM
 
-Los dos de `CLAUDE.md` §3, con **tope de 20 s** al testigo de proceso. **No se topó en
-ninguna de las trece tandas.**
+The two of us `CLAUDE.md` §3, with **cap 20 s** to the trial witness. **He didn't stand in any of the thirteen tandas.**
 
-| tanda | deriva (monohilo) | nivel (proceso) | VRAM base → pico | veredicto |
+| batch | drift (monoilo) | level (processing) | VRAM base → peak | verdict |
 |---|---:|---:|---|---|
-| A — Tesseract (CPU) | 0,89 | **×1,09** | — | **limpia** |
-| paddleocr ruta / array | 1,03 / 0,99 | ×1,03 / ×0,98 | 3 261→3 530 / 3 275→3 546 | limpias |
-| easyocr array | 1,04 | ×1,54 | 3 453→3 633 | limpia |
-| easyocr ruta | 0,96 | **×6,29** | 3 293→3 540 | **sucia** |
-| rapidocr ruta / array | 1,03 / 0,97 | **×39,90 / ×32,57** | 3 583→3 800 / 3 452→3 637 | **sucias** |
-| E — color (6 tandas) | 0,90–1,37 | ×0,93–×2,97 | 3 425→3 852 | limpias |
+| A — Tesseract (CPU)) | 0,89 | **×1,09** | — | **idle** |
+| PaddleOCR route / array | 1,03 / 0,99 | ×1,03 / ×0,98 | 3 261→3 530 / 3 275→3 546 | clean |
+| EasyOCR array | 1,04 | ×1,54 | 3 453→3 633 | idle |
+| EasyOCR route | 0,96 | **×6,29** | 3 293→3 540 | **dirty** |
+| fast route / array | 1,03 / 0,97 | **×39,90 / ×32,57** | 3 583→3 800 / 3 452→3 637 | **dirty** |
+| E — color (6 tandas) | 0,90–1,37 | ×0,93–×2,97 | 3 425→3 852 | clean |
 
-**Tres tandas salen sucias por el testigo de proceso, y la causa está identificada:
-corrieron a la vez que el control de Tesseract, que ocupó un núcleo durante 25
-minutos.** Es una decisión mía, deliberada, para no encadenar dos horas de tandas.
+**Three tandas go dirty by the trial witness, and the cause is identified:
+ran at the same time that Tesseract's control, which occupied a core during 25 minutes.** It's a decision of mine, deliberate, not to chain two hours of sodas.
 
-**Consecuencia, separada y honesta:** **los CER no están afectados** —las 462 celdas
-salieron **deterministas** con n=9 y la salida de estos motores sobre un PNG fijo y un
-dispositivo fijo es una función determinista— y **ningún milisegundo de este informe
-se usa para ninguna conclusión**. El objeto de medida es el `md5` del texto.
+**Consequences, separated and honest:** **CERs are not affected** —the 462 cells came out **determinists** with n=9 and the output of these engines on a fixed PNG and a fixed device is a determinist function—and **no millisecond of this report is used for any conclusion**. The object of measure is the `md5` text.
 
-**VRAM: pico de 3 852 MiB sobre una base de 3 261–3 599.** Los rásteres van de 2,22 a
-3,47 Mpx y **nunca se acercaron al tope de 11 300 MiB**, así que el problema del
-asignador que no devuelve memoria (`k-por-motor.md` §6.3) **no llegó a aparecer**. Se
-usó **un proceso por (motor, vía)** de todos modos, por disciplina.
+**VRAM: peak 3 852 MiB on a basis 3 261–3 599.** The rays are coming from 2,22 to 3,47 Mpx and **they never came near the top of the 11 300 MiB**, so the assignor problem doesn't return memory (`k-por-motor.md` §6.3) **he didn't show up**. It was used **a process by (motor, via)** anyway, by discipline.
 
 ---
 
-## 2. Sonda 1 — ¿LEE el motor el `pHYs`? Sondeado en ejecución
+## 2. Sonda 1 — LEE THE MODEL THE `pHYs`? Execution probation
 
-G3 supuso que *«reciben arrays de numpy y no deberían verlo»*. **La premisa es falsa**:
-en `bench/scripts/ocr_motor.py` y en `bench/salidas-k-motor/ocr_lote_km.py` los tres
-motores reciben **la ruta**, y la abren ellos. Así que la pregunta es real, y se
-contesta instrumentando, no leyendo el código: se envuelven `builtins.open`,
-`cv2.imread`, `cv2.imdecode`, `PIL.Image.open` y `skimage.io.imread`, y **el `.info` de
-la imagen de PIL se sustituye por un diccionario espía que registra toda consulta de
-clave**. *(`sonda_lectura_pm.py`, `json/sonda_lectura_*.json`.)*
+G3 I assumed that *«receive numpy arrays and should not see»*. **The premise is false**:
+in `bench/scripts/ocr_motor.py` and in `bench/salidas-k-motor/ocr_lote_km.py` all three engines receive **the route**, and they open it. So the question is real, and it is answered instrumenting, not reading the code: they envelocate `builtins.open`,
+`cv2.imread`, `cv2.imdecode`, `PIL.Image.open` and `skimage.io.imread`, and **the `.info` PIL image is replaced by a spy dictionary that records any key query**. *(`sonda_lectura_pm.py`, `json/sonda_lectura_*.json`.)*
 
-**MEDIDO**, `escaneado_d4` a ×1,00, variantes `sin` (unidad=0) y `p0400` (unidad=1):
+**MEASURED**, `escaneado_d4` to ×1,00, variants `sin` (unit=0) and `p0400` (unit=1):
 
-| motor | quién decodifica | ¿el `pHYs` llega a estar disponible? | claves de `info` que consulta el motor | ¿consulta `dpi`/`aspect`? | `md5` de la salida |
+| engine | who decodes | the `pHYs` becomes available? | keys `info` that query the motor | query `dpi`/`aspect`? | `md5` of the output |
 |---|---|---|---|---|---|
-| **RapidOCR** | `open('rb')` → **`PIL.Image.open`** | **SÍ** (`aspect` / `dpi`) | `interlace`, `exif`, `exif`, `Raw profile type exif`, `XML:com.adobe.xmp` | **NO** | idéntico en las dos |
-| **EasyOCR** | `open('rb')` → **`cv2.imread(flag 0)`** *y además* **`skimage.io.imread`** (→ PIL) | **SÍ** (`aspect` / `dpi`) | las mismas cinco | **NO** | idéntico en las dos |
-| **PaddleOCR** | `open('rb')` → **`cv2.imdecode`** | **NO** — OpenCV no expone el `pHYs` por ningún sitio | *(no usa PIL)* | **NO** | idéntico en las dos |
+| **RapidOCR** | `open('rb')` → **`PIL.Image.open`** | **YES** (`aspect` / `dpi`) | `interlace`, `exif`, `exif`, `Raw profile type exif`, `XML:com.adobe.xmp` | **NO** | identical in the two |
+| **EasyOCR** | `open('rb')` → **`cv2.imread(flag 0)`** *and also* **`skimage.io.imread`** (→ PIL) | **YES** (`aspect` / `dpi`) | same five | **NO** | identical in the two |
+| **PaddleOCR** | `open('rb')` → **`cv2.imdecode`** | **NO** — OpenCV does not expose the `pHYs` nowhere | *(he doesn't use PIL)* | **NO** | identical in the two |
 
-> **MEDIDO — la respuesta a «¿lo lee?» es NO en los tres, y por dos mecanismos
-> distintos.** PaddleOCR **no puede** leerlo: su decodificador lo descarta. RapidOCR y
-> EasyOCR **podrían** —lo tienen en un diccionario que además abren cinco veces por
-> imagen— y **no lo miran**. La distinción importa: la inmunidad de PaddleOCR es
-> estructural; la de los otros dos es **una decisión de su código, que una versión
-> futura puede cambiar**.
+> **MEASURED — the answer to “does it read?” is NO in the three, and by two different mechanisms.** PaddleOCR **he can't** read it: your decoder discards it. RapidOCR and EasyOCR **they could** —they have it in a dictionary that also opens five times per image—and **they don't look at him**. The distinction matters: the immunity of PaddleOCR is structural; the immunity of the other two is **a decision of your code, that a version
+> future can change**.
 
-**Y la API tampoco ofrece la puerta de atrás.** Las cinco firmas
-—`Reader.readtext`, `Reader.__init__`, `RapidOCR.__call__`, `PaddleOCR.predict`,
-`PaddleOCR.__init__`— se inspeccionaron buscando `dpi|density|ppi|resolution|scale`:
-**cero coincidencias en las cinco.** Ninguno de los tres tiene el equivalente de
-`-c user_defined_dpi` de Tesseract. **A estos motores la resolución no se les puede
-decir ni queriendo.**
+**And the API doesn't offer the back door either.** All five signatures —`Reader.readtext`, `Reader.__init__`, `RapidOCR.__call__`, `PaddleOCR.predict`,
+`PaddleOCR.__init__`— searched `dpi|density|ppi|resolution|scale`:
+**zero matches in the five.** None of the three have the equivalent of
+`-c user_defined_dpi` of Tesseract. **To these engines the resolution cannot be said or wanted.**
 
-**Un detalle que no buscaba y que es un coste medible:** **EasyOCR decodifica el
-fichero DOS VECES** cuando recibe una ruta — `cv2.imread(path, IMREAD_GRAYSCALE)` para
-`img_cv_grey` y `skimage.io.imread(path)` (que va a PIL) para `img`. Sobre un folio de
-2,2 Mpx eso es un decodificado de PNG entero tirado a la basura por imagen.
-**Cuantificarlo es PENDIENTE** (no se midió: los tiempos de esta tanda no son de fiar,
-§1.3).
+**A detail that I did not seek and that is a measurable cost:** **EasyOCR decodes the file DOS VECES** when you get a route — `cv2.imread(path, IMREAD_GRAYSCALE)` for
+`img_cv_grey` and `skimage.io.imread(path)` (to PIL) for `img`. About a folio 2,2 Mpx that is an entire PNG decoding thrown into the trash by image.
+**Quantifying it is PENDING** (it was not measured: the times of this batch are not to be trusted, §1.3).
 
 ---
 
-## 3. La rejilla — ¿CAMBIA el resultado? No, en 300 celdas
+## 3. The grid — Did I rate the result? No, in 300 cells
 
-**MEDIDO**, n=9, `cuda`, CER acentos. Cada fila son las 8 o 9 variantes de cabecera
-sobre **los mismos IDAT**. `md5 únicos` es el número de textos de salida distintos;
-`recorrido` es `max − min` del CER.
+**MEASURED**, n=9, `cuda`, CER accents. Each row is the 8 or 9 variants of header over **the same IDAT**. `md5 únicos` is the number of different output texts;
+`recorrido` is `max − min` of the CER.
 
-| motor | vía | documento | variantes | **`md5` únicos** | **recorrido CER** | CER (idéntico en todas) |
+| engine | via | document | variants | **`md5` unique** | **CER route** | CER (IDUALLY IN ALL) |
 |---|---|---|---:|---:|---:|---:|
-| paddleocr | ruta / array | `escaneado_d3` ‡ | 8 | **1** / **1** | **0,00** | 2,53 |
-| paddleocr | ruta / array | `escaneado_d4` | 8 | **1** / **1** | **0,00** | 19,30 |
-| paddleocr | ruta / array | `escaneado_d4` ×1,25 | 9 | **1** / **1** | **0,00** | 13,09 |
-| paddleocr | ruta / array | `escaneado_d4c` | 8 | **1** / **1** | **0,00** | 0,67 |
-| paddleocr | ruta / array | `escaneado_d4e` | 8 | **1** / **1** | **0,00** | 70,97 |
-| paddleocr | ruta / array | `escaneado_d4f` | 9 | **1** / **1** | **0,00** | 0,67 |
-| rapidocr | ruta / array | `escaneado_d3` ‡ | 8 | **1** / **1** | **0,00** | 3,80 |
-| rapidocr | ruta / array | `escaneado_d4` | 8 | **1** / **1** | **0,00** | 18,62 |
-| rapidocr | ruta / array | `escaneado_d4` ×1,25 | 9 | **1** / **1** | **0,00** | 24,50 |
-| rapidocr | ruta / array | `escaneado_d4c` | 8 | **1** / **1** | **0,00** | 1,17 |
-| rapidocr | ruta / array | `escaneado_d4e` | 8 | **1** / **1** | **0,00** | 77,52 |
-| rapidocr | ruta / array | `escaneado_d4f` | 9 | **1** / **1** | **0,00** | 7,05 |
-| easyocr | ruta / array | `escaneado_d3` ‡ | 8 | **1** / **1** | **0,00** | 54,43 |
-| easyocr | ruta / array | `escaneado_d4` | 8 | **1** / **1** | **0,00** | 61,41 |
-| easyocr | ruta / array | `escaneado_d4` ×1,25 | 9 | **1** / **1** | **0,00** | 61,41 |
-| easyocr | ruta / array | `escaneado_d4c` | 8 | **1** / **1** | **0,00** | 15,10 |
-| easyocr | ruta / array | `escaneado_d4e` | 8 | **1** / **1** | **0,00** | 73,32 |
-| easyocr | ruta / array | `escaneado_d4f` | 9 | **1** / **1** | **0,00** | 17,95 |
+| paddleocr | path / array | `escaneado_d3` ‡ | 8 | **1** / **1** | **0,00** | 2,53 |
+| paddleocr | path / array | `escaneado_d4` | 8 | **1** / **1** | **0,00** | 19,30 |
+| paddleocr | path / array | `escaneado_d4` ×1,25 | 9 | **1** / **1** | **0,00** | 13,09 |
+| paddleocr | path / array | `escaneado_d4c` | 8 | **1** / **1** | **0,00** | 0,67 |
+| paddleocr | path / array | `escaneado_d4e` | 8 | **1** / **1** | **0,00** | 70,97 |
+| paddleocr | path / array | `escaneado_d4f` | 9 | **1** / **1** | **0,00** | 0,67 |
+| rapidocr | path / array | `escaneado_d3` ‡ | 8 | **1** / **1** | **0,00** | 3,80 |
+| rapidocr | path / array | `escaneado_d4` | 8 | **1** / **1** | **0,00** | 18,62 |
+| rapidocr | path / array | `escaneado_d4` ×1,25 | 9 | **1** / **1** | **0,00** | 24,50 |
+| rapidocr | path / array | `escaneado_d4c` | 8 | **1** / **1** | **0,00** | 1,17 |
+| rapidocr | path / array | `escaneado_d4e` | 8 | **1** / **1** | **0,00** | 77,52 |
+| rapidocr | path / array | `escaneado_d4f` | 9 | **1** / **1** | **0,00** | 7,05 |
+| easyocr | path / array | `escaneado_d3` ‡ | 8 | **1** / **1** | **0,00** | 54,43 |
+| easyocr | path / array | `escaneado_d4` | 8 | **1** / **1** | **0,00** | 61,41 |
+| easyocr | path / array | `escaneado_d4` ×1,25 | 9 | **1** / **1** | **0,00** | 61,41 |
+| easyocr | path / array | `escaneado_d4c` | 8 | **1** / **1** | **0,00** | 15,10 |
+| easyocr | path / array | `escaneado_d4e` | 8 | **1** / **1** | **0,00** | 73,32 |
+| easyocr | path / array | `escaneado_d4f` | 9 | **1** / **1** | **0,00** | 17,95 |
 
-**Uniendo las dos vías: 18 de 18 filas (motor × documento) tienen UN SOLO `md5`.**
-Y **`ruta` frente a `array`, celda a celda: 150 pares, 0 con `md5` distinto.**
+**Joining the two tracks: 18 of 18 rows (motor × document) have UN SOLO `md5`.** AND **`ruta` compared with `array`, cell: 150 pairs, 0 with `md5` different.**
 
-**Se mide el `md5`, no el CER, y no es un capricho.** El CER es un resumen y dos textos
-distintos pueden dar el mismo número — en §5 hay un caso: EasyOCR devuelve 396 y 399
-caracteres con **el mismo 61,41 % de CER** y `md5` distintos. **Decir «el `pHYs` no
-mueve el CER» sería una afirmación más débil que la que se puede hacer: no mueve un
-solo byte.**
+**He's measured `md5`, not the CER, and it's not a whim.** The CER is a summary and two different texts can give the same number — in §5 there is a case: EasyOCR returns 396 and 399 characters **the same 61,41 % of CER** and `md5` different. **Say "the `pHYs` does not move the CER” would be a weaker assertion than can be made: it does not move a single byte.**
 
-**Control de reproducción, y sale limpio.** Estas cifras **reproducen a la centésima**
-las de `bench/k-por-motor.md` medidas hace un día por otro agente, con otro arnés y
-otra tanda: PaddleOCR `d3` 2,53 · `d4` 19,30 · `d4` ×1,25 **13,09** · `d4c` 0,67 ·
+**Reproduction control, and it's clean.** These figures **reproduce the hundredth century** of `bench/k-por-motor.md` measures one day by another agent, with another harness and another batch: PaddleOCR `d3` 2,53 · `d4` 19,30 · `d4` ×1,25 **13,09** · `d4c` 0,67 ·
 `d4e` 70,97; RapidOCR+R6 `d3` 3,80 · `d4` **18,62** · `d4e` 77,52 · `d4f` 7,05;
-EasyOCR `d4c` **15,10**. **Si mi tanda no reprodujera esas cifras, el problema sería
-mío.**
+EasyOCR `d4c` **15,10**. **If my batch didn't reproduce those figures, the problem would be mine.**
 
-**Y una corroboración accidental de la trampa 11.** La sonda de lectura de RapidOCR se
-corrió también en **CPU**: mismo fichero, **mismo CER (18,62 %)** y **`md5` distinto**
-(`b3af5308` en CPU, `ef754402` en `cuda`), con 542 y 543 caracteres. *CPU y GPU no dan
-la misma salida* sigue siendo verdad, y aquí el CER lo habría escondido.
+**And an accidental corroboration of the pitfall 11.** The RapidOCR reading probe also ran on **CPU**: same file, **same CER (18,62 %)** and **`md5` different** (`b3af5308` on CPU, `ef754402` in `cuda`), with 542 and 543 characters. *CPU and GPU do not give the same output* it's still true, and here the CER would have hidden it.
 
 ---
 
-## 4. El control — los mismos ficheros SÍ mueven a Tesseract
+## 4. Control — same files YES move to Tesseract
 
-Sin este apartado, «los tres motores GPU no se mueven» no significa nada: podría ser
-que mis ficheros no llevaran el efecto. **150 celdas**, n=9, CPU, **`rc = 0` en las
-150**, **150 deterministas**, testigos **limpios** (deriva 0,89, nivel ×1,09).
+Without this section, “the three GPU engines do not move” means nothing: it might be that my files did not carry the effect. **150 cells**, n=9, CPU, **`rc = 0` in the 150**, **150 determinists**, witnesses **clean** (drift 0,89, level ×1,09).
 
-### 4.1 `escaneado_d4` a ×1,00 — la fila donde vive el hallazgo de G2
+### 4.1 `escaneado_d4` to ×1,00 — the row where the find lives G2
 
-**MEDIDO.** En negrita, la resolución **verdadera** del ráster (200 ppp).
+**MEASURED.** In bold, the resolution **true** of the rabster (200 dpi).
 
-| `--psm` | `sin` | `ninguno` | 70 | 100 | 150 | **200** | 300 | 400 | `md5` únicos | recorrido |
+| `--psm` | `sin` | `ninguno` | 70 | 100 | 150 | **200** | 300 | 400 | `md5` unique | route |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **3** | 84,56 | 84,56 | 84,56 | **98,49** | 51,34 | **51,34** | 84,56 | 84,56 | 4 | **47,15** |
 | 6 | 55,70 | 55,70 | 55,70 | 55,70 | 55,70 | **55,70** | 55,70 | 55,70 | **1** | **0,00** |
 | 11 | 41,78 | 41,78 | 41,78 | 43,79 | 40,60 | **40,60** | 41,61 | 41,78 | 4 | 3,19 |
 
-Y el mecanismo, leído del `stderr` del propio motor (no deducido): con `sin`,
-`ninguno` y `70` declarados, Tesseract imprime **`Estimating resolution as 403`** sobre
-un ráster de 200 ppp y detecta **36 diacríticos**; con 150 y 200 declarados no estima
-nada y detecta **51**.
+And the mechanism, read from `stderr` of the engine itself (not deduced): with `sin`,
+`ninguno` and `70` Tesseract print **`Estimating resolution as 403`** about a rabster 200 dpi and detect **36 diacritic**; with 150 and 200 declared to be indifferent and detect **51**.
 
-> **MEDIDO — el 33,22 de G2, reproducido por otra ruta.** `sin declarar` → `verdadero`
-> sobre `escaneado_d4` con `psm 3`: **84,56 → 51,34 = 33,22 puntos**, exacto. G2 lo
-> obtuvo con la bandera `-c user_defined_dpi=200`; aquí sale **cambiando nueve bytes
-> de la cabecera del PNG**. Dos mecanismos de entrega, el mismo número.
+> **MEASURED — THE 33,22 of G2, reproduced by another route.** `sin declarar` → `verdadero` on `escaneado_d4` with `psm 3`: **84,56 → 51,34 = 33,22 points**, exact. G2 he got it with the flag `-c user_defined_dpi=200`; here it comes **changing nine bytes of the head of the PNG**. Two delivery mechanisms, the same number.
 
-### 4.2 El recuento de las 18 filas, y dos cosas nuevas
+### 4.2 The count of the 18 rows, and two new things
 
 | | |
 |---|---:|
-| filas (documento × `--psm`) que **cambian** con la cabecera | **10 de 18** |
-| filas con `--psm 6` que cambian | **0 de 6** |
-| celdas distintas de `sin` (de las 132 no-`sin`) | **32** por `md5` — pero **31** por CER: 10 mejor, 101 igual, 21 peor |
-| recorrido máximo | **47,15** (`escaneado_d4`, `psm 3`) |
+| ranks (document × `--psm`) that **change** with the header | **10 of 18** |
+| rows with `--psm 6` that change | **0 of 6** |
+| cells other than `sin` (of the 132 no-`sin`) | **32** by `md5` — but **31** by CER: 10 best, 101 equal, 21 worse |
+| maximum | **47,15** (`escaneado_d4`, `psm 3`) |
 
-**Y ahí hay una celda que separa las dos métricas:** de las 132, **32 devuelven un
-texto distinto del de `sin` y solo 31 devuelven un CER distinto**. Una cambia el texto
-y no la cifra. **Es la misma razón por la que en §3 se cuenta el `md5` y no el CER.**
+**And there's a cell that separates the two metrics:** of the 132, **32 returns a text other than the `sin` and alone 31 returns a different CER**. One changes the text and not the number. **It's the same reason why in §3 counts `md5` and not the CER.**
 
-**`psm 6` no cambia NUNCA: 0 de 6 filas, 50 celdas con un solo `md5`.** Reproduce el
-matiz de G2 (*«el metadato solo entra donde entra el análisis de maquetación»*) sobre
-un corpus distinto y con el metadato en el fichero en vez de en una bandera.
+**`psm 6` doesn't change: 0 of 6 rows, 50 cells with one `md5`.** Play the matiz of G2 (*«the metadata only enters where the machetation analysis enters»*) about a different corpus and the metadata in the file instead of a flag.
 
-> **NUEVO — MEDIDO: `pHYs unidad=0` y `pHYs` AUSENTE son la misma cosa.** En **18 de
-> 18** filas el `md5` de `ninguno` es idéntico al de `sin`. El proyecto venía diciendo
-> «no declara resolución» sin separar «lo dice y no dice en qué unidad» de «no lo
-> dice». **Son indistinguibles para Tesseract, y ahora está medido, no supuesto.**
+> **NEW — MEASURED: `pHYs unidad=0` and `pHYs` AUSENTE is the same thing.** In **18 of 18** rows the `md5` of `ninguno` it's identical to that of `sin`. The project was saying “do not declare resolution” without separating “he says it and does not say in what unity” from “does not say it”». **They are indistinguishable for Tesseract, and now it is measured, not supposed.**
 
-> **PRECISIÓN sobre `psm-y-rasterizador.md` §4.5, punto 1.** G2 publicó *«declarar el
-> valor VERDADERO nunca empeora: 3 mejor, 12 igual, 0 peor de 15 celdas»*. Sobre mis
-> **15 celdas a ppp nativos** sale **3 mejor, 12 igual, 0 peor**: **idéntico**. Pero
-> con la raíz remuestreada dentro (`escaneado_d4` a ×1,25) el recuento es **3 mejor,
-> 13 igual, 2 PEOR**, y los dos peores son de esa raíz: `psm 3` **85,57 → 89,60
-> (+4,03)** y `psm 11` **45,30 → 46,31 (+1,01)** al declarar sus 250 ppp verdaderos.
-> **No refuta a G2: confirma su punto 1 donde él lo midió y confirma su punto 3
-> —«sobre un ráster remuestreado el signo se pierde»— con dos contraejemplos
-> concretos.** La regla del adaptador se queda igual; su enunciado, no: **«declarar el
-> verdadero no empeora nunca» solo vale a ppp nativos.**
+> **PRECISION `psm-y-rasterizador.md` §4.5, point 1.** G2 published *«declare the VERDADER value never gets worse: 3 best, 12 equal, 0 worse 15 cells»*. About me
+> **15 cells to native dpi** returns **3 best, 12 equal, 0 worse**: **identical**. But with the root shunned inside (`escaneado_d4` to ×1,25) the count is **3 best, 13 equal, 2 PEOR**, and the two worst are of that root: `psm 3` **85,57 → 89,60 (+4,03)** and `psm 11` **45,30 → 46,31 (+1,01)** when he declared his 250 real dpi.
+> **Not refute to G2: confirms its point 1 where he measured it and confirms his point 3 —«on a ray that is broken down the sign is lost"—with two concrete counterparts.** The adapter rule remains the same; its statement, not: **«declare the true never gets worse" only applies to native ppps.**
 
-### 4.3 Las otras filas, en corto
+### 4.3 The other rows, in short
 
-`escaneado_d4c`: `psm 3` recorrido **9,39** (1,85 → **11,24** declarando 100 ppp falsos,
-7,72 declarando 300); `psm 11` recorrido **7,39** (2,68 → **10,07** a 300). `escaneado_d3`
-`psm 11` recorrido 6,33; `escaneado_d4e` `psm 11` recorrido 4,87; `escaneado_d4f`
-recorrido 0,00 y 0,17. `escaneado_d4` a ×1,25 con `psm 3`: **sin** 85,57 y **100,00**
-—silencio, con `rc = 0`— declarando 100, 150 o 200.
+`escaneado_d4c`: `psm 3` route **9,39** (1,85 → **11,24** declaring 100 fake dpi, 7,72 declaring 300); `psm 11` route **7,39** (2,68 → **10,07** to 300). `escaneado_d3`
+`psm 11` route 6,33; `escaneado_d4e` `psm 11` route 4,87; `escaneado_d4f` route 0,00 and 0,17. `escaneado_d4` to ×1,25 with `psm 3`: **without** 85,57 and **100,00** —silence, with `rc = 0`— declaring 100, 150 or 200.
 
-**Todas las cifras de `d4c` reproducen las de G2 §4.5 a la centésima.**
+**All figures `d4c` reproduce those of G2 §4.5 to the hundredth.**
 
 ---
 
-## 5. Lo que SÍ mueve la vía de entrada — y refuta mi propio marco
+## 5. What I S move the inlet — and refute my own frame
 
-Los 150 pares `ruta`/`array` idénticos de §3 invitan a escribir *«la vía da igual»*.
-**Es falso, y el motivo es que los 50 rásteres del corpus son de ESCALA DE GRISES**,
-donde R=G=B y un intercambio de canales es invisible. **Es el tercer sesgo de
-`CLAUDE.md` §3 —el de semilla— aplicado a la vía en vez de al formato: sin variar la
-entrada, estaba midiendo mi corpus.**
+The 150 pairs `ruta`/`array` identical §3 invite to write *«the way doesn't matter»*.
+**It's false, and the reason is that the 50 rasters of the corpus are from GRISES**, where R=G=B and a channel exchange is invisible. **It's the third bias of
+`CLAUDE.md` §3 —the seed—applied to the track instead of the format: without varying the entry, I was measuring my corpus.**
 
-Tanda E: el mismo `escaneado_d4` a ×1,00, **teñido** (`-channel R -evaluate multiply
-0.55`, `-channel B ×0.85`), en dos versiones —**paleta** (lo que `magick` escribe por
-defecto) y **truecolor** (`PNG24:`)— con las cuatro entradas posibles.
-**MEDIDO**, n=9 en la rejilla y n=1 en la sonda de canales (`sonda_canales_pm.py`).
+Tanda E: the same `escaneado_d4` to ×1,00, **dyed** (`-channel R -evaluate multiply 0.55`, `-channel B ×0.85`), in two versions —**palette** (what `magick` writes by default) and **thunder** (`PNG24:`)— with the four possible entries.
+**MEASURED**, n=9 in the grid and n=1 on the channel probe (`sonda_canales_pm.py`).
 
-| motor | fichero | `ruta` | `array` BGR | `array` RGB | `array` gris 2-D |
+| engine | file | `ruta` | `array` BGR | `array` RGB | `array` gray 2-D |
 |---|---|---:|---:|---:|---|
-| **RapidOCR** | color **paleta** | **31,71** | 19,13 | 16,95 | 24,33 |
-| **RapidOCR** | color **truecolor** | **19,13** | **19,13** ✔ | 16,95 | 24,33 |
-| **RapidOCR** | gris (el del corpus) | 18,62 | 18,62 ✔ | 18,62 ✔ | 18,62 ✔ |
-| **EasyOCR** | color paleta | 61,41 | 58,05 | 61,41 *(`md5` distinto)* | 60,57 |
-| **EasyOCR** | color truecolor | 61,41 | 58,05 | 61,41 *(`md5` distinto)* | 60,57 |
-| **EasyOCR** | gris | 61,41 | 61,41 ✔ | 61,41 ✔ | 61,41 ✔ |
-| **PaddleOCR** | color paleta | 10,07 | **10,07** ✔ | 8,05 | **`ValueError`** |
-| **PaddleOCR** | color truecolor | 10,07 | **10,07** ✔ | 8,05 | **`ValueError`** |
-| **PaddleOCR** | gris | 19,30 | 19,30 ✔ | 19,30 ✔ | **`ValueError`** |
+| **RapidOCR** | color **palette** | **31,71** | 19,13 | 16,95 | 24,33 |
+| **RapidOCR** | color **thunder** | **19,13** | **19,13** ✔ | 16,95 | 24,33 |
+| **RapidOCR** | gray (the one in the corpus) | 18,62 | 18,62 ✔ | 18,62 ✔ | 18,62 ✔ |
+| **EasyOCR** | color palette | 61,41 | 58,05 | 61,41 *(`md5` different)* | 60,57 |
+| **EasyOCR** | colored color | 61,41 | 58,05 | 61,41 *(`md5` different)* | 60,57 |
+| **EasyOCR** | gray | 61,41 | 61,41 ✔ | 61,41 ✔ | 61,41 ✔ |
+| **PaddleOCR** | color palette | 10,07 | **10,07** ✔ | 8,05 | **`ValueError`** |
+| **PaddleOCR** | colored color | 10,07 | **10,07** ✔ | 8,05 | **`ValueError`** |
+| **PaddleOCR** | gray | 19,30 | 19,30 ✔ | 19,30 ✔ | **`ValueError`** |
 
-*(✔ = `md5` del texto idéntico al de la vía `ruta`.)*
+*(✔ = `md5` of the text identical to that of the `ruta`.)*
 
-Tres hallazgos, y los tres se separan cambiando la variable, no leyendo el código:
+Three findings, and the three separate by changing the variable, not reading the code:
 
-1. **RapidOCR pierde 12,58 puntos por la ruta si el PNG está en modo PALETA**
-   (31,71 frente a 19,13). Con el mismo contenido en truecolor, ruta y array coinciden
-   byte a byte. **La causa es de decodificado, no de canales**:
-   `rapidocr/utils/load_image.py::img_to_ndarray` solo trata `mode == "1"`, así que un
-   PNG de paleta sale de `np.array(img)` como **matriz 2-D de ÍNDICES de paleta**, y
-   `convert_img` la asciende a BGR como si fuera gris. **Comprobado:**
-   `PIL.Image.open(color.png)` devuelve `mode P` y forma `(1716, 1294)` — dos
-   dimensiones, no tres. **Y `magick` escribe PNG de paleta por defecto** en cuanto la
-   imagen tiene ≤256 colores, que es exactamente el caso de un escaneado umbralizado.
-2. **EasyOCR no coincide consigo mismo entre vías, ni siquiera pasándole RGB.**
-   `easyocr.utils.reformat_input` construye **dos** cosas: con una ruta, `img` sale de
-   `skimage.io.imread` (**RGB**) y `img_cv_grey` de `cv2.imread(..., GRAYSCALE)`; con un
-   ndarray, `img` es el array tal cual (**documentado BGR**) y `img_cv_grey` sale de
-   `cvtColor(BGR2GRAY)`. **Las dos ramas difieren en dos sitios a la vez**, así que
-   arreglar el orden de canales acerca el resultado (61,41 = 61,41) **pero no lo
-   iguala**: `md5` `af1288c1` frente a `3dfd3690`, 396 frente a 399 caracteres.
-   **Es el caso que enseña por qué la medida dura es el `md5`: el CER coincide y el
-   texto no.**
-3. **PaddleOCR es el único consistente** —`cv2` en las dos ramas, BGR en las dos— y
-   **el único que rechaza un ndarray 2-D en gris**, con
-   `ValueError: not enough values to unpack (expected 3, got 2)`. Un sidecar que
-   decodifique una vez en gris y reparta el array a los tres motores **se rompe en
-   PaddleOCR y solo en PaddleOCR**.
+1. **RapidOCR loses 12,58 points on the route if the PNG is in PALETA mode** (31,71 compared with 19,13). With the same content in thunder, route and array match byte to byte. **The cause is decoded, not channels**:
+   `rapidocr/utils/load_image.py::img_to_ndarray` just try `mode == "1"`, so a PNG of palette comes out of `np.array(img)` as **matrix 2-D of pallet indexes**, and
+   `convert_img` it ascends to BGR as if it were gray. **Verified:**
+   `PIL.Image.open(color.png)` returns `mode P` and shape `(1716, 1294)` — two dimensions, not three. **AND `magick` PNG writes default palette** as soon as the image has ≤256 colors, which is exactly the case of a threshold scan.
+2. **EasyOCR does not match itself between tracks, even by passing RGB.**
+   `easyocr.utils.reformat_input` build **two** things: with a route, `img` comes out
+   `skimage.io.imread` (**RGB**) and `img_cv_grey` of `cv2.imread(..., GRAYSCALE)`; with a standardray, `img` is the array as (**BGR**) and `img_cv_grey` comes out
+   `cvtColor(BGR2GRAY)`. **The two branches differ in two places at once**, so fix the channel order about the result (61,41 = 61,41) **but it doesn't match**: `md5` `af1288c1` compared with `3dfd3690`, 396 compared with 399 characters.
+   **It is the case that teaches why the hard measure is the `md5`: the CER matches and the text is not.**
+3. **PaddleOCR is the only consistent** —`cv2` in the two branches, BGR in the two branches—and
+   **the only one who rejects a ndarray 2-D in gray**, with
+   `ValueError: not enough values to unpack (expected 3, got 2)`. A sidecar that decodes once in gray and distributes the array to the three engines **breaks in PaddleOCR and only in PaddleOCR**.
 
-> **MEDIDO — la vía de entrada es una variable del adaptador, y no por el `pHYs`.**
-> Sobre el corpus actual vale **0,00** en 150 de 150 pares; sobre un ráster en color
-> vale **12,58 puntos** (RapidOCR, paleta) y **3,36** (EasyOCR, canales). **Que la
-> rejilla principal saliera plana era una propiedad de mi corpus, no de los motores**,
-> y decirlo es más útil que el resultado que iba a publicar.
+> **MEASURED — the input pathway is a variable of the adapter, and not by the `pHYs`.** On the present corpus it is worth **0,00** in 150 of 150 pairs; on a colored ray **12,58 points** (RapidOCR, palette) and **3,36** (EasyOCR, channels). **That the main grid would come out flat was a property of my corpus, not of the engines**, and to say it is more useful than the result that I was going to publish.
 
 ---
 
-## 6. La consecuencia para el proyecto, sin rodeos
+## 6. The consequence for the project, without any rounding
 
-**Sí: los tres son inmunes y Tesseract no lo es. Por tanto ninguna tabla de CER de
-Tesseract medida sobre un ráster `magick -density N` (sin `-units PixelsPerInch`) es
-comparable con una tabla de PaddleOCR, RapidOCR o EasyOCR** — porque una depende de un
-metadato que las otras ni siquiera leen. Y como **todo el corpus del proyecto está
-rasterizado así**, la lista es larga.
+**Yes: the three are immune and Tesseract is not. Therefore no Tesseract CER table measured on a raster `magick -density N` (without `-units PixelsPerInch`) is comparable to a PaddleOCR, RapidOCR or EasyOCR table** — because one depends on a metadata that the others don't even read **the whole corpus of the project is rastered like this**, the list is long.
 
-**Tablas de Tesseract medidas sobre rásteres SIN declarar resolución** (deducido de
-`bench/salidas-k-motor/preparar_km.py:64`, `bench/salidas-k-motor/sonda_tess.py:36` y
-`bench/salidas-corpus-d5/tess_lote_d5.py:96`, salvo donde el informe lo declara):
+**Tables of Tesseract measures on rasters SIN declare resolution** (deducted from
+`bench/salidas-k-motor/preparar_km.py:64`, `bench/salidas-k-motor/sonda_tess.py:36` and
+`bench/salidas-corpus-d5/tess_lote_d5.py:96`, except where the report declares it):
 
-| informe · sección | qué contiene | cifras que quedan marcadas |
+| report · section | what contains | figures that remain marked |
 |---|---|---|
-| `bench/k-por-motor.md` **§2.1, §3, §4.1, §4.3, §5, §6.1 (filas `magick`), §6.2** | **todo el eje Tesseract del informe** — 44 celdas de barrido de `k` + la sonda de 4 `--psm` | `psm 3` ×0,875 · `psm 11` ×0,75 · d4 84,56/41,78 · arrepentimientos 0,34 / 2,51 / **176,31** |
-| `bench/psm-y-rasterizador.md` **§2.1 y §2.2** (tanda A, 72 celdas) | los 12 `--psm` × 6 documentos | d2 `psm 6` 0,00 · d4 `psm 11` 41,78 · **42,78 puntos** de `--psm` · arrepentimientos 3,77 / 18,29 |
-| `bench/psm-y-rasterizador.md` **§3.6** (tanda C, 66 celdas) | la descomposición de varianza «sin declarar» | d4: `--psm` 84,2 % / `k` 8,3 % / interacción 7,4 % |
-| `bench/psm-y-rasterizador.md` **§4.5**, columna «sin declarar» | 6 docs × 3 `--psm` | la columna entera |
-| `bench/corpus-d5.md` **§2.2, §2.3, §2.4, §3.1, §3.2, §3.3, §5.1, §6.1, §6.2** y la **columna A de §4** | **~266 celdas** del corpus d5 | el fallo aritmético de la regla de ppp (**16,78 puntos**), las escaleras de iluminación y polvo, las 90 celdas de §6.1 |
-| `CLAUDE.md` trampa 8 y §5 · `PLAN-ORQUESTADOR.md` §4.5 · `ESTADO-Y-REPARTO.md` §B13/B17/B18 | **resúmenes que heredan** esas cifras | 42,78 · 33 · 84,56 · 41,78 · 176,31 · 2,51 |
+| `bench/k-por-motor.md` **§2.1, §3, §4.1, §4.3, §5, §6.1 (rows `magick`), §6.2** | **the Tesseract axis of the report** — 44 sweeping cells `k` + the probe of 4 `--psm` | `psm 3` ×0,875 · `psm 11` ×0,75 · d4 84,56/41,78 · repentance 0,34 / 2,51 / **176,31** |
+| `bench/psm-y-rasterizador.md` **§2.1 and §2.2** (batch A, 72 cells) | the 12 `--psm` × 6 documents | d2 `psm 6` 0,00 · d4 `psm 11` 41,78 · **42,78 points** of `--psm` · repentance 3,77 / 18,29 |
+| `bench/psm-y-rasterizador.md` **§3.6** (batch C, 66 cells) | the decomposition of variance "without declaring» | d4: `--psm` 84,2 % / `k` 8,3 % / interaction 7,4 % |
+| `bench/psm-y-rasterizador.md` **§4.5**, column «without declaring» | 6 docs × 3 `--psm` | the entire column |
+| `bench/corpus-d5.md` **§2.2, §2.3, §2.4, §3.1, §3.2, §3.3, §5.1, §6.1, §6.2** and the **column A §4** | **~266 cells** of the corpus d5 | arithmetic failure of the dpi rule (**16,78 points**), the stairs of light and dust, the 90 cells of §6.1 |
+| `CLAUDE.md` pitfall 8 and §5 · `PLAN-ORQUESTADOR.md` §4.5 · `ESTADO-Y-REPARTO.md` §B13/B17/B18 | **summaries that inherit** those figures | 42,78 · 33 · 84,56 · 41,78 · 176,31 · 2,51 |
 
-**Las únicas tablas de Tesseract del proyecto con la resolución declarada** son
-`psm-y-rasterizador.md` §3 (tanda B), §4.2–§4.3, §4.5 columnas 70–400 y §5.1–§5.4
-(tandas B y E); `corpus-d5.md` §4 columnas B y C; `k-por-motor.md` §6.1/§6.2 filas
-Ghostscript; e `invocacion-aristas.md` §9 (rasterizado con `gs`, que declara solo).
+**The only tables of Tesseract of the draft resolution declared** are
+`psm-y-rasterizador.md` §3 (batch B), §4.2–§4.3, §4.5 columns 70–400 and §5.1–§5.4 (B and E); `corpus-d5.md` §4 columns B and C; `k-por-motor.md` §6.1/§6.2 Ghostscript rows; e `invocacion-aristas.md` §9 (rasterized with `gs`, that declares only).
 
-### Qué hay que hacer con esas tablas — y qué NO
+### What to do with those tables — and what NOT
 
-**Lo que NO hay que hacer: rehacerlas.** Siguen siendo válidas *dentro de sí mismas*:
-todas las celdas de una misma tabla comparten cabecera, así que las comparaciones
-**relativas** (qué `--psm` gana, qué `k` gana, cuánto cuesta una patología) se
-sostienen. Es el mismo criterio que `CLAUDE.md` §3 aplica a los milisegundos.
+**What needs to be done: redo them.** They're still valid *within themselves*:
+all cells in one table share header, so comparisons
+**relative** (what `--psm` win, what `k` wins, how much a pathology costs) are sustained. It is the same criterion that `CLAUDE.md` §3 applies to milliseconds.
 
-**Lo que sí hay que hacer, y cuesta una línea por informe:**
+**What you do have to do, and it costs a line for report:**
 
-1. **Declarar el `pHYs` del ráster junto a cada `k` y cada `--psm`.** El proyecto ya
-   exige publicar la terna `(psm, k, resolución declarada)` para Tesseract
-   (`psm-y-rasterizador.md` §7). **Lo que este informe añade es que ese tercer elemento
-   solo hace falta para Tesseract, y que para los otros tres es ruido: declararlo o no
-   no cambia un byte.**
-2. **Prohibir la comparación cruzada sin la etiqueta.** Una frase del tipo *«Tesseract
-   da 84,56 % donde PaddleOCR da 19,30 %»* sobre `escaneado_d4` **compara un motor mal
-   alimentado con uno bien alimentado**: la cifra buena de Tesseract sobre ese fichero
-   es **51,34 %**, y la brecha real es de 32 puntos, no de 65.
-3. **Y una que corrige una prioridad:** la regla R8 de `corpus-d5.md` §4.1 —*«el
-   adaptador que entrega un ráster a un motor de OCR escribe en él la resolución en
-   pulgadas»*— **estaba marcada MEDIDO sobre Tesseract y PENDIENTE en los demás.
-   Queda MEDIDA en los demás, con el signo contrario: no les hace falta.** Sigue
-   valiendo la pena aplicarla —es gratis y da determinismo— pero **su beneficio es de
-   un motor de los cuatro**, no una regla universal del adaptador.
+1. **Declaring `pHYs` of the rabster next to each `k` and each `--psm`.** The project already requires publishing the terna `(psm, k, resolución declarada)` for Tesseract (`psm-y-rasterizador.md` §7). **What this report adds is that this third element only needs Tesseract, and that for the other three it is noise: to declare it or not to change a byte.**
+2. **Prohibit cross comparison without label.** A phrase of the kind *«Tesseract da 84,56 % where PaddleOCR gives 19,30 %»* on `escaneado_d4` **compares a bad motor fed with a well-fed**: the good number of Tesseract on that file is **51,34 %**, and the real gap is 32 points, not 65.
+3. **And one that corrects a priority:** the rule R8 of `corpus-d5.md` §4.1 —*«the adapter that delivers a ray to an OCR engine writes in it resolution in inches»*— **was marked MEASURED on Tesseract and PENDING in others.
+   There is MEASURED left in others, with the opposite sign: they do not need.** It is still worth applying it — it is free and it gives determinism — but **your benefit is from a four-engine**, not a universal adapter rule.
 
 ---
 
-## 7. Lo que falló, y lo que no se midió
+## 7. What failed, and what didn't measure
 
-### 7.1 Lo que falló: nada de la máquina, una cosa mía
+### 7.1 What failed: nothing of the machine, one thing of mine
 
-**Cero fallos de motor: 462 celdas, 0 excepciones, 0 omitidas por VRAM, `rc = 0` en las
-150 de Tesseract.** No hizo falta gastar ningún intento de la regla de los dos.
+**Zero engine failures: 462 cells, 0 exceptions, 0 omitted by VRAM, `rc = 0` in the 150 of Tesseract.** No need to spend any attempt on the rule of the two.
 
-**Lo que sí falló fue mi marco de partida**, y está en §5: diseñé la rejilla creyendo
-que la vía `array` era un control trivial —«píxeles idénticos, entrada idéntica»— y lo
-es **solo porque el corpus es gris**. Si el informe se hubiera cerrado con las 300
-celdas, habría publicado *«la vía de entrada da igual»*, que es falso y cuesta 12,58
-puntos en el caso peor. **Lo destapó variar la entrada, que es literalmente el tercer
-sesgo que `CLAUDE.md` §3 avisa.**
+**What did fail was my starting point**, and it's in §5: I designed the grid thinking that the way `array` was a trivial control—"Identical pixels, identical entry"—and it is **only because the corpus is gray**. If the report had been closed with the 300 cells, would have published *«the entrance path doesn't matter»*, that is false and cost 12,58 points in the worst case. **He uncovered it to vary the entrance, which is literally the third
+I'm biasing `CLAUDE.md` §3 avisa.**
 
-**Y un tropiezo de herramienta, declarado:** generé un parche de Python con un heredoc
-de shell para editar `manifiesto_pm.py` — exactamente lo que prohíbe la trampa 19. Dos
-de las tres sustituciones no aplicaron (la comilla y la barra invertida se comieron el
-patrón) y hubo que rehacerlo con la herramienta de escritura. **No rompió nada porque
-lo detecté al ejecutar, pero la trampa 19 vuelve a estar bien puesta.**
+**And a tool stumble, declared:** I generated a Python patch with a shell heredoc to edit `manifiesto_pm.py` — exactly what prohibits the pitfall 19. Two of the three substitutions did not apply (the grid and the inverted bar ate the pattern) and had to be redoed with the writing tool. **He didn't break anything because I detected it when I ran, but the pitfall 19 it's back to being well-in.**
 
-### 7.2 Lo que NO se midió
+### 7.2 What was NOT measured
 
-- **Docling.** El encargo pedía tres motores y son tres. Docling usa RapidOCR por
-  dentro con `RapidOcrOptions`, así que **es esperable que herede la inmunidad —pero
-  también el defecto de paleta de §5**, y **eso no está medido**. **PENDIENTE**, y es
-  una tanda corta.
-- **El Tesseract del contenedor** (`filex-c13`, `tesseract-ocr-spa`). Todo lo de aquí
-  es el nativo de Windows. **PENDIENTE.**
-- **Surya, Marker y el Tesseract embebido en Ghostscript.** `gs -sDEVICE=ocr`
-  rasteriza en proceso y no hay PNG intermedio, así que **el `pHYs` no le aplica**;
-  confirmarlo sondeando es **PENDIENTE**.
-- **Otras versiones.** La inmunidad de RapidOCR y EasyOCR **no es estructural**: es
-  código que puede cambiar. Lo medido vale para **RapidOCR 3.9.2, EasyOCR 1.7.2,
-  PaddleOCR 3.7.0 / PaddleX 3.7.2** y para nada más.
-- **El coste del doble decodificado de EasyOCR** (§2). Los tiempos de esta tanda no
-  sirven; **PENDIENTE** con la máquina en reposo.
-- **Si la vía `array` es más rápida.** Las medianas apuntan a que sí (RapidOCR 526,0 ms
-  por ruta contra 401,8 por array), **pero son tandas distintas y una de ellas salió
-  sucia a ×39,90: no se publica el número.** **PENDIENTE.**
-- **Otros metadatos.** Solo se movió el `pHYs`. Los PNG de `magick` llevan además
-  `tEXt` con `date:*` y `pdf:HiResBoundingBox`, y RapidOCR **sí consulta `exif` y
-  `XML:com.adobe.xmp`** (§2). **Qué pasa si esos trozos existen es PENDIENTE**, y por
-  el `exif_transpose` de RapidOCR **hay un candidato claro: una etiqueta de orientación
-  EXIF dentro de un PNG.**
+- **Docling.** The order was asking for three engines and three engines. Docling uses RapidOCR inside with `RapidOcrOptions`, so **it is expected that he inherits immunity — but also the defect of palette §5**, and **that's not measured**. **PENDING**, and it's a short batch.
+- **The Tesseract of the container** (`filex-c13`, `tesseract-ocr-spa`). All here is the native of Windows. **PENDING.**
+- **Surya, Marker and Tesseract embedded in Ghostscript.** `gs -sDEVICE=ocr` rasterizes in process and there is no intermediate PNG, so **the `pHYs` not apply to him**;
+  confirming it by proving it is **PENDING**.
+- **Other versions.** The immunity of RapidOCR and EasyOCR **it's not structural**: it's code that can change **RapidOCR 3.9.2, EasyOCR 1.7.2, PaddleOCR 3.7.0 / PaddleX 3.7.2** and for nothing more.
+- **The cost of the double decode of EasyOCR** (§2). The times of this batch are not good; **PENDING** with the machine at rest.
+- **If I do, `array` it's faster.** The medians point to yes (RapidOCR) 526,0 ms by route against 401,8 by array), **but they're different tans and one of them went dirty ×39,90: number not published.** **PENDING.**
+- **Other metadata.** It just moved `pHYs`. The PNGs `magick` also
+  `tEXt` with `date:*` and `pdf:HiResBoundingBox`, and RapidOCR **yes, yes `exif` and
+  `XML:com.adobe.xmp`** (§2). **What if those pieces exist is PENDING**, and for the `exif_transpose` of RapidOCR **there is a clear candidate: an EXIF guidance label within a PNG.**
 
 ---
 
-## 8. Lo que habría que añadir a `CLAUDE.md` — texto exacto, y AL FINAL
+## 8. What would have to add to `CLAUDE.md` — text accurate, and the FINAL
 
-**No he tocado `CLAUDE.md`.** Si se acepta, esto va **al final de la lista de trampas**,
-sin renumerar nada (`CLAUDE.md` ya lo pagó dos veces).
+**I haven't touched it `CLAUDE.md`.** If you accept, this is going **at the end of the pitfall list**, without renumbering anything (`CLAUDE.md` you paid it twice).
 
-> **APLICADO el 23/08 por el orquestador, como las trampas 29 y 30**, no 26 y 27:
-> H7 propuso a la vez otras tres con esos mismos números y habían chocado. El
-> texto es el de abajo; solo cambia el número de cabecera.
+> **IMPLEMENTED 23/08 by the orchestrator, like the pitfalls 29 and 30**, no 26 and 27:
+> H7 he proposed at the same time three other numbers and had crashed. The text is the one below; only the number of headers changes.
 
 ```markdown
-26. **El `pHYs` es una trampa de UN SOLO MOTOR: PaddleOCR, RapidOCR y EasyOCR son
-    INMUNES — MEDIDO** (`bench/phys-multimotor.md`, 300 celdas GPU + 150 de control).
-    Sobre los MISMOS IDAT, con el `pHYs` a `unidad=0`, ausente, o declarando 70/100/
-    150/200/240/250/300/400 ppp, los tres motores devuelven **un solo `md5` de texto
-    en las 18 filas (motor × documento)**: recorrido de CER **0,00**. Y no es que no
-    les afecte: **no lo consultan** — sondeado en ejecución con un diccionario espía
-    sobre el `.info` de PIL, que consultan cinco veces por imagen (`interlace`,
-    `exif`, `XML:com.adobe.xmp`) **y ni una por `dpi` o `aspect`**; PaddleOCR ni
-    siquiera usa PIL (`open('rb')` + `cv2.imdecode`). **Ninguno de los tres tiene un
-    parámetro de resolución en su API.** Los mismos ficheros mueven a Tesseract hasta
-    **47,15 puntos** y reproducen su 33,22 exacto. **Consecuencia: ninguna tabla de
-    CER de Tesseract es comparable con una de los otros tres si no declara con qué
-    `pHYs` se midió, y casi ninguna lo declara** (lista en `bench/phys-multimotor.md`
-    §6). La regla R8 —«el adaptador escribe la resolución en el ráster»— sigue siendo
-    buena por determinismo, **pero su beneficio es de un motor de cuatro**.
-    Y un matiz que nadie había separado: **`pHYs unidad=0` y `pHYs` AUSENTE son
-    idénticos para Tesseract, 18 de 18 filas**. Además, «declarar el valor verdadero
-    no empeora nunca» **solo vale a ppp nativos**: sobre un ráster remuestreado a ×1,25
-    declarar sus 250 ppp verdaderos cuesta **+4,03** puntos con `psm 3`.
+26. **The `pHYs` is a pitfall of a single MOTOR: PaddleOCR, RapidOCR and EasyOCR are
+    INMUNES — MEDIC** (`bench/phys-multimotor.md`, 300 GPU cells + 150 control).
+    About MY IDAT, with the `pHYs` to `unidad=0`, absent, or declaring 70/100/
+    150/200/240/250/300/400 dpi, the three engines return **one `md5` text
+    in the 18 rows (motor × document)**: CER tour **0,00**. And it's not that I'm not
+    they affect them: **don't ask** — probe in execution with a spy dictionary
+    on the `.info` PIL, who consult five times by image (`interlace`,
+    `exif`, `XML:com.adobe.xmp`) **and not one for `dpi` or `aspect`**; PaddleOCR or
+    he even uses PIL (`open('rb')` + `cv2.imdecode`). **None of the three have one
+    resolution parameter in your API.** The same files move to Tesseract until
+    **47,15 points** and reproduce their 33,22 exact. **Consequences: no table of
+    Tesseract CER is comparable to one of the other three if you do not declare with what
+    `pHYs` was measured, and almost no one declares it** (list `bench/phys-multimotor.md`
+    §6). The rule R8 —«the adapter writes the resolution in the ray”—it remains
+    good by determinism, **but his benefit is from a four-engine**.
+    And a nuance that no one had separated: **`pHYs unidad=0` and `pHYs` AUSENTEn
+    identical for Tesseract, 18 of 18 rows**. In addition, "declaring the true value
+    never gets worse» **only worth native dpi**: on a ray to be re-sampled ×1,25
+    declares his 250 real dpi costs **+4,03** points with `psm 3`.
 
-27. **La VÍA de entrada del OCR (ruta o `ndarray`) es una variable del adaptador, y
-    el corpus la esconde — MEDIDO** (`bench/phys-multimotor.md` §5). Sobre los 50
-    rásteres del proyecto, todos en gris, `ruta` y `array` dan el mismo `md5` en **150
-    de 150 pares**: en gris R=G=B y un intercambio RGB/BGR es invisible. Sobre un
-    ráster **en color** la vía vale hasta **12,58 puntos**:
-    - **RapidOCR + ruta + PNG de PALETA: 31,71 % contra 19,13 %.** `LoadImage.
+27. **The OCR Entry Way (ruta or `ndarray`) is a adapter variable, and
+    the corpus hides it — MEDIDO** (`bench/phys-multimotor.md` §5). On the 50
+    project sters, all in gray, `ruta` and `array` give the same `md5` in **150
+    of 150 pairs**: in grey R=G=B and an exchange RGB/BGR is invisible
+    raster **in color** the track is worth up to **12,58 points**:
+    - **RapidOCR + PALETA PNG + route: 31,71 % against 19,13 %.** `LoadImage.
       img_to_ndarray` solo trata `mode == "1"`, así que un PNG de paleta llega como
-      **matriz 2-D de índices**. **Y `magick` escribe paleta por defecto con ≤256
-      colores**, que es justo un escaneado umbralizado.
-    - **EasyOCR nunca coincide consigo mismo entre vías** (3,36 puntos): con ruta usa
-      `skimage` (**RGB**) para el detector y `cv2.imread` gris para el reconocedor;
-      con `ndarray` usa el array (**BGR**) y `cvtColor`. Pasarle RGB **acerca el CER
-      pero no iguala el texto** — mismo 61,41 %, `md5` distinto.
-    - **PaddleOCR es el único consistente (0,00) y el único que RECHAZA un `ndarray`
-      2-D en gris**, con `ValueError: not enough values to unpack (expected 3, got 2)`.
-    **Un sidecar que decodifique una vez y reparta el array a los tres motores tiene
-    que entregar BGR de tres canales, y no puede dar por hecho que eso equivale a
-    pasar la ruta.**
+      **matrix 2-D of indexes**. **AND `magick` writes default palette with ≤256
+      colors**, that is just a threshold scan.
+    - **EasyOCR never matches itself between tracks** (3,36 points): with route use
+      `skimage` (**RGB**) for the detector and `cv2.imread` grey for the recognizer;
+      with `ndarray` use the array (**BGR**) and `cvtColor`. Pass RGB **about the CER
+      but it doesn't match the text** — same 61,41 %, `md5` different.
+    - **PaddleOCR is the only consistent (0,00) and the only one that ever RECHAZA `ndarray`
+      2-D in gray**, with `ValueError: not enough values to unpack (expected 3, got 2)`.
+    **A steel that decodes once and distributes the array to the three engines has
+    to deliver BGR of three channels, and cannot in fact give that equals
+    pass the route.**
 ```
 
 ---
 
-## 9. Ficheros
+## 9. Files
 
-Todo en **`bench/salidas-phys-multi/`**, con su `MANIFIESTO.md`. **Los 52 PNG (61,2 MB)
-están borrados** y el manifiesto lleva nombre, `sha256`, `md5` de los IDAT, `pHYs`,
-píxeles y **la orden exacta que los reproduce**.
+Everything in **`bench/salidas-phys-multi/`**, with its `MANIFIESTO.md`. **The 52 PNG (61,2 MB) are deleted** and the manifest bears name, `sha256`, `md5` of IDAT, `pHYs`, pixels and **the exact order that reproduces them**.
 
-| fichero | qué es |
+| file | description |
 |---|---|
-| `ocr_eval_d4.py`, `d4_texto.py` | **copias byte a byte** de `bench/salidas-corpus-d4/`, con su `sha256` verificado. Se importan, no se modifican |
-| `ocr_eval_pm.py` | envoltorio: mapa **cerrado** documento → referencia. No reimplementa métrica |
-| `preparar_pm.py` | rasteriza una vez y genera las variantes de `pHYs` **por cirugía de bytes**, sin tocar los IDAT |
-| `sonda_pixeles_pm.py` | prueba que los píxeles son idénticos y el metadato no (`cv2` color/gris y PIL) |
-| `sonda_lectura_pm.py` | **la sonda del encargo**: instrumenta `open`, `cv2.imread/imdecode`, `PIL.Image.open`, `skimage.io.imread` y espía el `.info` |
-| `sonda_canales_pm.py` | separa «orden de canales» de «modo paleta» con las cuatro entradas posibles |
-| `ocr_lote_pm.py` | el arnés: motor × **vía** × variante, n=9, dos testigos con tope, guardia de VRAM, `md5` de entrada y de salida |
-| `tess_pm.py` | el control de Tesseract sobre los mismos ficheros, con `rc` y `Estimating resolution` |
-| `tablas_pm.py` → `tablas.md` | las rejillas, los `md5` únicos, los recorridos y el cotejo ruta/array |
-| `run_a_tess.sh`, `run_b_gpu.sh`, `run_c_color.sh` | las tandas, con `gpu_acquire`/`gpu_release` y `timeout` explícito |
-| `manifiesto_pm.py` → `MANIFIESTO.md` | genera el manifiesto y **borra** los 52 PNG |
-| `json/`, `texto/`, `logs/` | las 462 celdas, la salida literal de OCR de cada una y el registro de las trece tandas y las tres sondas |
+| `ocr_eval_d4.py`, `d4_texto.py` | **copies byte a byte** of `bench/salidas-corpus-d4/`, with its `sha256` they matter, they don't change |
+| `ocr_eval_pm.py` | envoltorio: map **closed** document → reference. No metric reimplementation |
+| `preparar_pm.py` | rasterizes once and generates the variants of `pHYs` **bytes surgery**, without touching IDAT |
+| `sonda_pixeles_pm.py` | proves that pixels are identical and metadata is not (`cv2` color/gris and PIL) |
+| `sonda_lectura_pm.py` | **the probe of the order**: instrumenta `open`, `cv2.imread/imdecode`, `PIL.Image.open`, `skimage.io.imread` and spy the `.info` |
+| `sonda_canales_pm.py` | separates “channel order” from “pale mode” with the four possible inputs |
+| `ocr_lote_pm.py` | harness: motor × **via** × variant, n=9, two witnesses with a stop, VRAM guard, `md5` input and output |
+| `tess_pm.py` | control of Tesseract on the same files, with `rc` and `Estimating resolution` |
+| `tablas_pm.py` → `tablas.md` | the grids, the grids `md5` unique, the routes and the route/array collection |
+| `run_a_tess.sh`, `run_b_gpu.sh`, `run_c_color.sh` | the tandas, with `gpu_acquire`/`gpu_release` and `timeout` explicit |
+| `manifiesto_pm.py` → `MANIFIESTO.md` | generates the manifest and **erased** the 52 PNG |
+| `json/`, `texto/`, `logs/` | the 462 cells, the literal output of OCR each and the record of the thirteen tandas and the three probes |
 
 ---
 
-## 10. Reglas del encargo, cumplidas
+## 10. Rules of the order, completed
 
-| regla | estado |
+| rule | status |
 |---|---|
-| Escribir **solo** en `bench/phys-multimotor.md` y `bench/salidas-phys-multi/**` | **Cumplida.** `git status` lo confirma: no se tocó `filex/`, ni `bench/hito7-superficies.md`, ni `bench/scripts/`, ni ningún `.md` maestro |
-| **`CLAUDE.md` no se edita**; el texto propuesto va **al final** | **Cumplida** (§8) |
-| `bench/salidas-referencia/referencia.json` solo lectura | **Cumplida.** Ni abierto |
-| Arneses compartidos copiados, no modificados | **Cumplida.** `ocr_eval.py` no se abrió; `ocr_eval_d4.py` y `d4_texto.py` copiados con `sha256` verificado; `ocr_motor.py`, `ocr_lote_km.py`, `tess_psm.py`, `raster_psm.py` **leídos y no tocados** |
-| Nada instalado en los venvs | **Cumplida.** Solo se ejecutaron |
-| **Lock de GPU** en todo lo que usa la tarjeta | **Cumplida.** Tres adquisiciones y tres liberaciones; la tanda de Tesseract es CPU y **no lo tomó**, a propósito |
-| **Dispositivo fijado** (trampa 11) | **Cumplida.** `cuda` en los tres motores GPU, CPU en Tesseract, declarado celda a celda. Y se aporta una corroboración nueva de la trampa: mismo CER, distinto `md5`, entre CPU y GPU |
-| **Registrar el `rc`** (trampa 25) | **Cumplida.** `rc` en las 150 celdas de Tesseract (150 a 0) y la excepción exacta en las 312 en proceso (0 excepciones). Las celdas de 0 bytes van con su `rc` al lado |
-| Timeouts explícitos | **Cumplida.** `timeout` en las trece tandas, `timeout=600` en cada `magick`/`gs`/`tesseract`, `stdin=DEVNULL` en todas |
-| Determinismo **comprobado**, no supuesto | **Cumplida.** `determinista` se calcula comparando los n=9 textos de cada celda: **462 de 462** |
-| Documentos con referencia larga (trampa 9) | **Cumplida.** Cuatro de los cinco usan la de 610 caracteres; `escaneado_d3` usa la de 79 y va marcado ‡ |
-| Evaluador declarado y acentuado (trampa 10) | **Cumplida** (cabecera y §1) |
-| No sobremuestrear (trampa 6) | **Cumplida.** ppp nativos leídos con `pypdfium2`; ×1,00 es el nativo de cada documento. El único punto remuestreado (×1,25) está declarado como tal |
-| **Sondear en ejecución, no deducir** | **Cumplida**, y es el núcleo del informe: la premisa de G3 (*«reciben arrays»*) resultó **falsa** y la conclusión (*«son inmunes»*) resultó **cierta por otro motivo** |
-| Dos testigos de ruido, con tope | **Cumplida.** Tope de 20 s, `testigo_topado = false` en las trece tandas; tres tandas declaradas **sucias** con su causa |
-| Dos intentos por problema | **Cumplida.** No hizo falta ninguno |
-| No generar código Python con heredocs (trampa 19) | **Incumplida una vez, y declarada** (§7.1) |
-| Borrar los binarios, dejar `MANIFIESTO.md` | **Cumplida.** 52 PNG, 61,2 MB borrados; quedan 1,7 MB de texto |
-| No hacer `git add` ni `git commit` | **Cumplida.** Nada versionado |
+| Write **only** in `bench/phys-multimotor.md` and `bench/salidas-phys-multi/**` | **Met.** `git status` confirms: it was not touched `filex/`, nor `bench/hito7-superficies.md`, nor `bench/scripts/`, no `.md` master |
+| **`CLAUDE.md` not edited**; the proposed text goes **at the end** | **Met** (§8) |
+| `bench/salidas-referencia/referencia.json` just reading | **Met.** No open |
+| Copyed, unmodified shared harness | **Met.** `ocr_eval.py` it didn't open; `ocr_eval_d4.py` and `d4_texto.py` copied with `sha256` verified; `ocr_motor.py`, `ocr_lote_km.py`, `tess_psm.py`, `raster_psm.py` **read and not touched** |
+| Nothing installed in the venvs | **Met.** They just ran |
+| **GPU Lock** in everything that the card uses | **Met.** Three acquisitions and three releases; Tesseract's batch is CPU and **he didn't take it**, intentionally |
+| **Fixed** (pitfall 11) | **Met.** `cuda` in the three GPU engines, CPU in Tesseract, declared cell to cell. And there is a new corroboration of the pitfall: same CER, different `md5`, between CPU and GPU |
+| **Register `rc`** (pitfall 25) | **Met.** `rc` in the 150 cells of Tesseract (150 to 0) and the exact exception in the 312 in process (0 exceptions 0 bytes go with her `rc` next |
+| Explicit timeouts | **Met.** `timeout` in the thirteen sodas, `timeout=600` each `magick`/`gs`/`tesseract`, `stdin=DEVNULL` in all |
+| Determinism **verified**, no, no, no | **Met.** `determinista` is calculated by comparing the n=9 texts of each cell: **462 of 462** |
+| Documents with long reference (pitfall) 9) | **Met.** Four of the five use the one 610 characters; `escaneado_d3` use the 79 and it's marked ‡ |
+| Declared and accentuated evaluator (pitfall) 10) | **Met** (head and head §1) |
+| Don't oversample (pitfall) 6) | **Met.** native dpi read with `pypdfium2`; ×1,00 is the native of each document. The only point that has been removed (×1,25) is declared as such |
+| **Sondear in execution, not deducting** | **Met**, and is the core of the report: the premise G3 (*«receive arrays»*) turned out **false** and conclusion (*«they're immune»*) turned out **for another reason** |
+| Two noise witnesses, with a tope | **Met.** Top of the 20 s, `testigo_topado = false` in the thirteen tandas; three tandas declared **dirty** with his cause |
+| Two attempts at trouble | **Met.** No need |
+| Do not generate Python code with heredocs (trampas) 19) | **Once violated, and declared** (§7.1) |
+| Delete the binaries, let `MANIFIESTO.md` | **Met.** 52 PNG, 61,2 MB deleted; left 1,7 MB text |
+| Don't do it `git add` nor `git commit` | **Met.** Nothing versioned |

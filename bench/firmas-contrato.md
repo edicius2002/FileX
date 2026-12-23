@@ -1,236 +1,187 @@
-# El vocabulario de firmas del contrato: qué es deuda nuestra y qué es propiedad de los formatos
+# Format signature terminology in the verification contract
 
-**Encargo F1** — C14 de `ESTADO-Y-REPARTO.md` §3.C, abierto por `bench/aristas-nominales.md` §11.3:
-*«el punto 1 del contrato solo fue evaluable en el 12 % de los destinos de una muestra de 498 aristas;
-ampliar el vocabulario de firmas del verificador (hoy 24 nombres) es trabajo pendiente»*.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/firmas-contrato.md)
 
-**Fecha:** 21 de agosto de 2026.
-**Máquina:** Windows 10, 12 núcleos, Python 3.11.9, ffmpeg N-121159, ImageMagick 7.1.2-21 Q16-HDRI,
-Ghostscript 10.07, contenedor `filex-convertx` (Debian forky/sid) con sus 20 motores.
-**Sin GPU y sin pedir su lock. Sin dependencias nuevas:** `bench/scripts/verificador.py` sigue siendo
-biblioteca estándar de Python y nada más — no hay `file` ni `libmagic` en este Windows y la tabla se
-ha construido ejecutando los motores, no leyendo especificaciones.
-**Salidas:** `bench/salidas-firmas/` (1,9 MB, **todo texto**, con `MANIFIESTO.md`).
+**Task F1** — C14 of `ESTADO-Y-REPARTO.md` §3.C, open by `bench/aristas-nominales.md` §11.3:
+*«point 1 only the contract was evaluated in the 12 % of destinations of a sample of 498 edges;
+expand the vocabulary of verifier signatures (today 24 names) is work pending»*.
 
-> Cada afirmación va marcada **MEDIDO** o **PENDIENTE**.
-> **Otros dos agentes corrían en paralelo.** Las cifras relativas dentro de cada tanda son sólidas;
-> los **milisegundos absolutos no son comparables con los de otros informes** y se dice dónde importa.
-> Todas las tandas de coste llevan **los dos testigos de ruido**, con tope propio en el de proceso.
+**Date:** 21 August 2026.
+**Machine:** Windows 10, 12 cores, Python 3.11.9, FFmpeg N-121159, ImageMagick 7.1.2-21 Q16-HDRI, Ghostscript 10.07, container `filex-convertx` (Debian forky/sid) with its 20 engines.
+**No GPU and no request for your lock. No new units:** `bench/scripts/verificador.py` remains the standard library of Python and nothing else — there is no `file` nor `libmagic` on this Windows and the table has been built running the engines, not reading specifications.
+**Outputs:** `bench/salidas-firmas/` (1,9 MB, **text**, with `MANIFIESTO.md`).
 
----
-
-## 0. Las tres frases obligatorias, y seis más
-
-1. **La fracción de destinos reales con el punto 1 del contrato evaluable sube del 12,4 % al 54,2 %**
-   sobre la misma muestra de 498 aristas de E1, reejecutada entera con las mismas semillas y la misma
-   invocación. Sobre las 598 (498 + 100 del estrato PDF), del 18,9 % al 58,0 %; y sobre las 386 que sí
-   entregan un fichero, del 16,1 % al 69,9 %. **MEDIDO.** *(§5.1)*
-2. **Falsos positivos que añade sobre las 53 salidas del patrón oro: CERO**, con los dos motores, y con
-   los mismos 3 avisos en proceso y 4 con subprocesos que publicaron los tres informes anteriores del
-   verificador. Los 5 fallos documentados siguen atrapados y se añaden **6 fallos fabricados nuevos**
-   que el vocabulario viejo no veía. **MEDIDO.** *(§6.1)*
-3. **Del 88 % que no se evaluaba (436 de 498), el 47,9 % era deuda nuestra —firmas que existen y no
-   teníamos— y el 17,2 % es propiedad de los formatos: no hay marcador que reconocer.** Queda un 9,2 %
-   de deuda abierta y un 25,7 % en el que no hay fichero que juzgar porque la arista falla antes.
-   **Descontando esas 112, el reparto es 64,5 % deuda nuestra frente a 23,1 % propiedad del formato.**
-   **MEDIDO.** *(§5.3)*
-4. **La distinción no es teórica: 90 de los 381 formatos con veredicto (23,6 %) NO TIENEN marcador**, y
-   se ha medido, no deducido — escribiéndolos dos o tres veces con contenidos distintos y comprobando
-   que no comparten ni un byte en posición fija. Píxeles crudos, fax CCITT, PCM crudo y markup en
-   fragmento. **MEDIDO.** *(§2, §3)*
-5. **Y un marcador no identifica un formato: el 67,4 % de los que lo tienen lo COMPARTEN.** Quince
-   formatos empiezan por `PK\x03\x04` y otros quince por `<?xml`. Decir «es un ZIP» es verdad; decir
-   «es un DOCX» exige abrir el ZIP. **MEDIDO.** *(§3.3)*
-6. **El fallo emblemático del proyecto se reproduce con un motor real y 22 destinos a la vez:**
-   `magick x.png y.group4` devuelve **rc=0** y entrega **un PNG**. Igual con `.null`, `.mvg`, `.msl`,
-   `.data`, `.vid`, `.flif`… **Ni el vocabulario viejo ni el nuevo lo atrapan por firma**, porque para
-   eso habría que saber qué firma esperar de `.group4` y `.group4` no tiene ninguna. Lo atrapa una
-   regla que no necesita saberlo —**G6: la salida tiene la misma firma que la entrada**— que cuesta 0 y
-   pasa de **0/22 a 22/22**. **MEDIDO.** *(§7.1)*
-7. **La respuesta a la pregunta de diseño es que NO basta con los puntos 2-5, y por una razón
-   estructural: la sonda del contrato lee CABECERAS, y un formato sin marcador tampoco tiene cabecera.**
-   Sobre un `.rgb` el verificador declaraba `1_firma`, `3_propiedades` y `4_pedido` **cubiertos** habiendo
-   medido cero. Corregido: ahora dice que no puede. **MEDIDO.** *(§7.2)*
-8. **El coste no se mueve.** `firma_real` sobre PNG, JPEG, MP4, PDF y FLAC: **0,047–0,065 ms**, igual
-   que con 24 nombres. La única vía cara es el ZIP, que abre el directorio central para separar
-   docx/xlsx/pptx/epub/odt: **0,255 ms, y solo la pagan los ZIP**. **MEDIDO.** *(§6.3)*
-9. **Y dos fallos del propio verificador encontrados al medir, los dos corregidos:** `csv.Error` **no es
-   subclase de `ValueError`**, así que el «TXT» de 156 MB de ImageMagick **tumbaba el proceso**; y un
-   `.html` se clasificaba como CSV y disparaba `D2 número de campos no constante` —el falso positivo que
-   `bench/contrato-quinto-punto.md` §3.1 llamó *«un falso positivo que acierta por casualidad»*—.
-   **MEDIDO.** *(§8)*
+> Each statement is marked **MEASURED** or **PENDING**.
+> **Two other agents ran in parallel.** Relative figures within each batch are solid;
+> the **absolute milliseconds are not comparable to those of other reports** and it's said where it matters.
+> All the cost tandas carry **the two noise witnesses**, with its own end in the process.
 
 ---
 
-## 1. El universo: qué destinos hay que verificar de verdad
+## 0. The three mandatory sentences, and six more
 
-`analysis/00-matriz-formatos.md` publica **896 formatos de entrada y 503 de salida** declarados por los
-20 adaptadores de ConvertX. Reextraídos con el mismo parser que usó E1 (`_formatos.py`, que reproduce
-exactamente ffmpeg 473/202 e ImageMagick 245/183) salen **895 y 502**. **La diferencia de uno en cada
-columna no se ha localizado y se declara**; todo lo que sigue usa 502, que es la cifra que este informe
-puede reproducir. **MEDIDO.**
+1. **The actual destinies fraction with the point 1 of the assessed contract, 12,4 % to the 54,2 %** on the same sample 498 edges of E1, with the same seeds and the same invocation 598 (498 + 100 of the PDF stratum, of the 18,9 % to the 58,0 %; and on 386 that they do deliver a file, 16,1 % to the 69,9 %. **MEASURED.** *(§5.1)*
+2. **Positive False that adds on 53 gold standard outputs:**, with the two engines, and with the same 3 notices in process and 4 with subprocesses that published the three previous reports of the verifier 5 documented failures remain trapped and added **6 new manufactured failures** that old vocabulary didn't see. **MEASURED.** *(§6.1)*
+3. **Of the 88 % not evaluated (436 of 498), the 47,9 % our debt — you claim that they exist and we didn’t have—and the 17,2 % is the property of the formats: there is no marker to recognize.** There's a left one 9,2 % and an open debt 25,7 % in which there is no file to judge because the edge fails before.
+   **Uncovering those 112, the cast is 64,5 % our debt to the 23,1 % format ownership.**
+   **MEASURED.** *(§5.3)*
+4. **The distinction is not theoretical: 90 of the 381 formats with veredicto (23,6 %) They're not even a marker**, and has been measured, not deduced — by writing them two or three times with different contents and checking that they do not share a byte in fixed position. Pixels raw, fax CCITT, raw PCM and markup in fragment. **MEASURED.** *(§2, §3)*
+5. **And a marker doesn't identify a format: 67,4 % of those who have it.** Fifteen formats start by `PK\x03\x04` and another fifteen `<?xml`. To say “is a ZIP” is true; to say “is a DOCX” requires the opening of the ZIP. **MEASURED.** *(§3.3)*
+6. **The emblematic failure of the project is reproduced with a real motor and 22 destinations at once:**
+   `magick x.png y.group4` returns **rc=0** and delivery **a PNG**. Same with `.null`, `.mvg`, `.msl`,
+   `.data`, `.vid`, `.flif`… **Neither the old vocabulary nor the new one catches him by signature**, because for that it would have to know what signature to expect `.group4` and `.group4` he's got a rule that he doesn't need to know —**G6: the output has the same signature as the entrance**— which costs 0 and it goes from **0/22 to 22/22**. **MEASURED.** *(§7.1)*
+7. **The answer to the design question is that it is NOT enough to do the points 2-5, and for a structural reason: the contract probe reads CABECERAS, and a format without a marker also has no header.** On a `.rgb` the verifier declared `1_firma`, `3_propiedades` and `4_pedido` **covered** having measured zero. Corrected: now says he can't. **MEASURED.** *(§7.2)*
+8. **Cost doesn't move.** `firma_real` on PNG, JPEG, MP4, PDF and FLAC: **0,047–0,065 ms**, like with 24 the only way to face is the ZIP, which opens the central directory to separate docx/xlsx/pptx/epub/odt: **0,255 ms, and only the ZIPs pay for it**. **MEASURED.** *(§6.3)*
+9. **And two faults of the own verifier found when measuring, the two corrected:** `csv.Error` **it's not subclass `ValueError`**, so the TXT of 156 MB of ImageMagick **tore the process down**; and a
+   `.html` it was classified as CSV and shot `D2 número de campos no constante` —the false positive
+   `bench/contrato-quinto-punto.md` §3.1 call *«a false positive that happens by chance»*—.
+   **MEASURED.** *(§8)*
 
-Los que hay que verificar son **los 502 de salida**: el punto 1 juzga lo que se entrega.
+---
 
-**Los tres proxies de demanda**, porque priorizar por orden alfabético habría sido gastar el trabajo
-donde no se pide nada:
+## 1. The universe: what fates must be truly verified
 
-| Proxy | Qué es | Tamaño |
+`analysis/00-matriz-formatos.md` public **896 input and input formats 503 output** declared by the 20 convertX adapters. Retracted with the same pair that you used E1 (`_formatos.py`, which reproduces exactly FFmpeg 473/202 e ImageMagick 245/183) appear **895 and 502**. **The difference of one in each column has not been located and declared**; all he's wearing 502, that is the figure that this report
+can play. **MEASURED.**
+
+The ones to verify are **the 502 output**: point 1 judges what is given.
+
+**The three proxies of demand**, because prioritizing in alphabetical order would have been spending the job where nothing is asked:
+
+| Proxy | Description | Size |
 |---|---|---:|
-| **Patrón oro** | las extensiones de destino de las 39 órdenes de `bench/salidas-referencia/referencia.json` | **17** |
-| **SnapOtter** | el catálogo de entrada de `repos/orchestrators/SnapOtter/.../modality.ts` | **86** |
-| **Consenso del sector** | cuántos de los 20 adaptadores declaran ese formato como salida | 1–8 |
+| **Gold standard** | destination extensions of the 39 orders `bench/salidas-referencia/referencia.json` | **17** |
+| **SnapOtter** | the catalogue of entry `repos/orchestrators/SnapOtter/.../modality.ts` | **86** |
+| **Sectoral consensus** | how many of the 20 adapters declare that format as output | 1–8 |
 
-Los 17 del patrón oro (`pdf png jpg webp mp4 mp3 flac wav csv gif avif m4a opus json mkv webm tif`)
-son los que un producto sirve todos los días, y **el vocabulario viejo ya los cubría**. La pregunta de
-C14 no es sobre ellos: es sobre los otros 485.
+The 17 of the gold standard (`pdf png jpg webp mp4 mp3 flac wav csv gif avif m4a opus json mkv webm tif`) are the ones that a product serves every day, and **the old vocabulary already covered them**. The question of C14 it is not about them: it is about others 485.
 
 ---
 
-## 2. El método: sondear en ejecución, no deducir
+## 2. The method: probe in execution, not deduce
 
-**No hay `file` ni `libmagic` en este Windows, y leer una tabla de bytes mágicos de un manual sería
-exactamente lo que este repositorio lleva refutando desde el principio** —`av1_nvenc` aparece listado y
-no funciona—. Así que la tabla se ha construido ejecutando:
+**There is no `file` nor `libmagic` on this Windows, and reading a magical byte table from a manual would be exactly what this repository has been refuting from the beginning** —`av1_nvenc` it appears listed and does not work. So the table has been built running:
 
-> **Cada formato de salida se escribe DOS O TRES VECES con contenidos deliberadamente distintos y se
-> mira en qué posiciones de los 64 primeros bytes coinciden TODAS las muestras.**
+> **Each output format is written DOS or TRES VECES with deliberately different content and looks at which positions of the 64 first bytes match ALL samples.**
 >
-> - hay posiciones estables → el formato tiene marcador;
-> - no hay ninguna → el formato **no tiene marcador**, y eso es una respuesta, no una laguna.
+> - there are stable positions → format has marker;
+> - there's no → format **no marker**, and that's an answer, not a lagoon.
 
-**Cobertura del censo — MEDIDO:**
+**Coverage of census — MDD:**
 
-| Motor | Dónde | Destinos declarados | Escritos |
+| Engine | Where | Declared destinations | Written |
 |---|---|---:|---:|
 | ffmpeg | Windows | 202 | 157 |
 | ImageMagick | Windows | 183 | 174 |
-| Ghostscript | Windows | 18 dispositivos mapeados | 17 |
-| graphicsmagick, vips, pandoc, inkscape, potrace, assimp, dasel, libjxl, libheif, vtracer, resvg, dvisvgm, libreoffice, calibre | contenedor `filex-convertx` | 162 exclusivos | — |
-| **Total de los 502** | | **502** | **423 (84,3 %)** |
+| Ghostscript | Windows | 18 maped devices | 17 |
+| graphicsmagick, vips, Pandoc, inkscape, potrace, assimp, dasel, libjxl, libheif, vtracer, resvg, dvisvgm, LibreOffice, calibre | container `filex-convertx` | 162 exclusive | — |
+| **Total, 502** | | **502** | **423 (84,3 %)** |
 
-Los **79 restantes** no los escribe ningún motor de esta máquina ni del contenedor. **No se rellenan
-con una suposición: se declaran.** Casi todos son formatos que E1 ya había refutado por otra vía
-(`302`, `ac4`, `avs3`, `dnxhd`, `dts`, `dv`, `gsm`, `gxf`, `h261`, `h263`, `mlp`, `thd`…: `Encoder not
-found` o `received no packets`).
+The **79 remaining** he doesn't write any engines of this machine or the container. **They are not filled with an assumption: they are declared.** Almost all are formats that E1 I had already refuted another way (`302`, `ac4`, `avs3`, `dnxhd`, `dts`, `dv`, `gsm`, `gxf`, `h261`, `h263`, `mlp`, `thd`…: `Encoder not found` or `received no packets`).
 
-### 2.1 Las tres respuestas, no dos
+### 2.1 The three answers, not two
 
-| Categoría | Qué significa | Qué hace el contrato |
+| Category | What does it mean | What does the contract do |
 |---|---|---|
-| **1 · Evaluable y lo evaluamos** | hay marcador y está en la tabla | evalúa el punto 1 |
-| **2 · Evaluable y NO lo evaluamos** | hay marcador y falta la entrada | **deuda**: hay que cerrarla |
-| **3 · No evaluable por naturaleza** | no hay marcador que reconocer | **NO APLICA**, y se dice así |
+| **1 · Evaluable and evaluated** | there's a marker and it's on the board | evaluates the point 1 |
+| **2 · Evaluable and we do not evaluate** | there is a marker and missing the entrance | **debt**: we have to close it |
+| **3 · Not assessed by nature** | there's no marker to recognize | **Not applicable**, and it's said that |
 
-**«No aplica» y «no lo sé» no son lo mismo, y el verificador no las distinguía.** Hasta hoy
-`cobertura["1_firma"]` valía `True` **incondicionalmente**: declaraba el punto 1 cubierto en el 100 %
-de los ficheros mientras E1 medía que solo era evaluable en el 12 % de los destinos. **Es el mismo fallo
-de `markitdown-mcp` que este repositorio lleva citando desde el principio, dentro de su propio
-verificador.** Corregido: `cobertura["1_firma"]` es `True` si se evaluó **o si el formato no tiene
-marcador**, y `False` si simplemente no está en la tabla.
+**«It does not apply» and “I don’t know” are not the same, and the verifier did not distinguish them.** To this day
+`cobertura["1_firma"]` I was worth it `True` **unconditionally**: declared the point 1 covered in the 100 % of files while E1 I was only evaluated in the 12 % of destinations. **It's the same fault `markitdown-mcp` that this repository has been quoting from the beginning, within its own verifier.** Fixed: `cobertura["1_firma"]` is `True` if evaluated **or if the format doesn't have
+marker**, and `False` if it's just not on the board.
 
-### 2.2 Dos falsos positivos del método, pagados y corregidos
+### 2.2 Two false positives of the method, paid and corrected
 
-**Refutar el propio arnés antes de publicar es parte del método.** El primer censo dio dos clases de
-«marcador» que no lo eran:
+**Refuting the harness itself before publishing is part of the method.** The first census gave two classes of "marker" that were not:
 
-| # | Síntoma | Causa | Corrección |
+| # | Symptom | Cause | Correction |
 |---|---|---|---|
-| 1 | los formatos de **PCM crudo** (`sb`, `ub`, `sw`, `uw`, `al`, `ul`, `pcm`, `dfpwm`, `g722`, `sbc`, `msbc`, `latm`, `loas`) salían con un prefijo común de **64 bytes** | las dos semillas de audio eran **dos senos de fase 0**, y la pista de audio de los dos vídeos era **el mismo seno de 440 Hz**. El «marcador» era la señal | tres audios distintos (seno 440 Hz, **ruido blanco**, seno 110 Hz) y una pista de audio distinta en cada vídeo |
-| 2 | `info` (ruta completa), `shtml` (`<map name="…`), `uil`, `pdb` salían con prefijos largos | esos formatos **estampan el nombre o la ruta del fichero** en la cabecera, y mis dos muestras se llamaban parecido | cada muestra se escribe en **un directorio distinto y con un nombre distinto** (`d0/v7.x` y `x1/w7919.x`) |
+| 1 | the formats of **Raw PCM** (`sb`, `ub`, `sw`, `uw`, `al`, `ul`, `pcm`, `dfpwm`, `g722`, `sbc`, `msbc`, `latm`, `loas`) they were dating a common prefix **64 bytes** | the two audio seeds were **two phase breasts 0**, and the audio track of the two videos was **the same bosom 440 Hz**. The «marker» was the sign | three different audios (synthesis 440 Hz, **white noise**, breast 110 Hz) and a different audio track in each video |
+| 2 | `info` (complete route), `shtml` (`<map name="…`), `uil`, `pdb` they were going out with long prefixes | those formats **the name or route of the file** in the head, and my two samples were called similar | each sample is written in **a different directory with a different name** (`d0/v7.x` and `x1/w7919.x`) |
 
-Con la corrección, los 13 formatos de PCM crudo pasan de «tienen marcador de 64 bytes» a **«no tienen
-ni uno»**, que es la verdad. **MEDIDO.**
+With the correction, the 13 raw PCM formats pass from “have marker 64 bytes» a **«they don't have one»**, that is the truth. **MEASURED.**
 
-### 2.3 El control de tres semillas sobre pandoc — la refutación más limpia del informe
+### 2.3 Control of three seeds over Pandoc — the cleanest refutation of the report
 
-Las dos semillas de markdown del censo **empiezan las dos por un título**. Los 64 destinos de pandoc
-heredaban esa estructura y aparecían con prefijos de 2 a 5 bytes (`==`, `=====`, `{#`,
-`\begin{frame}{`, `<section id="`…) que parecían marcadores.
+The two markdown seeds of the census **start both by a title**. The 64 Pandoc destinations inherited that structure and appeared with prefixes 2 to 5 bytes (`==`, `=====`, `{#`,
+`\begin{frame}{`, `<section id="`…) they seemed to be markers.
 
-Se añadió **una tercera semilla que empieza por prosa llana** y se repitieron los 64 (`_cont_pandoc3.py`):
+It was added **a third seed beginning with prose plain** and repeated 64 (`_cont_pandoc3.py`):
 
-> **42 de los 64 destinos de pandoc pierden el prefijo ENTERO. MEDIDO.**
+> **42 of the 64 Pandoc destinations lose the ENTERE prefix.**
 > `asciidoc`, `commonmark`, `context`, `djot`, `docbook`, `docbook4`, `docbook5`, `dokuwiki`, `gfm`,
-> `haddock`, **`html`, `html4`, `html5`**, `jats` (los cuatro), `jira`, `latex`, `man`, `markdown` (los
-> cuatro), `markua`, `mediawiki`, `ms`, `muse`, `opml`, `org`, `plain`, `rst`, `tei`, `textile`,
+> `haddock`, **`html`, `html4`, `html5`**, `jats` (the four), `jira`, `latex`, `man`, `markdown` (the four), `markua`, `mediawiki`, `ms`, `muse`, `opml`, `org`, `plain`, `rst`, `tei`, `textile`,
 > `typst`, `xwiki`, `zimwiki`, `biblatex`, `bibtex`.
 
-Los 22 que **sí** conservan prefijo con tres semillas son los que van dentro de un envase o llevan
-preámbulo fijo: `docx`, `epub`, `epub2`, `epub3`, `odt`, `pptx`, `pdf`, `rtf`, `json`, `csljson`,
+The 22 that **yes** they keep prefix with three seeds are those that go inside a container or carry a fixed preamble: `docx`, `epub`, `epub2`, `epub3`, `odt`, `pptx`, `pdf`, `rtf`, `json`, `csljson`,
 `ipynb`, `icml`, `fb2`, `opendocument`, `chunkedhtml`, `htmlz`, `beamer`, `revealjs`, `s5`, `slidy`,
 `slideous`, `dzslides`, `texinfo`.
 
-**La lección, y vale para todo el censo:** *un prefijo común entre dos muestras no es un marcador hasta
-que se ha probado con una muestra que rompa la estructura compartida.* Sin la tercera semilla, este
-informe habría declarado 42 formatos de markup «evaluables» y habría metido 42 entradas inútiles —y
-peligrosas— en la tabla.
+**The lesson, and it's worth the whole census:** *a common prefix between two samples is not a marker until it has been tested with a sample that breaks the shared structure.* Without the third seed, this report would have declared 42 «evaluable» markup formats and would have been 42 useless — and dangerous — entries on the table.
 
-### 2.4 Lo que el método no puede decidir, declarado
+### 2.4 What the method cannot decide, declared
 
-| Límite | Cuántos | Por qué |
+| Limit | How many | Why |
 |---|---:|---|
-| **Un solo escritor por formato** | la mayoría | un prefijo estable puede ser del **formato** o del **escritor**. `# ImageMagick pixel enumeration`, `# File produced by OpenAsset…`, `solid AssimpScene`, `; FBX 7.5.0 project file`, `GIMP Palette` son banners del motor. Con un solo escritor no se pueden separar: **21 formatos quedan declarados indeterminados por esto** |
-| **El motor escribió otra cosa** | **22** | `magick x.png y.group4` entrega un PNG. La muestra describe al motor, no al formato (§7.1) |
-| **Marcador más allá del byte 512** | 4 | `pict` lo tiene en el 522, `pcd` en el 0x800. La sonda lee 512 bytes de una vez y no los ve |
-| **No escribible** | 79 | ningún motor local ni del contenedor lo produce |
+| **A single writer by format** | most | a stable prefix can be from **format** or **writer**. `# ImageMagick pixel enumeration`, `# File produced by OpenAsset…`, `solid AssimpScene`, `; FBX 7.5.0 project file`, `GIMP Palette` are banners of the engine. With a single writer you can’t separate: **21 formats are declared undetermined by this** |
+| **The engine wrote something else** | **22** | `magick x.png y.group4` the sample describes the engine, not the format (§7.1) |
+| **Marker beyond byte 512** | 4 | `pict` he's got it on him 522, `pcd` 0x800 512 bytes at once and does not see them |
+| **Not awkward** | 79 | no local motor or container produces it |
 
 ---
 
-## 3. El censo: los 502 destinos en las tres categorías
+## 3. The census: the 502 destinations in the three categories
 
-**MEDIDO** (`categorias.json`, `_categorias.py`):
+**MEASURED** (`categorias.json`, `_categorias.py`):
 
-| Categoría | Vocabulario **viejo** (24 nombres) | Vocabulario **nuevo** |
+| Category | Vocabulary **old** (24 names) | Vocabulary **new** |
 |---|---:|---:|
-| **1 · Evaluable y lo evaluamos** | **33 (6,6 %)** | **298 (59,4 %)** |
-| **2 · Evaluable y NO lo evaluamos (deuda)** | 262 (52,2 %) | **12 (2,4 %)** |
-| **3 · No evaluable por naturaleza** | 90 (17,9 %) | **106 (21,1 %)** |
-| — · Indeterminado (declarado, no rellenado) | 117 (23,3 %) | 86 (17,1 %) |
+| **1 · Evaluable and evaluated** | **33 (6,6 %)** | **298 (59,4 %)** |
+| **2 · Evaluable and We DO NOT evaluate it (debtedness)** | 262 (52,2 %) | **12 (2,4 %)** |
+| **3 · Not assessed by nature** | 90 (17,9 %) | **106 (21,1 %)** |
+| — · Determined (declared, not filled) | 117 (23,3 %) | 86 (17,1 %) |
 
-Y el reparto que responde a la pregunta del encargo, **sobre los 469 destinos que el vocabulario viejo
-no evaluaba**:
+And the cast that answers the question of the commission, **on the 469 destinations that old vocabulary did not evaluate**:
 
-| | Destinos | % |
+| | Targets | % |
 |---|---:|---:|
-| **Era deuda nuestra, y está cerrada** | **265** | **56,5 %** |
-| **Es propiedad de los formatos: no hay marcador** | **106** | **22,6 %** |
-| Sigue siendo deuda | 12 | 2,6 % |
-| Indeterminado | 86 | 18,3 % |
+| **It was our debt, and it's closed** | **265** | **56,5 %** |
+| **It is the property of the formats: no marker** | **106** | **22,6 %** |
+| It's still debt | 12 | 2,6 % |
+| Determined | 86 | 18,3 % |
 
-> **Sobre los 381 formatos con veredicto de marcador: 291 lo tienen (76,4 %) y 90 no (23,6 %).**
-> **MEDIDO.** Casi uno de cada cuatro formatos de salida que ConvertX declara **no puede tener el punto
-> 1 del contrato, y no por culpa nuestra.**
+> **On the 381 formats with marker verdict: 291 they have it (76,4 %) and 90 no (23,6 %).**
+> **MEASURED.** Almost one in four output formats that ConvertX declares **he can't have the point 1 of the contract, and not because of our.**
 
-### 3.1 Los 90 sin marcador, por familia
+### 3.1 The 90 without a marker, by family
 
-| Familia | Ejemplos | Por qué no hay marcador |
+| Family | Examples | Why no marker |
 |---|---|---|
-| **Píxeles crudos** (20+) | `rgb rgba bgr bgra cmyk cmyka gray graya yuv ycbcr uyvy pal map mono bayer` | el fichero **son los píxeles**. La geometría va fuera. Son los mismos 20 que E1 §4.2 encontró que **ImageMagick no puede releer aunque acaba de escribirlos** |
-| **Fax CCITT** | `g3 g4 fax` | datos de compresión crudos, sin contenedor |
-| **PCM crudo** | `sb ub sw uw al ul pcm dfpwm g722 sbc msbc latm loas` | muestras y nada más |
-| **Markup en fragmento** | `md rst org textile typst latex man ms docbook jats tei mediawiki gfm commonmark…` | texto plano. **MEDIDO con tres semillas** (§2.3) |
-| **Cabecera de campos sin constante** | `tga icb vda vst art wbmp otb palm pix rgf hrz strimg mtv` | los primeros bytes son valores, no constantes. *(TGA 2.0 lleva `TRUEVISION-XFILE` **al final** y es opcional: sería otra sonda)* |
-| **Colisión de nombre** | `avs` | la misma extensión son **tres formatos**: la imagen AVS X de ImageMagick, el vídeo Argonaut de ffmpeg y un guion de AviSynth. **Ninguna firma puede decidir cuál se pidió** |
+| **Crude pixels** (20+) | `rgb rgba bgr bgra cmyk cmyka gray graya yuv ycbcr uyvy pal map mono bayer` | the file **it's the pixels**. Geometry goes out 20 that E1 §4.2 found that **ImageMagick can't read it even though he just wrote it** |
+| **Fax CCITT** | `g3 g4 fax` | raw compression data, without container |
+| **Raw PCM** | `sb ub sw uw al ul pcm dfpwm g722 sbc msbc latm loas` | samples and nothing more |
+| **Markup in fragment** | `md rst org textile typst latex man ms docbook jats tei mediawiki gfm commonmark…` | plain text. **MEASURED with three seeds** (§2.3) |
+| **Field head without constant** | `tga icb vda vst art wbmp otb palm pix rgf hrz strimg mtv` | the first bytes are values, not constant. *(TGA 2.0 take a ride `TRUEVISION-XFILE` **at the end** and it is optional: it would be another probe)* |
+| **Name collision** | `avs` | the same extension are **three formats**: ImageMagick's AVS X image, FFmpeg Argonaut video and AviSynth script. **No signature can decide which one was requested** |
 
-### 3.2 Los 12 que siguen en deuda, con su motivo
+### 3.2 The 12 who remain in debt, on their motive
 
-**Ninguno es un olvido: cada uno tiene una razón medida para no estar en la tabla.**
+**None is a forgetfulness: each has a measured reason not to be on the table.**
 
-| Formato | Adaptadores | Motivo |
+| Format | Adapters | Reason |
 |---|---:|---|
-| `pct`, `pict` | 2 | el marcador de PICT está en el **byte 522** y la sonda lee 512 |
-| `pcd`, `pcds` | 2 | `PCD_IPI` está en el **byte 0x800**; los primeros 2 KB son relleno `0xFF` — y ese relleno **casa con el sincronismo de trama de audio MPEG**, así que hoy un `.pcd` se clasifica como `mpegaudio` |
-| `3ds` | 1 | su marcador son **dos bytes, `MM`**, que chocan con el `MM\x00*` de TIFF. Añadirlo compraría un formato y arriesgaría todos los TIFF |
-| `a64`, `apm`, `aptx`, `aptxhd`, `rso`, `rb` | 1 | marcadores de 2 a 6 bytes de formatos con **un solo adaptador**: mucho riesgo de colisión por muy poca demanda |
-| `fbxa` | 1 | el prefijo es `; FBX 7.5.0 project file`, un **banner de escritor** con número de versión dentro |
+| `pct`, `pict` | 2 | PICT marker is on the **byte 522** and the probe reads 512 |
+| `pcd`, `pcds` | 2 | `PCD_IPI` is in the **byte 0x800**; the first 2 KB is filled `0xFF` — and that stuffing **home with the synchronism of audio plot MPEG**, so today a `.pcd` is classified as `mpegaudio` |
+| `3ds` | 1 | their marker are **two bytes, `MM`**, that clash with the `MM\x00*` adding it would buy a format and risk all the TIFFs |
+| `a64`, `apm`, `aptx`, `aptxhd`, `rso`, `rb` | 1 | markers 2 to 6 bytes of formats with **single adapter**: very low risk of collision due to very little demand |
+| `fbxa` | 1 | the prefix is `; FBX 7.5.0 project file`, a **banner of writer** with version number inside |
 
-### 3.3 El matiz que hay que decir aunque no lo pidiera el encargo: un marcador no identifica un formato
+### 3.3 The taper to say even if the order did not ask for it: a marker does not identify a format
 
-**MEDIDO: de los 291 formatos con marcador, 196 (67,4 %) comparten sus cuatro primeros bytes con al
-menos otro formato.** Hay **51 grupos**. Los mayores:
+**MEASURED: 291 formats with marker, 196 (67,4 %) share their first four bytes with at least another format.** There are **51 groups**. The elders:
 
-| Marcador | n | Formatos |
+| Marker | n | Formats |
 |---|---:|---|
 | `PK\x03\x04` | 15 | `docx docm dotx dotm epub epub2 epub3 kepub.epub odt ott odg pptx htmlz txtz 3mf` |
 | `<?xml` | 15 | `svg msvg rsvg svgz collada dae fodt fb2 fxg gimppath htm mpd ttml assxml xml` |
@@ -240,76 +191,63 @@ menos otro formato.** Hay **51 grupos**. Los mayores:
 | `Y\xa6j\x95` | 7 | `ras sun sunras rs im1 im8 im24` |
 | `\x1aE\xdf\xa3` | 6 | `mkv webm av1.mkv h264.mkv h265.mkv h266.mkv` |
 
-**Consecuencia de diseño:** el vocabulario del punto 1 tiene **dos niveles**, y mezclarlos es inflar la
-cifra.
+**Consequences of design:** the point vocabulary 1 has **two levels**, and mixing them is inflating the figure.
 
-- **Nivel de formato**: `firma == "png"` decide que un `.png` es un PNG.
-- **Nivel de familia**: para `.csv`, `.md`, `.html`, `.xml`, `.json`, `.txt`… lo comprobable es *«esto
-  es texto»* o *«esto es XML»*, no *«esto es CSV y no TSV»*. **28 extensiones** están marcadas así
-  (`EXT_FAMILIA`) y el verificador lo dice con un hallazgo `G5 informativo`.
+- **Format level**: `firma == "png"` decides that a `.png` it's a PNG.
+- **Family level**: for `.csv`, `.md`, `.html`, `.xml`, `.json`, `.txt`… the proof is *«this is text»* or *«this is XML»*, no *«this is CSV and not TSV»*. **28 extensions** they're marked like that (`EXT_FAMILIA`) and the verifier says it with a finding `G5 informativo`.
 
-Y hay una excepción cara que sí compensa: **`PK\x03\x04` se desambigua abriendo el ZIP**. La segunda
-pasada lee el miembro `mimetype` sin comprimir (byte 38) para ODF y EPUB, y los nombres de los miembros
-(`word/`, `xl/`, `ppt/`) para OOXML. Cuesta **0,255 ms** y **solo la pagan los ZIP** (§6.3). Sin ella,
-`docx`, `xlsx`, `pptx`, `epub`, `odt`, `ods` y `odp` —siete formatos de máxima demanda— serían
-indistinguibles entre sí.
+And there's a face-to-face exception that does make up: **`PK\x03\x04` it's unchanged opening the ZIP**. The second pass reads the member `mimetype` without compressing (byte 38) for ODF and EPUB, and the names of the members (`word/`, `xl/`, `ppt/`) for OOXML. Cuesta **0,255 ms** and **only the ZIPs pay** (§6.3). Without her,
+`docx`, `xlsx`, `pptx`, `epub`, `odt`, `ods` and `odp` —seven maximum demand formats—will be indistinguishable among themselves.
 
 ---
 
-## 4. El vocabulario ampliado
+## 4. The expanded vocabulary
 
-**MEDIDO** (`vocabulario.json`):
+**MEASURED** (`vocabulario.json`):
 
-| | Antes | Ahora |
+| | Before | Now |
 |---|---:|---:|
-| **Nombres de firma** que `firma_real` puede devolver | **24** | **147** |
-| Entradas de bytes mágicos en `FIRMAS` | 14 | **116** |
-| Marcas `ftyp` de la familia ISO-BMFF | 14 | **39** |
-| **Extensiones en `EXT_A_FIRMAS`** | 26 | **338** |
-| Extensiones declaradas **sin marcador** (`EXT_SIN_FIRMA`) | — | **112** |
-| Extensiones de comprobación de **familia** (`EXT_FAMILIA`) | — | 28 |
+| **Signature names** that `firma_real` can return | **24** | **147** |
+| Magic byte inputs in `FIRMAS` | 14 | **116** |
+| Trademarks `ftyp` of the ISO-BMFF family | 14 | **39** |
+| **Extensions in `EXT_A_FIRMAS`** | 26 | **338** |
+| Extensions declared **without marking** (`EXT_SIN_FIRMA`) | — | **112** |
+| Check extensions **family** (`EXT_FAMILIA`) | — | 28 |
 
-### 4.1 Qué se añadió, y de dónde sale cada cosa
+### 4.1 What was added, and where everything comes from
 
-- **La tabla `FIRMAS`** pasa de 14 a 116 entradas `(desplazamiento, bytes, nombre)`. **Todas salen del
-  censo**, con la cabecera real de al menos dos escrituras del formato guardada en
+- **The table `FIRMAS`** changes from 14 to 116 inputs `(desplazamiento, bytes, nombre)`. **They all leave the census**, with the real header of at least two formatted writings saved in
   `firmas_censo_local.json` / `firmas_censo_contenedor.json`.
-- **Marcadores que no están en el byte 0**: `ftyp` (4), ` EMF` (40), la versión de XWD (4), y
-  **`BOOKMOBI` en el byte 60** para MOBI/AZW3 — donde el prefijo aparente (`Unknown…`) es el **título
-  del libro** que estampa Calibre, no un marcador.
-- **Cuatro predicados en vez de literales**, porque el marcador es un conjunto y no una constante:
-  la familia **PNM** (`P1`..`P7`, `PF`/`Pf`), **PCX** (`0x0A` + versión + codificación + bits),
-  **MPEG-TS** (0x47 cada 188 bytes, y 0x47 en el byte 4 para M2TS) y **audio MPEG frente a ADTS**
-  (los dos empiezan por `FF Ex`; los bits de capa valen `00` en ADTS y nunca en MPEG-1/2 audio).
-- **Refinamiento de envases**: RIFF (webp/wav/avi/rmid), FORM (aiff), ISO-BMFF (39 marcas),
-  **ZIP** (epub/odt/ods/odp/odg/docx/xlsx/pptx) y CFB/OLE.
-- **Refinamiento de texto**: `%!PS`, `{\rtf`, `#EXTM3U`, `WEBVTT`, `[Script Info]`, `YUV4MPEG2`,
-  `;FFMETADATA`, `/* XPM */`, `#define `, y el prólogo XML con su elemento raíz para separar
-  `svg` de `html` de `xml`.
+- **Markers who are not in the byte 0**: `ftyp` (4), ` EMF` (40), the version of XWD (4), and
+  **`BOOKMOBI` in the byte 60** for MOBI/AZW3 — where the apparent prefix (`Unknown…`) is the **title of the book** that the Calibre print, not a marker.
+- **Four preached instead of literal**, because the marker is a set and not a constant:
+  the family **PNM** (`P1`..`P7`, `PF`/`Pf`), **PCX** (`0x0A` + version + encoding + bits),
+  **MPEG-TS** (0x47 each 188 bytes, and 0x47 in byte 4 for M2TS) and **MPEG audio versus ADTS** (both start with `FF Ex`; layer bits are worth `00` in ADTS and never in MPEG-1/2 audio).
+- **Refinement of packaging**: RIFF (webp/wav/avi/rmid), FORM (aiff), ISO-BMFF (39 trademarks),
+  **ZIP** (epub/odt/ods/odp/odg/docx/xlsx/pptx) and CFB/OLE.
+- **Refining of text**: `%!PS`, `{\rtf`, `#EXTM3U`, `WEBVTT`, `[Script Info]`, `YUV4MPEG2`,
+  `;FFMETADATA`, `/* XPM */`, `#define `, and the XML prologue with its root element to separate
+  `svg` of `html` of `xml`.
 
-### 4.2 Las excepciones justificadas por datos
+### 4.2 Data-justified exceptions
 
-`bench/verificador-fidelidad.md` §6 mide que **entre el 5 y el 7 % de un verificador son excepciones que
-no se deducen de la especificación**: 85 líneas la primera vez, 74 la segunda. **Aquí la constante
-reaparece con otra cara**: no son umbrales mal calibrados, son **entradas de la tabla que hubo que
-quitar o corregir porque marcaban como fallo una salida legítima**. No se cuentan en líneas —cada una es
-una línea— pero **ninguna se deduce de una especificación: las seis salieron de ejecutar**.
+`bench/verificador-fidelidad.md` §6 I'm afraid that **between the 5 and the 7 % of a verifier are exceptions that are not deducted from the specification**: 85 lines the first time, 74 the second. **Here the constant reappears with another face**: are not poorly calibrated thresholds, they are **board entries that had to be removed or corrected because they had marked a legitimate output as a fault**. They don't count on lines—each is
+a line—but **no deduces from a specification: the six came out of execution**.
 
-| # | Entrada retirada o corregida | Qué la delató |
+| # | Retired or corrected entry | What a rat |
 |---|---|---|
-| 1 | `.obu` esperaba `flujo_es` (código de arranque Annex-B) | un AV1 OBU **no es Annex-B**: empieza por `12 00 0a`. Salida legítima de ffmpeg marcada `fallo`. Sustituido por un marcador `av1obu` medido en 3 muestras |
-| 2 | `.y4m` esperaba `y4m` y no se detectaba | `YUV4MPEG2` estaba solo en la rama de **texto**, a la que no se llega porque el cuerpo del Y4M es binario. Movido a la tabla de mágicos binarios |
-| 3 | `.avs` esperaba `flujo_es` | la misma extensión son **tres formatos distintos** en tres motores. Movido a `EXT_SIN_FIRMA` con ese motivo escrito |
-| 4 | JBIG **detrás** de ICO en la tabla | comparten `00 00 01 00` y el de JBIG es más largo. Reordenado: un ICO válido no puede declarar 0 imágenes |
-| 5 | `.html`, `.xml`, `.txt` con firma estricta | pandoc emite **fragmentos** sin prólogo: `<h2 …`. Aceptan la familia de texto y se marcan como comprobación de familia |
-| 6 | `.csv`/`.json` mantienen `{"texto"}` | es la comprobación que ya tenían y **sigue atrapando un binario en un destino textual** |
+| 1 | `.obu` I was hoping `flujo_es` (annex-B startup code) | a AV1 OBU **is not Annex-B**: starts by `12 00 0a`. Legitimate departure of marked FFmpeg `fallo`. Replaced by a marker `av1obu` measured on 3 samples |
+| 2 | `.y4m` I was hoping `y4m` and not detected | `YUV4MPEG2` I was alone in the branch of the **text**, to which it is not reached because the body of the Y4M is binary. Moved to the table of magical binary |
+| 3 | `.avs` I was hoping `flujo_es` | the same extension are **three different formats** in three engines `EXT_SIN_FIRMA` for that reason written |
+| 4 | JBIG **behind** ICO in the table | share `00 00 01 00` and the one of JBIG is longer. Reordered: a valid ICO cannot declare 0 images |
+| 5 | `.html`, `.xml`, `.txt` with strict signature | Pandoc emits **fragments** without a prologue: `<h2 …`. They accept the text family and are marked as a family check |
+| 6 | `.csv`/`.json` keep them up `{"texto"}` | it's the check they already had and **continues to catch a binary in a textual destination** |
 
-Las tres primeras las encontró `_valida_tabla.py` **escribiendo los 385 destinos locales y pasando el
-punto 1 sobre cada salida legítima** (§6.2). No se deducen leyendo nada.
+The first three found them `_valida_tabla.py` **writing them 385 local destinations and passing the point 1 on each legitimate output** (§6.2). They don't deduce themselves by reading anything.
 
-### 4.3 Lo que ve quien invoca el verificador
+### 4.3 What you see who invokes the verifier
 
-La CLI no cambia de firma. Lo que cambia es que **ahora dice qué pudo hacer con el punto 1**:
+The CLI doesn't change signature **now he says what he could do with the point 1**:
 
 ```
 python bench/scripts/verificador.py --salida z.rgb --entrada corpus/imagen/tipico.png --destino rgb
@@ -324,268 +262,212 @@ CONTRATO (grupo A)     AVISO      z.rgb
   cobertura: PARCIAL (sin cubrir: 4_alfa, 5_escritura)
 ```
 
-`verificar()` devuelve una clave nueva, **`punto1`**, con cuatro valores —`evaluado`, `familia`,
-`no_aplica`, `sin_vocabulario`— y `punto1_estado(ruta)` la calcula suelta. **Es la respuesta a la
-pregunta de E1 y por eso se publica aparte del veredicto:** cobertura y veredicto son cosas distintas.
+`verificar()` returns a new key, **`punto1`**, with four values —`evaluado`, `familia`,
+`no_aplica`, `sin_vocabulario`— and `punto1_estado(ruta)` the calculate loose. **It's the answer to the question of E1 and that's why it's published apart from the verdict:** coverage and verdict are different things.
 
 ---
 
-## 5. La métrica honesta: la misma muestra de E1, reejecutada
+## 5. The honest metric: the same sample E1, reexecuted
 
-La métrica que pide el encargo no es «cuántas firmas conozco»: es **qué fracción de los destinos reales
-pasa de "no evaluable" a "evaluado"**. Para que la cifra sea comparable con el 12 % de E1 hay que medir
-sobre **la misma muestra**: sus 498 aristas generales más las 100 del estrato PDF, con la misma semilla
-aleatoria, la misma invocación de ConvertX y las mismas semillas de entrada.
+The metric that requests the commission is not "how many signatures I know": it is **what fraction of the actual destinations passes from "non-evaluable" to "evaluated"**. To make the figure comparable to the 12 % of E1 to measure over **the same sample**: his 498 general edges plus 100 the PDF stratum, with the same random seed, the same invocation of ConvertX and the same intake seeds.
 
-`bench/salidas-aristas/` se ha leído y **no se ha tocado**. Su `pool/` estaba borrado —711 MB,
-regenerable— así que `_remuestra.py` rehace las 188 semillas de entrada con la **misma procedencia** que
-E1 registró en `semi_entrada.json`, en un directorio desechable propio. **Las 598 aristas se han vuelto
-a convertir de verdad**, no se ha reinterpretado el JSON: hacía falta para saber si el vocabulario nuevo
-marca como fallo alguna salida legítima.
+`bench/salidas-aristas/` it has been read and **it's not touched**. Your `pool/` I was erased —711 MB, regenerable—so `_remuestra.py` redo the 188 input seeds with the **same provenance** that E1 registered `semi_entrada.json`, in a disposable directory of its own. **The 598 edges have become truly**, JSON has not been reinterpreted: it was necessary to know if the new vocabulary
+mark as a fault any legitimate output.
 
-**El control de que la reejecución es la misma medida — MEDIDO:** pasando el **verificador congelado de
-E1** sobre las salidas nuevas, el punto 1 sale evaluable en **62 de 498 = 12,4 %**, que es
-**exactamente** lo que publicó `aristas-nominales.md` §2. En el estrato PDF sale 50 frente a sus 51
-(una arista de diferencia). **La reejecución reproduce el punto de partida.**
+**The control that the remediation is the same measure — MEASURED:** passing the **freezer E1** on new outputs, the point 1 is evaluated in **62 of 498 = 12,4 %**, which is
+**exactly** what he published `aristas-nominales.md` §2. In the PDF stratum it leaves 50 compared with his 51 (a different edge). **Reexecution reproduces the starting point.**
 
-### 5.1 La cifra
+### 5.1 The figure
 
-**MEDIDO** (`remuestra.json`, `resumen_remuestra.json`):
+**MEASURED** (`remuestra.json`, `resumen_remuestra.json`):
 
-| | Estrato **general** (n=498) | Estrato **PDF** (n=100) | Unión (n=598) |
+| | Group **general** (n=498) | Group **PDF** (n=100) | Union (n=598) |
 |---|---:|---:|---:|
-| **E1, tal y como lo publicó** | **12,4 %** | 51,0 % | 18,9 % |
-| Vocabulario viejo, reejecutado | 12,4 % | 50,0 % | 18,7 % |
-| **Vocabulario NUEVO** | **54,2 %** | **77,0 %** | **58,0 %** |
-| — el formato no tiene marcador: **NO APLICA** | 15,3 % | 12,0 % | 14,7 % |
-| — sigue sin vocabulario: **deuda** | 8,0 % | 8,0 % | 8,0 % |
-| — no hay fichero que juzgar (la arista falla) | 22,5 % | 3,0 % | 19,2 % |
+| **E1, as he published it** | **12,4 %** | 51,0 % | 18,9 % |
+| Old Vocabulary, Reexecuted | 12,4 % | 50,0 % | 18,7 % |
+| **NEW Vocabulary** | **54,2 %** | **77,0 %** | **58,0 %** |
+| — format does not have a marker: **Not applicable** | 15,3 % | 12,0 % | 14,7 % |
+| — still without vocabulary: **debt** | 8,0 % | 8,0 % | 8,0 % |
+| — there is no file to judge (the edge fails) | 22,5 % | 3,0 % | 19,2 % |
 
-> ### **El punto 1 del contrato pasa del 12,4 % al 54,2 % de los destinos reales.** **MEDIDO.**
+> ### **Point 1 of the contract 12,4 % to the 54,2 % of the real destinations.** **MEASURED.**
 >
-> Y sobre las **386 aristas del estrato general que sí produjeron un fichero** —que es donde la pregunta
-> tiene sentido— pasa del **16,1 % al 69,9 %**.
+> And about the **386 edges of the general stratum that did produce a file** —that is where the question makes sense—it goes from the **16,1 % to the 69,9 %**.
 
-**La otra mitad de la cifra, y es la que hace que el 54,2 % no sea un techo escondido:** de lo que no se
-evalúa, **el 15,3 % es porque el formato no tiene marcador**, y ahí el verificador ya no calla: dice
-`G4 informativo · el punto 1 NO APLICA`. Sumando lo evaluado y lo que no aplica, **el punto 1 tiene una
-respuesta motivada en el 69,5 % de los destinos**, frente al 12,4 % de antes.
+**The other half of the figure, and it's the one that makes the 54,2 % it's not a hidden roof:** of what is not assessed, **the 15,3 % is because the format has no marker**, and there the verifier no longer shuts up: he says
+`G4 informativo · el punto 1 NO APLICA`. Adding the evaluated and what does not apply, **point 1 has a motivated response in the 69,5 % of destinations**, compared with the 12,4 % before.
 
-### 5.2 Ninguna de las 598 salidas legítimas se marca como fallo — **MEDIDO**
+### 5.2 None of the 598 legitimate outputs are marked as a failure — **MEASURED**
 
-| | Vocabulario viejo | Vocabulario nuevo |
+| | Old Vocabulary | New vocabulary |
 |---|---:|---:|
-| Aristas en las que el punto 1 dispara `fallo` | **1** | **0** |
-| …de ellas, aristas que E1 contó como **reales** | 0 | **0** |
+| Edges in which the point 1 shoot `fallo` | **1** | **0** |
+| …of them, edges that E1 counted as **actual** | 0 | **0** |
 
-**Cero falsos positivos sobre la muestra entera.** Y hay que contar también la pérdida, porque es real:
+**Zero false positives on the entire sample.** And we must also count the loss, because it is real:
 
-> **El vocabulario nuevo PIERDE la única detección que tenía el viejo, y la pierde por ser más honesto.**
-> Es `epsi → group4`: E1 la marcó DESTRUIDO porque su tabla suponía que `.group4` debía ser un TIFF y
-> obtuvo texto. **Esa suposición es falsa, y se ha comprobado ejecutando:** `magick x.png GROUP4:y.dat`
-> escribe **datos CCITT crudos de 326 bytes, sin cabecera**, no un TIFF. Con `.group4` correctamente
-> declarado **sin marcador**, el punto 1 dice «no aplica» y la detección desaparece.
+> **The new vocabulary PIERDE the only detection the old man had, and he loses it for being more honest.** Is `epsi → group4`: E1 he marked it, 'cause his board supposed to `.group4` it was to be a TIFF and got text. **That assumption is false, and it has been proven to be executed:** `magick x.png GROUP4:y.dat` write **raw CCITT data 326 bytes, no header**, not a TIFF `.group4` correctly
+> declared **without marking**, point 1 says "do not apply" and detection disappears.
 >
-> **La recupera G6** (§7.1): la salida de `epsi → group4` es **PostScript de 13 MB**, exactamente la
-> firma de la entrada.
+> **She's recovering G6** (§7.1): the output `epsi → group4` is **PostScript 13 MB**, exactly the signature of the entrance.
 
-### 5.3 El reparto del 88 %
+### 5.3 The casting of 88 %
 
-E1 no pudo evaluar el punto 1 en **436 de las 498** aristas del estrato general: **el 87,6 %**. Este es
-su reparto, medido una por una:
+E1 could not evaluate the point 1 in **436 of the 498** edges of the general stratum: **the 87,6 %**. This is your cast, measured one by one:
 
-| | Aristas | % del 88 % |
+| | Edges | % of the 88 % |
 |---|---:|---:|
-| **Era deuda nuestra, y está cerrada** | **209** | **47,9 %** |
-| **Es propiedad de los formatos: no hay marcador que reconocer** | **75** | **17,2 %** |
-| Sigue siendo deuda de vocabulario | 40 | 9,2 % |
-| No hay fichero que juzgar: la arista falla antes (criterio N1) | 112 | 25,7 % |
+| **It was our debt, and it's closed** | **209** | **47,9 %** |
+| **It is the property of the formats: there is no marker to recognize** | **75** | **17,2 %** |
+| It remains a vocabulary debt | 40 | 9,2 % |
+| There is no file to judge: the edge fails before (criteriory) N1) | 112 | 25,7 % |
 
-Y **quitando las 112 en las que no hay nada que mirar**, sobre las **324 aristas que sí entregaron un
-fichero**:
+AND **taking off the 112 where there's nothing to look at**, on the **324 edges who did deliver a file**:
 
-| | Aristas | % |
+| | Edges | % |
 |---|---:|---:|
-| **Era deuda nuestra** | **209** | **64,5 %** |
-| **Es propiedad de los formatos** | **75** | **23,1 %** |
-| Sigue siendo deuda | 40 | 12,3 % |
+| **It was our debt** | **209** | **64,5 %** |
+| **It is the property of the formats** | **75** | **23,1 %** |
+| It's still debt | 40 | 12,3 % |
 
-> **Casi dos tercios del 88 % era laguna de nuestro vocabulario y casi una cuarta parte es una propiedad
-> de los formatos.** La cifra del censo de los 502 destinos (§3) apunta en la misma dirección desde el
-> otro lado: **56,5 % deuda cerrada, 22,6 % propiedad del formato.** Las dos medidas son independientes
-> —una es la población declarada, la otra una muestra ejecutada— y coinciden en el orden de magnitud.
+> **Almost two thirds of the 88 % was a gap in our vocabulary and almost a quarter is a property of the formats.** The census figure 502 targets (§3) points in the same direction from the other side: **56,5 % debt closed, 22,6 % format ownership.** The two measures are independent—one is the declared population, the other one sample executed—and they coincide in the order of magnitude.
 
-### 5.4 G6 sobre la muestra: 19 aristas más, 17 que E1 contaba como reales — **MEDIDO**
+### 5.4 G6 on the sample: 19 more edges, 17 that E1 counted as real — **MEASURED**
 
-`_g6.py` rematerializa las 188 semillas de entrada, les calcula la firma con el vocabulario nuevo y
-aplica el predicado de G6 a las 598 filas ya medidas (`g6.json`):
+`_g6.py` rematerializes 188 input seeds, calculate the signature with the new vocabulary and apply the preaching G6 at 598 rows already measures (`g6.json`):
 
 | | |
 |---|---:|
-| Aristas en las que G6 se dispara | **19** |
-| …que E1 clasificó como **reales** (ÍNTEGRO 13 · DEGRADADO 4) | **17** |
-| …que E1 ya clasificaba como nominales (DESTRUIDO) | 2 |
+| Edges in which G6 shoot | **19** |
+| …that E1 classified as **actual** (Complete 13 · DEGRADED 4) | **17** |
+| …that E1 already classified as nominal (STRUID)) | 2 |
 
-**Las 19 son ImageMagick devolviendo el formato de la entrada**: `pdf → pocketmod`, `pdf → inline`,
+**The 19 are ImageMagick returning the input format**: `pdf → pocketmod`, `pdf → inline`,
 `pdf → data`, `gif → clipboard`, `gif87 → mvg`, `jpc → clipboard`, `j2k → null`, `epdf → null`,
 `mat → null`, `dxt5 → data`, `avif → inline`, `mpeg → histogram`, `rsvg → data`, `ept → clipboard`,
 `epi → sf3`, `fl32 → sf3`, `vda → vid`, `pcds → pcd`, `epsi → group4`.
 
-**Dos matices honestos, y por eso G6 es `aviso` y no `fallo`:**
-- **`pcds → pcd` y `vda → vid` son conversiones dentro de la misma familia** (PhotoCD y TGA): que la
-  firma no cambie puede ser correcto. Un `aviso` es la severidad adecuada; un `fallo` sería un falso
-  positivo.
-- **`vda → vid` destapa además la colisión TGA/CUR** declarada en §10: un TGA sin comprimir empieza por
-  `00 00 02 00`, igual que un cursor de Windows, y el verificador lo llama `cur`. G6 se dispara
-  correctamente —las dos firmas coinciden— pero el nombre que publica está mal.
+**Two honest nuances, and that's why G6 is `aviso` and no `fallo`:**
+- **`pcds → pcd` and `vda → vid` are conversions within the same family** (PhotoCD and TGA): the signature cannot change can be correct `aviso` is the right severity; a `fallo` it would be a false positive.
+- **`vda → vid` also uncovers the TGA/CUR collision** declared §10: A non-compressed TGA begins with
+  `00 00 02 00`, like a Windows cursor, and the verifier calls it `cur`. G6 it shoots correctly — the two signatures match—but the name it publishes is wrong.
 
-**Esto confirma la nota de `aristas-nominales.md` §11.3 —*ampliar el vocabulario solo puede subir el
-50,5 %, nunca bajarlo*— y le pone número: +17 aristas del estrato general y del PDF que E1 contó como
-reales y que entregan el formato de la entrada.** Lo que no se hace aquí es recalcular el 50,5 %: eso
-exige rehacer la extrapolación de E1 y es su informe. **PENDIENTE.**
+**This confirms the note `aristas-nominales.md` §11.3 —*enlargement of the vocabulary can only go up 50,5 %, never lower it*— and he puts number on it: +17 edges of the general stratum and the PDF that E1 counted as real and they deliver the input format.** What is not done here is to recalculate the 50,5 %: that demands redoing the extrapolation of E1 and it's his report. **PENDING.**
 
 ---
 
-## 6. Lo que no puede romperse
+## 6. What can't be broken
 
-### 6.1 Las 53 salidas del patrón oro: **0 falsos positivos** — **MEDIDO**
+### 6.1 The 53 gold standard outputs: **0 false positives** — **MEASURED**
 
-`regresion53.json`. Mismo protocolo que los tres informes anteriores: los dos motores, `alfa=True`.
+`regresion53.json`. Same protocol as the three previous reports: the two engines, `alfa=True`.
 
-| Motor | Salidas | **Falsos positivos** | Falsos negativos | Veredictos | Avisos |
+| Engine | Outputs | **False positives** | False negatives | Verdicts | Warnings |
 |---|---:|---:|---:|---|---:|
-| proceso | 53 | **0** | 0 | 49 `ok_parcial` · 3 `aviso` · 1 `fallo` | 3 |
-| subproceso | 53 | **0** | 0 | 48 `ok_parcial` · 4 `aviso` · 1 `fallo` | 4 |
+| process | 53 | **0** | 0 | 49 `ok_parcial` · 3 `aviso` · 1 `fallo` | 3 |
+| subprocess | 53 | **0** | 0 | 48 `ok_parcial` · 4 `aviso` · 1 `fallo` | 4 |
 
-- Los **3 avisos en proceso** son los de siempre y todos legítimos: `tipico_mp4-audio.flac` (A6,
-  profundidad inflada), `tipico_png-to.pdf` y `tipico_jpg-to.pdf` (P7, 1 px → 1 pt). El cuarto con
-  subprocesos es el bitrate de `trivial_wav-to.m4a`. **Idénticos a `verificador-fidelidad.md` §5.2,
-  `verificador-ghostscript.md` §3.1 y `contrato-quinto-punto.md` §3.3.**
-- El único `fallo` es `2pistas_mkv-to-DEFAULT.mp4`, **cuyo veredicto esperado es `fallo`**.
-- Los 49 `ok_parcial` son el precio del punto 5 sin censo, medido por P3, no de este trabajo.
-- **`punto1` de las 53: `evaluado` en las 53.** Ninguna cae en «familia», «no aplica» ni «sin
-  vocabulario».
+- The **3 notices in process** are the ones of always and all legitimate: `tipico_mp4-audio.flac` (A6, inflated depth), `tipico_png-to.pdf` and `tipico_jpg-to.pdf` (P7, 1 px → 1 pt). The room with subprocesses is the bitrate of `trivial_wav-to.m4a`. **Identical to `verificador-fidelidad.md` §5.2,
+  `verificador-ghostscript.md` §3.1 and `contrato-quinto-punto.md` §3.3.**
+- The only `fallo` is `2pistas_mkv-to-DEFAULT.mp4`, **whose expected verdict is `fallo`**.
+- The 49 `ok_parcial` are the price of the point 5 without census, measured by P3, not this job.
+- **`punto1` of the 53: `evaluado` in the 53.** No one falls in «family», «does not apply» or «no vocabulary»».
 
-**Y los fallos fabricados — MEDIDO:**
+**And the faults manufactured — MEASURED:**
 
-| Caso | Esperado | Vocabulario viejo | Vocabulario nuevo |
+| Case | Expected | Old Vocabulary | New vocabulary |
 |---|---|---|---|
-| **PNG entregado con extensión `.avif`** (el fallo nº 1 del catálogo) | fallo | **FALLO** ✔ | **FALLO** ✔ |
-| *control*: PNG con extensión `.png` | ok | OK ✔ | OK ✔ |
-| fichero de 0 bytes presentado como éxito | fallo | **FALLO** ✔ | **FALLO** ✔ |
-| **PNG con extensión `.svg`** | fallo | pasaba | **FALLO** ✔ |
-| **PNG con extensión `.docx`** | fallo | pasaba | **FALLO** ✔ |
-| **PNG con extensión `.ico`** | fallo | pasaba | **FALLO** ✔ |
-| **PNG con extensión `.eps`** | fallo | pasaba | **FALLO** ✔ |
-| **PDF con extensión `.epub`** | fallo | pasaba | **FALLO** ✔ |
-| **FLAC con extensión `.aiff`** | fallo | pasaba | **FALLO** ✔ |
+| **PNG delivered with extension `.avif`** (the failure 1 of the catalogue) | failure | **FAILURE** ✔ | **FAILURE** ✔ |
+| *control*: PNG with extension `.png` | ok | OK ✔ | OK ✔ |
+| file for 0 bytes presented as success | failure | **FAILURE** ✔ | **FAILURE** ✔ |
+| **PNG with extension `.svg`** | failure | I was just going to go | **FAILURE** ✔ |
+| **PNG with extension `.docx`** | failure | I was just going to go | **FAILURE** ✔ |
+| **PNG with extension `.ico`** | failure | I was just going to go | **FAILURE** ✔ |
+| **PNG with extension `.eps`** | failure | I was just going to go | **FAILURE** ✔ |
+| **PDF with extension `.epub`** | failure | I was just going to go | **FAILURE** ✔ |
+| **FLAC with extension `.aiff`** | failure | I was just going to go | **FAILURE** ✔ |
 
-**Seis fallos nuevos atrapados, cero regresiones.**
+**Six new bugs trapped, zero regressions.**
 
-### 6.2 La prueba ancha: 345 salidas legítimas — **MEDIDO**
+### 6.2 The broad test: 345 legitimate outputs — **MEASURED**
 
-Las 53 son un listón imprescindible pero **corto: tocan 17 extensiones y la tabla nueva tiene 338**.
-`_valida_tabla.py` escribe **los 385 destinos que ffmpeg e ImageMagick declaran**, con la invocación de
-ConvertX, y pasa el punto 1 sobre cada salida:
+The 53 they are an essential but **short: tocan 17 extensions and the new board has 338**.
+`_valida_tabla.py` write **the 385 destinations that FFmpeg and ImageMagick declare**, with the invocation of ConvertX, and pass the point 1 on each output:
 
-| | Resultado |
+| | Result |
 |---|---|
-| Destinos escritos | **345 de 385** |
-| Estado del punto 1 | 253 `evaluado` · 60 `no_aplica` · 32 `sin_vocabulario` |
-| **`fallo` del punto 1 sobre una salida legítima** | **0** |
-| `aviso` G6 | **12** — y los 12 son ImageMagick entregando un PNG (§7.1) |
+| Written destinations | **345 of 385** |
+| State of the point 1 | 253 `evaluado` · 60 `no_aplica` · 32 `sin_vocabulario` |
+| **`fallo` of the point 1 on a legitimate output** | **0** |
+| `aviso` G6 | **12** — and the 12 are ImageMagick delivering a PNG (§7.1) |
 
-**La primera pasada de esta misma prueba dio 3 fallos** (`obu`, `y4m`, `avs`). Son las tres primeras
-excepciones de §4.2. **Sin esta prueba, esos tres habrían llegado al informe como «mejora».**
+**The first pass of this same test gave 3 failures** (`obu`, `y4m`, `avs`). It's the first three exceptions §4.2. **Without this test, those three would have come to the report as "better».**
 
-### 6.3 El coste — **MEDIDO** (mediana n=9, con los dos testigos)
+### 6.3 The cost — **MEASURED** (median=9, with the two witnesses)
 
-| Fichero | `firma_real` **viejo** | `firma_real` **nuevo** | Factor |
+| File | `firma_real` **old** | `firma_real` **new** | Factor |
 |---|---:|---:|---:|
 | PNG 1920×1080 | 0,0586 ms | **0,0536 ms** | ×0,91 |
 | JPEG | 0,0631 ms | **0,0485 ms** | ×0,77 |
-| MP4 de 16 MB | 0,0701 ms | **0,0469 ms** | ×0,67 |
+| MP4 of 16 MB | 0,0701 ms | **0,0469 ms** | ×0,67 |
 | PDF | 0,0504 ms | 0,0653 ms | ×1,30 |
 | FLAC | 0,0445 ms | 0,0506 ms | ×1,14 |
-| **DOCX (ZIP: segunda pasada)** | 0,1031 ms | **0,2550 ms** | **×2,47** |
-| **Contrato completo sobre las 53** | 52,2 ms | **47,6 ms** | ×0,91 |
+| **DOCX (ZIP: second pass)** | 0,1031 ms | **0,2550 ms** | **×2,47** |
+| **Complete contract on 53** | 52,2 ms | **47,6 ms** | ×0,91 |
 
-**La lectura:** el vocabulario ampliado **no cuesta nada** en el caso normal —las diferencias de ±30 %
-sobre 0,05 ms están dentro del ruido de la tanda, que salió etiquetada `SUCIA` con nivel ×1,20—. La
-única vía que sí cuesta es la **segunda pasada del ZIP**, y se paga solo cuando el fichero es un ZIP.
-Sobre las 53 el contrato **no empeora**.
+**The reading:** the expanded vocabulary **it's nothing** in the normal case — differences in ±30 % on 0,05 ms are inside the noise of the batch, which was labeled `SUCIA` level ×1,20—. The only way that does cost is **second pass of the ZIP**, and is paid only when the file is a ZIP.
+On the 53 contract **it doesn't get worse**.
 
-> **Salvedad obligatoria (CLAUDE.md §3):** estos milisegundos **no son comparables** con los 0,37 ms
-> por salida de `verificador-fidelidad.md` ni con los 0,43 ms de `contrato-quinto-punto.md`. Aquí la
-> suite incluye el sondeo de la entrada y había dos agentes más trabajando. **Lo comparable es la
-> columna viejo frente a la columna nuevo, tomadas en la misma tanda.**
+> **Mandatory balance (CLAUDE.md §3):** these milliseconds **are not comparable** with the 0,37 ms per output `verificador-fidelidad.md` and the 0,43 ms `contrato-quinto-punto.md`. Here the suite includes the input probe and there were two more agents working. **The comparable is the old column compared with the new column, taken in the same batch.**
 
 ---
 
-## 7. La pregunta de diseño: si el punto 1 no aplica, ¿basta con los puntos 2, 3, 4 y 5?
+## 7. The design question: if the point 1 not apply, do you have to go with the points 2, 3, 4 and 5?
 
-**No. Y la respuesta corta es que un formato sin marcador tampoco tiene cabecera, y la sonda del
-contrato lee cabeceras.**
+**No. And the short answer is that a format without a marker doesn't have a header either, and the contract probe reads headers.**
 
-### 7.1 El fallo emblemático, reproducido 22 veces con un motor real — **MEDIDO**
+### 7.1 The emblematic flaw, reproduced 22 times with a real engine — **MEASURED**
 
-`magick corpus/imagen/tipico.png -auto-orient salida.group4` devuelve **rc=0** y entrega **un PNG de
-313 bytes con firma PNG**. Lo mismo con otros 21 destinos que ImageMagick y GraphicsMagick declaran
-saber escribir:
+`magick corpus/imagen/tipico.png -auto-orient salida.group4` returns **rc=0** and delivery **a PNG of 313 bytes with signature PNG**. Same with others 21 destinations that ImageMagick and GraphicsMagick declare to be able to write:
 
 ```
 b  c  g  k  m  o  r  y  p7  preview  clipboard  data  flif  group4
 histogram  inline  msl  mvg  null  pocketmod  sparse  vid
 ```
 
-**Es literalmente el fallo nº 1 del catálogo de `HUECOS.md` —un PNG entregado con otra extensión y
-estado «Done»— producido por un motor de primera línea, 22 veces, en la misma sesión.**
+**It's literally the fault 1 of the catalogue `HUECOS.md` —a PNG delivered with another extension and state "Done"— produced by a frontline engine, 22 sometimes, at the same session.**
 
-| | Contrato de 5 puntos, vocabulario **viejo** | Vocabulario **nuevo, solo por firma** | Con la regla **G6** |
+| | Contract 5 points, vocabulary **old** | Vocabulary **new, just for signature** | With the rule **G6** |
 |---|---:|---:|---:|
-| Detectados de 22 | **0** (los 22 salen `ok_parcial`) | **0** (los 22 salen `ok_parcial`) | **22** (los 22 salen `aviso`) |
+| Detected 22 | **0** (the 22 appear `ok_parcial`) | **0** (the 22 appear `ok_parcial`) | **22** (the 22 appear `aviso`) |
 
-**Y el resultado intermedio es el que hay que subrayar, porque refuta la hipótesis con la que empecé:
-ampliar el vocabulario NO atrapa este caso.** Para atrapar `.group4` por firma haría falta saber qué
-firma esperar de `.group4`, y `.group4` es datos CCITT crudos: **no tiene ninguna**. Los otros 21 ni
-siquiera son formatos de fichero: son pseudoformatos de ImageMagick.
+**And the intermediate result is the one to emphasize, because it refutes the hypothesis I started with:
+enlarge vocabulary DO NOT catch this case.** To catch `.group4` by signature, you need to know what signature to expect `.group4`, and `.group4` is raw CCITT data: **has no**. The others 21 are not even file formats: they are ImageMagick pseudoforms.
 
-**La regla que sí lo atrapa no necesita saber nada del destino:**
+**The rule that does catch him doesn't need to know anything about fate:**
 
-> **G6 — la salida tiene la MISMA firma que la entrada y no era eso lo que se pedía.**
-> Se dispara cuando (a) la extensión de destino no está en la tabla, (b) la firma de la salida es un
-> nombre de formato reconocido, y (c) coincide con la firma de la entrada, con otra extensión.
-> **Cuesta 0: las dos firmas ya están calculadas.** Severidad **`aviso`**, no `fallo`: prueba que es
-> sospechoso, no que sea incorrecto.
+> **G6 — the output has the SAME signature that the entrance and it was not that which was requested.** It is triggered when (a) the target extension is not in the table, (b) the output signature is a recognized format name, and (c) coincides with the entry signature, with another extension.
+> **Costs 0: the two signatures are already calculated.** Severity **`aviso`**, no `fallo`: proves he's suspicious, not that he's wrong.
 
-Sobre las 53 del patrón oro **G6 no se dispara ni una vez** (sus 53 destinos están en la tabla) y sobre
-las 345 salidas legítimas de §6.2 se dispara **exactamente en los 12 casos en los que ImageMagick
-entrega un PNG**. **MEDIDO.**
+On the 53 of the gold standard **G6 don't shoot at all** (his 53 destinations are in the table) and on the 345 legitimate outputs from §6.2 shoot **exactly on the 12 where ImageMagick delivers a PNG**. **MEASURED.**
 
-**Consecuencia para el catálogo, que es donde de verdad se arregla esto:** estas 22 aristas son
-nominales y **hay que borrarlas de la cobertura declarada**, no verificarlas mejor. Es la consecuencia
-nº 3 de `aristas-nominales.md` §9 —*«o FileX guarda la geometría fuera del fichero, o esos formatos no
-son formatos y hay que borrarlos del catálogo»*— aplicada a otra familia.
+**Consequences for the catalogue, which is where this really fixes:** here 22 edges are nominal and **you need to erase them from the reported coverage**, not to verify them better. It is the consequence not 3 of `aristas-nominales.md` §9 —*«or FileX saves geometry outside the file, or those formats are not formats and you have to delete them from the catalog»*— applied to another family.
 
-### 7.2 El punto ciego del crudo sin cabecera — **MEDIDO**
+### 7.2 The blind spot of the crude without header — **MEASURED**
 
-`corpus/imagen/tipico.png` reducido a 64×48 y escrito a `.rgb`:
+`corpus/imagen/tipico.png` reduced to 64×48 and written `.rgb`:
 
-| Medida | Valor |
+| Measured | Value |
 |---|---|
-| Bytes del `.rgb` | **18 432** = **6,00 bytes por píxel** → profundidad derivada **16 bits** (este ImageMagick es Q16-HDRI) |
-| Releído con `-size 64x48 -depth 16` | **1 fichero**, RMSE frente al original **0** |
-| Releído con `-size 64x48 -depth 8` | **2 ficheros** (`-0.png` y `-1.png`), RMSE **0,359972** — píxeles basura |
+| Bytes del `.rgb` | **18 432** = **6,00 bytes per pixel** → derived depth **16 bits** (this ImageMagick is Q16-HDRI) |
+| Withdrawal with `-size 64x48 -depth 16` | **1 file**, RMSE compared with the original **0** |
+| Withdrawal with `-size 64x48 -depth 8` | **2 files** (`-0.png` and `-1.png`), RMSE **0,359972** — pixels rubbish |
 
-Dos cosas, y las dos importan:
+Two things, and they both matter:
 
-1. **La trampa 23 de CLAUDE.md se reproduce en la mitad que dice que el resultado es basura** (RMSE
-   0,36) **y hay que matizarla en la otra:** con el PNG de origen como referencia, **el contrato SÍ lo
-   atrapa**, por el punto 4 (`I4 · DEGRADACIÓN DE PROFUNDIDAD no pedida ni inevitable`), porque la
-   entrada es de 16 bits y la salida sale de 8. Y **`magick` escribe DOS ficheros**, que es un hallazgo
-   del punto 5. **Lo que pasa los cuatro puntos es el caso en el que la referencia es el propio crudo**,
-   y ahí el contrato no tiene con qué comparar: es el escenario de `bench/invocacion-aristas.md` §4.1.
-2. **Y ese escenario es el que deja al descubierto el problema de verdad.** Verificando el `.rgb` en sí:
+1. **Pitfall 23 of CLAUDE.md reproduces in the middle that says the result is garbage** (RMSE 0,36) **and we have to kill her in the other:** with the PNG of origin as reference, **the contract YES catches him**, by the point 4 (`I4 · DEGRADACIÓN DE PROFUNDIDAD no pedida ni inevitable`), 'Cause the entrance is from 16 bits and output comes out of 8. AND **`magick` writes DOS files**, that is a finding
+   of the point 5. **What happens the four points is the case in which the reference is the crude itself**, and there the contract has no to compare: it is the stage of `bench/invocacion-aristas.md` §4.1.
+2. **And that scenario is the one that exposes the real problem.** Checking the `.rgb` in itself:
 
 ```
 CONTRATO   punto1 = no_aplica
@@ -593,34 +475,26 @@ CONTRATO   punto1 = no_aplica
                       el punto 1 NO APLICA a .rgb
 ```
 
-**El verificador declaraba `1_firma: True`, `3_propiedades: True` y `4_pedido: True` sobre un fichero
-del que no había leído absolutamente nada**, porque la sonda no devuelve *error* con un crudo: devuelve
-`categoria: "desconocida"`, y la cobertura solo miraba si había error. **Corregido**: los puntos 3 y 4
-solo cuentan como cubiertos si la sonda llegó a clasificar el fichero.
+**The verifier declared `1_firma: True`, `3_propiedades: True` and `4_pedido: True` about a file I had not read anything at all**, because the probe doesn't return *error* with a crude: return
+`categoria: "desconocida"`, and the coverage just looked at if there was a mistake. **Fixed**: points 3 and 4 only count as covered if the probe has been classified.
 
-> ### La respuesta, en una frase
+> ### The answer, in a sentence
 >
-> **Los formatos sin firma son exactamente aquellos en los que el contrato es más débil, y no por
-> casualidad: la misma ausencia de cabecera que impide el punto 1 impide los puntos 2 y 3, porque los
-> tres se alimentan de lo mismo.** Lo que queda en pie para la categoría 3 es el **punto 4** —pedido
-> frente a obtenido, y solo para lo que el pedido declare—, el **punto 5** —dónde escribió el motor— y
-> **G6**. Para el contenido hace falta **fidelidad**, que es la conclusión que
-> `contrato-quinto-punto.md` §4.4 ya había acotado por otra puerta.
+> **Unsigned formats are exactly those in which the contract is weaker, and not by chance: the same absence of header that prevents the point 1 prevents points 2 and 3, because the three feed on the same.** What remains in the category 3 is the **point 4** —order compared with the obtained, and only for what the order declares—the **point 5** —where the engine wrote—and
+> **G6**. For the content it is necessary **fidelity**, that is the conclusion that
+> `contrato-quinto-punto.md` §4.4 I'd already picked up another door.
 
-**Es un hallazgo, no un inconveniente:** dice dónde hay que gastar el esfuerzo. Para los 90 formatos sin
-marcador, invertir en vocabulario no compra nada; invertir en **pasar la geometría fuera del fichero**
-(la propuesta de `aristas-nominales.md` §9.3) y en **derivar la profundidad de bytes ÷ píxeles** compra
-todo.
+**It's a find, not a drawback:** says where to spend the effort 90 formats without marking, investing in vocabulary does not buy anything; investing in **pass the geometry outside the file** (proposal `aristas-nominales.md` §9.3) and in **drift the depth of bytes ÷ pixels** buy everything.
 
 ---
 
-## 8. Dos fallos del propio verificador, encontrados al medir
+## 8. Two faults of the own verifier, found when measuring
 
-**Ninguno estaba en el encargo. Los dos salieron de ejecutar.**
+**None of them were on the job.**
 
-### 8.1 `csv.Error` no es subclase de `ValueError` — **MEDIDO, y tumbaba el proceso**
+### 8.1 `csv.Error` it's not subclass `ValueError` — **MEASURED, and the process was toppled**
 
-Al reejecutar la muestra de E1, el proceso murió con:
+By reexecuting the sample E1, the process died with:
 
 ```
 File "bench/scripts/verificador.py", line 1280, in _datos
@@ -628,134 +502,84 @@ File "bench/scripts/verificador.py", line 1280, in _datos
 _csv.Error: field larger than field limit (131072)
 ```
 
-Lo dispara una salida **real**: el «TXT» de ImageMagick, que es la enumeración de los píxeles —el mismo
-que E1 §6 midió en **156 520 548 bytes desde 91 324**—. `sondear_en_proceso` captura
-`(OSError, struct.error, IndexError, ValueError)` y **`_csv.Error` no está en esa jerarquía**, así que
-la excepción se escapaba entera. **Un verificador que muere no es un verificador que dice «no sé».**
-Corregido en los dos sitios (`_datos` devuelve el error como dato; `sondear_en_proceso` captura
+He shoots it out **actual**: ImageMagick’s “TXT”, which is the list of pixels — the same as E1 §6 measured in **156 520 548 bytes from 91 324**—. `sondear_en_proceso` capture
+`(OSError, struct.error, IndexError, ValueError)` and **`_csv.Error` he's not in that hierarchy**, so the exception ran out whole. **A verifier who dies is not a verifier that says "I don't know».** Corrected on both sites (`_datos` returns the error as a data; `sondear_en_proceso` capture
 `csv.Error`).
 
-### 8.2 El `.html` que se clasificaba como CSV
+### 8.2 The `.html` which was classified as CSV
 
-`contrato-quinto-punto.md` §3.1 lo dejó anotado: *«la sonda no tiene vocabulario para HTML, lo clasifica
-como CSV y dispara `[p3 D2 fallo] número de campos no constante`. Es un falso positivo que acierta por
-casualidad. Material para C14.»* Cerrado: `xml`, `html`, `svg`, `postscript` y `rtf` tienen ahora firma
-propia y categoría `documento`, y **no pasan por el analizador de CSV**. La familia de texto que sí es
-tabular (`texto`, `im_texto`) sigue yendo a `_datos`.
+`contrato-quinto-punto.md` §3.1 he let it down: *«the probe does not have HTML vocabulary, classifies it as CSV and shoots `[p3 D2 fallo] número de campos no constante`. It's a false positive that happens by chance C14.»* Closed: `xml`, `html`, `svg`, `postscript` and `rtf` now have their own signature and category `documento`, and **they don't go through the CSV analyzer**. The text family that is
+tabular (`texto`, `im_texto`) go on `_datos`.
 
 ---
 
-## 9. Coste de implementación
+## 9. Implementation Cost
 
-`bench/scripts/verificador.py` pasa de **4 185 a 4 792 líneas** (+607 netas), y **sigue sin una sola
-dependencia externa**.
+`bench/scripts/verificador.py` changes from **4 185 to 4 792 lines** (+607 net), and **remains without a single external dependence**.
 
-| Bloque | Qué es |
+| Block | Description |
 |---|---|
-| Tabla `FIRMAS` (14 → 116 entradas) y `MARCAS_FTYP` (14 → 39) | los mágicos, todos con su cabecera medida detrás |
-| `_firma_zip`, `_firma_cfb`, `_firma_texto`, `MARCAS_TEXTO` | el refinamiento de envases y de texto |
-| Los cuatro predicados (PNM, PCX, MPEG-TS, MPEG audio/ADTS) | marcadores que son un conjunto, no una constante |
-| `EXT_A_FIRMAS` (26 → 338), `EXT_SIN_FIRMA` (112), `EXT_FAMILIA` (28) | **la parte que decide si el punto 1 dispara** |
-| `punto1_estado()`, hallazgos `G4`/`G5`/`G6`, cobertura honesta de `1_firma`/`3_propiedades`/`4_pedido` | las tres respuestas en vez de dos |
-| `csv.Error` en `_datos` y en `sondear_en_proceso` | §8.1 |
+| Table `FIRMAS` (14 → 116 and entrances `MARCAS_FTYP` (14 → 39) | the magic, all with their header back |
+| `_firma_zip`, `_firma_cfb`, `_firma_texto`, `MARCAS_TEXTO` | the refinement of packaging and text |
+| The four preached (PNM, PCX, MPEG-TS, MPEG audio/ADTS) | markers that are a set, not a constant |
+| `EXT_A_FIRMAS` (26 → 338), `EXT_SIN_FIRMA` (112), `EXT_FAMILIA` (28) | **the part that decides if the point 1 shoot** |
+| `punto1_estado()`, findings `G4`/`G5`/`G6`, honest coverage of `1_firma`/`3_propiedades`/`4_pedido` | the three answers instead of two |
+| `csv.Error` in `_datos` and in `sondear_en_proceso` | §8.1 |
 
-**Lo que se repite por cuarta vez en este verificador:** el grueso no es la lógica de la regla —el
-punto 1 sigue siendo una comparación de conjuntos— sino **fabricar el acceso al dato y, sobre todo,
-saber qué esperar**. Aquí la parte cara no fue el código: fueron los **423 formatos escritos dos o tres
-veces** que hacen que cada línea de la tabla tenga una medida detrás.
+**What is repeated for the fourth time in this verifier:** the bulk is not the rule logic — the point 1 remains a comparison of sets—but **manufacture access to the data and, above all, know what to expect**. Here the face part was not the code: it was the **423 formats written twice or three times** that make each line of the table have a measurement behind.
 
 ---
 
-## 10. Lo que este informe deja **PENDIENTE**
+## 10. What this report leaves **PENDING**
 
-1. **Los 86 destinos indeterminados**: 79 que ningún motor de esta máquina escribe y 7 más donde la
-   muestra describe al escritor y no al formato. Cerrarlos exige o el corpus FATE de ffmpeg (el mismo
-   PENDIENTE nº 1 de `aristas-nominales.md` §11) o un segundo escritor por formato.
-2. ~~**Los 12 de la deuda restante** (§3.2), cada uno con su motivo. Los dos accionables son `pict` y
-   `pcd`: bastaría leer más allá del byte 512 **solo cuando la extensión lo pide**.~~ **CORREGIDO el
-   03/09/2026 por worker2 (ronda 6), sobre lo que ya midió F2 el 28/08:** la puerta *«solo cuando la
-   extensión lo pide»* está refutada con número — `bench/firmas-cierre.md` §2.3 mide que
-   `open+read(2056)` frente a `open+read(512)` sobre los mismos 78 ficheros da **64,75 y 77,9 µs por
-   fichero**, la diferencia sale **negativa** (por debajo del suelo de la tanda), y en cambio la puerta
-   le costaría a `firma_real` su invariante de que la extensión NO decide la respuesta. **Se lee
-   siempre** (`filex/verificador.py`, `_NCAB_LARGO = 2056`, comentario junto a la constante). Los dos
-   accionables (`pict`, `pcd`) están **CERRADOS** desde el 28/08 (`pruebas/test_firmas_cierre.py::MarcadoresMasAllaDel512`).
-3. ~~**`.pcd` se clasifica hoy como `mpegaudio`** porque sus 2 KB de relleno `0xFF` casan con el
-   sincronismo de trama. No produce falso positivo —`.pcd` no está en la tabla— pero está declarado.~~
-   **REFUTADO el 22/08 por `bench/hito3-mudanza.md` §6.2, y CERRADO el 28/08 por F2** — la cifra vieja
-   se deja tachada, no se borra (trampa 44: un campo honesto al lado de una nota falsa se lee como una
-   respuesta honesta). *«No produce falso positivo»* era **falso**: un `png→pcd` legítimo de este
-   ImageMagick (`rc=0`, 788 480 B) daba `veredicto: FALLO`, porque la firma `mpegaudio` no se queda en
-   el punto 1 — **contamina la CATEGORÍA**, y la categoría manda el fichero a la sonda de audio, que
-   encuentra `duración = None` y dispara `G4` con severidad `fallo`. `.pcd` ya no está fuera de la
-   tabla: tiene marcador propio en `FIRMAS_LARGAS` (byte 0x800, `PCD_IPI`) desde el 28/08, y
-   `filex/verificador.py` lo verifica de nuevo el 03/09/2026 sobre un fichero real
-   (`bench/pcd-y-memoria.md` §1): `veredicto: ok_parcial`, sin un solo `fallo`.
-4. **La colisión TGA/CUR**: los dos empiezan por `00 00 02 00`. No hay falso positivo porque `.tga` no
-   tiene marcador, pero un TGA con extensión `.cur` pasaría. **CONFIRMADO EN EJECUCIÓN el 22/08**
-   (`bench/hito3-mudanza.md` §6.3: un TGA real de `magick`, entregado con extensión `.cur`, pasaba
-   `evaluado` con **cero hallazgos** — indistinguible de un cursor auténtico) **y CERRADO el
-   03/09/2026 por worker2 (ronda 6):** un CUR válido no puede declarar 0 imágenes (bytes 4-5), y
-   `00 00 02 00 00 00` —justo lo que escribe `magick` para un TGA sin ID ni mapa de color— es ese caso
-   imposible. Misma forma que el par JBIG/ICO que ya existía dos líneas más arriba en `FIRMAS`. Ahora
-   `firma_real` devuelve `desconocido` para ese patrón y el punto 1 dispara `G3 fallo`
-   (`bench/pcd-y-memoria.md` §2, `pruebas/test_firmas_cierre.py::TGAEntregadoComoCUR`).
-5. **G6 está calibrada sobre 22 casos de un solo motor.** Es `aviso` a propósito. Subirla a `fallo`
-   exige medirla sobre más motores y comprobar que no marca conversiones legítimas de formato a formato
-   equivalente (`png` → `apng`, `mkv` → `mka`).
-6. **El nivel de familia no se ha llevado al veredicto.** Hoy `G5` es `informativo` y la cobertura
-   cuenta la comprobación de familia como cubierta. Una lectura más estricta las dejaría en
-   `ok_parcial`, igual que discutió `verificador-ghostscript.md` §2.4 para V5.
-7. **La verificación del censo dentro del contenedor** solo guardó 64 bytes de cabecera por muestra, así
-   que la prueba ancha de falsos positivos (§6.2) cubre **los 385 destinos locales**, no los 162 del
-   contenedor. Repetirla dentro exigiría llevar el verificador allí.
-8. ~~**`_datos` lee el fichero entero en memoria.** Con el TXT de 156 MB de ImageMagick eso son 156 MB
-   de RAM para contar comas. Está fuera del encargo y queda apuntado.~~ **LA CIFRA ERA FALSA — MEDIDO
-   el 22/08 por `bench/hito3-mudanza.md` §6.1, y CERRADO el 03/09/2026 por worker2 (ronda 6).** No es
-   ×1: era **×21,3** en la rama normal (×7,0 en la degradada), y el culpable no era el `fh.read()`
-   sino `d["csv_filas"] = filas` — la lista de listas de `str`, una por CAMPO, que se quedaba dentro de
-   la sonda. Sobre el TXT de 156 520 548 B de ImageMagick eran **≈1,1 GB de pico**, no 156 MB.
-   **Arreglado:** ninguna regla del contrato lee las filas en sí —solo los cuatro agregados que ya
-   publicaba `_datos` (`csv_n_filas`, `csv_n_campos_por_fila` para D2, `csv_cabecera`, `filas_datos`
-   para D1)—, así que ahora se calculan en un solo recorrido de `csv.reader` sin materializar la lista
-   completa. **MEDIDO de nuevo tras el arreglo** (`bench/pcd-y-memoria.md` §3,
-   `bench/salidas-pcd-y-memoria/datos_ram.json`): el pico baja de **×21,3 a ×6,2** sobre un CSV de 32 MB
-   (207 280 691 B de pico), reproducible al MiB entre corridas. La rama degradada (`csv.Error`, la del
-   TXT de ImageMagick) no cambia —nunca llegó a materializar `filas`— y se queda en ×7,0-7,5.
+1. **The 86 undetermined destinations**: 79 that no engine of this machine writes and 7 where the sample describes the writer and not the format. Close them requires or the FATE corpus de FFmpeg (the same PENDING does not 1 of `aristas-nominales.md` §11) or a second writer by format.
+2. ~~**The 12 of the remaining debt** (§3.2), each with his motive `pict` and
+   `pcd`: I'd just read it beyond the byte 512 **only when the extension asks for it**.~~ **FIXED on 03/09/2026 per worker2 (ronda 6), about what he already measured F2 the 28/08:** the door *«only when the extension asks for it»* it's refuted with number — `bench/firmas-cierre.md` §2.3 I'm afraid that
+   `open+read(2056)` compared with `open+read(512)` about the same 78 files da **64,75 and 77,9 μs per file**, the difference comes out **negative** (under the floor of the batch), and instead the door would cost him `firma_real` their invariant that the extension does not decide the answer. **It reads always** (`filex/verificador.py`, `_NCAB_LARGO = 2056`, the two of them with the constant
+   driveable (`pict`, `pcd`) are **CERRADOS** from the 28/08 (`pruebas/test_firmas_cierre.py::MarcadoresMasAllaDel512`).
+3. ~~**`.pcd` is classified today as `mpegaudio`** because of his 2 KB filler `0xFF` marry the symchronism of plot. It does not produce false positive —`.pcd` it is not on the table—but it is declared.~~
+   **REFUTED on 22/08 by `bench/hito3-mudanza.md` §6.2, and the 28/08 by F2** — the old figure gets stubborn, it doesn't get erased (pitfall 44: an honest field next to a fake note is read as an honest answer). *«It does not produce false positive»* was **false**: a `png→pcd` of this ImageMagick (`rc=0`, 788 480 B `veredicto: FALLO`, because the firm `mpegaudio` he's not staying
+   point 1 — **contaminates CATEGORY**, and the category sends the file to the audio probe, which finds `duración = None` and shoot `G4` with severity `fallo`. `.pcd` no longer is outside the table: it has its own marker in `FIRMAS_LARGAS` (byte 0x800, `PCD_IPI`) from the 28/08, and
+   `filex/verificador.py` check it again 03/09/2026 about a real file (`bench/pcd-y-memoria.md` §1): `veredicto: ok_parcial`, without a single `fallo`.
+4. **The TGA/CUR collision**: both start with `00 00 02 00`. There's no false positive because `.tga` it doesn't have a marker, but a TGA with extension `.cur` I'd come by. **CONFIRMATION IN IMPLEMENTATION 22/08** (`bench/hito3-mudanza.md` §6.3: a real TGA `magick`, delivered with extension `.cur`, I was just going to go
+   `evaluado` with **zero findings** — indistinguishable of an authentic cursor) **and the 03/09/2026 per worker2 (ronda 6):** a valid CUR cannot declare 0 images (bytes 4-5), and
+   `00 00 02 00 00 00` —just what he writes `magick` for a TGA without ID or color map—it is that impossible case. It is a form that the JBIG/ICO pair that already existed two lines above in `FIRMAS`. Now
+   `firma_real` returns `desconocido` for that pattern and the point 1 shoot `G3 fallo` (`bench/pcd-y-memoria.md` §2, `pruebas/test_firmas_cierre.py::TGAEntregadoComoCUR`).
+5. **G6 is calibrated over 22 single-motor cases.** Is `aviso` on purpose `fallo` requires measuring it over more engines and checking that it does not mark legitimate format conversions to equivalent format (`png` → `apng`, `mkv` → `mka`).
+6. **The family level has not been taken to the verdict.** Today `G5` is `informativo` and the coverage counts the family check as a cover. A stricter reading would leave them in
+   `ok_parcial`, like he argued `verificador-ghostscript.md` §2.4 for V5.
+7. **Verification of census within container** just kept 64 bytes header by sample, so wide test of false positives (§6.2) covers **the 385 local destinations**, not the 162 repeating it inside would require the verifier there.
+8. ~~**`_datos` read the entire file in memory.** With the TXT 156 ImageMagick MB that's 156 MB of RAM to count commas. It is out of commission and is pointed.~~ **THE ERA FALSE CIFRA — MEASURED el 22/08 by `bench/hito3-mudanza.md` §6.1, and the 03/09/2026 per worker2 (ronda 6).** Is not ×1: was **×21,3** in the normal branch (×7,0 in the degraded), and the culprit was not the `fh.read()`
+   but it's not a problem `d["csv_filas"] = filas` — list of lists `str`, one by CAMPO, which was inside the probe 156 520 548 B of ImageMagick were **≈1,1 GB of peak**, no 156 MB.
+   **Fixed:** no contract rule reads the rows themselves — only the four aggregates that already published `_datos` (`csv_n_filas`, `csv_n_campos_por_fila` for D2, `csv_cabecera`, `filas_datos` for D1)—, so now they're calculated on a single tour `csv.reader` without materializing the complete list. **ACTION back after settlement** (`bench/pcd-y-memoria.md` §3,
+   `bench/salidas-pcd-y-memoria/datos_ram.json`): the low peak **×21,3 to ×6,2** on a CSV 32 MB (207 280 691 B of peak), reproducible to the MiB between cumshots (`csv.Error`, the one of ImageMagick's TXT doesn't change — it never materialized `filas`— and stays in ×7,0-7,5.
 
 ---
 
-## 11. Para quien consolide — qué cambia en los documentos maestros
+## 11. For those who consolidate — what changes in the master documents
 
-**No he tocado ningún maestro** (los lleva D3 en paralelo). Esto es lo que hay que llevarse:
+**I haven't touched any masters** (he's got them D3 in parallel). This is what needs to be taken:
 
-| Documento | Qué dice hoy | Qué hay que añadir | Fuente aquí |
+| Document | What do you say today | What to add | Source here |
 |---|---|---|---|
-| `ESTADO-Y-REPARTO.md` §3.C | **C14** abierto: «ampliar el vocabulario de firmas (hoy 24 nombres)» | **CERRADO.** 24 → 147 nombres, 26 → 338 extensiones, y una tercera tabla de 112 extensiones **sin marcador**. El punto 1 pasa del 12,4 % al 54,2 % de los destinos de la muestra de E1, con **0 falsos positivos sobre las 53** | §4, §5, §6.1 |
-| `aristas-nominales.md` §9.5 | «la verificación por firma solo cubre el 12 % de los destinos… si FileX declara 500 formatos de salida tiene que poder verificar 500 firmas — o declarar menos» | **Matizar con la medida: no se pueden verificar 500 firmas porque no existen 500 firmas.** De 381 formatos con veredicto, **90 (23,6 %) no tienen marcador**. La frase correcta es *«o verifica las que existen y declara «no aplica» en las que no, o declara menos»* | §3 |
-| `aristas-nominales.md` §11.3 | «ampliar el vocabulario solo puede subir el 50,5 %, nunca bajarlo» | **Sigue siendo cierto y ahora tiene número, pero no llega por donde se esperaba.** Por firma el punto 1 nuevo dispara `fallo` en **0** de las 598 (el viejo, en 1, y esa detección se pierde por ser más honestos). Quien sube la cifra es **G6: 19 aristas, 17 de ellas que E1 contó como REALES** | §5.2, §5.4 |
-| `HUECOS.md` §1 (fallos documentados) | el fallo nº 1 es «un PNG entregado con extensión `.avif`» | **Reproducido con un motor de primera línea y 22 destinos a la vez:** `magick x.png y.group4` devuelve rc=0 y entrega un PNG. **Ni el vocabulario viejo ni el nuevo lo atrapan por firma**; lo atrapa G6 | §7.1 |
-| `PLAN-ORQUESTADOR.md` §5 (reglas de diseño) | «Verificar la salida siempre. Firma real, flujos, propiedades declaradas, pedido frente a obtenido, y que no escribió fuera» | **Añadir el matiz medido: el punto 1 no aplica al 23,6 % de los formatos, y ahí tampoco aplican los puntos 2 y 3, porque los tres se alimentan de la cabecera.** Para la categoría 3 quedan el punto 4, el punto 5 y G6 | §7.2 |
-| `PLAN-ORQUESTADOR.md` §4.2 | el contrato declara el punto 1 | **La cobertura tiene que ser honesta: `1_firma` valía `True` en el 100 % de los ficheros evaluando el 12 %.** Ahora hay cuatro estados: `evaluado` / `familia` / `no_aplica` / `sin_vocabulario` | §2.1 |
-| `analysis/00-matriz-formatos.md` | «896 formatos de entrada, 503 de salida» | **La reextracción con el mismo parser de E1 da 895 y 502.** La diferencia de uno en cada columna no se ha localizado y se declara | §1 |
-| `contrato-quinto-punto.md` §3.1 | «la sonda clasifica un `.html` como CSV: material para C14» | **Cerrado.** `xml`, `html`, `svg`, `postscript` y `rtf` tienen firma y categoría propias | §8.2 |
-| `verificador-ghostscript.md` §5.9 / metodología | — | **Fallo nuevo del verificador: `csv.Error` no es subclase de `ValueError` y tumbaba el proceso sobre el TXT de 156 MB de ImageMagick. Corregido** | §8.1 |
-| Metodología (todos) | dos testigos de ruido | **Un tercer sesgo de medición, y no es de ruido: el de la SEMILLA.** Con dos semillas de markdown que empiezan por un título, 42 formatos de pandoc parecían tener marcador; con una tercera que empieza por prosa, ninguno lo tiene | §2.3 |
+| `ESTADO-Y-REPARTO.md` §3.C | **C14** open: «to override the vocabulary of signatures (today 24 names)» | **CLOSED.** 24 → 147 names, 26 → 338 extensions, and a third table 112 extensions **without marking**. Point 1 comes from the 12,4 % to the 54,2 % of the sample of the destinations E1, with **0 false positives on 53** | §4, §5, §6.1 |
+| `aristas-nominales.md` §9.5 | «the signature verification only covers the 12 % of destinations... if FileX declares 500 output formats must be able to verify 500 signatures — or declare less» | **To kill with the measure: cannot be verified 500 signatures because there are no 500 signatures.** De 381 formats with veredicto, **90 (23,6 %) they don't have a marker**. The correct sentence is *«or checks out those who exist and declares "does not apply" in which it does not, or declares less»* | §3 |
+| `aristas-nominales.md` §11.3 | «enlargement of the vocabulary can only go up 50,5 %, never lower it» | **It's still true and now it's numbered, but it doesn't come where it was expected.** By signature the point 1 new shot `fallo` in **0** of the 598 (the old, in 1, and that detection is lost because it is more honest **G6: 19 edges, 17 of them E1 counted as REAL** | §5.2, §5.4 |
+| `HUECOS.md` §1 (documented failures) | the failure 1 is «a PNG delivered with extension `.avif`» | **Reproduced with a frontline motor and 22 destinations at once:** `magick x.png y.group4` return rc=0 and deliver a PNG. **Neither the old vocabulary nor the new one catches him by signature**; he catches him G6 | §7.1 |
+| `PLAN-ORQUESTADOR.md` §5 (design rules) | «Verify the output always. Real firm, flows, declared properties, ordered compared with obtained, and that did not write out» | **Add the measured tape: the point 1 does not apply to 23,6 % of the formats, and there do not apply the points 2 and 3, 'Cause the three of them feed on the header.** For category 3 there's a point left 4, point 5 and G6 | §7.2 |
+| `PLAN-ORQUESTADOR.md` §4.2 | the contract declares the point 1 | **Coverage has to be honest: `1_firma` I was worth it `True` in the 100 % of files evaluating the 12 %.** Now there are four states: `evaluado` / `familia` / `no_aplica` / `sin_vocabulario` | §2.1 |
+| `analysis/00-matriz-formatos.md` | «896 input formats, 503 output» | **Re-extraction with the same pair of E1 gives 895 and 502.** The difference of one in each column has not been located and declared | §1 |
+| `contrato-quinto-punto.md` §3.1 | «the probe classifies a `.html` like CSV: material for C14» | **Closed.** `xml`, `html`, `svg`, `postscript` and `rtf` have their own signature and category | §8.2 |
+| `verificador-ghostscript.md` §5.9 / methodology | — | **New failure of the verifier: `csv.Error` it's not subclass `ValueError` and tore the process on the TXT 156 MB of ImageMagick. Corrected** | §8.1 |
+| Methodology (all) | two noise witnesses | **A third sessage of measurement, and not of noise: the one of the SEED.** With two markdown seeds that start with a title, 42 Pandoc formats seemed to have a marker; with a third one that starts with prose, none has it | §2.3 |
 
 ---
 
-## 12. Índice de datos crudos
+## 12. Raw data index
 
-En `bench/salidas-firmas/`, con su `MANIFIESTO.md`: **~2 MB, todo texto**, 17 instrumentos, 15 `.json`
-de resultados y 13 logs, con la orden exacta que reproduce cada uno. Nada binario versionado: los 423
-formatos escritos, las 598 aristas reejecutadas y las semillas viven en un directorio desechable
-(`F1_TMP`) y se borran al terminar.
+In `bench/salidas-firmas/`, with its `MANIFIESTO.md`: **~2 MB, all text**, 17 instruments, 15 `.json` of results and 13 logs, with the exact order that each reproduces. Nothing binary versioned: the 423 written formats, the 598 edges refurbished and seeds live in a disposable directory (`F1_TMP`) and they get wiped out when they're finished.
 
-**Metodología.** Medianas, nunca medias; n=9 en todo coste unitario. Calentamiento antes de cada tanda.
-**Dos testigos de ruido** —CPU monohilo para la deriva, lanzamiento de proceso para el nivel—, con
-**tope de 20 s en el segundo**, umbral del 20 % en los dos. Las tandas de coste salieron `SUCIA` con
-nivel ×1,20–1,31, que es lo estructural de esta máquina con la sesión remota activa y dos agentes más
-trabajando. **No se ha usado la GPU ni se ha pedido su lock. No se ha tocado `corpus/`, `repos/`,
-`bench/salidas-referencia/referencia.json`, `bench/salidas-aristas/` (solo lectura), ningún arnés
-compartido, ninguna variable de entorno del sistema, ni ningún documento maestro. La raíz del
-repositorio quedó limpia.**
+**Methodology.** Medium, never medium; n=9 at all unit cost. Heating before each tan.
+**Two noise witnesses** —CPU monohile for drift, process release for level—, with
+**cap 20 s in the second**, threshold 20 % the cost-shots came out `SUCIA` level ×1,20–1,31, which is the structural of this machine with the active remote session and two more agents working. **The GPU has not been used and its lock has not been asked `corpus/`, `repos/`,
+`bench/salidas-referencia/referencia.json`, `bench/salidas-aristas/` (only reading), no shared harness, no system environment variable, no master document. The root of the repository was clean.**

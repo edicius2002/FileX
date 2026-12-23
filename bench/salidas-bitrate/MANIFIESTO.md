@@ -1,61 +1,52 @@
-# `bench/salidas-bitrate/` — manifiesto (agente N4)
+# `bench/salidas-bitrate/` — (a) N4)
 
-Salidas de `bench/bitrate-y-lock.md`: N24 (regla de bitrate de vídeo), N25 (el
-lock de GPU alrededor del codificado) y N22 (`.pdb`).
+Outputs of `bench/bitrate-y-lock.md`: N24 (video bitrate rule), N25 (GPU lock around the encoded) and N22 (`.pdb`).
 
-**Aquí no hay un solo binario.** Los 88 ficheros de vídeo de la campaña
-(≈400 MB) vivieron en un directorio desechable de `%TEMP%` y se borraron al
-terminar (`CLAUDE.md` §6). Las tres muestras de `.pdb` viven **en base64 dentro
-de `muestras_pdb.py`**, que las reconstruye y se autocomprueba.
+**There's no single binary here.** The 88 video files of the campaign (≈400 MB) lived in a disposable directory of `%TEMP%` and they were wiped out when they finished (`CLAUDE.md` §6). The three samples of `.pdb` live **in base64 inside `muestras_pdb.py`**, to rebuild and self-check.
 
-**La GPU no se usó.** Otro agente la tenía. Ninguna orden de aquí codifica en la
-tarjeta y ninguna toma el lock de máquina: `medir_lock.py` apunta `GPU_LOCK` a un
-fichero propio, y `calibrar_bitrate.py` veta NVENC precargando `gpu._CACHE`.
+**The GPU was not used.** No order here encodes on the card and no one takes the machine lock: `medir_lock.py` aim `GPU_LOCK` to a file of its own, and `calibrar_bitrate.py` NVENC veta preloading `gpu._CACHE`.
 
 ---
 
-## Cómo se reproduce todo
+## How it reproduces everything
 
-Con el corpus de LFS restaurado (`git lfs checkout`; `corpus/imagen/tipico.png`
-debe pesar 42 855 B) y desde la raíz del repositorio. `$W` es un directorio
-desechable **vacío**, fuera del repositorio.
+With the restored LFS corpus (`git lfs checkout`; `corpus/imagen/tipico.png` # And yet # 42 855 B) and from the root of the repository. `$W` is a disposable directory **empty**, outside the repository.
 
 ```sh
 W=$TEMP/n4-trabajo && mkdir -p "$W"
 
-# 1. El mecanismo: ¿publica la sonda el bitrate de una pista de vídeo?  (§2.1)
+# 1. The mechanism: Does the probe publish the bitrate of a video track?  (§2.1)
 python bench/salidas-bitrate/dbg_sonda.py "$W"
 
-# 2. Las 84 celdas de calibración.  ~35 min, solo CPU.                  (§2.2)
+# 2. The 84 calibration cells.  ~35 min, solo CPU.                  (§2.2)
 python bench/salidas-bitrate/calibrar_bitrate.py "$W"
 python bench/salidas-bitrate/calibrar_bitrate.py "$W" --solo=2pistas
 
-# 3. Las tablas de meseta y de solape.                                  (§2.4-2.5)
+# 3. Tables of plateau and solepe.                                  (§2.4-2.5)
 python bench/salidas-bitrate/analizar_bitrate.py
 
-# 4. El contrato entero sobre las 84, antes y después.                  (§2.6)
+# 4. The entire contract on the 84, before and after.                  (§2.6)
 python bench/salidas-bitrate/verificar_v10.py --antes "$W"
 python bench/salidas-bitrate/verificar_v10.py "$W"
 
-# 5. Las 53 del patrón oro, antes y después.                            (§2.7)
+# 5. The 53 of the gold standard, before and after.                            (§2.7)
 python bench/salidas-bitrate/regresion_53_n4.py --antes
 python bench/salidas-bitrate/regresion_53_n4.py
 python bench/salidas-bitrate/regresion_53_n4.py --diff
 
-# 6. El coste del lock y de la guardia.  Con la máquina en reposo.      (§3.1)
+# 6. The cost of the lock and the guard.      (§3.1)
 python bench/salidas-bitrate/medir_lock.py "$W"
 
-# 7. Las tres muestras de .pdb, reconstruidas y comprobadas.            (§4.2)
+# 7. The three samples of .pdb, reconstructed and tested.            (§4.2)
 python bench/salidas-bitrate/muestras_pdb.py "$W"
 
 rm -rf "$W"
 ```
 
-### Las muestras de `.pdb`, producidas de cero
+### Samples of `.pdb`, produced from zero
 
-Necesita el contenedor `filex-c13` (ConvertX + `qpdf` + `tesseract`), que trae
-`magick`, `gm` y `ebook-convert`. `--init` es obligatorio: sin él, `timeout`
-queda de PID 1 y `docker run` devuelve `rc=125` y cero bytes (trampa 71).
+He needs the container `filex-c13` (ConvertX + `qpdf` + `tesseract`), that brings
+`magick`, `gm` and `ebook-convert`. `--init` is compulsory: without it, `timeout` remains of PID 1 and `docker run` returns `rc=125` and zero bytes (pitfall 71).
 
 ```sh
 docker run --rm --init --name n4-pdb --entrypoint timeout filex-c13 -k 5 900 sh -c '
@@ -69,22 +60,22 @@ docker run --rm --init --name n4-pdb --entrypoint timeout filex-c13 -k 5 900 sh 
   for f in im.pdb gm.pdb cal_doc.pdb cal_ereader.pdb; do
     echo "@@$f"; base64 -w0 $f; echo; done' > b64.txt
 
-# y el diccionario del fixture se REGENERA, no se teclea (§4.4)
+# and the fixture dictionary is OVER, it doesn't type (§4.4)
 python bench/salidas-bitrate/gen_muestras_pdb.py b64.txt
 ```
 
 ---
 
-## Resultados versionados (todos texto)
+## Versioned results (all text)
 
-| fichero | contenido | de qué sección |
+| file | contents | of which section |
 |---|---|---|
-| `calibracion.json` | 84 celdas: `trivial`+`tipico` legítimas, `2pistas` en blanco (destino mal elegido, registrado), y las 12 patológicas | §2.2 |
-| `calibracion_2pistas.json` | las 24 legítimas de `2pistas` contra `.mp4` y sus 4 patológicas | §2.2 |
-| `v10_antes.json` / `v10_despues.json` | el contrato entero sobre las 84, con `HEAD` y con el árbol | §2.6 |
-| `regresion_antes.json` / `regresion_despues.json` | las 53 del patrón oro, contrato y fidelidad | §2.7 |
-| `medicion_lock_tanda1.json` | la tanda **contaminada** por mi propia campaña. Se publica para que se vea la diferencia | §3.1 |
-| `medicion_lock.json` | la tanda limpia (deriva ×1,018). **Es la que compara con H2** | §3.1 |
+| `calibracion.json` | 84 cells: `trivial`+`tipico` legitimate, `2pistas` in white (unelected, registered) and 12 pathological | §2.2 |
+| `calibracion_2pistas.json` | the 24 legitimate `2pistas` against `.mp4` and its 4 pathological | §2.2 |
+| `v10_antes.json` / `v10_despues.json` | the entire contract on the 84, with `HEAD` and with the tree | §2.6 |
+| `regresion_antes.json` / `regresion_despues.json` | the 53 of the gold standard, contract and fidelity | §2.7 |
+| `medicion_lock_tanda1.json` | the batch **contaminated** for my own campaign, it's published to make the difference | §3.1 |
+| `medicion_lock.json` | the clean batch (defying) ×1,018). **It's the one that compares to H2** | §3.1 |
 
 ## Scripts
 
@@ -92,7 +83,4 @@ python bench/salidas-bitrate/gen_muestras_pdb.py b64.txt
 `verificar_v10.py` · `regresion_53_n4.py` · `medir_lock.py` ·
 `muestras_pdb.py` · `gen_muestras_pdb.py`
 
-`regresion_53_n4.py` es **copia** de `bench/salidas-contrato-v/regresion_53.py`
-(agente V) con dos cambios declarados en su cabecera: escribe en este directorio
-y remapea las 53 salidas a su ruta absoluta, porque **en un worktree no existen**
-(§1.1). El original se lee y no se toca.
+`regresion_53_n4.py` is **copy** of `bench/salidas-contrato-v/regresion_53.py` (agent V) with two changes declared in your header: type in this directory and remove the changes 53 outputs to your absolute route, because **in a worktree there are no** (§1.1). The original is read and not touched.

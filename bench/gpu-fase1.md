@@ -1,127 +1,100 @@
-# FileX — Carril GPU, Fase 1
+# GPU evaluation · Phase 1
 
-**Máquina:** RTX 3060 12 GB (compute capability 8.6), driver 572.61, 12 hilos de CPU, Windows 10.
-**Fecha:** 2026-08-19. **Arnés:** `bench/lib/harness.sh` (lock exclusivo, medianas, `peak_vram`).
-**Scripts:** `bench/scripts/`. **Salidas:** `bench/salidas-fase1/`. **Registros crudos:** `bench/logs/`.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/gpu-fase1.md)
+
+**Machine:** RTX 3060 12 GB (compute capability 8.6), driver 572.61, 12 CPU, Windows threads 10.
+**Date:** 2026-08-19. **Test harness:** `bench/lib/harness.sh` (exclusive lock, mid-size, `peak_vram`).
+**Scripts:** `bench/scripts/`. **Outputs:** `bench/salidas-fase1/`. **Crude records:** `bench/logs/`.
 
 ---
 
-## 0. Cómo leer las etiquetas `limpia` / `SUCIA`
+## 0. How to read the labels `limpia` / `SUCIA`
 
-De 47 mediciones cronometradas, **una sola** salió `limpia`. Esto no significa que los
-números no valgan: significa que el umbral del arnés (`<10 %` de utilización sostenida)
-es **inalcanzable en esta máquina mientras haya sesión de escritorio remoto**, porque
-Chrome Remote Desktop + AnyDesk mantienen el motor 3D con una media del 21,9 %. La
-etiqueta `SUCIA` hay que leerla como *"el motor 3D estaba ocupado"*, no como *"el dato
-está mal"*.
+De 47 chronometre measurements, **one** it's out `limpia`. This does not mean that the numbers do not go: it means the threshold of the harness (`<10 %` (continuing) is **unreachable on this machine while remote desktop session**, because Chrome Remote Desktop + AnyDesk maintains 3D engine with an average 21,9 %. Label `SUCIA` you have to read it like *"the 3D engine was busy"*, not like *"the data
+it's bad"*.
 
-Lo importante es que **el motor 3D y el motor de vídeo son unidades independientes del
-chip**. Medido durante una transcodificación 4K con tubería GPU completa:
+The important thing is that **3D engine and video engine are independent chip drives**. Measured during a 4K transcoding with full GPU pipe:
 
-| Motor | Máximo durante el encode 4K |
+| Engine | Maximum during encode 4K |
 |---|---|
-| 3D / cómputo (`utilization.gpu`) | **27 %** (ruido del escritorio remoto) |
+| 3D / computing (`utilization.gpu`) | **27 %** (remote Desktop Noise) |
 | **NVENC** (`utilization.encoder`) | **100 %** |
 | **NVDEC** (`utilization.decoder`) | **76 %** |
 
-Es decir: cuando NVENC trabaja, se satura él, no la parte de la GPU que el escritorio
-remoto ocupa. **Las mediciones NVENC son defendibles a pesar del `SUCIA`.** Donde sí hay
-que desconfiar es en el ancho del rango: cuando el mínimo y la mediana casi coinciden
-(p. ej. `3299–3612 ms`, mediana `3346`) el dato es sólido; cuando el rango se dispara
-(`1756–8150`), un pico externo contaminó alguna repetición y **la mediana sigue siendo
-válida pero el máximo no dice nada**.
+I mean, when NVENC works, he saturates, not the part of the GPU that the remote desktop occupies. **NVENC measurements are defendable despite `SUCIA`.** Where you do have to distrust is in the width of the range: when the minimum and the median almost match (e.g.. `3299–3612 ms`, median `3346`) the data is solid; when the range is shot (`1756–8150`), an external peak has had some repetition and **the median remains
+valid but the maximum says nothing**.
 
-### Aviso metodológico: la primera tanda fue contaminada y se repitió
+### Methodological notice: the first batch was contaminated and repeated
 
-La primera tanda de NVENC coincidió con la descarga e instalación de PyTorch (2,5 GB).
-El resultado fue absurdo y lo dejo escrito porque es la mejor ilustración de por qué el
-arnés existe:
+NVENC's first round coincided with PyTorch's download and installation (2,5 GB).
+The result was absurd and I leave it written because it is the best illustration of why harness exists:
 
-| Medición | Tanda contaminada | Tanda tranquila (n=9) | Error |
+| Measurement | Contaminated tank | Quiet batch (n=9) | Error |
 |---|---|---|---|
-| 1080p `h264_nvenc -preset p4` | **14 513 ms** (rango 2100–22061) | **1 973 ms** (rango 1748–2419) | 7,4× |
-| 4K `libx264 -preset medium` | **24 953 ms** (rango 16524–62215) | **11 427 ms** (rango 9601–24674) | 2,2× |
+| 1080p `h264_nvenc -preset p4` | **14 513 ms** (range 2100–22061) | **1 973 ms** (range 1748–2419) | 7,4× |
+| 4K `libx264 -preset medium` | **24 953 ms** (range 16524–62215) | **11 427 ms** (range 9601–24674) | 2,2× |
 
-Todas las cifras de velocidad de este informe salen de la **tanda tranquila** (n=9,
-`bench/logs/nvenc_rep.log`). La tanda contaminada queda en `bench/logs/nvenc.log`.
+All the speed figures in this report come out of the **quiet tan** (n=9,
+`bench/logs/nvenc_rep.log`). The contaminated batch is in `bench/logs/nvenc.log`.
 
 ---
 
-## A. NVENC extendido
+## A. Extended NVENC
 
-Fuentes: `corpus/video/tipico.mp4` (1080p30, 20 s, 600 fotogramas),
-`corpus/video/fuente_4k.mp4` (3840×2160, 30 fps, 10 s, 300 fotogramas, generado con
-`testsrc2`), `corpus/video/patologico_2pistas.mkv` (720p + 2 pistas de audio).
+Sources: `corpus/video/tipico.mp4` (1080p30, 20 s, 600 frames),
+`corpus/video/fuente_4k.mp4` (3840×2160, 30 fps, 10 s, 300 frames, generated with
+`testsrc2`), `corpus/video/patologico_2pistas.mkv` (720p + 2 audio tracks).
 
-### A.1 · A.2 — libx264/libx265 frente a NVENC
+### A.1 · A.2 — libx264/libx265 versus NVENC
 
-n=9, mediana. Tiempos de proceso completo (incluye arranque de ffmpeg, demux y mux).
+n=9, median. Full process times (includes FFmpeg, demux and mux startup).
 
-| Caso | CPU (mediana / rango) | GPU (mediana / rango) | Aceleración | Etiqueta |
+| Case | CPU (median/range) | GPU (median/range) | Acceleration | Tag |
 |---|---|---|---|---|
-| 1080p H.264 `medium` vs `p4` | 5 407 ms / 4808–9586 | **1 973 ms** / 1748–2419 | **2,74×** | SUCIA (pico 17 %) |
-| 4K H.264 `medium` vs `p4` | 11 427 ms / 9601–24674 | **4 286 ms** / 3343–7795 | **2,67×** | SUCIA (pico 18–58 %) |
-| 1080p HEVC `medium` vs `p4` | 16 598 ms / 14937–41015 | **1 978 ms** / 1902–3453 | **8,39×** | SUCIA (pico 16–18 %) |
-| 1080p completo v+a (transcode real) | 5 248 ms / 4809–6049 | **1 762 ms** / 1731–1878 | **2,98×** | **limpia** (la GPU) |
-| Patológico 720p, 2 pistas de audio | 1 358 ms / 1300–1404 | **628 ms** / 620–667 | **2,16×** | SUCIA (pico 18 %) |
+| 1080p H.264 `medium` vs `p4` | 5 407 ms / 4808–9586 | **1 973 ms** / 1748–2419 | **2,74×** | DIRTY (picture 17 %) |
+| 4K H.264 `medium` vs `p4` | 11 427 ms / 9601–24674 | **4 286 ms** / 3343–7795 | **2,67×** | DIRTY (picture 18–58 %) |
+| 1080p HEVC `medium` vs `p4` | 16 598 ms / 14937–41015 | **1 978 ms** / 1902–3453 | **8,39×** | DIRTY (picture 16–18 %) |
+| 1080p complete v+a (real transcode) | 5 248 ms / 4809–6049 | **1 762 ms** / 1731–1878 | **2,98×** | **idle** (the GPU) |
+| 720p Pathological, 2 audio tracks | 1 358 ms / 1300–1404 | **628 ms** / 620–667 | **2,16×** | DIRTY (picture 18 %) |
 
-**Lecturas:**
+**Reads:**
 
-- El **3,3× que se citaba como cifra de referencia queda matizado**: en H.264 la ventaja
-  real es **2,7–3,0×**, no 3,3×. Solo el caso completo con audio llega a 2,98×.
-- Donde NVENC arrasa es en **HEVC: 8,4×**. `libx265 -preset medium` es unas 3 veces más
-  lento que `libx264 -preset medium`, mientras que `hevc_nvenc` cuesta lo mismo que
-  `h264_nvenc` (1 978 ms vs 1 973 ms). Para el codificador de hardware, HEVC es gratis.
-- El caso patológico (2 pistas de audio, MKV) **no rompe nada**: `-map 0` conserva las dos
-  pistas y la aceleración se mantiene en 2,16×. El suelo lo pone el arranque del proceso,
-  no el códec: 628 ms para 10 s de 720p es prácticamente coste fijo.
-- El multiplicador **cae al subir la resolución** (2,74× en 1080p, 2,67× en 4K): la CPU con
-  12 hilos escala mejor de lo que se supone, y NVENC empieza a saturarse.
-- `av1_nvenc` no existe en Ampere (verificado previamente: `No capable devices found`).
-  Para AV1 en esta máquina solo hay ruta CPU (`libsvtav1`, `librav1e`, `libaom`).
+- The **3,3× cited as a reference figure is nuanced**: in H.264 the real advantage is **2,7–3,0×**, no 3,3×. Only the complete case with audio comes to 2,98×.
+- Where NVENC takes root is in **HEVC: 8,4×**. `libx265 -preset medium` it's a few 3 times slower than `libx264 -preset medium`, while `hevc_nvenc` it costs the same thing
+  `h264_nvenc` (1 978 ms vs 1 973 ms). For hardware encoder, HEVC is free.
+- The pathological case (2 audio tracks, MKV) **it doesn't break anything**: `-map 0` preserves the two tracks and the acceleration remains in 2,16×. The ground puts it the start of the process, not the codec: 628 ms for 10 s of 720p is practically fixed cost.
+- The multiplier **falls as the resolution goes up** (2,74× in 1080p, 2,67× in 4K): the CPU with 12 yarns scale better than it is supposed, and NVENC starts saturating.
+- `av1_nvenc` does not exist in Ampere (verified previously: `No capable devices found`).
+  For AV1 on this machine there is only CPU route (`libsvtav1`, `librav1e`, `libaom`).
 
-### A.3 — Tubería GPU completa vs decodificar en CPU
+### A.3 — Full GPU Tubic vs Decoded on CPU
 
-Pregunta: ¿cuánto aporta evitar la copia VRAM↔RAM con
+Question: How Much Does It Make To Avoid VRAM Copy↔RAM with
 `-hwaccel cuda -hwaccel_output_format cuda`?
 
-| Caso | Decodifica CPU + codifica GPU | Todo GPU | Diferencia |
+| Case | Decodifica CPU + GPU encode | All GPUs | Difference |
 |---|---|---|---|
-| 1080p H.264 | **1 771 ms** / 1756–8150 | 2 001 ms / 1731–4360 | **GPU un 13 % peor** |
-| 4K H.264 | 3 346 ms / 3299–3612 | **3 240 ms** / 3195–7313 | GPU un 3 % mejor |
-| 4K → 1080p con escalado | **1 542 ms** / 1526–5515 | 2 071 ms / 2042–4484 | **GPU un 34 % peor** |
+| 1080p H.264 | **1 771 ms** / 1756–8150 | 2 001 ms / 1731–4360 | **GPU a 13 % worse** |
+| 4K H.264 | 3 346 ms / 3299–3612 | **3 240 ms** / 3195–7313 | GPU a 3 % best |
+| 4K → 1080p with climbing | **1 542 ms** / 1526–5515 | 2 071 ms / 2042–4484 | **GPU a 34 % worse** |
 
-**Respuesta honesta: en esta máquina, evitar la copia de memoria no aporta nada medible.**
+**Honest answer: in this machine, avoiding memory does not provide anything measurable.**
 
-- A 1080p los mínimos son idénticos (1 756 vs 1 731 ms): la copia no es el cuello de
-  botella, lo es NVENC.
-- A 4K la ventaja es del 3 %, dentro del ruido.
-- Con escalado, la ruta GPU es **claramente peor**. `scale_cuda` a 300 fotogramas 4K→1080p
-  tarda más que decodificar en 12 hilos de CPU, escalar con `swscale` y subir los
-  fotogramas. Matiz: `scale_cuda` usa interpolación bilineal por defecto y `swscale` usa
-  bicúbica, así que no hacen exactamente el mismo trabajo — pero para un conversor el
-  resultado práctico es el que cuenta.
-- La primera tanda (contaminada) sugería lo contrario (GPU un 9–14 % mejor). Que el signo
-  del resultado cambie según el ruido de fondo es precisamente la prueba de que **la
-  diferencia entre ambas rutas está por debajo del umbral de ruido de esta máquina**.
+- 1080p minimums are identical (1 756 vs 1 731 ms): The copy is not the bottleneck, it is NVENC.
+- A 4K the advantage is 3 %, inside the noise.
+- With climbing, the GPU route is **clearly worse**. `scale_cuda` to 300 4K frames→1080p takes more than decoded 12 CPU threads, scale with `swscale` and upload the frames: `scale_cuda` uses bilineal interpolation by default and `swscale` use bicob, so they don't exactly do the same job — but for a converter the practical result is the one that counts.
+- The first batch (contaminated) suggested the opposite (GPU a 9–14 % better). That the sign of the result changes according to the background noise is precisely the test that **the difference between both routes is below the noise threshold of this machine**.
 
-**Conclusión de diseño:** no merece la pena complicar el grafo de filtros de FileX con
-`-hwaccel cuda -hwaccel_output_format cuda` y filtros `_cuda`. Decodificar en CPU y
-codificar en GPU es igual de rápido, mucho más compatible (cualquier códec de entrada,
-cualquier filtro de ffmpeg) y no obliga a duplicar cadenas de filtros. La tubería GPU
-completa solo se justificaría con varios flujos 4K simultáneos, donde la CPU sí sería el
-límite.
+**Design conclusion:** is not worth complicating FileX filter graph with
+`-hwaccel cuda -hwaccel_output_format cuda` filters `_cuda`. Decoding on CPU and encoding on GPU is equal to fast, much more compatible (any input codec, any FFmpeg filter) and does not require duplicating filter chains. The complete GPU pipe would only be justified with several simultaneous 4K flows, where the CPU would be the limit.
 
-### A.4 — Calidad: la contrapartida honesta de la velocidad
+### A.4 — Quality: the honest counterpart of speed
 
-Mismo bitrate objetivo, VMAF (modelo `vmaf_v0.6.1`, ffmpeg con `--enable-libvmaf`), PSNR y
-SSIM contra la fuente. Se incluye el **bitrate realmente producido**, porque NVENC no
-respeta el objetivo tan bien como x264/x265 y eso falsea cualquier comparación que solo
-mire la calidad.
+Same target bitrate, VMAF (model `vmaf_v0.6.1`, FFmpeg with `--enable-libvmaf`), PSNR and SSIM against the source **bitrate really produced**, because NVENC does not respect the target as well as x264/x265 and that falsees any comparison that only looks at the quality.
 
 #### H.264, 1080p
 
-| Codificador | Objetivo | Bitrate real | Desvío | VMAF | PSNR (dB) | SSIM |
+| Codifier | Objective | Real bitrate | Disengagement | VMAF | PSNR (dB) | SSIM |
 |---|---|---|---|---|---|---|
 | `libx264 -preset medium` | 2M | 2 026 kbps | +1,3 % | **89,70** | 38,88 | 0,9851 |
 | `h264_nvenc -preset p4` | 2M | 2 214 kbps | **+10,7 %** | 88,71 | 38,30 | 0,9824 |
@@ -135,7 +108,7 @@ mire la calidad.
 
 #### HEVC, 1080p
 
-| Codificador | Objetivo | Bitrate real | Desvío | VMAF | PSNR (dB) | SSIM |
+| Codifier | Objective | Real bitrate | Disengagement | VMAF | PSNR (dB) | SSIM |
 |---|---|---|---|---|---|---|
 | `libx265 -preset medium` | 3M | 3 048 kbps | +1,6 % | 91,56 | 40,21 | 0,9895 |
 | `hevc_nvenc -preset p4` | 3M | 3 308 kbps | **+10,3 %** | 90,96 | 39,79 | 0,9870 |
@@ -146,58 +119,42 @@ mire la calidad.
 
 #### H.264, 4K @ 20M
 
-| Codificador | Bitrate real | Desvío | VMAF | PSNR (dB) | SSIM |
+| Codifier | Real bitrate | Disengagement | VMAF | PSNR (dB) | SSIM |
 |---|---|---|---|---|---|
 | `libx264 -preset medium` | 20 718 kbps | +3,6 % | **93,43** | 43,25 | 0,9942 |
 | `h264_nvenc -preset p4` | 22 364 kbps | **+11,8 %** | 93,27 | 42,95 | 0,9937 |
 
-**Lecturas:**
+**Reads:**
 
-- **El déficit de VMAF de NVENC es pequeño: 0,16 a 0,99 puntos con `p4`.** A escala VMAF
-  eso es casi imperceptible; nadie distingue 95,20 de 95,71 mirando el vídeo.
-- **Pero NVENC gasta sistemáticamente entre un 6 % y un 12 % más de bits de los pedidos**,
-  mientras que x264/x265 se quedan en +0,2 % a +3,6 %. Ese es el coste real y es el que
-  se suele omitir: **NVENC no es "un poco peor a igual bitrate", es "casi igual gastando
-  un 8 % más de fichero"**. Corregido por bits, la penalización efectiva se acerca al
-  10–15 % de tamaño para la misma calidad.
-- **`preset p7` prácticamente anula el déficit de calidad** (y en HEVC lo invierte: 96,14
-  frente a 95,65 de x265 a 6M), pero sigue sin arreglar el desvío de bitrate. Como p7 en
-  esta tarjeta cuesta poco más que p4, **p7 es la elección por defecto sensata para un
-  conversor**, no p4.
-- PSNR castiga a NVENC más que VMAF (hasta 2,4 dB a 10M). Es coherente: NVENC optimiza
-  percepción y no error cuadrático.
-- Aviso de validez: el corpus es sintético (`testsrc2` y similares), con bordes duros y
-  patrones que no representan bien el vídeo natural. Los valores absolutos de VMAF hay que
-  tomarlos con reservas; **la comparación relativa CPU/GPU, que es lo que se pedía, sí es
-  válida** porque ambos codificaron exactamente la misma fuente.
+- **NVENC's VMAF deficit is small: 0,16 to 0,99 points with `p4`.** On the VMAF scale that is almost imperceptible; no one distinguishes 95,20 of 95,71 watching the video.
+- **But NVENC systematically spends between a 6 % and a 12 % more bits of orders**, while x264/x265 stays in +0,2 % to +3,6 %. That's the real cost and it's the one that's usually omitted: **NVENC is not "a little worse to equal bitrate", it is "almost even spending a 8 % more file"**. Corrected by bits, effective criminalization approaches 10–15 % size for the same quality.
+- **`preset p7` practically cancels the quality deficit** (and in HEVC he invests: 96,14 compared with 95,65 from x265 to 6M), but still not fixing bitrate deviation. As p7 on this card costs little more than p4, **p7 is the default choice for a converter**, no p4.
+- PSNR punishes NVENC more than VMAF (until 2,4 dB to 10M). It is consistent: NVENC optimizes perception and not quadratic error.
+- Notice of validity: the corpus is synthetic (`testsrc2` and similar), with hard edges and patterns that do not represent the natural video well. The absolute values of VMAF must be taken with reservations; **the relative comparison CPU/GPU, which is what was requested, is valid** because they both coded the exact same source.
 
-### A.5 — VRAM durante la transcodificación
+### A.5 — VRAM during transcoding
 
-`peak_vram` mide la memoria **total** de la tarjeta; la columna de coste propio resta la
-línea base del escritorio (2 585 MiB en ese momento).
+`peak_vram` measure memory **total** the card; the own cost column subtracts the base line of the desktop (2 585 MiB at the time).
 
-| Operación | Pico total | Coste propio |
+| Operation | Total Pico | Cost of its own |
 |---|---|---|
 | 1080p `h264_nvenc` | 2 794 MiB | **209 MiB** |
 | 1080p `hevc_nvenc` | 2 789 MiB | **204 MiB** |
-| 4K `h264_nvenc` (decodifica CPU) | 3 049 MiB | **464 MiB** |
-| 4K tubería GPU completa | 3 328 MiB | **743 MiB** |
-| 4K, dos sesiones NVENC en paralelo | 3 847 MiB | **1 262 MiB** |
+| 4K `h264_nvenc` (decodes CPU) | 3 049 MiB | **464 MiB** |
+| 4K GPU complete pipe | 3 328 MiB | **743 MiB** |
+| 4K, two NVENC sessions in parallel | 3 847 MiB | **1 262 MiB** |
 
-**NVENC es baratísimo en VRAM.** Una transcodificación 1080p cabe en 0,2 GB; una 4K con
-tubería completa en 0,75 GB. Frente a los 3–4,5 GB de un modelo de IA, el vídeo es ruido
-en el presupuesto. Dos sesiones NVENC simultáneas funcionaron sin problema (las GeForce
-modernas ya no imponen el límite de 2 sesiones de antaño).
+**NVENC is very cheap in VRAM.** A 1080p transcoding can be in 0,2 GB; 4K with full pipe 0,75 GB. compared with the 3–4,5 GB of an AI model, the video is noise in the budget. Two simultaneous NVENC sessions worked smoothly (the modern GeForce no longer imposes the limit of 2 sessions of old).
 
 ---
 
-## B. Pila de IA
+## B. AI Pearl
 
-Entorno: `D:\Work\research\FileX\.venv-ai\` (Python 3.11.9). Nada instalado fuera del venv.
+Environment: `D:\Work\research\FileX\.venv-ai\` (Python 3.11.9). Nothing installed outside the venv.
 
-### B.0 — Un fallo de instalación que hay que documentar
+### B.0 — A installation failure to document
 
-`pip install surya-ocr` **destruyó silenciosamente la instalación CUDA de PyTorch**:
+`pip install surya-ocr` **silently destroyed the installation CUDA of PyTorch**:
 
 ```
 torch 2.6.0+cu124   →   torch 2.13.0        (rueda de PyPI: CPU pura en Windows)
@@ -205,137 +162,118 @@ torchvision 0.21.0+cu124 → torchvision 0.28.0
 ERROR: torchaudio 2.6.0+cu124 requires torch==2.6.0+cu124, but you have torch 2.13.0
 ```
 
-Después de eso, `torch.cuda.is_available()` devolvía `False` y **toda la pila habría
-corrido en CPU sin dar un solo error**. Solo se detectó porque lo comprobé explícitamente.
-Reparado con:
+After that, `torch.cuda.is_available()` back `False` and **the whole pile would have run on CPU without giving a single mistake**. It was only detected because I checked it explicitly.
+Repaired with:
 
 ```
 pip install --force-reinstall --no-deps torch==2.6.0+cu124 torchvision==0.21.0+cu124 \
     --index-url https://download.pytorch.org/whl/cu124
 ```
 
-Estado final verificado: `torch 2.6.0+cu124`, `cuda True (12.4)`, `RTX 3060`,
-compute capability `(8, 6)`, `bf16 True`.
+Verified final state: `torch 2.6.0+cu124`, `cuda True (12.4)`, `RTX 3060`, compute capability `(8, 6)`, `bf16 True`.
 
-**Esto no es una anécdota, es un requisito de diseño**: en Windows, las ruedas `torch` de
-PyPI son solo CPU, y cualquier dependencia que declare `torch` a secas puede degradar la
-GPU a CPU en una actualización rutinaria. FileX necesita fijar la versión de torch, usar
-el índice de PyTorch y **verificar `torch.cuda.is_available()` en el arranque del sidecar**,
-fallando ruidosamente si es `False`.
+**This is not an anecdote, it is a design requirement**: on Windows, the wheels `torch` pyPI are only CPU, and any unit that declares `torch` you can degrade the GPU to CPU in a routine update. FileX needs to fix the torch version, use the PyTorch index and **verify `torch.cuda.is_available()` in the start of the sidecar**, I'm not going to be a good person `False`.
 
 ### B.1 — faster-whisper
 
-`large-v3` y `distil-large-v3`, ambos en `float16`, `device="cuda"`, `beam_size=5`.
-Corpus: `corpus/audio/` + audio extraído de `corpus/video/tipico.mp4`. Como el corpus de
-audio original son tonos sintéticos de 8 s (inútiles para medir transcripción), añadí
-`corpus/audio/habla_jfk.flac` (11 s de voz real, transcripción conocida) y
-`corpus/audio/habla_largo.flac` (308 s, 28 repeticiones del anterior).
+`large-v3` and `distil-large-v3`, both in `float16`, `device="cuda"`, `beam_size=5`.
+Corpus: `corpus/audio/` + audio extracted from `corpus/video/tipico.mp4`. As the original audio corpus are synthetic tones of 8 s (inutiles to measure transcription), add
+`corpus/audio/habla_jfk.flac` (11 real voice, known transcription) and
+`corpus/audio/habla_largo.flac` (308 s, 28 repetitions of the previous).
 
-#### Tiempos de carga
+#### Charging times
 
-| Modelo | Carga en frío (incluye descarga) | Carga en caliente (en proceso) | Carga en caliente (proceso completo, n=7) |
+| Model | Cold load (includes download) | Hot charge (in process) | Hot charge (full process, n=7) |
 |---|---|---|---|
-| `large-v3` | 159,6 s (2,88 GB descargados) | 4,0–8,5 s | mediana **9 389 ms** / 7914–27875 · SUCIA |
-| `distil-large-v3` | 53,3 s (1,41 GB descargados) | 2,3–2,7 s | — |
+| `large-v3` | 159,6 s (2,88 GB downloaded) | 4,0–8,5 s | median **9 389 ms** / 7914–27875 · DIRTY |
+| `distil-large-v3` | 53,3 s (1,41 GB downloaded) | 2,3–2,7 s | — |
 
-La carga en caliente medida con `measure` (9,4 s) incluye arranque del intérprete de
-Python e inicialización de CTranslate2; la carga del modelo en sí son 4–8 s. **Para el
-sidecar la conclusión es la misma: no se puede pagar esto por petición.**
+The hot load measured with `measure` (9,4 (s) includes the start of the Python interpreter and the initialization of CTranslate2; the load of the model itself are 4–8 s. **For the sidecar the conclusion is the same: you cannot pay this on request.**
 
 #### VRAM
 
-| Modelo | Solo cargado | Pico durante inferencia |
+| Model | Just loaded | Pico during inference |
 |---|---|---|
 | `large-v3` fp16 | **+3 082 MiB** | **+4 525 MiB** |
 | `distil-large-v3` fp16 | **+1 605 MiB** | **+1 847 MiB** |
 
-Obsérvese que la inferencia de `large-v3` añade **1,4 GB por encima del modelo cargado**
-(buffers de beam search y del codificador). El presupuesto no puede calcularse con el
-tamaño del modelo: hay que usar el pico de inferencia.
+Note that the inference of `large-v3` add **1,4 GB above the loaded model** (beam search buffers and the encoder). The budget cannot be calculated with the size of the model: the inference peak must be used.
 
-#### Velocidad y corrección
+#### Speed and correction
 
-| Modelo | Audio | Duración | Tiempo | Factor tiempo real | Salida |
+| Model | Audio | Duration | Time | Real time factor | Output |
 |---|---|---|---|---|---|
-| `large-v3` | habla_jfk | 11,0 s | 1,56 s | **7,0×** | correcta al 100 % |
-| `large-v3` | habla_largo | 308,0 s | 111,37 s | **2,8×** | 3 049 chars (esperado ~3 024) |
-| `distil-large-v3` | habla_jfk | 11,0 s | 0,90 s | **12,3×** | correcta al 100 % |
-| `distil-large-v3` | habla_largo | 308,0 s | 26,17 s | **11,8×** | 3 500 chars (**+16 % de más**) |
+| `large-v3` | habla_jfk | 11,0 s | 1,56 s | **7,0×** | the right one 100 % |
+| `large-v3` | habla_largo | 308,0 s | 111,37 s | **2,8×** | 3 049 chars (waited) ~3 024) |
+| `distil-large-v3` | habla_jfk | 11,0 s | 0,90 s | **12,3×** | the right one 100 % |
+| `distil-large-v3` | habla_largo | 308,0 s | 26,17 s | **11,8×** | 3 500 chars (**+16 % more**) |
 
-- `distil-large-v3` es **4,3× más rápido** en el archivo largo y usa **2,5× menos VRAM**.
-- Pero produce un 16 % más de texto del esperado sobre un audio de contenido repetido:
-  hay duplicación de segmentos. `large-v3` clavó la longitud (3 049 vs 3 024 esperados).
-  La comparación fina de precisión es materia de fase 2, pero la señal ya está ahí.
-- Ambos transcribieron el fragmento de JFK **palabra por palabra sin un solo error**.
+- `distil-large-v3` is **4,3× faster** in the long file and uses **2,5× less VRAM**.
+- But it produces a 16 % more text than expected on a repeat content audio:
+  there is duplication of segments. `large-v3` he stuck the length (3 049 vs 3 024 expected).
+  The fine precision comparison is phase matter 2, but the signal is already there.
+- Both of them transcribed the JFK fragment **word for word without a single mistake**.
 
-#### Alucinaciones sobre audio no hablado — hallazgo importante
+#### Unspoken audio speakers — important finding
 
-Los tonos sinusoidales del corpus original produjeron texto inventado:
+The sinusory tones of the original corpus produced invented text:
 
-| Entrada | `large-v3` | `distil-large-v3` |
+| Input | `large-v3` | `distil-large-v3` |
 |---|---|---|
-| `tipico.mp3` (tono, 8 s) | `Thanks for watching!` | (7 chars) |
-| `trivial.wav` (tono, 8 s) | `Thanks for watching!` | (13 chars) |
-| audio de `tipico.mp4` (20 s) | `Thank you for watching.` | (9 chars) |
+| `tipico.mp3` (tone, 8 s) | `Thanks for watching!` | (7 chars) |
+| `trivial.wav` (tone, 8 s) | `Thanks for watching!` | (13 chars) |
+| audio `tipico.mp4` (20 s) | `Thank you for watching.` | (9 chars) |
 
-Probabilidad de idioma detectada: **0,35–0,37** frente a 0,91–0,97 en el audio con voz
-real. **FileX debe usar ese umbral como filtro**: por debajo de ~0,5 de confianza de
-idioma, la transcripción es probablemente alucinada y debe descartarse o marcarse, no
-entregarse como resultado.
+Detected language probability: **0,35–0,37** compared with 0,91–0,97 in the audio with real voice. **FileX should use that threshold as a filter**: below ~0,5 of trust in language, transcription is probably hallucinated and must be discarded or marked, not delivered as a result.
 
 ### B.2 — docling
 
 `AcceleratorDevice.CUDA`, `do_ocr=True`, `do_table_structure=True`.
 
-#### ¿Usa realmente la GPU? Sí — con prueba
+#### Does it really use the GPU? Yes — with test
 
-| Prueba | CUDA | CPU |
+| Test | CUDA | CPU |
 |---|---|---|
-| Delta de VRAM (`nvidia-smi`) | **+827 MiB** | **0 MiB** |
+| VRAM Delta (`nvidia-smi`) | **+827 MiB** | **0 MiB** |
 | `torch.cuda.max_memory_allocated()` | **575,2 MiB** | — |
 | `torch.cuda.max_memory_reserved()` | **698,0 MiB** | — |
-| Tiempo total de los 3 PDF | 13,5 s | 14,35 s |
+| Total time of 3 PDF | 13,5 s | 14,35 s |
 
-La memoria se reserva y se asigna vía torch: **no es un `device="cuda"` decorativo**. Pero
-**el tiempo es prácticamente idéntico (6 % de diferencia)**: en documentos de una página, el
-coste está en el arranque y en la parte de CPU, no en la inferencia de layout.
+Memory is reserved and assigned via torch: **is not a `device="cuda"` decorative**. But
+**time is practically identical (6 % difference)**: in documents of a page, the cost is in the start and in the part of CPU, not in the layout inference.
 
-#### Matiz importante: la OCR de docling corre en CPU
+#### Important tape: Docling OCR runs on CPU
 
-`onnxruntime 1.29.0` instalado ofrece únicamente
-`['AzureExecutionProvider', 'CPUExecutionProvider']`. El motor de OCR de docling
-(RapidOCR / PP-OCRv6 sobre ONNX) **no toca la GPU**. Lo que sí va a GPU es el modelo de
-layout y el de estructura de tablas (`docling-layout-heron`, `docling-models`, en torch).
-Para tener OCR en GPU con docling habría que instalar `onnxruntime-gpu`.
+`onnxruntime 1.29.0` only
+`['AzureExecutionProvider', 'CPUExecutionProvider']`. The docling OCR engine (RapidOCR/PP-OCRv6 on ONNX)) **not touch the GPU**. What goes to GPU is the layout model and table structure (`docling-layout-heron`, `docling-models`, in torch).
+To have OCR on GPU with docling you would have to install `onnxruntime-gpu`.
 
-#### Tiempos por documento (en caliente, CUDA)
+#### Time per document (hot, CUDA)
 
-| Documento | Tiempo | Caracteres extraídos |
+| Document | Time | Characters extracted |
 |---|---|---|
 | `tipico_texto.pdf` | 6,07 s | 158 |
 | `patologico_escaneado.pdf` | 0,92 s | 81 |
 | `trivial.pdf` | 0,50 s | 10 |
 
-Modelos descargados: 0,49 GB.
+Downloaded models: 0,49 GB.
 
-### B.3 — surya: **NO FUNCIONA en GPU en esta máquina**
+### B.3 — southya: **DO NOT FUNCIONA on GPU in this machine**
 
-Lo reporto como fallo, sin maquillar.
+I report it as a failure, without making up.
 
-`surya-ocr 0.22.1` **ya no es un modelo PyTorch en proceso**. Su arquitectura ha cambiado:
-`SuryaInferenceManager` envuelve un backend que habla el protocolo OpenAI de chat
-completions, y elige backend automáticamente (`surya/inference/__init__.py`):
+`surya-ocr 0.22.1` **it's no longer a PyTorch model in process**. His architecture has changed:
+`SuryaInferenceManager` wraps a backend that speaks the OpenAI protocol of chat completions, and chooses backend automatically (`surya/inference/__init__.py`):
 
 ```python
 def _autodetect_backend() -> str:
-    # NVIDIA GPU → vllm, mps/cpu → llamacpp
+    # NVIDIA GPU → vllm, mps/cpu → flamecpp
     if _has_nvidia_gpu():
         return "vllm"
     return "llamacpp"
 ```
 
-En esta máquina autodetecta `vllm`. Y el backend vllm **lanza un contenedor Docker**
-(`surya/inference/backends/vllm.py`):
+In this self-detaching machine `vllm`. And the backend vllm **throws a Docker container** (`surya/inference/backends/vllm.py`):
 
 ```
 docker run --rm -d --name surya-vllm-<puerto> --runtime nvidia --gpus device=<n>
@@ -344,53 +282,41 @@ docker run --rm -d --name surya-vllm-<puerto> --runtime nvidia --gpus device=<n>
     --gpu-memory-utilization 0.85 --max-model-len 18000 ...
 ```
 
-Configuración por defecto leída del propio paquete:
+Referred default configuration of the package itself:
 
-| Ajuste | Valor |
+| Adjustment | Value |
 |---|---|
 | `VLLM_DOCKER_IMAGE` | `vllm/vllm-openai:v0.20.1` |
 | `SURYA_MODEL_CHECKPOINT` | `datalab-to/surya-ocr-2` |
 | `VLLM_DTYPE` | `bfloat16` |
 | `VLLM_GPU_MEMORY_UTILIZATION` | **0.85** |
-| `VLLM_GPU_TYPE` | `4090` (¡valor por defecto, no la tarjeta real!) |
+| `VLLM_GPU_TYPE` | `4090` (default value, not the real card!) |
 | `SURYA_INFERENCE_STARTUP_TIMEOUT` | 600 s |
 
-**Qué pasó exactamente:**
+**What happened exactly:**
 
-1. **Intento 1** — API antigua (`surya.foundation.FoundationPredictor`):
-   `ModuleNotFoundError: No module named 'surya.foundation'`. Esa API ya no existe en 0.22.1.
-2. **Intento 2** — API nueva (`SuryaInferenceManager` + `RecognitionPredictor(full_page=True)`):
-   el constructor devuelve en 0,98 s (es perezoso), y la **primera llamada de OCR se cuelga
-   indefinidamente**. Sin excepción, sin traza, sin contenedor creado
-   (`docker ps -a` no muestra ningún `surya-vllm-*`), sin descarga de imagen
-   (`docker events` sin eventos de imagen), sin aumento de VRAM. Se quedó bloqueado en el
-   sondeo de salud del servidor. Lo maté tras superar dos veces el margen de tiempo.
+1. **I'm trying to try 1** — Ancient API (`surya.foundation.FoundationPredictor`):
+   `ModuleNotFoundError: No module named 'surya.foundation'`. That API no longer exists in 0.22.1.
+2. **I'm trying to try 2** — New API (`SuryaInferenceManager` + `RecognitionPredictor(full_page=True)`):
+   the builder returns in 0,98 s (it's lazy), and the **OCR first call hangs indefinitely**. Without exception, without trace, without container created (`docker ps -a` shows no `surya-vllm-*`), without image download (`docker events` without image events), without an increase of VRAM. It was blocked in the server’s health probe. I killed it after twice overtaking the time margin.
 
-**Por qué no lo he forzado:**
+**Why didn't I force him:**
 
-- `vllm` no está instalado ni es instalable oficialmente en Windows (`vllm_instalado: false`,
+- `vllm` is not installed or officially installed on Windows (`vllm_instalado: false`,
   `llama_cpp_instalado: false`).
-- La ruta GPU requiere Docker con `--runtime nvidia`, que en Windows significa Docker
-  Desktop con paso de GPU por WSL2. Docker 29.4.3 está presente pero ocupado por otro
-  agente del proyecto (contenedores `filex-*` en marcha), y `bench/docker.md` es territorio
-  de ese agente.
-- La imagen `vllm/vllm-openai:v0.20.1` ronda los 10–20 GB. Traerla habría consumido casi
-  todo el presupuesto de 25 GB para un componente que además **no cabe**: con
-  `--gpu-memory-utilization 0.85` vLLM reservaría 0,85 × 12 288 = **10 445 MiB**, más que
-  los ~9 760 MiB libres. Habría fallado por falta de VRAM incluso funcionando.
-- Decisión tomada antes de descargar nada, como pedía el encargo.
+- The GPU route requires Docker with `--runtime nvidia`, which in Windows means Docker Desktop with GPU pass per WSL2. Docker 29.4.3 is present but occupied by another project agent (containers `filex-*` and `bench/docker.md` it's the territory of that agent.
+- The image `vllm/vllm-openai:v0.20.1` round 10–20 GB. Bringing her would have consumed almost the entire budget 25 GB for a component that also **it doesn't fit**: with
+  `--gpu-memory-utilization 0.85` vLLM would reserve 0,85 × 12 288 = **10 445 MiB**, more than the ~9 760 MyB free. I would have failed because of VRAM's lack even working.
+- Decision taken before downloading anything, as requested by the commission.
 
-**Sobre el camino `bfloat16`** (lo que se pedía comprobar): la tarjeta **sí cualifica**.
-`torch.cuda.is_bf16_supported() == True`, compute capability `(8, 6)` ≥ 8.0, y surya
-define `MODEL_DTYPE_BFLOAT = torch.bfloat16` y `VLLM_DTYPE = "bfloat16"`. Pero **ese camino
-vive dentro del contenedor vLLM**, así que es inalcanzable aquí. El `MODEL_DTYPE` del
-proceso Python es `torch.float16`, no bf16.
+**On the road `bfloat16`** (what was requested to check: the card **yes, it does**.
+`torch.cuda.is_bf16_supported() == True`, compute capability `(8, 6)` ≥ 8.0, and Southya define `MODEL_DTYPE_BFLOAT = torch.bfloat16` and `VLLM_DTYPE = "bfloat16"`. But **that road lives inside the vLLM container**, so it's unreachable here `MODEL_DTYPE` Python Process is `torch.float16`, no bf16.
 
-**VRAM de surya: no medida.** No hay dato porque el motor nunca llegó a cargar.
+**VRAM of Surya: not measured.** There's no data because the engine never got loaded.
 
-### B.4 — marker: **descartado con criterio, no intentado**
+### B.4 — marker: **discarded with criterion, not tried**
 
-`marker-pdf 2.0.0` declara:
+`marker-pdf 2.0.0` declares:
 
 ```
 Requires-Dist: surya-ocr<0.23.0,>=0.22.1
@@ -398,111 +324,105 @@ Requires-Dist: torch<3,>=2.7.0
 Requires-Dist: transformers<6,>=5.12.1
 ```
 
-Dos motivos para no instalarlo:
+Two reasons not to install it:
 
-1. **Hereda el bloqueo de surya**: exige exactamente la versión 0.22.1–0.22.x, la que
-   necesita el servidor vLLM en Docker. No habría funcionado en GPU.
-2. **`torch>=2.7.0` volvería a romper la instalación CUDA**: en Windows, pip resolvería a
-   una rueda de PyPI sin CUDA, repitiendo el desastre de B.0 y dejando whisper y docling
-   también en CPU.
+1. **Hereda the blockade of surya**: exacts the version 0.22.1–0.22.x, the one that needs the vLLM server in Docker. It wouldn't have worked on GPU.
+2. **`torch>=2.7.0` I would break the CUDA installation again**: in Windows, pip would solve a PyPI wheel without CUDA, repeating the B disaster.0 and leaving whisper and docling also on CPU.
 
-Metadatos comprobados sin instalar nada (`pip download --no-deps`, 195 kB). Coste evitado:
-la reinstalación completa de la pila.
+Proven metadata without installing anything (`pip download --no-deps`, 195 kB:
+the full reinstall of the battery.
 
-### B.5 — La pregunta central: ¿cuántos modelos caben a la vez?
+### B.5 — The central question: how many models fit at the same time?
 
-#### Coste de VRAM por motor (medido por separado)
+#### VRAM-based cyst (separate measurement)
 
-| Motor | Solo cargado | Pico en uso |
+| Engine | Just loaded | Pico in use |
 |---|---|---|
-| Escritorio + sesión remota (línea base) | — | **2 086 – 2 590 MiB** |
+| Desk + remote session (baseline) | — | **2 086 – 2 590 MiB** |
 | faster-whisper `large-v3` fp16 | 3 082 MiB | **4 525 MiB** |
 | faster-whisper `distil-large-v3` fp16 | 1 605 MiB | **1 847 MiB** |
-| docling CUDA (layout + tablas) | 827 MiB | **910 MiB** |
+| docling CUDA (layout + tables) | 827 MiB | **910 MiB** |
 | NVENC 1080p | — | **209 MiB** |
-| NVENC 4K (tubería completa) | — | **743 MiB** |
-| NVENC 4K × 2 en paralelo | — | **1 262 MiB** |
-| surya | *sin dato — no arranca* | *sin dato* |
-| marker | *no instalado — ver B.4* | *no instalado* |
+| NVENC 4K (full library)) | — | **743 MiB** |
+| NVENC 4K × 2 parallel | — | **1 262 MiB** |
+| southya | *without data — it does not start* | *no data* |
+| marker | *not installed — see B.4* | *not installed* |
 
-#### Prueba 1 — tres modelos residentes + NVENC 4K encima
+#### Test 1 — 3 resident models + NVENC 4K above
 
 `bench/logs/coexistencia.log`, `bench/scripts/ia_coexistencia.sh`:
 
-| Paso | VRAM total | Incremento |
+| Step | Total VRAM | Increase |
 |---|---|---|
-| 0 · línea base | 2 145 MiB | — |
+| 0 · base line | 2 145 MiB | — |
 | 1 · + whisper `large-v3` | 5 220 MiB | +3 075 |
 | 2 · + docling CUDA | 6 130 MiB | +910 |
 | 3 · + whisper `distil-large-v3` | 7 652 MiB | +1 522 |
-| 4 · + transcodificación NVENC 4K | **8 557 MiB (pico)** | +905 |
-| **Total sobre la línea base** | | **+6 412 MiB** |
-| **VRAM libre restante** | | **3 731 MiB** |
+| 4 · + NVENC 4K transcoding | **8 557 MiB (picture)** | +905 |
+| **Total on base line** | | **+6 412 MiB** |
+| **Free VRAM remaining** | | **3 731 MiB** |
 
-La transcodificación NVENC terminó correctamente (`rc=0`) con los tres modelos residentes.
+NVENC transcoding ended correctly (`rc=0`) with the three resident models.
 
-#### Prueba 2 — inferencia activa simultánea (el caso realista)
+#### Test 2 — simultaneous active interference (the realistic case)
 
-`bench/logs/coexistencia_activa.log`: whisper `large-v3` transcribiendo 308 s de audio,
-docling convirtiendo tres PDF y NVENC transcodificando 4K, **todo a la vez**.
+`bench/logs/coexistencia_activa.log`: whisper `large-v3` transcribing 308 audio s, docling converting three PDF and NVENC transcoded 4K, **all at once**.
 
-| Métrica | Valor |
+| Metric | Value |
 |---|---|
-| Pico de VRAM total | **7 446 MiB** |
-| Incremento sobre la línea base | **5 283 MiB** |
-| Pico de utilización de GPU | 100 % |
-| **VRAM libre restante** | **4 842 MiB** |
-| Coste en rendimiento — whisper | 2,8× → **2,3× tiempo real (−18 %)** |
-| Coste en rendimiento — docling (`tipico_texto.pdf`) | 6,07 s → **8,54 s (+41 %)** |
+| Total VRAM Pico | **7 446 MiB** |
+| Increase on the base line | **5 283 MiB** |
+| GPU usage pipe | 100 % |
+| **Free VRAM remaining** | **4 842 MiB** |
+| Cost in performance — whisper | 2,8× → **2,3× real time (−18 %)** |
+| Cost in performance — docling (`tipico_texto.pdf`) | 6,07 s → **8,54 s (+41 %)** |
 
-Nada falló. **Los tres motores conviven sin quedarse sin memoria y sin errores CUDA.**
+Nothing failed. **The three engines live without memory and without CUDA errors.**
 
-#### Presupuesto de VRAM resultante
+#### Resulting VRAM budget
 
-Sobre 12 288 MiB totales:
+On 12 288 Total MB:
 
-| Partida | MiB | Comentario |
+| Output | MiB | Commentary |
 |---|---|---|
-| Escritorio + sesión remota | **2 600** | usar el máximo observado, no la media |
-| Margen de seguridad | **800** | fragmentación, picos del escritorio, driver |
-| **Disponible para FileX** | **8 888** | ~8,7 GB |
-| whisper `large-v3` (pico de inferencia) | 4 525 | el que manda |
+| Desk + Remote Session | **2 600** | use the maximum observed, not the average |
+| Safety margin | **800** | fragmentation, desk peaks, driver |
+| **Available for FileX** | **8 888** | ~8,7 GB |
+| whisper `large-v3` (inference peak) | 4 525 | the one who sends |
 | docling CUDA | 910 | |
 | NVENC 4K | 743 | |
-| **Suma del perfil completo** | **6 178** | |
-| **Holgura sobrante** | **2 710** | |
+| **Full profile summa** | **6 178** | |
+| **Leftover breath** | **2 710** | |
 
-**Perfiles que caben:**
+**Profiles that fit:**
 
-| Perfil | Coste | ¿Cabe en 8 888 MiB? |
+| Profile | Cost | Head in 8 888 MiB? |
 |---|---|---|
-| whisper `large-v3` + docling + NVENC | 6 178 MiB | **Sí**, con 2,7 GB de holgura |
-| whisper `distil` + docling + NVENC × 2 | 4 019 MiB | **Sí**, con 4,9 GB de holgura |
+| whisper `large-v3` + docling + NVENC | 6 178 MiB | **Yes**, with 2,7 GB of holgura |
+| whisper `distil` + docling + NVENC × 2 | 4 019 MiB | **Yes**, with 4,9 GB of holgura |
 | 2 × whisper `large-v3` | 9 050 MiB | **No** |
-| whisper `large-v3` + `distil` + docling + NVENC | 8 025 MiB | Justo — 0,9 GB de margen, arriesgado |
+| whisper `large-v3` + `distil` + docling + NVENC | 8 025 MiB | Right — 0,9 GB of margin, risky |
 
 ---
 
-## C. Verificación funcional
+## C. Functional verification
 
-Salidas en `bench/salidas-fase1/`. Verificador: `bench/scripts/verificar_ocr.py`.
+Outputs in `bench/salidas-fase1/`. Verifier: `bench/scripts/verificar_ocr.py`.
 
-### PDF escaneado sin capa de texto — precisión real del OCR
+### PDF scan without text cap — actual precision of the OCR
 
-Texto original del documento: `DOCUMENTO ESCANEADO`,
+Original text of the document: `DOCUMENTO ESCANEADO`,
 `Texto que solo existe como pixeles.`, `Debe recuperarse con OCR.`
 
-| Motor | Frases exactas | Distancia de edición | Salida literal |
+| Engine | Exact phrases | Editing distance | Verbatim output |
 |---|---|---|---|
-| **docling CUDA** | **3/3** | **0** en las tres | `DOCUMENTO ESCANEADO Texto que solo existe como pixeles. Debe recuperarse con OCR.` |
-| **docling CPU** | **3/3** | **0** en las tres | idéntica |
-| surya | *sin salida* | — | el motor no arrancó |
+| **docling CUDA** | **3/3** | **0** in the three | `DOCUMENTO ESCANEADO Texto que solo existe como pixeles. Debe recuperarse con OCR.` |
+| **docling CPU** | **3/3** | **0** in the three | identical |
+| southya | *no output* | — | the engine didn't start |
 
-**docling recuperó el texto escaneado sin un solo carácter de error**, y la salida de la
-ruta CUDA es byte a byte idéntica a la de CPU (lo esperable: la OCR corre en CPU en ambos
-casos, como se documentó en B.2).
+**docling recovered the scanned text without a single error character**, and the output of the route CUDA is byte a byte identical to that of CPU (the expected thing: the OCR runs on CPU in both cases, as documented in B.2).
 
-### PDF con capa de texto
+### PDF with text layer
 
 `docling_cuda_tipico_texto.pdf.md`:
 
@@ -511,163 +431,122 @@ FileX - documento de prueba con texto seleccionable Segunda linea: acentos aeiou
 y simbolos % &amp; @ Tabla:  Col A    Col B    Col C 1        2        3
 ```
 
-Correcto en estructura y tabla, con dos defectos: **los acentos se pierden**
-(`aeiou n ˆ` en lugar de `áéíóú ñ`) y el `&` sale como entidad HTML `&amp;`. Ambos son
-problemas de normalización de texto que FileX tendrá que corregir en la capa de
-posproceso — no fallos de GPU.
+Correct in structure and table, with two defects: **accents are lost** (`aeiou n ˆ` instead of `áéíóú ñ`) and the `&` departs as an HTML entity `&amp;`. Both are text normalization problems that FileX will have to correct in the postprocess layer — no GPU failures.
 
-### Transcripción
+### Transcription
 
-| Comprobación | Resultado |
+| Check | Result |
 |---|---|
-| `large-v3` sobre voz real | **Correcta al 100 %** |
-| `distil-large-v3` sobre voz real | **Correcta al 100 %** |
-| Ambos sobre tonos sintéticos | **Alucinan** (`Thanks for watching!`) — ver B.1 |
+| `large-v3` about real voice | **Right to the 100 %** |
+| `distil-large-v3` about real voice | **Right to the 100 %** |
+| Both on synthetic tones | **Alucinan** (`Thanks for watching!`) — see B.1 |
 
-### Vídeo
+### Video
 
-Los 20 ficheros generados en `bench/salidas-fase1/video/` abren correctamente y `ffprobe`
-confirma resolución, códec y duración esperados. El caso patológico de 2 pistas de audio
-conserva ambas con `-map 0`.
+The 20 generated files in `bench/salidas-fase1/video/` open properly and `ffprobe` confirms the expected resolution, codec and duration 2 audio tracks preserve both with `-map 0`.
 
 ---
 
-## Presupuesto consumido
+## Budget consumed
 
-| Concepto | Tamaño |
+| Concept | Size |
 |---|---|
-| Entorno virtual `.venv-ai` (torch cu124, faster-whisper, docling, surya) | 5,41 GB |
-| Modelos descargados a la caché de Hugging Face | 4,78 GB |
+| Virtual Environment `.venv-ai` (torch cu124, faster-whisper, docling, surya) | 5,41 GB |
+| Models downloaded to Hugging Face cache | 4,78 GB |
 | · `Systran/faster-whisper-large-v3` | 2,88 GB |
 | · `Systran/faster-distil-whisper-large-v3` | 1,41 GB |
 | · `docling-project/docling-models` + `docling-layout-heron` | 0,49 GB |
-| Fuente 4K generada + salidas de prueba | 0,93 GB |
-| **Total** | **≈ 11,1 GB** de los 25 GB autorizados |
-| Imagen `vllm/vllm-openai` **no descargada** (decisión, ver B.3) | ~10–20 GB evitados |
-| Espacio libre en D: al terminar | 91,7 GB |
+| 4K source generated + test outputs | 0,93 GB |
+| **Total** | **≈ 11,1 GB** of the 25 GB authorized |
+| Image `vllm/vllm-openai` **not downloaded** (decision, see B.3) | ~10–20 GB avoided |
+| Free space in D: at the end | 91,7 GB |
 
 ---
 
-## Implicaciones para el diseño del sidecar de FileX
+## Implications for the design of FileX steel
 
-### 1. El sidecar debe ser un proceso residente, no un ejecutable por petición
+### 1. The sidecar must be a resident process, not an executable on request
 
-`large-v3` tarda **4–8 s en cargar el modelo** y **9,4 s de proceso completo** (medido con
-n=7). Docling reserva sus modelos en el primer `convert()`. Pagar eso por cada archivo
-convertido es inviable. El sidecar arranca una vez, carga lo que le corresponde y atiende
-peticiones.
+`large-v3` it's late **4–8 s to load the model** and **9,4 full process s** (measured with n=7). Docling reserves his models in the first `convert()`. Paying that for each converted file is unviable. The sidecar starts once, loads what corresponds to it and attends requests.
 
-### 2. Presupuesto de VRAM: **8,7 GB para FileX, ni uno más**
+### 2. VRAM budget: **8,7 GB for FileX, not one more**
 
-Reservar 2,6 GB para el escritorio y la sesión remota (máximo observado, no media) y
-0,8 GB de margen. El perfil recomendado —whisper `large-v3` + docling + NVENC— consume
-**6,2 GB y deja 2,7 GB de holgura**, verificado con las tres cargas activas a la vez.
+Book 2,6 GB for desktop and remote session (maximum observed, not medium) and 0,8 GB of margin. The recommended profile —whisper `large-v3` + docling + NVENC— consumes
+**6,2 GB and leave 2,7 GB of holgura**, verified with the three active loads at the same time.
 
-Dos reglas duras que salen de las mediciones:
+Two tough rules coming out of the measurements:
 
-- **Presupuestar por pico de inferencia, no por tamaño de modelo.** `large-v3` ocupa
-  3,1 GB cargado pero llega a **4,5 GB** transcribiendo. Presupuestar con 3,1 GB provoca
-  OOM en producción.
-- **Una sola instancia de `large-v3`.** Dos no caben (9,1 GB). Si hacen falta dos flujos de
-  transcripción simultáneos, la segunda debe ser `distil-large-v3` (1,8 GB de pico).
+- **Inference peak budgeter, not model size.** `large-v3` occupancy 3,1 GB loaded but arrives **4,5 GB** transcribing 3,1 GB causes OOM in production.
+- **A single instance of `large-v3`.** Two can't fit (9,1 GB). If two simultaneous transcription flows are required, the second must be `distil-large-v3` (1,8 GB of peak).
 
-### 3. NVENC es prácticamente gratis en memoria: dárselo siempre al vídeo
+### 3. NVENC is practically free in memory: always give it to the video
 
-209 MiB a 1080p, 743 MiB a 4K con tubería completa. **El vídeo nunca es lo que llena la
-VRAM.** El sidecar puede transcodificar mientras los modelos de IA están cargados sin
-plantearse siquiera si cabe. Con `distil` en lugar de `large-v3` caben hasta dos sesiones
-NVENC 4K simultáneas con 4,9 GB de sobra.
+209 MiB at 1080p, 743 MiB to 4K with full pipe. **The video is never what fills the VRAM.** The sidecar can transcode while the AI models are loaded without even thinking if it fits `distil` instead of `large-v3` can accommodate up to two simultaneous NVENC 4K sessions with 4,9 GB leftover.
 
-### 4. `hevc_nvenc` es la joya: 8,4× — no `h264_nvenc`
+### 4. `hevc_nvenc` it's the jewel: 8,4× — no `h264_nvenc`
 
-La aceleración de H.264 es 2,7–3,0×, no el 3,3× que se venía citando. Pero **HEVC en GPU
-es 8,4× más rápido que `libx265 -preset medium` y cuesta lo mismo que H.264 en NVENC**.
-Cuando el destino admita HEVC, FileX debe preferirlo: obtiene mejor compresión y ahorra el
-mayor factor de tiempo de todo el carril de vídeo.
+The acceleration of H.264 is 2,7–3,0×, not the 3,3× I was just saying, but **HEVC on GPU is 8,4× faster than `libx265 -preset medium` and it costs the same as H.264 in NVENC**.
+When the destination admits HEVC, FileX should prefer it: it gets better compression and saves the greatest time factor of the entire video lane.
 
-### 5. Usar `preset p7`, no `p4`
+### 5. Use `preset p7`, no `p4`
 
-`p7` elimina casi todo el déficit de calidad (y en HEVC supera a x265) y en esta tarjeta
-cuesta poco más. Y **corregir siempre el bitrate objetivo**: NVENC entrega un 6–12 % más de
-bits de los pedidos, mientras que x264/x265 se quedan en +0,2–3,6 %. Si FileX promete un
-tamaño de salida, tiene que pedir a NVENC entre un 7 % y un 10 % menos del objetivo real, o
-usar `-maxrate`/`-bufsize` para acotarlo.
+`p7` eliminates almost all the quality deficit (and in HEVC exceeds x265) and on this card it costs little more **always correct the target bitrate**: NVENC Delivers 6–12 % more bits of orders, while x264/x265 remain in +0,2–3,6 %. If FileX promises an output size, you have to ask NVENC between a 7 % and a 10 % less of the real target, or use `-maxrate`/`-bufsize` to collect.
 
-### 6. No construir tuberías GPU completas
+### 6. Do not build complete GPU pipes
 
-`-hwaccel cuda -hwaccel_output_format cuda` **no aporta nada medible** (−13 % a +3 %, dentro
-del ruido) y con escalado es un 34 % **peor**. Decodificar en CPU y codificar en GPU es
-igual de rápido, acepta cualquier códec de entrada y cualquier filtro de ffmpeg, y evita
-mantener dos cadenas de filtros paralelas. Reconsiderarlo solo si aparecen varios flujos 4K
-concurrentes.
+`-hwaccel cuda -hwaccel_output_format cuda` **it doesn't bring anything measurable** (−13 % to +3 %, inside noise) and with climbing is a 34 % **worse**. Decoding on CPU and encoding on GPU is equal to fast, accepts any input codec and any FFmpeg filter, and avoids maintaining two parallel filter chains. Reside it only if multiple concurrent 4K flows appear.
 
-### 7. Comprobación obligatoria de CUDA al arrancar
+### 7. Compulsory CUDA check when booting
 
-El incidente de B.0 es el riesgo operativo más serio detectado: `pip install surya-ocr`
-degradó torch a una rueda CPU **sin error visible**, y toda la pila habría corrido en CPU
-en silencio. El sidecar debe:
+The B incident.0 is the most serious operating risk detected: `pip install surya-ocr` degraded torch to a CPU wheel **without visible error**, and the whole pile would have run on CPU in silence:
 
-- fijar `torch==2.6.0+cu124` con el índice explícito de PyTorch;
-- comprobar `torch.cuda.is_available()` al arrancar y **fallar ruidosamente** si es falso;
-- exponer la versión de torch y el nombre del dispositivo en su endpoint de salud;
-- congelar el entorno (`pip freeze`) y no permitir resoluciones transitivas de `torch`.
+- fix `torch==2.6.0+cu124` with the explicit PyTorch index;
+- check `torch.cuda.is_available()` when it starts and **to fail loudly** if it's fake;
+- expose the torch version and the device name in your health endpoint;
+- freeze the environment (`pip freeze`) and not allow for transitional resolutions `torch`.
 
-### 8. La OCR de docling está en CPU: es un cuello de botella oculto
+### 8. The docling OCR is on CPU: it is a hidden bottleneck
 
-`onnxruntime` instalado solo tiene proveedor CPU. Los modelos de layout y tablas van a GPU,
-pero el reconocimiento de caracteres no. Para lotes grandes de documentos escaneados hay
-que instalar `onnxruntime-gpu` y volver a medir. **Con documentos de una página la GPU no
-aporta nada** (13,5 s CUDA vs 14,35 s CPU): FileX debería enrutar los PDF pequeños a CPU y
-reservar la GPU para lotes, liberando VRAM para transcripción.
+`onnxruntime` installed only has CPU supplier. The layout and table models go to GPU, but the recognition of characters no. For large batches of scanned documents you have to install `onnxruntime-gpu` and measure again. **With documents on a page, the GPU does not provide anything** (13,5 s CUDA vs 14,35 s CPU): FileX should route small PDFs to CPU and book the GPU for batches, releasing VRAM for transcription.
 
-### 9. Filtro anti-alucinación en transcripción, obligatorio
+### 9. Anti-alucination filter in transcription, mandatory
 
-Whisper devuelve `Thanks for watching!` sobre un tono puro, con total aplomo. La señal que
-lo delata es `language_probability`: **0,35–0,37 en audio no hablado frente a 0,91–0,97 en
-voz real**. FileX debe descartar o marcar toda transcripción por debajo de ~0,5. Sin ese
-filtro, un conversor universal generará subtítulos inventados para cualquier vídeo sin voz.
+Whisper returns `Thanks for watching!` on a pure tone, with total aplome `language_probability`: **0,35–0,37 in audio not spoken compared with 0,91–0,97 in real voice**. FileX must rule out or mark all transcription below ~0,5. Without that filter, a universal converter will generate invented subtitles for any voiceless video.
 
-### 10. surya y marker quedan fuera del sidecar hasta nuevo aviso
+### 10. surya and marker are left out of the sidecar until further notice
 
-No es una preferencia, es una restricción de arquitectura: **`surya-ocr` 0.22.1 no es una
-biblioteca en proceso, es un cliente de un servidor vLLM en Docker**. Meterlo en FileX
-significaría:
+It's not a preference, it's an architecture restriction: **`surya-ocr` 0.22.1 is not a library in process, it is a client of a vLLM server in Docker**. Meterlo in FileX would mean:
 
-- añadir Docker con `--runtime nvidia` como dependencia dura del sidecar;
-- una imagen de 10–20 GB;
-- **y aun así no cabría**: `--gpu-memory-utilization 0.85` reserva 10,4 GB, más que los
-  9,7 GB libres. Habría que bajar ese ajuste y `VLLM_MAX_MODEL_LEN`, y `VLLM_GPU_TYPE`
-  viene por defecto en `4090`, no en una 3060.
+- add Docker with `--runtime nvidia` as a hard dependence on the sidecar;
+- a image of 10–20 GB;
+- **and yet it wouldn't fit**: `--gpu-memory-utilization 0.85` reservation 10,4 GB, more than the 9,7 Free GB. That adjustment should be lowered and `VLLM_MAX_MODEL_LEN`, and `VLLM_GPU_TYPE` comes by default `4090`, not in one 3060.
 
-`marker-pdf 2.0.0` hereda el bloqueo (fija `surya-ocr>=0.22.1,<0.23.0`) y además exige
-`torch>=2.7.0`, lo que repetiría el desastre de B.0.
+`marker-pdf 2.0.0` inherits the blockade (fix `surya-ocr>=0.22.1,<0.23.0`) and also demands
+`torch>=2.7.0`, what would repeat the B disaster.0.
 
-**Recomendación:** docling cubre el caso de OCR probado —3/3 frases exactas, distancia de
-edición 0 sobre el PDF escaneado— sin ninguna de estas dependencias. Si en el futuro hace
-falta surya, la vía realista es **pinchar una versión anterior que corra torch en proceso**,
-y verificarlo antes de comprometerse.
+**Recommendation:** docling covers the case of tested OCR —3/3 exact sentences, editing distance 0 about the scanned PDF—without any of these dependencies. If in the future it is necessary to go south, the realistic path is **click on an earlier version that runs torch in process**, and verify it before committing.
 
 ---
 
-## Apéndice — dónde está cada cosa
+## Appendix — where is everything
 
-| Ruta | Contenido |
+| Path | Contents |
 |---|---|
-| `bench/scripts/bench_nvenc.sh` | Tanda NVENC original (contaminada) |
-| `bench/scripts/bench_nvenc_repeticion.sh` | Tanda NVENC tranquila, n=9 — **la buena** |
+| `bench/scripts/bench_nvenc.sh` | Original NVENC Tanda (contaminated)) |
+| `bench/scripts/bench_nvenc_repeticion.sh` | Tanda NVENC quiet, n=9 — **the good** |
 | `bench/scripts/bench_calidad.sh` | VMAF / PSNR / SSIM, CPU vs GPU |
-| `bench/scripts/gpuwatch.py` | Monitor de VRAM y utilización con línea base |
-| `bench/scripts/ia_whisper.py` | faster-whisper (modos: `todo`, `solo_carga`, `residente`) |
+| `bench/scripts/gpuwatch.py` | VRAM monitor and use with base line |
+| `bench/scripts/ia_whisper.py` | faster-whisper (modes: `todo`, `solo_carga`, `residente`) |
 | `bench/scripts/ia_docling.py` | docling CUDA/CPU |
-| `bench/scripts/ia_surya.py` | surya — **no funcional**, conservado como evidencia |
-| `bench/scripts/ia_coexistencia.sh` | Modelos residentes + NVENC |
-| `bench/scripts/ia_coexistencia_activa.sh` | Inferencia activa simultánea |
-| `bench/scripts/verificar_ocr.py` | Verificación de precisión del OCR |
-| `bench/scripts/instalar_ia.sh` | Instalación del venv |
-| `bench/logs/` | Todas las salidas crudas |
-| `bench/salidas-fase1/video/` | Ficheros de vídeo generados |
-| `bench/salidas-fase1/video/calidad/` | Muestras usadas para VMAF |
-| `bench/salidas-fase1/ia/` | Transcripciones, Markdown de docling, verificación |
-| `corpus/audio/habla_jfk.flac` | Voz real añadida (11 s, transcripción conocida) |
-| `corpus/audio/habla_largo.flac` | Voz real añadida (308 s) |
-| `corpus/video/fuente_4k.mp4` | Fuente 4K generada con `testsrc2` |
+| `bench/scripts/ia_surya.py` | southya — **non-functional**, preserved as evidence |
+| `bench/scripts/ia_coexistencia.sh` | Resident models + NVENC |
+| `bench/scripts/ia_coexistencia_activa.sh` | Simultaneous active interference |
+| `bench/scripts/verificar_ocr.py` | Precision verification of the RCU |
+| `bench/scripts/instalar_ia.sh` | Installation of the venv |
+| `bench/logs/` | All raw outputs |
+| `bench/salidas-fase1/video/` | Video files generated |
+| `bench/salidas-fase1/video/calidad/` | Samples used for VMAF |
+| `bench/salidas-fase1/ia/` | Transcribing, Docling Markdown, Verification |
+| `corpus/audio/habla_jfk.flac` | Actual added voice (11 s, known transcription) |
+| `corpus/audio/habla_largo.flac` | Actual added voice (308 s) |
+| `corpus/video/fuente_4k.mp4` | 4K source generated with `testsrc2` |

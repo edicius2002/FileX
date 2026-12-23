@@ -1,19 +1,13 @@
-# La dependencia de contenedor, publicable
+# Reproducible container dependencies
 
-**Ronda 20 · worker11 · 2026-09-04 · rama `orden/contenedor-publicable`**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/contenedor-publicable.md)
 
-FileX invoca tres motores dentro de un contenedor —LibreOffice, Pandoc y Calibre
-(`filex/motor_contenedor.py`)—, y esos tres sostienen **40 de las 172 aristas selladas**.
-El repositorio pasa a ser público, así que un tercero que clone tiene que poder reproducir
-eso. Este informe hace tres cosas: **fija la base por digest**, **saca la receta de dentro
-de las salidas de un experimento**, y **declara con número qué pierde quien no tenga
-Docker**.
+**Round 20 · worker11 · 2026-09-04 · branch `orden/contenedor-publicable`**
 
-**Titular, y es una autocorrección:** el riesgo que motivaba el encargo —que el `:latest`
-ajeno se hubiera movido— **es real como mecanismo y HOY no se había materializado**; llegué
-a afirmar lo contrario a mitad de trabajo y estaba comparando dos magnitudes distintas
-(§1.3). Lo que sí resultó cierto, y es más caro, es que **fijar el digest no basta**: la
-receta reconstruida hoy da otra imagen y hace caducar **exactamente las 40** aristas (§4).
+FileX calls for three engines within a container —LibreOffice, Pandoc and Calibre (`filex/motor_contenedor.py`)—, and those three hold **40 of the 172 sealed edges**.
+The repository becomes public, so a third-party clone has to be able to reproduce that: **fixed the base by digest**, **removes the recipe from within the outputs of an experiment**, and **declares with number what loses anyone who does not have Docker**.
+
+**Owner, and it's a self-correction:** the risk of the commission — that the `:latest` A stranger would have moved— **is real as a mechanism and HOY had not materialized**; I came to say the opposite in half work and was comparing two different magnitudes (§1.3). What was true, and it's more expensive, is that **fixing the digest is not enough**: the reconstructed recipe today gives another image and makes it expire **exactly 40** edges (§4).
 
 ---
 
@@ -21,76 +15,58 @@ receta reconstruida hoy da otra imagen y hace caducar **exactamente las 40** ari
 
 | | |
 |---|---|
-| `git lfs checkout` | 39 objetos, 266 MB, del almacén local |
-| `corpus/imagen/tipico.png` | **42 855 B**, cabecera `\x89PNG…IHDR` real — **no** un puntero de 130 B (trampas 34 y 107) |
-| `python ci/integridad.py` | **9 de 9 OK** antes de tocar nada |
-| Otro agente en la máquina | worker10, midiendo aristas de ffmpeg. No comparte ficheros. **Usé Docker y red; no toqué la GPU ni su lock** |
+| `git lfs checkout` | 39 objects, 266 MB, local warehouse |
+| `corpus/imagen/tipico.png` | **42 855 B**, head `\x89PNG…IHDR` actual — **no** a pointer 130 B (pitfalls) 34 and 107) |
+| `python ci/integridad.py` | **9 of 9 OK** before you touch anything |
+| Another agent on the machine | worker10, measuring FFmpeg edges. It does not share files. **I used Docker and network; I didn't touch the GPU or its lock** |
 
-`ci/integridad.py` aborta con `UnicodeEncodeError` bajo la consola cp1252 de esta máquina;
-con `PYTHONIOENCODING=utf-8` corre entero. Es del terminal, no del comprobador — anotado en
-§6 como pendiente menor.
+`ci/integridad.py` abort with `UnicodeEncodeError` under the cp1252 console of this machine;
+with `PYTHONIOENCODING=utf-8` it is from the terminal, not the verifier — scored in §6 as a smaller slope.
 
 ---
 
-## 1. El riesgo real: `FROM …convertx:latest`
+## 1. The real risk: `FROM …convertx:latest`
 
-### 1.1 Por qué es el riesgo del propio proyecto, no uno teórico
+### 1.1 Why is the risk of the project itself, not a theoretical one
 
-El repositorio tiene **medido** que un `:latest` ajeno destruye la reproducibilidad, y lo
-midió **mordiéndole a otros**: `bench/salidas-competidores/MANIFIESTO-retirado.md` conserva
-evidencia forense declarada *«irreproducible: los contenedores de ConvertX y SnapOtter
-cambian de versión, así que sus fallos no se regeneran»*. Esa frase es el motivo por el que
-la poda del 20/08 fue conservadora y por el que existe `ci/evidencia-irreproducible.txt`
-(trampa 106).
+The repository has **measured** that a `:latest` A stranger destroys reproducibility, and measured it **biting others**: `bench/salidas-competidores/MANIFIESTO-retirado.md` retains forensic evidence declared *«irreproducible: ConvertX and SnapOtter containers change version, so their bugs don't regenerate»*. That phrase is why he can't handle it 20/08 was conservative and by which it exists `ci/evidencia-irreproducible.txt`
+(pitfall 106).
 
-Y `bench/salidas-invocacion/Dockerfile.c13` empezaba por `FROM ghcr.io/c4illin/convertx:latest`.
+AND `bench/salidas-invocacion/Dockerfile.c13` I started by `FROM ghcr.io/c4illin/convertx:latest`.
 
-### 1.2 El digest — MEDIDO
+### 1.2 The digestion — MEASURE
 
-`ghcr.io/c4illin/convertx:latest` es un **índice OCI multi-plataforma**, no una imagen suelta:
+`ghcr.io/c4illin/convertx:latest` is a **OCI multi-platform index**, not a loose image:
 
-| capa del identificador | digest |
+| identifier layer | digest |
 |---|---|
-| **índice** (lo que resuelve `FROM`) | `sha256:b515b04bfd25298a5cdc775b2fcd48b9399bab658ce13e2598b65df1b16098c8` |
-| manifiesto `linux/amd64` | `sha256:081d1638e8c6dfb6b5e69f47ff90e6f6037cdee29a2f25ddd44ddc6d2e52451d` |
-| manifiesto `linux/arm64` | `sha256:c65ab84cab4c3e3ede28853f9dfcbaf5ddf1e52fd27e2c9ee5d02c77218eed60` |
-| config del manifiesto amd64 | `sha256:a5b16e0b7d225f154757672dee1ccde32a0772f666115492e8ff1df2d54efe38` |
+| **index** (which solves `FROM`) | `sha256:b515b04bfd25298a5cdc775b2fcd48b9399bab658ce13e2598b65df1b16098c8` |
+| manifesto `linux/amd64` | `sha256:081d1638e8c6dfb6b5e69f47ff90e6f6037cdee29a2f25ddd44ddc6d2e52451d` |
+| manifesto `linux/arm64` | `sha256:c65ab84cab4c3e3ede28853f9dfcbaf5ddf1e52fd27e2c9ee5d02c77218eed60` |
+| config of the amd64 manifest | `sha256:a5b16e0b7d225f154757672dee1ccde32a0772f666115492e8ff1df2d54efe38` |
 
-Se fija el **índice**: es lo que `FROM` resuelve y conserva la portabilidad a arm64. Todas
-las medidas del proyecto son de **amd64**, de ahí el `--platform linux/amd64` en la orden.
+Fixed **index**: it's what it is `FROM` solves and preserves the portability to arm64. All the measures of the project are **amd64**, there the `--platform linux/amd64` in the order.
 
-**Control positivo independiente:** ese `b515b04bfd25` es exactamente el id que
-`bench/docker.md` línea 49 registró el **22/08/2026**. El `:latest` del registro **no se
-había movido** en trece días. La imagen se creó el `2026-06-21`.
+**Independent positive control:** that's it `b515b04bfd25` it's exactly the id that
+`bench/docker.md` line 49 recorded the **22/08/2026**. The `:latest` registration **he didn't move** in thirteen days. The image was created `2026-06-21`.
 
-### 1.3 La autocorrección, y cómo casi publico lo contrario
+### 1.3 Self-correction, and how I almost publish the opposite
 
-A mitad de trabajo escribí *«hallazgo grave: el `:latest` ya se movió»*, porque comparé el
-**config** del manifiesto amd64 (`a5b16e0b…`, sacado del registro) contra el **`.Id`** local
-(`b515b04…`). Son magnitudes de **niveles distintos** —config contra índice—, así que
-diferían por construcción. La comparación no significaba nada.
+Half work I wrote *«serious Finding: The `:latest` it's already moved»*, 'Cause I shared the
+**config** of the amd64 manifesto (`a5b16e0b…`, taken from the registry) against the **`.Id`** local (`b515b04…`). They are magnitudes of **different levels** —config against index—so they differed by construction. Comparison meant nothing.
 
-Lo que lo destapó fue `docker buildx imagetools inspect`, que imprime el digest del índice
-en su cabecera: `b515b04…` **es** el índice, y coincidía con lo local.
+What uncovered it was `docker buildx imagetools inspect`, that prints the index digest in its header: `b515b04…` **is** the index, and it coincided with the local.
 
-Dos avisos de instrumento del mismo sitio, los dos de la familia de la **trampa 66**:
+Two instrument notices from the same site, the two of the family of the **pitfall 66**:
 
-- **`docker images --digests` no sirve para esto.** En Docker 29 con almacén containerd, su
-  columna `Digest` **coincide con `.ID`** en las dos imágenes —incluida una construida en
-  local, que no debería tener repo digest ninguno—. Una sonda que devuelve el mismo valor
-  para dos cosas que sé distintas está rota.
-- **Y `docker manifest inspect <ref>@<digest>` parecía ignorar el digest**: pedirle el local
-  devolvía `rc=0` y el índice de hoy. **Control negativo obligatorio** (trampa 111): con un
-  digest inventado devuelve `rc=1` y `manifest unknown`. La sonda **sí** discrimina; lo que
-  pasaba es que el digest que le daba era el bueno.
+- **`docker images --digests` it's not good for this.** In Docker 29 with containerized warehouse, its column `Digest` **matching `.ID`** in the two images — including a built in a local, which should not have any digest repo. A probe that returns the same value for two things that I know different is broken.
+- **AND `docker manifest inspect <ref>@<digest>` seemed to ignore the digest**: I asked the place back `rc=0` and today's index. **Compulsory negative control** (pitfall 111): with an invented digest returns `rc=1` and `manifest unknown`. The probe **yes** discrimination; what happened is that the digest that gave him was the good.
 
-Es la **trampa 36** —una explicación plausible no es un mecanismo— y la **58** —el hecho no
-implica la causa—. El «hecho» (dos cadenas distintas) era cierto; la causa que le atribuí,
-falsa.
+Is the **pitfall 36** —a plausible explanation is not a mechanism—and the **58** —the fact does not imply the cause. The “fact” (two different chains) was true; the cause I attributed to him, false.
 
-### 1.4 Verificado CONSTRUYENDO, no sólo consultando — MEDIDO
+### 1.4 Verified CONSTRUYENDO, not only consulting — MEASURED
 
-El encargo pide declarar cuál de las dos cosas hice. **Construí**, una sola vez:
+The order asks to declare which of the two things I did. **I built**, one time:
 
 ```
 docker build --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13-w11 docker/
@@ -98,287 +74,219 @@ docker build --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13-w11 do
 
 | | |
 |---|---|
-| Resultado | **`rc=0`, 29 s** (histórico comparable: 28,1 s) |
-| Etiqueta | `filex-c13-w11` — **propia**, para no pisar `filex-c13` |
-| Motores dentro | `soffice`, `libreoffice`, `pandoc`, `ebook-convert` presentes; `qpdf 12.4.1`, `tesseract 5.5.0` con `eng osd spa` |
-| Tamaño | 5,78 GB (base 5,73 → **+50 MB**) |
-| Después | `docker rmi filex-c13-w11` |
+| Result | **`rc=0`, 29 s** (comparable historical: 28,1 s) |
+| Tag | `filex-c13-w11` — **own**, to stop stepping `filex-c13` |
+| Engines inside | `soffice`, `libreoffice`, `pandoc`, `ebook-convert` present; `qpdf 12.4.1`, `tesseract 5.5.0` with `eng osd spa` |
+| Size | 5,78 GB (base 5,73 → **+50 MB**) |
+| After | `docker rmi filex-c13-w11` |
 
-La comprobación de los motores se hizo con el tope **dentro** del contenedor y `--init`,
-como manda §3: `docker run --rm --init --entrypoint timeout … -k 5 120 sh -c …`.
+The engine check was made with the top **inside** of the container `--init`, as the boss §3: `docker run --rm --init --entrypoint timeout … -k 5 120 sh -c …`.
 
 ---
 
-## 2. El sitio: qué costó moverlo
+## 2. The site: what it took to move it
 
-### 2.1 Lo que había
+### 2.1 What was there
 
-La receta de la imagen que **usa el producto** vivía en
-`bench/salidas-invocacion/Dockerfile.c13`, es decir dentro de las salidas de un experimento
-de agosto, mientras `docker/` es de primer nivel y sólo tenía compose de competidores.
+The recipe of the image that **use the product** lived in
+`bench/salidas-invocacion/Dockerfile.c13`, I mean, inside the outputs of a August experiment, while `docker/` is of first level and only had a compose of competitors.
 
-### 2.2 El censo de citas, antes de mover — `git grep`, no `glob` (trampa 104)
+### 2.2 The Census of Appointments, Before Move — `git grep`, no `glob` (pitfall 104)
 
-**10 citas de la ruta, en 8 ficheros:**
+**10 route quotations, on 8 files:**
 
-| Fichero | Citas | ¿Puedo tocarlo? | Qué hice |
+| File | Quotes | I can touch it? | What did I do |
 |---|---:|---|---|
-| `bench/salidas-invocacion/MANIFIESTO.md` | 2 | sí | **arreglado** |
-| `bench/salidas-invocacion/_p2_manifiesto.py` | 2 | sí | **arreglado** (es el generador) |
-| `CLAUDE.md` §2 | 1 | **vedado** | texto propuesto en §7 |
-| `filex/motor_contenedor.py` línea 105 | 1 | **vedado** (carril) | texto propuesto en §7 |
-| `bench/hito5-documental.md` | 1 | histórico | **no tocado**, a propósito |
-| `bench/invocacion-aristas.md` | 1 | histórico | **no tocado** |
-| `bench/consolidacion-3-21ago.md` | 1 | histórico | **no tocado** |
-| `bench/salidas-hito5/_sonda.py` | 1 | histórico | **no tocado** |
+| `bench/salidas-invocacion/MANIFIESTO.md` | 2 | yes | **fixed** |
+| `bench/salidas-invocacion/_p2_manifiesto.py` | 2 | yes | **fixed** (it's the generator) |
+| `CLAUDE.md` §2 | 1 | **fence** | proposed text §7 |
+| `filex/motor_contenedor.py` line 105 | 1 | **fence** (lane) | proposed text §7 |
+| `bench/hito5-documental.md` | 1 | historical | **not touched**, intentionally |
+| `bench/invocacion-aristas.md` | 1 | historical | **not touched** |
+| `bench/consolidacion-3-21ago.md` | 1 | historical | **not touched** |
+| `bench/salidas-hito5/_sonda.py` | 1 | historical | **not touched** |
 
-### 2.3 La decisión, y por qué no fue «copiar»
+### 2.3 The decision, and why it was not “copiar»
 
-Copiar la receta a `docker/` y dejar la vieja habría creado **dos ficheros con el mismo
-nombre y contenido distinto** —uno con `:latest`, otro con digest—, que es una trampa 92
-esperando: un tercero construiría el equivocado. Se movió con **`git mv`**, así que hay una
-sola fuente de verdad y el historial registra el *rename*.
+Copy the recipe to `docker/` and leave the old woman would have created **two files with the same name and different content** —one with one `:latest`, another one with a digest—which is a pitfall 92 waiting: a third party would build the wrong one **`git mv`**, so there's only one source of truth and the record records the *rename*.
 
-**El coste, pagado y declarado:** cuatro informes históricos citan una ruta que ya no
-existe. **No se reescriben**: son documentos fechados, y el proyecto conserva la evidencia
-en vez de adaptarla al comprobador (trampa 115). La cita queda resoluble por dos vías: el
-`MANIFIESTO.md` del experimento, que ahora dice adónde fue el fichero y con qué `sha256`
-salió de allí (367 B, `268e4f2c2f95676a…`, verificado contra el manifiesto antes de mover), y
-el propio historial de git.
+**The cost, paid and declared:** four historical reports cite a route that no longer exists. **They don't rewrite**: are dated documents, and the project retains the evidence instead of adapting it to the verifier (pitfall 115). The appointment is resoluble by two paths: the
+`MANIFIESTO.md` of the experiment, which now says where the file went and what `sha256` he came out of there (367 B, `268e4f2c2f95676a…`, verified against the manifest before moving), and the git's own record.
 
-**Y el arreglo se puso en el GENERADOR, no sólo en el `.md`.** `_p2_manifiesto.py` construye
-la tabla escaneando el directorio, así que una nota escrita sólo en el `MANIFIESTO.md`
-**desaparecería en la siguiente regeneración** (trampa 92: la fuente de verdad es el módulo
-que se ejecuta, no el texto). La nota de traslado vive ahora en los dos, con el mismo
-contenido. El generador **compila** tras el cambio, comprobado con `ast.parse` (trampa 60).
+**And the arrangement was put in the GENERADOR, not just in the `.md`.** `_p2_manifiesto.py` builds the table by scanning the directory, so a written note only on the `MANIFIESTO.md`
+**would disappear in the next regeneration** (pitfall 92: the source of truth is the module that is executed, not the text). The transfer note now lives in the two, with the same content **compiles** after the change, checked with `ast.parse` (pitfall 60).
 
-**No regeneré el `MANIFIESTO.md` ejecutando el script**, a propósito: reescribiría con datos
-de hoy el registro de un experimento cerrado en agosto. Se editaron los dos a mano y de
-forma coherente. *(PENDIENTE menor: eso no está verificado por máquina, sólo por lectura.)*
+**I won't re-open the `MANIFIESTO.md` running the script**, on purpose: I would rewrite with data from today the record of a closed experiment in August. Both were edited by hand and in a coherent way. *(Smaller PENDING: That is not machine verified, only by reading.)*
 
-### 2.4 Un argumento del encargo que se debilita — hallazgo
+### 2.4 An argument of the commission that is weakened — finding
 
-El encargo decía que el fichero era *«fácil de barrer en una poda»*. **Medido, lo era menos
-de lo que parece:** `bench/salidas-invocacion/MANIFIESTO.md` lo listaba con su `sha256`, y
-`ci/integridad.py` comprueba manifiestos, así que estaba protegido por el mismo mecanismo
-que la trampa 106 puso en pie. **El argumento que sí aguanta entero es el otro**: un tercero
-que clona no busca la receta de la imagen del producto dentro de las salidas de un
-experimento. Lo digo porque de los dos motivos del encargo, uno se sostiene y el otro no, y
-el traslado se justifica por el que se sostiene.
+The order said the file was *«easy to sweep in a pod»*. **Medido, it was less than it seems:** `bench/salidas-invocacion/MANIFIESTO.md` I was ready with her `sha256`, and
+`ci/integridad.py` checks manifests, so he was protected by the same mechanism as the pitfall 106 he stood up. **The argument that does hold in whole is the other**: a third party who clones does not seek the recipe of the image of the product within the outputs of an experiment. I say it because of the two reasons of the order, one is held and the other is not, and the transfer is justified by the one that is held.
 
 ---
 
-## 3. Qué pierde exactamente quien no tenga Docker — MEDIDO
+## 3. What exactly loses who doesn't have Docker — MEASURED
 
-Derivado de `filex/sondeo/*.json` contando aristas una a una, **no estimado**.
+Derived from `filex/sondeo/*.json` counting edges one to one, **non-estimated**.
 
-### 3.1 Aristas selladas
+### 3.1 Sealed edges
 
-| Motor | Fichero de sondeo | Aristas | ¿Contenedor? |
+| Engine | Sound file | Edges | Container? |
 |---|---|---:|---|
 | ffmpeg | `ffmpeg.json` | 70 | no |
 | ImageMagick | `imagemagick.json` | 62 | no |
-| LibreOffice | `doc_libreoffice.json` | **16** | **sí** |
-| Pandoc | `doc_pandoc.json` | **16** | **sí** |
-| Calibre | `doc_calibre.json` | **8** | **sí** |
-| | **Total** | **172** | **40 de contenedor = 23,26 %** |
+| LibreOffice | `doc_libreoffice.json` | **16** | **yes** |
+| Pandoc | `doc_pandoc.json` | **16** | **yes** |
+| Calibre | `doc_calibre.json` | **8** | **yes** |
+| | **Total** | **172** | **40 container = 23,26 %** |
 
-`ghostscript` es motor nativo y **no tiene fichero de sondeo**: 0 aristas selladas.
+`ghostscript` it's native motor and **has no probing file**: 0 sealed edges.
 
-### 3.2 Aristas del grafo (no sólo lo sellado)
+### 3.2 Graph edges (not only sealed it)
 
-Lo sellado es una cosa; lo que el estrato ofimático aporta al grafo es otra, porque el
-código trae además `_MEDIDAS` y `_MUERTAS`:
+The sealed is one thing; what the oysymmatic stratum brings to the graph is another, because the code also brings `_MEDIDAS` and `_MUERTAS`:
 
-| Motor | Declaradas | Medidas | Muertas | **Grafo** |
+| Engine | Declared | Measures | Dead | **Grafo** |
 |---|---:|---:|---:|---:|
 | LibreOffice | 16 | 10 | 2 | **28** |
 | Pandoc | 16 | 15 | 0 | **31** |
 | Calibre | 8 | 8 | 1 | **17** |
 | | | | | **76** |
 
-Así que hay **dos cifras honestas y no son intercambiables**: **40** es lo que se pierde de
-lo *sellado*; **76** es lo que desaparece del *grafo*. *(El docstring del módulo dice «36
-aristas»: cifra anterior al crecimiento de `_DECLARADAS`, PENDIENTE de corregir por su
-carril.)*
+So there's **two honest figures and are not interchangeable**: **40** it's what you lose from *sealed*; **76** it's what's gone from *graph*. *(The module docstring says «36 edges»: a figure prior to growth `_DECLARADAS`, PENDING to correct by its lane.)*
 
-### 3.3 Qué desaparece en la práctica
+### 3.3 What goes away in practice
 
-El estrato documental entero: nada de `docx→*`, `epub→*`, `xlsx→*`, `tex→*`, `md→pptx`,
-`mobi/azw3→*`. **Intactas las 132 nativas** (imagen, vídeo, audio, PDF).
+The entire documentary stratum: no `docx→*`, `epub→*`, `xlsx→*`, `tex→*`, `md→pptx`,
+`mobi/azw3→*`. **Intactas the 132 native** (image, video, audio, PDF).
 
-### 3.4 El fallo es honesto, y eso es parte de la respuesta
+### 3.4 The failure is honest, and that's part of the answer
 
-`entorno()` distingue **cuatro** motivos de ausencia, no uno: no hay `docker` en el `PATH`;
-lo hay pero el demonio no responde; el demonio responde pero **no está ninguna de las
-imágenes** (`filex-c13`, `ghcr.io/c4illin/convertx:latest`); o la imagen está pero no trae
-ningún motor documental. Más un quinto a nivel de submotor: *«la imagen X no trae
-`soffice`»*. En todos los casos el motor **se auto-excluye informando**, y sus aristas no
-entran al grafo. No hay silencio.
+`entorno()` distinguishing distinguishes **four** reasons for absence, not one: there is no `docker` in the `PATH`;
+there is but the devil does not answer; the devil responds but **there's none of the images** (`filex-c13`, `ghcr.io/c4illin/convertx:latest`); or the image is but it does not bring any documentary engine. More a fifth at submotor level: *«image X doesn't bring
+`soffice`»*. In all cases the engine **self-excludes reporting**, and their edges don't enter the graph.
 
-### 3.5 Pruebas
+### 3.5 Tests
 
-**12 métodos se saltan sin Docker**, en 2 ficheros y 2 clases: `test_hito5.py::Integracion`
-(8) y `test_cancelacion.py::ContenedorReal` (4). Coincide exactamente con lo que declara la
-trampa 94. **Matiz que evita una lectura pesimista:** `test_hito5.py` tiene 25 pruebas en 4
-clases, y las **17** de las otras tres **sí corren sin Docker**, porque leen las tablas como
-datos. Lo que se pierde no es el módulo, son esas 12.
+**12 methods step without Docker**, in 2 files and 2 classes: `test_hito5.py::Integracion` (8) and `test_cancelacion.py::ContenedorReal` (4). Match exactly what the pitfall declares 94. **Matiz that avoids a pessimistic reading:** `test_hito5.py` has 25 test 4 classes, and **17** of the other three **yes, they run without Docker**, because they read the tables as data. What is lost is not the module, they are those 12.
 
 ---
 
-## 4. Lo que el digest NO compra — MEDIDO, y es el hallazgo caro
+## 4. What the digest does NOT buy — MEASURED, and is the expensive finding
 
-Fijar la base es **necesario y no suficiente**, y esto no estaba escrito en ninguna parte.
+Fixing the base is **necessary and not sufficient**, and this was not written anywhere.
 
-El `build` que sellan los tres JSON es `doc_libreoffice 29.4.3 · filex-c13@6d359bad483e`:
-**lleva dentro el id de la imagen**. Y ese id cambia al reconstruir, porque la capa
-`apt-get` no está fijada y Debian forky/sid se mueve:
+The `build` that they sealed the three JSONs is `doc_libreoffice 29.4.3 · filex-c13@6d359bad483e`:
+**carries inside the id of the image**. And that id changes when rebuilding, because the layer
+`apt-get` is not fixed and Debian forky/sid moves:
 
-| | id de imagen | qpdf |
+| | image id | qpdf |
 |---|---|---|
-| sellada en `filex/sondeo/doc_*.json` | `6d359bad483e` | 12.4.0 |
-| reconstruida el 04/09/2026, misma receta, misma base fijada | `0210178ee7b3` | **12.4.1** |
+| sealed in `filex/sondeo/doc_*.json` | `6d359bad483e` | 12.4.0 |
+| reconstructed the 04/09/2026, same recipe, same fixed base | `0210178ee7b3` | **12.4.1** |
 
-**Efecto medido en ejecución** (sondeado, no deducido), pareado dentro de la misma tanda y
-repetido en dos tandas con resultado idéntico:
+**Effect measured in execution** (probe, not deduced), paired into the same batch and repeated in two tandas with identical result:
 
-| | doc_libreoffice | doc_pandoc | doc_calibre | **medidas** |
+| | doc_libreoffice | doc_pandoc | doc_calibre | **measures** |
 |---|---|---|---|---:|
-| con la imagen **sellada** | 28 aristas (**26**) | 31 (**31**) | 17 (**16**) | **73** |
-| con la **reconstruida** | 28 aristas (**10**) | 31 (**15**) | 17 (**8**) | **33** |
+| with the image **sealed** | 28 edges (**26**) | 31 (**31**) | 17 (**16**) | **73** |
+| with the **reconstructed** | 28 edges (**10**) | 31 (**15**) | 17 (**8**) | **33** |
 
-**La diferencia es exactamente 40**: las 40 aristas selladas. Quien reconstruya la imagen
-**no hereda los sellos** — los ve caducar, y se queda con las 33 medidas que viven en el
-código.
+**The difference is exactly 40**: the 40 sealed edges. Who reconstructs the image
+**do not inherit the seals** — he sees them expire, and he stays with them 33 measures that live in the code.
 
-**Eso no es un fallo: es el sistema de huella funcionando** (trampas 32 y 105). Pero hay que
-decirlo, porque el modo de fallo es el peor de los descritos en la 105: el sistema no dice
-«no comparable», dice **«caducado»**, que invita a resellar a ciegas.
+**That's not a failure: it's the fingerprint system working** (pitfalls 32 and 105). But we have to say it, because the fault mode is the worst of those described in the 105: the system does not say “not comparable”, he says **«expired»**, that invites to bland.
 
-**Y no se arregla fijando las versiones de `apt`:** Debian sid **retira** las versiones
-viejas de sus índices, así que un `qpdf=12.4.0-1` haría que la receta dejara de construir en
-semanas. Se prefiere **una receta que construye siempre y un sello que caduca a la vista**
-sobre una receta que se rompe. Queda escrito dentro del propio Dockerfile.
+**And it doesn't fix by fixing the versions of `apt`:** Debian sid **withdrew** old versions of their indexes, so a `qpdf=12.4.0-1` I would have the recipe stopped building in weeks **a recipe that always builds and a seal that expires in sight** about a recipe that breaks. It is written inside the Dockerfile itself.
 
-*(De paso, y es una cifra caducada de `CLAUDE.md` §2: dice `qpdf 12.4.0`. Hoy son **12.4.1**
-—trampa 44—. Propuesta en §7.)*
+*(By the way, and it's a expired figure `CLAUDE.md` §2: says `qpdf 12.4.0`. Today they are **12.4.1** —pitfall 44—. Proposal §7.)*
 
 ---
 
-## 5. Lo que NO hice, y por qué
+## 5. What I didn't do, and why
 
-- **No toqué `filex/` ni `pruebas/`.** El único punto de `filex/` afectado es un **comentario**
-  en `motor_contenedor.py:105` que cita la ruta vieja; no cambia comportamiento.
-- **No reescribí los cuatro informes históricos** (§2.3).
-- **No borré el Dockerfile viejo dejando sólo su `sha256`.** Habría sido defendible por §6,
-  pero es la clase de gesto que la trampa 106 castiga: antes de borrar, se busca dónde el
-  repositorio declaró su excepción. Moverlo conserva todo y no destruye nada.
-- **No construí más de una vez** (el encargo lo pedía explícitamente).
-- **No dejé la imagen de prueba** ocupando 5,78 GB.
+- **I didn't touch `filex/` nor `pruebas/`.** The only point of `filex/` affected is a **commentary** in `motor_contenedor.py:105` that quotes the old route; does not change behavior.
+- **I didn't rewrite the four historical reports** (§2.3).
+- **I didn't erase the old Dockerfile leaving only his `sha256`.** He would have been defended by §6, but it's the kind of gesture that the pitfall 106 punishes: before deleting, you search where the repository declared its exception. Move it preserves everything and does not destroy anything.
+- **I didn't build more than once** (the commission explicitly requested).
+- **I didn't leave the test image** occupying 5,78 GB.
 
 ---
 
-## 6. Pendientes
+## 6. Pending
 
-1. **PENDIENTE — `ci/integridad.py` fallará en `informes-registrados`** hasta que este
-   informe se registre en `ESTADO-Y-REPARTO.md`, que tengo vedado. Fila propuesta en §7.
-   **Esto es esperado y declarado, no una sorpresa.**
-2. **PENDIENTE — `informes_registrados()` usa `glob()` sobre el disco, no `git ls-files`.**
-   Es literalmente la trampa 104, que el proyecto corrigió en `_md()` y dejó aquí: un `.md`
-   sin commitear ya cuenta como informe. No lo arreglo porque `ci/` no es mi encargo, pero
-   queda señalado.
-3. **PENDIENTE — el digest no está vigilado.** Nadie se entera si el `:latest` de upstream se
-   mueve. La orden que lo comprueba está escrita dentro del Dockerfile
-   (`docker buildx imagetools inspect`), pero **no hay comprobación automática**. Podría ser
-   una comprobación de `ci/integridad.py`, con la salvedad de que necesitaría **red**, que
-   hoy ninguna de las nueve necesita — es una decisión de arquitectura, no un despiste.
-4. **PENDIENTE — `README.md` dice «bench/ Las mediciones: 100 informes»** y
-   `ci/integridad.py` cuenta **104** (105 con éste). No lo toco: es un contador que otros
-   agentes de esta ronda están moviendo, y pisarlo sería peor.
-5. **PENDIENTE — no verifiqué que `_p2_manifiesto.py` regenere un `MANIFIESTO.md` idéntico
-   al que edité a mano** (§2.3). Ejecutarlo habría reescrito con datos de hoy un registro de
-   agosto.
-6. **PENDIENTE — `ci/integridad.py` revienta con `UnicodeEncodeError`** bajo la consola
-   cp1252 de esta máquina; funciona con `PYTHONIOENCODING=utf-8`. Es del terminal, no del
-   comprobador, pero un tercero en Windows se lo va a encontrar.
-7. **PENDIENTE — el detalle de `informes-registrados` es una nota falsa al lado de un campo
-   honesto** (trampa 44). Al fallar imprime:
+1. **PENDING — `ci/integridad.py` it'll fail `informes-registrados`** until this report is registered `ESTADO-Y-REPARTO.md`, I have a lock, a line proposed in §7.
+   **This is expected and declared, not a surprise.**
+2. **PENDING — `informes_registrados()` uses `glob()` about the album, no `git ls-files`.** It's literally the pitfall 104, that the project corrected `_md()` and left here: one `.md` I don't fix it because `ci/` it's not my order, but it's pointed out.
+3. **PENDING — the digest is not monitored.** Nobody knows if the `:latest` the order you check is written inside the Dockerfile (`docker buildx imagetools inspect`), but **there's no automatic check**. Could be a check `ci/integridad.py`, with the saving that I would need **network**, that today none of the nine needs — it is a decision of architecture, not a desists.
+4. **PENDING — `README.md` says "bench/Measurements: 100 reports»** and
+   `ci/integridad.py` count **104** (105 I don't touch it: it's a counter that other agents of this round are moving, and stepping it would be worse.
+5. **PENDING — I didn't verify `_p2_manifiesto.py` regenere a `MANIFIESTO.md` identical to the one I edited by hand** (§2.3). Executing it would have rewrite with data from today a August record.
+6. **PENDING — `ci/integridad.py` with a coat `UnicodeEncodeError`** under the cp1252 console of this machine; it works with `PYTHONIOENCODING=utf-8`. It's from the terminal, not the verifier, but a third party in Windows will find it.
+7. **PENDING — the detail of `informes-registrados` it's a fake note next to an honest field** (pitfall 44). When failing print:
 
    ```
    MAL  informes-registrados   105 informes, todos citados
          contenedor-publicable.md
    ```
 
-   **«todos citados» es exactamente lo contrario de lo que acaba de detectar.** El recuento
-   (105) es verdadero y la frase pegada a él es falsa; sólo la lista de debajo dice la
-   verdad. La cadena se construye igual en el camino de éxito y en el de fallo. Es barato de
-   arreglar y no lo toco porque `ci/` no es mi encargo.
+   **«all quoted” is exactly the opposite of what has just detected.** The count (105) is true and the phrase attached to it is false; only the list below tells the truth. The chain is built equally on the path of success and in the path of failure. It is cheap to fix and I don't touch it because `ci/` it's not my order.
 
 ---
 
-## 6bis. Estado de la suite tras el cambio
+## 6bis. Status of the suite after the change
 
-No toqué `filex/` ni `pruebas/`, así que no correspondía la suite entera; sí los dos módulos
-del área afectada. **Las cuatro declaraciones que exige el proyecto** (trampas 94 y 101):
+I didn't touch `filex/` nor `pruebas/`, so the entire suite did not correspond; yes the two modules of the affected area. **The four statements required by the project** (pitfalls 94 and 101):
 
 | | |
 |---|---|
-| **Intérprete** | `.venv-mcp-filex/Scripts/python.exe` — **win32**, 3.11.9 |
-| **Entorno** | Docker 29.4.3 **levantado**, imagen `filex-c13` presente, corpus de LFS materializado |
-| **Qué quedó fuera** | Los otros 17 módulos (no toqué su código). **0 saltadas** en los dos ejecutados: las 8 de `Integracion` **sí corrieron** |
-| **Estado de la máquina** | worker10 midiendo ffmpeg en paralelo; sin disputa por la GPU |
+| **Interpreter** | `.venv-mcp-filex/Scripts/python.exe` — **win32**, 3.11.9 |
+| **Environment** | Docker 29.4.3 **up**, image `filex-c13` present, corpus de LFS materialized |
+| **What was left out of it** | The others 17 modules (I didn't touch your code). **0 jumped** in the two executed: the 8 of `Integracion` **yes, they ran** |
+| **Machine state** | worker10 measuring FFmpeg in parallel; without dispute for the GPU |
 
-`pytest pruebas/test_hito5.py pruebas/test_sondeo.py -q` → **73 passed · 14 subtests · 0
-failed · 0 skipped**, 46,76 s. Que `test_sondeo` pase importa especialmente: es el módulo
-que compara huellas y `build`, es decir el que habría cantado si mover el fichero hubiera
-tocado algo real.
+`pytest pruebas/test_hito5.py pruebas/test_sondeo.py -q` → **73 passed · 14 subtests · 0 failed · 0 skipped**, 46,76 s `test_sondeo` especially, it is the module that compares prints and `build`, I mean the one that would have sung if moving the file had touched something real.
 
 ---
 
-## 7. Texto propuesto para los ficheros vedados
+## 7. Proposed text for closed files
 
-### 7.1 `CLAUDE.md` §2 — **obligatorio, porque la ruta cambió**
+### 7.1 `CLAUDE.md` §2 — **because the route changed**
 
-En el párrafo que empieza *«**Lo que NO hay en Windows sí está en `filex-convertx`**…»*,
-sustituir el final —desde *«**Ausentes: `qpdf` y `tesseract`**»*— por:
+In the paragraph beginning *«**What's NOT in Windows is in `filex-convertx`**…»*, replace the end — from *«**Aussentants: `qpdf` and `tesseract`**»*— by:
 
-> **Ausentes: `qpdf` y `tesseract`** — son los dos únicos motores que habría que añadir a
-> una imagen, **y ya está medido lo que cuesta: 8 líneas, 28,1 s, +50 MB** (imagen
-> `filex-c13`, **`docker/Dockerfile.c13`** — trasladado el 04/09/2026 desde
-> `bench/salidas-invocacion/`, donde vivía dentro de las salidas de un experimento, y
-> **fijado por digest** al índice OCI
-> `sha256:b515b04bfd25298a5cdc775b2fcd48b9399bab658ce13e2598b65df1b16098c8`, porque un
-> `:latest` ajeno es justo lo que este repositorio tiene medido como destructor de
-> reproducibilidad; `bench/contenedor-publicable.md`). **Y fijar la base NO basta — MEDIDO
-> el 04/09:** la capa `apt-get` no está fijada, reconstruir da otro id
-> (`6d359bad483e` → `0210178ee7b3`, `qpdf` **12.4.1**, no 12.4.0) y eso **caduca exactamente
-> las 40 aristas selladas de contenedor** (73 medidas → 33). Se prefiere una receta que
-> construye siempre a una que se rompe: Debian sid retira las versiones viejas.
+> **Aussentants: `qpdf` and `tesseract`** — are the two only engines that would have to be added to an image, **and it's already measured what it costs: 8 lines, 28,1 s, +50 MB** (image
+> `filex-c13`, **`docker/Dockerfile.c13`** — transferred 04/09/2026 from
+> `bench/salidas-invocacion/`, where he lived inside the outputs of an experiment, and
+> **fixed by digest** to the OIC index
+> `sha256:b515b04bfd25298a5cdc775b2fcd48b9399bab658ce13e2598b65df1b16098c8`, 'Cause
+> `:latest` a foreigner is just what this repository has measured as a reproducibility destroyer; `bench/contenedor-publicable.md`). **And setting the base is NOT enough — 04/09:** the layer `apt-get` it's not fixed, rebuilding it (`6d359bad483e` → `0210178ee7b3`, `qpdf` **12.4.1**, no 12.4.0) and that **exactly the 40 sealed edges of container** (73 measures → 33). A recipe is preferred
+> always builds one that breaks: Debian sid removes old versions.
 
-### 7.2 `filex/motor_contenedor.py` línea 105 — carril ajeno
+### 7.2 `filex/motor_contenedor.py` line 105 — lane other than
 
-Comentario, sin efecto en el comportamiento:
+Comment, without effect on behavior:
 
 ```python
 #: (`docker/Dockerfile.c13`, fijado por digest; antes en
 #: `bench/salidas-invocacion/Dockerfile.c13`). Se prueban en orden y se usa la
 ```
 
-### 7.3 `ESTADO-Y-REPARTO.md` §1 — fila del informe
+### 7.3 `ESTADO-Y-REPARTO.md` §1 — report line
 
-| Informe | Ronda | Qué cierra |
+| Report | Round | What's the matter |
 |---|---|---|
-| `bench/contenedor-publicable.md` | 20 (worker11) | La dependencia de contenedor queda publicable: `Dockerfile.c13` **trasladado a `docker/`** y **fijado por digest** (índice OCI `b515b04bfd25…`), verificado **construyendo** (`rc=0`, 29 s). **MEDIDO que el digest no basta:** reconstruir da otro id y caduca **exactamente las 40** aristas selladas (73 → 33 medidas). Degradación sin Docker declarada con número: **40 de 172 selladas (23,3 %)**, **76** del grafo, **12** pruebas. Autocorrección: la alarma de que el `:latest` se había movido era **falsa** (comparé config contra índice) |
+| `bench/contenedor-publicable.md` | 20 (worker11) | Container dependency is publicable: `Dockerfile.c13` **transferred `docker/`** and **fixed by digest** (OIC index `b515b04bfd25…`), verified **building** (`rc=0`, 29 s). **The digest is not enough:** rebuilds another id and caduca **exactly 40** sealed edges (73 → 33 measures). Degradation without Docker declared with number: **40 of 172 sealed (23,3 %)**, **76** of the graph, **12** auto-correction: the alarm that the `:latest` was moved **false** (comparé config contra index) |
 
 ---
 
-## 8. Consumo de máquina
+## 8. Machine consumption
 
-| Recurso | Uso |
+| Resource | Usage |
 |---|---|
-| **GPU** | **ninguno.** No tomé el lock ni lo necesité |
-| **Docker** | 1 construcción (29 s), 1 `docker run` de verificación (~10 s), varios `inspect`/`manifest inspect` de segundos. **La imagen se retiró** |
-| **Red** | 4 consultas al registro `ghcr.io` (manifiestos, bytes) + un `apt-get update/install` dentro del build (~50 MB) |
-| **Disco** | +5,78 GB transitorios, devueltos con `docker rmi`. En el repositorio: 4 ficheros de texto nuevos, ~12 KB |
-| **CPU** | Dos ejecuciones de `python -m filex motores` (segundos). **No ejecuté la suite entera**: no toqué `filex/` ni `pruebas/` |
-| **Otro agente** | worker10 (ffmpeg). Sin ficheros compartidos y sin disputa por la GPU |
+| **GPU** | **none.** I didn't take the lock or I needed it |
+| **Docker** | 1 construction (29 s), 1 `docker run` verification (~10 (s), several `inspect`/`manifest inspect` seconds. **The image was removed** |
+| **Network** | 4 consultations on the registration `ghcr.io` (manifests, bytes) + a `apt-get update/install` inside the build (~50 MB) |
+| **Disk** | +5,78 GB transient, returned with `docker rmi`. In the repository: 4 new text files, ~12 KB |
+| **CPU** | Two executions `python -m filex motores` (seconds). **I didn't run the entire suite**: I didn't touch `filex/` nor `pruebas/` |
+| **Another agent** | worker10 (FFmpeg). No shared and undisputed files by the GPU |

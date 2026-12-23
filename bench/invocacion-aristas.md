@@ -1,372 +1,374 @@
-# Cuánto del 50,5 % es invocación y no capacidad
+# Invocation errors and actual engine capabilities
 
-**Qué contesta este documento.** `bench/aristas-nominales.md` §11.5 deja abierta la pregunta que decide una promesa de producto, y la señala como *«probablemente el pendiente de más valor que abre este informe»*:
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/invocacion-aristas.md)
 
-> «Todo se ha medido con la invocación de ConvertX. Cuánto de ese 50,5 % se recupera con una invocación mejor (`-size` para los crudos, `-map 0`, `-density`, `-f` explícito) **no se ha medido**, y es la pregunta que decide si FileX puede prometer más aristas que ConvertX con los mismos motores.»
+**What is this document answering.** `bench/aristas-nominales.md` §11.5 leaves open the question that decides a promise of product, and points it out as *«probably the most valuable slope that opens this report»*:
 
-Aquí se mide. No se repite el trabajo de E1: se **parte de sus fallos ya clasificados** —las 34 semiaristas de entrada muertas, las 37 de salida y las 118 aristas nominales de su muestra— y se reintenta cada una, una a una, con una política de invocación declarada antes de medir. Es un **censo de los fallos de E1**, no una submuestra nueva: la única incertidumbre muestral que entra es la que ya traía su 23,1 %.
+> «Everything has been measured with the invocation of ConvertX 50,5 % recovers with a better invocation (`-size` for the crude, `-map 0`, `-density`, `-f` explicit) **not measured**, and it's the question that decides if FileX can promise more edges than ConvertX with the same engines.»
 
-Toda afirmación va marcada **[MEDIDO]** o **[PENDIENTE]**.
+Here it is measured E1: it **part of their already classified failures** —the 34 dead entrance semi-edges, 37 and the 118 edges nominal of his sample—and each one rests, one by one, with a declared invocation policy before measuring. It is a **census of judgements E1**, not a new subsample: the only sample uncertainty that comes in is the one that already brought its 23,1 %.
 
-- Datos crudos e instrumentos: `bench/salidas-invocacion/` (ver §12 y su `MANIFIESTO.md`)
-- Verificación: copia congelada de `bench/scripts/verificador.py` → `verificador_p2.py`, sha256 `cb3e479b6a75dddf…`, 3 532 líneas, usada **en proceso**. P3 está editando el original en paralelo; congelarlo evita medir contra un blanco móvil, exactamente como hizo E1.
-- **El juez no se ha tocado.** `_p2_lib.juzga()` es copia literal de `_muestra.py:99` de E1. Si el criterio de «nominal» cambiara, la comparación antes/después mediría el juez y no la invocación.
-- Contención: no se ha usado la GPU (P1 la tiene en exclusiva), no se han tocado los documentos maestros, ni `referencia.json`, ni `bench/scripts/`, ni `bench/salidas-aristas/` (solo lectura).
+All statements are marked **[MEASURED]** or **[PENDING]**.
+
+- Raw data and instruments: `bench/salidas-invocacion/` (see §12 and its `MANIFIESTO.md`)
+- Verification: frozen copy `bench/scripts/verificador.py` → `verificador_p2.py`, sha256 `cb3e479b6a75dddf…`, 3 532 lines, used **in process**. P3 is editing the original in parallel; freezing it prevents measuring against a mobile target, exactly as it did E1.
+- **The judge has not touched.** `_p2_lib.juzga()` is verbatim copy `_muestra.py:99` of E1. If the "ninal" criterion changed, the comparison before/after measured the judge and not the invocation.
+- Containment: GPU has not been used (P1 it has it exclusively), the master documents have not been touched, nor have they been touched `referencia.json`, nor `bench/scripts/`, nor `bench/salidas-aristas/` (just reading).
 
 ---
 
-## 0. La cifra
+## 0. The figure
 
-> ### **El 18,8 % del 50,5 % es invocación, no capacidad.**
-> **IC 95 %: [16,8 % – 21,3 %]. [MEDIDO]**
+> ### **The 18,8 % of the 50,5 % is invocation, not capacity.**
+> **IC 95 %: [16,8 % – 21,3 %]. [MEASURED]**
 >
-> Con los **mismos motores, el mismo build y el mismo corpus**, la tasa de aristas nominales baja de **50,5 %** a **41,0 %**: **5 930 aristas de las 31 533** que E1 declaró inexistentes sí existen y lo que fallaba era la orden.
+> With the **same engines, the same build and the same corpus**, the rate of nominal edges low **50,5 %** to **41,0 %**: **5 930 edges of the 31 533** that E1 declared nonexistent do exist and what failed was the order.
 
-Y el reparto en las tres categorías del encargo **es el resultado**, porque cambia lo que se puede prometer:
+And the cast in all three categories of the commission **it's the result**, because it changes what can be promised:
 
-| Categoría | Qué significa | Aristas | % del 50,5 % |
+| Category | What does it mean | Edges | % of the 50,5 % |
 |---|---|---:|---:|
-| **1 · Recuperable con bandera** | la arista existe y ConvertX la llama mal. **Ganancia automática para FileX** | **3 226** | **10,2 %** |
-| **2 · Recuperable con un parámetro del usuario** | existe, pero el dato **no está en el fichero** (geometría y profundidad de los crudos). **Es una arista, no una arista automática** | **2 704** | **8,6 %** |
-| **3 · Irrecuperable** | el motor no puede: no hay pista compatible, o el codificador no está compilado | **25 603** | **81,2 %** |
+| **1 · Recoverable with flag** | the Arista exists and ConvertX calls it wrong. **Automatic win for FileX** | **3 226** | **10,2 %** |
+| **2 · Recoverable with a user parameter** | exists, but the data **it's not in the file** (geometry and depth of crude). **It's a mole, not an automatic edge** | **2 704** | **8,6 %** |
+| **3 · Irrecoverable** | the engine can't: no compatible track, or the encoder is not compiled | **25 603** | **81,2 %** |
 
-> **La respuesta a la pregunta del encargo es «una quinta parte, y la mitad de esa quinta parte no es gratis».** FileX **sí** puede prometer más aristas que ConvertX con exactamente los mismos motores instalados —**+3 226 aristas sin pedir nada al usuario, +2 704 más si hay un canal para los metadatos**—, pero **cuatro de cada cinco aristas que el sector declara de más siguen sin existir después de invocarlas bien**. La tesis de E1 sobrevive casi intacta; lo que cambia es que ahora tiene una cota, y la cota es del producto, no del sector.
+> **The answer to the question of the order is “a fifth part, and half of that fifth part is not free».** FileX **yes** can promise more edges than ConvertX with exactly the same engines installed —**+3 226 edges without asking for anything to the user, +2 704 more if there is a channel for metadata**—, but **four out of five edges the sector declares of more remain unexistent after well-invoking them**. Thesis of E1 survives almost intact; what changes is that now has a blanket, and the quote is from the product, not from the sector.
 
-**Sensibilidad.** Si las 4 627 aristas que resucitan por semiarista conservaran el residuo nominal de E1 (23,1 %) en vez del residuo mejorado (17,8 %), la cifra sería **18,0 %** en vez de 18,8 %. La conclusión no depende de ese supuesto.
+**Sensitivity.** If the 4 627 edges who resurrect by semi-edge retain the nominal residue of E1 (23,1 %) instead of improved residue (17,8 %), the figure would be **18,0 %** instead of 18,8 %. The conclusion does not depend on that assumption.
 
 ---
 
-## 1. La política de invocación, declarada antes de medir
+## 1. The policy of invocation, declared before measuring
 
-Sin esto la medición no vale nada: reintentar caso por caso hasta que salga verde no mide una política, mide mi terquedad. **P2-INV** está escrita entera en la cabecera de `_p2_lib.py` y se fijó **antes** de la primera ejecución. Las tres reglas marcadas con ⚠ se añadieron después y **cada una nació de un error propio**, que se documenta en §7.
+Without this the measurement is worth nothing: to reinvent case by case until green comes out, it does not measure a policy, it measures my stubbornness. **P2-INV** it's written in the head of the head `_p2_lib.py` and it's fixed **before** the first execution. The three rules marked with ⚠ they added after and **each one was born of a mistake of his own**, documented in §7.
 
-| Regla | Motor | Qué hace | Categoría que produce |
+| Rule | Engine | What it does | Category that produces |
 |---|---|---|---|
-| **G** | magick | `-size WxH -depth N` para los formatos crudos sin cabecera | **2** — la geometría no está en el fichero |
-| **X** | magick | prefijo `FMT:` explícito en entrada y salida, para no depender de la extensión | 1 |
-| **L** | magick | `-resize 256x256>` + `-define icon:auto-resize=…` para destinos con techo duro (`ico`, `icon`, `icn`, `cur`) | 1 |
-| **A** | magick | `-alpha set` cuando el destino exige canal alfa (`matte`, `mask`, `clip`) | 1 |
-| **D** | magick | `-units PixelsPerInch -density N` para destinos paginados desde raster | 1 |
-| **M** | ffmpeg | `-map 0:<tipo>` **explícito** para cada tipo de pista compatible (CLAUDE.md §5) | 1 |
-| **C** | ffmpeg | `-c:v`/`-c:a` = el codec **por defecto del muxer**, sondeado con `ffmpeg -h muxer=X` | 1 |
-| **F** | ffmpeg | `-f <muxer>` explícito; y `-f rawvideo -pixel_format -video_size` en la entrada cruda | 1 / 2 |
-| **R** | ffmpeg | restricciones que el **propio codificador declara** (`ffmpeg -h encoder=X`): `gsm` solo admite 8 000 Hz mono | 1 |
-| ⚠ **R2** | ffmpeg | barrer **todas** las tasas declaradas, no quedarse con la primera | 1 |
-| ⚠ **P** | ffmpeg | **perfil de codec**: tabla pequeña y declarada de geometrías fijas (DV = 720×576@25, X-Face = 48×48) | 1 |
-| ⚠ **U** | ffmpeg | `-frames:v 1 -update 1` cuando el destino es **una imagen única** y la entrada tiene varios fotogramas | 1 |
-| ⚠ **C2** | ffmpeg | si el token de destino **nombra un codificador** (`vbn`, `xface`), se usa ese y no el defecto del muxer | 1 |
-| ⚠ **NO-C** | ffmpeg | **excepción a C**: con el muxer `image2` **no se fuerza el códec**. Ver §7.2 | — |
+| **G** | magick | `-size WxH -depth N` for raw formats without header | **2** — geometry is not in the file |
+| **X** | magick | prefix `FMT:` explicit in entry and output, not to depend on the extension | 1 |
+| **L** | magick | `-resize 256x256>` + `-define icon:auto-resize=…` for destinations with hard roof (`ico`, `icon`, `icn`, `cur`) | 1 |
+| **A** | magick | `-alpha set` when fate demands alpha channel (`matte`, `mask`, `clip`) | 1 |
+| **D** | magick | `-units PixelsPerInch -density N` for destinations paged from raster | 1 |
+| **M** | ffmpeg | `-map 0:<tipo>` **explicit** for each type of compatible track (CLAUDE.md §5) | 1 |
+| **C** | ffmpeg | `-c:v`/`-c:a` = the codec **by default of the muxer**, probe with `ffmpeg -h muxer=X` | 1 |
+| **F** | ffmpeg | `-f <muxer>` explicit; and `-f rawvideo -pixel_format -video_size` in the raw entrance | 1 / 2 |
+| **R** | ffmpeg | restrictions **own coder declares** (`ffmpeg -h encoder=X`): `gsm` just admit 8 000 Hz monkey | 1 |
+| ⚠ **R2** | ffmpeg | sweep **all** the rates declared, not to stay with the first | 1 |
+| ⚠ **P** | ffmpeg | **profile codec**: small and declared table of fixed geometries (DV = 720×576@25, X-Face = 48×48) | 1 |
+| ⚠ **U** | ffmpeg | `-frames:v 1 -update 1` when fate is **a unique image** and the entrance has several frames | 1 |
+| ⚠ **C2** | ffmpeg | if the destination token **name a coder** (`vbn`, `xface`), used that and not the defect of the muxer | 1 |
+| ⚠ **NO-C** | ffmpeg | **exception to C**: with the muxer `image2` **don't force the codec**. See §7.2 | — |
 
-Y **una regla negativa, que es la que hace honesta la medida**:
+AND **a negative rule, which is the one that makes the measure honest**:
 
-> **Si el muxer solo admite un tipo de pista que la entrada no tiene, la arista es IRRECUPERABLE (categoría 3) y no se fabrica la pista que falta.** Convertir un `hevc` sin audio en un `opus` exigiría inventar el audio. **69 de las 118 aristas nominales de E1 caen exactamente aquí.**
+> **If the muxer only supports a type of track that the entrance does not have, the edge is IRRECUPERABLE (category 3) and the missing track is not produced.** Convert a `hevc` without audio on a `opus` I would demand to invent the audio. **69 of the 118 nominal edges of E1 they fall exactly here.**
 
-Las tres desviaciones de CLAUDE.md §5 se mantienen en las dos invocaciones y en las dos ramas de la comparación: **`stdin=DEVNULL` primero, `-y`/`-nostdin` después, timeout duro**. Son disciplina, no política, y por tanto **no forman parte de lo que se está midiendo**.
+The three deviations of CLAUDE.md §5 are maintained in both invocations and in the two branches of comparison: **`stdin=DEVNULL` first, `-y`/`-nostdin` later, hard timeout**. They are discipline, not political, and therefore **they're not part of what's being measured**.
 
-### 1.1 Qué cuenta como recuperación
+### 1.1 What counts as recovery
 
-Tres condiciones, y las tres a la vez. **`rc=0` no basta.**
+Three conditions, and three at a time. **`rc=0` it's not enough.**
 
-1. La invocación de ConvertX sobre **esa misma entrada** tiene que fallar (línea base ejecutada en cada caso: **1 discrepancia sobre 118**, §2.2).
-2. La salida de P2-INV tiene que pasar el **mismo juez** que usó E1 (N1/N2/N3) y salir **ÍNTEGRO**, **PÉRDIDA INEVITABLE** o **DEGRADADO** — nunca **DESTRUIDO** ni **FALLO**.
-3. La salida tiene que **ser del formato pedido**, comprobado por un tercero. §7.3 explica por qué esta tercera condición no es redundante: **eliminó 4 de las 32 «recuperaciones» que las dos primeras daban por buenas.**
+1. The Invocation of ConvertX **that same entrance** has to fail (baseline executed in each case: **1 discrepancy 118**, §2.2).
+2. The output P2-INV has to pass the **judge** that he used E1 (N1/N2/N3) and go out **Complete**, **Unavoidable loss** or **DEGRADED** — never **DESTROYED** nor **FAILURE**.
+3. The output has to **be of the requested format**, verified by a third party. §7.3 explains why this third condition is not redundant: **removed 4 of the 32 «recoverys” that the first two gave for good.**
 
 ---
 
-## 2. Método y sesgos, declarados antes de los resultados
+## 2. Method and biases, declared before results
 
-1. **Es un censo de fallos, no una muestra nueva.** Se reintentan **las 34 + 37 semiaristas muertas** (censo exacto) y **las 118 aristas nominales** de la muestra de 498 + 100 de E1 (censo de sus fallos). La única incertidumbre muestral es la de E1: sus 118 nominales estiman el residuo del marco.
-2. **Las cifras de E1 se reprodujeron primero, sin tocarlas.** `_p2_censo.py` da **exactamente 138 501** aristas y `_p2_agrega.py` **exactamente 40 252 / 22 235 / 75 874 / 140**. Sin esa reproducción no habría a qué restar. **[MEDIDO]**
-3. **El sesgo de materialización de E1 se hereda entero, y se agrava en un punto.** Las semillas las escribe el propio motor que luego las lee. Para los crudos sin cabecera eso es *más* favorable de lo que parece, porque el motor conoce su propio empaquetado; con un `.rgb` de un tercero la profundidad podría no ser 16 bits. **La tasa de recuperación de los crudos es, por construcción, una cota superior.**
-4. **El vocabulario de firmas sigue cubriendo poco.** El punto 1 del contrato solo es evaluable en el 12 % de los destinos (E1 §2, sesgo 3). Por eso se añadió el control de §7.3 con `magick identify` y `ffprobe` como terceros.
-5. **Un solo build.** `ffmpeg N-121159`, `ImageMagick 7.1.2-21 Q16-HDRI`, `Ghostscript 10.07`, `Gotenberg 8`, `ConvertX` de `ghcr.io/c4illin/convertx:latest`. §5 muestra que **el build decide 19 de las 33 semiaristas de salida muertas de ffmpeg**: en otro build la respuesta cambia.
-6. **Dos intentos por problema.** Cada bloque tiene exactamente dos vueltas. Lo que no revivió en la segunda queda documentado con su error exacto y no se vuelve a tocar.
-7. **No hay ninguna conclusión que sea un tiempo.** Los ms de los datos crudos son orientativos.
+1. **It's a bug census, not a new sample.** They're reintenting **the 34 + 37 dead semi-edges** (accurate census) and **the 118 nominal edges** of the sample 498 + 100 of E1 (the only sample uncertainty is that of the failures E1: his 118 nominal estimate the residue of the framework.
+2. **Figures E1 they reproduced first, without touching them.** `_p2_censo.py` gives **exactly 138 501** edges and `_p2_agrega.py` **exactly 40 252 / 22 235 / 75 874 / 140**. Without that reproduction there would be no need to subtract. **[MEASURED]**
+3. **The bias of materialization of E1 it is inherited whole, and it is aggravated at a point.** The seeds write them the engine that reads them. For the crude without header that is *more* favorable to what it looks like, because the engine knows its own packaging; with a `.rgb` of a third the depth might not be 16 bits. **The recovery rate of crude oils is, by construction, a higher ratio.**
+4. **The vocabulary of signatures continues to cover little.** Point 1 only is evaluated in the contract 12 % of destinations (E1 §2, bias 3). That's why the control of the §7.3 with `magick identify` and `ffprobe` as third parties.
+5. **One single build.** `ffmpeg N-121159`, `ImageMagick 7.1.2-21 Q16-HDRI`, `Ghostscript 10.07`, `Gotenberg 8`, `ConvertX` of `ghcr.io/c4illin/convertx:latest`. §5 shows that **the build decides 19 of the 33 dead departing semiarists of FFmpeg**: in another build the answer changes.
+6. **Two attempts at trouble.** Each block has exactly two laps. What did not relive in the second is documented with its exact error and does not touch again.
+7. **There is no conclusion that is a time.** The crude data ms are indicative.
 
-### 2.1 Los dos testigos de ruido
+### 2.1 The two noise witnesses
 
-Con dos agentes más corriendo (P1 en GPU, P3 en CPU), un solo testigo no vale: el monohilo es ciego a la contención multinúcleo (`verificador-ghostscript.md` §4).
+With two more agents running (P1 on GPU, P3 on CPU), a single witness is not worth: the monohile is blind to multi-nucleus containment (`verificador-ghostscript.md` §4).
 
-| Momento | Deriva (SHA-256 ×400 000, mediana de 7) | Nivel (`ffprobe -version`, mediana de 9) |
+| Moment | Deriva (SHA-256 ×400 000, median of 7) | Level (`ffprobe -version`, median of 9) |
 |---|---:|---:|
-| al cerrar la campaña | 367,93 ms | **25,64 ms** |
-| al terminar | **331,15 ms** | **25,35 ms** |
-| referencia de E1 (mínimo) | 330,39 ms | — |
-| calibración en reposo | — | 26,5 – 26,8 ms |
+| closing the campaign | 367,93 ms | **25,64 ms** |
+| when it's over | **331,15 ms** | **25,35 ms** |
+| reference E1 (minimum) | 330,39 ms | — |
+| calibration at rest | — | 26,5 – 26,8 ms |
 
-**Los dos testigos dicen lo mismo: la máquina estaba tranquila.** La deriva final queda a **+0,2 %** del mínimo de E1 y el nivel de lanzamiento está **por debajo** de la calibración en reposo. **[MEDIDO]** Sigue siendo **SUCIA estructural** por la sesión de escritorio remoto, como todo en este repositorio.
+**The two witnesses say the same thing: the machine was quiet.** The final drift remains to **+0,2 %** of the minimum E1 and the pitch level is **below** of the rest calibration. **[MEASURED]** Remains **Structural success** by the remote desktop session, like all in this repository.
 
-### 2.2 Disciplina de ejecución
+### 2.2 Discipline of execution
 
-**917 invocaciones de motor** en los cuatro bloques de C15 y C17 (364 en semiaristas, 288 en el residuo, 116 en los crudos, 149 en C17), más las de C13. **[MEDIDO]**
+**917 engine invocations** in the four blocks of C15 and C17 (364 in semi-edges, 288 in the residue, 116 in the crude, 149 in C17), more than those of C13. **[MEASURED]**
 
-- **1 solo *timeout*** (`mkv → wpg` de ImageMagick, 45 s).
-- **0 procesos huérfanos** al terminar (`Get-Process magick,ffmpeg,ffprobe,gswin64c` → 0).
-- **0 ficheros parásitos en la raíz del repositorio.** Todo se ejecutó con `cwd` en un directorio desechable, que es la regla R18 que E1 propuso; §7.4 cuenta lo que apareció dentro de él.
-- **1 discrepancia con E1 sobre 118**: `png → ico` de ImageMagick, que aquí **no falla** con la invocación de ConvertX. La causa es la semilla: E1 usaba `pool/in/m.png` (1920×1080, escrito desde el JPEG del corpus) y aquí el corpus aportó un PNG más pequeño. **Se excluye del numerador y se deja en el denominador**, que es la lectura conservadora.
+- **1 only *timeout*** (`mkv → wpg` of ImageMagick, 45 s).
+- **0 orphan processes** when it's over (`Get-Process magick,ffmpeg,ffprobe,gswin64c` → 0).
+- **0 parasites in the root of the repository.** Everything was executed with `cwd` in a disposable directory, which is the rule R18 that E1 proposed; §7.4 tells what appeared inside him.
+- **1 discrepancy E1 on 118**: `png → ico` of ImageMagick, here **no fault** with the invocation of ConvertX. The cause is the seed: E1 used to use `pool/in/m.png` (1920×1080, written from the JPEG of the corpus) and here the corpus contributed a smaller PNG. **It is excluded from the numerator and left in the denominator**, that is conservative reading.
 
 ---
 
-## 3. La mitad que más aristas mata: las semiaristas
+## 3. Half the most edges kill: the semi-edges
 
-E1 demostró que **una semiarista muerta mata de golpe todas las aristas que la usan**: 22 235 aristas (16,05 % de la población) refutadas por 71 sondas. Es también donde más se puede recuperar, y por la misma razón.
+E1 proved that **a dead semi-edge kills all the edges that use it**: 22 235 edges (16,05 % of the population) refuted by 71 probes, it's also where you can get back most, and for the same reason.
 
-| | Muertas en E1 | **Revividas con P2-INV** | | IC 95 % |
+| | Dead in E1 | **Revivals with P2-INV** | | IC 95 % |
 |---|---:|---:|---:|---|
-| Semiaristas de **entrada** | 34 | **22** | **64,7 %** | [47,9 – 78,5] |
-| Semiaristas de **salida** | 37 | **8** | **21,6 %** | [11,4 – 37,2] |
-| **Aristas que eso devuelve al marco** | | **4 627** | | censo, sin error muestral |
+| Semiarists of **input** | 34 | **22** | **64,7 %** | [47,9 – 78,5] |
+| Semiarists of **output** | 37 | **8** | **21,6 %** | [11,4 – 37,2] |
+| **Edges that returns to the framework** | | **4 627** | | census, without sample error |
 
-**[MEDIDO]** El desequilibrio entre las dos filas es el hallazgo estructural de esta sección y tiene una explicación de una línea: **leer mal es un problema de invocación; escribir lo que el binario no sabe codificar es un problema de build.**
+**[MEASURED]** The imbalance between the two rows is the structural finding of this section and has an explanation of a line: **reading bad is a problem of invocation; writing what the binary does not know how to encode is a build problem.**
 
-### 3.1 Las 22 semiaristas de entrada que reviven
+### 3.1 The 22 semi-edges of entry that revive
 
-| Motor | Formatos | Regla | Categoría |
+| Engine | Formats | Rule | Category |
 |---|---|---|---|
 | imagemagick | `bgr, bgra, cmyk, cmyka, gray, graya, mono, pal, rgb, rgba, rgbo, uyvy, ycbcr, ycbcra, yuv` (15) | **G + X** | **2** |
-| imagemagick | `bayer, bayera` (2) | **G + X** | **2**, y **[PENDIENTE]** de referencia de fidelidad (§4.3) |
-| imagemagick | `avs` (1) | semilla pequeña: el fallo era `unable to extend cache … No space left on device`, un **límite de recurso**, no de formato | 1 |
-| imagemagick | `pix` (1) | **X** (prefijo explícito) | 1 |
-| ffmpeg | `rgb, yuv` (2) | **F** en la entrada (`-f rawvideo -pixel_format -video_size`) | **2** |
+| imagemagick | `bayer, bayera` (2) | **G + X** | **2**, and **[PENDING]** reference of fidelity (§4.3) |
+| imagemagick | `avs` (1) | small seed: the fault was `unable to extend cache … No space left on device`, a **limit of appeal**, non-format | 1 |
+| imagemagick | `pix` (1) | **X** (explicit prefix) | 1 |
+| ffmpeg | `rgb, yuv` (2) | **F** at the entrance (`-f rawvideo -pixel_format -video_size`) | **2** |
 | ffmpeg | `txt` (1) | **M + C + F** | 1 |
 
-Y las **12 que no reviven**, con su causa exacta **[MEDIDO]**:
+And the **12 that they do not revive**, with its exact cause **[MEASURED]**:
 
-| Formato | Motor | Por qué no |
+| Format | Engine | Why not |
 |---|---|---|
-| `bgro` | magick | **`0xC0000005`**. El escritor emite **6 bytes por píxel** para un formato de **4 canales** (12 bits/canal, que no es un ancho válido) y el lector se sale de memoria. Es autoinconsistencia del mismo binario, y **cae sin código de error útil** — el mismo patrón que la trampa 18 de CLAUDE.md con `-sOCRLanguage=osd` |
-| `map` | magick | el lector exige un **fichero de paleta aparte** (`No such file or directory @ error/map.c/ReadMAPImage/255`). El dato no está ni dentro del fichero ni en un parámetro |
-| `ftxt` | magick | revive con `rc=0` **y entrega basura**: RMSE **0,652** contra la referencia. §4.2 |
-| `g4, msvg, pcl, rgf` | magick | causas propias de cada formato, sin relación con la invocación |
-| `avs, avs2` | ffmpeg | el decodificador `davs2` arranca y no produce fotogramas |
-| `mpc, mtv` | ffmpeg | `Invalid data found when processing input` sobre un fichero que el propio ffmpeg escribió |
-| `svg` | ffmpeg | `no decoder found for: svg`. **No es invocación: ffmpeg no lleva rasterizador SVG** |
+| `bgro` | magick | **`0xC0000005`**. The writer emits **6 bytes per pixel** for a format of **4 channels** (12 bits/channel, which is not a valid width) and the reader is out of memory. It is self-inconsistency of the same binary, and **falls without useful error code** — the same pattern as the pitfall 18 of CLAUDE.md with `-sOCRLanguage=osd` |
+| `map` | magick | the reader demands a **pallet file aside** (`No such file or directory @ error/map.c/ReadMAPImage/255`). The data is not in the file or in a parameter |
+| `ftxt` | magick | relive `rc=0` **and delivery garbage**: RMSE **0,652** against the reference. §4.2 |
+| `g4, msvg, pcl, rgf` | magick | causes of each format, without relation to the invocation |
+| `avs, avs2` | ffmpeg | the decoder `davs2` boots and does not produce frames |
+| `mpc, mtv` | ffmpeg | `Invalid data found when processing input` about a file that the FFmpeg himself wrote |
+| `svg` | ffmpeg | `no decoder found for: svg`. **It is not invocation: FFmpeg does not carry SVG rasterizer** |
 
-### 3.2 Las 8 semiaristas de salida que reviven, y las 19 que son del build
+### 3.2 The 8 departing semi-edges who revive, and the 19 that are of the build
 
-**El resultado más limpio de esta sección es una separación, no una recuperación.** Sondeando `ffmpeg -encoders` contra el códec por defecto de cada muxer, las 33 semiaristas de salida muertas de ffmpeg se parten en tres grupos que no admiten discusión:
+**The cleaner result of this section is a separation, not a recovery.** Smiling `ffmpeg -encoders` against the codec by default of each muxer, the 33 dead FFmpeg output semiarists are part of three groups that do not admit discussion:
 
-| Grupo | Cuántas | Formatos |
+| Group | How many | Formats |
 |---|---:|---|
-| **El codificador NO está compilado en este build** | **19** | `ac4, avs3, bit(g729), c2(codec2), cavs, cvg(adpcm_psx), dts, evc, gsm, js, jss(jacosub), lbc(ilbc), oma(atrac3), rcv(wmv3), scc(eia_608), spx(speex), sub(microdvd), sup(hdmv_pgs), vc1` |
-| **El muxer no declara ningún códec por defecto** | 2 | `chk` (`webm_chunk`), `xml` (`webm_dash_manifest`) — son muxers de *sidecar* DASH, no destinos de conversión |
-| **El codificador existe y la invocación fallaba** | **12** | de los cuales **8 reviven** |
+| **The encoder is NOT compiled on this build** | **19** | `ac4, avs3, bit(g729), c2(codec2), cavs, cvg(adpcm_psx), dts, evc, gsm, js, jss(jacosub), lbc(ilbc), oma(atrac3), rcv(wmv3), scc(eia_608), spx(speex), sub(microdvd), sup(hdmv_pgs), vc1` |
+| **The muxer does not declare any codec by default** | 2 | `chk` (`webm_chunk`), `xml` (`webm_dash_manifest`) — they're muxers of *steel* DASH, not conversion destinations |
+| **The encoder exists and the invocation failed** | **12** | of which **8 revive** |
 
-Las 8 que reviven, todas validadas con `ffprobe` sobre la salida **[MEDIDO]**:
+The 8 that revive, all validated with `ffprobe` on the output **[MEASURED]**:
 
-| Formato | Regla decisiva | Salida comprobada |
+| Format | Critical rule | Checked out |
 |---|---|---|
-| `302` | R2: `-ar 96000 -ac 6` (el muxer `daud` no admite otra cosa) | `format_name=daud`, `pcm_s24daud`, 1 728 192 B |
+| `302` | R2: `-ar 96000 -ac 6` (the muxer `daud` he admits nothing else) | `format_name=daud`, `pcm_s24daud`, 1 728 192 B |
 | `dnxhd`, `dnxhr` | **P**: `-s 1920x1080 -r 25 -pix_fmt yuv422p -b:v 120M` | `format_name=dnxhd`, 1920×1080 |
 | `dv` | **P**: `-s 720x576 -r 25 -pix_fmt yuv420p` | `format_name=dv`, `dvvideo` + `pcm_s16le`, 720×576 |
 | `flm` | **P**: `-pix_fmt rgba` | `format_name=filmstrip`, `rawvideo` |
 | `tun` | R2: `-ar 11025 -ac 1` | `format_name=alp`, `adpcm_ima_alp` |
-| `vbn` | **C2**: `-c:v vbn`, no el `mjpeg` por defecto de `image2` | `format_name=vbn_pipe`, `codec_name=vbn` |
+| `vbn` | **C2**: `-c:v vbn`, not the `mjpeg` by default `image2` | `format_name=vbn_pipe`, `codec_name=vbn` |
 | `xface` | **C2 + P**: `-c:v xface -s 48x48` | `codec_name=xface`, 48×48 |
 
-Las 4 que siguen muertas tras barrer el espacio de parámetros declarado (`amv`, `gxf`, `mlp`, `thd`) dan todas `received no packets`. Dos intentos gastados; **[PENDIENTE]**.
+The 4 that remain dead after sweeping the declared parameters space (`amv`, `gxf`, `mlp`, `thd`) all return `received no packets`. Two attempts spent; **[PENDING]**.
 
-Las 4 de ImageMagick (`clip`, `jpt`, `mask`, `thumbnail`) tampoco reviven, y por una razón que conviene decir: **tres de ellas no son destinos de conversión, son extractores de propiedad**. `clip` exige una ruta de recorte, `mask` un canal de máscara y `thumbnail` una miniatura EXIF; `-alpha set` no fabrica ninguna de las tres. `jpt` da `unable to encode image file` en el delegado JPEG-2000. **Que ConvertX los declare como formatos de salida es un error de catálogo, no una arista rota.**
+The 4 of ImageMagick (`clip`, `jpt`, `mask`, `thumbnail`) they do not live, and for a reason that it is worth saying: **three of them are not conversion destinations, they are property extractors**. `clip` demands a route of cut, `mask` a mask channel and `thumbnail` a miniature EXIF; `-alpha set` it doesn't make any of the three of us. `jpt` gives `unable to encode image file` JPEG delegate-2000. **That ConvertX declares them as output formats is a catalog error, not a broken edge.**
 
 ---
 
-## 4. Los crudos sin cabecera: la medición que hubo que rehacer tres veces
+## 4. The headless crudes: the measurement that had to be remade three times
 
-E1 §4.2 los señala como el mejor punto de partida: **20 de los 26 formatos que ImageMagick declara leer y no lee** son formatos de píxeles crudos que fallan con `must specify image size`, y **ConvertX no tiene dónde guardar ese dato**. Son también el bloque que más aristas mueve: 3 290 de las 4 627 recuperadas.
+E1 §4.2 points them out as the best starting point: **20 of the 26 formats that ImageMagick declares to read and does not read** are raw pixel formats that fail with `must specify image size`, and **ConvertX doesn't have a place to keep that data**. They are also the block that most edges move: 3 290 of the 4 627 recovered.
 
-**La respuesta corta: sí reviven, 17 de 20, pero hacen falta DOS datos externos, no uno.**
+**The short answer: yes revive, 17 of 20, but you need DOS external data, not one.**
 
-### 4.1 La profundidad es tan externa como la geometría — y ese fue mi error
+### 4.1 The depth is as external as the geometry — and that was my mistake
 
-`-size WxH` no basta. Este ImageMagick es **Q16-HDRI** y escribe los crudos a **16 bits por canal**: un `.rgb` de 64×48 ocupa **6 bytes por píxel**, no 3. Leerlo con `-depth 8` **no falla**: consume la mitad del fichero, entrega una imagen **de la geometría exacta pedida** y con los píxeles equivocados.
+`-size WxH` this ImageMagick is not enough **Q16-HDRI** and write the crudes to **16 bits per channel**: a `.rgb` of 64×48 occupancy **6 bytes per pixel**, no 3. Read it with `-depth 8` **no fault**: consumes half of the file, delivers an image **of the exact geometry requested** and with the wrong pixels.
 
-> **Ese es el fallo que el punto 4 del contrato no atrapa, encontrado esta vez desde dentro.** Firma correcta, flujos correctos, propiedades correctas, **pedido = obtenido** — y la imagen es basura. Es el mismo hueco que `aristas-nominales.md` §8.2 documentó con `resvg`, ahora en otro motor y por otro camino. **Lo único que lo detecta es una comparación de fidelidad.** **[MEDIDO]**
+> **That's the fault that the point 4 the contract does not catch, found this time from within.** Sign correct, correct flows, correct properties, **order = obtained** — and the image is garbage, it's the same gap as the `aristas-nominales.md` §8.2 documented with `resvg`, now in another engine and another way. **The only thing that detects it is a comparison of fidelity.** **[MEASURED]**
 
-Por eso la tercera vuelta mide **bytes por píxel** de lo que el motor escribió, deriva la profundidad, barre un espacio de parámetros cerrado (`-depth {auto,8,16} × -interlace {defecto,plane}`) y **elige por RMSE**, no por `rc=0`. Trampa 5 de CLAUDE.md: `SSIM` devuelve 0 en esta build; se usa RMSE.
+That's why the third round measures **bytes per pixel** from what the engine wrote, derives the depth, sweeps a space of closed parameters (`-depth {auto,8,16} × -interlace {defecto,plane}`) and **choose by RMSE**, not for `rc=0`. Pitfall 5 of CLAUDE.md: `SSIM` returns 0 in this build; use of RMSE.
 
-### 4.2 La tabla
+### 4.2 The table
 
-| Formato | B/píxel | bits/canal | Variante que gana | RMSE vs color | RMSE vs ideal | Veredicto |
+| Format | B/pixel | bits/channel | Variant wins | RMSE vs color | RMSE vs ideal | Verdict |
 |---|---:|---:|---|---:|---:|---|
-| `rgb` | 6,0 | 16 | `-depth 16` | **0,000000** | — | **ÍNTEGRO** |
-| `rgba` | 8,0 | 16 | `-depth 16` | **0,000000** | — | **ÍNTEGRO** |
-| `rgbo` | 8,0 | 16 | `-depth 16` | **0,000000** | — | **ÍNTEGRO** |
-| `bgr` | 6,0 | 16 | `-depth 16` | **0,000000** | — | **ÍNTEGRO** |
-| `bgra` | 8,0 | 16 | `-depth 16` | **0,000000** | — | **ÍNTEGRO** |
-| `cmyk` | 8,0 | 16 | `-depth 16` | **0,000000** | — | **ÍNTEGRO** |
-| `cmyka` | 10,0 | 16 | `-depth 16` | **0,000000** | — | **ÍNTEGRO** |
-| `ycbcr` | 6,0 | 16 | `-depth 16` | 0,000167 | — | **ÍNTEGRO** |
-| `ycbcra` | 8,0 | 16 | `-depth 16` | 0,000167 | — | **ÍNTEGRO** |
-| `pal` | 2,0 | 16 | `-depth 16` | 0,014153 | — | **ÍNTEGRO** |
-| `uyvy` | 2,0 | 8 | `-depth 8` | 0,014153 | — | **ÍNTEGRO** |
-| `gray` | 2,0 | 16 | `-depth 16` | 0,353895 | **0,000000** | **ÍNTEGRO** |
-| `graya` | 4,0 | 16 | `-depth 16` | 0,353895 | **0,000000** | **ÍNTEGRO** |
-| `mono` | 0,125 | 1 | `-depth 1` | 0,422631 | **0,000000** | **ÍNTEGRO** |
-| `yuv` | 3,0 | 8 | `-depth 16` | 0,023312 | — | **DEGRADADO** |
-| `bayer` | 2,0 | 16 | `-depth 16` | 0,071944 | — | **[PENDIENTE]** |
-| `bayera` | 2,0 | 8 | `-depth 16` | 0,071944 | — | **[PENDIENTE]** |
-| `ftxt` | 20,17 | — | `-depth 16` | 0,652292 | 0,652292 | **DESTRUIDO** |
-| `map` | 1,05 | 8,4 | — | — | — | **FALLO** |
-| `bgro` | 6,0 | **12** | — | — | — | **FALLO** (`0xC0000005`) |
-| `rgb` (ffmpeg) | 7,5 | — | `-f rawvideo -pixel_format yuv420p` | — | — | ÍNTEGRO |
-| `yuv` (ffmpeg) | 7,5 | — | ídem | — | — | ÍNTEGRO |
+| `rgb` | 6,0 | 16 | `-depth 16` | **0,000000** | — | **Complete** |
+| `rgba` | 8,0 | 16 | `-depth 16` | **0,000000** | — | **Complete** |
+| `rgbo` | 8,0 | 16 | `-depth 16` | **0,000000** | — | **Complete** |
+| `bgr` | 6,0 | 16 | `-depth 16` | **0,000000** | — | **Complete** |
+| `bgra` | 8,0 | 16 | `-depth 16` | **0,000000** | — | **Complete** |
+| `cmyk` | 8,0 | 16 | `-depth 16` | **0,000000** | — | **Complete** |
+| `cmyka` | 10,0 | 16 | `-depth 16` | **0,000000** | — | **Complete** |
+| `ycbcr` | 6,0 | 16 | `-depth 16` | 0,000167 | — | **Complete** |
+| `ycbcra` | 8,0 | 16 | `-depth 16` | 0,000167 | — | **Complete** |
+| `pal` | 2,0 | 16 | `-depth 16` | 0,014153 | — | **Complete** |
+| `uyvy` | 2,0 | 8 | `-depth 8` | 0,014153 | — | **Complete** |
+| `gray` | 2,0 | 16 | `-depth 16` | 0,353895 | **0,000000** | **Complete** |
+| `graya` | 4,0 | 16 | `-depth 16` | 0,353895 | **0,000000** | **Complete** |
+| `mono` | 0,125 | 1 | `-depth 1` | 0,422631 | **0,000000** | **Complete** |
+| `yuv` | 3,0 | 8 | `-depth 16` | 0,023312 | — | **DEGRADED** |
+| `bayer` | 2,0 | 16 | `-depth 16` | 0,071944 | — | **[PENDING]** |
+| `bayera` | 2,0 | 8 | `-depth 16` | 0,071944 | — | **[PENDING]** |
+| `ftxt` | 20,17 | — | `-depth 16` | 0,652292 | 0,652292 | **DESTROYED** |
+| `map` | 1,05 | 8,4 | — | — | — | **FAILURE** |
+| `bgro` | 6,0 | **12** | — | — | — | **FAILURE** (`0xC0000005`) |
+| `rgb` (ffmpeg) | 7,5 | — | `-f rawvideo -pixel_format yuv420p` | — | — | Complete |
+| `yuv` (ffmpeg) | 7,5 | — | same as above | — | — | Complete |
 
-**La columna «RMSE vs ideal» es la que separa PÉRDIDA INEVITABLE de DESTRUIDO**, y hubo que añadirla: comparar `gray` contra una referencia **en color** mide la pérdida del formato, no la de la invocación. Contra su referencia ideal degradada (`-colorspace Gray`, `-monochrome`), `gray`, `graya` y `mono` dan **RMSE exactamente 0**. `ftxt` da **0,652 contra el original**, que debería ser sin pérdida: **no revive**. **[MEDIDO]**
+**The "RMSE vs Ideal" column is the one that separates INEVITABLE PÉRDIDA from DESTROYED**, and it was to be added: to compare `gray` against a reference **in color** measures the loss of format, not the invocation. Against its ideal reference degraded (`-colorspace Gray`, `-monochrome`), `gray`, `graya` and `mono` give **RMSE exactly 0**. `ftxt` gives **0,652 against the original**, that should be without loss: **don't live**. **[MEASURED]**
 
-### 4.3 Lo que queda abierto
+### 4.3 What's open
 
-- **`bayer`/`bayera` [PENDIENTE]**: no hay referencia ideal trivial para un mosaico CFA. Su RMSE de 0,072 contra la referencia en color es *compatible* con una demosaización correcta, pero no lo demuestra. Se cuentan como recuperadas; si no lo fueran, la cifra global bajaría en unas 366 aristas (0,2 puntos).
-- **La otra mitad del sesgo**: todas las semillas las escribió el propio ImageMagick, así que la profundidad de 16 bits es *su* convenio. Un `.rgb` de una cámara o de otro programa vendría a 8 bits y **la misma bandera daría basura**. **Eso convierte la categoría 2 en algo más caro de lo que parece**: FileX no necesita «un dato», necesita **geometría, profundidad, número de canales y orden de entrelazado**, y necesita que sean los del fichero real. **[PENDIENTE]**
+- **`bayer`/`bayera` [PENDING]**: there is no ideal trivial reference for a CFA mosaic 0,072 against the reference in color is *compatible* with a proper demosaization, but it does not prove it. They are counted as recovered; if they were not, the global figure would drop in a few 366 edges (0,2 points).
+- **The other half of the bias**: all the seeds were written by the ImageMagick himself, so the depth of 16 bits is *his* agreement `.rgb` of a camera or other program would come to 8 bits and **the same flag would give garbage**. **That makes the category 2 in something more expensive than it seems**: FileX doesn't need "a data," he needs to **geometry, depth, number of channels and interlacing order**, and it needs to be the real file. **[PENDING]**
 
 ---
 
-## 5. El residuo: las 118 aristas nominales de la muestra de E1
+## 5. The residue: the 118 nominal edges of the sample E1
 
-De las 118 (115 del estrato general + 3 del estrato PDF), **27 se recuperan: 22,9 %** [IC 95 % Wilson: **16,2 – 31,2**]. **[MEDIDO]** Veredicto de las 27: **ÍNTEGRO 24 · DEGRADADO 3**.
+Of the 118 (115 of the general stratum + 3 of the PDF stratum), **27 recover: 22,9 %** [IC 95 % Wilson: **16,2 – 31,2**]. **[MEASURED]** Verdict of the 27: **Complete 24 · DEGRADED 3**.
 
-| Estrato | Nominales en E1 | Recuperadas | % |
+| Group | Nominals in E1 | Recovery | % |
 |---|---:|---:|---:|
-| `imagemagick` · misma familia | 10 | **8** | **80,0 %** |
+| `imagemagick` · same family | 10 | **8** | **80,0 %** |
 | `pdf` | 3 | 2 | 66,7 % |
-| `imagemagick` · distinta familia | 3 | 1 | 33,3 % |
-| `ffmpeg` · distinta familia | 70 | **12** | **17,1 %** |
-| `ffmpeg` · misma familia | 32 | 4 | 12,5 % |
+| `imagemagick` · different family | 3 | 1 | 33,3 % |
+| `ffmpeg` · different family | 70 | **12** | **17,1 %** |
+| `ffmpeg` · same family | 32 | 4 | 12,5 % |
 | **Total** | **118** | **27** | **22,9 %** |
 
-**El gradiente se invierte respecto al de E1, y eso es informativo.** E1 midió que el peor estrato era `ffmpeg` cruzando familias (76,9 % nominal) y el mejor `imagemagick` misma familia (4,2 %). Aquí el orden de *recuperabilidad* es el contrario: **donde ConvertX fallaba poco, fallaba por invocación (80 % recuperable); donde fallaba mucho, fallaba por capacidad (17 % recuperable).**
+**The gradient is invested with the E1, and that's informative.** E1 measured the worst stratum `ffmpeg` crossing families (76,9 % nominal) and the best `imagemagick` same family (4,2 %). Here's the order *recovery* it's the opposite: **where ConvertX failed little, failed invocation (80 % recoverable); where it failed a lot, it failed by capacity (17 % recoverable).**
 
-### 5.1 Por qué no se recuperan las 91 restantes
+### 5.1 Why don't you get back 91 remaining
 
-| Causa | Cuántas |
+| Cause | How many |
 |---|---:|
-| **El muxer no admite ninguna pista que la entrada tenga** | **69** |
-| `received no packets` tras barrer el espacio de parámetros declarado | 11 |
-| El codificador no está compilado en este build (`amr_nb`, `libx266`) | 2 |
-| Otras (ImageMagick: `epsi→group4`, `ptif→mov`, `pdf→txt`) | 3 |
+| **The muxer does not admit any track that the entrance has** | **69** |
+| `received no packets` after sweeping the declared parameters space | 11 |
+| The encoder is not compiled on this build (`amr_nb`, `libx266`) | 2 |
+| Others (ImageMagick: `epsi→group4`, `ptif→mov`, `pdf→txt`) | 3 |
 | *Timeout* (`mkv → wpg`) | 1 |
 
-Las 69 son el corazón del asunto y merecen leerse una a una: `hevc → opus` (vídeo sin audio a contenedor de solo audio), `gif → caf`, `tta → gif`, `mjpeg → m2a`, `ec3 → 265`, `flac → fits`, `caf → a64`… **Son exactamente lo que E1 diagnosticó en §5.1: el producto cartesiano `473 × 202` de ffmpeg cruza modalidades y declara que se puede convertir un `.aptx` en un `.gif`.** Ninguna invocación arregla eso, porque no hay nada que convertir.
+The 69 they are the heart of the matter and they deserve to read one to one: `hevc → opus` (audio-free video to audio-only container), `gif → caf`, `tta → gif`, `mjpeg → m2a`, `ec3 → 265`, `flac → fits`, `caf → a64`… **They're exactly what they are E1 diagnosed in §5.1: the Cartesian product `473 × 202` FFmpeg crosses modalities and states that a `.aptx` in a `.gif`.** No invocation fixes that, because there's nothing to convert.
 
-> **Este es el número que más peso tiene en la conclusión: 69 de 118 aristas nominales (58,5 %) son declaraciones sin sentido, no órdenes mal escritas.** **[MEDIDO]**
+> **This is the number that the most weight has in the conclusion: 69 of 118 nominal edges (58,5 %) are meaningless statements, not miswritten orders.** **[MEASURED]**
 
-### 5.2 Las 27 que sí se recuperan, y con qué
+### 5.2 The 27 that they do recover, and with what
 
-| Regla | Aristas | Ejemplos |
+| Rule | Edges | Examples |
 |---|---:|---|
 | **U** (`-frames:v 1 -update 1`) | **13** | `mjpeg→ppm`, `isma→exr`, `265→jp2`, `h263→pfm`, `f4v→tif`, `hevc→pbm`, `y4m→jpeg`, `266→bmp`, `asf→rs`, `h263→ras`, `mxf→sgi`, `wtv→tif`, `isma→ppm` |
-| **L** (techo de 256 px) | **7** | `data→icn`, `miff→icn`, `pfm→icn`, `gif87→icon`, `cals→icon`, `pdf→cur`, `pdf→ico` |
+| **L** (ceiling 256 px) | **7** | `data→icn`, `miff→icn`, `pfm→icn`, `gif87→icon`, `cals→icon`, `pdf→cur`, `pdf→ico` |
 | **A** (`-alpha set`) | 3 | `pdb→matte`, `ipl→matte`, `hdr→matte` |
-| **X** (prefijo de formato) | 1 | `avif→inline` |
+| **X** (prefix format) | 1 | `avif→inline` |
 | **M+R+C+F** | 3 | `apm→swf`, `aptx→isma`, `msbc→ismv` |
 
-**La regla U merece un renglón aparte porque es la más barata del informe.** El «`Error opening output files: Invalid argument`» que E1 encontró 69 veces tiene dos causas distintas que su instrumentación no separaba: en la mayoría es la incompatibilidad de modalidad (irrecuperable), pero en **13 casos** es que **el destino es una imagen única y la entrada tiene más de un fotograma**. ffmpeg escribe el primer fotograma, no encuentra el patrón `%d` y aborta con el fichero ya en disco. **Dos banderas lo arreglan.**
+**Rule U deserves a separate line because it's the cheapest in the report.** The «`Error opening output files: Invalid argument`» that E1 found 69 sometimes it has two different causes that its instrumentation did not separate: in most it is the incompatibility of modality (irrecoverable), but in **13 cases** is that **destination is a unique image and the entry has more than one frame**. FFmpeg writes the first frame, does not find the pattern `%d` and abort with the file already on disk. **Two flags fix it.**
 
-Y la regla **L** cierra el caso que E1 destacó: `png → ico` y sus parientes fallan por el techo de 256 px del formato ICO, y **ConvertX ya tiene el caso especial en `ffmpeg.ts:702` y no lo tiene en `imagemagick.ts`**. Aquí se confirma que el arreglo es una línea: `-resize 256x256> -define icon:auto-resize=256,128,64,48,32,16` produce un ICO multirresolución que `magick identify` reconoce como `ICO 256x256 … 16x16`. **[MEDIDO]**
+And the rule **L** close the case E1 highlighted: `png → ico` and their relatives fail over the roof 256 px of ICO format, and **ConvertX already has the special case in `ffmpeg.ts:702` and he doesn't have it in `imagemagick.ts`**. Here it is confirmed that the arrangement is a line: `-resize 256x256> -define icon:auto-resize=256,128,64,48,32,16` produces a multi-resolution ICO `magick identify` recognized as `ICO 256x256 … 16x16`. **[MEASURED]**
 
 ---
 
-## 6. `imagen → pdf` sin densidad: no está en el 50,5 %, y aun así es lo más rentable
+## 6. `imagen → pdf` without density: it is not in 50,5 %, and yet it's the most profitable thing
 
-E1 §6 encontró que **once de las doce degradaciones del estrato PDF son la misma regla** —`P7 · 1 px → 1 pt: página absurda`— y concluyó que *«no es un caso, es el comportamiento por defecto de todas las aristas `imagen → pdf`»*.
+E1 §6 found that **11 of the twelve degradations of the PDF stratum are the same rule** —`P7 · 1 px → 1 pt: página absurda`— and concluded that *«it's not a case, it's the default behavior of all the edges `imagen → pdf`»*.
 
-**Aviso de contabilidad, y es importante: esto NO entra en el 18,8 %.** Una degradación no es una arista nominal (E1 §2.1), así que estas aristas ya contaban como reales. Lo que se mide aquí es otra cosa: **cuánta calidad, no cuántas aristas.**
+**Accounting Notice, and it's important: This does NOT enter the 18,8 %.** A degradation is not a nominal edge (E1 §2.1), so these edges already counted as real: **how much quality, not how many edges.**
 
-De las 12 degradaciones del estrato PDF, **7 son `→ pdf`** y **6 llevan la marca P7**. Comparando tres invocaciones sobre las mismas aristas **[MEDIDO]**:
+Of the 12 degradations of the PDF stratum, **7 are `→ pdf`** and **6 they carry the mark P7**. Compared to three invocations about the same edges **[MEASURED]**:
 
-| Invocación | Página resultante (desde 1920×1080) | Con P7 | Veredicto |
+| Invocation | Page resulting (from 1920×1080) | With P7 | Verdict |
 |---|---|---:|---|
-| ConvertX (`magick ENT -auto-orient SAL.pdf`) | **677,3 × 381,0 mm** | **6 de 7** | DEGRADADO 6 · ÍNTEGRO 1 |
-| **D** (`-units PixelsPerInch -density 150`) | 325,1 × 182,9 mm | **0 de 7** | **ÍNTEGRO 7** |
-| **D ajustada a A4** (densidad calculada) | **210,0 × 118,1 mm** | **0 de 7** | **ÍNTEGRO 7** |
+| ConvertX (`magick ENT -auto-orient SAL.pdf`) | **677,3 × 381,0 mm** | **6 of 7** | DEGRADED 6 · Complete 1 |
+| **D** (`-units PixelsPerInch -density 150`) | 325,1 × 182,9 mm | **0 of 7** | **Complete 7** |
+| **D adjusted to A4** (calculated density) | **210,0 × 118,1 mm** | **0 of 7** | **Complete 7** |
 
-> **Seis de seis degradaciones P7 desaparecen con una sola bandera.** Es categoría 1, cuesta un `-density`, y es la corrección más rentable que sale de este trabajo: **afecta al comportamiento por defecto de toda la familia `imagen → pdf`, que es de las que un producto real sirve todos los días.** La variante que ajusta a A4 es la que hay que implementar: `-density 150` sigue dando un A3 y medio.
+> **Six out of six degradations P7 they disappear with a single flag.** Category 1, cost a `-density`, and it's the most cost-effective correction that comes out of this job: **affects the default behavior of the entire family `imagen → pdf`, which is of which a real product serves every day.** The variant that fits A4 is the one to implement: `-density 150` continues to give A3 and a half.
 
 ---
 
-## 7. Cuatro veces que me equivoqué, y qué enseña cada una
+## 7. Four times I was wrong, and what each one teaches
 
-Refutar una conclusión propia es el resultado más valioso que se puede traer (CLAUDE.md §3). Aquí hay cuatro, y **tres cambian una recomendación**.
+Refuting a self-conclusive is the most valuable result that can be brought (CLAUDE.md §3). Here's four, and **three change a recommendation**.
 
-### 7.1 La semilla la escribió el motor que no la iba a leer
+### 7.1 The seed was written by the engine that was not going to read it
 
-E1 materializaba cada formato con el **primer** motor capaz de escribirlo. Para los crudos eso es fatal: **`ffmpeg -i s_cif.mp4 m.rgb` usa el muxer `rawvideo`, que ignora la extensión y vuelca el `pix_fmt` de la entrada (`yuv420p`)**. El fichero llamado `m.rgb` no contiene RGB. Mi primera vuelta se negó a construir la invocación porque no tenía geometría, y declaró muertos `rgb` y `yuv` de ImageMagick que en realidad **reviven perfectamente** cuando la semilla la escribe ImageMagick.
+E1 materializes each format with the **first** for the crude, that's fatal: **`ffmpeg -i s_cif.mp4 m.rgb` use the muxer `rawvideo`, that ignores the extension and blows `pix_fmt` of the entrance (`yuv420p`)**. The file called `m.rgb` my first round refused to build the invocation because it had no geometry, and declared dead `rgb` and `yuv` of ImageMagick, actually **live perfectly** when the seed is written by ImageMagick.
 
-**Consecuencia de diseño:** la autoconsistencia de un sondeo de capacidades **exige que el escritor y el lector sean el mismo motor**. Si FileX sondea el mapa de capacidades al arrancar (E1 §9.1), tiene que emparejarlos.
+**Consequences of design:** the self-consistency of a capacity probe **demands that the writer and the reader be the same engine**. If FileX sounds the map of capabilities when booting (E1 §9.1), you have to pair them.
 
-### 7.2 Forzar el códec por defecto del muxer es PEOR que no forzar nada
+### 7.2 To force the codec by default of the muxer is PEOR that does not force anything
 
-La regla C decía «usa el códec por defecto del muxer, sondeado». Para el muxer `image2` **eso es una trampa**: su «códec de vídeo por defecto» declarado es `mjpeg`, así que `-f image2 -c:v mjpeg out.ppm` **escribe un JPEG dentro de un fichero llamado `.ppm`** — una salida **peor** que la que da ConvertX, que al no forzar nada deja que ffmpeg elija el códec por la extensión, y acierta.
+Rule C said "uses the codec by default of the muxer, probe." `image2` **that's a pitfall**: its declared “default video codecde” is `mjpeg`, so `-f image2 -c:v mjpeg out.ppm` **writes a JPEG within a file called `.ppm`** — one way out **worse** that the one that gives ConvertX, that by not forcing anything lets FFmpeg choose the codec for the extension, and it is correct.
 
-**Consecuencia de diseño, y va contra la intuición del proyecto:** *«sondear capacidades en ejecución, no deducirlas»* es correcto, **pero un valor sondeado que el motor declara como «por defecto» no es una capacidad, es un valor por defecto** — y el motor puede tener una lógica mejor que ese valor. La regla queda: **fuerza lo que el motor no puede deducir (el muxer, el mapeo de pistas, las restricciones del codificador) y no fuerces lo que ya deduce bien (el códec de una imagen a partir de su extensión).**
+**Consequences of design, and goes against the intuition of the project:** *«to sound capacities in execution, not to deduce them»* that's correct, **but a sound value that the engine declares as "by default" is not a capacity, it is a default value** — and the engine can have a logic better than that value: **force what the engine cannot deduce (the muxer, the mapping of tracks, the coding restrictions) and do not force what already deduces well (the codec of an image from its extension).**
 
-### 7.3 El control antifalso positivo eliminó 4 de 32 «recuperaciones»
+### 7.3 Positive antifalse control eliminated 4 of 32 «recovery»
 
-El vocabulario de firmas del verificador cubre 24 nombres y casi ningún destino de imagen exótico está dentro (E1 §2, sesgo 3). Sin un tercero, `rc=0` más un fichero no vacío **da por viva una arista que entrega otro formato**. Se reejecutaron **las 32 aristas revividas** y se preguntó a `magick identify` y a `ffprobe` qué eran de verdad:
+The Verifier Signature Vocabulary Covers 24 names and almost no exotic image destination is inside (E1 §2, bias 3). No third, `rc=0` plus a non-empty file **gives a cheerful edge that delivers another format**. They're-executed **the 32 revival** and asked `magick identify` and `ffprobe` what were they really:
 
-| Resultado | Cuántas |
+| Result | How many |
 |---|---:|
-| Coincide con el formato pedido | 21 |
-| Comprobado por `ffprobe` / cabecera (`swf`, `isma`, `ismv`, `matte`, `inline`) | 7 |
-| **DISCREPA — falso positivo** | **3** |
-| No comprobable | 1 |
+| Match with the requested format | 21 |
+| Checked by `ffprobe` / head (`swf`, `isma`, `ismv`, `matte`, `inline`) | 7 |
+| **DISCREPA — false positive** | **3** |
+| Not proof | 1 |
 
-Los tres falsos positivos, más uno descartado por prudencia **[MEDIDO]**:
+The three false positives, plus one ruled out by prudence **[MEASURED]**:
 
-- **`ogg → im24`** y **`wtv → im1`**: ffmpeg escribió un **Sun Raster** dentro de ficheros `.im24` y `.im1`.
-- **`tta → h265.mp4`**: el pseudoformato pide **vídeo H.265**; la entrada es solo audio y la salida es un MP4 **con solo AAC y sin una sola pista de vídeo**. Pasa la firma y falla el punto 4 del contrato (*pedido frente a obtenido*).
-- **`266 → y`**: 50 688 B para 352×288 es exactamente la mitad de un plano de gris. No comprobable; **se descarta por prudencia**.
+- **`ogg → im24`** and **`wtv → im1`**: FFmpeg wrote a **Sun Raster** inside files `.im24` and `.im1`.
+- **`tta → h265.mp4`**: the pseudoformist asks **video H.265**; the input is only audio and the output is a MP4 **with only AAC and without a single video track**. Pass the signature and fail the point 4 of the contract (*order compared with the obtained*).
+- **`266 → y`**: 50 688 B for 352×288 it's exactly half a gray plane; **is ruled out by prudence**.
 
-Y antes de eso, la **primera** vuelta produjo dos falsos positivos aún más claros: `vbn` y `xface` «revivieron» escribiendo **JPEG** a través de `image2`. La regla **C2** nació de ahí.
+And before that, the **first** back produced two false positives even clearer: `vbn` and `xface` «they revived" writing **JPEG** through `image2`. The rule **C2** born from there.
 
-> **Sin este control la cifra habría salido 19,8 % en vez de 18,8 %** (31 de 118 en el residuo en vez de 27). El control cuesta una reejecución y una llamada a un tercero. **Cuando el vocabulario de firmas no cubre el destino, «arista viva» no es una medición: es una suposición.**
+> **Without this control the figure would have gone 19,8 % instead of 18,8 %** (31 of 118 in the residue instead of 27). Control costs a refurbishment and a call to a third party. **When the signature vocabulary does not cover the destination, "living edge" is not a measurement: it is a supposition.**
 
-### 7.4 El quinto punto del contrato, comprobado y sin hallazgos aquí
+### 7.4 The fifth point of the contract, checked and unrecovered here
 
-Toda la campaña del residuo corrió con `cwd` en un directorio desechable y **listando el directorio antes y después de cada invocación**, que es la regla R18 que E1 propuso. Resultado: **0 de 118 aristas escribieron fuera del destino declarado**. **[MEDIDO]**
+The entire waste campaign ran with `cwd` in a disposable directory **listing the directory before and after each invocation**, that's the rule R18 that E1 proposed: **0 of 118 edges wrote outside the declared destination**. **[MEASURED]**
 
-**No refuta a E1: confirma que su hallazgo era específico.** Los dos casos que él encontró (`ffmpeg … out.mpd` y `magick … out.html`) tienen destinos —`mpd`, `html`— que **no aparecen entre las 118 aristas nominales de su muestra**, porque esas dos aristas no fallaban: entregaban un fichero incompleto. **La fuga y el fallo son poblaciones disjuntas**, y eso es justo por lo que el quinto punto hace falta: los cuatro puntos no la ven y el juez de aristas nominales tampoco.
+**Not refute to E1: confirms that his finding was specific.** The two cases he found (`ffmpeg … out.mpd` and `magick … out.html`) destinations —`mpd`, `html`— that **do not appear among the 118 nominal edges of your sample**, because those two edges didn't fail: they delivered an incomplete file. **The escape and the failure are disjoined populations**, and that's just why the fifth point is needed: the four points don't see it and the judge of nominal edges either.
 
-*(Nota de método: sí hubo un fichero parásito, y era mío. Una sustitución de plantilla mal hecha —`x == "__SAL__"` en vez de `x.replace(…)`— dejó que `magick` escribiera 39 ficheros llamados `__SAL__*` en mi directorio de salidas. Cayeron dentro del directorio de trabajo y no en la raíz del repositorio, que es exactamente para lo que sirve la regla.)*
+*(Method note: there was a parasite file, and it was mine. A mismade template replacement —`x == "__SAL__"` instead of `x.replace(…)`— let it `magick` I would write 39 files called `__SAL__*` they fell into the work directory and not at the root of the repository, which is exactly what the rule serves.)*
 
 ---
 
-## 8. C17 — el censo de Ghostscript y Gotenberg
+## 8. C17 — the census of Ghostscript and Gotenberg
 
-Son el **0,10 %** de la población (136 aristas exclusivas de estos motores) y **toda la superficie documental del grafo**. E1 las dejó fuera de la muestra.
+They're the **0,10 %** of the population (136 exclusive edges of these engines) and **the entire documentary surface of the graph**. E1 left them out of the sample.
 
-| Motor | Aristas | Evaluadas | **Nominales** | Tasa | IC 95 % |
+| Engine | Edges | Assessed | **Nominal** | Rate | IC 95 % |
 |---|---:|---:|---:|---:|---|
-| **ghostscript** | 9 | **9 (censo completo)** | **0** | **0,0 %** | [0 – 29,9] |
-| **gotenberg-chromium** | 25 | **25 (censo completo)** | **0** | **0,0 %** | [0 – 13,3] |
+| **Ghostscript** | 9 | **9 (complete census)** | **0** | **0,0 %** | [0 – 29,9] |
+| **gotenberg-chromium** | 25 | **25 (complete census)** | **0** | **0,0 %** | [0 – 13,3] |
 | **gotenberg-lo** | 102 | 30 | **2** | 6,7 % | [1,8 – 21,3] |
 | **Total** | **136** | **64** | **2** | **3,1 %** | **[0,9 – 10,7]** |
 
-**[MEDIDO]**
+**[MEASURED]**
 
-> **La superficie documental del grafo es la más sólida que se ha medido en este proyecto: 3,1 % de aristas nominales, frente al 23,1 % del marco general y al 50,5 % global.** Coincide con el 3,0 % que E1 midió para el estrato PDF (§6 de su informe) por un camino completamente distinto, con otros motores y otro protocolo. **Dos medidas independientes que dan lo mismo.**
+> **The documentary surface of the graph is the most solid that has been measured in this project: 3,1 % of nominal edges, compared with the 23,1 % of the general framework and 50,5 % global.** Match with the 3,0 % that E1 measured for the PDF stratum (§6 of your report) on a completely different path, with other engines and other protocol. **Two independent measures that give the same.**
 
-**Ghostscript, censo completo: 9 de 9 reales.** `{pdf, ps, eps} × {docx, pclm, xps}`, todas `rc=0` con salida no vacía y verdicto ÍNTEGRO. Las semillas `.ps` y `.eps` las genera el propio Ghostscript desde el PDF del corpus (`ps2write`, `eps2write`).
+**Ghostscript, complete census: 9 of 9 actual.** `{pdf, ps, eps} × {docx, pclm, xps}`, all `rc=0` with non-empty output and ÍNTEGRO verdict. Seeds `.ps` and `.eps` it generates the Ghostscript itself from the PDF of the corpus (`ps2write`, `eps2write`).
 
-**Gotenberg/Chromium, censo completo: 25 de 25 reales.** `{html, htm, xhtml, md, url} × {pdf, png, jpeg, jpg, webp}` por su API HTTP real (`/forms/chromium/convert/*` y `/forms/chromium/screenshot/*`). Las cinco firmas de salida se verificaron en proceso: `pdf`, `png`, `jpeg`, `webp`, todas correctas. **La ruta de captura de pantalla, que es lo que hace que Gotenberg declare `png/jpeg/webp`, funciona.**
+**Gotenberg/Chromium, complete census: 25 of 25 actual.** `{html, htm, xhtml, md, url} × {pdf, png, jpeg, jpg, webp}` by its real HTTP API (`/forms/chromium/convert/*` and `/forms/chromium/screenshot/*`). The five output firms were checked in process: `pdf`, `png`, `jpeg`, `webp`, all right. **The screenshot route, which is what makes Gotenberg declare `png/jpeg/webp`, works.**
 
-**Gotenberg/LibreOffice: 2 nominales de 30 evaluadas.** Las dos, con su error literal:
+**Gotenberg/LibreOffice: 2 nominal 30 assessed.** Both of you, with your literal error:
 
-| Arista | HTTP | Error |
+| Edge | HTTP | Error |
 |---|---:|---|
 | `epub → pdf` | **500** | `LibreOffice failed to convert the document 'entrada.epub'` |
 | `dbf → pdf` | **500** | `LibreOffice failed to convert the document 's.dbf'` |
 
-`epub → pdf` **reproduce por tercera vez, y por un tercer camino**, lo que E1 §8.1 ya había medido dos veces: falla con LibreOffice dentro del contenedor de ConvertX (`rc=1`), falla a través de Gotenberg (HTTP 500) y **funciona con Calibre** (26 817 B, centinela intacto). No es una arista nominal del grafo: **es una arista nominal de un motor.**
+`epub → pdf` **reproduces for the third time, and for a third way**, what E1 §8.1 I've already measured twice: it's a free office fault inside the ConvertX container (`rc=1`), fault through Gotenberg (HTTP) 500) and **works with Calibre** (26 817 B, untouched sentinel). It is not a nominal edge of the graph: **is a nominal edge of an engine.**
 
-**Y el sesgo de este censo hay que decirlo entero: 72 de las 102 extensiones de LibreOffice no se pudieron materializar.** Son los formatos propietarios heredados que LibreOffice **lee** y **no escribe** (`123`, `wk1`, `wpd`, `pages`, `key`, `numbers`, `hwp`, `cdr`, `lwp`, `mcw`, `vsd`…). Las semillas se generaron con `soffice --convert-to` dentro de `filex-convertx` desde dos bases (texto `.odt` y hoja `.xlsx`) más el corpus, lo que dio 30. **Ese 3,1 % es, como todo lo demás de esta línea de trabajo, una cota inferior.** **[PENDIENTE]**
+**And the bias of this census must be said integer: 72 of the 102 LibreOffice extensions could not materialize.** They are the inherited proprietary formats that LibreOffice **reads** and **he doesn't write** (`123`, `wk1`, `wpd`, `pages`, `key`, `numbers`, `hwp`, `cdr`, `lwp`, `mcw`, `vsd`…). The seeds were generated with `soffice --convert-to` inside `filex-convertx` from two bases (text `.odt` and leaf `.xlsx`) more the corpus, which gave 30. **That's him 3,1 % is, like all else of this line of work, a lower cot.** **[PENDING]**
 
 ---
 
-## 9. C13 — qpdf y Tesseract: el coste de integración, medido
+## 9. C13 — qpdf and Tesseract: the cost of integration, measured
 
-`aristas-nominales.md` §8 cierra 5 de los 7 casos `no_evaluable` de `referencia.json` y deja dos abiertos porque **`qpdf` y `tesseract` son los dos únicos motores que no trae ninguna imagen levantada**. El encargo pide medir qué cuesta añadirlos **en contenedor**.
+`aristas-nominales.md` §8 closes 5 of the 7 cases `no_evaluable` of `referencia.json` and leave two open because **`qpdf` and `tesseract` are the only two engines that don't bring any image up**. The order asks to measure what it costs to add them **in container**.
 
-**Cuesta ocho líneas de Dockerfile, 28 segundos y 50 MB. [MEDIDO]**
+**It's eight lines from Dockerfile, 28 seconds and 50 MB. [STEAD]]**
 
 ```dockerfile
 FROM ghcr.io/c4illin/convertx:latest
@@ -377,16 +379,16 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 ```
 
-| Métrica | Valor |
+| Metric | Value |
 |---|---|
-| Tiempo de construcción | **28,1 s** (17,3 s de `apt-get`) |
-| Tamaño de la imagen | 5,73 GB → **5,78 GB** (**+50 MB, +0,9 %**) |
-| Versiones | **qpdf 12.4.0**, **Tesseract 5.5.0** + Leptonica 1.86.0 |
-| Idiomas de OCR | `eng`, `osd`, **`spa`** — **y esto resuelve de paso la nota de CLAUDE.md §2**: no hace falta distribuir 2–4 MB por idioma a mano ni depender del `tessdata` que dejó PDFgear |
+| Construction time | **28,1 s** (17,3 of `apt-get`) |
+| Image size | 5,73 GB → **5,78 GB** (**+50 MB, +0,9 %**) |
+| Versions | **qpdf 12.4.0**, **Tesseract 5.5.0** + Leptonica 1.86.0 |
+| OCR languages | `eng`, `osd`, **`spa`** — **and this solves the note of passage CLAUDE.md §2**: no need to distribute 2–4 MB by hand language or depending on `tessdata` that left PDFgear |
 
-**Caso 6 — qpdf: 7 de 7 operaciones, todas `rc=0`. [MEDIDO]**
+**Case 6 — qpdf: 7 of 7 operations, all `rc=0`. [MEASURED]**
 
-| Operación | Bytes | ms |
+| Operation | Bytes | ms |
 |---|---:|---:|
 | `--linearize` | 3 814 | 563 |
 | `--encrypt "" ownerpw 256` | 3 014 | 835 |
@@ -394,11 +396,11 @@ RUN apt-get update \
 | `--check` | 195 | 404 |
 | `--json` | 4 333 | 1 068 |
 | `--split-pages` | 1 408 | 117 |
-| `--empty --pages … --` (fusión) | 1 586 | 171 |
+| `--empty --pages … --` (fusion) | 1 586 | 171 |
 
-**Caso 5 — Tesseract sobre PDF escaneado.** Rasterizado con Ghostscript **a ppp nativos** (regla R1) y CER con la métrica **acentuada** (`ocr_eval_p2.py`, copia de `ocr_eval_tildes.py`; `ocr_eval.py` es arnés compartido y no se toca):
+**Case 5 — Tesseract on PDF scanned.** Rasterized with Ghostscript **a dpi native** (rule R1) and CER with the metric **accentuated** (`ocr_eval_p2.py`, copy `ocr_eval_tildes.py`; `ocr_eval.py` it's arne shared and it's not touched):
 
-| Documento | ppp nativos | CER a 150 ppp | **CER a ppp nativos** |
+| Document | native dpi | CER to 150 dpi | **CER to native dpi** |
 |---|---:|---:|---:|
 | `patologico_escaneado` | 200 | 0,00 % | **0,00 %** |
 | `escaneado_d1` | 150 | 0,00 % | **0,00 %** |
@@ -406,84 +408,69 @@ RUN apt-get update \
 | `escaneado_d3` | 100 | 100,00 % | **100,00 %** |
 | `escaneado_d4` | 200 | 82,89 % | **51,15 %** |
 
-**Tres cosas que sacar de esa tabla:**
+**Three things to get out of that board:**
 
-1. ~~**Tesseract 5.5.0 externo falla en `d3` devolviendo un fichero de 0 bytes.** El Tesseract **embebido en Ghostscript** falla en el mismo documento **alucinando** (165,8 % de CER, `verificador-ghostscript.md`). **Mismo motor nominal, dos modos de fallo opuestos** — la diferencia tiene que estar en el preprocesado que aplica cada envoltorio. Es material para la heurística de degradación severa (B7): **un motor que devuelve 0 bytes y otro que devuelve más texto que la referencia son la misma señal de fallo vista desde dos lados.** **[PENDIENTE]** de aislar la causa.~~ **CERRADO
-   el 03/09/2026 por worker2 (`C24`, ronda 9) — `bench/psm-gs-y-crudos.md` §1, y la causa NO
-   era el preprocesado.** Era el `--psm` por defecto, sin más: el Tesseract externo de esta
-   tabla no declara `--psm` (queda en el 3 de fábrica, que sobre `d3` da silencio —
-   `CLAUDE.md` trampa 8, «psm 3/4 devuelven 0 bytes»), y el embebido en Ghostscript se
-   comporta como `--psm 6` —**INFERIDO por huella de comportamiento, no sondeado
-   directamente: no hay switch que exponga el parámetro**—, que sobre el mismo documento
-   aluciona (misma trampa 8, «psm 6/11 devuelven 113,92 % y 188,61 %»). **Mismo motor,
-   mismo documento, `--psm` distinto por defecto: silencio y alucinación son ese único
-   parámetro, no dos preprocesados distintos.**
-2. **`escaneado_d2` es un contraejemplo a la regla R1, con n=1.** A 150 ppp da **0,00 %** y a sus 100 ppp nativos da **32,10 %**. `clamp(nativos, 100, 200)` le asigna 100 y **empeora**. La regla se midió sobre motores neuronales; **Tesseract no es uno de ellos** y su detector de líneas parece necesitar más píxeles. **[PENDIENTE]**: barrer la curva para Tesseract antes de aplicarle R1.
-3. **En `d4`, en cambio, R1 acierta de largo**: 82,89 % a 150 ppp frente a **51,15 %** a 200. Y **51,15 % deja a Tesseract el peor de los cinco motores** del corpus d4 (PaddleOCR 19,30 · RapidOCR+normalización 18,62 · Docling+RapidOCR 36,91 · RapidOCR ONNX 41,78 · EasyOCR 61,41). **Sigue teniendo una ventaja decisiva: VRAM 0 y va en el mismo contenedor que el resto.**
+1. ~~**Tesseract 5.5.0 external failure `d3` returning a file 0 bytes.** The Tesseract **in Ghostscript** flaws in the same document **hallucinating** (165,8 % of CER, `verificador-ghostscript.md`). **Same nominal motor, two opposite modes of failure** — the difference has to be in the preprocessing that applies each wrapper. It is material for the heuristic of severe degradation (B7): **a motor that returns 0 bytes and another that returns more text than the reference are the same signal of failure seen from two sides.** **[PENDING]** to isolate the cause.~~ **CLOSED
+   the 03/09/2026 by worker2 (`C24`, round 9) — `bench/psm-gs-y-crudos.md` §1, and the cause was NOT preprocessed.** It was the `--psm` by default, without further: the external Tesseract of this table does not declare `--psm` (stays in the 3 factory, which about `d3` it's quiet —
+   `CLAUDE.md` pitfall 8, «psm 3/4 back 0 bytes”), and the Ghostscript is behaved as `--psm 6` —**INFERED by behavioral footprint, not probe directly: there is no switch that displays the parameter**—, on the same document aluciona (my own pitfall 8, «psm 6/11 back 113,92 % and 188,61 %»). **Same engine, same document, `--psm` different by default: silence and hallucination are that only
+   parameter, not two different preprocesses.**
+2. **`escaneado_d2` it's a counterexample to the rule R1, with n=1.** A 150 dpi gives **0,00 %** and his 100 native dpi da **32,10 %**. `clamp(nativos, 100, 200)` he assigns to him 100 and **gets worse**. The rule was measured on neuron engines; **Tesseract is not one of them** and your line detector seems to need more pixels. **[PENDING]**: sweep the curve for Tesseract before applying it R1.
+3. **In `d4`, in return, R1 acerta long**: 82,89 % to 150 dpi versus **51,15 %** to 200. AND **51,15 % leave Tesseract the worst of the five engines** of the corpus d4 (PaddleOCR 19,30 · RapidOCR+normalization 18,62 · Docling+RapidOCR 36,91 · RapidOCR ONNX 41,78 · EasyOCR 61,41). **It still has a decisive advantage: VRAM 0 and it goes in the same container as the rest.**
 
-> **El coste de integración real de los 7 casos `no_evaluable` queda medido: dos motores, 50 MB, 28 segundos.** No es un argumento contra añadirlos: es un argumento a favor. **[MEDIDO]**
+> **The cost of real integration of 7 cases `no_evaluable` is measured: two engines, 50 MB, 28 seconds.** It is not an argument against adding them: it is a proposition. **[MEASURED]**
 
 ---
 
-## 10. Consecuencias para el diseño de FileX
+## 10. Consequences for FileX Design
 
-1. **La promesa de producto se puede escribir, y es más modesta de lo que parecía.** *«FileX entrega 3 226 aristas que ConvertX declara y no cumple, con los mismos motores y sin pedir nada al usuario»* — un **10,2 %** de las aristas nominales. Añadiendo un canal de metadatos, **5 930** (18,8 %). Lo que **no** se puede prometer es el otro 81,2 %.
-2. **La arista mínima viable gana su sexta dimensión, y la sexta es la que más manda.** E1 la dejó en `(origen, destino, motor, parametrización, build)`. Este trabajo confirma que **`build` decide 19 de las 33 semiaristas de salida muertas de ffmpeg** —el codificador simplemente no está compilado— y que **`parametrización` decide otras 8**. Un catálogo que no lleve las dos miente en cuanto cambias de máquina.
-3. **La categoría 2 obliga a decidir algo que hoy no está decidido: qué hace FileX con los 17 formatos crudos.** Son aristas reales que **exigen cuatro datos que no están en el fichero** (geometría, profundidad, canales, entrelazado). Las tres salidas posibles son: (a) pedirlos al usuario, (b) guardarlos en un *sidecar* cuando el propio FileX escribió el fichero, o (c) **borrarlos del catálogo declarado**. Declararlos y no poder cumplirlos es el **fallo silencioso** que `saturacion-herramientas.md` §8 midió al 15–17 %.
-4. **`imagen → pdf` necesita densidad ajustada a página, no una densidad fija.** `-density 150` quita la marca P7 pero sigue produciendo un A3 y medio. La regla correcta es **calcular la densidad para que la imagen quepa en la página objetivo**: 6 de 6 degradaciones desaparecen y la página sale exactamente A4.
-5. **`-frames:v 1 -update 1` es la bandera con mejor relación coste/beneficio del informe.** Recupera **13 de las 27** aristas del residuo, y su ausencia es la causa de una parte del `Invalid argument` que E1 encontró 69 veces.
-6. **La regla «fuerza lo que sondees» necesita una excepción.** Con `image2`, forzar el códec por defecto es peor que no forzarlo (§7.2). La formulación que sobrevive es: **fuerza el muxer, el mapeo de pistas y las restricciones del codificador; no fuerces el códec cuando el muxer lo deduce de la extensión.**
-7. **Todo sondeo de capacidades tiene que emparejar escritor y lector del mismo motor** (§7.1), o el mapa que salga estará medido contra ficheros que no son lo que dicen ser.
-8. **Cuando el vocabulario de firmas no cubre el destino, hace falta un tercero.** El control de §7.3 eliminó 4 de 32 recuperaciones. En producción ese tercero es la ampliación del vocabulario que pide C14; mientras no exista, **una arista fuera del vocabulario no se puede declarar viva, solo «sin refutar»**.
-9. **La superficie documental es donde el grafo se sostiene.** 3,1 % nominal en gs+Gotenberg (§8) y 3,0 % en el estrato PDF de E1, medidos por caminos independientes. **Si FileX tiene que elegir dónde prometer, es aquí.**
-10. **qpdf y Tesseract entran por 50 MB y 28 s.** No hay argumento de coste para dejarlos fuera.
-
----
-
-## 11. Lo que este informe NO ha medido — **[PENDIENTE]**
-
-1. **El 54,78 % indeterminado sigue indeterminado.** Peor: al revivir semiaristas de entrada, **2 868 aristas pasan de «muerta» a «sin veredicto»** (su otra mitad nunca se pudo materializar). Están contadas como nominales en la cifra conservadora, y **podrían ser recuperaciones adicionales**. Cerrarlo sigue exigiendo el corpus de C16.
-2. ~~**La profundidad de los crudos de terceros.** Todo lo medido son ficheros que escribió el propio ImageMagick a 16 bits. Un `.rgb` de 8 bits de otra procedencia **daría basura con la misma bandera**, y no se sabe cuánta gente lo tiene a 8 bits.~~ **CERRADO
-   parcialmente el 03/09/2026 por worker2 (`C25`, ronda 9) — `bench/psm-gs-y-crudos.md` §3.**
-   Un crudo `.rgb` de 8 bits/canal genuino, escrito por **ffmpeg** (no ImageMagick — otra
-   procedencia real), **no da basura** con la regla que §4.1 ya prescribía (derivar la
-   profundidad de bytes ÷ píxeles, no asumirla): la regla predice 8 bits y el RMSE contra la
-   referencia es **0, exacto**. Y el temor del pendiente resultó asimétrico: sub-asumir
-   profundidad (leer un crudo de 16 bits con `-depth 8`, ya medido en §4.1) es el fallo
-   PELIGROSO porque es silencioso; sobre-asumirla (leer un crudo de 8 bits con `-depth 16`,
-   medido ahora) es AUTOPROTECTOR — ImageMagick pide el doble de bytes de los que hay y
-   rehúsa escribir nada (`rc≠0`). Sigue **PENDIENTE**, y en sentido estricto: solo un formato
-   (`rgb` plano), una geometría y un productor externo — no cuánta gente en el mundo real
-   tiene sus crudos a 8 bits, que no es medible desde este repositorio.
-3. **`bayer` y `bayera`** no tienen referencia ideal: su recuperación está **supuesta**, no demostrada (≈366 aristas, 0,2 puntos).
-4. **Las 4 semiaristas de salida que resistieron el barrido** (`amv`, `gxf`, `mlp`, `thd`) y las 11 aristas del residuo con `received no packets`. Dos intentos gastados en cada una.
-5. **72 de las 102 extensiones de Gotenberg/LibreOffice** siguen sin semilla. El 3,1 % de C17 es cota inferior.
-6. **La curva de ppp de Tesseract.** `escaneado_d2` refuta R1 para este motor con n=1. No se ha barrido.
-7. ~~**La causa de la asimetría entre el Tesseract externo (silencio) y el embebido en Ghostscript (alucinación)** sobre `escaneado_d3`.~~ **CERRADO el 03/09/2026 por worker2 — ver la corrección del punto 1 de §10: es el `--psm` por defecto (3 frente al 6 inferido de Ghostscript), no el preprocesado.**
-8. **Si estas aristas se piden.** Sigue abierto lo de siempre: recuperar `mxf → sgi` no vale lo mismo que recuperar `png → ico`. De las 27 aristas del residuo recuperadas, **las de la familia `ico` son las únicas que un producto real sirve todos los días**.
-9. **El coste en tiempo de P2-INV frente a la invocación de ConvertX.** No se ha medido: sondear el muxer y el codificador añade dos lanzamientos de proceso por arista, cacheables, pero no cuantificados aquí.
+1. **The product promise can be written, and is more modest than it seemed.** *«FileX Delivers 3 226 edges that ConvertX declares and does not meet, with the same engines and without asking for anything to the user»* — a **10,2 %** of the nominal edges, adding a channel of metadata, **5 930** (18,8 %). What **no** you can promise it's the other 81,2 %.
+2. **The viable minimum edge gains its sixth dimension, and the sixth is the one that commands the most.** E1 she left her in `(origen, destino, motor, parametrización, build)`. This work confirms that **`build` decide 19 of the 33 dead departing semiarists of FFmpeg** —the encoder is simply not compiled—and that **`parametrización` decide others 8**. A catalog that doesn't carry the two lies as soon as you change the machine.
+3. **Category 2 it forces to decide something that is not decided today: what FileX does with the 17 raw formats.** They're real edges that **require four data that are not in the file** (geometry, depth, channels, interlacing). The three possible outputs are: (a) ask the user, (b) save them in a *steel* when FileX himself wrote the file, or (c) **erase them from the catalogue declared**. Declaring them and not being able to fulfill them is the **silent failure** that `saturacion-herramientas.md` §8 measured the 15–17 %.
+4. **`imagen → pdf` needs a density adjusted to a page, not a fixed density.** `-density 150` removes the mark P7 but it keeps producing a A3 the right rule is **calculate density so that the image fits on the target page**: 6 of 6 degradations disappear and the page leaves exactly A4.
+5. **`-frames:v 1 -update 1` is the flag with the best cost/benefit ratio of the report.** Recover **13 of the 27** the edges of the residue, and their absence is the cause of a part of the `Invalid argument` that E1 found 69 times.
+6. **The rule “force what you are” needs an exception.** With `image2`, forcing the codec by default is worse than not forcing it (§7.2). The formulation that survives is: **force the muxer, the mapping of tracks and the restrictions of the encoder; do not force the codec when the muxer deduces it from the extension.**
+7. **All skill probing has to pair writer and reader of the same engine** (§7.1), or the map that comes out will be measured against files that are not what they say they are.
+8. **When the signature vocabulary does not cover the destination, a third party is required.** Control §7.3 removed 4 of 32 recovery. In production that third is the extension of the vocabulary that asks for C14; as long as it doesn't exist, **an outside of the vocabulary cannot be declared alive, only “without refusing»**.
+9. **The documentary surface is where the graph is held.** 3,1 % nominal in gs+Gotenberg (§8) and 3,0 % in the PDF stratum E1, measured by independent paths. **If FileX has to choose where to promise, it's here.**
+10. **qpdf and Tesseract enter 50 MB and 28 s.** There is no cost argument to leave them out.
 
 ---
 
-## 12. Qué queda en disco
+## 11. What this report has not measured — **[PENDING]**
 
-`bench/salidas-invocacion/` — **1,09 MB** en 112 ficheros tras podar. Se borraron **380 MB** regenerables: `pool/` (225 MB de semillas), `pool2/`, `pool3/`, `sem_c17/`, los once `tmp_*/`, `aristas.json` (5,8 MB), `marco.json` (0,9 MB) y los binarios de `c13/`. `MANIFIESTO.md` lleva nombre, `sha256`, tamaño y **la orden exacta** de cada fichero, más el orden de ejecución completo.
+1. **The 54,78 % indeterminate is still undetermined.** Worse: when reviving semi-edges of entry, **2 868 edges pass from "dead" to "no verdict"»** (their other half could never materialize). They are counted as nominal in the conservative figure, and **could be additional recoveries**. Close it still requires the corpus describing C16.
+2. ~~**The depth of third-party crudes.** All measured are files that ImageMagick himself wrote to 16 bits `.rgb` of 8 bits of other origin **I'd give garbage with the same flag**, and you don't know how many people have it 8 bits.~~ **Partly closed 03/09/2026 by worker2 (`C25`, round 9) — `bench/psm-gs-y-crudos.md` §3.** A crude `.rgb` of 8 genuine bits/channel, written by **ffmpeg** (no ImageMagick — another
+   actual origin), **it's not garbage** with the rule that §4.1 I already prescribed (to devise the depth of bytes ÷ pixels, not to assume it): the rule predicts 8 bits and the MRI against the reference is **0, exact**. And the fear of the slope was asymmetrical: sub-summer depth (read a crude of slope 16 bits with `-depth 8`, already measured in §4.1) is the PELIGROSO fault because it is silent; over-assuming it (reading a crude of 8 bits with `-depth 16`,
+   measured now) is AUTOPROTECTOR — ImageMagick asks for twice as many bytes as there are and refuses to write anything (`rc≠0`). Go on **PENDING**, and in the strict sense: only one format (`rgb` flat), a geometry and an external producer — not how many people in the real world have their crudes to 8 bits, which is not measurable from this repository.
+3. **`bayer` and `bayera`** have no ideal reference: your recovery is **as at**, not demonstrated (≈366 edges, 0,2 points).
+4. **The 4 semi-edges of output who resisted the sweep** (`amv`, `gxf`, `mlp`, `thd`) and the 11 edges of residue with `received no packets`. Two attempts spent on each.
+5. **72 of the 102 gotenberg/Free extensions** they're still without seed 3,1 % of C17 is lower.
+6. **The dpi curve of Tesseract.** `escaneado_d2` refute R1 for this engine with n=1. He hasn't swept away.
+7. ~~**The cause of asymmetry between the external Tesseract (silence) and the Ghostscript embryo (aluination))** on `escaneado_d3`.~~ **CLOSED on 03/09/2026 by worker2 — see the point correction 1 of §10: is the `--psm` by default (3 compared with the 6 Ghostscript inferred), not the preprocessed.**
+8. **If these edges are asked.** The usual thing remains open: recover `mxf → sgi` it's not worth the same thing to get back `png → ico`. Of the 27 recovered from the residue, **family members `ico` are the only ones that a real product serves every day**.
+9. **Cost in time of P2-INV compared with the invocation of ConvertX.** It has not been measured: to probe the muxer and the cod adds two process releases by arista, cacheables, but not quantified here.
 
-| Fichero | Qué es |
+---
+
+## 12. What's left on disk
+
+`bench/salidas-invocacion/` — **1,09 MB** in 112 files after rotting **380 MB** regenerable: `pool/` (225 MB of seeds), `pool2/`, `pool3/`, `sem_c17/`, the eleven `tmp_*/`, `aristas.json` (5,8 MB), `marco.json` (0,9 MB) and binary `c13/`. `MANIFIESTO.md` it's a name, `sha256`, size and **the exact order** of each file, plus the full execution order.
+
+| File | Description |
 |---|---|
-| `inventario_e1.json` | Los fallos de E1 extraídos y clasificados: 34 + 37 semiaristas, 118 aristas nominales |
-| `semi_in_p2.json`, `semi_in_p2b.json` | Las dos vueltas sobre las semiaristas de entrada |
-| `crudos_p2.json`, `crudos_ideal.json` | Los 20 crudos con su barrido de profundidad y su RMSE contra la referencia ideal |
-| `semi_out_p2.json`, `semi_out_p2b.json` | Las dos vueltas sobre las semiaristas de salida, con el sondeo de codificadores |
-| `resid_p2.json`, `resid_p2b.json` | Las 118 aristas nominales, cada una con su línea base ConvertX y su P2-INV |
-| `validacion_p2.json`, `validacion_p2_extra.json` | El control antifalso positivo con `magick identify` y `ffprobe` |
-| `densidad_p2.json` | Las tres invocaciones de `imagen → pdf` con su tamaño de página en mm |
-| `c17.json`, `c17b.json` | El censo de Ghostscript y Gotenberg |
-| `c13/res.tsv`, `c13/res_ocr.tsv`, `c13_cer.json` | qpdf y Tesseract dentro de `filex-c13`, con su CER |
-| `final_p2.json`, `resumen_p2.json` | La contabilidad y la cifra con su intervalo |
-| `testigo.jsonl` | Los dos testigos de ruido |
-| `verificador_p2.py` | Copia congelada del verificador (P3 edita el original en paralelo) |
-| `Dockerfile.c13` | Los dos motores que faltaban, en ocho líneas |
-| `_p2_*.py`, `c13_*.sh` | Los instrumentos, reproducibles |
+| `inventario_e1.json` | Failures E1 extracted and classified: 34 + 37 semi-edge, 118 nominal edges |
+| `semi_in_p2.json`, `semi_in_p2b.json` | The two rounds on the entrance semi-edges |
+| `crudos_p2.json`, `crudos_ideal.json` | The 20 raw with its deep sweep and its MRI against the ideal reference |
+| `semi_out_p2.json`, `semi_out_p2b.json` | The two laps on the demists of output, with the encoder probe |
+| `resid_p2.json`, `resid_p2b.json` | The 118 nominal edges, each with its base line ConvertX and its P2-INV |
+| `validacion_p2.json`, `validacion_p2_extra.json` | Positive anti-false control `magick identify` and `ffprobe` |
+| `densidad_p2.json` | The three invocations of `imagen → pdf` with its page size in mm |
+| `c17.json`, `c17b.json` | The Ghostscript and Gotenberg census |
+| `c13/res.tsv`, `c13/res_ocr.tsv`, `c13_cer.json` | qpdf and Tesseract within `filex-c13`, with your CER |
+| `final_p2.json`, `resumen_p2.json` | Accounting and the figure with its interval |
+| `testigo.jsonl` | The two noise witnesses |
+| `verificador_p2.py` | Frozen copy of the verifier (P3 edits the original in parallel) |
+| `Dockerfile.c13` | The two engines missing, in eight lines |
+| `_p2_*.py`, `c13_*.sh` | Instruments, reproducible |
 
-**La imagen `filex-c13` queda construida** (5,78 GB, comparte capas con la base). Se reconstruye en 28 s con el Dockerfile.
+**The image `filex-c13` built** (5,78 GB, share layers with the base 28 with the Dockerfile.

@@ -1,179 +1,149 @@
-# Consolidación 4 — los dos informes que D3 no pudo integrar
+# 22 August · Fourth review and outstanding reports
 
-**Fecha:** 22 de agosto de 2026
-**Entrada:** `bench/mcp-cabos-2.md` (M1) y `bench/firmas-contrato.md` (F1)
-**Alcance:** solo consolidación documental. **No se ha medido nada nuevo.**
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/consolidacion-4-22ago.md)
 
----
-
-## 0. Por qué existe este documento
-
-D3 consolidó **diez** informes del 21 de agosto. Mientras lo hacía, **M1 y F1 seguían midiendo** —lo
-detectó en el árbol y los excluyó de su commit, correctamente: no tenían informe que los explicara—.
-Cerraron después. **Sus dos informes entraron en el commit `dcd4057` con su evidencia, pero sin
-consolidar.** Esto lo cierra.
-
-**Y hay una razón para no dejarlo pendiente: uno de los dos rompe la premisa de coste del hito 4.**
+**Date:** 22 August 2026
+**Input:** `bench/mcp-cabos-2.md` (M1) and `bench/firmas-contrato.md` (F1)
+**Scope:** solo consolidation documentary. **Nothing new has been measured.**
 
 ---
 
-## 1. Lo que cambia en el DISEÑO
+## 0. Why this document exists
 
-### 1.1 El coste del catálogo MCP: el ×2,0–2,6 por turno **no es el del despliegue real**
+D3 consolidated **ten** reports 21 as he did, **M1 and F1 they were still measuring** —detected it in the tree and excluded them from their commit, correctly: they had no report explaining them—.
+They closed up after that. **Your two reports entered the commit `dcd4057` with his evidence, but without consolidating.** This closes it.
 
-`saturacion-herramientas.md` §3.6 midió, con 540 ejecuciones, que un catálogo se paga **×2,0–2,6 en
-cada turno**, y sobre eso descansaba el presupuesto de **≤1.200 tokens** de `RESULTADOS-MCP.md` §4.
+**And there's a reason not to leave it on hold: one of the two breaks the cost premise of the milestone 4.**
 
-**Se midió con `--tools ""`. Ese es el régimen ansioso, y FileX no va a vivir en él.**
+---
 
-| Condición | Herramientas internas | Catálogo | **Total de entrada (tok)** |
+## 1. Design changes
+
+### 1.1 The cost of the MCP catalog: the ×2,0–2,6 per turn **not the real deployment**
+
+`saturacion-herramientas.md` §3.6 measured, with 540 executions, that a catalogue is paid **×2,0–2,6 in each shift**, and on that rested the budget **≤1.200 tokens** of `RESULTADOS-MCP.md` §4.
+
+**He measured himself with `--tools ""`. That is eager execution. FileX uses a different approach.**
+
+| Status | Internal tools | Registry | **Total inbound (tok)** |
 |---|---|---|---:|
-| `pmin_pesado_deftools` | **sí** (sesión real) | pesado | **26.941** |
-| `pmin_ligero_deftools` | **sí** (sesión real) | ligero | **26.941** |
-| `pmin_pesado_notools` | no (`--tools ""`) | pesado | 11.188 |
-| `pmin_ligero_notools` | no (`--tools ""`) | ligero | 7.890 |
+| `pmin_pesado_deftools` | **yes** (real session) | heavy | **26.941** |
+| `pmin_ligero_deftools` | **yes** (real session) | light | **26.941** |
+| `pmin_pesado_notools` | no (`--tools ""`) | heavy | 11.188 |
+| `pmin_ligero_notools` | no (`--tools ""`) | light | 7.890 |
 
-Mismos 6 nombres, mismos esquemas, ~3.300 tokens de diferencia en descripciones. **26.941 = 26.941.**
-El cuerpo del catálogo no llega al contexto, y el modelo lo dice literalmente: *«solo veo los nombres
-de las herramientas deferred, no sus descripciones»*.
+Mismos 6 names, same schemes, ~3.300 tokens of difference in descriptions. **26.941 = 26.941.** The body of the catalog does not reach the context, and the model literally says it: *«I only see the names of the deferred tools, not their descriptions»*.
 
-> **Lo que NO hay que concluir**, y por eso va escrito junto: **(1)** los **nombres** sí se inyectan en
-> cada turno — el ≤1.200 tokens sobrevive **como higiene de nombres**, no como multiplicador;
-> **(2)** es comportamiento de **una versión** (2.1.238) y del **total** de herramientas de la sesión:
-> con `--tools ""` y pocas vuelve el régimen ansioso, con 40 el catálogo sale **truncado**;
-> **(3)** un catálogo demasiado escueto sigue produciendo **15–17 % de fallos silenciosos**. La
-> diferición abarata el catálogo grande; **no** rehabilita recortar la cobertura de `convert`.
+> **What we do not have to conclude**, and that's why it's written together: **(1)** the **names** injected in each shift — the ≤1.200 tokens survive **like names hygiene**, not as multiplier;
+> **(2)** is behavioral **a version** (2.1.238) and the **total** of the session tools:
+> with `--tools ""` and few return the anxious regime, with 40 the catalogue **truncated**;
+> **(3)** a catalog too much skeleton keeps producing **15–17 % of silent failures**. The difference abarates the large catalog; **no** rehabilitates cut the coverage `convert`.
 
-**Llevado a:** `RESULTADOS-MCP.md` §4 (recuadro de re-acotación), `PLAN-ORQUESTADOR.md` §4.4 (la
-viñeta del ×2,0–2,6 tachada y sustituida), `CLAUDE.md` §5, `bench/saturacion-herramientas.md` §3.6
-(aviso al principio de la sección, para que nadie la cite fuera de su condición).
+**Taken to:** `RESULTADOS-MCP.md` §4 (re-acquisition box), `PLAN-ORQUESTADOR.md` §4.4 (the vineyard ×2,0–2,6 tachada and replaced), `CLAUDE.md` §5, `bench/saturacion-herramientas.md` §3.6 (notice at the beginning of the section, so that no one can quote it out of its condition).
 
-### 1.2 El punto 1 del contrato no aplica al 23,6 % de los formatos — **y ahí tampoco aplican el 2 ni el 3**
+### 1.2 Point 1 of the contract does not apply to the 23,6 % of the formats — **and there they don't apply either 2 nor the 3**
 
-El vocabulario de firmas pasa de **24 nombres y 26 extensiones a 147 y 338**, más una tercera tabla de
-**112 extensiones declaradas sin marcador**. El punto 1 sube del **12,4 % al 54,2 %** de los destinos,
-con **0 falsos positivos** sobre las 53 del patrón oro.
+The vocabulary of signatures passes from **24 names and 26 extensions to 147 and 338**, plus a third table
+**112 declared extensions without marking**. Point 1 up from the **12,4 % to the 54,2 %** of destinations, with **0 false positives** on the 53 of the gold standard.
 
-> **Pero la conclusión es la contraria a la que se buscaba: no se pueden verificar 500 firmas porque
-> NO EXISTEN 500 FIRMAS.** De 381 formatos con veredicto, **90 (23,6 %) no tienen marcador**. Y donde
-> no hay cabecera tampoco hay puntos 2 y 3, **porque los tres se alimentan de lo mismo**. Para esa
-> tercera categoría quedan **el punto 4, el punto 5 y G6**.
+> **But the conclusion is the opposite to which it was sought: it cannot be verified 500 signatures because they don't EXIST 500 FIRMAS.** De 381 formats with veredicto, **90 (23,6 %) they don't have a marker**. And where there's no header there's no point 2 and 3, **because the three feed on the same**. For that third category, **point 4, point 5 and G6**.
 
-De ahí que la cobertura pase de booleano a **cuatro estados**: `evaluado` / `familia` / `no_aplica` /
-`sin_vocabulario`. **Antes `1_firma` valía `True` en el 100 % de los ficheros mientras evaluaba el
-12,4 %** — un contrato que aprueba lo que no ha mirado es peor que uno que no mira.
+Hence the coverage passes from booleano to **four states**: `evaluado` / `familia` / `no_aplica` /
+`sin_vocabulario`. **Before `1_firma` I was worth it `True` in the 100 % of files while evaluating the 12,4 %** — a contract that approves what you haven't looked at is worse than one that doesn't look.
 
-**Llevado a:** `PLAN-ORQUESTADOR.md` §4.2 (subsección nueva) y §5 (dos reglas), `CLAUDE.md` §5,
-`bench/aristas-nominales.md` §11.3 (la frase de las «500 firmas», matizada en su sitio).
+**Taken to:** `PLAN-ORQUESTADOR.md` §4.2 (new subsection) and §5 (two rules), `CLAUDE.md` §5,
+`bench/aristas-nominales.md` §11.3 (the phrase of the «500 signatures”, nuanced on their site).
 
-### 1.3 G6: el fallo emblemático del proyecto lo atrapa una regla que no sabe nada del destino
+### 1.3 G6: the emblematic failure of the project is caught by a rule that knows nothing about destiny
 
-`magick corpus/imagen/tipico.png -auto-orient salida.group4` → **rc=0 y un PNG de 313 bytes**. Es el
-fallo nº 1 de `HUECOS.md` —un PNG entregado con otra extensión y estado «Done»— producido por un motor
-de primera línea, **22 veces en la misma sesión**.
+`magick corpus/imagen/tipico.png -auto-orient salida.group4` → **rc=0 and a PNG 313 bytes**. It's not the fault 1 of `HUECOS.md` —a PNG delivered with another extension and state "Done"— produced by a frontline engine, **22 times at the same session**.
 
-| | Vocabulario **viejo** | Vocabulario **nuevo, por firma** | Con **G6** |
+| | Vocabulary **old** | Vocabulary **new, by signature** | With **G6** |
 |---|---:|---:|---:|
-| Detectados de 22 | **0** | **0** | **22** |
+| Detected 22 | **0** | **0** | **22** |
 
-**La columna del medio es la que enseña algo: ampliar el vocabulario NO atrapa este caso.** Para
-atrapar `.group4` por firma habría que saber qué firma esperar, y `.group4` son datos CCITT crudos:
-**no tiene ninguna**. Los otros 21 ni siquiera son formatos de fichero.
+**The middle column is the one that teaches something: expanding vocabulary does NOT catch this case.** To catch `.group4` by signature we should know what signature to expect, and `.group4` are raw CCITT data:
+**has no**. The others 21 they're not even file formats.
 
-> **G6 — la salida tiene la MISMA firma que la entrada y no era eso lo que se pedía.** Cuesta **0**
-> (las dos firmas ya están calculadas). Severidad **`aviso`**: está calibrada sobre **un solo motor**.
+> **G6 — the output has the SAME signature that the entrance and it was not that which was requested.** Costs **0** (the two signatures are already calculated **`aviso`**: is calibrated over **one single motor**.
 
-**Y la consecuencia de catálogo, que es donde de verdad se arregla: esas 22 aristas son nominales y
-hay que borrarlas de la cobertura declarada, no verificarlas mejor.**
+**And the consequence of the catalogue, which is where it really fixes: those 22 edges are nominal and must be erased from the stated coverage, not verify them better.**
 
-**Llevado a:** `HUECOS.md` §1 (recuadro tras la tabla de fallos), `PLAN-ORQUESTADOR.md` §4.2 y §5,
-`CLAUDE.md` §5, `ESTADO-Y-REPARTO.md` (C14 cerrado, **C27** abierto para subirla a `fallo`).
+**Taken to:** `HUECOS.md` §1 (box after the fault table), `PLAN-ORQUESTADOR.md` §4.2 and §5,
+`CLAUDE.md` §5, `ESTADO-Y-REPARTO.md` (C14 closed, **C27** open to get her up `fallo`).
 
-### 1.4 `inspect` queda exento de R8 **y** de R18, con número
+### 1.4 `inspect` is exempt from R8 **and** of R18, number
 
-- **R8** protege a un motor externo que va a **leer** el contenido. `inspect` lee cabeceras **en
-  proceso**: no entrega la ruta a nadie.
-- **R18** abarata el quinto punto para operaciones que **escriben**. `inspect` **no escribe**: no hay
-  censo que hacer.
+- **R8** protects an external motor that will **read** content. `inspect` lee headers **in process**: he doesn't turn the route to anyone.
+- **R18** abarata the fifth point for operations **write**. `inspect` **he doesn't write**: there is no census to be made.
 
-| | Coste |
+| | Cost |
 |---|---:|
-| `inspect` en proceso | ~~0,04–0,06 ms~~ → **0,21–0,59 ms** (corregido, ver abajo) |
-| Staging que R8 le impondría | **1,7 ms (1 MB) — 166 ms (256 MB)** |
+| `inspect` in process | ~~0,04–0,06 ms~~ → **0,21–0,59 ms** (corrected, see below) |
+| Staging that R8 I'd put him in | **1,7 ms (1 MB) — 166 ms (256 MB)** |
 
-~~De 30× a más de 3.000× la operación~~ → **de 2,0× a 284×, a cambio de cero seguridad.**
+~~De 30× more than 3.000× the operation~~ → **of 2,0× to 284×, in exchange for zero security.**
 
-> **Corrección del mismo día (`bench/hito4-mcp.md` §6.4).** Los «0,04–0,06 ms» que consolidé aquí medían **abrir + leer 64 KiB de cabecera**, no un `inspect` — que además clasifica el formato y recorre las cajas de un ISOBMFF. El `inspect` real cuesta **0,21–0,59 ms**: la cifra estaba **×4–10 optimista**. **La exención se sostiene igual; su número no.** Y la lección es de consolidación, no de medición: acepté un número sin preguntar qué había medido exactamente el arnés.
+> **Correction of the same day (`bench/hito4-mcp.md` §6.4).** The «0,04–0,06 "that I consolidated here they were **open + read 64 KiB header**, not a `inspect` — which also classifies the format and runs through the boxes of an ISOBMFF `inspect` real cost **0,21–0,59 ms**: the number was **×4–10 optimistic**. **The exemption is maintained equally; its number is not.** And the lesson is consolidation, not measurement: I accepted a number without asking what exactly the harness had measured.
 
-Y el cruce copia == `ffprobe` no es una constante de la máquina sino de la tanda:
+And the cross-referencing == `ffprobe` it's not a machine constant but a tan:
 
-> **`cruce_MB ≈ ffprobe_ms × copia_MBps / 1000`.** Con `ffprobe` ≈ 57 ms: **~70 MB** con el disco
-> contendido (1,2 GB/s) y **~95 MB** holgado (1,6 GB/s). El **1,32×** que midió `cabo5` era el extremo
-> rápido de esa misma fórmula, no otra medida.
+> **`cruce_MB ≈ ffprobe_ms × copia_MBps / 1000`.** With `ffprobe` ≈ 57 ms: **~70 MB** with the disk (1,2 GB/s) and **~95 MB** ample (1,6 GB/s). El **1,32×** that he measured `cabo5` was the quick end of that same formula, not another measure.
 
-**Llevado a:** `RESULTADOS-MCP.md` §10 (filas R8 y R18), `PLAN-ORQUESTADOR.md` §4.4, `CLAUDE.md` §5.
+**Taken to:** `RESULTADOS-MCP.md` §10 (rows R8 and R18), `PLAN-ORQUESTADOR.md` §4.4, `CLAUDE.md` §5.
 
 ---
 
-## 2. Lo que se CIERRA sin cambiar el diseño
+## 2. What is CLOSED without changing the design
 
-| Qué | Estado anterior | Ahora |
+| What | Previous State | Now |
 |---|---|---|
-| **El deadlock de `video-audio-mcp`** | «reproducido en 6, las 20 restantes PENDIENTE» | **26/26 por ejecución, cero excepciones.** 18 directas; las 3 que respondieron lo hicieron en <105 ms **con la basura intacta** —fallos tempranos por entradas del arnés—, y corregida la causa cuelgan también |
-| **`resources` y `prompts`** | «cero lecturas, no se pidió» | **El cliente SÍ los enumera; el modelo NO los ve.** Declararlos es coste sin retorno |
-| **`notifications/roots/list_changed`** | PENDIENTE | **Capacidad MEDIDA:** `roots.listChanged: true`. Se puede cachear por sesión. *Emisión real*, PENDIENTE acotado |
-| **El `.html` clasificado como CSV** | «material para C14» | **CERRADO:** `xml`, `html`, `svg`, `postscript` y `rtf` tienen firma y categoría propias |
+| **The deadlock `video-audio-mcp`** | «reproduced in 6, the 20 other PENDING» | **26/26 zero exceptions.** 18 direct; 3 which responded they did so in <105 ms **with the untouched trash** —early failures by harness entries—and corrected the cause also hang |
+| **`resources` and `prompts`** | «zero readings, not requested» | **The customer YES lists them; the model does not see them.** Declaring them is cost without return |
+| **`notifications/roots/list_changed`** | PENDING | **Capacity MEASURED:** `roots.listChanged: true`. Can be cachear per session. *Actual*, PENDING acotado |
+| **The `.html` classified as CSV** | «material for C14» | **CLOSED:** `xml`, `html`, `svg`, `postscript` and `rtf` have their own signature and category |
 
-Y un matiz que conviene no perder: **`_run_ffmpeg_with_fallback` convierte el deadlock en error solo
-cuando ffmpeg falla ANTES de llegar al muxer.** En cuanto el formato es válido y el grafo escribe, el
-deadlock reaparece. No cambia la conclusión; delimita dónde el envoltorio la enmascara.
+And a nuance that should not lose: **`_run_ffmpeg_with_fallback` convert the deadlock into error only when FFmpeg fails BEFORE you get to the muxer.** As soon as the format is valid and the graph writes, the deadlock reappears. It does not change the conclusion; it delimits where the wrapper masks.
 
 ---
 
-## 3. Un sesgo de medición nuevo, y **no es de ruido**
+## 3. A new measurement bias, and **it's not noise**
 
-La metodología del proyecto lleva dos testigos: uno de deriva y uno de nivel. **Ninguno de los dos
-habría visto este.**
+The project methodology carries two witnesses: one of the drifters and one of the level. **None of us would have seen this.**
 
-> Con dos semillas de markdown que empezaban por un **título**, **42 formatos de pandoc parecían tener
-> marcador**. Con una tercera que empieza por **prosa**, **ninguno lo tiene.**
+> With two markdown seeds that started by a **title**, **42 Pandoc formats seemed to have a marker**. With a third one starting with **prosa**, **none of them have.**
 
-El marcador no era del formato: era de la semilla. **Cuando midas una propiedad del FORMATO, varía la
-entrada; si no, estás midiendo tu entrada.**
+The marker was not of the format: it was of the seed. **When you measure a property of FORMATO, the entrance varies; if not, you are measuring your entrance.**
 
-**Llevado a:** `CLAUDE.md` §3, junto a los dos testigos.
+**Taken to:** `CLAUDE.md` §3, together with the two witnesses.
 
 ---
 
-## 4. Salvedades que se declaran en vez de resolverse
+## 4. Exceptions that are declared instead of being resolved
 
-1. **`analysis/00-matriz-formatos.md` dice 896/503; la reextracción con el mismo parser da 895/502.**
-   La diferencia de uno en cada columna **no se ha localizado**. No cambia ninguna conclusión —los
-   porcentajes coinciden a la décima— pero se deja escrita.
-2. **Los ~15.700 tokens de diferencia entre `deftools` y `notools`** son las herramientas internas de
-   Claude Code, no el catálogo de la sonda. La comparación válida es **dentro** de cada fila.
-3. **La carrera de symlinks en Linux (C5a) sigue bloqueada.** El arnés está listo; la VM de WSL2 cae
-   con `0x8007274c` bajo contención. **No es un resultado negativo: es una medición no hecha.**
+1. **`analysis/00-matriz-formatos.md` says 896/503; re-extraction with the same parser da 895/502.** The difference of one in each column **it's not located**. No conclusion changes — the percentages match the tenth — but it is left written.
+2. **The ~15.700 tokens difference between `deftools` and `notools`** are the internal tools of Claude Code, not the probe catalog. The valid comparison is **inside** each row.
+3. **The race of symlinks in Linux (C5a) it's still blocked.** The harness is ready; the VM of WSL2 falls with `0x8007274c` low containment. **It is not a negative result: it is an unmade measurement.**
 
 ---
 
-## 5. Lo que este trabajo deja ABIERTO
+## 5. What this job leaves you OPEN
 
-Cinco entradas nuevas en `ESTADO-Y-REPARTO.md` §3.C, todas de F1:
+Five new entries in `ESTADO-Y-REPARTO.md` §3.C, all of them F1:
 
-| # | Qué |
+| # | What |
 |---|---|
-| **C27** | Subir **G6** de `aviso` a `fallo`. Hoy calibrada sobre 22 casos de **un solo motor**; hay que comprobar que no marca `png` → `apng` ni `mkv` → `mka` |
-| **C28** | Los **86 destinos indeterminados** del censo de firmas. Mismo corpus FATE que **C16** |
-| **C29** | Llevar el nivel de **`familia`** al veredicto (hoy `G5` es informativo) |
-| **C30** | Repetir la prueba ancha de falsos positivos **dentro del contenedor** (cubre 385 destinos locales, no los 162 del contenedor) |
-| **C31** | `_datos` lee el fichero **entero** en memoria (156 MB para contar comas), y dos colisiones declaradas sin falso positivo hoy: `.pcd` → `mpegaudio` y **TGA/CUR** comparten `00 00 02 00` |
+| **C27** | Up **G6** of `aviso` to `fallo`. Today calibrated on 22 cases **one single motor**; you have to check that no mark `png` → `apng` nor `mkv` → `mka` |
+| **C28** | The **86 undetermined destinations** of the Census of Signatures. Mismo corpus FATE **C16** |
+| **C29** | Take the level of **`familia`** to the verdict (today `G5` it's informative) |
+| **C30** | Repeat the wide test of false positives **inside the container** (covers 385 local destinations, not the 162 of the container) |
+| **C31** | `_datos` read the file **whole** in memory (156 MB to count commas), and two collisions declared untrue positive today: `.pcd` → `mpegaudio` and **TGA/CUR** share `00 00 02 00` |
 
-Y de M1, una sola: **observar una emisión real de `list_changed`**, que en headless no se puede.
+And of M1, one: **observe a real emission of `list_changed`**, that in headless can not.
 
 ---
 
-## 6. Cómo verificar este documento
+## 6. How to verify this document
 
 ```bash
 git show dcd4057 --stat | tail -3          # el commit que trajo los dos informes
@@ -182,6 +152,5 @@ grep -n "RE-ACOTADO" RESULTADOS-MCP.md bench/saturacion-herramientas.md
 grep -n "G6" PLAN-ORQUESTADOR.md CLAUDE.md HUECOS.md
 ```
 
-**Nada de lo que hay aquí es una medición propia.** Cada cifra sale de `bench/mcp-cabos-2.md` o de
-`bench/firmas-contrato.md`, y las dos frases obligatorias de cada informe siguen en su sitio, sin
-reescribir.
+**Nothing here is a self-measure.** Every number comes out of `bench/mcp-cabos-2.md` or of
+`bench/firmas-contrato.md`, and the two mandatory sentences of each report remain on their site, without rewriting.

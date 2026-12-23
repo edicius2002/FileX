@@ -1,51 +1,34 @@
-# `N30` — arreglar las tres pruebas de carrera, no seguir documentándolas — y `C45`
+# Reliability of three concurrency tests (N30)
 
-**Encargo R12 · worker2, carril CPU/Docker, `edicius2002/filex-cpu`.** Dos temas sin
-relación: `N30` (arreglo de código, la primera vez que esta serie de rondas lo pide en
-vez de medir) y `C45` (anclar tres acciones de GitHub por `sha`). `C46` queda fuera —
-declarado en §3.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/pruebas-de-carrera-y-acciones.md)
 
-**Máquina:** *worktree* `C:\Users\krato\orca\workspaces\FileX\filex-cpu`. Windows 10,
-Python 3.11.9. **worker1 tiene la tarjeta** en el carril GPU de la ronda 12 (`B7`+`B8`):
-no se tocó. **Docker se cayó durante la propia sesión**, tal como avisaba el encargo:
-a mitad de la primera tanda de la suite, `filex-convertx` y `filex-snapotter` aparecieron
-`Exited (137)` sin que nadie los tocara — se restauraron con `docker start` (no
-destructivo, los contenedores ya existían) y la tanda siguiente salió limpia. Es la
-causa exacta de un fallo transitorio no relacionado con `N30` que se documenta en §1.4.
+**Task R12 · worker2, CPU/Docker lane, `edicius2002/filex-cpu`.** Two topics without any relation: `N30` (code fixing, the first time this series of rounds asks instead of measuring) and `C45` (anchor three actions of GitHub for `sha`). `C46` remains out — declared in §3.
 
-**Fecha:** 03/09/2026.
+**Machine:** *worktree* `C:\Users\krato\orca\workspaces\FileX\filex-cpu`. Windows 10, Python 3.11.9. **worker1 has the card** on the GPU lane of the round 12 (`B7`+`B8`):
+it didn't touch. **Docker fell during the session itself**, as the order was on:
+in the middle of the first round of the suite, `filex-convertx` and `filex-snapotter` they showed up
+`Exited (137)` without anyone touching them — they were restored with `docker start` (non-destructive, the containers already existed) and the next round was clean. It is the exact cause of a transient failure not related to `N30` documented in §1.4.
+
+**Date:** 03/09/2026.
 
 ---
 
-## 1. `N30` — las tres pruebas, arregladas
+## 1. `N30` — all three tests, arranged
 
-### 1.1 El diagnóstico, heredado y no repetido
+### 1.1 Diagnosis, inherited and not repeated
 
-Dos familias, ya establecidas por rondas anteriores de verificación (`ESTADO-Y-REPARTO.md`,
-fila `N30`, cinco observaciones):
+Two families, already established by previous rounds of verification (`ESTADO-Y-REPARTO.md`, row `N30`, five observations):
 
-- **Familia 1** (`test_cerrojo.py::CarreraEntreProcesos::
-  test_sin_el_cerrojo_de_maquina_los_dos_procesos_devuelven_ok`): asevera sobre una
-  CARRERA que puede no llegar a abrirse. La sincronización por `GO` garantiza que los
-  dos procesos **salen** a la vez, no que sus `convertir()` lleguen a **solaparse**
-  dentro de la sección que compite.
-- **Familia 2** (`test_cerrojo.py::DuenoMuerto::
-  test_el_candado_se_recupera_solo_al_morir_su_dueno` y
-  `test_cancelacion_procesos.py::DuenoMuerto::
-  test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`): asevera sobre una ESPERA a
-  que el sistema operativo libere un candado de rango de bytes tras `taskkill`, con una
-  sola comprobación y sin tope. Dos autores distintos llegaron a la misma forma sin
-  compartir código — comprobado en la tercera observación de `N30`.
+- **Family 1** (`test_cerrojo.py::CarreraEntreProcesos::test_sin_el_cerrojo_de_maquina_los_dos_procesos_devuelven_ok`): tests a race window that may never open. The `GO` signal synchronizes process startup. The two `convertir()` calls may still reach the critical section at different times.
+- **Family 2** (`test_cerrojo.py::DuenoMuerto::test_el_candado_se_recupera_solo_al_morir_su_dueno` and
+  `test_cancelacion_procesos.py::DuenoMuerto::test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`): tests the wait for the operating system to release a byte-range lock after `taskkill`. The test checks only once and has no time limit. Two authors independently used the same approach (see the third observation in `N30`).
 
-### 1.2 Familia 1 — instrumentar la ventana, no relajar el `assertTrue`
+### 1.2 Family 1 — instrumentate the window, do not relax `assertTrue`
 
-**`_papel_convertidor`** (el proceso hijo que compite) ahora publica `ini`/`fin` —
-`time.perf_counter()` justo antes y justo después de `fx.convertir()` — en su JSON de
-salida. `time.perf_counter()` es comparable **entre procesos** en esta máquina: en
-Windows envuelve `QueryPerformanceCounter`, sin origen por proceso, ya sondeado con el
-mismo propósito en `bench/oraculo-y-gotenberg.md` §1.3.
+**`_papel_convertidor`** (the competing son process) now publishes `ini`/`fin` —
+`time.perf_counter()` right before and right after `fx.convertir()` — on your JSON output. `time.perf_counter()` comparable **between processes** in this machine: in Windows it envelops `QueryPerformanceCounter`, without origin by process, already probed with the same purpose `bench/oraculo-y-gotenberg.md` §1.3.
 
-La prueba comprueba el solape antes de nada más:
+The test checks the flap before nothing else:
 
 ```python
 if len(filas) == 2 and not (filas[0]["ini"] < filas[1]["fin"] and
@@ -53,191 +36,110 @@ if len(filas) == 2 and not (filas[0]["ini"] < filas[1]["fin"] and
     self.skipTest("la ventana de carrera no se abrió bajo esta carga: ...")
 ```
 
-**Verificado con datos sintéticos** (sin depender de reproducir la carrera real): un
-`TestCase` con `_carrera()` sustituido por dos filas con `ini`/`fin` deliberadamente
-serializados (`0,0-1000,0 ms` y `1500,0-2500,0 ms`) da **`skipped`, 0 errores, 0
-fallos**, con el mensaje exacto citando ambas ventanas. La lógica de solape se
-verificó aparte con cuatro casos (solape real, serializado, frontera exacta,
-anidado) — los cuatro dan el booleano correcto.
+**Verified with synthetic data** (without relying on playing the real race): a
+`TestCase` with `_carrera()` replaced by two rows with `ini`/`fin` deliberately serialized (`0,0-1000,0 ms` and `1500,0-2500,0 ms`) gives **`skipped`, 0 errors, 0 failures**, with the exact message quoting both windows. The logic of overlap was checked in addition with four cases (real, serialized, exact border, annoying) — the four give the correct boolean.
 
-**No se relajó `assertTrue(any(f["bytes"] != reales for f in filas), ...)`**: sigue
-pudiendo fallar, y de hecho falló una vez durante la verificación de esta misma ronda
-(§1.5).
+**He didn't relax `assertTrue(any(f["bytes"] != reales for f in filas), ...)`**: he can still fail, and in fact failed once during the verification of this same round (§1.5).
 
-### 1.3 Familia 2 — reintento con tope, no una comprobación única
+### 1.3 Family 2 — re-intento con tope, not a single check
 
-Las dos pruebas cambian del mismo patrón: sustituir la comprobación única tras el
-`kill`/`taskkill` por un bucle con tope declarado (2 s, sondeo cada 20-50 ms):
+The two tests change from the same pattern: replace the single check after the
+`kill`/`taskkill` by a loop with a tope declared (2 s, probing each 20-50 ms):
 
 - **`test_el_candado_se_recupera_solo_al_morir_su_dueno`**: reintenta
-  `nucleo._reservar_destino(self.salida)` hasta que devuelva `True` o se agoten 2 s.
-  **La aserción de "inmediatez" no se perdió, se reubicó**: ahora exige que **cada
-  intento individual** tarde menos de 100 ms (`_reservar_destino` no lleva ninguna
-  espera propia — confirmado leyendo `filex/cerrojo.py::Candado.tomar()`, que con
-  `espera=0` prueba una vez y devuelve sin dormir), en vez de exigir que la
-  recuperación **total** —que incluye el tiempo que tarda el sistema operativo, fuera
-  del control de la función— sea inmediata.
+  `nucleo._reservar_destino(self.salida)` until he returns `True` or are exhausted 2 s.
+  **The assertion of "immediacy" was not lost, it was relocated**: now demands that **every single attempt** less late 100 ms (`_reservar_destino` does not carry any of his own expectations — confirmed by reading `filex/cerrojo.py::Candado.tomar()`, that with
+  `espera=0` test once and return without sleep), instead of demanding that the recovery **total** —including the time it takes for the operating system, outside the control of the function—to be immediate.
 - **`test_un_working_sin_dueno_vivo_se_detecta_y_se_cierra`**: reintenta
-  `self.sv.job(self.jid)` hasta que `estado == FALLIDO` o se agoten 2 s. Es seguro
-  reintentar: `_es_huerfano` sólo lee el candado (no muta nada) mientras no lo
-  encuentra libre, y una vez lo detecta dejará `estado=FALLIDO` escrito en disco, así
-  que llamadas posteriores siguen viendo el mismo resultado.
+  `self.sv.job(self.jid)` until `estado == FALLIDO` or are exhausted 2 s. It is safe to reintent: `_es_huerfano` only read the lock (no mutation) while you do not find it free, and once you detect it you will leave `estado=FALLIDO` written on disk, so later calls keep seeing the same result.
 
-Las dos siguen fallando de verdad si el candado nunca se libera — el tope no es una
-promesa de éxito, es un límite de paciencia.
+Both of them still fail in truth if the lock is never released — the top is not a promise of success, it is a limit of patience.
 
-### 1.4 Verificado bajo carga real, con un hallazgo colateral
+### 1.4 Verified under real load, with collateral finding
 
-**Método:** procesos `powershell` en segundo plano haciendo un bucle vacío acotado en
-el tiempo (para no dejar huérfanos), variando entre 8 y 26 procesos según la tanda,
-con la CPU medida antes/durante con `wmic cpu get loadpercentage`. Un primer intento a
-CPU 100 % con 26 procesos **dejó la propia máquina inservible durante varios minutos**
-—hasta comandos triviales (`tasklist`) tardaron más de 30 s— y hubo que matarlos
-(`Stop-Process -Force`) para recuperar el control: **es un dato en sí mismo, no un
-efecto secundario**. La carga "de verdad" de este proyecto (worker1 con la GPU) nunca
-ha llegado a ese extremo; el resto de la verificación usó cargas moderadas (8-10
-procesos, 48-62 % de CPU medido), más representativas.
+**Method:** processes `powershell` in the background making an empty loop tied in time (not to leave orphans), varying between 8 and 26 processes according to the batch, with the CPU measured before/during with `wmic cpu get loadpercentage`. A first attempt at CPU 100 % with 26 processes **left the machine itself unusable for several minutes** —up to trivial commands (`tasklist`) it took more than 30 s—and they had to be killed
+(`Stop-Process -Force`) to regain control: **is a data in itself, not a side effect**. The "true" burden of this project (worker1 with the GPU) has never reached that end; the rest of the verification used moderate loads (8-10 processes, 48-62 % CPU measured), more representative.
 
-| Tanda | Procesos de carga | CPU | Resultado de las 3 pruebas |
+| Batch | Load processes | CPU | Outcome of the 3 tests |
 |---|---:|---:|---|
-| Sin carga sintética | 0 | 37-41 % | 2/2 pasan (aisladas) |
-| Moderada | 8-10 | 48-62 % | 18/18 pasadas repetidas, sin skip observado |
-| Extrema | 16-26 | 90-100 % | Máquina degradada; no se completaron ejecuciones limpias |
+| No synthetic charge | 0 | 37-41 % | 2/2 pass (insulated)) |
+| Moderate | 8-10 | 48-62 % | 18/18 repeated past, without observed skip |
+| Extrema | 16-26 | 90-100 % | Degraded machine; clean executions were not completed |
 
-**Con carga moderada, ninguna de las tres skipeó ni falló en ~18 repeticiones** — la
-ventana de carrera se abrió en todas, así que la instrumentación no pudo mostrarse
-"disparándose" en esas tandas. Se verificó el mecanismo del `skipTest` con datos
-sintéticos (§1.2) precisamente porque reproducir la condición real de "no abrir la
-ventana" resultó más difícil de forzar externamente que dejar que ocurra por sí sola
-bajo la carga real de otra ronda — que es, al fin y al cabo, la que motivó las cinco
-observaciones originales.
+**With a moderate load, none of the three skipped or failed ~18 repetitions** — the race window opened in all, so the instrumentation could not show itself "disparing" in those tandas. The mechanism of the `skipTest` with synthetic data (§1.2) precisely because reproducing the real condition of "not opening the window" was more difficult to force externally than to let it happen on its own
+under the actual load of another round — which is, at last and beyond, the one that motivated the five original observations.
 
-**Hallazgo colateral, no buscado:** durante una tanda completa de la suite bajo carga
-sintética, **falló un test que no es ninguno de los tres de `N30`**:
-`test_cancelacion.py::ContenedorReal::test_cancelar_mata_el_contenedor_y_no_solo_el_cliente`
-(un `assertFalse` sobre si el contenedor Docker seguía vivo tras cancelar). Coincidió
-con la caída de Docker descrita en la cabecera — `docker ps -a` mostró `filex-convertx`
-y `filex-snapotter` como `Exited (137)` justo entonces. Reproducido en aislamiento tras
-reiniciar los dos contenedores: **pasa limpio**. No es de `N30` (no toca cerrojos de
-proceso ni candados de dueño muerto) y no se ha tocado su código — se declara aquí
-porque **CLAUDE.md pide reportar los fallos como fallos**, no porque hiciera falta un
-arreglo.
+**Collateral finder, not wanted:** during a complete suite batch under synthetic load, **failed a test that is none of the three of the `N30`**:
+`test_cancelacion.py::ContenedorReal::test_cancelar_mata_el_contenedor_y_no_solo_el_cliente` (a `assertFalse` about whether the Docker container was still alive after canceling. He coinced with the Docker drop described in the header — `docker ps -a` showed `filex-convertx` and `filex-snapotter` as `Exited (137)` right then. Reproduced in isolation after rebooting the two containers: **it's clean**. It's not from `N30` (don't touch any locks
+process or dead owner locks) and your code has not been touched — it is declared here because **CLAUDE.md asks to report the faults as failures**, not because there was a need for a settlement.
 
-**Segundo hallazgo colateral, bajo la tanda de carga extrema:**
-`test_hito4.py::NoBloquear::test_convert_devuelve_el_asa_al_empezar` falló por una
-aserción de **latencia absoluta** (`< 200 ms`, dio 973 ms) — una prueba de rendimiento,
-no de carrera, sensible a cualquier carga suficientemente alta. Pasa limpio con la
-carga asentada. Tampoco es de `N30` y no se toca.
+**Second collateral finding, under extreme loading sludge:**
+`test_hito4.py::NoBloquear::test_convert_devuelve_el_asa_al_empezar` failed by an assertion of **absolute** (`< 200 ms`, returned 973 ms) — a performance test, not a race, sensitive to any load sufficiently high. It passes clean with the charged load. It is also not of `N30` and it's not touching.
 
-### 1.5 Un hallazgo que refina el diagnóstico de la Familia 1 — declarado, no cerrado
+### 1.5 A Finding that Refins the Family Diagnosis 1 — declared, not closed
 
-**Durante la verificación bajo carga sintética, la propia prueba arreglada de la
-Familia 1 falló una vez — con solape confirmado.** El mensaje de `skipTest` no
-disparó (las dos ventanas `ini`/`fin` SÍ se solapaban), pero la última aserción
-—`any(f["bytes"] != reales for f in filas)`— sí cayó. Es la prueba haciendo
-exactamente lo que se le pidió: **detectar un fallo real, no fingir uno**. Pero
-también revela que el diagnóstico original ("la ventana no se abre") es **necesario y
-no suficiente**: un solape AMPLIO de las dos llamadas a `convertir()` no garantiza que
-la escritura final al destino compartido se solape en el sentido estricto que la
-aserción necesita. Hipótesis, no confirmada con instrumentación adicional por falta de
-tiempo esta ronda: bajo scheduling extremo, el hijo A puede terminar su `convertir()`,
-ser desalojado ANTES de leer `os.path.getsize()`, dejar que el hijo B complete su
-conversión entera durante esa pausa, y al reanudar leer el fichero de B en vez del
-propio — con lo que su reporte "por accidente" coincide con el estado final en vez de
-describir el suyo propio.
+**During the verification under synthetic load, the family's own arranged test 1 failed once — with confirmed overlap.** The message `skipTest` did not shoot (the two windows `ini`/`fin` They were overlapping, but the last assertion —`any(f["bytes"] != reales for f in filas)`— it's the test doing exactly what you asked for: **detect a real fault, not pretend one**. But
+also reveals that the original diagnosis ("the window does not open") is **necessary and not sufficient**: A single stroke of the two calls to `convertir()` does not guarantee that the final writing to the shared destination overlaps in the strict sense that the assertion needs. Hypothesis, not confirmed with additional instrumentation for lack of time this round: low extreme scheduling, son A can end his `convertir()`,
+to be evicted BEFORE reading `os.path.getsize()`, let the B son complete his entire conversion during that break, and when he resumes reading the B file instead of his own — with what his report "by accident" coincides with the final state instead of describing his own.
 
-**No se ha ampliado el arreglo esta ronda.** Motivos: (a) sólo se ha visto una vez, en
-la tanda de carga más extrema (90-100 % de CPU, la que dejó la máquina casi inservible
-— §1.4), muy por encima de lo que este proyecto llama carga real; (b) las 18
-repeticiones bajo carga moderada no lo mostraron; (c) instrumentar la escritura misma
-(en vez de la llamada completa a `convertir()`) exige un gancho dentro de
-`filex/nucleo.py` parecido al de `_papel_ventana_convertidor` (que ya existe para una
-carrera distinta, la del tercero no cooperativo), y diseñarlo bien vale una ronda
-propia, no un añadido de última hora. **Se deja declarado como residuo conocido**, en
-el espíritu de `bench/oraculo-y-gotenberg.md` §1.5: mejor un residuo con nombre que
-fingir un cierre completo.
+**The arrangement has not been extended this round.** Reasons: (a) has only been seen once, in the most extreme loading shelf (90-100 % CPU, the one that left the machine almost unstable — §1.4), far above what this project calls real load; (b) the 18 repetitions under moderate load did not show it; (c) instrument the writing itself (instead of the full call to `convertir()`) demands a hook inside
+`filex/nucleo.py` similar to that of `_papel_ventana_convertidor` (that already exists for a different career, that of the third non-cooperative), and design it well worth a round of its own, not an added last hour. **It is declared as known residue**, in the spirit of `bench/oraculo-y-gotenberg.md` §1.5: better a residue with name than pretending to close.
 
 ---
 
-## 2. `C45` — las tres acciones, ancladas por `sha`
+## 2. `C45` — the three actions, anchored by `sha`
 
-Las 11 líneas exactas que el encargo listó, en los tres ficheros de *workflow*, con el
-`sha` completo de 40 caracteres y la etiqueta en un comentario:
+The 11 exact lines that the order listed, in the three files of *workflow*, with the
+`sha` complete 40 characters and tag in a comment:
 
-| Acción | `sha` | Fuente |
+| Action | `sha` | Source |
 |---|---|---|
 | `actions/checkout` | `3d3c42e5aac5ba805825da76410c181273ba90b1` | `gh api repos/actions/checkout/git/refs/tags/v7` |
 | `actions/setup-python` | `5fda3b95a4ea91299a34e894583c3862153e4b97` | `gh api repos/actions/setup-python/git/refs/tags/v7` |
 | `actions/upload-artifact` | `043fb46d1a93c77aae656e7c1c64a875d1fc6a0a` | `gh api repos/actions/upload-artifact/git/refs/tags/v7` |
 
-**Verificado, no inventado** (el encargo lo pedía explícitamente): cada `sha` se sacó
-de `gh api repos/<owner>/<repo>/git/refs/tags/v7` (el `type` del objeto es `commit`
-directamente, sin tag anotado que dereferenciar) y se cruzó contra
-`gh api repos/<owner>/<repo>/commits/<sha>` para confirmar que el commit existe y su
-mensaje es plausible — `actions/setup-python` incluso lo dice literalmente: *«Update
-GitHub Actions to use checkout and setup-python actions version 7»*.
+**Verified, not invented** (the order explicitly requested: each `sha` he got out of it `gh api repos/<owner>/<repo>/git/refs/tags/v7` (the `type` of the object `commit` directly, without annotated tag that dereferred) and crossed against
+`gh api repos/<owner>/<repo>/commits/<sha>` to confirm that the commit exists and its message is plausible — `actions/setup-python` even literally says it: *«Update GitHub Actions to use checkout and setup-python actions version 7»*.
 
-`git diff` confirma que **sólo cambiaron las 11 líneas** (`uses:`), nada de la
-indentación ni de los bloques `with:` que las rodean. `.github/dependabot.yml` no
-necesita tocarse: Dependabot ya soporta de forma nativa las acciones ancladas por
-`sha` con la etiqueta en comentario, y seguirá proponiendo *bumps* legibles.
+`git diff` confirms that **they just changed the 11 lines** (`uses:`), nothing of indentation or of blocks `with:` that surround them. `.github/dependabot.yml` does not need to touch: Dependabot already supports native actions anchored by
+`sha` with the label in commentary, and will continue to propose *bumps* readable.
 
-**No se ha hecho un `git push` de prueba** (el encargo lo ofrecía como opcional y no
-como condición de entrega) — la comprobación barata que sí se hizo es la verificación
-cruzada por API descrita arriba, antes de pegar cada `sha`.
+**It's not been done `git push` test** (the order offered it as optional and not as a delivery condition) — the cheap check that was done is the cross-check by API described above, before pasting each `sha`.
 
 ---
 
-## 3. Lo que se dejó fuera
+## 3. What was left out
 
-**`C46` no se ha tocado.** El encargo lo marcaba explícitamente como no prioritario y
-condicionado a que sobrara tiempo con margen tras `N30` y `C45`; `N30` costó más de lo
-previsto (el hallazgo de §1.5 exigió una ronda completa de verificación bajo carga,
-con su propio incidente de máquina inservible que hubo que resolver antes de seguir).
-Queda declarado para la siguiente ronda, igual que se hizo con `C5`/`C36` y `C28`
-completo en rondas anteriores.
+**`C46` it's not touched.** The commission explicitly marked it as a non-priority and conditioned to spare time with margin after `N30` and `C45`; `N30` cost more than expected (the finding of §1.5 required a full round of check under load, with its own unstable machine incident that had to be resolved before further).
+It is declared for the next round, just as it was made with `C5`/`C36` and `C28` complete in previous rounds.
 
 ---
 
-## 4. Verificación
+## 4. Verification
 
-**Intérprete:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, Python
-3.11.9, `win32`.
+**Interpreter:** `D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe`, Python 3.11.9, `win32`.
 
-**Entorno:** Docker arriba (comprobado con `docker info` antes de tocar nada, tal
-como pedía el encargo — y se cayó una vez a media sesión, ver cabecera). Sin GPU
-tomada. CPU con carga variable y medida en cada tanda (§1.4), desde 37 % (sin carga
-añadida) hasta el extremo de 100 % con la máquina degradada.
+**Environment:** Docker up (comprovised with `docker info` before touching anything, as requested by the order — and fell once a half-session, see header). Without GPU taken. CPU with variable load and measure in each batch (§1.4), from 37 % (without added load) to the end of 100 % with the degraded machine.
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe -m pytest pruebas/ -q
 ```
-→ **460 passed, 3 skipped, 0 failed** en la tanda final, con la carga asentada. Los 3
-`skipped` son los honestos de siempre (ráster de hito 6 ausente y
-`FILEX_PRUEBAS_SIDECAR=1`+tarjeta). Ninguna de las tres pruebas de `N30` skipeó en
-esta tanda concreta — el mecanismo de `skipTest` de la Familia 1 se verificó aparte,
-con datos sintéticos (§1.2), porque forzar la condición real resultó más difícil que
-dejarla ocurrir de forma natural bajo la carga de otra ronda.
+→ **460 passed, 3 skipped, 0 failed** in the final round, with the charged load 3
+`skipped` are the honest of always (spot of milestones 6 absent and absent
+`FILEX_PRUEBAS_SIDECAR=1`+card). None of the three tests `N30` skippered in this concrete batch — the mechanism of `skipTest` of the Family 1 was checked separately, with synthetic data (§1.2), because forcing the actual condition was more difficult than letting it occur naturally under the load of another round.
 
-**Qué quedó fuera de la verificación y por qué:** no se ha intentado reproducir de
-forma determinista el "no se abre la ventana" de la Familia 1 con una carga
-CONTROLADA y MODERADA — sólo se consiguió con carga tan extrema que degradó la propia
-máquina, lo que no es representativo. El mecanismo se validó por otra vía (datos
-sintéticos, §1.2), que es una garantía distinta y más débil que "se vio fallar y
-dejar de fallar en esta misma máquina" — se declara la diferencia en vez de
-disimularla.
+**What was left out of the check and why:** no attempt has been made to reproduce the "do not open the window" of the Family 1 with a CONTROLADA and MODERADA load — it was only achieved with such extreme load that it degraded the machine itself, which is not representative. The mechanism was validated on another way (synthetic data), §1.2), that is a different and weaker guarantee than "did failed and
+stop failing on this same machine" — the difference is declared instead of dissimulating it.
 
 ```
 D:\Work\research\FileX\.venv-mcp-filex\Scripts\python.exe ci/integridad.py
 ```
-→ **9/9 comprobaciones OK.**
+→ **9/9 OK checks.**
 
-**Estado de la máquina:** declarado en la cabecera y en §1.4.
+**Machine state:** declared in the head and in §1.4.
 
 ---
 
-## 5. Salidas en disco
+## 5. Outputs on disk
 
-Ninguna: esta ronda es código de pruebas y configuración de CI, sin arneses de
-medición nuevos. Toda la evidencia de §1.4-1.5 vive en las salidas de `pytest`
-citadas y en las verificaciones puntuales descritas en el propio texto.
+None: this round is IC testing code and configuration, without new measurement harnesses. All test of §1.4-1.5 lives in the outputs of `pytest` cited and the specific checks described in the text itself.

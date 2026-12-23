@@ -1,20 +1,18 @@
-# MANIFIESTO — `bench/salidas-psm/` (agente G2, B17 · B18 · B14)
+# MANIFIESTO — `bench/salidas-psm/` (agent G2, B17 · B18 · B14)
 
-**Las rasterizaciones son binarios regenerables y NO se versionan**
-(`CLAUDE.md` §6). Aquí quedan su `sha256`, su tamaño, su geometría y la orden
-exacta que las reproduce.
+**Rasterizations are regenerable binary and are NOT versioned** (`CLAUDE.md` §6). Here's your `sha256`, their size, geometry and exact order that reproduces them.
 
-**133 ficheros, 120.1 MB**, borrados al terminar.
+**133 files, 120.1 MB**, erased when finished.
 
-## 1. Las órdenes exactas
+## 1. The exact orders
 
-Desde `D:\Work\research\FileX\bench\salidas-psm`:
+From `D:\Work\research\FileX\bench\salidas-psm`:
 
 ```
 python raster_psm.py <variante> <f,f,...> <doc> [doc ...]
 ```
 
-que ejecuta, por variante:
+running, by variant:
 
 - **`im`** — `magick -density <ppp> corpus/pdf/<doc>.pdf[0] -colorspace Gray -alpha remove -background white -flatten <salida>`
 - **`im_ppi`** — `magick -density <ppp> corpus/pdf/<doc>.pdf[0] -colorspace Gray -alpha remove -background white -flatten -units PixelsPerInch -density <ppp> <salida>`
@@ -26,9 +24,9 @@ que ejecuta, por variante:
 - **`gs16m_im601`** — `gswin64c ... -sDEVICE=png16m -r<ppp> ...  &&  magick <tmp> -intensity Rec601Luma -grayscale Rec601Luma <salida>`
 - **`gs16m_im709`** — `gswin64c ... -sDEVICE=png16m -r<ppp> ...  &&  magick <tmp> -intensity Rec709Luma -grayscale Rec709Luma <salida>`
 
-con `<ppp> = round(ppp_nativos × factor)` y `ppp_nativos` leído de la imagen incrustada del PDF con `pypdfium2` (`raster_psm.geometria`).
+with `<ppp> = round(ppp_nativos × factor)` and `ppp_nativos` read from the embedded image of the PDF with `pypdfium2` (`raster_psm.geometria`).
 
-Y las tandas de OCR:
+And the OCR tandas:
 
 ```
 REPS=9 python tess_psm.py "<glob>" "<psm,psm,...>" "<etiqueta>" spa
@@ -37,11 +35,11 @@ bash run_bcd.sh                              # tandas B, C y D en serie
 python tablas_psm.py                         # tablas.md + json/resumen.json
 ```
 
-**Entorno de las tandas de OCR:** `TESSDATA_PREFIX=C:\Program Files\PDFgear\tessdata` (16 idiomas, **los puso PDFgear, no este proyecto**), binario `C:\Program Files\Tesseract-OCR\tesseract.exe` v5.5.0.20241111, `-l spa`, `stdin=DEVNULL`, `timeout=600` por llamada.
+**Slope of the OCR Tanks:** `TESSDATA_PREFIX=C:\Program Files\PDFgear\tessdata` (16 languages, **it put them PDFgear, not this project**), binary `C:\Program Files\Tesseract-OCR\tesseract.exe` v5.5.0.20241111, `-l spa`, `stdin=DEVNULL`, `timeout=600` by call.
 
-## 2. Las rasterizaciones
+## 2. Rasterizations
 
-| fichero | variante | documento | factor | ppp | px | Mpx | bytes | sha256 |
+| file | variant | document | factor | dpi | px | Mpx | bytes | sha256 |
 |---|---|---|---:|---:|---|---:|---:|---|
 | `gs16m_im601__k1000__escaneado_d2.png` | gs16m_im601 | escaneado_d2 | ×1 | 100 | 647x850 | 0.55 | 318948 | `26adc52848b43eb94cdad330df1db795ab3abff9e73fd9fe4e0b5cc0cdc75c79` |
 | `gs16m_im601__k1000__escaneado_d3.png` | gs16m_im601 | escaneado_d3 | ×1 | 100 | 647x850 | 0.55 | 364085 | `f9789b3a6954712da906e94a8d67dd77a41348925039860bebda3ff62768f547` |
@@ -177,9 +175,9 @@ python tablas_psm.py                         # tablas.md + json/resumen.json
 | `im_sincs__k1000__escaneado_d4e.png` | im_sincs | escaneado_d4e | ×1 | 200 | 1294x1716 | 2.221 | 1153613 | `bcd5af209dda7034b9e7a8a301ae0e8d80fe270314c985abc0f0831fa46a5b27` |
 | `im_sincs__k1000__escaneado_d4f.png` | im_sincs | escaneado_d4f | ×1 | 240 | 1552x2080 | 3.228 | 1635825 | `ce1f7791bcd32728b22049aea64b7f8e50173e7078703decf58452a579971cd4` |
 
-## 3. Los ficheros que SÍ se versionan (texto)
+## 3. The files that YES are versioned (text)
 
-| fichero | bytes | sha256 |
+| file | bytes | sha256 |
 |---|---:|---|
 | `d4_texto.py` | 2837 | `fa4b8d5d74980b29f0e640911c42ea07e59ca3910f364bd599407cb79c3cf011` |
 | `manifiesto_psm.py` | 6430 | `90a5049ff0b600a3327ad577d7effcf71f02ec68fdf18dfe503be14a14e52742` |
@@ -193,6 +191,6 @@ python tablas_psm.py                         # tablas.md + json/resumen.json
 | `tablas_psm.py` | 19302 | `3cae72efbf699d6e5a2fa6fa87d86c3c56a4a13c9f048f9f5673f63befa26493` |
 | `tess_psm.py` | 8159 | `73e545d87f227f64d593de0ca1790c93d32ca9701690339048ba2aa4731052b1` |
 
-**Copias byte a byte, verificadas:** `ocr_eval_d4.py` y `d4_texto.py` tienen el mismo `sha256` que los originales de `bench/salidas-corpus-d4/`, y `ocr_eval_psm.py` el mismo que `bench/salidas-k-motor/ocr_eval_km.py`. `bench/scripts/ocr_eval.py` **no se ha abierto**.
+**Copies byte a byte, verified:** `ocr_eval_d4.py` and `d4_texto.py` they have the same `sha256` that the originals of `bench/salidas-corpus-d4/`, and `ocr_eval_psm.py` the same as `bench/salidas-k-motor/ocr_eval_km.py`. `bench/scripts/ocr_eval.py` **it's not open**.
 
-Además, sin listar aquí por volumen: `json/` (resultados por celda y las dos sondas), `texto/` (la salida literal de OCR de cada celda) y `logs/` (el registro completo de cada tanda). Son **texto** y se versionan.
+Besides, no list here by volume: `json/` (results per cell and the two probes), `texto/` (the literal output of OCR from each cell) and `logs/` (the complete registration of each batch **text** and they're versioned.

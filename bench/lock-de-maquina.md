@@ -1,31 +1,33 @@
-# El lock de GPU deja de mentir — y por qué un lock, solo, no bastaba
+# Machine-wide GPU locking and its limits
 
-**Agente L1 · 23 de agosto de 2026 · máquina de siempre (RTX 3060 12 288 MiB, Windows 10 Home 19045, Git Bash)**
-**Encargo C26** de `ESTADO-Y-REPARTO.md` §3.C, abierto por `bench/ppp-y-normalizacion.md` §1.3, **más el barrido de veracidad del inventario.**
-**Ficheros tocados:** `bench/lib/harness.sh` (+232 / −13), `bench/lib/censo_gpu.ps1` (nuevo, 50 líneas), `ESTADO-Y-REPARTO.md`, y este informe.
-**Salidas y logs:** `bench/salidas-lock/`.
-**No se lanzó una sola carga en la GPU:** `nvidia-smi` solo se leyó. Las pruebas de lock usan `sleep` y `ffprobe -version`. G4 estaba midiendo OCR.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/lock-de-maquina.md)
 
----
-
-## 0. Lo que hay que saber, en cuatro líneas
-
-1. **El enunciado de C26 estaba incompleto, y esa es la conclusión principal.** Mover el lock a `%TEMP%` **no cierra el caso que lo motivó**: la sesión de `D:\Work\research\ASR` **no iba a tomar ese fichero jamás**, esté donde esté. Un lock **excluye a quien coopera**; al que no coopera **solo lo ve quien mira la tarjeta**. Por eso el arreglo tiene **dos mitades** y la segunda es la que vale.
-2. **La línea base de esta máquina es 3 292 / 3 356 / 3 448 MiB ocupados** (mín / mediana / máx, **n=90 muestras a 1 s**), no los ~2,5 GB que dice `CLAUDE.md` §2 — **MEDIDO**. El caso de ASR dejaba **534 MiB libres**. Entre los dos regímenes hay un orden de magnitud, así que el umbral no es delicado: **se aborta por debajo de 6 000 MiB libres**.
-3. **El lock huérfano existía y está reproducido.** `taskkill /F` **no ejecuta el `trap`**: el fichero sobrevive y el siguiente agente esperaba **900 s** para abortar. Ahora el lock lleva dentro el **PID de Windows** y el **nombre de imagen** de su dueño, y la recuperación es de **1 s** — MEDIDO las dos cifras.
-4. **Y un límite de la máquina que refuta media frase de `CLAUDE.md`:** *«mira los PID antes de culpar al arnés»* **no se puede automatizar del todo aquí**. En WDDM `nvidia-smi --query-compute-apps=used_memory` devuelve **`[N/A]` en los 30 procesos** y `nvidia-smi pmon` responde *«The feature is not supported in this configuration»*. **La VRAM por PID no es observable.** El censo que se ha añadido da **una lista de sospechosos ordenada**, nunca al culpable.
+**Agent L1 · 23 August 2026 · machine (RTX) 3060 12 288 MiB, Windows 10 Home 19045, Git Bash)**
+**Task C26** of `ESTADO-Y-REPARTO.md` §3.C, open by `bench/ppp-y-normalizacion.md` §1.3, **plus the inventory veracity sweep.**
+**Fridges tocquered:** `bench/lib/harness.sh` (+232 / −13), `bench/lib/censo_gpu.ps1` (new, 50 lines), `ESTADO-Y-REPARTO.md`, and this report.
+**Outputs and logs:** `bench/salidas-lock/`.
+**Not one single charge was dropped on the GPU:** `nvidia-smi` lock tests use `sleep` and `ffprobe -version`. G4 I was measuring OCR.
 
 ---
 
-## 1. Qué hacía el lock viejo
+## 0. What we need to know, in four lines
 
-`bench/lib/harness.sh` línea 7, tal cual estaba:
+1. **The statement of C26 I was incomplete, and that's the main conclusion.** Move the lock to `%TEMP%` **he doesn't close the case that motivated him**: session `D:\Work\research\ASR` **would never use that file**, I'm not sure **excludes the cooperative**; who does not cooperate **he just sees it who looks at the card**. That's why the arrangement has **two halves** and the second is the one that's worth.
+2. **The base line of this machine is 3 292 / 3 356 / 3 448 MiB occupied** (min / median / max, **n=90 samples to 1 s**), not the ~2,5 GB says `CLAUDE.md` §2 — **MEASURED**. The case of ASR left **534 Free MiB**. Between the two regimes there is an order of magnitude, so the threshold is not delicate: **is aborted below 6 000 Free MiB**.
+3. **The orphan lock existed and is reproduced.** `taskkill /F` **does not execute the `trap`**: the file survives and the next agent expected **900 s** now the lock is inside **Windows PID** and the **image name** of its owner, and the recovery is **1 s** — I'm taking the two figures.
+4. **And a limit of the machine that refutes half sentence of `CLAUDE.md`:** *«look at the PIDs before blaming the harness»* **you can't automate all here**. In WDDM `nvidia-smi --query-compute-apps=used_memory` returns **`[N/A]` in the 30 processes** and `nvidia-smi pmon` returns *«The feature is not supported in this configuration»*. **VRAM by PID is not observable.** The census added gives **a list of suspects ordered**, never to the guilty.
+
+---
+
+## 1. What the old lock was doing
+
+`bench/lib/harness.sh` line 7, like she was:
 
 ```sh
 GPU_LOCK="${GPU_LOCK:-D:/Work/research/FileX/bench/.gpu.lock}"
 ```
 
-y la exclusión, un `noclobber` con un `trap`:
+and exclusion, `noclobber` with a `trap`:
 
 ```sh
 while ! (set -o noclobber; echo "$who $$" > "$GPU_LOCK") 2>/dev/null; do
@@ -35,17 +37,17 @@ done
 trap 'gpu_release' EXIT INT TERM
 ```
 
-**Lo usan 47 ficheros** (`bench/salidas-corpus-d4/*.sh`, `salidas-k-motor/*.sh`, `salidas-ocr-ppp/*.sh`, `salidas-ppp-norm/*.sh`, `salidas-phys-multi/*.sh`, `bench/scripts/*.sh`…), así que cualquier cambio es en código compartido.
+**They use it 47 files** (`bench/salidas-corpus-d4/*.sh`, `salidas-k-motor/*.sh`, `salidas-ocr-ppp/*.sh`, `salidas-ppp-norm/*.sh`, `salidas-phys-multi/*.sh`, `bench/scripts/*.sh`…), so any change is in code share.
 
-Tenía **tres** defectos, y los tres están medidos abajo.
+Had **three** flaws, and the three are measured below.
 
-### 1.1 Defecto 1 — el lock es de repositorio (el que motivó C26)
+### 1.1 Defect 1 — the lock is repository (the one that moved C26)
 
-Ya estaba medido en `ppp-y-normalizacion.md` §1.3: una sesión de Claude en `D:\Work\research\ASR` ocupando **11 754 de 12 288 MiB** dejó una tanda de FileX **12 minutos sin procesar una sola imagen**, con el lock de FileX **libre y correctamente adquirido**.
+I was already measured in `ppp-y-normalizacion.md` §1.3: a session of Claude in `D:\Work\research\ASR` occupying **11 754 of 12 288 MiB** left a FileX batch **12 minutes without processing a single image**, with FileX Lock **freely and correctly acquired**.
 
-### 1.2 Defecto 2 — el lock huérfano · **MEDIDO** (`bench/salidas-lock/prueba_huerfano_viejo.log`)
+### 1.2 Defect 2 — orphan lock · **MEASURED** (`bench/salidas-lock/prueba_huerfano_viejo.log`)
 
-Reproducido con el harness viejo copiado a `bench/salidas-lock/harness_viejo.sh`:
+Reproduced with the old harness copied to `bench/salidas-lock/harness_viejo.sh`:
 
 ```
 == 1. arranco un tomador del lock (harness VIEJO) ==
@@ -60,45 +62,45 @@ HUERFANO CONFIRMADO: el fichero sigue ahi -> victima 45483
 [bloqueado] GPU en uso por: victima 45483
 ```
 
-Y hay un detalle que **hace inútil el PID que el lock guardaba**: `$$` en Git Bash es el **PID de msys (45483)**, no el de Windows (**11656**). Quien encontrara el fichero no podía comprobar nada con `tasklist`, porque el número que había dentro no es el que `tasklist` conoce. **Guardar un PID que no sirve para preguntar por él es lo mismo que no guardarlo.**
+And there's a detail that **makes the PID useless that the lock kept**: `$$` in Git Bash is the **PID de msys (45483)**, not the one of Windows (**11656**). Whoever found the file couldn't check anything with `tasklist`, because the number inside is not the one `tasklist` you know,. **Keeping a PID that doesn't help asking about it is the same as not saving it.**
 
-### 1.3 Defecto 3 — `peak_vram` escribía en un fichero de nombre fijo
+### 1.3 Defect 3 — `peak_vram` wrote in a fixed-name file
 
 ```sh
 ) > /tmp/_vram_samples.txt &
 ```
 
-`/tmp` en este Git Bash **es `%TEMP%`** (§2.1), o sea **compartido por toda la máquina**: dos `peak_vram` a la vez —dos agentes, o dos worktrees— se pisaban las muestras. Nadie lo había notado porque `peak_vram` va dentro del lock; pero el lock era de repositorio, así que la protección era exactamente la que este informe viene a arreglar.
+`/tmp` in this Git Bash **is `%TEMP%`** (§2.1), I mean, **shared by the whole machine**: two `peak_vram` at the same time — two agents, or two worktrees — were stepping on the samples. No one had noticed it because `peak_vram` goes inside the lock; but the lock was repository, so the protection was exactly the one that this report comes to fix.
 
 ---
 
-## 2. La línea base de esta máquina · **MEDIDO**
+## 2. The base line of this machine · **MEASURED**
 
-### 2.1 Dónde vive `%TEMP%` desde Git Bash
+### 2.1 Where he lives `%TEMP%` from Git Bash
 
 ```
 TEMP  = C:\Users\krato\AppData\Local\Temp
 cd /tmp && pwd -W  ->  C:/Users/krato/AppData/Local/Temp
 ```
 
-**`/tmp` es `%TEMP%`.** Se usa `/tmp` y no `$TEMP` porque `$TEMP` viene en forma Windows con `\`, y una ruta con backslashes en una redirección de bash es una trampa gratuita (es la trampa 19 con otra cara).
+**`/tmp` is `%TEMP%`.** Is used `/tmp` and no `$TEMP` because `$TEMP` comes in Windows form with `\`, and a route with backslashes in a bash redirection is a free pitfall (it is the pitfall 19 with another face).
 
-### 2.2 VRAM en reposo — 90 muestras a 1 s (`bench/salidas-lock/vram-linea-base.log`)
+### 2.2 VRAM at rest — 90 samples to 1 s (`bench/salidas-lock/vram-linea-base.log`)
 
-Escritorio normal de esta máquina: **sesión de escritorio remoto activa** (estructural, no se cierra), Chrome, Discord, Spotify, Wallpaper Engine, Steam, Epic, Notion, Slack, WhatsApp, Docker Desktop, iCUE, dos ventanas de la app de Claude.
+Normal Desk of this Machine: **active remote desktop session** (structural, not closed), Chrome, Discord, Spotify, Wallpaper Engine, Steam, Epic, Notion, Slack, WhatsApp, Docker Desktop, iCUE, two windows from Claude app.
 
-| Magnitud | mín | mediana | p90 | máx |
+| Magnitude | min | median | p90 | max |
 |---|---|---|---|---|
-| **VRAM ocupada (MiB)** | 3 292 | 3 356 | 3 397 | **3 448** |
-| **VRAM libre (MiB)** | 8 996 | 8 932 | 8 891 | **8 840** |
-| **Utilización (%)** | 14 | 21 | 45 | **57** |
+| **Busy VRAM (MiB)** | 3 292 | 3 356 | 3 397 | **3 448** |
+| **Free VRAM (MiB)** | 8 996 | 8 932 | 8 891 | **8 840** |
+| **Operation (%)** | 14 | 21 | 45 | **57** |
 
-**Dos correcciones que salen de aquí:**
+**Two corrections coming out of here:**
 
-- **`CLAUDE.md` §2 dice «el escritorio ocupa ~2,5 GB de forma permanente». Hoy son 3,3 GB.** No es un error de nadie: es que la línea base **depende de qué haya abierto**, y por eso el umbral **no puede ser una constante escrita a mano en el arnés** sin declarar cuándo se midió. Va como variable de entorno con su valor por defecto justificado.
-- **El testigo de utilización que ya existía (`gpu_quiet_check`, umbral «< 10 % sostenido») marca `SUCIA` SIEMPRE en esta máquina**, porque el reposo va de 14 a 57 %. Es coherente con lo que el proyecto ya sabía (*«con la sesión remota todo sale SUCIA, es estructural»*), pero tiene una consecuencia práctica: **una señal que vale 1 siempre no separa nada.** La ocupación de VRAM sí separa el escritorio (3,3 GB) del intruso (11,8 GB); la utilización no.
+- **`CLAUDE.md` §2 says "the desk is occupied ~2,5 GB is permanently." Today they are 3,3 GB.** It's not a mistake of anyone: it's the base line **depends on what it opened**, and therefore the threshold **can't be a handwritten constant on the harness** without declaring when measured. It goes as a variable of environment with its justified default value.
+- **The utilization witness that already existed (`gpu_quiet_check`, threshold «< 10 % held») mark `SUCIA` SIEMPRE on this machine**, because the rest goes 14 to 57 %. It's consistent with what the project already knew (*«with the remote session everything comes out SWITCH, it's structural»*), but has a practical consequence: **a sign that's worth 1 it always doesn't separate anything.** The occupation of VRAM does separate the desk (3,3 GB) of intruder (11,8 GB); non-use.
 
-### 2.3 El límite duro: **la VRAM por PID no es observable en esta máquina**
+### 2.3 The hard limit: **VRAM by PID is not observable on this machine**
 
 ```
 $ nvidia-smi --query-compute-apps=pid,used_memory --format=csv
@@ -112,47 +114,47 @@ The feature is not supported in this configuration
 Not supported on the device(s)
 ```
 
-Es el comportamiento conocido de **WDDM** (la GPU la gestiona el sistema, no el driver en modo TCC). **Consecuencia de diseño, no un detalle:** ninguna automatización de *«mira los PID»* puede decir **quién** se ha comido la VRAM en esta máquina. Lo máximo que se puede hacer es **listar candidatos con su línea de órdenes**, que sí dice de qué repositorio vienen:
+It's the known behavior of **WDDM** (the GPU manages the system, not the driver in TCC mode). **Consequences of design, not a detail:** no automation *«look at the PIDs»* you can say **who** the VRAM has been eaten on this machine. The maximum you can do is **list candidates with your order line**, that does say what repository they come from:
 
 ```
 30208  python.exe  D:\Work\research\edicius-hq\services\api\.venv\Scripts\python.exe -m uvicorn ...
 34120  node.exe    "node" "D:\Work\research\edicius-hq\node_modules\.bin\..\vite\bin\vite.js"
 ```
 
-Eso es `bench/lib/censo_gpu.ps1`. **Es una lista de sospechosos, y se declara como tal en el propio texto que imprime.**
+That's it `bench/lib/censo_gpu.ps1`. **It's a list of suspects, and it's declared as such in the text itself that prints.**
 
 ---
 
-## 3. Qué hace el lock nuevo
+## 3. What makes the lock new
 
-### 3.1 Mitad 1 — exclusión
+### 3.1 Mitad 1 — exclusion
 
-| Antes | Ahora |
+| Before | Now |
 |---|---|
-| `bench/.gpu.lock` (dentro del repositorio) | **`/tmp/filex-gpu.lock` = `%TEMP%`**, el mismo fichero para cualquier copia o *worktree* de FileX de este usuario |
-| Contenido: `etiqueta pid_msys` | `etiqueta<TAB>pid_msys<TAB>**winpid**<TAB>**imagen**<TAB>epoch<TAB>cwd` |
-| Un dueño muerto dejaba el fichero para siempre | Quien lo encuentra **comprueba si el dueño vive** y lo recupera |
-| `gpu_release` borraba el fichero fuera cual fuera | **Solo lo borra si es suyo** (compara el pid), para no quitárselo a quien se lo haya recuperado |
+| `bench/.gpu.lock` (inside the repository) | **`/tmp/filex-gpu.lock` = `%TEMP%`**, the same file for any copy or *worktree* of FileX of this user |
+| Contents: `etiqueta pid_msys` | `etiqueta<TAB>pid_msys<TAB>**winpid**<TAB>**imagen**<TAB>epoch<TAB>cwd` |
+| A dead owner left the file forever | Who finds it **check if the owner lives** and he recovers it |
+| `gpu_release` erased the file outside of the | **Just erase it if it's yours** (compare the pid), so that it is not taken from whoever has recovered it |
 
-**Cómo se comprueba si el dueño vive, y por qué así.** `tasklist /FI "PID eq <winpid>"` **y además el nombre de imagen**. Lo segundo no es paranoia decorativa: `CLAUDE.md` §3 ya avisa de que *«un PID vivo no siempre es el que crees»* (los tres `soffice` que sobrevivieron 37 minutos a un `taskkill /F /T`), y en Windows los PID se reutilizan. Si el PID existe pero pertenece a `chrome.exe`, **no es el dueño del lock**: es un número reciclado.
+**How it checks if the owner lives, and why so.** `tasklist /FI "PID eq <winpid>"` **and also the image name**. The second is not decorative paranoia: `CLAUDE.md` §3 I'm sure you'll let him know *«A living PID isn't always the one you think»* (all three `soffice` that survived 37 minutes to a `taskkill /F /T`), and in Windows the PIDs are reused. If the PID exists but belongs to `chrome.exe`, **he's not the owner of the lock**: it's a recycled number.
 
-**La carrera al recuperar** se cierra con un `mkdir "$GPU_LOCK.robo"`, que es atómico también en Windows: solo uno de los que esperan borra el fichero huérfano.
+**The race when he gets back** closes with a `mkdir "$GPU_LOCK.robo"`, which is also atomic in Windows: only one of those who expect to delete the orphan file.
 
-**El lock de LEGADO.** Cambiar de sitio el lock **abre durante la transición justo el agujero que el cambio viene a cerrar**: una tanda arrancada antes con el harness viejo sigue tomando `bench/.gpu.lock` y no vería el nuevo. Así que `gpu_acquire` mira **también** el fichero antiguo: si su dueño vive, espera; si es huérfano, lo borra y sigue. Es una veintena de líneas y desaparece sola cuando no queden tandas viejas.
+**The LEGADO Lock.** Change the Lock site **opens during the transition just the hole that the change comes to close**: a batch torn up before with the old harness continues to take `bench/.gpu.lock` and I wouldn't see the new one, so `gpu_acquire` look **also** the old file: if your owner lives, wait; if he is orphaned, deletes it and follows. It is a twenty lines and disappears alone when there are no old tans left.
 
-### 3.2 Mitad 2 — detección (la que cierra el caso de ASR)
+### 3.2 Mitad 2 — detection (the one that closes the case of ASR)
 
-Después de tomar el lock —momento en el que cualquiera que quede ocupando la tarjeta **es, por definición, alguien que no coopera**— `gpu_acquire` mira la VRAM libre:
+After taking the lock — moment in which anyone is occupying the card **is, by definition, someone who does not cooperate**— `gpu_acquire` look at the free VRAM:
 
-| VRAM libre | Qué hace | Por qué ese número |
+| Free VRAM | What it does | Why that number |
 |---|---|---|
-| **≥ 7 500 MiB** | mide normal | El suelo observado del escritorio es **8 840** libres; 7 500 queda **1 340 MiB por debajo**, que son **8,6× el recorrido propio del escritorio** (156 MiB). No lo dispara el escritorio |
-| **6 000 – 7 500** | mide y **marca la tanda `SUCIA(vram_libre …)`**, e imprime el censo | Banda de duda: cabe una tanda pequeña, pero el número no es comparable |
-| **< 6 000 MiB** | **se niega a medir** (`rc=2`), suelta el lock e imprime el censo | Por encima del coste propio del motor más caro medido (**EasyOCR +4 430 MiB**, `ocr-ppp-nativos.md` §7.2) y **muy** por encima de los **534 MiB** que dejaba el caso de ASR |
+| **≥ 7 500 MiB** | normal | The floor is observed from the desk **8 840** free; 7 500 remains **1 340 MiB below**, that they are **8,6× the tour of the desk** (156 MiB). Don't shoot it on the desk |
+| **6 000 – 7 500** | measures and **mark the batch `SUCIA(vram_libre …)`**, e prints the census | Doubt band: there is a small batch, but the number is not comparable |
+| **< 6 000 MiB** | **refuses to measure** (`rc=2`), release the lock and print the census | Above the own cost of the most expensive engine measured (**EasyOCR +4 430 MiB**, `ocr-ppp-nativos.md` §7.2) and **very** above the **534 MiB** that left the case of ASR |
 
-**La decisión, y por qué abortar y no medir:** el modo de fallo documentado **no es «un número algo peor»**. Es (a) **una tanda entera sin resultado** —12 minutos sin procesar una imagen— o (b), peor, **un número malo etiquetado `limpia`**, que es exactamente lo que ya pasó tres veces en un día con los testigos de ruido (V1 ×6,8 «limpia», P1 deriva 0,83 con el testigo de proceso a ×7,18, P3 ×94,6). **Negarse cuesta cero y es reversible; medir con la tarjeta ajena cuesta la tanda y, si nadie lo nota, contamina un informe.** Por eso el defecto es `GPU_GUARD=abortar`, con tres salidas explícitas para quien sepa lo que hace: `avisar` (mide y marca `SUCIA`), `esperar` (sondea hasta `GPU_GUARD_ESPERA_MAX`, 900 s) e `ignorar`.
+**The decision, and why to abort and not measure:** the documented fault mode **is not "a worse number»**. It's (a)) **an entire batch without result** —12 minutes without processing an image—or (b), worse, **a bad number tagged `limpia`**, that's exactly what happened three times in a day with the noise witnesses (V1 ×6,8 «idle», P1 drift 0,83 with the process witness to ×7,18, P3 ×94,6). **To refuse is zero and reversible; to measure with the card of others costs the batch and, if no one notices it, contaminates a report.** That's why the defect is `GPU_GUARD=abortar`, with three explicit outputs for those who know what he does: `avisar` (measures and mark `SUCIA`), `esperar` (probe to `GPU_GUARD_ESPERA_MAX`, 900 (s) e `ignorar`.
 
-### 3.3 Superficie nueva, entera
+### 3.3 New surface, whole
 
 ```
 GPU_LOCK              /tmp/filex-gpu.lock     (sobrescribible, como antes)
@@ -173,27 +175,27 @@ funciones intactas en nombre, firma y contrato:
 
 ---
 
-## 4. Las pruebas · **MEDIDO** (`bench/salidas-lock/prueba_harness_nuevo.log`, `prueba_legado.log`, `compat-run_a_png.log`)
+## 4. The test · **MEASURED** (`bench/salidas-lock/prueba_harness_nuevo.log`, `prueba_legado.log`, `compat-run_a_png.log`)
 
-| # | Qué prueba | Resultado |
+| # | What test | Result |
 |---|---|---|
-| **P0** | Sintaxis y que las 6 funciones siguen existiendo | `bash -n` OK · **6 de 6 presentes** |
-| **P1** | `GPU_LOCK` sigue siendo sobrescribible por entorno | **OK** |
-| **P2** | Ciclo adquirir / liberar | OK; contenido `prueba-P2|46130|39540|bash|1787490226|…` |
-| **P3** | **Lock huérfano**: `taskkill /F` al dueño y adquisición del siguiente | *«HUERFANO detectado (dueño 'victima-P3' pid 34668 muerto): lo libero»* → **adquirido en 1 s**. El viejo esperaba **900** |
-| **P4** | Lock con dueño **vivo** | **20 s esperando sin robarlo.** No hay falsos positivos de huérfano |
-| **P5** | Detección con la tarjeta despejada (8 816 MiB libres) | Arranca |
-| **P6** | Detección con la tarjeta ocupada *(simulada subiendo el umbral, sin tocar la GPU)* | **`rc=2`, censo impreso, y suelta el lock al abortar** |
-| **P7** | `GPU_GUARD=avisar` | Mide igualmente y avisa |
-| **P8** | `measure` sigue funcionando y marca por VRAM | `[SUCIA(pico 47%)]` en un caso y `[SUCIA(vram_libre 8796MiB)]` en el otro. **Formato de línea intacto** |
-| **P9** | `peak_vram` con fichero de muestras por PID | `pico_vram_total_MiB=3322 rc=0`, sin residuos |
-| **P10** | Censo de ajenos | 22 procesos, ordenados por RAM residente, el mayor **169 MB** — o sea **ninguno con CUDA cargado**, coherente con los 3 355 MiB de línea base |
-| **P11** | Lock de **legado** con dueño vivo | Espera sin adquirir |
-| **P12** | Lock de **legado** huérfano | Lo borra, avisa y sigue |
+| **P0** | Syntax and 6 functions continue to exist | `bash -n` OK · **6 of 6 present** |
+| **P1** | `GPU_LOCK` remains overwritten by environment | **OK** |
+| **P2** | Cycle acquire / release | OK; content `prueba-P2|46130|39540|bash|1787490226|…` |
+| **P3** | **Orphan Lock**: `taskkill /F` the owner and acquisition of the following | *«HUERFANO detected (because of death-P3' pid 34668 dead): free him»* → **acquired 1 s**. The old man was waiting **900** |
+| **P4** | Lock with owner **live** | **20 waiting without stealing.** There are no false orphan positives |
+| **P5** | Detection with clear card (8 816 Free MiB) | Arrange |
+| **P6** | Detection with the occupied card *(simulated by raising the threshold, without touching the GPU)* | **`rc=2`, printed census, and let the lock go when you're aborting** |
+| **P7** | `GPU_GUARD=avisar` | He's a bit too much and he's a bell |
+| **P8** | `measure` continues to work and mark VRAM | `[SUCIA(pico 47%)]` in a case and `[SUCIA(vram_libre 8796MiB)]` in the other. **Line format intact** |
+| **P9** | `peak_vram` with PID sample file | `pico_vram_total_MiB=3322 rc=0`, without waste |
+| **P10** | Census of aliens | 22 processes, ordered by RAM resident, the largest **169 MB** — I mean, **none with CUDA loaded**, consistent with 3 355 Baseline MiB |
+| **P11** | Lock **legacy** with owner alive | Wait without acquiring |
+| **P12** | Lock **legacy** orphan | It erases, warns and follows |
 
-### 4.1 La prueba de compatibilidad que importa: **un script real, sin modificar**
+### 4.1 The compatibility test that matters: **a real script, without modifying**
 
-No basta con probar el arnés contra sí mismo. Se ejecutó **`bench/salidas-k-motor/run_a_png.sh` tal cual está en el repositorio**, con `GPU_LIBRE_MIN_MIB=20000` para que la detección se dispare y el script salga por su propio `|| exit 1` **antes de tocar la tarjeta** (G4 estaba midiendo):
+It is not enough to test the harness against itself **`bench/salidas-k-motor/run_a_png.sh` such as is in the repository**, with `GPU_LIBRE_MIN_MIB=20000` to get the detection to go off and the script comes out of its own `|| exit 1` **before touching the card** (G4 I was measuring):
 
 ```
 [gpu] OCUPADA por terceros: 8736 MiB libres < 20000 de mínimo
@@ -205,59 +207,59 @@ rc=1                      <- el `|| exit 1` del propio script
 --- lock residual? --- No such file or directory
 ```
 
-**Un script de 2026-08-22 escrito contra el harness viejo carga el nuevo, llega a `gpu_acquire`, obtiene el código de retorno que espera, sale limpio y no deja lock.** Es la evidencia de compatibilidad, no una suposición.
+**A script 2026-08-22 against the old harness loads the new, arrives to `gpu_acquire`, gets the return code that waits, it goes clean and leaves no lock.** It's the compatibility evidence, not a guess.
 
-**Lo que NO se ha probado y se declara:** el camino **positivo completo** de un script real —adquirir y medir de verdad sobre la GPU— **no se ha ejecutado**, porque el encargo prohibía usar la tarjeta y había un agente (G4) midiendo. Está probado por partes (P2, P5, P8 con `ffprobe`), no de extremo a extremo con carga CUDA. **PENDIENTE de la primera tanda real que alguien lance.**
-
----
-
-## 5. Qué NO resuelve esto — sin adornos
-
-1. **Un lock no obliga a cooperar a quien no lo toma.** Es la mitad del enunciado de C26 que era falsa, y conviene que quede escrita: **mover el fichero a `%TEMP%` no habría evitado el caso de ASR.** Lo que lo evita es **negarse a medir**, y eso **no libera la tarjeta**: el intruso sigue ahí. El arnés pasa de *«mide mal y no te enteras»* a *«no mide y te dice por qué»*. Es una mejora de honestidad, no de disponibilidad.
-2. **`%TEMP%` es POR USUARIO, no por máquina.** Dos usuarios de Windows distintos tendrían dos locks. Para *este* proyecto es irrelevante (todos los agentes corren como `krato`), pero un **mutex con nombre** de Windows sería el mecanismo correcto y **no se puede tomar desde shell** sin añadir una dependencia. **PENDIENTE, declarado.**
-3. **No cruza a la VM de WSL2.** El `/tmp` de Ubuntu es otro sistema de ficheros. Un contenedor que use la GPU no ve este lock — hoy no hay ninguno, pero el hito 5 metió Docker en el camino.
-4. **La detección es un instante, no una vigilancia.** Se mira al adquirir; si el intruso llega **a mitad** de una tanda de 40 minutos, la marca `SUCIA` de `measure` lo cogerá en la siguiente llamada, pero las medidas ya hechas no se reetiquetan hacia atrás.
-5. **El censo nombra sospechosos, no culpables** (§2.3). Con 22–26 procesos candidatos y sin VRAM por PID, **lo ordena por RAM residente y ya está**. Si alguien quiere el culpable de verdad, hace falta otra vía (NVML en modo elevado, o el propio `nvidia-smi` con la GPU en TCC, que en una máquina de escritorio con monitor conectado no es una opción).
-6. **El umbral es de esta máquina y de este día.** 6 000 MiB sale de una línea base de 3,3 GB. Si el usuario abre un juego, el escritorio se come 6 GB y el arnés se negará a medir **con razón** — pero alguien leerá el mensaje como un fallo del arnés. Por eso el mensaje dice el número que ha visto.
-7. **El lock solo existe en shell.** Ver §6.
+**What has not been tested and declared:** the way **full positive** of a real script — acquire and measure the GPU— **not implemented**, because the order forbids the card and there was an agent (G4) measuring. It is tested by parts (P2, P5, P8 with `ffprobe`), no end to end with CUDA load. **PENDING from the first real batch that someone throws.**
 
 ---
 
-## 6. El agujero de Python, declarado aunque no se arregle
+## 5. What does not solve this — without ornaments
 
-**MEDIDO por censo del árbol:**
-
-- **Ningún `.py` del repositorio llama a `gpu_acquire` ni menciona `GPU_LOCK`**: 0 resultados.
-- **15 ficheros `.py` invocan `nvidia-smi`** (los `ocr_lote_*.py`, `docling_lote_*.py`, `survey_norm.py`, `ocr_motor.py`, `whisper_precision.py`, `gpuwatch.py`…), es decir, **miden GPU**.
-- La mayoría se salva porque **los lanza un `.sh` que sí toma el lock**. **Dos no:** `bench/scripts/whisper_precision.py` y `bench/scripts/gpuwatch.py` **no aparecen invocados desde ningún `.sh`** — solo desde `gpu-fase1.md` y `gpu-fase2.md`, o sea a mano.
-
-**Es un agujero real**: cualquier agente que lance uno de esos dos, o que escriba un arné nuevo en Python, **usa la GPU sin lock y sin detección**, y el resto de agentes no se entera. **No lo arreglo aquí** porque tocar 15 arneses ajenos contradice *«un fichero por agente»*, pero queda como fila **C38** del inventario. La forma barata sería un `filex/…` o un `bench/lib/gpu_lock.py` que replique las mismas cuatro operaciones sobre **el mismo fichero** de `%TEMP%` — el formato del lock ya está pensado para eso (campos separados por tabulador, PID de Windows dentro).
-
-Y el mismo problema, una capa más arriba: **`filex/` no tiene lock de GPU en absoluto** (`hito7-superficies.md` §5.4: las apariciones de `nvenc`/`cuda` en el paquete **son tres comentarios**) → fila **N7**.
+1. **A lock doesn't force to cooperate with those who don't take it.** It's half the wording of C26 that was false, and it is worth it to be written: **move the file to `%TEMP%` would not have avoided the case of ASR.** What's preventing it is **to refuse to measure**, and that **does not release the card**: the intruder is still there *«he's a bad guy, and you don't know»* to *«don't measure and tell you why»*. It's an improvement of honesty, not availability.
+2. **`%TEMP%` it's BY USER, not by machine.** Two different Windows users would have two locks *this is it* project is irrelevant (all agents run as `krato`), but a **mutex with name** Windows would be the right mechanism and **can not be taken from shell** without adding a unit. **PENDING, declared.**
+3. **He doesn't cross the VM WSL2.** The `/tmp` ubuntu is another file system. A container using the GPU does not see this lock — today there is none, but the hit 5 he put Docker in the way.
+4. **Detection is an instant, not a surveillance.** He looks at himself when he acquires; if the intruder comes **half** of a batch 40 minutes, mark `SUCIA` of `measure` you'll take it on the next call, but the measures already done don't re-label back.
+5. **The census names suspects, not guilty** (§2.3). With 22–26 processes and without VRAM by PID, **ordered by resident RAM and already**. If someone wants the culprit really, there is another way (NVML in high mode, or the same way `nvidia-smi` with the GPU on TCC, which on a desktop machine with connected monitor is not an option).
+6. **The threshold is of this machine and this day.** 6 000 MiB leaves a base line 3,3 GB. If the user opens a game, the desk is eaten 6 GB and harness will refuse to measure **right** — but someone will read the message as a harness failure. That's why the message says the number you've seen.
+7. **Lock only exists in shell.** See §6.
 
 ---
 
-## 7. El barrido del inventario — recuento y **dirección** del error
+## 6. Python hole, declared though not fixed
 
-`ESTADO-Y-REPARTO.md` tenía **1 009 líneas** y **63 filas de pendientes**. Estaba fechado el 22/08 y **su tabla de informes se cortaba el 21/08 a las 14:00**.
+**MEAN BY Census of the Tree:**
 
-### 7.1 Lo que estaba mal, por dirección
+- **None `.py` of the repository calls `gpu_acquire` neither mentions `GPU_LOCK`**: 0 results.
+- **15 files `.py` invocation `nvidia-smi`** (the `ocr_lote_*.py`, `docling_lote_*.py`, `survey_norm.py`, `ocr_motor.py`, `whisper_precision.py`, `gpuwatch.py`…), that is, **miden GPU**.
+- Most of them are saved because **he throws them a `.sh` that he does take the lock**. **Two:** `bench/scripts/whisper_precision.py` and `bench/scripts/gpuwatch.py` **are not invoked since any `.sh`** — only from `gpu-fase1.md` and `gpu-fase2.md`, or be on hand.
 
-| Dirección | Filas | Cuáles | Qué le hacía al proyecto |
+**It's a real hole**: any agent who throws one of those two, or writes a new harness on Python, **use the GPU without lock and without detection**, and the rest of the agents don't know. **I don't fix it here** because modifying 15 arneses ajenos contradice *«a file by agent»*, but it's like a row **C38** the cheap form would be a `filex/…` or a `bench/lib/gpu_lock.py` to redeployment the same four operations **the same file** of `%TEMP%` — lock format is already intended for that (fields separated by tabulator, Windows PID inside).
+
+And the same problem, a layer above: **`filex/` he doesn't have GPU lock at all** (`hito7-superficies.md` §5.4: appearances `nvenc`/`cuda` in the package **are three comments**) → row **N7**.
+
+---
+
+## 7. The sweep of the inventory — count and **address** of error
+
+`ESTADO-Y-REPARTO.md` had **1 009 lines** and **63 rows of open items**. It was dated 22/08 and **his report table was cut off 21/08 at 14:00**.
+
+### 7.1 What was wrong, by direction
+
+| Direction | Rows | What | What did he do to the project |
 |---|---|---|---|
-| **Decía ABIERTO lo que estaba CERRADO** | **8** | `B12`, `B15`, las **cinco** filas históricas duplicadas (`B17`, `B18`×2, `B19`, `B14`) que llevaban `🔴 NUEVO` aunque su sustituta las cerraba tres filas más arriba, y **`M1 · Cabos MCP`** en la §4 | **El proyecto se creía más atrasado de lo que está.** Y no es inocuo: `B15` figuraba como pendiente **cuando ya había destapado un fallo aritmético de un año en la regla de ppp** |
-| **No registraba trabajo que ya existía** | **15 informes sin una sola cita**, que abren **24 filas nuevas** | Los cuatro hitos (`hito3-mudanza`, `hito4-mcp`, `hito5-documental`, `hito7-superficies`), los tres sondeos (`sondeo-imagemagick/-ffmpeg/-documental`), `consolidacion-4-22ago`, y siete anteriores al inventario | **El proyecto se creía más adelantado.** La construcción entera del paquete `filex/` —cuatro superficies, 129 pruebas— **y toda su deuda** no figuraban. Es la §3.N nueva |
-| **Enunciado falso o desfasado** | **8** | `C31` (**las dos cifras eran falsas**), `C24` (no era el envoltorio, era el `--psm`), `B11` (redefinido por segunda vez), `B16` (hay un segundo acantilado), `A7` (ya decidido de hecho por cuatro informes), `C16` (comparte corpus con C28), `C5` (el vector ya está identificado), `G2` en la §4 | **Es la peor de las tres**: una fila que existe y dice algo falso **dirige trabajo hacia un problema que ya no es el que hay**. `C31` mandaba a arreglar un `read()` cuando el culpable es `d["csv_filas"]`, y llamaba «colisión sin falso positivo» a **un falso positivo vivo** |
-| **Ilegible a máquina** | **21 de 63 filas** | Las que usaban `✅` en la celda de estado en vez de un emoji de color, más los `🔴` dentro de texto tachado | Un `grep` daba **32 rojos** y ese número **no significaba nada** |
+| **He said "Over" what was being closed** | **8** | `B12`, `B15`, the **five** duplicate historical rows (`B17`, `B18`×2, `B19`, `B14`) that they carried `🔴 NUEVO` although his replacement closed them three rows higher, and **`M1 · Cabos MCP`** in the §4 | **The project was thought to be more backward than it is.** And it's not safe: `B15` as outstanding **when he had already uncovered an arithmetic failure of one year in the dpi rule** |
+| **I didn't record work that already existed** | **15 reports without a single appointment**, that open **24 new rows** | The four milestones (`hito3-mudanza`, `hito4-mcp`, `hito5-documental`, `hito7-superficies`), the three probes (`sondeo-imagemagick/-ffmpeg/-documental`), `consolidacion-4-22ago`, and seven prior to inventory | **The project was believed to be more advanced.** The entire construction of the package `filex/` —four surfaces, 129 tests— **and all his debt** it's the §3.New N |
+| **Fake or disfased** | **8** | `C31` (**the two figures were false**), `C24` (it wasn't the wrapper, it was the `--psm`), `B11` (redefined for the second time), `B16` (there's a second cliff), `A7` (already decided in fact by four reports), `C16` (shares corpus with C28), `C5` (the vector is already identified), `G2` in the §4 | **It's the worst of all three**: a row that exists and says something false **leads work towards a problem that is no longer the one**. `C31` called for fixing a `read()` when the guilty one is `d["csv_filas"]`, and called «colision without false positive» to **a false positive alive** |
+| **Machine choice** | **21 of 63 rows** | The ones they used `✅` in the state cell instead of a color emoji, plus the `🔴` inside text tagged | A `grep` I was **32 red** and that number **it didn't mean anything** |
 
-### 7.2 Dos correcciones a lo que se me dijo — **refutaciones, y por eso van escritas**
+### 7.2 Two corrections to what I was told — **refutations, and that's why they're written**
 
-- **«`G2 · Motores restantes` dice sin lanzar. Se lanzó.»** **A medias, y la mitad que falla es la importante.** Un agente **con la etiqueta G2** sí corrió el 22/08 — pero hizo **B17+B18+B14** y escribió `bench/psm-y-rasterizador.md`. **El encargo B3+B4+B5 no se hizo**: `bench/motores-restantes.md` **no existe en todo el árbol**, `bench/salidas-marker/` solo tiene un `logs/` vacío y marker, surya y MinerU **no tienen una sola medida**. La fila **se queda 🔴**, con la aclaración. *(Lo mismo con «M1», que nombra a **dos** agentes distintos: `mcp-cabos-2.md` el 21/08 y `k-por-motor.md` el 22/08. **Las etiquetas de agente se están reutilizando y eso ya ha producido una lectura errónea.**)*
-- **«El fichero se contradice a sí mismo» — confirmado, con el sitio exacto.** `M1 · Cabos MCP` decía `🔴 sin lanzar` en la §4 mientras `C4` decía *«CERRADO el 22/08 por M1 (`bench/mcp-cabos-2.md`)»* y `C5` *«mitad cerrada»* en la §3. **Corregido.**
+- **«`G2 · Motores restantes` he says without launching.»** **Halfway, and half that fails is the big deal.** An agent **with the label G2** yes, he ran 22/08 — but he did **B17+B18+B14** and wrote `bench/psm-y-rasterizador.md`. **The order B3+B4+B5 it didn't happen**: `bench/motores-restantes.md` **it doesn't exist in the whole tree**, `bench/salidas-marker/` he's got only one `logs/` vacuum and marker, surya and MinerU **they don't have one measure**. The row **stays 🔴**, with clarification. *(Same with «M1», that names **two** agents other than: `mcp-cabos-2.md` the 21/08 and `k-por-motor.md` the 22/08. **Agent labels are being reused and that has already produced a misreading.**)*
+- **«The file contradicts itself” — confirmed, with the exact site.** `M1 · Cabos MCP` I said `🔴 sin lanzar` in the §4 while `C4` I said *«CLOSED on 22/08 by M1 (`bench/mcp-cabos-2.md`)»* and `C5` *«half closed»* in the §3. **Fixed.**
 
-### 7.3 Cómo queda
+### 7.3 How it fits
 
-**87 filas, 87 emojis, uno por fila y en la última columna.** Verificado a máquina:
+**87 rows, 87 emojis, one by row and in the last column.** Verified machine:
 
 ```sh
 awk '/^## 3\. Inventario/{f=1} /^## 4\. El reparto/{f=0} f' ESTADO-Y-REPARTO.md \
@@ -266,48 +268,48 @@ awk '/^## 3\. Inventario/{f=1} /^## 4\. El reparto/{f=0} f' ESTADO-Y-REPARTO.md 
       5 ⚫      44 🔴      6 🟡      32 🟢
 ```
 
-*(El segundo filtro no es decorativo: sin él **la propia leyenda se cuenta a sí misma** y salen 47/8/35/7. Comprobado.)*
+*(The second filter is not decorative: without it **the legend itself tells itself** and they go out 47/8/35/7. Verified.)*
 
-**Filas nuevas: 24.** `A9` · `B20`–`B26` · `C32`–`C38` · **la sección `N` entera (`N1`–`N9`), que es la deuda del paquete `filex/` y no tenía dónde vivir.** Ahí están las tres cosas que el encargo pedía añadir explícitamente: **el cerrojo de destino de proceso (N1)**, **las tres trampas propuestas y sin aplicar (N8)** y **las dos deudas de `filex/sondeo.py` (N2 y N3)**.
+**New wings: 24.** `A9` · `B20`–`B26` · `C32`–`C38` · **section `N` whole (`N1`–`N9`), which is the debt of the package `filex/` and I had no place to live.** There are the three things the order asked to add explicitly: **the process destination lock (N1)**, **the three pitfalls proposed and without applying (N8)** and **the two debts of `filex/sondeo.py` (N2 and N3)**.
 
-Se corrigieron además **dos bloques del §5 «contexto compartido»**, que es el que se pega en los prompts de los agentes nuevos y por tanto **propaga los errores**: la fórmula de ppp (llevaba la forma con el fallo aritmético) y el bloque del lock de GPU.
-
----
-
-## 8. Propuesta para `CLAUDE.md` — **no aplicada**, va AL FINAL
-
-`hito7-superficies.md` §10 ya dejó propuestas las trampas **26, 27 y 28**, sin aplicar. Esta sería la **29**, y **depende de que las otras tres entren primero o se renumere**; se deja el texto y no se toca el fichero.
-
-> **29. La VRAM POR PID no es observable en esta máquina, así que «mira los PID» no se puede automatizar — MEDIDO** (`bench/lock-de-maquina.md` §2.3). En WDDM, `nvidia-smi --query-compute-apps=used_memory` devuelve **`[N/A]` en los 30 procesos** y `nvidia-smi pmon` responde *«The feature is not supported in this configuration»*. Lo único atribuible es la **línea de órdenes**, que sí dice de qué repositorio viene el proceso: un censo por `Get-CimInstance Win32_Process` da **sospechosos ordenados**, nunca al culpable. Y por el otro lado: **el total sí sirve**, porque los dos regímenes están a un orden de magnitud —**escritorio 3 292-3 448 MiB ocupados (n=90); el intruso de ASR dejaba 534 MiB libres**—. **Decide por VRAM LIBRE TOTAL, no por PID.** Y **la utilización no vale para esto**: en reposo va del 14 al 57 %, así que el testigo de «< 10 %» marca `SUCIA` siempre y no separa nada.
+They also corrected **two blocks from the §5 «shared context»**, that is the one that sticks in the prompts of new agents and therefore **propagates mistakes**: dpi formula (it was shaped with arithmetic failure) and the GPU lock block.
 
 ---
 
-## 9. Lo que abre este informe
+## 8. Proposal `CLAUDE.md` — **not implemented**, go to the END
 
-| # | Pendiente | Dónde queda |
+`hito7-superficies.md` §10 already put the pitfalls on the line **26, 27 and 28**, this would be the **29**, and **depends on the other three getting in first or resuming**; the text is left and the file is not touched.
+
+> **29. The VRAM by PID is not observable in this machine, so “Look at the PIDs” cannot be automated — MEASURED** (`bench/lock-de-maquina.md` §2.3). In WDDM, `nvidia-smi --query-compute-apps=used_memory` returns **`[N/A]` in the 30 processes** and `nvidia-smi pmon` returns *«The feature is not supported in this configuration»*. The only thing that can be attributed is **order line**, which does say of what repository the process comes from: a census by `Get-CimInstance Win32_Process` gives **suspects ordered**, never the culprit, and on the other side: **the total is worth**, because the two regimes are at an order of magnitude —**desk 3 292-3 448 Busy MiB (n=90); the intruder of ASR left 534 Free MiB**—. **Decide by VRAM LIBRE TOTAL, not by PID.** AND **the use is not worth for this**: at rest goes from 14 to the 57 %, so the witness «< 10 %» marks `SUCIA` always and doesn't separate anything.
+
+---
+
+## 9. What opens this report
+
+| # | Pending | Where is it |
 |---|---|---|
-| 1 | **Un lock de máquina de verdad**: mutex con nombre de Windows, o un fichero fuera de `%TEMP%` que cruce usuarios. Hoy es **por usuario** | §5 punto 2 |
-| 2 | **El lock en Python** — 0 de 15 arneses lo toman; dos (`whisper_precision.py`, `gpuwatch.py`) **no los lanza ningún `.sh`** | **C38** |
-| 3 | **El lock en `filex/`** — no existe, y **N1** (el cerrojo de destino, también de proceso) es el mismo problema con otro recurso. **Cerrarlos con el mismo mecanismo** | **N1**, **N7** |
-| 4 | **Verificar el camino positivo de extremo a extremo** con carga CUDA real en la primera tanda que se lance | §4.1 |
-| 5 | **Calibrar el umbral en otra máquina**, o hacerlo automático: hoy los 6 000 MiB salen de una línea base de un día. Una opción medible: que `gpu_acquire` muestree la línea base cuando el lock lleve mucho libre y la guarde | §5 punto 6 |
-| 6 | **Retirar el bloque del lock de legado** cuando no queden tandas arrancadas con el harness viejo | §3.1 |
+| 1 | **A real machine lock**: mutex with Windows name, or file outside of `%TEMP%` that crosses users. Today is **per user** | §5 point 2 |
+| 2 | **Lock in Python** — 0 of 15 arnes take it; two (`whisper_precision.py`, `gpuwatch.py`) **he doesn't throw them `.sh`** | **C38** |
+| 3 | **The lock in `filex/`** — it doesn't exist, and **N1** (the destination lock, also of process) is the same problem with another resource. **Close them with the same mechanism** | **N1**, **N7** |
+| 4 | **Verify the positive path from end to end** with actual CUDA load in the first batch that is released | §4.1 |
+| 5 | **Calibrate the threshold in another machine**, or do it automatic: today the 6 000 MiB is coming out of a base line of a day. A measurable option: `gpu_acquire` show the base line when the lock is very free and save it | §5 point 6 |
+| 6 | **Remove the block from the legacy lock** when there are no sodas ripped off with the old arc | §3.1 |
 
 ---
 
-## 10. Ficheros
+## 10. Files
 
-| Fichero | Qué es |
+| File | Description |
 |---|---|
-| `bench/lib/harness.sh` | El arnés, **298 líneas** (+232 / −13). `sha256` empieza por `dd30e181` |
-| `bench/lib/censo_gpu.ps1` | El censo de procesos ajenos, 50 líneas. `sha256` empieza por `7788c0f9` |
-| `bench/salidas-lock/vram-linea-base.log` | Las 90 muestras de la línea base |
-| `bench/salidas-lock/prueba_huerfano_viejo.sh` / `.log` | Reproducción del huérfano con el harness **viejo** |
-| `bench/salidas-lock/harness_viejo.sh` | Copia del harness previo, para poder reproducir |
+| `bench/lib/harness.sh` | The harness, **298 lines** (+232 / −13). `sha256` starts by `dd30e181` |
+| `bench/lib/censo_gpu.ps1` | The census of other processes, 50 lines. `sha256` starts by `7788c0f9` |
+| `bench/salidas-lock/vram-linea-base.log` | The 90 samples from the base line |
+| `bench/salidas-lock/prueba_huerfano_viejo.sh` / `.log` | Reproduction of orphan with the harness **old** |
+| `bench/salidas-lock/harness_viejo.sh` | Copy of the previous harness, to be able to reproduce |
 | `bench/salidas-lock/prueba_harness_nuevo.sh` / `.log` | P0–P10 |
 | `bench/salidas-lock/prueba_legado.sh` / `.log` | P11–P12 |
-| `bench/salidas-lock/compat-run_a_png.log` | La prueba de compatibilidad con un script real sin modificar |
-| `bench/salidas-lock/censo-ajeno.log` | Salida del censo ordenado |
-| `bench/salidas-lock/ESTADO-antes-sed.bak` | Copia de seguridad del inventario antes de la pasada automática |
+| `bench/salidas-lock/compat-run_a_png.log` | The compatibility test with a real script without modifying |
+| `bench/salidas-lock/censo-ajeno.log` | Departure from the ordered census |
+| `bench/salidas-lock/ESTADO-antes-sed.bak` | Backup of inventory before automatic past |
 
-**Ninguna salida binaria.** Todo son `.md`, `.sh`, `.ps1` y logs de texto.
+**No binary output.** Everything is `.md`, `.sh`, `.ps1` and text logs.

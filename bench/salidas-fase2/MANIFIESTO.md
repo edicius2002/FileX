@@ -1,29 +1,27 @@
-# Manifiesto — salidas-fase2
+# Manifesto — Exit-phase2
 
-**Generado:** 2026-08-20  
-**Ficheros:** 129  ·  **Peso:** 64.8 MB
+**Generation:** 2026-08-20
+**Files:** 129  ·  **Weight:** 64.8 MB
 
-Salidas de la fase de medición en GPU. Son **artefactos de medición, no evidencia**:
-lo que sostiene las conclusiones es el informe `bench/gpu-fase2.md` y los logs, que sí se
-conservan versionados.
+Exiting of the measurement phase on GPU **measuring devices, no evidence**:
+what holds the conclusions is the report `bench/gpu-fase2.md` and logs, which are kept versioned.
 
-## Cómo regenerarlo
+## How to regenerate it
 
 ```bash
-# desde la raíz del proyecto
+# from the root of the project
 bash bench/scripts/bench_ocr_docling.sh
 bash bench/scripts/coexistencia_ocr.sh
 bash bench/scripts/ia_coexistencia.sh
 bash bench/scripts/gen_corpus_ocr.sh
 ```
 
-**Aviso:** requieren GPU y el lock de `bench/lib/harness.sh`. Los **tiempos** no se
-reproducen exactamente (la sesión de escritorio remoto los etiqueta `SUCIA`); los
-**ficheros** sí.
+**Warning:** require GPU and lock `bench/lib/harness.sh`. The **timings** do not reproduce exactly (the remote desktop session the label `SUCIA`); the
+**files** yes.
 
-## Inventario
+## Inventory
 
-| Fichero | Bytes | sha256 |
+| File | Bytes | sha256 |
 |---|---:|---|
 | `base_ort_cpu__escaneado_d1.pdf.txt` | 87 | `91b56f22d3dcb899…` |
 | `base_ort_cpu__escaneado_d2.pdf.txt` | 87 | `91b56f22d3dcb899…` |

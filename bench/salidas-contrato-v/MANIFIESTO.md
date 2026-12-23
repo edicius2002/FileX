@@ -1,14 +1,12 @@
-# Manifiesto — salidas del agente V (C19, C21, C27, C29)
+# Manifesto — Agent V outputs (C19, C21, C27, C29)
 
-**Generado:** 2026-08-28 · **Informe:** `bench/contrato-familia-resvg.md`
+**Generation:** 2026-08-28 · **Report:** `bench/contrato-familia-resvg.md`
 
-**Todo lo que hay aquí es TEXTO y está versionado**: 18 ficheros, 192 KB. No hay
-ni un byte binario.
+**All there is here is TEXT and it is versioned**: 18 files, 192 KB. There is no binary byte.
 
-Lo que **no** se versiona son los desechables que producen estos arneses, que
-suman **836 MB** y se borran al terminar (§6 de `CLAUDE.md`):
+What **no** are the disposable ones that produce these harnesses, which add **836 MB** and they get wiped out when they're finished (§6 of `CLAUDE.md`):
 
-| Desechable | Peso | Lo produce |
+| Disposable | Weight | It produces it |
 |---|---:|---|
 | `%TEMP%\filex_v8` | 673 MB | `calibrar_v8.py` |
 | `%TEMP%\filex_g6` | 148 MB | `medir_g6.py` |
@@ -17,20 +15,17 @@ suman **836 MB** y se borran al terminar (§6 de `CLAUDE.md`):
 | `%TEMP%\filex_a7_agresivo` | 2,8 MB | `calibrar_a7.py` |
 | `%TEMP%\filex_a7_ciego` | 448 KB | `a7_margenes.py` |
 
-Cada arnés los **lista antes y después** (R21) y guarda los dos censos en su JSON
-(`censo_antes` / `censo_despues`). Ninguno dejó un fichero no declarado.
+Every harness the **ready before and after** (R21) and keep the two censuses in your JSON (`censo_antes` / `censo_despues`). None left an undeclared file.
 
-## Requisito previo
+## Pre-requisite
 
-Las 53 salidas del patrón oro tienen que estar en
-`bench/salidas-referencia/{audio,datos,imagen,pdf,video}`. No están versionadas;
-`bench/salidas-referencia/MANIFIESTO.md` lleva las **39 órdenes exactas** que las
-reproducen. Desde un *worktree*, además: `git lfs checkout` (trampa 34).
+The 53 gold standard outputs have to be in
+`bench/salidas-referencia/{audio,datos,imagen,pdf,video}`. They're not versioned;
+`bench/salidas-referencia/MANIFIESTO.md` take the **39 exact orders** from a *worktree*, also: `git lfs checkout` (pitfall 34).
 
-Motores: `ffmpeg` N-121159, ImageMagick 7.1.2-21 Q16-HDRI, Ghostscript 10.07,
-contenedor `filex-convertx` en marcha. **Sin GPU.**
+Engines: `ffmpeg` N-121159, ImageMagick 7.1.2-21 Q16-HDRI, Ghostscript 10.07, container `filex-convertx` on the move. **Without GPU.**
 
-## Cómo se reproduce, en orden
+## How it reproduces, in order
 
 ```
 python bench/salidas-contrato-v/fabricar_c19.py --antes   -> c19_antes.json
@@ -47,17 +42,14 @@ python bench/salidas-contrato-v/regresion_53.py --diff    (imprime; no escribe)
 python -m pytest pruebas/test_contrato_v.py -q            (19 pruebas)
 ```
 
-`a7_margenes.py` **lee** `a7_calibracion.json` y `a7_asimetria.json`, así que van
-antes. `medir_familia.py` lee `g6.json` para su conjunto ancho.
+`a7_margenes.py` **reads** `a7_calibracion.json` and `a7_asimetria.json`, so they go before. `medir_familia.py` reads `g6.json` for its wide set.
 
-`--antes` en `fabricar_c19.py` y en `regresion_53.py` carga el verificador con
-`git show HEAD:filex/verificador.py`: la tabla del «antes» se regenera **después**
-de aplicar el arreglo. Una comparación que no se puede volver a hacer no es una
-comparación.
+`--antes` in `fabricar_c19.py` and in `regresion_53.py` load the verifier with
+`git show HEAD:filex/verificador.py`: the "before" table is regenerated **after** a comparison that cannot be made again is not a comparison.
 
-## Inventario
+## Inventory
 
-| Fichero | Bytes | sha256 |
+| File | Bytes | sha256 |
 |---|---:|---|
 | `a7_asimetria.json` | 13068 | `2dec3eec4b2459b8…` |
 | `a7_calibracion.json` | 21784 | `5cf887c1d0736e66…` |
@@ -78,14 +70,11 @@ comparación.
 | `regresion_despues.json` | 17453 | `1b3552d6e23ec249…` |
 | `v8_calibracion.json` | 8642 | `fa79306b2b4b934f…` |
 
-Los `sha256` de los `.json` **no son estables entre tandas** donde aparece un
-tiempo (`a7_calibracion.json` lleva las medianas de `astats`,
-`regresion_*.json` lleva `total_ms`). Los veredictos y los niveles en dB sí son
-deterministas y se reproducen al centésimo; es lo que hay que comparar.
+The `sha256` of the `.json` **they're not stable between tandas** where it appears for a while (`a7_calibracion.json` wears the medians `astats`,
+`regresion_*.json` take a ride `total_ms`). Verdicts and dB levels are deterministic and reproduce to the centess; that is what to compare.
 
-## Aviso sobre `medir_g6.py`
+## Notice about `medir_g6.py`
 
-Usa `docker exec` sobre `filex-convertx`, que **ya tiene que estar en marcha**. No
-crea ningún contenedor. El tope va **dentro** (`timeout -k 5 60`), y el censo de
-`docker ps -a` —con `-a`, trampa 37— se guarda en `g6.json` antes y después:
-6 contenedores antes, 6 después, **cero huérfanos**.
+Uses `docker exec` on `filex-convertx`, that **it's got to be going**. Don't create any container **inside** (`timeout -k 5 60`), and census
+`docker ps -a` —with `-a`, pitfall 37— is saved in `g6.json` before and after:
+6 containers before, 6 after, **orphans**.

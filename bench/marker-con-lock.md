@@ -1,176 +1,141 @@
-# B3 — `marker` con el lock de GPU tomado
+# Running Marker with the GPU lock held (B3)
 
-**Carril `gpu/`, ronda 14, worker1.** Rama `gpu/marker-con-lock`.
-Arnés y salidas en [`bench/salidas-marker-lock/`](salidas-marker-lock/).
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/bench/marker-con-lock.md)
 
-**Qué se pedía:** la medida de `B3` pendiente desde el 19/08 —tiempo, VRAM pico y CER de `marker`
-sobre `corpus/pdf/tipico_texto.pdf`—, por el **camino (a)** que
-[`bench/suelo-y-mcp.md`](suelo-y-mcp.md) §3.3 dejó escrito y no probó: *tomar el lock de GPU y
-dejar que `marker` use la tarjeta*.
+**Lane `gpu/`, round 14, worker1.** Branch `gpu/marker-con-lock`.
+Harnesses and outputs in [`bench/salidas-marker-lock/`](salidas-marker-lock/).
 
-**Qué sale:** **`B3` se cierra por BLOQUEO, con la causa raíz medida y con la traza del sujeto
-delante** — y la causa no es de `marker`, ni del lock, ni de la VRAM, ni de la invocación:
+**What was it that you asked for:** the measure `B3` outstanding from 19/08 —time, VRAM peak and CER `marker` on `corpus/pdf/tipico_texto.pdf`—, by the **road (a))** that [`bench/suelo-y-mcp.md`](suelo-y-mcp.md) §3.3 left written and failed to prove: *take the GPU lock and let it `marker` use the card*.
 
-> **El contenedor de vLLM que `surya` lanza no puede arrancar en esta máquina, porque su PyTorch
-> está compilado contra CUDA 13.0 y el driver de la máquina es CUDA 12.8.** Es una propiedad del
-> par (imagen, driver), no del encargo, y ninguna variable de entorno de `marker`/`surya` la
-> cambia.
+**What's up:** **`B3` closes by BLOQUEO, with root cause measured and with the trace of the subject ahead** — and the cause is not of `marker`, nor the lock, nor the VRAM, nor the invocation:
 
-Eso convierte los descartes separados de `B3`, `B4` (surya) y `B5` (MinerU) —los tres *«por el
-contenedor vLLM»*— en **un solo hecho de máquina**, que ahora tiene número.
+> **The vLLM container that `surya` spear can't start on this machine, because your PyTorch is compiled against CUDA 13.0 and the driver of the machine is CUDA 12.8.** It is a property of the pair (image, driver), not the order, and no environment variable `marker`/`surya` changes.
 
-Todo se midió con **otro agente trabajando en el carril CPU**: la máquina **no** estaba
-despejada, y cada tanda va con sus dos testigos.
+That makes the discards separate from `B3`, `B4` (and `B5` (MinerU — the three *«by container vLLM»*— in **a single machine fact**, that now has number.
+
+Everything was measured with **other agent working on the CPU lane**: machine **no** I was clear, and every tan goes with his two witnesses.
 
 ---
 
-## 0 · Arranque, comprobado antes de medir nada
+## 0 · Start, checked before measuring anything
 
-| Comprobación | Resultado | Por qué |
+| Check | Result | Why |
 |---|---|---|
-| `git lfs checkout` en el *worktree* | 39 objetos, 266 MB, del almacén local | trampa 34 |
-| **Tamaño** de `corpus/pdf/tipico_texto.pdf` | **3 219 B** | trampa 107: un puntero *existe*; se comprueba el tamaño |
-| `python ci/integridad.py` | 9 de 9 verdes, 111 trampas sin huecos | — |
-| `filex.gpu` importable desde `.venv-marker` | sí, por `sys.path`, **sin instalar nada** | `CLAUDE.md` §1: venv protegido |
+| `git lfs checkout` in the *worktree* | 39 objects, 266 MB, local warehouse | pitfall 34 |
+| **Size** of `corpus/pdf/tipico_texto.pdf` | **3 219 B** | pitfall 107: a pointer *exists*; checks the size |
+| `python ci/integridad.py` | 9 of 9 green, 111 pitfalls without gaps | — |
+| `filex.gpu` importable from `.venv-marker` | yes, by `sys.path`, **without installing anything** | `CLAUDE.md` §1: protected venv |
 
-El arnés comprueba el tamaño de la entrada él mismo y se declara **bloqueado** si no son 3 219 B,
-para que un *worktree* sin LFS produzca un error y no un CER falso.
+The harness checks the size of the entrance itself and declares **blocked** if they're not 3 219 B, for a *worktree* without LFS produces a mistake and not a fake CER.
 
 ---
 
-## 1 · El mecanismo, sondeado: por qué un `torch` CPU no impide el contenedor de GPU
+## 1 · The mechanism, probed: why a `torch` CPU does not prevent the GPU container
 
-`suelo-y-mcp.md` §3.2 midió el **hecho** —`marker` lanza `docker run --gpus device=0` aunque su
-`torch` sea `+cpu`— y dejó la **causa** como conjetura: *«probablemente porque detecta la GPU de
-la MÁQUINA … no la capacidad del intérprete»*. La conjetura era correcta y ahora está localizada
-(**MEDIDO** por lectura del código instalado):
+`suelo-y-mcp.md` §3.2 measured the **done** —`marker` starts `docker run --gpus device=0` although his
+`torch` whatever `+cpu`— and left the **cause** as a guess: *«probably because it detects the GPU of the MÁQUINA... not the interpreter's ability»*. The guess was correct and now it's located (**MEASURED** by reading the code installed):
 
 `.venv-marker/Lib/site-packages/surya/inference/__init__.py`, `_has_nvidia_gpu()`:
 
-| Línea | Criterio | En esta máquina |
+| Line | Criterion | In this machine |
 |---|---|---|
 | 38 | `torch.cuda.is_available()` | **False** — `torch 2.13.0+cpu` |
-| 47 | `os.path.exists("/dev/nvidia0")` | False — es Windows |
+| 47 | `os.path.exists("/dev/nvidia0")` | False — it's Windows |
 | **50-56** | **`shutil.which("nvidia-smi")` + `nvidia-smi -L`** | **True** — `C:\Windows\System32\nvidia-smi.exe` |
 
-`_autodetect_backend()` (63-68) devuelve `"vllm"` en cuanto eso es cierto. El docstring dice por
-qué existe el tercer criterio: *«la rueda de torch puede ser más nueva que el driver … eso nos
-enrutaría en silencio al backend CPU de llama.cpp en una máquina que debería correr vllm»*.
-**La comprobación que existe para no equivocarse con el driver es exactamente la que aquí lleva a
-una imagen que el driver no admite.**
+`_autodetect_backend()` (63-68) returns `"vllm"` as soon as that's true, docstring says why there is a third criterion: *«the torch wheel can be newer than the driver... that would quietly tune us to the backend CPU of flame.cpp on a machine that should run vllm»*.
+**The check that exists to not be mistaken with the driver is exactly the one that here leads to an image that the driver does not support.**
 
-**Consecuencia general:** «este venv es CPU, luego no necesita el lock» es falso para **cualquier**
-venv de esta máquina. El criterio de «¿necesita el lock?» no puede ser una propiedad del
-intérprete, porque la biblioteca mira la **máquina**.
+**General implications:** «this venv is CPU, then you don't need the lock" is fake **any** the criterion of "does the lock need?" cannot be a property of the interpreter, because the library looks at the **machine**.
 
-### 1.1 Versiones, y una nota de propiedad
+### 1.1 Versions, and a property note
 
-| Paquete | Versión |
+| Package | Version |
 |---|---|
-| `marker-pdf` | 2.0.0 — **editable**: el código vive en `repos/ai-engines/marker`, no en el venv |
+| `marker-pdf` | 2.0.0 — **editable**: the code lives in `repos/ai-engines/marker`, not in the venv |
 | `surya-ocr` | 0.22.1 |
-| `torch` (venv) | 2.13.0+cpu (`torch.cuda.is_available() = False`, verificado) |
+| `torch` (venv) | 2.13.0+cpu (`torch.cuda.is_available() = False`, verified) |
 
-Que `marker` sea editable importa por `CLAUDE.md` §1: su fuente está bajo `repos/`, que es
-**intocable**. Nada de este encargo la edita.
+That `marker` be editable imports by `CLAUDE.md` §1: your source is low `repos/`, which is
+**untouchable**. None of this order is edited.
 
-### 1.2 Los ajustes que deciden
+### 1.2 The adjustments that decide
 
-`surya/settings.py` es un `BaseSettings` **sin `env_prefix`**: cada campo se fija con una variable
-de entorno **del mismo nombre**.
+`surya/settings.py` is a `BaseSettings` **without `env_prefix`**: each field is fixed with a variable of environment **of the same name**.
 
-| Ajuste | Defecto | Línea |
+| Adjustment | Defect | Line |
 |---|---|---|
-| `SURYA_INFERENCE_BACKEND` | `None` (auto) | 49 |
+| `SURYA_INFERENCE_BACKEND` | `None` (car) | 49 |
 | `SURYA_INFERENCE_AUTOSTART` | `True` | 51 |
 | `SURYA_INFERENCE_STARTUP_TIMEOUT` | **`600.0`** | 73 |
 | `VLLM_DOCKER_IMAGE` | `vllm/vllm-openai:v0.20.1` | 96 |
-| `VLLM_GPU_TYPE` | `4090` (**no hay entrada `3060`** en su tabla) | 99 |
+| `VLLM_GPU_TYPE` | `4090` (**no entrance `3060`** in your table) | 99 |
 | `VLLM_GPU_MEMORY_UTILIZATION` | **`0.85`** | 104 |
 
-*(El `0.85` se cita **de la fuente**, y confirmado por segunda vía: el propio vLLM imprime
-`'gpu_memory_utilization': 0.85` en su `non-default args`. La línea de órdenes que capturó mi
-arnés salió **truncada** en el log —`--gpu-memory-utilization 0`—, y tomarla de ahí habría sido
-publicar un `0`.)*
+*(The `0.85` date **of the source**, confirmed by second track: the vLLM itself prints
+`'gpu_memory_utilization': 0.85` in its `non-default args`. The line of orders that captured my harness came out **truncated** in log —`--gpu-memory-utilization 0`—, and taking it from there would have been publishing a `0`.)*
 
 ---
 
-## 2 · Lo que cambió en la máquina desde el 31/08
+## 2 · What changed in the machine from the 31/08
 
-Esto no es un tercer reintento del mismo problema: **dos de las tres barreras de worker10 ya no
-estaban** (MEDIDO el 04/09).
+This is not a third re-entry of the same problem: **two of the three worker barriers10 were no longer** (MEASURED on 04/09).
 
-| `suelo-y-mcp.md`, 31/08 | Hoy |
+| `suelo-y-mcp.md`, 31/08 | Today |
 |---|---|
-| `docker images` → **ninguna imagen `vllm/*`**; su intento 1 se pasó **432 s** tirando de ella | **`vllm/vllm-openai:v0.20.1` presente, 31,8 GB**, `Metadata.LastTagTime = 2026-09-03T21:33:33Z` |
-| — | `~/.cache/datalab/surya/` trae `fast_layout_server.log` y `ocr_error_server.log` **del 03/09**: los servidores locales de surya ya arrancaron bien aquí |
-| — | El runtime `nvidia` **existe** (`docker info` → `nvidia:{nvidia-container-runtime}`) |
+| `docker images` → **no image `vllm/*`**; I try 1 it's gone **432 s** pulling her away | **`vllm/vllm-openai:v0.20.1` present, 31,8 GB**, `Metadata.LastTagTime = 2026-09-03T21:33:33Z` |
+| — | `~/.cache/datalab/surya/` bring it in `fast_layout_server.log` and `ocr_error_server.log` **of the 03/09**: the local servers of southya already ripped off well here |
+| — | The runtime `nvidia` **exists** (`docker info` → `nvidia:{nvidia-container-runtime}`) |
 
-**Y una corrección de `CLAUDE.md` §1, que es un dato de entorno caducado y no una regla que
-cambie** (MEDIDO): la tabla describe `.wslconfig` como *«los 2 vCPU y 1,9 GiB de la VM de
-Docker»*. El fichero de hoy dice **`memory=10GB`** y **`processors=6`**, y `docker info` lo
-confirma desde el otro lado: **10 429 259 776 B (9,71 GiB) y 6 CPU**. La regla —no tocarlo— vale
-entera; lo que caducó es la cifra con la que se justifica, y con ella cualquier razonamiento del
-tipo *«eso no cabe en la VM de Docker»*. Yo mismo estuve a punto de usarla como hipótesis.
+**And a correction `CLAUDE.md` §1, that is a data of expired environment and not a rule that changes** (MEASURED): The table describes `.wslconfig` as *«the 2 vCPU and 1,9 GiB of the VM of Docker»*. Today's file says **`memory=10GB`** and **`processors=6`**, and `docker info` confirms it from the other side: **10 429 259 776 B (9,71 GiB) and 6 CPU**. The rule—not touching it—is worth it; what expired is the figure with which it is justified, and with it any reasoning of
+type *«that doesn't fit in Docker's VM»*. I was about to use it as a hypothesis myself.
 
 ---
 
-## 3 · Intento 1 — el camino (a) puro
+## 3 · I'm trying to try 1 — the pure path (a)
 
 ```
 D:\Work\research\FileX\.venv-marker\Scripts\python.exe \
   bench/salidas-marker-lock/medir_marker_lock.py --etiqueta i1 --tope 1500 --espera-lock 300
 ```
 
-que lanza `marker_single <pdf> --output_dir <desechable>/out --output_format markdown`, **sin
-`--mode` y sin `TORCH_DEVICE`**: el camino (a) tal cual, dejando que `marker` elija.
+# That's what he's throwing `marker_single <pdf> --output_dir <desechable>/out --output_format markdown`, **without
+`--mode` and without `TORCH_DEVICE`**: the way (a) as, letting `marker` choose.
 
-### 3.1 El desenlace, con `rc` por celda
+### 3.1 The unlink, with `rc` per cell
 
-**MEDIDO** (`resultado_i1.json`, `log_i1.txt`):
+**MEASURED** (`resultado_i1.json`, `log_i1.txt`):
 
-| Magnitud | Valor |
+| Magnitude | Value |
 |---|---|
-| `rc` de `marker_single` | **1** |
-| Duración | **643,87 s** |
-| ¿Cortó mi tope de 1 500 s? | **No** (`tope_alcanzado = false`): murió solo |
-| Pico de RSS (proceso + hijos) | 2 246,3 MB (n=2 573 muestras a 0,25 s) |
-| **Pico de VRAM (total de máquina)** | **2 083 MiB** (n=586 a 1 s), sobre **1 999** de base |
-| Salida `.md` | **no existe**, 0 B |
-| `docker run` visto a los | **36 s** (worker10: 432 s y 20 s) |
-| Contenedores nuevos al terminar | **0** · matados: 0 · huérfanos: 0 |
-| Escrito fuera del destino | **0 ficheros** |
-| Lock | tomado en 7,41 ms, **soltado** |
-| Testigos | deriva **×1,55** (38,79 → 60,07 ms); nivel **×0,54** (88,6 → 47,63 ms) → **`SUCIA(deriva ×1,55)`** |
+| `rc` of `marker_single` | **1** |
+| Duration | **643,87 s** |
+| He cut my cap off 1 500 s? | **No** (`tope_alcanzado = false`): he died alone |
+| RSS feed (process + children) | 2 246,3 MB (nn=2 573 samples to 0,25 s) |
+| **VRAM Pico (machine total))** | **2 083 MiB** (n=586 to 1 (s), on **1 999** base |
+| Output `.md` | **does not exist**, 0 B |
+| `docker run` seen by the | **36 s** (worker10: 432 s and 20 s) |
+| New containers at the end | **0** · killed: 0 · orphans: 0 |
+| Written out of fate | **0 files** |
+| Lock | taken in 7,41 ms, **released** |
+| Witnesses | drift **×1,55** (38,79 → 60,07 (ms); level **×0,54** (88,6 → 47,63 ms) → **`SUCIA(deriva ×1,55)`** |
 
-**No hay CER que publicar, y decirlo es parte del resultado.** Sin `.md` no hay texto: publicar
-un «CER = 100 %» sería el fallo de la trampa 99 —un motor que no se ejecutó puntúa igual que uno
-que no leyó nada—. El arnés lo deja escrito en el JSON (`nota_trampa_25`) en vez de rellenar el
-hueco con un número.
+**There is no CER to publish, and to say it is part of the result.** Without `.md` there is no text: to publish a "CER" = 100 %» would be the fault of the pitfall 99 —a motor that did not run puncture just like one that read nothing. The harness leaves it written in the JSON (`nota_trampa_25`) instead of filling the gap with a number.
 
-### 3.2 La predicción registrada antes de medir, REFUTADA
+### 3.2 Prediction registered before measuring, REFUTED
 
-El commit `b5db2f7`, hecho **antes** de lanzar, dejó escrito: *«vLLM pedirá 0,85 × 12 288 =
-10 444 MiB y hay ~10 100 libres, así que se espera un fallo por VRAM»*. El número la refuta: el
-pico fue **2 083 MiB sobre 1 999 de base, +84 MiB**, y el recorrido de las 586 muestras va de
-1 997 a 2 083 — el vaivén del escritorio, cuyo recorrido `lock-de-maquina.md` §2.1 midió en
-156 MiB con n=90. **vLLM murió sin reservar VRAM**: el fallo ocurre *antes* de que el presupuesto
-llegue a comprobarse, así que el razonamiento aritmético apuntaba a un sitio por el que no se
-pasa.
+The commit `b5db2f7`, done **before** to launch, left written: *«vLLM will ask 0,85 × 12 288 = 10 444 MiB and there's ~10 100 free, so a bug is expected by VRAM»*. The number was soda: the beak was **2 083 MiB on 1 999 base, +84 MiB**, and the tour of the 586 samples go from 1 997 to 2 083 — the vaivén of the desk, whose tour `lock-de-maquina.md` §2.1 measured in 156 MiB with n=90. **vLLM died without reservation VRAM**: the failure occurs *before* of the budget
+it gets checked, so arithmetic reasoning pointed to a place where it doesn't happen.
 
-*(Aviso de instrumento: `12 288 − libre` y `memory.used` no son la misma medida al MiB, y el ruido
-del instrumento es de ±43 MiB (`ocr-produccion-sidecar.md`). El +84 no es cero; lo firme es que no
-hay rastro de una reserva de ~10 GB.)*
+*(Notice of instrument: `12 288 − libre` and `memory.used` are not the same measure to the MiB, and the noise of the instrument is of ±43 MiB (`ocr-produccion-sidecar.md`). The +84 it's not zero; the firm is that there's no trace of a reservation ~10 GB.)*
 
-### 3.3 Lo nuevo frente al 31/08: el contenedor ARRANCA
+### 3.3 The new one compared with the 31/08: the container ARRANCA
 
-`suelo-y-mcp.md` midió dos veces un contenedor que **nunca llegó a crearse** (*«seguía tirando de
-la imagen»*). Hoy arranca: `docker ps -a` lo dio `Up 16 seconds` y luego `Up About a minute`, y
-vLLM 0.20.1 imprimió banner, `non-default args` y configuración del modelo antes de morir con
+`suelo-y-mcp.md` measured twice a container **never came to be created** (*«I kept pulling the image»*). Today it starts: `docker ps -a` he gave it to him `Up 16 seconds` and then `Up About a minute`, and vLLM 0.20.1 printed banner, `non-default args` and model configuration before dying with
 `RuntimeError: Engine core initialization failed. See root cause above.`
 
-**Y la causa raíz de esa muerte es lo que el intento 1 no puede decir**, no por descuido propio:
-`marker` la pide y no la obtiene. Su traza —la del sujeto— termina así:
+**And the root cause of that death is what the attempt 1 you can't say**, not for self-reliance:
+`marker` he asks for it and does not get it. His trace—the subject’s— ends up like this:
 
 ```
 surya.inference.backends.spawn.SpawnError: vllm server failed to become healthy at
@@ -179,52 +144,44 @@ http://127.0.0.1:59179 within 600.0s.
 Error response from daemon: No such container: surya-vllm-59179
 ```
 
-### 3.4 Un fallo del instrumento AJENO: la trampa 25 en código de terceros
+### 3.4 A failure of the AJENO instrument: the pitfall 25 in third party code
 
-`spawn.py:341-350` hace justo lo que hay que hacer, con el comentario escrito:
+`spawn.py:341-350` does just what to do, with the written comment:
 
-> *«Coge los logs del propio servidor **antes** de que el cleanup se lleve el contenedor (`--rm`),
-> porque si no la razón real del fallo se pierde y todo lo que ve quien llama es este timeout.»*
+> *«Take logs from the server itself **before** that the cleanup will take the container (`--rm`), because if not the real reason of the failure is lost and all you see who calls is this timeout.»*
 
-**Y se pierde igual.** `_capture_server_logs` (`spawn.py:141-151`) hace
-`docker logs --tail 100 <nombre>`, y para entonces **el contenedor ya no existe**: salió por su
-cuenta y `--rm` lo borró en ese instante, no en el `_cleanup()` posterior. La defensa cubre el
-caso *«vivo pero insano»* y **no el caso «murió»**, que es el que ocurre. Resultado MEDIDO:
-`--- last vllm server logs ---` seguido de `No such container`.
+**And he loses himself the same.** `_capture_server_logs` (`spawn.py:141-151`) does
+`docker logs --tail 100 <nombre>`, and by then **the container no longer exists**: he went on his own and `--rm` it erased at that moment, not at the `_cleanup()` the defence covers the case *«alive but insane»* and **not the case “did»**, that is the one that happens:
+`--- last vllm server logs ---` followed `No such container`.
 
-**Y yo caí en la misma piedra un minuto después**: al ver el `Engine core initialization failed`
-lancé un `docker logs <nombre>` para guardarlo entero y me respondió `No such container` — se
-había ido entre mi lectura de la cola y mi orden. Por eso la sonda de §4 lanza el contenedor
-**sin `--rm`** y graba con `docker logs -f` **desde el arranque**.
+**And I fell into the same stone a minute later**: seeing the `Engine core initialization failed` I threw a `docker logs <nombre>` to keep it whole and he answered `No such container` — I had gone between my tail reading and my order §4 throw the container
+**without `--rm`** and record with `docker logs -f` **from the start**.
 
 ---
 
-## 4 · La sonda: por qué muere el contenedor
+## 4 · The probe: Why the container dies
 
-No es un intento de medir `B3`: es el instrumento que convierte «no se pudo» en «no se pudo POR
-ESTO». Reproduce la orden **construida desde la fuente** (`vllm.py:143-198` + los defectos de
-`settings.py`), con tres cambios **del instrumento y ninguno del sujeto**: sin `--rm`, con
-`--name` propio y único (`filex-b3-sonda-<epoch>`) y con grabadora de log en continuo.
+It's not an attempt to measure `B3`: it is the instrument that converts “could not” into “cannot be done for this”. It reproduces the order **built from the source** (`vllm.py:143-198` + defects of
+`settings.py`), with three changes **of the instrument and none of the subject**: without `--rm`, with
+`--name` and unique (`filex-b3-sonda-<epoch>`) and with log recorder on continuous.
 
-**MEDIDO** (`resultado_sonda_vllm.json`, `log_contenedor_sonda.txt`, 166 líneas):
+**MEASURED** (`resultado_sonda_vllm.json`, `log_contenedor_sonda.txt`, 166 lines):
 
-| Magnitud | Valor |
+| Magnitude | Value |
 |---|---|
-| `docker run` | **rc=0** — el contenedor se crea y arranca |
-| Estado a lo largo de 34 sondeos | `running` de 1,1 s a 102,9 s |
-| **Muere a los** | **109,2 s** |
+| `docker run` | **rc=0** — the container is created and ripped |
+| State along 34 probes | `running` of 1,1 s a 102,9 s |
+| **Die to the** | **109,2 s** |
 | **`docker inspect`** | **`exited｜ExitCode=1｜OOMKilled=false`** |
-| Pico de VRAM usada (total) | **2 231 MiB** — la base de la máquina |
+| Used VRAM Pico (total) | **2 231 MiB** — the base of the machine |
 | `docker rm -f` | **rc=0**; `sobrevive = False` |
-| Lock | tomado en 8,14 ms, soltado |
+| Lock | taken in 8,14 ms, released |
 
-**`OOMKilled=false` cierra por número la hipótesis de memoria**, tanto de VRAM como de RAM de la
-VM — que era mi otra sospecha, ahora que la VM tiene 9,71 GiB y no 1,9.
+**`OOMKilled=false` closes by number the memory hypothesis**, both VRAM and VM RAM — which was my other suspicion, now that the VM has 9,71 GiB and no 1,9.
 
-### 4.1 La causa raíz, con la traza delante
+### 4.1 The root cause, with the trace ahead
 
-`log_contenedor_sonda.txt`, líneas 63 y 101 (aparece dos veces: en el `EngineCore` y al
-repropagarse):
+`log_contenedor_sonda.txt`, lines 63 and 101 (appears twice: in the `EngineCore` and repropating):
 
 ```
 RuntimeError: The NVIDIA driver on your system is too old (found version 12080).
@@ -232,101 +189,73 @@ Please update your GPU driver ... Alternatively, go to: https://pytorch.org to i
 PyTorch version that has been compiled with your version of the CUDA driver.
 ```
 
-Y las dos versiones que se enfrentan, **medidas cada una por su lado**:
+And the two versions they face, **measures each on its side**:
 
-| Lado | Valor | Cómo se midió |
+| Side | Value | How it was measured |
 |---|---|---|
-| **La máquina** | driver **572.61**, **CUDA 12.8** (= `12080`) | `nvidia-smi` |
-| **La imagen** | **`torch 2.11.0+cu130`**, `torch.version.cuda = 13.0` | `docker run --rm --entrypoint python3 vllm/vllm-openai:v0.20.1 -c "import torch; …"` |
+| **The machine** | driver **572.61**, **CUDA 12.8** (= `12080`) | `nvidia-smi` |
+| **The image** | **`torch 2.11.0+cu130`**, `torch.version.cuda = 13.0` | `docker run --rm --entrypoint python3 vllm/vllm-openai:v0.20.1 -c "import torch; …"` |
 
-El `12080` del mensaje **es exactamente el CUDA 12.8 de esta máquina**, así que la atribución no
-depende de interpretar nada: el número que el contenedor dice haber encontrado es el que
-`nvidia-smi` publica desde fuera.
+The `12080` of the message **is exactly the CUDA 12.8 of this machine**, so the attribution is not dependent on interpreting anything: the number the container says to have found is the one that
+`nvidia-smi` public from outside.
 
-**Esto es estructural.** No lo arregla el lock, ni la VRAM, ni `--mode`, ni `TORCH_DEVICE`, ni
-ninguna de las cuatro palancas de §5: **es el par (imagen, driver)**. Las dos únicas salidas
-tocan cosas que un worker no decide:
+**This is structural.** The lock doesn't fix it, the VRAM, or the VRAM `--mode`, nor `TORCH_DEVICE`, or any of the four levers of §5: **is the pair (image, driver)**. The only two outputs touch things a worker doesn't decide:
 
-1. **Actualizar el driver de NVIDIA de la máquina.** Es del usuario, y **tiene riesgo medido
-   enfrente**: `.venv-ai` (torch cu124), `.venv-paddle` y `.venv-mcp-md` están declarados
-   *frágiles, no instalar* en `CLAUDE.md` §1, y las trampas 12 y 13 son las dos de esa misma
-   familia. **No se propone**: se deja escrito para quien tenga esa decisión.
-2. **Fijar `VLLM_DOCKER_IMAGE` a una imagen compilada contra CUDA 12.x.** Es la única palanca
-   real, y su coste está a la vista: **decenas de GB** de descarga, sin garantía de que una vLLM
-   más antigua sirva `datalab-to/surya-ocr-2` con `--speculative-config mtp`, que es reciente.
-   **PENDIENTE**, y con la salvedad de que probarlo cambia el sujeto.
+1. **Update the NVIDIA driver of the machine.** It's the user, and **risk measured compared with the**: `.venv-ai` (torch cu124), `.venv-paddle` and `.venv-mcp-md` are declared
+   *fragile, not installing* in `CLAUDE.md` §1, and the pitfalls 12 and 13 it's the two of that same family. **No proposal**: is written for those who have that decision.
+2. **Fijar `VLLM_DOCKER_IMAGE` a compiled image against CUDA 12.x.** It's the only real lever, and its cost is in sight: **dozens of GB** download, without guarantee that an older vLLM will serve `datalab-to/surya-ocr-2` with `--speculative-config mtp`, that is recent.
+   **PENDING**, and with the saving that to prove it changes the subject.
 
-### 4.2 Es la trampa 13 otra vez, por otro camino
+### 4.2 This is pitfall 13 again, on another path
 
-`CLAUDE.md` trampa 13 dice: *«`onnxruntime-gpu` 1.29.0 exige CUDA 13 y cae a CPU en silencio»*.
-Éste es **el mismo hecho de máquina con otro motor y otro modo de fallo**: el ecosistema de GPU ha
-pasado a CUDA 13 y esta máquina está en 12.8. Ahí caía a CPU en silencio; aquí revienta a los
-109 s con `ExitCode=1`. **La frontera es la misma y ya no es de un paquete: es de la máquina.**
+`CLAUDE.md` pitfall 13 says: *«`onnxruntime-gpu` 1.29.0 demands CUDA 13 and falls to CPU in silence»*.
+This is it **the same machine fact with another engine and other fault mode**: the GPU ecosystem has gone to CUDA 13 and this machine is in 12.8. There he fell to CPU in silence; here he revells the 109 s with `ExitCode=1`. **The border is the same and is no longer a package: it is from the machine.**
 
 ---
 
-## 5 · El camino (b), sin gastar un intento en averiguarlo
+## 5 · The way (b), without spending an attempt to find out
 
-`suelo-y-mcp.md` §3.3 dejó el camino (b) como *«encontrar y verificar una forma de desactivar el
-backend vLLM … no probada»*. Este encargo es el (a) y **no lo prueba**; deja sondeado el mapa por
-lectura, marcado `PENDIENTE` a propósito.
+`suelo-y-mcp.md` §3.3 left the road (b) as *«find and verify a way to deactivate the backend vLLM ... untested»*. This is the (a) and **don't try**; leaves the map sounded by reading, marked `PENDIENTE` intentionally.
 
-| Palanca | Qué haría | Estado |
+| Palanca | What would I do | Status |
 |---|---|---|
-| `marker_single --disable_ocr` | `builders/document.py:63` no llama al `OcrBuilder`; `scripts/convert.py:182-192` **ni importa** `SuryaInferenceManager` | **PENDIENTE** |
-| `SURYA_INFERENCE_AUTOSTART=False` | `spawn.py:261-265` lanza `SpawnError` **en vez de** `docker run` | **PENDIENTE** |
-| `SURYA_INFERENCE_BACKEND=llamacpp` | evita el contenedor, pero exige `llama-server`, **ausente del PATH** y sin gestor de paquetes | **PENDIENTE**, probablemente muerto |
-| `SURYA_INFERENCE_URL=<servidor>` | se ataca a un servidor OpenAI-compatible existente | **PENDIENTE** |
+| `marker_single --disable_ocr` | `builders/document.py:63` he doesn't call the `OcrBuilder`; `scripts/convert.py:182-192` **it doesn't matter** `SuryaInferenceManager` | **PENDING** |
+| `SURYA_INFERENCE_AUTOSTART=False` | `spawn.py:261-265` starts `SpawnError` **instead of** `docker run` | **PENDING** |
+| `SURYA_INFERENCE_BACKEND=llamacpp` | avoids the container, but demands `llama-server`, **absent from the PATH** and without packet manager | **PENDING**, probably dead |
+| `SURYA_INFERENCE_URL=<servidor>` | is attacked to an existing OpenAI-compatible server | **PENDING** |
 
-Dos avisos **MEDIDOS** por lectura, que ahorran un intento entero:
+Two notices **MEASURED** for reading, saving an entire attempt:
 
-1. **`--mode fast` no podía funcionar.** Sólo cambia el modelo de *layout* (`builders/layout.py:88-93`,
-   rf-detr local); el **reconocimiento** sigue yendo al VLM (`marker/models.py:54`,
-   `builders/ocr.py:99`). El intento 2 de worker10 no falló por mala suerte: `--mode` no toca esa
-   decisión.
-2. **`--mode quality` no existe** (`config/parser.py:86`: `click.Choice(["balanced","fast"])`), y
-   con `torch` CPU `converters/pdf.py:127-135` **ya elegía `fast` solo**. Es decir: worker10 pasó
-   explícitamente el valor que el programa iba a tomar por su cuenta — **no era una segunda
-   mitigación, era la misma**.
+1. **`--mode fast` it couldn't work.** Just change the model *layout* (`builders/layout.py:88-93`, local rf-detr); **recognition** keep going to the VLM (`marker/models.py:54`,
+   `builders/ocr.py:99`). I'm trying 2 of worker10 did not fail for bad luck: `--mode` does not make that decision.
+2. **`--mode quality` does not exist** (`config/parser.py:86`: `click.Choice(["balanced","fast"])`), and with `torch` CPU `converters/pdf.py:127-135` **I'll be right `fast` only**. That is, worker10 explicitly passed the value that the program was going to take on its own — **it wasn't a second mitigation, it was the same**.
 
-**Y ninguna palanca «hace funcionar» el OCR.** En surya 0.22.1 `recognition/`, `layout/` y
-`table_rec/` ya no traen modelo —sólo `__init__.py` y `schema.py`, delegando en el manager—, así
-que **no queda backend de reconocimiento local en torch**. Lo que dan es un **fallo declarado** en
-lugar de un contenedor. El desenlace probable del camino (b) es *«marker no hace OCR en esta
-máquina»*, no *«marker hace OCR en CPU»*.
+**And no lever "does work" the OCR.** In Southya 0.22.1 `recognition/`, `layout/` and
+`table_rec/` they don't bring model anymore — only `__init__.py` and `schema.py`, delegated to the manager—so, **no backend of local recognition in torch**. What they give is a **decision** instead of a container. The likely outcome of the road (b) is *«marker doesn't make OCR on this machine»*, no *«marker makes OCR on CPU»*.
 
 ---
 
-## 6 · El lock: la trampa 88 reproducida en esta tanda, y afinada
+## 6 · Lock: the pitfall 88 reproduced in this batch, and refined
 
-El encargo obliga a `tomar()`/`soltar()` en vez del `with` por la trampa 88. Las trampas 59 y 79
-obligan a lo otro: **medir también la versión histórica en la propia tanda** antes de publicar un
-ratio. Hecho, con `GPU_LOCK` apuntando a un fichero de **control** para no tocar el lock real
-(`medir_lock.py`, **medianas de n=9**):
+The order compels us to `tomar()`/`soltar()` instead of the `with` by the pitfall 88. The pitfalls 59 and 79 they force the other: **measure also the historical version in the very batch** before publishing a ratio `GPU_LOCK` pointing to a file **control** not to touch the real lock (`medir_lock.py`, **median n=9**):
 
-| Camino | Mediana | Rango | Trampa 88 (23/08) |
+| Camino | Median | Rank | Pitfall 88 (23/08) |
 |---|---|---|---|
 | `tomar()` + `soltar()` | **0,858 ms** | 0,768-7,796 | 1,341 ms |
 | `with gpu.Lock(...)` | **47,179 ms** | 42,683-52,245 | 47,483 ms |
-| `guardia()` sola | **48,720 ms** | 46,213-65,006 | (`nvidia-smi`, 46,9 ms) |
+| `guardia()` alone | **48,720 ms** | 46,213-65,006 | (`nvidia-smi`, 46,9 ms) |
 | **Ratio `with` / `tomar+soltar`** | **×54,99** | | ×35,4 |
 
-**La conclusión de la trampa 88 se confirma y su ratio no se transfiere.** El `with` reproduce al
-centésimo (47,179 frente a 47,483 ms) y `guardia()` sola cuesta **más que el `with` entero**, lo
-que confirma que *todo* el coste del `with` es la guardia y no el lock. Lo que se mueve es el
-denominador: `tomar+soltar` sale **0,858** frente a 1,341 ms, y con ello el ratio pasa de ×35,4 a
-**×55,0**. Si hubiera dividido mi 0,858 entre su 47,483 habría publicado ×55,3 y habría acertado
-por suerte; **el ratio es de la tanda, el hecho es del código.**
+**The conclusion of the pitfall 88 confirmed and its ratio is not transferred.** The `with` reproduces the centess (47,179 compared with 47,483 (ms) and `guardia()` alone costs **more than the `with` whole**, confirming that *all* the cost of `with` the guard is not the lock: `tomar+soltar` returns **0,858** compared with 1,341 ms, and with this the ratio passes from ×35,4 to
+**×55,0**. If I had divided my 0,858 between its 47,483 would have published ×55,3 and would have been successful by luck; **the ratio is of the batch, the fact is of the code.**
 
-*(El `tomar()` en frío del primer uso de un proceso es más caro: 7,41 ms en el intento 1 y 8,14 ms
-en la sonda, coherentes con el 7,796 del máximo de n=9. Un arnés que tome el lock una sola vez
-paga ese valor, no la mediana.)*
+*(The `tomar()` cold of the first use of a process is more expensive: 7,41 more in the attempt 1 and 8,14 ms in the probe, consistent with the 7,796 maximum n=9. A harness that takes the lock once pays that value, not the median.)*
 
 ---
 
-## 7 · Verificación de limpieza, y una diferencia entre mis dos arneses
+## 7 · Cleaning check, and a difference between my two harnesses
 
-**MEDIDO al terminar:**
+**I'm taking it when I'm done:**
 
 ```
 lock:         fichero inexistente · gpu.esta_libre() = True · gpu.dueno() = None
@@ -334,136 +263,100 @@ docker ps -a: los 5 de FileX en marcha + los 2 `Created` del 03/09 (16:17 y 16:2
 nvidia-smi:   2 022 MiB usados · 10 094 MiB libres  (base: 1 999 / 10 117)
 ```
 
-Ningún contenedor `surya-vllm-*` ni `filex-b3-sonda-*` sobrevive; ningún fichero fuera del
-destino. **Los dos contenedores en `Created` son del 03/09, anteriores a esta ronda, y no se han
-tocado**; los dos `filex-gpu-mutex.*.json` de `%TEMP%` son del **31/08**, 0 B y ajenos, tampoco.
+No container `surya-vllm-*` nor `filex-b3-sonda-*` survives; no file outside the destination. **The two containers in `Created` they're from the 03/09, before this round, and they haven't touched**; both `filex-gpu-mutex.*.json` of `%TEMP%` they're from the **31/08**, 0 B and others, either.
 
-### 7.1 Mi arnés dejó DOS procesos vivos 50 minutos, y el desechable con ellos
+### 7.1 My harness left DOS live processes 50 minutes, and the disposable with them
 
-**Esto lo encontró la verificación final, no el arnés, y es el hallazgo más accionable del día.**
+**This was found by the final verification, not the harness, and it is the most actionable finding of the day.**
 
-Al comprobar que no quedaba nada, apareció el desechable del intento 1 —
-`%TEMP%\filex-b3-i1-uuw_ncz5`— **todavía en disco**, con el `shutil.rmtree` del `finally`
-fallando con:
+When he found that nothing was left, the disposable of the attempt appeared 1 —
+`%TEMP%\filex-b3-i1-uuw_ncz5`— **still on disk**, with the `shutil.rmtree` of the `finally` failing with:
 
 ```
 PermissionError [WinError 32] El proceso no tiene acceso al archivo porque está siendo
 utilizado por otro proceso: 'C:\Users\krato\AppData\Local\Temp\filex-b3-i1-uuw_ncz5'
 ```
 
-**Y el directorio estaba VACÍO**, así que no era un fichero abierto: era el **`cwd`**. La cadena
-completa, MEDIDA:
+**And the directory was VACÍO**, so it wasn't an open file: it was the **`cwd`**. The complete chain, MEASURED:
 
-1. Mi arnés pasa `cwd=desechable` a `marker_single` (trampa 21: hay motores que escriben en el
-   `cwd`, así que se les da uno de usar y tirar).
-2. `surya` arranca **servidores locales de torch** con
-   `subprocess.Popen([sys.executable, "-m", <server>, …])` (`common/batch_service/client.py:47-71`)
-   — los de `fast_layout` y `ocr_error`, que **no** son Docker sino procesos, y **heredan el
+1. My harness passes `cwd=desechable` to `marker_single` (pitfall 21: there are engines that write in the
+   `cwd`, so they get one to use and throw).
+2. `surya` start **local torch servers** with
+   `subprocess.Popen([sys.executable, "-m", <server>, …])` (`common/batch_service/client.py:47-71`) — of the `fast_layout` and `ocr_error`, that **no** they're Docker but processes, and **inherit the
    `cwd`**.
-3. `marker_single` muere con `rc=1`… **y ellos no.** Sus descriptores lo dicen con nombre y hora:
-   `~/.cache/datalab/surya/fast_layout_server.json` (`pid 41452`, **04/09 08:15:47**) y
-   `ocr_error_server.json` (`pid 31624`, **04/09 08:16:00**) — mi intento 1 arrancó a las
-   **08:15:34**. `tasklist` los daba **vivos ~50 minutos después**.
-4. Con ese `cwd` retenido, el directorio no se puede borrar.
+3. `marker_single` dies with `rc=1`… **and they don't.** Your descriptors say it with name and time:
+   `~/.cache/datalab/surya/fast_layout_server.json` (`pid 41452`, **04/09 08:15:47**) and
+   `ocr_error_server.json` (`pid 31624`, **04/09 08:16:00**) — I try 1 he ripped off the
+   **08:15:34**. `tasklist` I gave them **live ~50 minutes later**.
+4. With that one `cwd` retained, the directory cannot be deleted.
 
-**Prueba causal, no correlación:** el mismo `rmtree` que devolvía `WinError 32` **funciona a la
-primera** después de un `taskkill /F` a esos dos PID. Un cambio, un efecto.
+**Causal test, no correlation:** the same `rmtree` that I returned `WinError 32` **works at the first** after a `taskkill /F` a those two PIDs. A change, an effect.
 
-**Y el fallo es mío, en dos sitios, los dos del mismo tipo:**
+**And the fault is mine, in two places, the two of the same kind:**
 
-- **Sólo mato el árbol en el camino de excepción.** Mi bucle hace
-  `if tope_alcanzado or proc.poll() is None: <matar hijos y padre>`. Cuando `marker` **termina
-  solo** —que es lo que pasó— esa rama no se ejecuta y **los huérfanos se quedan**. La limpieza
-  estaba escrita para el caso raro y no para el normal.
-- **`shutil.rmtree(..., ignore_errors=True)` se lo tragó.** El `finally` intentó borrar, falló, y
-  **no lo registró en ninguna parte**: el JSON declara el desechable como si se hubiera borrado.
-  Es un silencio que fabriqué yo, exactamente de la familia que este proyecto lleva 111 trampas
-  documentando.
+- **I just kill the tree on the emergency road.** My loop makes
+  `if tope_alcanzado or proc.poll() is None: <matar hijos y padre>`. When `marker` **ends up alone** —that's what happened—that branch doesn't run and **orphans stay**. The cleaning was written for the rare case and not for the normal.
+- **`shutil.rmtree(..., ignore_errors=True)` he swallowed it.** The `finally` tried to erase, failed, and
+  **he didn't record it anywhere**: JSON declares the disposable as if it had been erased.
+  It's a silence that I made, exactly from the family that this project carries 111 pitfall documenting.
 
-Nada de esto invalida las medidas de §3 y §4 —los huérfanos son dos servidores de layout de
-3,9 MB de RSS cada uno, no tocan la GPU y aparecen *después* del `rc`—, pero **es justo el
-material de la trampa 47**: *«un `taskkill /F` no ejecuta `finally`: deja un desechable de R18 por
-conversión en vuelo, y el `%TEMP%` llegó a 978 directorios en menos de cinco horas»*. Aquí no hizo
-falta ni un `taskkill`: **basta con que el motor termine normalmente y deje hijos vivos.**
+None of this invalidates the measures of §3 and §4 —orphans are two servers of layout 3,9 MB of RSS each, do not touch the GPU and appear *after* of the `rc`—, but **is just the material of the pitfall 47**: *«a `taskkill /F` no `finally`: leave a disposable R18 by conversion to flight, and `%TEMP%` he came to 978 directories in less than five hours»*. There was no need for a `taskkill`: **enough the engine ends normally and leaves alive children.**
 
-Ya está limpio: los dos PID matados y el desechable borrado, verificado con `os.path.exists`.
+It's already clean: the two killed PIDs and the disposable erased, verified with `os.path.exists`.
 
-### 7.2 Un defecto de MI instrumento, con control positivo
+### 7.2 A defect of MY instrument, with positive control
 
-El coordinador observó, desde fuera, que tras la sonda el fichero de lock nombraba
-`B3-sonda-vllm` con un `winpid` ya muerto, mientras que mi JSON declaraba
-`lock_libre_tras_soltar = True`. Cuando fui a mirarlo **el fichero ya no existía**, así que **no
-puedo afirmar el mecanismo de ese episodio concreto** y lo dejo como observación —una explicación
-plausible no es un mecanismo (trampa 36)—.
+The coordinator observed, from the outside, that after the probe the lock file named
+`B3-sonda-vllm` with a `winpid` already dead, while my JSON declared
+`lock_libre_tras_soltar = True`. When I went to look at him **the file no longer existed**, so **I can't say the mechanism of that particular episode** and I leave it as an observation—a plausible explanation is not a mechanism (pitfall 36)—.
 
-**Lo que sí queda MEDIDO, con control positivo determinista, es que mi campo no podía haberlo
-visto.** Escribiendo a mano un fichero de lock con un dueño ajeno y muerto, sobre un `GPU_LOCK`
-de control:
+**What is left of MEASURE, with positive deterministic control, is that my field could not have seen it.** Writing a lock file with a dead and old owner, about a `GPU_LOCK` control:
 
-| Estado | `gpu.esta_libre()` | `gpu.dueno()` |
+| Status | `gpu.esta_libre()` | `gpu.dueno()` |
 |---|---|---|
-| fichero de lock **presente**, dueño ajeno muerto | **`True`** | **`None`** |
+| file lock **present**, owner of a foreigner dead | **`True`** | **`None`** |
 
-**Las dos funciones miran el mutex `Global\`, no el fichero.** Así que un arnés que declare «lock
-libre» con `esta_libre()` está declarando *«el mutex está libre»*, que es **la mitad de la
-exclusión**: mientras 24 de los 25 arneses `.py` sigan tomando `O_CREAT|O_EXCL` sobre el fichero
-(trampa 96), un fichero huérfano **es** exclusión para ellos y **es** invisible para esta
-comprobación. Es la media exclusión de las trampas 77 y 96 vista desde el lado del *testigo* en
-vez del lado del *tomador*, y la trampa 44 en su forma exacta: **un campo honesto —el mutex está
-libre— con un nombre que promete más de lo que mira.**
+**The two functions look at the mutex `Global\`, not the file.** So a harness that declares "freelock" with `esta_libre()` he's declaring *«the mutex is free»*, which is **half of the exclusion**: while 24 of the 25 test harnesses `.py` continue to take `O_CREAT|O_EXCL` about the file (pitfall 96), an orphan file **is** exclusion for them and **is** invisible to this check, it's the average exclusion of the pitfalls 77 and 96 view from the side of the *witness* in
+time on the side of *taken*, and the pitfall 44 in its exact form: **an honest field — the mutex is free — with a name that promises more than it looks.**
 
-Un arnés que quiera decir «no dejé el lock puesto» tiene que comprobar **las dos poblaciones**:
-`esta_libre()` **y** `os.path.exists(gpu.fichero_lock())`. Mis dos arneses comprobaban una.
+A harness that means "I didn't leave the lock" has to check **the two populations**:
+`esta_libre()` **and** `os.path.exists(gpu.fichero_lock())`. My two harnesses checked one.
 
 ---
 
-## 8 · Qué queda `PENDIENTE`
+## 8 · What's left `PENDIENTE`
 
-- **La medida de `B3` (tiempo/VRAM/CER de `marker`) sigue sin existir, y por el camino (a) no va a
-  existir en esta máquina** mientras el driver sea CUDA 12.8. No es un pendiente de trabajo: es un
-  bloqueo con causa.
-- **`VLLM_DOCKER_IMAGE` con una imagen `cu12x`** — la única palanca que podría revivir el camino
-  (a). Decenas de GB y sin garantía de que sirva el modelo. **PENDIENTE**, y cambia el sujeto.
-- **El camino (b) entero** (§5): las cuatro palancas están localizadas y ninguna ejecutada.
-- **Si `.venv-marker` (1 205 MB) sale o se queda** en la lista protegida: sigue siendo decisión del
-  maestro. Con lo de hoy hay un argumento nuevo que antes no había —**su motor de OCR no puede
-  funcionar en esta máquina con este driver**—, pero la decisión no es mía.
-- **No se ha medido** si `marker` produce algo útil con `--disable_ocr` sobre un PDF con capa de
-  texto, que es justo el caso de `tipico_texto.pdf`. Es la vía más barata de sacar `B3` del
-  bloqueo y **está sin tocar**.
+- **The measure `B3` (time/VRAM/CER `marker`) still does not exist, and by the way (a) will not exist in this machine** while the driver is CUDA 12.8. It's not a work slope: it's a cause block.
+- **`VLLM_DOCKER_IMAGE` with an image `cu12x`** — the only lever that could relive the path (a). Tens of GB and no guarantee that it will serve the model. **PENDING**, and change the subject.
+- **The whole path (b)** (§5): the four levers are located and no one executed.
+- **If `.venv-marker` (1 205 MB) departs or stays** on the protected list: it remains the teacher's decision. With today there is a new argument that before there was no —**your OCR engine cannot work on this machine with this driver**—, but the decision is not mine.
+- **It hasn't been measured** if `marker` produces something useful with `--disable_ocr` about a PDF with a text layer, which is just the case `tipico_texto.pdf`. It's the cheapest way to get out `B3` of the blockade and **it's not touching**.
 
 ---
 
-## 9 · Texto propuesto para el maestro
+## 9 · Proposed text for the teacher
 
-**No he editado `ESTADO-Y-REPARTO.md` ni `CLAUDE.md`** (hay otro worker dentro). Propongo:
+**I haven't edited `ESTADO-Y-REPARTO.md` nor `CLAUDE.md`** (there is another worker within). I propose:
 
-### 9.1 Registro del informe (tabla de §1), para que `ci/integridad.py` pase
+### 9.1 Report registration (Table of §1), for that `ci/integridad.py` pass
 
-`ci/integridad.py` da hoy **`FALLA: informes-registrados`** con
-`marker-con-lock.md` — y **es correcto que falle**: el informe existe y no está
-citado. **No lo he registrado yo porque el registro vive en `ESTADO-Y-REPARTO.md`**, que el
-encargo me prohíbe tocar por haber otro worker dentro. Las otras ocho comprobaciones están en
-verde. Línea propuesta:
+`ci/integridad.py` today **`FALLA: informes-registrados`** with
+`marker-con-lock.md` — and **it's correct that I fail**: the report exists and is not quoted. **I haven't checked it out because the record lives in `ESTADO-Y-REPARTO.md`**, that the order forbids me to play for having another worker inside. The other eight checks are in green:
 
-> | 04/09 | **`bench/marker-con-lock.md`** (worker1, carril `gpu/marker-con-lock`) | **`B3` cerrado por BLOQUEO, con la causa raíz medida — y no es la que nadie esperaba.** Tomado el lock de GPU (camino (a) de `suelo-y-mcp.md` §3.3) y dejando que `marker` use la tarjeta, `marker_single` da **`rc=1` a los 643,87 s sin producir `.md`**. El contenedor **sí arranca** esta vez (la imagen ya estaba, 31,8 GB, etiquetada el 03/09) y muere a los **109,2 s** con **`ExitCode=1`, `OOMKilled=false`** y `RuntimeError: The NVIDIA driver on your system is too old (found version 12080)`: la imagen trae **`torch 2.11.0+cu130`** y la máquina es **driver 572.61 / CUDA 12.8**. **No es VRAM** —pico 2 083 MiB sobre 1 999 de base, +84 MiB, y `OOMKilled=false`—, lo que **refuta la predicción que este mismo informe registró antes de medir** (`b5db2f7`: «fallará por VRAM, 0,85×12 288 = 10 444 > 10 100»). Es el par (imagen, driver): la trampa 13 otra vez, con otro motor y sin caer a CPU en silencio. Localizado además el mecanismo que `suelo-y-mcp.md` §3.2 dejó como conjetura — `surya/inference/__init__.py:50` usa **`nvidia-smi -L` como TERCER criterio** de `_has_nvidia_gpu()`, por eso un `torch +cpu` no impide nada— y por qué `--mode fast` no podía funcionar (sólo cambia el layout; `--mode quality` ni existe, y con torch CPU `fast` ya era el defecto). Reproducida en esta tanda la trampa 88: `tomar+soltar` **0,858 ms** frente a `with` **47,179 ms** (n=9) → **×55,0**, y `guardia()` sola cuesta más que el `with` entero. Propuesta de **trampa 112** dentro del informe |
+> | 04/09 | **`bench/marker-con-lock.md`** (worker1, lane `gpu/marker-con-lock`) | **`B3` closed by BLOQUEO, with the root cause measured — and it is not the one that no one expected.** Take the GPU lock (camino (a) `suelo-y-mcp.md` §3.3) and letting it `marker` use the card, `marker_single` gives **`rc=1` to the 643,87 without producing `.md`**. The container **yes, it does** this time (the image was already in, 31,8 GB, tagged the 03/09) and dies to the **109,2 s** with **`ExitCode=1`, `OOMKilled=false`** and `RuntimeError: The NVIDIA driver on your system is too old (found version 12080)`: the image brings **`torch 2.11.0+cu130`** and the machine is **driver 572.61 / CUDA 12.8**. **It's not VRAM** —peak 2 083 MiB on 1 999 base, +84 MiB, and `OOMKilled=false`—, what **refutes the prediction that this same report recorded before measuring** (`b5db2f7`: «it'll fail for VRAM, 0,85×12 288 = 10 444 > 10 100»). It's the pair (image, driver): the pitfall 13 again, with another engine and without falling to CPU in silence. Also located the mechanism that `suelo-y-mcp.md` §3.2 left as a guess — `surya/inference/__init__.py:50` uses **`nvidia-smi -L` as the Third Criteria** of `_has_nvidia_gpu()`, that's why a `torch +cpu` it does not prevent anything—and why `--mode fast` could not work (only change the layout; `--mode quality` and with CPU torch `fast` was already the defect. Reproduced in this batch the pitfall 88: `tomar+soltar` **0,858 ms** compared with `with` **47,179 ms** (n=9) → **×55,0**, and `guardia()` alone costs more than the `with` whole. Proposal **pitfall 112** within the report |
 
-### 9.2 Fila `B3` del inventario (línea 285, tres columnas)
+### 9.2 Row `B3` inventory line 285, three columns)
 
-> | **B3** | *(se conserva lo tachado y lo de worker10)* … **CAUSA RAÍZ MEDIDA el 04/09/2026 por worker1** (`bench/marker-con-lock.md`), **por el camino (a): con el lock de GPU tomado y dejando que `marker` use la tarjeta.** El contenedor **arranca** —la imagen `vllm/vllm-openai:v0.20.1` ya está en la máquina, 31,8 GB, `LastTagTime` del 03/09, y el 31/08 no estaba— y **muere a los 109,2 s con `ExitCode=1` y `OOMKilled=false`**: `RuntimeError: The NVIDIA driver on your system is too old (found version 12080)`. La imagen trae **`torch 2.11.0+cu130`** (medido con `docker run --entrypoint python3`) y esta máquina es **driver 572.61 / CUDA 12.8**. **`marker_single` devuelve `rc=1` a los 643,87 s y NO produce `.md`, así que no hay CER que publicar** —publicar 100 % sería la trampa 99—. **No es VRAM**: pico 2 083 MiB sobre 1 999 de base. **Es del par (imagen, driver) y no la evita ninguna variable de entorno de `marker`/`surya`**: las dos salidas son actualizar el driver —decisión del usuario, con `.venv-ai`/`.venv-paddle`/`.venv-mcp-md` declarados frágiles enfrente— o `VLLM_DOCKER_IMAGE` con una imagen `cu12x`, decenas de GB y sin garantía. **`B3` se cierra por decisión, igual que `B4` (surya) y `B5` (MinerU), y por el MISMO mecanismo — que ahora tiene número: el contenedor vLLM no puede funcionar en esta máquina con este driver, y eso convierte tres descartes separados en un solo hecho de máquina.** Queda sin probar la vía más barata para sacarlo del bloqueo: `marker_single --disable_ocr` sobre un PDF que **ya tiene capa de texto**, que es justo el caso de `tipico_texto.pdf` | 🔴 **CERRADO POR BLOQUEO, causa raíz medida (driver CUDA 12.8 vs imagen cu130)** · `bench/marker-con-lock.md` |
+> | **B3** | *(the tachado and the worker10)* … **CAUSA RAÍZ MEASURED 04/09/2026 per worker1** (`bench/marker-con-lock.md`), **along the way (a): with the GPU lock taken and letting it `marker` use the card.** The container **start** —image `vllm/vllm-openai:v0.20.1` it's already on the machine, 31,8 GB, `LastTagTime` of the 03/09, and the 31/08 I wasn't—and **dies to the 109,2 s with `ExitCode=1` and `OOMKilled=false`**: `RuntimeError: The NVIDIA driver on your system is too old (found version 12080)`. The image brings **`torch 2.11.0+cu130`** (measured with `docker run --entrypoint python3`) and this machine is **driver 572.61 / CUDA 12.8**. **`marker_single` returns `rc=1` to the 643,87 and does not produce `.md`, so there's no CER to publish** —publish 100 % it would be the pitfall 99—. **It's not VRAM**: peak 2 083 MiB on 1 999 base. **It is of the pair (image, driver) and does not prevent any variable of environment `marker`/`surya`**: the two outputs are to update the driver — user decision, with `.venv-ai`/`.venv-paddle`/`.venv-mcp-md` declared fragile compared with them—or `VLLM_DOCKER_IMAGE` with an image `cu12x`, tens of GB and no guarantee. **`B3` closes by decision, just like `B4` (and `B5` (MinerU), and for the SAME mechanism — which now has number: the vLLM container cannot work on this machine with this driver, and that converts three separate discards into a single machine fact.** It's not the cheapest way to get him out of the block: `marker_single --disable_ocr` about a PDF **already has a text layer**, that is fair the case of `tipico_texto.pdf` | 🔴 **CLOSED BY BLOCK, root cause measured (driver CUDA 12.8 vs image cu130)** · `bench/marker-con-lock.md` |
 
-### 9.3 Retirada de un dato caducado en `CLAUDE.md` §1
+### 9.3 Withdrawal of a datum expired `CLAUDE.md` §1
 
-La fila de `.wslconfig` dice *«los 2 vCPU y 1,9 GiB de la VM de Docker»*. **Hoy son `memory=10GB`
-y `processors=6`**, confirmado desde el otro lado por `docker info` (9,71 GiB, 6 CPU). La regla no
-cambia; la cifra sí, y se usa para razonar.
+The row of `.wslconfig` says *«the 2 vCPU and 1,9 GiB of the VM of Docker»*. **Today they are `memory=10GB` and `processors=6`**, confirmed from the other side by `docker info` (9,71 GiB, 6 CPU). The rule does not change; the number does, and is used to reason.
 
-### 9.4 Trampas candidatas (si el maestro las acepta, **al final**, como 112 y 113)
+### 9.4 Nominee pitfalls (if the teacher accepts them, **at the end**, as 112 and 113)
 
-Las dos salen de defectos de **mi propio instrumento**, no de los motores medidos. La 112 es la
-más accionable: afecta a cualquier arnés del proyecto que dé un `cwd` desechable a un motor que
-arranque servidores propios.
+Both of them come out of flaws **my own instrument**, not the engines measured 112 is the most actionable: it affects any project harness that gives a `cwd` disposable to a motor that boots own servers.
 
-> 112. **Un motor puede TERMINAR bien y dejar hijos vivos que retienen el desechable por su `cwd`, y la limpieza escrita para el camino de excepción no se ejecuta en el normal — MEDIDO el 04/09 con prueba causal** (`bench/marker-con-lock.md` §7.1). `marker_single` murió con `rc=1` y **sus dos servidores locales de surya siguieron vivos ~50 minutos** —`fast_layout` (`pid 41452`) y `ocr_error` (`pid 31624`), arrancados con `Popen([sys.executable, "-m", <server>])` y por tanto **hijos que heredan el `cwd`**—, así que el `shutil.rmtree` del `finally` falló con **`WinError 32` sobre un directorio VACÍO**: no era un fichero abierto, era el `cwd`. El mismo `rmtree` **funciona a la primera** tras un `taskkill /F` a esos dos PID. Dos errores propios lo hicieron invisible: (a) la matanza del árbol estaba bajo `if tope_alcanzado or proc.poll() is None`, es decir **sólo en el camino de excepción**, y el motor terminó solo; y (b) **`ignore_errors=True` se tragó el fallo sin registrarlo**, así que el JSON declaraba el desechable borrado. Amplía la trampa 47: allí hacía falta un `taskkill` para dejar desechables huérfanos; **aquí basta con que el motor termine normalmente**. Y amplía la 37 por el otro lado: se vigilaban los hijos **Docker** —que sí se mataban con `docker rm -f`— y no los hijos **proceso**, que en surya 0.22.1 son la mitad de la arquitectura (`cleanup_kind: "process"` frente a `"docker"`, y el propio descriptor lo dice). **Mata el árbol también cuando el proceso sale con éxito, y que el borrado del desechable REGISTRE su fallo en vez de tragárselo.**
+> 112. **A motor can TERMINATE well and leave live children who hold the disposable for their `cwd`, and written cleaning for the emergency road is not executed in the normal — 04/09 with causal test** (`bench/marker-con-lock.md` §7.1). `marker_single` died with `rc=1` and **their two local southern servers were still alive ~50 minutes** —`fast_layout` (`pid 41452`) and `ocr_error` (`pid 31624`), with the `Popen([sys.executable, "-m", <server>])` and therefore **children who inherit `cwd`**—, so the `shutil.rmtree` of the `finally` failed with **`WinError 32` about a directory**: it wasn't an open file, it was the `cwd`. The same `rmtree` **works at the first** behind a `taskkill /F` two mistakes made it invisible: (a) the slaughter of the tree was under `if tope_alcanzado or proc.poll() is None`, that is **only on the road of exception**, and the engine ended alone; and (b)) **`ignore_errors=True` the bug was swallowed without registering**, so the JSON declared the disposable erased 47: there was a need for a `taskkill` to leave disposable orphans; **here's enough that the engine is usually finished**. And expand the 37 on the other side: the children were watched **Docker** —that they did kill themselves with `docker rm -f`— and not the children **process**, in Southya 0.22.1 are half of the architecture (`cleanup_kind: "process"` compared with `"docker"`, and the descriptor himself says so). **Kill the tree also when the process successfully leaves, and that the removal of the disposable REGISTRates its failure instead of swallowing it.**
 >
-> 113. **Un testigo de «no dejé el lock puesto» puede mirar sólo una de las dos poblaciones de la exclusión, y el campo que lo dice es honesto — MEDIDO el 04/09 con control positivo** (`bench/marker-con-lock.md` §7.2). `gpu.esta_libre()` y `gpu.dueno()` consultan el **mutex `Global\`**; con un fichero de lock **presente** y de dueño ajeno muerto devuelven **`True`** y **`None`**. La trampa 96 ya midió que *el viejo sigue siendo la exclusión hasta que migre el último consumidor* —**24 de 25 arneses `.py` toman `O_CREAT|O_EXCL` sobre el fichero**—, así que un fichero huérfano **es** exclusión para ellos y **es invisible** para este testigo. Es la trampa 44 en su forma exacta: **el campo dice la verdad («el mutex está libre») y su nombre promete otra cosa («el lock está libre»)**, y por eso nadie lo discute. Un arnés que declare limpieza tiene que comprobar **las dos**: `esta_libre()` **y** `os.path.exists(gpu.fichero_lock())`. Corolario que amplía la 77: **media exclusión es peor que ninguna, y medio TESTIGO es peor todavía**, porque el de la mitad buena informa en verde.
+> 113. **A witness of "I didn't leave the lock" can look at only one of the two exclusion populations, and the field that says it is honest — 04/09 with positive control** (`bench/marker-con-lock.md` §7.2). `gpu.esta_libre()` and `gpu.dueno()` consult **mutex `Global\`**; with a lock file **present** and of the owner of a dead man return **`True`** and **`None`**. Pitfall 96 he's already measured *the old one is still the exclusion until the last consumer is mined* —**24 of 25 test harnesses `.py` take `O_CREAT|O_EXCL` about the file**—, so an orphan file **is** exclusion for them and **it's invisible** for this witness, it's the pitfall 44 in its exact form: **the field says the truth (“the mutex is free”) and its name promises something else (“the lock is free”»)**, and that's why no one argues **both**: `esta_libre()` **and** `os.path.exists(gpu.fichero_lock())`. Corolary that expands the 77: **half exclusion is worse than any, and half TESTIGO is worse still**, 'Cause the good half reports in green.

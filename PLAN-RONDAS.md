@@ -1,215 +1,94 @@
-# FileX · Plan de trabajo por rondas
+# FileX development rounds
 
-**En ejecución · 23/12/2026.** Base de planificación
-`30a5627`. El seguimiento de cada problema vive en [PENDIENTE.md](PENDIENTE.md).
-Este plan indica quién puede empezar, qué debe entregar y qué depende de ello.
+> This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/PLAN-RONDAS.md)
 
-## Resultados de las rondas locales
+Updated 23 December 2026. The plan starts at `30a5627` and records deliverables and dependencies. The [roadmap](PENDIENTE.md) tracks individual issues. See [Round 12](bench/ronda-12.md) for the latest checks.
 
-### Ronda 11 local · Prioridad P1
+## Local results
 
-**MEDIDO · 23/12/2026.** En `nucleo/r11-p1`, a partir de la ronda 10,
-las 233 entradas directas conservaron veredicto y cobertura. Las 243
-cadenas pasaron de 166 a 206 completas, de 45 a cero parciales y de 32 a
-37 avisos. Las cinco imágenes JPG nuevas con aviso muestran un solo cuadro.
-No falló ninguna cadena. El [informe de R11](bench/ronda-11.md) distingue
-las propiedades verificadas de los controles específicos de las muestras.
+### Round 11 local · Priority P1
 
-La CLI incorpora PDF buscable con Tesseract, OCR por filas a petición y
-combinación de texto nativo y reconocido dentro de una página. Se midieron
-[tres tamaños en CPU y tres resoluciones del inventario de R8](PLAN-OCR-GPU.md#ronda-11--ocr-en-cpu).
+**MEASURED · 23 December 2026.** On `nucleo/r11-p1`, all 233 direct entries retained their Round 10 verdict and coverage. Of 243 multi-step routes, completed routes rose from 166 to 206, partial results fell from 45 to zero and warnings rose from 32 to 37. The five additional warnings concern single-frame JPG outputs. No route failed. The [Round 11 report](bench/ronda-11.md) distinguishes properties verified by FileX from checks specific to the samples.
 
-**PENDIENTE.** Segundo equipo físico, Linux nativo, instalación aislada
-de los seis motores, CUDA y NVENC compatibles en Windows. El PR de las
-rondas 1–8 conserva el corte anterior.
+The CLI now supports searchable PDFs with Tesseract, optional row-based OCR and combining native and recognized text on one page. We tested [three CPU input sizes and three resolutions of the Round 8 inventory](PLAN-OCR-GPU.md#round-11--ocr-on-cpu).
 
-### Ronda 10 local · Prioridad P1
+**PENDING at the end of Round 11.** Validation on a second physical machine, native Linux, isolated installation of all six engines and compatible CUDA and NVENC on Windows. At this point the pull request still reflected rounds 1–8.
 
-**Corte del 23/12/2026.** Rama `nucleo/r10-p1` a partir de `d615d96`.
-El PR #38 conserva el corte anterior. Con Python 3.11 y seis motores en
-Windows se repitieron las 233 entradas en una caché nueva. Las cinco
-omisiones por identidad o bloqueo no cambiaron. De las otras 228, todas
-dieron `ok`. Solo cambiaron los cinco pares de Calibre. Se renovaron los
-173 sondeos de la instalación, con huella de contrato `9804c11b617a0c69`.
-Se importaron las 233 entradas en otra caché sin ejecutar conversiones ni
-cambiar veredictos o cobertura. La instalación del paquete sin red y las
-nueve comprobaciones de integridad pasaron.
+### Round 10 local · Priority P1
 
-**Regresión de Windows.** La suite completa ejecutó 838 casos en 651,56 s,
-con 831 aprobados, siete omisiones y cero fallos. Se repitieron 58 pruebas
-de OCR, PDF y auditoría, incluidas dos añadidas durante la suite. Pasaron
-las cinco de geometría tras generar el PNG a 400 ppp. Las seis omisiones
-restantes se deben a tres pruebas NVENC, una de CUDA, una conversión que
-ya no rasteriza y la sustitución de un archivo abierto en Windows. La GPU
-tenía 3.977 MiB libres en la consulta de esta ronda. Se mantuvo el umbral
-de 6.000 MiB. Los [ensayos de CPU](PLAN-OCR-GPU.md#ronda-10--ocr-en-cpu)
-incluyen perfiles, giros, márgenes escaneados, PDF y consumo de memoria.
+**23 December 2026.** Branch `nucleo/r10-p1` started at `d615d96`. At that time PR #38 reflected the previous snapshot. We tested all 233 entries with a fresh cache, Python 3.11 and six engines on Windows. The five skips for identity conversions or blocked operations were unchanged. All other 228 entries returned `ok`. Only the five Calibre pairs changed. We refreshed 173 installation probes with contract fingerprint `9804c11b617a0c69` and imported the 233 entries into another cache. The import preserved verdicts and coverage without rerunning conversions. Offline package installation and all nine integrity checks passed.
 
-**Libros.** El lector de EPUB, MOBI6 y KF8 comprueba el texto en orden,
-autores, título y alternativas, además de la guía del índice cuando la
-fuente la declara. Solo distingue un índice generado si sus enlaces y
-anclas concuerdan. En las cinco muestras se cambió una cifra y apareció
-D9. En PalmDB un final truncado produjo G2 y el cifrado quedó parcial.
-El escritor MOBI6 de la imagen de referencia descartaba el atributo
-`alt`. Se conserva por aparición durante la conversión en ese proceso
-de Calibre, antes de que se calculen posiciones y compresión. El cambio
-depende de la interfaz interna de MobiMLizer. Se releyeron las tres
-descripciones, incluso con la misma imagen en tres capítulos. Las cinco
-salidas ilustradas mantienen el cotejo visual separado de la cobertura
-general. MOBI6 vuelve a comprimir sus imágenes.
+**Windows regression tests.** The full suite ran 838 cases in 651.56 seconds, with 831 passes, seven skips and zero failures. We reran 58 OCR, PDF and audit tests, including two added during the run. The five geometry tests passed after generating the PNG at 400 dpi. The remaining six skips involved three NVENC tests, one CUDA test, a conversion that no longer rasterizes and replacement of an open Windows file. The GPU had 3,977 MiB free, below the 6,000 MiB threshold. The [CPU tests](PLAN-OCR-GPU.md#round-10--ocr-on-cpu) covered profiles, rotation, scanned margins, PDF files and memory use.
 
-**Rutas.** Con las firmas anteriores invalidadas se eligieron 251 cadenas.
-El recuento siguiente usa los sondeos renovados y la instalación de seis
-motores. Entre 1.225 pares hubo 35 identidades, 731 sin ruta, 216 directas
-y 243 cadenas. Siete recorridos variaron respecto de R9, todos con `ok`
-antes y después. Se repitieron las 243 cadenas. Los controles del
-[auditor](scripts/auditar_cadenas.py) usan las muestras de certificación.
-Para reproducirlos, ejecutar por separado
-`python scripts/matriz_rutas.py --instalacion --grupo A3 --ejecutar --auditar --salida A3.json`
-y el mismo comando con `B3` y otro nombre de archivo. Las tres imágenes sin
-referencia ráster requieren Tesseract con el idioma inglés.
+**Books.** The EPUB, MOBI6 and KF8 reader checks text order, authors, title, alternative text and any declared table of contents. It recognizes a generated index only when links and anchors agree. Changing a digit triggered D9 on all five samples. Truncating the end of a PalmDB file produced G2. Encrypted files received partial coverage.
 
-| Resultado de R9 | Resultado de R10 | Cadenas | Contraste final |
+The reference image's MOBI6 writer dropped the `alt` attribute. FileX now preserves it for each occurrence inside the Calibre process before calculating positions and compressing the output. This depends on MobiMLizer internals. We read back all three descriptions even when the same image appeared in three chapters. For all five illustrated outputs, visual comparisons remain separate from general coverage. MOBI6 recompresses images.
+
+**Routes.** With the old signatures invalidated, the planner initially selected 251 multi-step routes. After refreshing the probes for six installed engines, the 1,225 pairs comprised 35 identity pairs, 731 unreachable pairs, 216 direct routes and 243 multi-step routes. Seven routes changed since Round 9 and retained `ok` before and after the change. We reran all 243 multi-step routes. The [auditor](scripts/auditar_cadenas.py) uses certification samples.
+
+Run `python scripts/matriz_rutas.py --instalacion --grupo A3 --ejecutar --auditar --salida A3.json` and repeat with group `B3` and a separate output filename. The three images without a raster reference require Tesseract with English language data.
+
+| Result of R9 | Result of R10 | Multi-step routes | End contract |
 |---|---|---:|---|
-| Correcto | Correcto | 147 | Marcadores, imágenes o iconos |
-| Parcial | Correcto | 19 | Se completó el cotejo de libros |
-| Parcial | Parcial | 20 | Marcadores en AZW3 y MOBI procedentes de diez formatos |
-| Parcial | Parcial | 20 | Imágenes desde GIF hacia AVIF, PDF, TIFF y WebP |
-| Parcial | Parcial | 5 | JPG más próximo al último cuadro del GIF |
-| Aviso | Aviso | 19 | ICO limitado a 256 píxeles |
-| Aviso | Aviso | 13 | Selección preventiva o efectiva de la primera página |
+| Correct | Correct | 147 | Bookmarks, images or icons |
+| Partial | Correct | 19 | The collection of books was completed |
+| Partial | Partial | 20 | Bookmarks AZW3 and MOBI from ten formats |
+| Partial | Partial | 20 | Images from GIF to AVIF, PDF, TIFF and WebP |
+| Partial | Partial | 5 | JPG closer to the last GIF picture |
+| Warning | Warning | 19 | ICO limited to 256 pixels |
+| Warning | Warning | 13 | Preventive or effective selection of the first page |
 
-Los 101 cotejos de marcadores, 3 por OCR, 119 de miniaturas y 20 de ICO
-pasaron tras repetir cuatro contrastes de imagen. Se conservó el umbral
-de 0,12 de error relativo a la tinta. Para DOCX → PNG → JPG el error
-bajó de 0,144802 a 0,034653 igualando espacio de color, canal alfa y
-filtro de reducción. El texto también coincidió. Los 19 ICO con aviso
-contenían 137 imágenes y se cotejaron 5.226.496 píxeles. El ICO de SVG
-no requirió reducción. En los seis avisos de
-MOBI se eligió la primera de tres páginas. Los seis PDF intermedios de
-AZW3 y el de EPUB tenían una página. En las cinco salidas JPG de vídeo
-solo se representa un cuadro, el 25 de AVI y el 24 en las restantes.
-En los otros veinte destinos de vídeo se cotejaron en orden los 24 o 25
-cuadros de cada salida. De los veinte libros parciales, dieciocho
-procedían de EPUB de Pandoc y dos de EPUB de Calibre.
-Estos controles no demuestran que se conserven el sonido, los tiempos,
-la tipografía ni todas las palabras del original.
+The 101 markers' cloves, 3 by OCR, 119 miniatures and 20 ICO passed after repeating four contrasts of image. The threshold of 0,12 of error relative to ink. For DOCX → PNG → JPG error came down 0,144802 to 0,034653 matching color space, alpha channel and reduction filter. The text also coincided 19 ICO with notice contained 137 pictures and they clogged 5.226.496 pixels
+did not require reduction. In the six MOBI warnings, the first three-page was chosen AZW3 and the EPUB had a page. In the five JPG video outputs only one picture is represented, the 25 AVI and the 24 the remaining.
+In the other twenty video destinations, the 24 or 25 pictures of each output. Of the twenty partial books, eighteen came from Pandoc EPUB and two from Calibre EPUB.
+These controls do not show that the sound, the times, the typography or all the words of the original are preserved.
 
-**Formatos.** El lector de OpenDML comprueba segmentos, tamaños, índices
-y recuentos por pista para el perfil DIB24 descrito en PENDIENTE. En PDF
-se admiten suplementos `/XRefStm` de objetos comprimidos sin ambigüedad
-entre la tabla y el flujo. Ghostscript 10.08 en modo estricto confirmó las
-páginas de 105 y 104 píxeles de la revisión híbrida y las cuatro de la
-revisión siguiente. Los 24 PDF del corpus conservaron su resultado. Se
-mantiene P1 al alternar directamente tabla y flujo con `/Prev`. Ghostscript
-rechazó cuatro controles en modo estricto y al repararlos llegó a devolver
-cuatro páginas en lugar de una.
+**Formats.** The OpenDML reader checks segments, sizes, indices and track accounts for the profile DIB24 described in PENDING. In PDF, supplements are allowed `/XRefStm` of unspoilt compressed objects between the board and the flow. Ghostscript 10.08 in strict mode confirmed the pages of 105 and 104 pixels of the hybrid review and the four of the following revision 24 PDF of the corpus retained its result
+retains P1 to switch directly board and flow with `/Prev`. Ghostscript rejected four controls in strict mode and when repairing them he returned four pages instead of one.
 
-**Distribución.** Se mantiene la receta de Docker con base por digest para
-este corte local. Una reconstrucción cambia la identidad de la imagen y
-exige medir sus aristas. No se subió una imagen ni se cambió el registro.
+**Distribution.** Docker's recipe is maintained with a digestive basis for this local court. A reconstruction changes the image's identity and demands measuring its edges. No image was uploaded or the record changed.
 
-### Ronda 9 local · Resultados del 23/12/2026
+### Round 9 · Results on 23 December 2026
 
-**Corte de las rondas 1–8.** El [PR #38](https://github.com/edicius2002/FileX/pull/38)
-está en borrador contra `main` en `f6ed2ab`. Pasaron integridad, Linux con
-Python 3.11, 3.12 y 3.13, Windows con 3.11 y la [comparación manual de
-Linux](https://github.com/edicius2002/FileX/actions/runs/51303703778).
-Se midieron 53 módulos aptos en ambos ejecutores. En ausencia de Calibre se
-omite el ensayo que necesita libros intermedios. La sonda de Windows escapa
-los bytes de las cabeceras al imprimirlos en la consola. El trabajo siguiente
-está en `nucleo/r9-fidelidad` y queda fuera de ese PR.
+**Cutting rounds 1–8.** The [PR #38](https://github.com/edicius2002/FileX/pull/38) it's in draft against `main` in `f6ed2ab`. They passed integrity, Linux with Python 3.11, 3.12 and 3.13, Windows with 3.11 and the [manual comparison of Linux](https://github.com/edicius2002/FileX/actions/runs/51303703778).
+They were measured 53 modules suitable for both executioners. In the absence of Calibre, the essay that needs intermediate books is omitted. Windows probe eslayers the bytes of the headers by printing them on the console. The following work is in `nucleo/r9-fidelidad` and is outside that PR.
 
-**Imagen.** Antes del cambio se reprodujo el `ok` incorrecto de LibreOffice
-con dos diapositivas, tanto visibles como con la segunda oculta. En
-`7f4b13d`, PPTX → PNG directo dio P1 en ambos casos y `ok` con una sola.
-El recuento usa las diapositivas de la presentación. Una parte huérfana
-del ZIP no lo incrementó y una referencia rota dio aviso. En la prueba de
-dos diapositivas visibles, las páginas 1 y 2 por PDF produjeron PNG distintos
-y el índice 3 conservó la salida anterior. La numeración del PDF puede
-excluir las diapositivas ocultas.
+**Image.** Before the change the `ok` incorrect of LibreOffice with two slides, both visible and with the second hidden
+`7f4b13d`, PPTX → PNG direct gave P1 in both cases and `ok` with one.
+The count uses the slides of the presentation. An orphan part of the ZIP did not increase it and a broken reference gave notice. In the test of two visible slides, the pages 1 and 2 by PDF produced different PNG and index 3 the previous output was retained. The PDF number can exclude hidden slides.
 
-**PDF.** Se ampliaron las [pruebas de revisiones](pruebas/test_pdf_r8.py)
-con dos actualizaciones sucesivas de un PDF con objetos comprimidos. Se
-contrastaron las posiciones físicas con cada flujo XRef y su enlace
-`/Prev`. Ghostscript a 72 ppp confirmó dos páginas de 104 y 106 píxeles
-de ancho tras la primera actualización, y de 104 y 107 tras la segunda.
-Siete controles con referencias obsoletas, rangos inválidos, tamaño
-incoherente, truncado o exceso de revisiones quedaron sin recuento fiable.
-El lector limita el conjunto a 16 revisiones, 4.096 filas y 2 MiB de
-datos inflados. No admite cadenas híbridas ni cambios de generación.
+**PDF.** The widening of the [revision tests](pruebas/test_pdf_r8.py) with two successive updates of a PDF with compressed objects. Physical positions were contrasted with each XRef flow and its link
+`/Prev`. Ghostscript to 72 dpi confirmed two pages of 104 and 106 pixels wide after the first update, and 104 and 107 after the second.
+Seven controls with obsolete references, invalid ranges, incoherent size, truncated or overreviews were left unreliable.
+The reader limits the set to 16 revisions, 4.096 rows and 2 Inflated data mib. It does not support hybrid chains or generation changes.
 
-**OpenDML.** En [dos pistas DIB24 intercaladas](pruebas/test_avi_r9.py)
-coincidieron 24 cuadros decodificados por FFmpeg en cuatro variantes.
-Al retirar el segundo segmento, FFprobe anunció cuatro cuadros por pista y
-leyó dos. El control independiente rechazó 1.288 truncados, un segmento
-extra y 14 daños, incluidos índices cruzados. Sustituir un cuadro sin
-cambiar su longitud conservó índices válidos. El perfil de laboratorio
-admite hasta 16 pistas DIB24 de igual geometría a dos cuadros por segundo.
-El verificador general sigue sin acreditar esta estructura.
+**OpenDML.** In [two tracks DIB24 intercalated](pruebas/test_avi_r9.py) agreed 24 FFmpeg decoded tables in four variants.
+When the second segment was removed, FFprobe announced four track-reading tables and read two. Independent control rejected 1.288 truncated, extra segment and 14 damage, including cross-indices. Replace a table without changing its length kept valid indexes. The lab profile supports up to 16 tracks DIB24 of equal geometry to two frames per second.
+The general verifier remains unaccredited.
 
-**Libros.** El [lector de las muestras](scripts/verificar_libros.py)
-confirmó título, autores, texto, índice y cuatro recursos en los cinco
-pares parciales. Los dos sin MOBI conservaron los PNG byte por byte.
-Los tres con MOBI6 perdieron las tres alternativas y guardaron JPEG
-con diferencias de hasta 2 sobre 255 por canal. Los controles detectaron
-recursos sustituidos y daños en la portada y la guía. En PPTX y ODP
-se conservaron los avisos D9. Quitar solo los pies visibles en copias de
-control mantuvo las descripciones y dio `ok`. Cambiar un importe devolvió D9.
+**Books.** The [reader of the samples](scripts/verificar_libros.py) confirmed title, authors, text, index and four resources in the five partial pairs. The two without MOBI retained the PNG byte by byte.
+The three with MOBI6 lost the three alternatives and saved JPEG with differences of up to 2 on 255 the controls detected substitute resources and damage to the cover and the guide. PPTX and ODP retained notices D9. Remove only visible feet in control copies kept descriptions and gave `ok`. Change a refund D9.
 
-**OCR.** En [tres recortes nuevos](PLAN-OCR-GPU.md#ronda-9--cifras-partidas-etiquetas-multilínea-y-huecos-entre-códigos)
-se separaron el orden y el valor. RapidOCR en CPU respetó siete huecos y
-acertó 26 de 28 importes del inventario. En el censo acertó 25 de 28 cifras
-de población y ninguno de doce totales de superficie en una sola caja.
-Se mantiene el orden habitual, con 16 de 16 posiciones en la prosa de control
-frente a nueve al ordenar por filas.
+**OCR.** In [three new cuts](PLAN-OCR-GPU.md#round-9--split-numbers-multiline-labels-and-gaps-between-codes) the order and the value were separated. RapidOCR on CPU respected seven gaps and corrected 26 of 28 in the census, the amounts of the inventory were correct 25 of 28 population figures and no twelve surface totals in one box.
+The usual order is maintained, with 16 of 16 positions in the control prose compared with nine when ordered by rows.
 
-**Arranque concurrente.** Al repartir la matriz entre cuatro hilos, uno
-inició FileX sin ImageMagick. Se descartaron sus 40 resultados y las 40
-cadenas pasaron en un proceso independiente. La [prueba de regresión](pruebas/test_sondeo.py)
-aisló dos lecturas posibles durante el arranque, una sin la clave
-`contrato` y otra sin la clase del motor. Desde `ca60fcf` cada estructura
-se publica completa. Se vació la caché de huellas antes de cada una de
-tres tandas de cuatro hilos. Los doce arranques encontraron los mismos
-seis motores y los mismos pasos en los 1.225 pares.
+**Concurrent start.** When you split the matrix between four threads, one started FileX without ImageMagick 40 outcomes and outcomes 40 chains passed into an independent process [regression test](pruebas/test_sondeo.py) isolated two possible readings during startup, one without the key
+`contrato` and another without the engine class `ca60fcf` each structure is published complete. The cache of footprints was emptied before each of three strands of four threads. The twelve boots found the same six engines and the same steps in the same 1.225 pairs.
 
-**Certificación.** En Windows x64 con Python 3.11.18, corpus LFS y Docker
-Desktop con `filex-c13@3def4d4b4071`, las dos certificaciones de la ronda
-coincidieron en veredicto y cobertura con las 233 entradas de la ronda 8.
-Hubo 223 completas, cinco parciales de Calibre y cinco omisiones. Se
-renovaron 173 sondeos en `5a8f6e9`. La corrección de concurrencia mantuvo
-sus firmas y el informe final se reutilizó íntegro en una caché nueva.
-Debian en contenedor sin red coincidió en las 156 entradas comunes.
+**Certification.** In Windows x64 with Python 3.11.18, corpus LFS and Docker Desktop with `filex-c13@3def4d4b4071`, the two round certifications coincided in verdict and coverage with the 233 round inputs 8.
+There was a 223 complete, five partials of Calibre and five omissions 173 probes in `5a8f6e9`. The correction of the contestation maintained its signatures and the final report was renamed in full in a new cache.
+Debian in a networkless container coincided in the 156 common entries.
 
-**Matriz final en `ca60fcf`.** Se planificaron 35 identidades, 731 pares
-sin ruta, 216 directas y 243 cadenas. Volvieron a ejecutarse las 243 en
-cuatro hilos con los seis motores disponibles en cada uno. En las 203
-documentales hubo 138 `ok`, 39 parciales y 26 avisos. En las 40 nativas,
-nueve `ok`, 25 parciales y seis avisos. El total fue de 147 completas,
-64 parciales, 32 avisos y cero fallos. Los 19 avisos hacia ICO y los 13
-de primera página se conservan. Cambiaron siete rutas desde TEX, hacia
-AVIF, BMP, GIF, ICO, ODT, PNG y WebP. Ninguna cambió de veredicto.
-El control por salto deja abierta la fidelidad del contenido final.
+**Final matrix in `ca60fcf`.** Planned 35 identities, 731 pairs without route, 216 direct and 243 chains. The chains were executed again 243 in four threads with the six engines available in each 203 documentaries were 138 `ok`, 39 and partial 26 in the warnings 40 native, nine `ok`, 25 partial and six notices, the total was 147 passed, 64 partial, 32 warnings and zero failures 19 ICO and ICO warnings 13
+they changed seven routes from TEX, to AVIF, BMP, GIF, ICO, ODT, PNG and WebP. No change of verdict.
+The control by step leaves open the fidelity of the final content.
 
-**Pruebas y límites.** Con la matriz y pruebas dirigidas en paralelo,
-Windows ejecutó 805 casos en 461,021 s con siete omisiones y cero fallos.
-La ejecución empezó antes de integrar las tres pruebas OCR y la de arranque
-simultáneo. Esos cuatro casos pasaron aparte, al igual que la geometría
-del ráster de 8,882 Mpx. Entre 809 casos únicos pasaron 803. Quedaron fuera
-tres pruebas de NVENC de referencia, el trabajador CUDA, una ruta de
-rasterizado ausente y la sustitución de una entrada abierta en Windows.
-En WSL2 pasaron cinco pruebas con el cliente Docker de Windows y el
-adaptador temporal de rutas, incluida esa sustitución. En Debian pasaron
-26 pruebas dirigidas. El paquete se instaló sin red y conservó los cinco JSON.
-Las cuatro muestras de vídeo se decodificaron por completo, 24 cuadros
-por muestra. Con 4.353 MiB libres se usó CPU en H.264, HEVC y AV1 a ocho
-y diez bits. Siguen pendientes Linux nativo, otro equipo físico y NVENC
-compatible en Windows. Los tres módulos de prueba nuevos de esta rama
-esperan medición en los ejecutores de GitHub.
+**Tests and limits.** With the matrix and parallel-directed tests, Windows executed 805 cases 461,021 s with seven omissions and zero failures.
+The execution began before integrating the three OCR and simultaneous start-up tests. These four cases went apart, as did the geometry of the ster of 8,882 Mpx 809 unique cases passed 803. Three NVENC baseline tests, the CUDA worker, a missing rasterization route and the replacement of an open entry into Windows were left out.
+In WSL2 five tests were passed with Windows Docker client and the temporary route adapter, including that replacement 26 the package was installed without a network and kept the five JSONs.
+The four video samples were completely decoded, 24 pictures per sample 4.353 Free MiB was used CPU on H.264, HEVC and AV1 8 and 10 bits. Native Linux, other compatible physical and NVENC devices are still pending. The three new test modules of this branch expect measurement in GitHub executioners.
 
-Además de la [matriz de rutas](#reproducción), ejecutar con los
-seis motores disponibles y una caché nueva por entorno. Para el OCR,
-seguir el [procedimiento de CPU](PLAN-OCR-GPU.md#repetir-la-medición-r9).
+In addition to the [path matrix](#reproduction), run with the six available engines and a new cache by environment. For the OCR, follow the [CPU procedure](PLAN-OCR-GPU.md#repeat-the-measurement-r9).
 
 ```powershell
 python -X utf8 -m filex certificar --repetir --exportar .filex-cache/r9-certificacion.json
@@ -220,711 +99,366 @@ python -X utf8 ci/paquete.py --sin-red
 python -X utf8 ci/integridad.py
 ```
 
-### Reparto original de la ronda 9
+### Original work allocation for Round 9
 
-| Frente | Tarea | Criterio de cierre |
+| Against | Task | Closure criteria |
 |---|---|---|
-| Imagen | Dar prioridad al PNG directo de LibreOffice cuando la presentación tiene varias diapositivas | Contrastar una y varias diapositivas, también ocultas. Advertir de las omitidas. Comprobar la selección explícita y el destino previo. |
-| OCR | Buscar tablas escaneadas con celdas partidas, texto multilínea y huecos entre valores | Separar orden y exactitud de las cifras. Conservar el orden de la prosa a dos columnas. |
-| Libros | Revisar los cinco parciales de Calibre, la pérdida de alternativas en MOBI y el pie visible de las presentaciones | Contrastar texto, recursos y guía con lectores independientes. Conservar avisos ante pérdidas. |
-| Contenedores | Extender OpenDML a varias pistas y PDF a revisiones comprimidas | Comparar cuadro por cuadro y página por página. Conservar controles truncados y de referencias obsoletas. |
-| Portabilidad | Repetir en otro equipo y Linux nativo, con memoria disponible y controlador compatible con NVENC | Comparar las 233 entradas, primera pista PCM, copia documental y codificador real de cuatro muestras. |
+| Image | Prioritize the direct LibreOffice PNG when the presentation has several slides | Hide one and several slides, also hidden. Warning of the missed ones. Check the explicit selection and previous destination. |
+| OCR | Find scanned tables with split cells, multiline text and gap between values | Separate order and accuracy of the figures. Keep the order of the prose to two columns. |
+| Books | Review the five partials of Calibre, loss of alternatives in MOBI and the visible foot of the presentations | Contrast text, resources and guide with independent readers. Keep notices of loss. |
+| Containers | Extend OpenDML to various tracks and PDFs to compressed revisions | Compare box by page and box per page. Keep truncated controls and obsolete references. |
+| Portability | Repeat on another native Linux and computer, with available memory and NVENC compatible controller | Compare 233 inputs, first PCM track, documentary copy and real coding of four samples. |
 
-### Ronda 8 local · Resultados del 23/12/2026
+### Round 8 · Results on 23 December 2026
 
-**Imágenes.** Por Ghostscript, PPTX → PDF → JPG y PPTX → PDF → PNG
-entregaron una sola imagen. La primera por defecto produjo P1. Al indicar
-`--pagina 1` o `--pagina 2`, los píxeles coincidieron con la referencia
-correspondiente y el resultado fue `ok`. Pedir la página 3 mantuvo intacto
-el archivo anterior. En PDF de tres páginas también se verificaron los
-índices, la CLI y el servicio. TIFF conserva la secuencia. Véanse las
-[pruebas de contenido](pruebas/test_rutas_contenido.py).
+**Images.** By Ghostscript, PPTX → PDF → JPG and PPTX → PDF → PNG delivered a single image. The first by default produced P1. Indicate
+`--pagina 1` or `--pagina 2`, pixels matched the corresponding reference and the result was `ok`. Ask the page 3 the previous file was kept intact. In three-page PDF, indexes, CLI and service were also checked. TIFF retains the sequence [content tests](pruebas/test_rutas_contenido.py).
 
-**Ruta directa pendiente.** En la instalación medida, PPTX → PNG usa
-LibreOffice y entregó una imagen con `ok` para dos diapositivas. Para elegir
-una concreta se puede usar `--pagina N`, que pasa por PDF. ODP se pudo
-generar, pero el catálogo instalado carecía de lector para volver a imagen.
-Los intentos con ODP preservaron la salida.
+**Direct route slope.** In the measured installation, PPTX → PNG uses LibreOffice and delivered an image with `ok` for two slides. To choose a specific one can be used `--pagina N`, that passes by PDF. ODP could be generated, but the installed catalog lacked reader to return to image.
+The attempts with ODP preserved the output.
 
-**Densidad.** En Debian, el PNG intermedio de SVG → PNG → PDF heredó
-píxeles por centímetro. Al leer el PDF a 150 ppp, una imagen de 80 × 40
-quedó en 31 × 16. Indicando pulgadas antes de aplicar la densidad se
-recuperaron 80 × 40. También se comprobó la escala de un PNG de 300 × 150
-al escribir el PDF a 75 y 150 ppp en los tres entornos.
+**Density.** In Debian, the Intermediate PNG of SVG → PNG → PDF inherited pixels per centimeter. Reading PDF to 150 dpi, a image of 80 × 40 remained 31 × 16. Indicating inches before applying density were recovered 80 × 40. The scale of a PNG of 300 × 150 when writing the PDF to 75 and 150 dpi in the three environments.
 
-**Matriz y certificación.** Con el código `b686d84` y los 173 sondeos de
-`d7547b9`, se planificaron 1.225 pares en Windows. Hubo 216 directas, 243
-cadenas, 35 identidades y 731 pares sin ruta. Solo cambió la ruta de
-TEX → ODT, que pasó por DOCX en lugar de HTML. De las 243 cadenas ejecutadas,
-147 dieron `ok`, 64 quedaron parciales y 32 dieron aviso. Sin fallos.
-Los avisos fueron 19 ICO por tamaño y 13 selecciones de primera página.
-Estas incluyen los dos BMP anteriores, cinco rutas de AZW3 y otras cinco de
-MOBI hacia AVIF, GIF, JPG, PNG o WebP y una de EPUB a JPG. Las once últimas
-figuraban como completas en la ronda 7. El control por salto deja pendiente
-la comparación del contenido final de cada cadena.
+**Matrix and certification.** With the code `b686d84` and the 173 probes of
+`d7547b9`, planned 1.225 pairs in Windows 216 direct, 243 multi-step routes, 35 identities and 731 pairs without route. It only changed the route of TEX → ODT, which passed through DOCX instead of HTML 243 chains executed, 147 they're `ok`, 64 and left partial and 32 they gave notice.
+The warnings were 19 ICO by size and 13 first-page selections.
+These include the previous two BMPs, five routes AZW3 and five others from MOBI to AVIF, GIF, JPG, PNG or WebP and one from EPUB to JPG. The last eleven were as complete in the round 7. Step control leaves the comparison of the final content of each string pending.
 
-En Windows y Ubuntu 26.04 en WSL2 coincidieron los veredictos y la cobertura
-de las 233 entradas directas por motor. En cada entorno hubo 223 completas,
-cinco parciales de Calibre y cinco omitidas, sin fallos ni avisos. Se
-reutilizaron las 233 entradas en otra caché por entorno. En Debian sin red
-coincidieron las 156 entradas comunes, 155 completas y una omitida.
-Los seis motores compartieron equipo y los tres documentales compartieron
-Docker Desktop. Siguen pendientes Linux nativo y un segundo equipo físico.
+In Windows and Ubuntu 26.04 in WSL2 the verdicts and the coverage of the 233 direct inputs per motor. In each environment there were 223 complete, five partials of Calibre and five omitted, without failures or notices 233 in another cache by environment. In Debian without network, the 156 common entries, 155 complete and a missing.
+The six engines shared machines and the three documentaries shared Docker Desktop. Native Linux and a second physical machine are still pending.
 
-**Pruebas.** En Windows se ejecutaron 793 casos con siete omisiones y cero
-fallos. Pasaron aparte el ráster de 8,882 Mpx y el trabajador RapidOCR CUDA.
-En total, 788 aprobados y cinco omitidos. Tres dependen de la combinación
-histórica de GPU, una de una ruta ausente y una de sustituir una entrada
-abierta, que Windows impidió. Pasaron 64 pruebas dirigidas en Ubuntu,
-incluida la sustitución de ruta, y 43 en Debian. También pasó la instalación
-aislada del paquete en Windows sin red.
+**Tests.** In Windows they were executed 793 cases with seven omissions and zero failures 8,882 Mpx and the RapidOCR CUDA.
+In total, 788 approved and five omitted. Three depend on the historical combination of GPU, one of a missing route and one of replacing an open entry, which Windows prevented 64 ubuntu-led tests, including road replacement, and 43 in Debian. It also passed the isolated installation of the package on Windows without a network.
 
-**Vídeo.** Las cuatro muestras en cada sistema conservaron códec, formato
-de píxel y 24 cuadros decodificables, incluido AV1 a diez bits. En Windows
-había 5.508 MiB libres y en la primera ejecución de Ubuntu 4.988 MiB, por
-debajo de los 6.000 MiB de reserva exigidos para la sonda. Se usó CPU en
-ambos, también al repetir en Ubuntu. La comprobación NVENC de Ubuntu
-corresponde a la ronda 7.
+**Video.** The four samples in each system kept codec, pixel format and 24 decodificable tables, including AV1 10 bits 5.508 Free MiB and in the first execution of Ubuntu 4.988 MiB, below the 6.000 MiB of reserve required for the probe. CPU was used in both, also when repeating in Ubuntu. Ubuntu NVENC check corresponds to the round 7.
 
-**PDF y AVI.** En [cuatro PDF mixtos o incrementales](pruebas/test_pdf_r8.py)
-los recuentos cambiaron de 6, 6, 2 y 3 a 2, 4, 4 y 4, en el orden leído
-por Ghostscript. Nueve controles de daños o límites dieron P1. Se admiten
-hasta 16 revisiones clásicas de generación cero con 4.096 filas acumuladas
-o una revisión con XRef completa comprimida. Se validaron 23 árboles entre
-24 PDF del corpus. El escaneo superior a 8 MiB requirió estimación.
-El lector acepta el campo adicional `DocChecksum` de LibreOffice.
-El [control de índices OpenDML](scripts/verificar_opendml.py) rechazó los
-844 truncados, 15 daños internos y un segmento sobrante. Se cotejaron
-píxeles con FFmpeg incluso al sustituir un color sin cambiar la longitud,
-caso que los índices por sí solos aceptan. El ensayo se limita a una pista
-DIB24 a dos cuadros por segundo y queda fuera del verificador general.
+**PDF and AVI.** In [four mixed or incremental PDFs](pruebas/test_pdf_r8.py) the counts changed from 6, 6, 2 and 3 to 2, 4, 4 and 4, in the order read by Ghostscript. Nine damage or limits controls gave P1. They are supported up to 16 classic Zero Generation Reviews with 4.096 accumulated rows or a complete revision with compressed XRef. They were validated 23 trees 24 PDF of the corpus. The scan above 8 MiB required an estimate.
+The reader accepts the additional field `DocChecksum` of LibreOffice.
+The [openDML index control](scripts/verificar_opendml.py) rejected them 844 truncated, 15 internal damage and a leftover segment. Pixels with FFmpeg were clogged even when replacing a color without changing the length, if the indexes themselves accept. The test is limited to a track DIB24 to two tables per second and left out of the general verifier.
 
-**Libros.** En Pandoc 3.9.0.2 se corrigió el orden de tres autores de EPUB
-a PPTX y ODP. Se mantuvieron tres textos alternativos en las descripciones
-accesibles y el título adicional. El pie visible sigue dando D9. En
-[el ensayo de libros](pruebas/test_libros_r8.py) AZW3 conservó las tres
-alternativas y MOBI6 perdió las tres. Al retirar la guía explícita del índice
-se conservó la página final en el cuerpo.
+**Books.** In Pandoc 3.9.0.2 the order of three authors of EPUB to PPTX and ODP was corrected. Three alternative texts were maintained in accessible descriptions and additional title. The visible foot continues to give D9. In [the book essay](pruebas/test_libros_r8.py) AZW3 retained the three alternatives and MOBI6 lost all three. Upon withdrawing the explicit guide to the index, the final page was retained in the body.
 
-**OCR.** En [las 13 filas de Ganadería](PLAN-OCR-GPU.md#ronda-8--inventario-escaneado-y-orden-de-prosa)
-RapidOCR en CPU conservó 117 posiciones, los 91 valores cotejados y 13
-huecos. Las descripciones y unidades se evaluaron por posición. El ensayo
-por filas bajó el acierto de orden de 16 a 9 posiciones en prosa a dos
-columnas y conservó 13 de 13 a una columna. Se mantiene el orden habitual.
+**OCR.** In [the 13 ranks of Livestock](PLAN-OCR-GPU.md#round-8--scanned-inventory-and-prose-reading-order) RapidOCR on CPU kept 117 positions, positions 91 values and values 13 the descriptions and units were evaluated by position. The row test lowered the order of order 16 to 9 prose positions to two columns and retained 13 of 13 to a column, the usual order is maintained.
 
-### Ronda 7 local · Resultados del 23/12/2026
+### Round 7 · Results on 23 December 2026
 
-**Pruebas en Windows.** Con la última revisión se ejecutaron 773 casos,
-766 aprobados, siete omitidos y cero fallos. Pasaron por separado las
-pruebas de geometría y del trabajador RapidOCR CUDA con el ráster de
-8,882 Mpx. Balance de 768 aprobados y cinco omitidos en Windows. Quedan
-tres pruebas de la combinación histórica de GPU y controlador, una de
-rasterizado sin ruta aplicable y la sustitución del archivo abierto que
-Windows impidió. Esta última pasó en Ubuntu. Los nueve controles de
-integridad pasaron.
+**Tests in Windows.** With the last review they were executed 773 cases, 766 approved, seven omitted and zero failures. Separate geometry tests and the RapidOCR CUDA worker with the raster 8,882 Mpx. Balance of 768 approved and five omitted in Windows. There are three tests of the historical combination of GPU and controller, one of the non-applicable route rasterization and replacement of the open file that
+Windows stopped. This last one happened in Ubuntu. The nine integrity controls passed.
 
-**Certificación de la revisión `a5a470c`.** En Windows y en Ubuntu bajo
-WSL2 coincidieron los veredictos y la cobertura de las 233 entradas de los
-seis motores. Hubo 223 completas, cinco parciales, cinco omitidas y cero
-avisos o fallos por entorno. En cada uno se importaron las 233 entradas en
-una caché nueva y se comprobó que solo cambió la marca de importación.
-Los 173 sondeos de referencia se renovaron en Windows. En el contenedor
-Debian sin red coincidió la parte nativa, con 155 completas y una omitida.
-Pasaron 26 pruebas dirigidas en Debian, 38 en Ubuntu y la instalación
-aislada del paquete en Windows sin usar la red.
+**Certification of the revision `a5a470c`.** In Windows and in Ubuntu bass WSL2 the verdicts and the coverage of the 233 there were six engines innings 223 complete, five partials, five omitted and zero environmental warnings or failures. Each imported 233 inputs into a new cache and it was found that it only changed the import mark.
+The 173 reference probes were renewed on Windows. In the non-network Debian container the native part coincided, with 155 complete and a missing.
+Passed 26 debian-led tests, 38 in Ubuntu and the isolated installation of the package in Windows without using the network.
 
-**Matriz predeterminada.** Se recalcularon los 1.225 pares tras renovar
-los sondeos. Hubo 216 rutas directas, 243 cadenas, 35 identidades y 731
-pares sin ruta. Se volvieron a ejecutar todas las cadenas. Las 158 completas,
-64 parciales y 21 con aviso conservaron el veredicto de la ronda 6. No
-hubo fallos en las muestras de la matriz. Los avisos correspondieron a
-19 ICO y a dos BMP derivados de la primera página de PDF.
+**Predetermined matrix.** They recalculated the 1.225 pairs after renewing the probes 216 direct routes, 243 multi-step routes, 35 identities and 731 pairs without route. They were executed all the chains again 158 passed, 64 and partial 21 with notice kept the verdict of the round 6. No faults were made in the samples of the matrix 19 ICO and two BMPs derived from the first PDF page.
 
-**Caso adicional fuera de la matriz.** Solo cambió el recorrido de
-PPTX → JPG, que antes pasaba por PNG y ahora por PDF. En una presentación
-de dos diapositivas, sin `pagina`, se obtuvieron dos JPEG consecutivos
-con veredicto `ok`. Los 65.738 bytes coincidieron exactamente con la
-concatenación de las dos salidas de 32.154 y 33.584 bytes. ImageMagick
-leyó el primero. Con `pagina` 1 y 2,
-cada resultado coincidió en RGB con la página respectiva del PDF. Pedir
-la página 3 falló y conservó el archivo anterior. El veredicto de la
-muestra de una diapositiva no cubre el comportamiento multipágina.
+**Additional case outside the matrix.** It just changed the PPTX tour → JPG, which used to pass through PNG and now by PDF. In a presentation of two slides, without `pagina`, two consecutive JPEGs with verdict were obtained `ok`. The 65.738 bytes matched exactly with the concatenation of the two outputs of 32.154 and 33.584 ImageMagick read the first one `pagina` 1 and 2,
+each result coincided in RGB with the respective page of the PDF. Ask the page 3 failed and preserved the previous file. The verdict of the slide sample does not cover multipage behavior.
 
-**Alcance de Ubuntu.** Se ejecutó Python 3.14.4 en Ubuntu 26.04 bajo WSL2,
-con FFmpeg 8.0.1, ImageMagick 7.1.2-18 y Ghostscript 10.06.0. Se extrajeron
-los paquetes de Ubuntu en una carpeta temporal, incluidos los complementos
-de AVIF y SVG. Los tres motores documentales compartieron con Windows la
-imagen `filex-c13@3def4d4b4071`. Un adaptador temporal convirtió con
-`wslpath` los orígenes de montaje para `docker.exe`. Los temporales de
-conversión se ubicaron en DrvFs. El cerrojo de Linux es por usuario.
-Pasaron los controles de copia y sustitución de ruta y los cotejos PCM de
-la primera pista a WAV y FLAC con y sin certificación. Queda la repetición
-en un segundo equipo y en Linux nativo con su propio cliente Docker.
+**Scope of Ubuntu.** Python was executed 3.14.4 in Ubuntu 26.04 bass WSL2, with FFmpeg 8.0.1, ImageMagick 7.1.2-18 and Ghostscript 10.06.0. Ubuntu packages were extracted in a temporary folder, including AVIF and SVG add-ons. The three documentary engines shared with Windows the image `filex-c13@3def4d4b4071`. A temporary adapter converted with
+`wslpath` the origins of assembly for `docker.exe`. The conversion times were located in DrvFs. Linux Lock is per user.
+Passed the copy and substitution controls of route and the PCM clips from the first track to WAV and FLAC with and without certification. Repetition is left on a second computer and in Linux native with its own client Docker.
 
-**PDF.** El lector de árboles admite una revisión con tabla de referencias
-clásica completa, objetos de generación cero y longitudes de flujo directas
-o indirectas. Dejó de contar menciones de `/Type /Page` en un literal, un
-comentario y un flujo. En esa muestra el recuento bajó de siete a cuatro.
-Una hoja fuera del árbol tampoco cuenta. Ghostscript confirmó las cuatro
-hojas de cada uno de los cuatro documentos sintéticos en el orden previsto.
-Ocho daños internos produjeron P1. En los 24 PDF del corpus, FileX y
-Ghostscript contaron una página. El lector validó el árbol en 22. Para
-`patologico_escaneado.pdf` (más de 8 MiB) y `tipico_texto.pdf` (mixto)
-se utilizó la estimación anterior.
+**PDF.** The tree reader supports a review with full classic reference board, zero-generation objects and direct or indirect flow lengths. He stopped counting mentions `/Type /Page` in a literal, a commentary and a flow. In that sample the count dropped from seven to four.
+A leaf outside the tree doesn't count either. Ghostscript confirmed the four sheets of each of the four synthetic documents in the order provided.
+Eight domestic damages P1. In the 24 PDF of the corpus, FileX and Ghostscript numbered a page. The reader validated the tree in 22. For
+`patologico_escaneado.pdf` (more than 8 MiB) and `tipico_texto.pdf` (mixed) used the previous estimate.
 
-**Vídeo.** Las capturas PNG de los seis cuadros de la primera pista de un
-MP4 coincidieron con la decodificación secuencial en RGB. Los tiempos fueron
-0, 0,2, 0,6, 1,2, 2 y 3 segundos. Otra pista de mayor tamaño figuraba como
-predeterminada. Ni esa pista ni la carátula se usaron para la captura.
-Se mantuvo el destino al pedir el cuadro siete o un cuadro de un audio con
-carátula. En [OpenDML](pruebas/test_avi_r7.py) coincidieron los píxeles de
-los dos AVI de prueba con uno y dos segmentos. Al suprimir el segundo
-segmento, FFprobe seguía anunciando cuatro cuadros y solo decodificaba dos.
-FileX sigue sin verificar los índices OpenDML.
+**Video.** PNG captures of the six paintings on the first track of a MP4 they matched sequential decoding in RGB. Times were 0, 0,2, 0,6, 1,2, 2 and 3 another larger track was as default. Neither that track nor the cardboard were used for capture.
+The destination was maintained when requesting table seven or a picture of a cardboard audio [OpenDML](pruebas/test_avi_r7.py) the pixels of the two test AVIs matched with one and two segments. By deleting the second segment, FFprobe continued to announce four tables and only decoded two.
+FileX still does not check OpenDML indices.
 
-**NVENC.** En la RTX 5060 Laptop con controlador 592.27, el primer intento
-se aplazó al quedar 5.020 MiB libres. Con 6.296 MiB disponibles, FFmpeg
-8.1.2 de Windows informó que requería API NVENC 13.1 y encontraba 13.0.
-Las tres familias completaron la conversión por CPU y se reintentó la
-inicialización. No se cambió el controlador. En Ubuntu 26.04 bajo WSL2,
-FFmpeg 8.0.1 abrió H.264 y HEVC. La prueba RGB de AV1 escogía YUV444P y
-devolvía «No capable devices found» aun cuando YUV420P y NV12 sí funcionaban.
-La sonda y el codificador AV1 ahora negocian juntos 4:2:0 a 8 o 10 bits.
-El [control de codificadores](scripts/medir_nvenc.py) leyó la etiqueta de
-FileX y usó FFprobe para decodificar y contar los cuadros. Las cuatro
-salidas de cada entorno conservaron los 24 cuadros y la profundidad pedida.
+**NVENC.** In the RTX 5060 Laptop with driver 592.27, the first attempt was postponed when the 5.020 MiB free, with 6.296 Available MiB, FFmpeg 8.1.2 Windows reported that it required API NVENC 13.1 and found 13.0.
+The three families completed the conversion by CPU and the initialization was reinvented. the driver was not changed 26.04 bass WSL2, FFmpeg 8.0.1 H.264 and HEVC. RGB test AV1 chose YUV444P and returned “No capable devices found” even though YUV420P and YUV440P NV12 yes, they did.
+The probe and the encoder AV1 now they negotiate together 4:2:0 to 8 or 10 bits.
+The [control of encoders](scripts/medir_nvenc.py) he read the FileX label and used FFprobe to decode and count the pictures. The four outputs of each environment kept the 24 pictures and depth requested.
 
-| Entrada 4:2:0 | Windows | Ubuntu en WSL2 |
+| Input 4:2:0 | Windows | Ubuntu in WSL2 |
 |---|---|---|
-| 8 bits a H.264 | libx264 | h264_nvenc |
-| 8 bits a HEVC | libx265 | hevc_nvenc |
-| 8 y 10 bits a AV1 | libsvtav1 | av1_nvenc |
+| 8 bits to H.264 | libx264 | h264_nvenc |
+| 8 bits to HEVC | libx265 | hevc_nvenc |
+| 8 and 10 bits to AV1 | libsvtav1 | av1_nvenc |
 
-**Duración de audio.** La primera certificación de Ubuntu falló en
-MKV → M4A. El MKV declaraba 2,003 s sin duración individual de pista. En
-el M4A, el medio AAC duraba 2,0387 s y la lista de edición indicaba 2,020 s
-reproducibles tras omitir 880 muestras a 48 kHz. FFprobe confirmó los
-2,020 s. Se usa ese intervalo para M4A si falta la duración de la pista de
-origen, hay una sola edición a velocidad normal y los relojes concuerdan.
-La tolerancia sigue siendo una trama. Se probaron versiones 0 y 1 de la
-lista y cinco controles de duración, velocidad o retardo incoherentes.
+**Audio duration.** Ubuntu's first certification failed in MKV → M4A. MKV declared 2,003 s without individual track duration. In the M4A, the AAC media lasted 2,0387 s and the editing list indicated 2,020 s reproducible after omit 880 samples to 48 kHz. FFprobe confirmed the 2,020 s. This M4A interval is used if the duration of the origin track is missing, there is only one edition at normal speed and the clocks match.
+Tolerance remains a plot. Versions were tested 0 and 1 of the list and five time, speed or delay controls incoherent.
 
-**Libros.** Las cinco conversiones de [tres capítulos](pruebas/test_libros_r7.py)
-conservaron cuerpo, título y los tres autores en orden. Dos añadieron un
-índice y las otras tres lo heredaron. El lector distinguió la guía de dos
-frases idénticas dentro del cuerpo y detectó las 33 alteraciones. Los tres
-pares que pasan por MOBI perdieron los textos alternativos de las tres
-imágenes. Siguen los cinco parciales de Calibre. En PPTX y ODP los autores
-aparecieron en orden inverso. D9 avisó al hacer visible el texto alternativo
-y ante el cambio de un importe.
+**Books.** The five conversions of [three chapters](pruebas/test_libros_r7.py) they kept the body, title and the three authors in order. Two added an index and the other three inherited it. The reader distinguished the guide of two identical phrases within the body and detected the 33 alterations. The three pairs that pass through MOBI lost the alternative texts of the three images. They follow the five partials of Calibre. In PPTX and ODP the authors
+they appeared in reverse order. D9 warned when making the alternative text visible and the change of an amount.
 
-**OCR.** En [dos inventarios en castellano](PLAN-OCR-GPU.md#ronda-7--inventarios-en-castellano-y-prosa-a-dos-columnas),
-RapidOCR en CPU acertó las 202 fechas, los 101 códigos, las 101 cantidades
-y los 202 importes. Ambos órdenes lograron 89/101 filas y 796/808 celdas
-exactas en orden. Las doce diferencias afectaron a las descripciones.
-Son dos PDF digitales del mismo organismo. En los controles sintéticos no
-apareció texto en los cinco huecos. La variante por filas alteró la prosa
-a dos columnas, por lo que se mantuvo el orden habitual en producción.
+**OCR.** In [two inventories in Spanish](PLAN-OCR-GPU.md#round-7--spanish-inventories-and-two-column-prose), RapidOCR on CPU has reached the 202 dates, dates 101 codes, the 101 quantities and 202 both orders have been made 89/101 rows and 796/808 exact cells in order. The twelve differences affected descriptions.
+They are two digital PDFs of the same organism. In synthetic controls no text appeared in the five gaps. The variant by row altered the prose to two columns, so the usual order in production was maintained.
 
-#### Reparto original de la ronda 7
+#### Original work allocation for Round 7
 
-| Frente | Trabajo | Comprobación para cerrar |
+| Against | Task | Checking to close |
 |---|---|---|
-| OCR | Reservar inventarios en castellano y tablas de otras fuentes antes de ajustar el orden | Comparar filas exactas, cifras, fechas y códigos. Revisar celdas vacías y confirmar que la prosa a dos columnas sigue en orden. |
-| Libros y presentaciones | Probar más diseños MOBI y KF8, varios autores e imágenes con texto alternativo | Detectar alteraciones en los cinco pares parciales y distinguir un índice añadido de texto perdido. Mantener D9 ante cambios de contenido. |
-| Vídeo y documentos | Probar índice con frecuencia variable, pistas múltiples y carátulas. Revisar OpenDML y árboles de páginas PDF | Comparar capturas con las secuencias decodificadas y los recuentos con una herramienta independiente. |
-| Portabilidad | Repetir en un segundo equipo y con seis motores en Linux nativo | Contrastar la reutilización del informe, la copia documental y la primera pista de audio. Registrar el controlador y la admisión de NVENC. |
+| OCR | Reserve inventories in Spanish and tables from other sources before adjusting the order | Compare exact rows, figures, dates and codes. Check empty cells and confirm that the prose to two columns remains in order. |
+| Books and presentations | Try more MOBI and MOBI designs KF8, several authors and images with alternative text | Detect alterations in the five partial pairs and distinguish an added index of lost text. Keep D9 to changes in content. |
+| Video and documents | Test index with variable frequency, multiple tracks and cardboards. Check OpenDML and PDF page trees | Compare captures with decoded sequences and counts with an independent tool. |
+| Portability | Repeat on a second computer and with six engines on native Linux | Contrast the reuse of the report, the documentary copy and the first audio track. Register the NVENC controller and admission. |
 
-Integración reunirá las mediciones por separado y repetirá las entradas
-afectadas antes de proponer una versión. La publicación sigue pendiente.
+Integration will bring together the measurements separately and repeat the entries affected before proposing a version. The publication remains pending.
 
-### Ronda 6 local · Presentaciones, vídeo, libros y tablas
+### Round 6 · Presentations, video, books and tables
 
-**Pruebas.** La suite de Windows ejecutó 750 casos con 743 aprobados,
-siete omitidos y cero fallos. Con el ráster de 8,882 Mpx del corpus en
-la caché pasaron aparte dos omisiones, la geometría y el trabajador real
-RapidOCR en CUDA. Pasaron también dos pruebas nuevas de orden de filas.
-En total, 747 aprobados y cinco omitidos entre 752 casos distintos.
-Quedaron tres controles de la GPU de referencia, uno de rasterizado a un
-formato con texto sin ruta aplicable y una sustitución de archivo que
-Windows impidió. En la RTX 5060 Laptop con controlador 592.27, FileX
-aplazó las sondas de NVENC al medir 5.158 MiB libres frente al mínimo de
-6.000 MiB. La disponibilidad de los codificadores no quedó determinada.
-Pasaron las nueve comprobaciones de integridad del repositorio.
+**Tests.** The Windows Suite executed 750 cases 743 approved, seven omitted and zero faults 8,882 Mpx of the corpus in the cache two omissions were passed apart, the geometry and the real worker RapidOCR in CUDA. Two new row order tests also passed.
+In total, 747 approved and five omitted 752 cases.
+Three GPU reference controls, one of rasterized to an applicable non-trace text format and a file replacement that Windows prevented. In the RTX 5060 Laptop with driver 592.27, FileX deferred NVENC probes by measuring 5.158 MiB free versus minimum 6.000 MiB. The availability of the encoders was not determined.
+Nine tests of integrity of the repository were passed.
 
-**Conversión directa.** En Windows se ejecutaron 233 entradas con los seis
-motores. De las 228 salidas, 223 pasaron todos los controles de la muestra
-y cinco quedaron parciales. Las dos identidades y las tres exclusiones
-siguen omitidas. Frente a la ronda 5 solo cambió EPUB → PPTX, de aviso a
-`ok`. Se renovaron 173 sondeos, se reutilizaron las 233 entradas en otra
-caché y se instaló el paquete en un entorno nuevo sin red. En el contenedor
-Linux sin red pasaron 155 de las 156 entradas nativas. PDF → PDF se omitió.
-El contenedor usa el mismo equipo físico y no prueba los motores documentales.
+**Direct conversion.** In Windows they were executed 233 the six engines 228 outputs, 223 all the controls of the sample were passed and five were left partial. The two identities and the three exclusions remain omitted 5 only changed EPUB → PPTX, alert to
+`ok`. They're renewed 173 probes, reused 233 inputs into another cache and the package was installed in a new, networkless environment. In the Linux container without network they passed 155 of the 156 native entries. PDF → PDF was omitted.
+The container uses the same physical machines and does not test the documentary engines.
 
-**Rutas.** Con los tiempos renovados se volvieron a calcular los 1.225 pares
-en la revisión `0e27777`. Se eligieron 216 directas, 243 cadenas, 35
-identidades y 731 pares sin ruta. Los otros doce casos directos aplicables
-son alternativas de motor. Se ejecutaron las 243 cadenas, incluidas las
-21 que cambiaron de recorrido. El balance por pasos fue de **158 completas,
-64 parciales, 21 avisos y cero fallos**. Se mantienen los avisos por ajustes
-de ICO en 19 rutas y por la primera página de PDF en AZW3 y MOBI → BMP.
-Falta verificar el contenido de extremo a extremo en las cadenas.
+**Paths.** With the renewed times the calculations were again made 1.225 pairs in the revision `0e27777`. They chose 216 direct, 243 multi-step routes, 35 identities and 731 road-free pairs. The other twelve applicable direct cases are motor alternatives 243 chains, including 21 that changed the route. The balance by step was **158 passed, 64 partial, 21 notices and zero judgements**. Adjustment notices are maintained
+of ICO in 19 routes and the first page of PDF in AZW3 and MOBI → BMP.
+We need to verify the contents from end to end in the chains.
 
-**Presentaciones.** Los seis avisos D9 de la matriz desaparecieron.
-EPUB y TXT → ODP pasaron a completas. AZW3 y MOBI → PPTX y ODP conservan
-la verificación parcial de Calibre en el primer paso. El filtro fijo de
-Pandoc separa las propiedades de las diapositivas. El EPUB de certificación
-produce una diapositiva en lugar de dos. En las pruebas dirigidas se
-conservaron la portada gráfica, la ilustración, las repeticiones del cuerpo
-y la fecha del libro junto a la descripción. D9 detectó el cambio de un
-importe y el texto alternativo que Pandoc hizo visible. En una muestra con
-dos autores, Pandoc invirtió su orden al leer el EPUB.
+**Presentations.** All six notices D9 of the matrix disappeared.
+EPUB and TXT → ODPs passed to complete. AZW3 and MOBI → PPTX and ODP retain partial Calibre verification in the first step. Pandoc’s fixed filter separates the slide properties. The EPUB certification produces a slide instead of two. In the directed tests, the graphic cover, the illustration was preserved, the body and the date of the book together with the description. D9 detected the change of a
+the alternative text Pandoc made visible. In a sample with two authors, Pandoc reversed his order by reading the EPUB.
 
-**Vídeo.** `--fotograma N` selecciona desde 1 el cuadro de la primera pista
-de vídeo en MP4, MKV, MOV, AVI, WebM o GIF. La extracción se mide aparte
-para que una conversión ordinaria no pierda el resto de los cuadros.
-`python -m scripts.medir_fotogramas informe.json` comparó los cuadros 1, 24
-y 48 con la decodificación secuencial en RGB. Coincidieron los 18 PNG.
-Los seis intentos con índice 49 conservaron la salida previa. La suite
-también probó BMP y JPEG, la CLI y el servicio en Windows y Linux.
+**Video.** `--fotograma N` select from 1 the picture of the first video track in MP4, MKV, MOV, AVI, WebM or GIF. The extraction is measured separately so that an ordinary conversion does not lose the rest of the pictures.
+`python -m scripts.medir_fotogramas informe.json` compared the tables 1, 24 and 48 with sequential decoding in RGB. They coincted the 18 PNG.
+The six attempts with index 49 the suite also tested BMP and JPEG, CLI and service on Windows and Linux.
 
-**Libros.** El lector de muestras recuperó el título y el cuerpo de 160
-lotes en los cinco pares parciales. Hubo 12.170 caracteres normalizados
-y 24 más de índice en los tres pares con MOBI. Las tres salidas PalmDB
-tenían cinco registros de texto cada una. Se detectaron los 15 cambios
-de importe en registros iniciales, centrales y finales, y 43 daños
-estructurales. Se probó una letra acentuada partida entre registros.
-El lector se limita a los diseños de prueba sin cifrar. La certificación
-general sigue exigiendo revisión de los cinco pares.
+**Books.** The sample reader recovered the title and body of 160 lots in the five partial pairs 12.170 standardized characters and 24 more index in the three pairs with MOBI. The three PalmDB outputs had five text records each 15 changes in the amount in initial, central and final records, and 43 structural damages. A sharp letter was tested between records.
+The reader is limited to unencrypted test designs. Overall certification continues to require review of the five pairs.
 
-**OCR.** Las [dos tablas del censo](PLAN-OCR-GPU.md#ronda-6--cifras-y-orden-en-dos-tablas-históricas)
-incluyeron 168 cantidades y 24 filas. RapidOCR y Tesseract procesaron los
-dos bloques y cuatro controles derivados en CPU. En población, RapidOCR
-recuperó 140 de 144 cantidades, pero solo 56 en orden. Al ordenar las mismas
-cajas por filas, las 140 quedaron en orden y las filas exactas pasaron de
-2 a 9 sobre 12. En densidad se mantuvieron 10/12 filas. El ensayo se
-desarrolló sobre los mismos bloques y queda fuera de producción.
+**OCR.** The [two census tables](PLAN-OCR-GPU.md#round-6--numbers-and-reading-order-in-two-historical-tables) including 168 quantities and 24 rows. RapidOCR and Tesseract processed the two blocks and four derivative controls on CPU. In population, RapidOCR recovered 140 of 144 amounts, but only 56 by ordering the same boxes by row, the 140 they were in order and the exact rows passed from
+2 to 9 on 12. Density maintained 10/12 rows. The test developed over the same blocks and is out of production.
 
-### Ronda 5 local · Integridad y portabilidad en `407ea94`
+### Round 5 local · Integrity and portability `407ea94`
 
-**Verificación final.** En el primer pase de Windows, durante las cargas
-paralelas, dos conversiones HEVC excedieron el tiempo y se interrumpió una
-conexión local de la API. Las tres pasaron en la segunda ejecución, que
-incluyó además cuatro controles nuevos de libros. El resultado fue de 735
-pruebas, 724 aprobadas, 11 omitidas y ningún fallo. Cuatro omisiones
-correspondían a la detección de Docker. Al repetir las cuatro pruebas de
-cancelación con una caché nueva, todas pasaron. En conjunto, 728 aprobadas
-y siete omitidas. Se comprobó la instalación del paquete sin red.
+**Final verification.** On the first Windows pass, during the parallel loads, two HEVC conversions exceeded time and a local API connection was interrupted. The three went on in the second run, which included four new book controls. The result was from the 735 tests, 724 passed, 11 omitted and no fault. Four omissions were for the detection of Docker. Repeating the four tests of
+cancellation with a new cache, all passed, 728 approved and seven omitted. The installation of the package without a network.
 
-**OCR.** Se completaron las [72 lecturas de los cuatro motores en CPU](PLAN-OCR-GPU.md#c2--pliegos-históricos-de-fondue).
-En los 18 originales, Tesseract tuvo el menor error de caracteres (21,44 %).
-RapidOCR registró menos ediciones en las secuencias de cifras (20), seguido
-de PaddleOCR (35), Tesseract (86) y EasyOCR (159). La referencia solo tiene
-17 grupos de cifras. Hace falta un lote real de tablas e inventarios.
-La concurrencia de otras pruebas impide comparar rendimiento.
+**OCR.** The complete [72 readings of the four engines on CPU](PLAN-OCR-GPU.md#c2--historical-fondue-broadsheets).
+In the 18 original, Tesseract had the least character error (21,44 %).
+RapidOCR recorded fewer editions in the numbers sequences (20), followed by PaddleOCR (35), Tesseract (86) and EasyOCR (159). The reference only has 17 groups of figures. A real lot of tables and inventories is required.
+The concurrence of other tests prevents comparison of performance.
 
-**Certificación.** Se repitieron las 233 entradas en Windows y coincidieron
-con los 233 veredictos de la ronda 4. La nueva imagen documental se construyó
-con `docker build --no-cache --platform linux/amd64 -f docker/Dockerfile.c13
--t filex-c13:r5-7f1b8da docker/`. Docker reutilizó la base por digest y
-volvió a ejecutar la instalación de paquetes. Se conservó `3def4d4b4071`.
-Con la imagen alternativa `ab4df0b2b395` y una caché vacía, `--importar` y
-`--completar` reutilizaron las 156 entradas nativas y repitieron las 77
-documentales. No cambió ningún veredicto. Se regeneraron los 41 sondeos
-documentales de la imagen alternativa fuera del paquete.
+**Certification.** They repeated the 233 Windows entries and matched the 233 round verdicts 4. The new documentary image was built with `docker build --no-cache --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13:r5-7f1b8da docker/`. Docker re-utilized the base by digest and re-executed the package installation `3def4d4b4071`.
+With the alternative image `ab4df0b2b395` and an empty cache, `--importar` and
+`--completar` reused the 156 native entries and repeated the 77 no documentary, no verdict changed, the regeneration of the 41 documentary probes of the alternative image outside the package.
 
-**Motores nativos en Linux.** Se ejecutó FileX con Python 3.13.14 en un
-contenedor sin red, con una CPU, 512 MiB y el paquete de solo lectura. La
-imagen documental incluía ImageMagick 7.1.2-24 con AVIF de solo lectura y
-sin lector SVG. Hubo ocho errores de preparación de AVIF y tres rechazos de
-SVG. En otros siete casos se escribió un formato distinto bajo la extensión
-AVIF con retorno cero. La comprobación de firma G3 rechazó los siete.
+**Native motors in Linux.** FileX was executed with Python 3.13.14 in a container without a net, with a CPU, 512 MiB and the read-only package. The documentary image included ImageMagick 7.1.2-24 with only reading AVIF and without SVG reader. There were eight AVIF preparation errors and three SVG rejections. In seven other cases a different format was written under the AVIF extension with zero return G3 rejected the seven.
 
-Se instalaron `libheif-plugin-aomenc`, `libmagickcore-7.q16-10-extra` y
-`librsvg2-bin` en una imagen aparte. Debian actualizó ImageMagick a
-7.1.2-36. La [receta](docker/Dockerfile.nativos) se repitió con
-`--build-arg BASE=filex-c13:r5-7f1b8da` y coincidieron los 156 resultados.
+They were installed `libheif-plugin-aomenc`, `libmagickcore-7.q16-10-extra` and
+`librsvg2-bin` in a separate image. Debian updated ImageMagick to 7.1.2-36. The [recipe](docker/Dockerfile.nativos) he repeated himself with
+`--build-arg BASE=filex-c13:r5-7f1b8da` and agreed on 156 results.
 
-| Entorno | Completas | Fallos | Errores de preparación | Omitidas |
+| Environment | Passed | Failures | Preparedness errors | Skipped |
 |---|---:|---:|---:|---:|
-| Linux, imagen documental | 137 | 10 | 8 | 1 |
-| Linux, con complementos | 155 | 0 | 0 | 1 |
+| Linux, documentary image | 137 | 10 | 8 | 1 |
+| Linux, with add-ons | 155 | 0 | 0 | 1 |
 
-En ambas imágenes pasaron 85 entradas de FFmpeg y tres de Ghostscript.
-Se excluyó PDF → PDF. No se habilitó Docker dentro del contenedor. Esta
-medición y la prueba de los tres motores documentales desde Windows son
-instalaciones distintas. Falta la prueba conjunta en Linux nativo.
+In both images they passed 85 FFmpeg and three Ghostscript entries.
+PDF excluded → PDF. Docker was not enabled inside the container. This measurement and test of the three documentary engines from Windows are different installations. There is a lack of joint test in native Linux.
 
-El balance combinado de las 243 cadenas es de **156 completas, 60 parciales,
-27 con aviso y cero fallos**. Se repitieron los dos planes que cambiaron y
-las 19 salidas ICO. Para las demás cadenas se conservó la evidencia de la
-ronda 4. La matriz incluye la procedencia de los resultados.
+The combined balance of the 243 chains is of **156 passed, 60 partial, 27 with notice and zero failures**. The two plans that changed and the 19 ICO outputs. For the other chains the evidence of the round was preserved 4. The matrix includes the origin of the results.
 
-**Libros.** El [lector de control](scripts/verificar_libros.py) interpreta
-las muestras sin volver a invocar Calibre. En los cinco pares parciales
-coincidieron el título y la frase con el importe. En los tres pares con MOBI
-apareció además «Table of Contents Start». Las [pruebas](pruebas/test_libros_r5.py)
-distinguieron cinco importes y tres títulos alterados y rechazaron 24 daños
-estructurales. El lector solo cubre los archivos sintéticos sin cifrar de
-este ensayo. En MOBI 6 y KF8 admite UTF-8 y un registro PalmDOC de hasta
-4.096 bytes. El control KF8 admite hasta dos páginas con un fragmento por
-página. Las cinco aristas siguen parciales en el verificador general.
+**Books.** The [control reader](scripts/verificar_libros.py) interprets the samples without re-invoking Calibre. In the five partial pairs the title and the phrase were matched with the amount. In the three pairs with MOBI appeared also «Table of Contents Start» [tests](pruebas/test_libros_r5.py) distinguished five amounts and three altered titles and rejected 24 damages
+the reader only covers the synthetic files without encrypting this essay 6 and KF8 supports UTF-8 and a PalmDOC record of up to 4.096 bytes. Control KF8 supports up to two pages with a fragment per page. The five edges remain partial in the general verifier.
 
-**Texto en ODT.** Al comparar los 1.225 planes con la ronda 4 cambiaron
-solo AZW3 y MOBI → ODT. Se repitieron ambas rutas. Calibre creó el EPUB
-y el DOCX, y Pandoc produjo el ODT. En el texto extraído de los dos ODT
-apareció una sola vez la frase «FileX 2026Texto de prueba.» y desaparecieron
-el autor artificial y la fecha. El MOBI mantuvo el índice. Ambos casos
-pasaron de aviso D9 a parcial por la primera conversión. Los seis avisos D9
-restantes en cadenas corresponden a presentaciones.
+**Text in ODT.** When comparing the 1.225 plans with the round 4 changed only AZW3 and MOBI → ODT. Both routes were repeated. Calibre created the EPUB and the DOCX, and Pandoc produced the ODT. In the text extracted from the two ODTs appeared once the phrase "FileX 2026Text of test." and the artificial author and the date disappeared. MOBI maintained the index. Both cases passed from notice D9 part by first conversion D9
+remaining chains correspond to presentations.
 
-**Copia documental N40.** En una entrada de 3 MiB se sincronizó la escritura
-de otro hilo con el primer bloque de la copia privada. Antes del cambio,
-FileX llegaba al punto de invocar Docker en los tres casos. Tras el cambio,
-Windows y Ubuntu en WSL2 rechazaron los tres casos en cada entorno. Se probó
-la reescritura del mismo tamaño, el truncado y la ampliación. El ejecutor
-simulado no recibió ninguna petición, se conservó la salida anterior y se
-eliminaron los temporales. Con Pandoc real en Windows, un cambio posterior
-a la copia dejó intacto el texto original. Windows impidió sustituir la ruta
-abierta.
+**Document copy N40.** In a gateway 3 MiB synchronized the writing of another thread with the first block of the private copy. Before the change, FileX reached the point of invoking Docker in the three cases. After the change, Windows and Ubuntu in WSL2 the three cases in each environment were rejected. The rewriting of the same size, the truncated and the enlargement was tested. The simulated executioner received no request, the previous output was retained and the extension was maintained
+with real Pandoc on Windows, a change after copy left the original text intact. Windows prevented replacing the open route.
 
-En las entradas confinadas se limita la copia documental al tamaño inicial,
-se comprueban las fechas y se cotejan los bytes desde el descriptor ya abierto.
-Dos lecturas coincidentes no garantizan una instantánea atómica. Sigue pendiente
-Linux nativo. Véanse [las pruebas de concurrencia](pruebas/test_documentos_fiabilidad.py).
+In the confined entries the documentary copy is limited to the initial size, the dates are checked and the bytes are copied from the already open descriptor.
+Two matching readings do not guarantee an atomic snapshot. Continues native Linux slope. See [the test of concurrence](pruebas/test_documentos_fiabilidad.py).
 
-**Iconos.** Se repitieron las 19 cadenas con aviso I1. Se decodificaron
-137 imágenes DIB32 de forma independiente. Los 5.240.320 píxeles RGBA
-coincidieron con la reducción de los intermedios mediante ImageMagick,
-en el mismo orden y con las dimensiones esperadas. Se cotejaron 121 cuadros
-de cinco GIF recompuestos, 11 páginas de nueve TIFF y cinco PNG. Todos eran
-opacos. Una prueba separada incluyó alfa 0, 128 y 255 con y sin reducción.
-El [cotejo de ICO](scripts/validar_ico.py) valida el último paso. Los avisos
-de reducción y pérdida de tiempos de animación siguen siendo pertinentes.
+**Icons.** They repeated the 19 chains with notice I1. They decoded 137 images DIB32 independent 5.240.320 RGBA pixels coincided with the reduction of the intermediates through ImageMagick, in the same order and with the expected dimensions 121 tables of five GIFs, 11 pages of nine TIFF and five PNG. All were opaque. A separate test included alpha 0, 128 and 255 with and without reduction.
+The [ICO Cocktail](scripts/validar_ico.py) validates the last step. The reduction and loss notices of animation times remain relevant.
 
-**FFmpeg.** En el contenedor Linux de este mismo equipo, con Python 3.13.14
-y FFmpeg 8.1.1-4, pasaron las 85 conversiones directas por CPU y las seis
-pruebas de audio sin red. En Windows se comprobaron las decisiones de FFmpeg
-8.1.2. Con 776 MiB libres y 6.000 MiB de mínimo, FileX eligió `libx264`,
-`libx265` y `libsvtav1`. Se probó un nombre de codificador inexistente.
-Las respuestas de falta de memoria y error de controlador se simularon.
-Tras un error transitorio la siguiente petición puede volver a probar NVENC.
-Queda probar otro controlador y repetir en un segundo equipo físico.
+**FFmpeg.** In the Linux container of this same machine, with Python 3.13.14 and FFmpeg 8.1.1-4, they're all over 85 direct conversions by CPU and the six networkless audio tests. In Windows FFmpeg decisions were checked 8.1.2. With 776 Free and 6.000 Minimizing MiB, FileX chose `libx264`,
+`libx265` and `libsvtav1`. A non-existent coder name was tested.
+The memory and driver error responses were simulated.
+After a transient error the following request can try again NVENC.
+You will try another controller and repeat on a second physical computer.
 
-### Ronda 4 local · Libros, presentaciones y páginas en `0bcd7ac`
+### Round 4 · Books, presentations and pages in `0bcd7ac`
 
-**MEDIDO el 22/12/2026** en Windows con los seis motores de referencia.
-La certificación de 233 entradas dio 222 completas, cinco parciales de
-Calibre, un aviso D9, cinco exclusiones y ningún fallo. El nuevo paso
-EPUB → PPTX de Pandoc convirtió una muestra generada desde Markdown.
-Al inspeccionar el XML, la primera diapositiva contenía una fecha ISO
-procedente de los metadatos. La segunda contenía el título y el párrafo
-originales. El control D9 siguió señalando el texto adicional.
+**MEASURED on 22/12/2026** in Windows with the six reference engines.
+Certification 233 inputs 222 complete, five partials of Calibre, a warning D9, five exclusions and no faults. The new step EPUB → Pandoc PPTX turned a sample generated from Markdown.
+When inspecting the XML, the first slide contained an ISO date from the metadata. The second contained the original title and paragraph D9 continued to draw attention to the additional text.
 
-Se renovaron los 173 sondeos, 41 de ellos documentales. La importación
-en otra caché del mismo equipo reutilizó las 233 entradas con idénticos
-veredictos. Se mantuvieron los 232 veredictos anteriores, incluida cada
-omisión. De los 1.225 pares de la matriz, 35 son idénticos y 731 no
-tienen ruta con el límite actual. El catálogo elige 208 pares directos
-y 251 cadenas. En la instalación con sondeos son 216 y 243. Hay 144 cadenas
-de dos saltos, 90 de tres y nueve de cuatro. Cambian 72 recorridos respecto
-al catálogo. Se mantienen 459 pares alcanzables.
+The renewing of the 173 probes, 41 the import in another cache of the same machine re-utilized the 233 entries with identical verdicts were maintained 232 of the previous verdicts, including each omission 1.225 pairs of the matrix, 35 are identical and 731 they have no route with the current limit 208 direct pairs and 251 chains. In the installation with probes are 216 and 243. There are 144 multi-step routes
+two leaps, 90 three and nine of four 72 tours with respect to the catalogue 459 achievable pairs.
 
-| Cadenas medidas | Total | `ok` | `ok_parcial` | `aviso` | Fallo |
+| Chain measures | Total | `ok` | `ok_parcial` | `aviso` | Failure |
 |---|---:|---:|---:|---:|---:|
-| Documentos con Docker | 203 | 147 | 33 | 23 | 0 |
-| Motores nativos | 40 | 9 | 25 | 6 | 0 |
+| Documents with Docker | 203 | 147 | 33 | 23 | 0 |
+| Native motors | 40 | 9 | 25 | 6 | 0 |
 | Total | 243 | 156 | 58 | 29 | 0 |
 
-Las 243 cadenas se ejecutaron de nuevo. Se cotejaron los motores y saltos
-con el plan final. Los veredictos corresponden a cada paso. Aún se necesitan
-controles de contenido de origen a destino para generalizar los resultados.
-Las siete cadenas que fallaban ahora entregan archivo con aviso.
+The 243 chains were executed again. Engines and steps were matched with the final plan. The verdicts correspond to each step. Content controls from origin to destination are still needed to generalize the results.
+The seven chains that failed now deliver file with notice.
 
-De los 29 avisos, 19 son de ICO, dos de página en BMP y ocho de texto D9.
-De las 18 cadenas con D9 en la ronda anterior, seis pasaron a completas,
-diez a parciales y dos mantienen D9 (AZW3 y MOBI → ODT). Los otros seis
-avisos de texto se dieron al crear presentaciones, incluidas las cinco que
-fallaban y EPUB → ODP. EPUB → PPTX se cuenta aparte como conversión directa.
+Of the 29 warnings, 19 are ICO, two of the page in BMP and eight of text D9.
+Of the 18 chains with D9 in the previous round, six went to complete, ten to part and two kept D9 (AZW3 and MOBI → ODT). The other six text notices were given when creating presentations, including the five failed and EPUB → ODP. EPUB → PPTX is counted separately as direct conversion.
 
-En la repetición de AZW3 y MOBI → ODT se extrajo el texto de cada paso.
-Pandoc añadió título, `Unknown` y fecha al pasar del EPUB a HTML. Al crear
-el ODT se repitieron título y autor. El párrafo de la prueba se mantuvo.
-Hay que evitar esa duplicación sin borrar repeticiones propias del documento.
+In repetition AZW3 and MOBI → ODT was extracted the text from each step.
+Pandoc added title, `Unknown` and date as they moved from EPUB to HTML. When creating the ODT they repeated title and author. The paragraph of the test was retained.
+That duplication must be avoided without deleting any repetitions of the document.
 
-**Pruebas dirigidas de las siete conversiones que fallaron en la ronda 3**
+**Targeted test of the seven conversions that failed in the round 3**
 
-- AZW3 y MOBI → BMP entregaron la primera página del PDF intermedio con
-  un aviso P1. También se extrajo la segunda por petición explícita. En un
-  PDF de tres páginas de color sólido se cotejó cada píxel de las tres
-  selecciones. Una página inexistente dejó intacto el archivo anterior.
-  La conversión a ICO conservó las tres imágenes en el orden original.
-- TXT → ODP y AZW3 o MOBI → PPTX u ODP pasaron por EPUB sin separar el
-  libro de sus imágenes. En la prueba con ilustraciones se cotejaron texto,
-  importes y las huellas de los recursos de EPUB, PPTX y ODP. El control
-  de identidad de las imágenes empieza en el EPUB intermedio. Al fabricar
-  la muestra MOBI, Calibre ya había transformado un PNG en JPEG.
-- En la imagen `filex-c13@3def4d4b4071`, Pandoc 3.9.0.2 con Lua rechazó
-  cinco imágenes ausentes o externas sin publicar el PPTX. Se comprobó
-  además la relación entre los recursos y las diapositivas. Véanse
-  [las pruebas del adaptador](pruebas/test_recursos_r4.py).
+- AZW3 and MOBI → BMP delivered the first page of the intermediate PDF with a warning P1. The second was also extracted on explicit request. In a three-page solid PDF, each pixel was clipped from the three selections. A non-existent page left the previous file intact.
+  The conversion to ICO kept the three images in the original order.
+- TXT → ODP and AZW3 or MOBI → PPTX or ODP passed through EPUB without separating the book from their images. In the illustrations test, text, amounts and traces of EPUB, PPTX and ODP resources were collected. Identity control of the images starts in the intermediate EPUB. By making the MOBI sample, Calibre had already transformed a PNG into JPEG.
+- In the image `filex-c13@3def4d4b4071`, Pandoc 3.9.0.2 with Lua rejected five missing or external images without posting the PPTX. The relationship between resources and slides was also checked [the adapter's tests](pruebas/test_recursos_r4.py).
 
-**Títulos y autores** · El [banco de metadatos](scripts/medir_metadatos.py)
-compara los pasos comunes a las 18 cadenas con D9 de la ronda anterior y
-controles adicionales. Hubo 10 avisos con Pandoc. Los 14 pasos alternativos
-con Calibre conservaron el texto normalizado sin avisos, incluidas dos
-repeticiones intencionales de un título y un autor. Queda por comprobar la
-fidelidad de las propiedades del documento. Calibre puede insertar
-`Unknown` o `salida` en propiedades vacías y Pandoc puede perder el título
-y el autor al pasar de DOCX a ODT. La planificación tiene en cuenta las
-secuencias que duplican metadatos y las que pierden formato al pasar por TXT.
+**Titles and authors** · The [metadata bank](scripts/medir_metadatos.py) compares the steps common to the 18 chains with D9 the previous round and additional controls 10 Pandoc 14 alternative steps with Calibre kept the standard text without notices, including two intentional repetitions of a title and an author. It remains to check the fidelity of the document properties
+`Unknown` or `salida` in empty properties and Pandoc may lose the title and the author when passing from DOCX to ODT. Planning takes into account the sequences that duplicate metadata and those that lose format when passing through TXT.
 
-**OCR** · El [banco independiente de FoNDUE](PLAN-OCR-GPU.md#c2--pliegos-históricos-de-fondue)
-incluye 18 páginas de cuatro pliegos con referencias corregidas. Se mide
-aparte de las conversiones y del banco sintético. Los dos motores leyeron
-las mismas páginas en CPU. Se verificaron las huellas de los originales,
-los PNG, las referencias y los XML.
+**OCR** · The [independent bank of FoNDUE](PLAN-OCR-GPU.md#c2--historical-fondue-broadsheets) includes 18 four-fold pages with corrected references. It is measured apart from conversions and synthetic bank. The two engines read the same pages on CPU. The fingerprints of the originals, PNGs, references and XMLs were checked.
 
-| Motor | Error de caracteres | Error de palabras | Ediciones en las secuencias de cifras |
+| Engine | Character error | Word Error | Editions in the sequences of figures |
 |---|---:|---:|---:|
 | Tesseract | 21,44 % | 33,20 % | 86 |
 | RapidOCR | 45,78 % | 58,77 % | 20 |
 
-Las referencias solo incluyen 17 grupos de cifras. Las inserciones explican
-que las ediciones puedan superar ese total. Estas muestras de impresos del
-siglo XIX no bastan para elegir un motor de lectura de importes.
+References only include 17 groups of figures. The inserts explain that the editions can exceed that total. These print samples of the nineteenth century are not enough to choose a value reading engine.
 
-Se completaron 60 lecturas en CPU, 36 originales y 24 controles de giro.
-No hubo salidas vacías. Faltan otras familias de documentos, páginas en
-blanco, PaddleOCR y EasyOCR. Sigue abierta la
-[validación entre equipos y de rendimiento](#ronda-4--portabilidad-y-rendimiento).
+They're complete 60 readings on CPU, 36 original and 24 turn controls.
+There were no empty outputs. Other document families, blank pages, PaddleOCR and EasyOCR are missing [validation between machines and performance](#round-4--portability-and-performance).
 
-**Integración** · La suite de Windows registró 724 pruebas y siete omisiones.
-Fallaron tres subcasos de una misma prueba que simulaba la salida de Calibre
-tomando el último argumento como destino. Con la opción de portada al final,
-la simulación escribía en otro nombre. Tras corregirla en `77eb9b7`, se
-repitió el módulo completo de certificación y pasaron las siete pruebas.
-En conjunto quedaron 717 aprobadas y siete omitidas. Pasaron los nueve
-controles de integridad y la instalación aislada del paquete sin red.
+**Integration** · The Windows Suite has registered 724 and seven omissions.
+Three sub-cases of the same test were missed that simulated the Calibre output by taking the last argument as a destination. With the cover option at the end, the simulation wrote in another name `77eb9b7`, the complete certification module was repeated and the seven tests passed.
+They all stayed 717 approved and seven omitted. Nine integrity controls and isolated installation of the network package passed.
 
-### Ronda 3 · Revisión de las cadenas en `ffede1c`
+### Round 3 · Review of chains in `ffede1c`
 
-**MEDIDO el 22/12/2026** en Windows con los seis motores de referencia. La
-certificación directa se repitió sin reutilizar entradas. Se mantuvieron 222
-completas, cinco parciales de Calibre y cinco omitidas, sin avisos ni fallos.
-En otra caché del mismo equipo se reutilizaron las 232 entradas. Se renovaron
-los 172 sondeos y se comprobó la instalación aislada sin red.
+**MEASURED on 22/12/2026** in Windows with the six reference engines. Direct certification was repeated without reusing inputs 222 complete, five partials of Calibre and five omitted, without notices or failures.
+In another cache of the same machines the reused 232 inputs were renewed 172 probes and the isolated installation without network was checked.
 
-| Grupo | Pares | `ok` | `ok_parcial` | `aviso` | Fallo |
+| Group | Pairs | `ok` | `ok_parcial` | `aviso` | Failure |
 |---|---:|---:|---:|---:|---:|
-| Documentos con Docker | 204 | 141 | 25 | 31 | 7 |
-| Motores nativos | 40 | 9 | 25 | 6 | 0 |
+| Documents with Docker | 204 | 141 | 25 | 31 | 7 |
+| Native motors | 40 | 9 | 25 | 6 | 0 |
 | Total | 244 | 150 | 50 | 37 | 7 |
 
-Los recuentos anteriores quedan en [la matriz histórica](#matriz-de-rutas).
-En la instalación final se eligieron 215 pares directos y 244 encadenados
-(142 de dos pasos, 90 de tres y 12 de cuatro). El catálogo sin sondeos eligió
-207 directos y 252 encadenados (147, 91 y 14). Cambiaron 78 planes respecto
-al catálogo y 30 cadenas respecto a la medición de `708695d`. Se mantuvieron
-35 pares idénticos y 731 sin ruta.
+The previous counts remain in [the historical matrix](#roadmap).
+In the final installation they were chosen 215 direct pairs and 244 chained (142 two steps, 90 of three and 12 the catalogue without probes chose 207 direct and 252 chained (147, 91 and 14). Changed 78 plans for the catalogue and 30 chains with respect to measurement `708695d`. They kept it 35 identical pairs and 731 without route.
 
-Tras el barrido completo, se repitieron 99 recorridos, incluidos los 12 que
-cambiaron con la última calibración, los destinos ICO, BMP, PPTX y ODP y las
-rutas que pasan por GIF. Se conservaron 145 mediciones con los mismos pasos
-y motores. Se cotejó cada recorrido con el plan final, sin pares duplicados ni
-omitidos. El estado refleja los controles de cada salto. La fidelidad integral
-se ha comprobado solo en las muestras descritas.
+After the complete sweep, they repeated 99 tours, including tours 12 that changed with the last calibration, the ICO, BMP, PPTX and ODP destinations and the routes that pass through GIF 145 measurements with the same steps and motors. Each tour was taken with the final plan, without duplicate pairs or omitted. The state reflects the controls of each step. Integral fidelity
+only in the samples described.
 
-**Cambios frente a los 25 fallos anteriores**
+**Changes compared with the 25 previous judgements**
 
-- Las 19 conversiones a ICO producen una salida legible con aviso de ajuste
-  proporcional. Se conserva cada cuadro de GIF como imagen estática. Se
-  cotejaron las 121 entradas de los cinco vídeos a 256 × 144 con el directorio.
-- TXT → PPTX funciona por ODT, con HTML o DOCX antes de Markdown. Los
-  controles incluyeron dos secciones, tildes, lista y cantidades.
-- Siguen fallando TXT → ODP y AZW3 o MOBI → PPTX u ODP. Pandoc devuelve
-  99 en Markdown → PPTX. Falta conservar los recursos del libro intermedio.
-- AZW3 y MOBI → BMP volvieron a fallar al pasar por TIFF. ImageMagick
-  escribió varios BMP y faltó la salida única (G1). El resultado previo
-  por PNG conservaba únicamente la primera página.
+- The 19 ICO conversions produce a readable output with proportional adjustment notice. Each GIF image is preserved as a static image 121 inputs to the five videos 256 × 144 with the directory.
+- TXT → PPTX works by ODT, with HTML or DOCX before Markdown. Controls included two sections, tilds, lists and quantities.
+- They're still failing TXT → ODP and AZW3 or MOBI → PPTX or ODP. Pandoc returns 99 in Markdown → PPTX. The resources of the intermediate book are missing.
+- AZW3 and MOBI → BMP failed again as they passed through TIFF. ImageMagick wrote several BMPs and missed the unique output (G1). The previous result by PNG was only the first page.
 
-**Páginas y cuadros** · Se cotejaron los píxeles de un PDF de tres páginas
-de colores y los PDF de dos y tres páginas generados desde AZW3 y MOBI.
-Pasando por TIFF, las ocho imágenes ICO coincidieron en orden con sus páginas
-reducidas. Por PNG solo apareció la primera de cada documento. Se prioriza TIFF
-frente a PNG o JPEG para PDF → ICO o BMP. Queda por definir la selección de
-página o la entrega de varios BMP.
+**Pages and tables** · The pixels of a three-page PDF and the two- and three-page PDFs generated from the AZW3 and MOBI.
+Passing through TIFF, the eight ICO images coincided in order with their reduced pages. PNG only showed the first of each document. TIFF is prioritized compared with PNG or JPEG for PDF → ICO or BMP. You will need to define the selection of page or the delivery of several BMPs.
 
-En las 30 rutas de vídeo se compararon miniaturas RGB de 32 × 18 contra
-cada cuadro recompuesto del GIF. Antes del ajuste coincidió la posición más
-próxima en 77 de 121 páginas PDF y 81 de 121 TIFF. Tras recomponer los cuadros
-antes de escribir páginas, las 121 miniaturas coincidieron exactamente en
-ambos formatos. AVIF, WebP e ICO también conservaron la posición más próxima
-en las 121 imágenes. Los cinco JPEG se parecieron más al último cuadro.
-Estas medidas no acreditan la duración ni la fidelidad a resolución completa.
+In the 30 video routes were compared RGB miniatures 32 × 18 against each GIF recomposed table. Prior to the adjustment, the nearest position was agreed 77 of 121 PDF and PDF pages 81 of 121 TIFF. After re-establishing the tables before writing pages, the 121 miniatures matched exactly in both formats. AVIF, WebP and ICO also retained the nearest position in the 121 the five JPEGs looked more like the last picture.
+These measures do not credit the duration or the fidelity to full resolution.
 
-**Avisos y parciales** · Hay 19 rutas con aviso de ICO y 18 con diferencias de
-texto D9. D9 se activó en 20 pasos. AZW3 → ODT y MOBI → ODT lo activaron dos veces.
-Ocho avisos de D9 antes quedaban ocultos por un parcial de Calibre en un
-paso anterior. El resumen ahora prioriza el aviso. De los 18 avisos D9
-anteriores, ocho se resolvieron al contrastar celdas o anclas, seis quedaron
-completos y dos conservan un parcial posterior. Siguen pendientes las adiciones
-visibles de metadatos. Los 50 parciales se reparten entre 25 documentales y
-25 rutas por GIF.
+**Partial and warning** · There are 19 routes with ICO notice and 18 with text differences D9. D9 activated in 20 steps. AZW3 → ODT and MOBI → ODT's been activated twice.
+Eight notices of D9 before they were hidden by a partial of Calibre in a previous step. The summary now prioritises the notice 18 warnings D9 previous, eight were resolved by contrasting cells or anchors, six were complete and two retained a later partial. Visible additions of metadata remain pending 50 partisans are distributed between 25 documentaries and 25 routes by GIF.
 
-**Regresión** · Durante la integración se ejecutaron 705 pruebas con el corpus.
-Pasaron 698 y se omitieron siete por las mismas causas que en los
-[controles locales](#docker-y-controles-locales). Tras los últimos cambios de
-planificación, cuadros y prioridad se ejecutaron 126 pruebas específicas,
-todas aprobadas. Los dos recuentos se solapan.
+**Return** · During integration they were executed 705 test with the corpus.
+Passed 698 and seven cases were omitted from the same cases as in the [local controls](#docker-and-local-controls). Following the latest planning, tables and priority changes, 126 specific tests, all approved. Both counts overlap.
 
 ```sh
 python -X utf8 scripts/medir_gif.py --comparar-cuadros
 python -X utf8 -m unittest pruebas.test_cuadros_r3 pruebas.test_grafo_rasteriza pruebas.test_rutas_contenido.Imagen pruebas.test_ico_r3 pruebas.test_d9_r3 pruebas.test_verificacion_cobertura pruebas.test_presentaciones_r3 pruebas.test_rutas_portables.Catalogo pruebas.test_sondeo
 ```
 
-### Punto de partida de las rondas
+### Starting point of the rounds
 
-**MEDIDO** en Windows, Python 3.11.18, con el [entorno del README](README.md#certificación-del-22122026)
-y trabajo concurrente. Las cifras describen calidad y cobertura. Los tiempos
-de esta ronda incluyen carga de otras tareas.
+**MEASURED** on Windows, Python 3.11.18, with the [environment of the README](README.md#measured-coverage) and concurrent work. Figures describe quality and coverage. Times of this round include loading of other tasks.
 
-| Encargo | Resultado | Pendiente |
+| Task | Result | Pending |
 |---|---|---|
-| A1 | Pandoc conservó el texto tras actualizar el original en Windows y WSL2. En WSL2 también se sustituyó la ruta. En ambos se eliminó la copia privada. | Linux nativo y cambios durante la copia. En WSL2 se usaron DrvFs y el cliente Docker de Windows. |
-| B1 y B2 | Cuatro cotejos PCM correctos. Cuatro FLAC coincidieron con PCM24 y el error máximo respecto a las muestras flotantes fue inferior a un paso PCM24. Los cuatro controles truncados se distinguieron. | Otro equipo físico. |
-| C1 | [Comparación sobre 24 páginas por motor](PLAN-OCR-GPU.md#orden-de-lectura-por-geometría) con referencia original por columnas. | Validación en documentos reales independientes. |
-| I1 | Matriz reproducible con dos listas disjuntas y comparación del plan local con la referencia. | Verificar el contenido de cada ruta, incluida cualquier alternativa seleccionada al cambiar los costes. |
-| A2 | Las tres alternativas documentales conservaron el texto de prueba. Las cinco conversiones de libros superaron la relectura y el control de cifra modificada. | Un lector independiente y verificación interna de MOBI y AZW3. |
-| I2 | La certificación recuperó los cuatro casos de FLAC. Hubo 222 completas, cinco parciales, cinco omisiones y cero fallos. Se renovaron los 172 sondeos. | Comprobar en una instalación física distinta. |
-| C3 | Se seleccionó el intervalo 2–3 de un PDF de cuatro páginas con Ghostscript y RapidOCR en CPU. El JSON conservó la numeración de origen. | PDF mixto, límites previos al rasterizado y capa buscable. |
-| I3 | Se clasificaron los 244 pares encadenados sin duplicados. Se repitieron los 33 recorridos que cambiaron de plan. | Los veredictos por salto aún requieren cotejos independientes de extremo a extremo. |
+| A1 | Pandoc retained the text after updating the original on Windows and WSL2. In WSL2 the route was replaced, and both of them removed the private copy. | Native Linux and changes during copying WSL2 drvFs and Windows Docker client were used. |
+| B1 and B2 | Four correct PCM clutters. Four FLAC matched with PCM24 and the maximum error regarding floating samples was less than one step PCM24. The four truncated controls were distinguished. | Other physical machines. |
+| C1 | [Comparison on 24 pages per motor](PLAN-OCR-GPU.md#reading-order-by-geometry) with original reference by columns. | Validation of independent real documents. |
+| I1 | Reproductive matrix with two disjoint lists and comparison of the local plan with the reference. | Verify the content of each route, including any alternative selected when changing costs. |
+| A2 | The three documentary alternatives retained the test text. The five book conversions exceeded re-reading and modified encryption control. | An independent reader and internal verification of MOBI and AZW3. |
+| I2 | The certification recovered the four cases of FLAC 222 complete, five partials, five omissions and zero failures 172 probes. | Check in a different physical installation. |
+| C3 | The interval was selected 2–3 of a four-page PDF with Ghostscript and RapidOCR on CPU. JSON retained the source numbering. | Mixed PDF, pre-storage limits and desirable layer. |
+| I3 | They were classified 244 couples chained without duplicates 33 tours that changed plan. | Jumping verdicts still require independent stretches from end to end. |
 
-### Docker y controles locales
+### Docker and local controls
 
-**C51** · Se conservó `filex-c13` (`3def4d4b4071`) y se construyó
-`filex-c13:r4-708695d` (`50acccc9bfde`) con Docker 29.7.2. La compilación
-reutilizó la capa de instalación de paquetes. El cambio de identidad invalidó
-40 sondeos, 16 de LibreOffice, 16 de Pandoc y ocho de Calibre. Con la nueva
-imagen y una caché vacía, `--importar` y `--completar` reutilizaron las 156
-entradas nativas y evaluaron de nuevo las 76 documentales. Se obtuvieron
-67 completas, cinco parciales y cuatro omitidas entre las documentales.
-Los 40 sondeos se regeneraron fuera del paquete para preservar la referencia.
-Quedan por probar la instalación sin capas previas y otra máquina, y por
-decidir si se distribuye una imagen fija.
+**C51** · It was preserved `filex-c13` (`3def4d4b4071`) and built
+`filex-c13:r4-708695d` (`50acccc9bfde`) with Docker 29.7.2. The compilation re-utilized the packet installation layer. The identity change invalidated 40 probes, 16 of LibreOffice, 16 Pandoc and eight of Calibre. With the new image and an empty cache, `--importar` and `--completar` reused the 156 native entries and re-evaluated the 76 documentaries were obtained 67 complete, five partials and four omitted from the documentary.
+The 40 probes were regenerated outside the package to preserve the reference.
+They are to test the installation without previous layers and another machine, and to decide whether a fixed image is distributed.
 
 ```powershell
 docker build --platform linux/amd64 -f docker/Dockerfile.c13 -t filex-c13:r4-708695d docker/
-# En una sesión de prueba, con un informe previo de la imagen de referencia.
+# In a test session, with a previous report of the reference image.
 $env:FILEX_IMAGEN_DOC = "filex-c13:r4-708695d"
 $env:FILEX_CACHE_DIR = "$PWD\.filex-cache\prueba-c51"
 python -X utf8 -m filex certificar --importar informe.json --completar --exportar c51.json
 ```
 
-**Regresión local en `708695d`** · Con el corpus LFS y los seis motores,
-`python -X utf8 -m unittest discover -s pruebas -v` ejecutó 678 pruebas en
-Windows. Pasaron 671 y se omitieron siete. Tres requerían la configuración
-GPU de referencia, una requería una ruta de rasterizado a texto, otra el
-trabajador OCR opcional, otra un ráster ausente y la última sustituir una
-entrada abierta en Windows. El paquete aislado pasó `python ci/paquete.py
---sin-red`, incluida la comprobación de sus cinco archivos de sondeos.
-Tras ajustar la composición del banco en `0d848c8`, pasaron sus ocho pruebas
-específicas con `python -X utf8 -m unittest pruebas.test_banco_ocr -v`.
-Los 192 PNG de evaluación coincidieron byte por byte con la referencia
-tanto con RAQM disponible como sin él.
-En `3c90ea1` se repitieron los módulos afectados con
+**Local return `708695d`** · With the corpus LFS and the six engines,
+`python -X utf8 -m unittest discover -s pruebas -v` executed 678 tests on Windows 671 and seven were omitted. Three required the GPU reference configuration, one required a rasterization route to text, another the optional OCR worker, another a missing ray and the last one replace an open entry in Windows. The isolated package passed `python ci/paquete.py --sin-red`, including checking your five probing files.
+After adjusting the bank's composition in `0d848c8`, passed their eight specific tests with `python -X utf8 -m unittest pruebas.test_banco_ocr -v`.
+The 192 PNG evaluation coincided byte with reference both with available RAQM and without it.
+In `3c90ea1` the affected modules were repeated
 `python -X utf8 -m unittest -v pruebas.test_banco_ocr pruebas.test_rutas_portables.DocumentosEnDocker`.
-Pasaron 12 de 13 pruebas. Windows impidió la sustitución de la entrada abierta.
-Esta repetición incluye los dos controles nuevos de contenido en PPTX.
+Passed 12 of 13 tests. Windows prevented the replacement of open entry.
+This repetition includes the two new content controls in PPTX.
 
-### Matriz de rutas
+### Roadmap
 
-**MEDIDO** sobre 35 extensiones. Las dos configuraciones conservan 35 pares
-idénticos y 731 sin ruta. Cada fila de esta tabla cuenta pares de formatos.
-La certificación directa cuenta cada opción de motor por separado.
+**MEASURED** on 35 extensions. The two configurations retain 35 identical pairs and 731 without route. Each row of this table counts format pairs.
+Direct certification counts each separate engine option.
 
-| Configuración | Directos | Dos pasos | Tres pasos | Cuatro pasos | A3 | B3 |
+| Configuration | Direct | Two steps | Three steps | Four steps | A3 | B3 |
 |---|---:|---:|---:|---:|---:|---:|
-| Catálogo sin sondeos adicionales | 207 | 147 | 92 | 13 | 209 | 43 |
-| Seis motores con sondeos renovados | 215 | 142 | 91 | 11 | 204 | 40 |
+| Catalogue without additional probes | 207 | 147 | 92 | 13 | 209 | 43 |
+| Six engines with renewed probes | 215 | 142 | 91 | 11 | 204 | 40 |
 
-Al cruzar los pares elegidos con la certificación por motor, las 215 rutas
-directas de la instalación corresponden a 210 completas y cinco parciales.
-Las otras 17 entradas del informe de 232 son 12 alternativas completas que el
-planificador no eligió como directas y las cinco omisiones. Los 731 pares
-sin ruta no generan una conversión que se pueda certificar.
+When crossing the chosen pairs with motor certification, the 215 direct routes of the installation correspond to 210 and five partials.
+The other 17 incoming of the report 232 are 12 complete alternatives that the planner did not choose as direct and the five omissions 731 road-free pairs do not generate a conversion that can be certified.
 
-En la primera medición local, 109 pares cambiaron de pasos o motor frente al
-catálogo. Ocho pasaron a ser directos. Un ejemplo de cambio de puente es
-DOCX → EPUB → TXT en vez de DOCX → MD → TXT. La prueba de la alternativa con
-Markdown aísla esa cadena para que la elección por coste no oculte su resultado.
+In the first local measurement, 109 pairs changed from paces or engine to the catalog. Eight became direct. An example of bridge change is DOCX → EPUB → TXT instead of DOCX → MD → TXT. The alternative test with Markdown isolates that chain so that the cost-choice does not conceal its result.
 
-**Barrido inicial** · Se ejecutaron los 244 planes de la instalación tras el
-ajuste de A6 y antes del control de ICO múltiples. Se usó una muestra generada
-por origen y motor inicial. Las cifras de la tabla son veredictos de los pasos.
+**Initial sweep** · The execution of the 244 installation plans after adjustment A6 and before multiple ICO control. A sample generated by origin and initial motor was used. Table figures are vereditable from the steps.
 
-| Grupo | Planes | `ok` | `ok_parcial` | `aviso` | Fallo |
+| Group | Plans | `ok` | `ok_parcial` | `aviso` | Failure |
 |---|---:|---:|---:|---:|---:|
-| A3 · Documentales | 204 | 135 | 31 | 17 | 21 |
-| B3 · Nativos | 40 | 9 | 30 | 0 | 1 |
+| A3 · Documentaries | 204 | 135 | 31 | 17 | 21 |
+| B3 · Native | 40 | 9 | 30 | 0 | 1 |
 | Total | 244 | 144 | 61 | 17 | 22 |
 
-**A3** · Los 13 orígenes documentales fallaron al escribir ICO. AZW3 y MOBI
-fallaron también hacia BMP al pasar por PDF y TIFF. En el control MOBI,
-ImageMagick produjo tres BMP numerados y faltó el archivo único solicitado.
-Las otras seis rutas fallaron al convertir Markdown a PPTX, con origen AZW3,
-MOBI o TXT y destino PPTX u ODP. Pandoc devolvió 99. En los controles de TXT y
-AZW3 el Markdown referenciaba imágenes ausentes del EPUB intermedio.
+**A3** · The 13 documentary origins failed when writing ICO. AZW3 and MOBI also failed to BMP as they passed by PDF and TIFF. In the MOBI control, ImageMagick produced three BMPs numbered and missed the single file requested.
+The other six routes failed by converting Markdown to PPTX, with origin AZW3, MOBI or TXT and PPTX or ODP destination. Pandoc returned 99. In TXT and AZW3 markdown referenced missing images of the intermediate EPUB.
 
-**B3** · De 40 planes nativos ejecutados, nueve dieron `ok` y los 30 que
-pasaron por GIF animado dieron `ok_parcial`. Falló PDF → TIFF → ICO por
-dimensiones. En controles separados con PNG intermedio se compararon tamaño y
-dos bandas de color en once pares de PDF y SVG. Un A4 a 150 ppp produjo
-1.240 × 1.754 píxeles, fuera del límite de ICO. A 20 ppp se obtuvo un icono
-de 165 × 234. No se cambió el tamaño predeterminado.
+**B3** · De 40 native plans executed, nine gave `ok` and the 30 that they passed through animated GIF `ok_parcial`. Failed PDF → TIFF → ICO by dimensions. In separate controls with intermediate PNG, the size and two color bands were compared in eleven pairs of PDF and SVG A4 to 150 dpi produced 1.240 × 1.754 pixels, off the limit of ICO 20 dpi was obtained an icon of 165 × 234. No change in default size.
 
-**Corrección posterior al barrido** · `python -X utf8 scripts/medir_gif.py`
-registró 24 cuadros de GIF por vídeo y 25 para AVI. AVIF, WebP, PDF y TIFF
-conservaron el recuento. JPEG produjo una imagen por vídeo. Los cinco ICO
-publicados como parciales declararon anchura 64 aunque los 121 cuadros medían
-320. Tras contrastar cada entrada del directorio con las cabeceras DIB o PNG,
-los cinco casos devolvieron G2 y ninguno publicó el archivo. En esta versión,
-el comando devuelve código distinto de cero al reproducir esos rechazos.
-El control de dimensiones no demuestra fidelidad visual ni orden de fotogramas.
+**Post-sweet correction** · `python -X utf8 scripts/medir_gif.py` registered 24 GIF video and video frames 25 for AVIF, WebP, PDF and TIFF kept the count. JPEG produced a video image. The five ICOs published as partial declared width 64 though 121 tables
+320. After contrasting each entry of the directory with the DIB or PNG headers, the five cases returned G2 and none published the file. In this version, the command returns different code from zero when playing those rejections.
+The size control does not show visual fidelity or frame order.
 
-**Balance tras renovar los sondeos de ICO** · En `708695d`, el plan de 85
-pares difiere del catálogo base. Entre las dos mediciones locales cambiaron
-33 cadenas. Se volvieron a ejecutar esas cadenas, los fallos anteriores y todos
-los destinos ICO, en total 50 pares distintos. Para los otros 194 se conservó
-la medición del mismo recorrido. Se comprobó que los 244 recorridos coinciden
-con el plan final. El balance combina las dos pasadas.
+**Balance after renewing the ICO probes** · In `708695d`, plan 85 pairs differ from the base catalog. Between the two local measurements changed 33 chains. These chains, previous failures and all ICO destinations were re-executed in total 50 for the other 194 the measurement of the same route was preserved 244 routes match
+with the final plan. The balance combines the two past.
 
-| Grupo | Planes | `ok` | `ok_parcial` | `aviso` | Fallo |
+| Group | Plans | `ok` | `ok_parcial` | `aviso` | Failure |
 |---|---:|---:|---:|---:|---:|
-| A3 · Documentales | 204 | 136 | 31 | 18 | 19 |
-| B3 · Nativos | 40 | 9 | 25 | 0 | 6 |
+| A3 · Documentaries | 204 | 136 | 31 | 18 | 19 |
+| B3 · Native | 40 | 9 | 25 | 0 | 6 |
 | Total | 244 | 145 | 56 | 18 | 25 |
 
-Los 25 fallos se distribuyen entre 14 rechazos del motor al escribir ICO,
-cinco ICO incoherentes detenidos por G2 y seis rutas de presentación que
-requieren imágenes ausentes. El cambio de TIFF a PNG permitió producir un BMP
-desde MOBI y AZW3. Queda por confirmar qué página conserva cada salida y cómo
-debe tratar FileX los documentos multipágina con destino de imagen única.
+The 25 judgements are distributed between 14 engine rejections when writing ICO, five incoherent ICOs detained by G2 and six presentation routes that require missing images. TIFF switch to PNG allowed to produce a BMP from MOBI and AZW3. It remains to confirm which page retains each output and how FileX should treat multipage documents with unique image destination.
 
-**Alternativas hacia PPTX** · Se forzaron ocho cadenas de cuatro pasos.
-TXT → ODT → HTML → MD → PPTX y TXT → ODT → DOCX → MD → PPTX produjeron
-una diapositiva con `FileX 2026` y la frase completa. En las otras seis,
-TXT, MOBI y AZW3 pasaron por EPUB, luego HTML o DOCX y por último Markdown.
-Pandoc volvió a devolver 99 al escribir PPTX. Los dos recorridos que dieron
-resultado no sustituyen la planificación predeterminada ni modifican el
-balance de los 244 pares. Añadir ODP al final exigiría un quinto paso.
+**Alternatives to PPTX** · Eight four-step chains were forged.
+TXT → ODT → HTML → MD → PPTX and TXT → ODT → DOCX → MD → PPTX produced a slide with `FileX 2026` and the full sentence. In the other six, TXT, MOBI and AZW3 they went through EPUB, then HTML or DOCX and finally Markdown.
+Pandoc returned 99 when writing PPTX. The two routes that resulted do not replace predetermined planning or modify the balance of the 244 pairs. Add ODP at the end would require a fifth step.
 
-De las 56 cadenas parciales, 25 pasan por GIF y terminan en AVIF, JPEG,
-PDF, TIFF o WebP. En las otras 31 se registraron 30 pasos parciales de
-Calibre y dos de Markdown a PPTX con Pandoc. Una cadena reúne dos pasos
-parciales. Los 18 avisos proceden de seis conversiones de Pandoc.
+Of the 56 partial chains, 25 they pass through GIF and end in AVIF, JPEG, PDF, TIFF or WebP 31 recorded 30 partial Calibre and Markdown to PPTX with Pandoc. A string brings together two partial steps 18 notices come from six Pandoc conversions.
 
-| Paso con aviso | Cadenas afectadas |
+| Step with notice | Chain affected |
 |---|---:|
 | HTML → EPUB | 7 |
 | MD → PPTX | 3 |
@@ -933,49 +467,32 @@ parciales. Los 18 avisos proceden de seis conversiones de Pandoc.
 | MD → DOCX | 1 |
 | MD → ODT | 1 |
 
-**Control D9** · Se repitieron las 18 rutas y coincidieron todos los pasos y
-veredictos. En otra pasada se comparó el texto que coteja D9 tras normalizar
-Unicode y retirar espacios. Se observaron cuatro diferencias en las muestras.
+**Control D9** · They repeated the 18 routes and matched all the steps and verdicts. In another past, the text was compared D9 after standardizing Unicode and removing spaces. Four differences were observed in the samples.
 
-| Origen | Rutas | Diferencia en el paso con aviso |
+| Source | Paths | Difference in step with notice |
 |---|---:|---|
-| CSV, XLSX | 3 | Desaparecen dos separadores Markdown de 24 guiones al escribir PPTX. |
-| PPTX | 5 | Desaparece el identificador `{#slide-1}` al pasar de Markdown a DOCX, EPUB u ODT. |
-| RTF, TEX | 7 | Al escribir EPUB desde HTML el texto extraído incorpora `salidasalida`. |
-| TXT | 3 | Al escribir DOCX desde EPUB el texto extraído incorpora `salidaUnknown`. |
+| CSV, XLSX | 3 | Two Markdown separators disappear 24 scripts when writing PPTX. |
+| PPTX | 5 | Disappear the identifier `{#slide-1}` as you move from Markdown to DOCX, EPUB or ODT. |
+| RTF, TEX | 7 | When writing EPUB from HTML the extracted text incorporates `salidasalida`. |
+| TXT | 3 | When writing DOCX from EPUB the extracted text incorporates `salidaUnknown`. |
 
-Se abrieron los paquetes de seis controles. Desde CSV y XLSX las nueve celdas
-de PPTX conservaron fila, columna y valor. Desde PPTX, el DOCX conserva el
-encabezado y su párrafo sin el identificador Markdown. Desde RTF y TEX el título
-HTML `salida` aparece en la portada y como encabezado del capítulo en EPUB.
-Desde TXT, el título `salida` y el autor `Unknown` de los metadatos del EPUB
-pasan a párrafos visibles de DOCX con estilos `Title` y `Author`.
+Six-check packages were opened. From CSV and XLSX the nine PPTX cells retained row, column and value. From PPTX, DOCX retains the header and its paragraph without the Markdown identifier. From RTF and TEX the HTML title `salida` appears on the cover and as header of the chapter in EPUB.
+From TXT, the title `salida` and the author `Unknown` of the EPUB metadata go to visible DOCX paragraphs with styles `Title` and `Author`.
 
-Se mantienen los avisos porque las adiciones pueden ser visibles. La prueba
-`DocumentosEnDocker.test_tabla_de_csv_y_xlsx_conserva_celdas_y_orden_en_pptx`
-pasó en los dos orígenes. Falta verificar casos con filas vacías, celdas
-combinadas, enlaces al identificador y títulos deliberadamente repetidos.
-Retirar guiones, llaves o palabras de forma general podría ocultar cambios.
+Notices are kept because adds can be visible
+`DocumentosEnDocker.test_tabla_de_csv_y_xlsx_conserva_celdas_y_orden_en_pptx` passed in both origins. We need to check cases with empty rows, combined cells, links to the identifier and deliberately repeated titles.
+Removing scripts, keys or words in general could hide changes.
 
-**Prioridades registradas antes de la revisión de la ronda 3**
+**Priorities registered before the round review 3**
 
-1. Comprobar la conservación de páginas y recursos al convertir libros en
-   imágenes o presentaciones. Resolver el traslado de la portada en las
-   rutas que usan EPUB → Markdown → PPTX. Evaluar si conviene priorizar
-   ODT para TXT → PPTX en documentos con listas, tablas y varias secciones.
-2. Definir el tamaño de salida ICO y la selección de fotograma. Conservar
-   los rechazos si el directorio no coincide con el contenido real.
-3. Validar las cuatro diferencias de D9 y los 56 resultados parciales por salto. Cruzar los
-   145 resultados `ok` con controles independientes de contenido antes de
-   atribuir fidelidad a toda la cadena.
+1. Check the conservation of pages and resources by converting books into images or presentations. Solve the transfer of the cover on the routes used by EPUB → Markdown → PPTX. Evaluate whether ODT for TXT should be prioritized → PPTX in documents with lists, tables and several sections.
+2. Define the output size ICO and the selection of frame. Keep the rejections if the directory does not match the actual content.
+3. Validate the four differences D9 and the 56 partial results per leap. Crossing the 145 results `ok` with independent content controls before attributeing fidelity to the entire chain.
 
-### Reproducción
+### Reproduction
 
-Ejecutar desde el clon, con los motores en el PATH y un nombre nuevo para cada
-informe. Los JSON de ejecución incluyen los veredictos por salto. El campo
-`contenido` queda pendiente porque los cotejos de texto, PCM y colores son
-pruebas independientes. Las dos últimas órdenes ejecutan conversiones reales
-con muestras temporales. Un bloqueo o fallo da un código de salida distinto de cero.
+Run from the clone, with the engines in the PATH and a new name for each report. The JSON executions include the verdicts by step. The field
+`contenido` is pending because text, PCM and colors are independent tests. The last two orders execute real conversions with temporary samples. A blockage or failure gives a different output code from zero.
 
 ```sh
 python -X utf8 -m unittest -v pruebas.test_rutas_portables pruebas.test_rutas_contenido
@@ -986,155 +503,98 @@ python -X utf8 scripts/matriz_rutas.py --grupo A3 --ejecutar --salida documentos
 python -X utf8 scripts/matriz_rutas.py --grupo B3 --ejecutar --salida nativas.json
 ```
 
-## Reparto
+## Work allocation
 
-Tres responsables técnicos (A, B y C) y una persona de coordinación (I).
-Las letras identifican encargos que se pueden reasignar al cambiar de ronda.
-**Se avanza por dependencia.** Si falta el segundo equipo, queda pendiente la
-medición externa y pueden seguir los trabajos locales independientes.
+Three technical officers (A, B and C) and one coordination person (I).
+The letters identify custom that can be reassigned when changing rounds.
+**Progress by unit.** If the second machines is missing, external measurement is pending and independent local works can be followed.
 
-| Ronda | A · Documentos y Docker | B · Conversiones y CPU | C · OCR y GPU | I · Coordinación |
+| Round | A · Documents and Docker | B · Conversions and CPUs | C · OCR and GPU | I · Coordination |
 |---|---|---|---|---|
-| 1 | N40 | Audio y portabilidad | Orden de lectura | Matriz de rutas |
-| 2 | Calibre y alternativas | FLAC y controles PCM | Evaluación independiente | Integrar verificadores |
-| 3 | Cadenas documentales | Cadenas restantes | PDF y OCR | Conciliar cobertura |
-| 4 | C51 e instalación | FFmpeg y GPU | Perfiles y rendimiento | Comparar entornos |
-| 5 | Entorno limpio | Regresión de formatos | Regresión OCR | Certificar la candidata |
+| 1 | N40 | Audio and portability | Reading order | Roadmap |
+| 2 | Calibre and alternatives | FLAC and PCM controls | Independent evaluation | Integrate verifiers |
+| 3 | Documentary chains | Remaining chains | PDF and OCR | Conciliate coverage |
+| 4 | C51 and installation | FFmpeg and GPU | Profiles and performance | Compare environments |
+| 5 | Clean environment | Regression of formats | OCR return | Certify the candidate |
 
-## Ronda 1 · Arranque simultáneo
+## Round 1 · Simultaneous start
 
-Los cuatro encargos parten de la misma revisión. Antes de comenzar, I registra
-el SHA, la identidad de la imagen Docker y las versiones de los motores.
-En cada árbol de trabajo se comprueba que el corpus LFS contiene archivos
-reales y se asignan una caché y un directorio de resultados propios.
+The four orders are from the same review. Before you start, I register the SHA, the identity of the Docker image and the versions of the engines.
+In each work tree, it is verified that the LFS corpus contains real files and assigns a cache and a directory of own results.
 
-### A1 · `cpu/r1-n40` · Docker de referencia
+### A1 · `cpu/r1-n40` · Reference Docker
 
-- [x] Revisar [el límite de N39](bench/toctou-fd.md) y las pruebas de
-  `EntradaDeContenedor` en `pruebas/test_rutas_portables.py`. Reservar
-  `filex/nucleo.py`, `filex/trabajo.py` y las nuevas pruebas de N40 para A.
-- [ ] Con archivos de prueba controlados, comprobar en Windows y Linux que el
-  contenido recibido coincide con el validado o que la operación se rechaza
-  de forma segura. Conservar trazas de la concurrencia efectiva y de la limpieza.
-- [ ] Entregar por plataforma los intentos, los casos con concurrencia
-  confirmada, los rechazos y las discrepancias. Si no se observó concurrencia,
-  la prueba queda inconclusa. Una discrepancia bloquea la integración afectada.
+- [x] Check [the limit N39](bench/toctou-fd.md) and the test
+  `EntradaDeContenedor` in `pruebas/test_rutas_portables.py`. Book
+  `filex/nucleo.py`, `filex/trabajo.py` and new test N40 for A.
+- [ ] With controlled test files, check in Windows and Linux that the content received matches the validated or that the operation is safely rejected. Keep traces of the actual concurrence and cleaning.
+- [ ] Delivering on a platform the attempts, the cases with confirmed participation, the rejections and discrepancies. If no contest was observed, the test is unfinished. A discrepancy blocks the affected integration.
 
-### B1 · `cpu/r1-audio` · FFmpeg por CPU
+### B1 · `cpu/r1-audio` · FFmpeg by CPU
 
-- [ ] Ejecutar `python -X utf8 -m unittest -v pruebas.test_rutas_portables.FidelidadAudio`
-  en el segundo equipo. Registrar sistema, intérprete, FFmpeg y pista elegida.
-- [ ] Entregar cuatro cotejos PCM de la primera pista de un MP4 de dos pistas,
-  hacia WAV y FLAC, con y sin certificación. Exigir igualdad byte a byte.
-- [x] Si solo está disponible el primer equipo, preparar las muestras A6 de B2
-  en `pruebas/test_rutas_contenido.py`. La repetición local no cierra B1.
+- [ ] Run `python -X utf8 -m unittest -v pruebas.test_rutas_portables.FidelidadAudio` in the second machine. Register system, interpreter, FFmpeg and track chosen.
+- [ ] Deliver four PCM cleaves from the first track of a MP4 of two tracks, towards WAV and FLAC, with and without certification. Demand equality byte a byte.
+- [x] If only the first machines is available, prepare samples A6 of B2 in `pruebas/test_rutas_contenido.py`. Local repetition does not close B1.
 
-### C1 · `gpu/r1-columnas` · Único acceso a CUDA
+### C1 · `gpu/r1-columnas` · Unique access to CUDA
 
-- [x] Reservar `filex/sidecar.py`, `filex/ocr.py` y las pruebas OCR. Conservar
-  las cajas de texto y reconstruir el orden de las columnas. Ajustar solo con
-  desarrollo. Incluir controles de una columna y cabeceras de ancho completo.
-- [x] Comparar antes y después con la referencia original por columnas y los
-  mismos motores e imágenes. Usar [el banco y sus órdenes](PLAN-OCR-GPU.md#banco-sintético-de-240-páginas).
-  Informar por motor el error de caracteres y palabras, cifras exactas y vacíos.
-- [x] Medir el efecto del orden por página y familia. En las 24 páginas de
-  columnas mejoraron 24 con RapidOCR, 22 con PaddleOCR y 11 con EasyOCR.
-  Ninguna empeoró. Las otras 168 conservaron el texto en los tres motores.
-- [ ] Alcanzar mejora en las 24 páginas de dos columnas con cada motor.
-  Faltan dos con PaddleOCR y 13 con EasyOCR. Conservar la referencia original.
+- [x] Book `filex/sidecar.py`, `filex/ocr.py` and the OCR tests. Keep the text boxes and rebuild the column order. Adjust only with development. Include controls of a column and headers of full width.
+- [x] Compare before and after with the original reference by columns and the same engines and images [the bank and its orders](PLAN-OCR-GPU.md#synthetic-benchmark-of-240-pages).
+  Inform by motor the error of characters and words, exact and empty figures.
+- [x] Measure the effect of the order by page and family 24 column pages improved 24 with RapidOCR, 22 with PaddleOCR and 11 with EasyOCR.
+  No worse 168 text was retained in the three engines.
+- [ ] To reach improvement in the 24 pages of two columns with each motor.
+  Two are missing with PaddleOCR and 13 with EasyOCR. Keep the original reference.
 
-### I1 · `nucleo/r1-matriz` · Planificación sin conversiones
+### I1 · `nucleo/r1-matriz` · Conversion-free planning
 
-- [x] Crear un enumerador reproducible en `scripts/matriz_rutas.py` siguiendo
-  `Catalogo.test_todos_los_pares_del_catalogo_de_adaptadores`. Registrar revisión,
-  motores, origen, destino, pasos, motivo de descarte y advertencias.
-- [x] Contrastar los 1.225 pares del catálogo base con el recuento previo de
-  35 iguales, 731 sin ruta, 207 directos y 252 encadenados (147 de dos pasos,
-  92 de tres y 13 de cuatro). Explicar diferencias por instalación o perfil.
-- [x] Cruzar con `pruebas/test_rutas_contenido.py` y los informes existentes.
-  Distinguir plan calculado, ejecución, verificación de contenido y bloqueo.
-  Entregar dos listas sin solapamiento para A3 y B3. Recalcular si cambia el grafo.
+- [x] Create a reproducible enumerator in `scripts/matriz_rutas.py` keep going
+  `Catalogo.test_todos_los_pares_del_catalogo_de_adaptadores`. Register review, engines, origin, destination, steps, download motive and warnings.
+- [x] Contrast the 1.225 base catalog pairs with previous count 35 equals, 731 without route, 207 direct and 252 chained (147 two steps, 92 of three and 13 explain differences by installation or profile.
+- [x] Crossing with `pruebas/test_rutas_contenido.py` and existing reports.
+  Distinguish calculated plan, execution, content verification and blockage.
+  Deliver two unsuitable lists for A3 and B3. Recalculate if the graph changes.
 
-## Ronda 2 · Conversiones directas y precisión OCR
+## Round 2 · Direct conversions and OCR precision
 
-| Tarea | Puede empezar cuando | Entrega para cerrar |
+| Task | It can start when | Delivery to close |
 |---|---|---|
-| A2 · Libros y documentos | A1 libera el Docker de referencia | Cinco pares de Calibre con texto y propiedades internas comprobados en muestras íntegras y degradadas. Medir por separado DOCX → MD → TXT con Pandoc, EPUB → PDF con Calibre y EPUB → HTML con Pandoc. Registrar cada motor original bloqueado aunque su alternativa funcione. |
-| B2 · FLAC | Hay muestras de los cuatro orígenes | Comparar la precisión efectiva de M4A, MOV, MP4 y WebM hacia FLAC. Documentar por qué se conserva o cambia cada aviso A6 y añadir un control degradado. |
-| C2 · Calidad OCR | La reserva de documentos reales puede empezar en R1. La evaluación final requiere C1 congelado | Corpus independiente con referencias revisadas. Informar errores, fechas, cifras, tildes, rotaciones y páginas vacías por motor. Mantener los resultados reales separados de los sintéticos. |
-| I2 · Verificación | A2 o B2 aporta sus casos | Integrar por separado los cambios en `filex/verificador.py` y `filex/contrato.py`. Comparar los 12 casos con la referencia. Conservar aparte las dos exclusiones por formato idéntico. |
+| A2 · Books and documents | A1 release the reference Docker | Five pairs of Calibre with text and internal properties checked in full and degraded samples. Separately measure DOCX → MD → TXT with Pandoc, EPUB → PDF with Calibre and EPUB → HTML with Pandoc. Register each original engine blocked even if your alternative works. |
+| B2 · FLAC | There are samples of the four origins | Compare the effective accuracy of M4A, MOV, MP4 and WebM to FLAC. Document why each notice is kept or changed A6 and add a degraded control. |
+| C2 · Quality OCR | The reservation of real documents can start R1. The final evaluation requires C1 freeze | Independent Corpus with revised references. Report errors, dates, figures, tilds, rotations and empty pages per engine. Keep real results separate from synthetics. |
+| I2 · Verification | A2 or B2 provides its cases | Separate integration of changes in `filex/verificador.py` and `filex/contrato.py`. Compare 12 cases with reference. Keep the two exclusions apart by identical format. |
 
-A2 y B2 entregan pruebas en módulos separados. I2 es el único responsable de
-editar los dos archivos compartidos. Se mantiene cualquier aviso o resultado
-parcial que la evidencia todavía justifique.
+A2 and B2 deliver tests in separate modules. I2 is the only one responsible for editing the two shared files. Any notice or partial result that the evidence still warrants.
 
-## Ronda 3 · Cadenas y PDF
+## Round 3 · Chains and PDFs
 
-- [ ] **A3**, tras I1 y los cambios documentales de I2, ejecuta cada plan que
-  use Docker. Comprobar texto, importes, tablas y páginas en documentos complejos.
-- [ ] **B3**, tras I1 y los cambios audiovisuales de I2, ejecuta el resto.
-  Comprobar pistas, fotogramas, transparencia y profundidad cuando corresponda.
-  Incluir OpenDML, ICO con varios tamaños y selección de fotograma. Registrar
-  las decisiones pendientes sobre vídeo → imagen fuera de la cuenta de éxitos.
-- [ ] **C3**, tras C1, trabaja en `filex/ocr_pdf.py` y `filex/ocr.py`. Limitar
-  recursos antes de rasterizar, seleccionar páginas y conservar texto nativo
-  en PDF mixtos. Probar por separado la capa buscable, su alineación, la
-  selección y la fidelidad visual. Incluir varios árboles PDF.
-- [x] **I3** reúne ambas listas por par y revisión. Registrar el camino real,
-  veredicto por paso, propiedad final cotejada y motivo de cada bloqueo. Si una
-  ruta cambió desde I1, registrar el nuevo plan y repetirla. Cerrar el recuento
-  sin duplicados ni pares sin clasificar. Informar cuántos siguen sin verificar.
+- [ ] **A3**, after I1 and documentary changes I2, run every plan using Docker. Check text, amounts, tables and pages in complex documents.
+- [ ] **B3**, after I1 and audio-visual changes in I2, execute the rest.
+  Check tracks, frames, transparency and depth as appropriate.
+  Include OpenDML, ICO with various sizes and frame selection. Register the pending decisions on video → image out of the success account.
+- [ ] **C3**, after C1, work in `filex/ocr_pdf.py` and `filex/ocr.py`. Limit resources before rasterization, selecting pages and retaining native text in mixed PDFs. Separately check the lookable layer, alignment, selection and visual fidelity. Include several PDF trees.
+- [x] **I3** collect both lists by pair and review. Register the real road, verdict by step, final property limped and motif of each block. If a route changed from I1, register the new plan and repeat it. Close the count without duplicates or pairs without classification. Report how many remain unchecked.
 
-## Ronda 4 · Portabilidad y rendimiento
+## Round 4 · Portability and performance
 
-- [x] **A4 · Docker**, al terminar los usos de la imagen de referencia en A1, A2 y A3,
-  conserva su identificador y reconstruye C51 con otra etiqueta. Comprobar la
-  renovación de los 40 sondeos documentales.
-- [ ] **A4 · Portabilidad**. Probar instalación limpia en Linux
-  con los seis motores y en otro equipo físico. Al importar un informe con
-  `--completar`, comparar entradas reutilizadas y repetidas con las incompatibles.
-- [ ] **B4** prueba FFmpeg con otros controladores y compilaciones. Distinguir
-  falta de memoria, ausencia del codificador y fallo de inicialización. Verificar
-  la alternativa por CPU. Coordinar cambios de `filex/gpu.py` con C4.
-- [ ] **C4** comprueba instalaciones con y sin GPU, inferencia sin red y perfiles
-  por dispositivo. Validar pesos, modelo, rasterizador, adaptador y versiones con
-  una prueba corta. Medir tres arranques y veinte lecturas por tamaño y motor.
-  En lotes de 1, 10 y 50 páginas registrar mediana, p95, total, RAM máxima y
-  VRAM libre mínima.
-- [ ] **I4** compara plataformas y registra omisiones reales. En una sola GPU,
-  reservar primero B4 y después C4 bajo el candado del proyecto. Durante las
-  mediciones de rendimiento, suspender las cargas concurrentes en esa máquina.
+- [x] **A4 · Docker**, when finishing the uses of the reference image in A1, A2 and A3, preserves its identifier and reconstructs C51 with another label. Check the renewal of the 40 documentary probes.
+- [ ] **A4 · Portability**. Try clean installation on Linux with six engines and other physical machines. By importing a report with
+  `--completar`, compare reused and repeated entries with incompatible.
+- [ ] **B4** FFmpeg test with other controllers and compilations. Distinguishing memory lack, absence of the encoder and initialization failure. Verify the alternative by CPU. Coordinate changes `filex/gpu.py` with C4.
+- [ ] **C4** checks installations with and without GPU, networkless inference and device profiles. Validate weights, model, rasterizer, adapter and versions with a short test. Measure three boots and twenty readings by size and engine.
+  In batches 1, 10 and 50 pages record median, p95, total, maximum RAM and minimum free VRAM.
+- [ ] **I4** compare platforms and registers real omissions. In a single GPU, book first B4 and then C4 under the project lock. During performance measurements, suspend the concurrent loads on that machine.
 
-## Ronda 5 · Integración y candidata
+## Round 5 · Integration and release candidate
 
-- [ ] I congela una revisión, reúne los cambios aceptados, renueva los sondeos
-  afectados y registra las limitaciones pendientes. A prueba la instalación
-  limpia, B revisa las regresiones de formatos y C repite OCR sobre la revisión
-  congelada. Usar equipos distintos o ventanas separadas para las pruebas pesadas.
-- [ ] I ejecuta los [controles de integración](PENDIENTE.md#condiciones-para-integrar-en-main).
-  Contrastar las 232 entradas originales con las 218 completas, 5 parciales, 4 avisos,
-  5 omisiones y 0 fallos de referencia. Investigar cada retroceso y explicar
-  cualquier cambio del inventario. Medir aparte la nueva EPUB → PPTX y
-  comprobar D9 con texto alterado. Informar el OCR y las cadenas por separado.
-- [ ] Revisar suite con corpus, nueve controles de integridad, paquete aislado
-  y CI de Linux y Windows. Elegir versión y actualizar guía, historial y metadatos
-  antes de validar la revisión definitiva. Verificar el SHA remoto al integrar.
-  La publicación de la etiqueta queda como decisión aparte.
+- [ ] The integrator freezes a revision, collects accepted changes, refreshes affected probes and records outstanding limitations. A checks installation, B reviews format regressions and C repeats OCR on the frozen revision. Schedule resource-intensive tests separately.
+- [ ] The integrator runs the [integration checks](PENDIENTE.md#integration-checks). Compare the original 232 entries with the baseline of 218 passes, five partial results, four warnings, five skips and zero errors. Investigate regressions and document inventory changes. Measure EPUB → PPTX separately and test D9 against modified text. Report OCR and multi-step routes independently.
+- [ ] Check the full suite with the corpus, all nine integrity checks, isolated package installation and CI on Linux and Windows. Choose a version and update the guide, changelog and metadata before validating the final revision. Verify the remote SHA after integration. Publishing a tag requires a separate decision.
 
-## Entrega entre rondas
+## Handoffs between rounds
 
-Cada tarea usa una rama y un directorio de resultados propios según
-[CONTRIBUTING.md](CONTRIBUTING.md#2-los-carriles). Solo I consolida
-`PENDIENTE.md`, inventarios de CI y sondeos comunes. Quien requiera cambios en
-un archivo de otro responsable entrega la prueba y acuerda el traspaso.
-Los informes personales y las cachés se mantienen fuera de Git.
+Use a separate branch and output directory for each task, following the [resource allocation guidelines](CONTRIBUTING.md#2-coordinate-work-by-resource). The integrator consolidates `PENDIENTE.md`, CI inventories and shared probes. When a change affects someone else's file, provide the test and coordinate the handoff. Keep personal reports and caches outside Git.
 
-**Formato de entrega** · ID, SHA, responsable, archivos modificados, comando,
-intérprete, entorno y carga, muestra, resultado, omisiones con causa, evidencia
-y siguiente dependencia. Distinguir **MEDIDO** de **PENDIENTE**. Si una tarea
-queda bloqueada, registrar qué falta y qué otras tareas pueden seguir.
+Include the task ID, SHA, owner, changed files, command, interpreter, environment, load, sample, result, reasons for skips, evidence and next dependency. Distinguish **MEASURED** findings from **PENDING** work. For a blocked task, record the missing dependency and identify work that can proceed.
 
-**Seguimiento independiente** · C28, C36, C7 y la comprobación externa de
-SnapOtter siguen en [el inventario](PENDIENTE.md#3-seguimiento-del-inventario-histórico).
-MCP y el monitor de carpetas esperan al contrato OCR validado y a la revisión
-de la resolución de ejecutables en Windows.
+**Independent follow-up.** The [historical inventory](PENDIENTE.md#3-historical-inventory-status) tracks C28, C36, C7 and external SnapOtter checks. In this plan, MCP and the folder watcher depended on a validated OCR contract and review of Windows executable resolution. See [Round 12](bench/ronda-12.md) for later integration results.
