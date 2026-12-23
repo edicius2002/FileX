@@ -1,17 +1,202 @@
-# Prioridades de FileX
+# Pendientes de FileX
 
-Actualizado el 22/12/2026. La prioridad es poder confiar en una instalación nueva.
+Actualizado el 23/12/2026. La prioridad es poder confiar en una instalación nueva.
 La [guía de uso](GUIA-DE-USO.md) explica cómo certificarla y reutilizar los resultados.
 El [inventario de investigación](ESTADO-Y-REPARTO.md) conserva las decisiones y las
 mediciones históricas.
 
-**OCR experimental.** El comando `ocr` ya permite extraer TXT y comparar
-cuatro motores. Tras 720 lecturas de 240 páginas sintéticas con tres motores
-CUDA, la prioridad es conservar el orden de lectura en dos columnas y medirlo
-con documentos reales independientes. Antes de certificar OCR quedan las pruebas
-en una instalación limpia, las mediciones repetidas de memoria y latencia y
-los perfiles reutilizables por dispositivo. El
-[plan de OCR](PLAN-OCR-GPU.md) registra resultados y próximos pasos.
+**Punto de partida** · `main` en `30a5627`, tras integrar [OCR y CUDA](https://github.com/edicius2002/FileX/pull/36)
+y [fiabilidad y sondeos](https://github.com/edicius2002/FileX/pull/37). La última
+etiqueta publicada es `v0.1.0`. La certificación local de 232 entradas dio **218
+completas, 5 parciales, 4 avisos, 5 omisiones y 0 fallos**. La suite de Windows
+registró 650 pruebas aprobadas, seis omitidas y ningún fallo.
+
+**Avance local de las [rondas de trabajo](PLAN-RONDAS.md)** · Con los seis motores
+se midieron 233 entradas tras incorporar EPUB → PPTX.
+**223 completas, 5 parciales, 0 avisos, 5 omitidas y 0 fallos**.
+El EPUB de certificación ya no añade una diapositiva de metadatos.
+Se renovaron 173 sondeos y se reutilizaron las 233 entradas en otra caché
+del mismo equipo, sin diferencias de veredicto.
+La ejecución completa de Windows abarcó 793 pruebas con siete omisiones y
+cero fallos. Pasaron aparte dos de las omitidas con el ráster y RapidOCR CUDA.
+Balance combinado de 788 aprobadas y cinco omitidas sobre 793 casos únicos.
+La matriz de rutas y el OCR se evalúan por separado.
+
+## Lista de trabajo
+
+### P0 · Seguridad y fidelidad entre equipos
+
+- [x] **JPG y PNG multipágina por Ghostscript.** Con dos diapositivas
+  se entrega una sola imagen. La primera por defecto da aviso y las dos
+  seleccionadas con `--pagina` coinciden en RGB con su referencia. El índice
+  3 dejó intacta la salida. TIFF sigue admitiendo varias páginas.
+- [ ] **PNG directo de LibreOffice.** Con dos diapositivas, PPTX → PNG
+  entregó una imagen con `ok`. Avisar cuando se omitan diapositivas.
+  Hoy se puede seleccionar cada una con `--pagina N` por PDF.
+
+- [ ] **N40 · Entrada documental en Docker.** Repetir en Linux nativo. FileX
+  rechazó las seis modificaciones durante la copia en Windows y WSL2, antes
+  de invocar el motor simulado. La doble lectura del descriptor no garantiza
+  una instantánea atómica. En Windows
+  y en WSL2 con Docker de Windows, Pandoc leyó la copia original tras modificar la
+  entrada en otro hilo. WSL2 también permitió sustituir la ruta. Windows denegó
+  la sustitución hasta cerrar el archivo. Se probó el intervalo entre completar
+  la copia y lanzar Docker.
+  Véase [el límite de N39](bench/toctou-fd.md).
+- [ ] **Audio en otro equipo.** Los cuatro cotejos locales volvieron a coincidir.
+  Repetir MP4 → WAV y MP4 → FLAC con dos pistas,
+  con y sin certificación. Comparar la primera pista byte a byte con el PCM
+  decodificado directamente y registrar versiones de FFmpeg y del sistema.
+
+### P1 · Conversiones y portabilidad
+
+- [ ] **Calibre · Cinco parciales.** Verificar el texto en AZW3 → EPUB,
+  MOBI → EPUB, EPUB → AZW3, EPUB → MOBI y MOBI → AZW3. Comprobar también las
+  propiedades internas cuando el destino sea MOBI o AZW3. Incluir muestras
+  íntegras y degradadas. La relectura a TXT con el propio Calibre conservó
+  las cinco frases y distinguió cinco controles con una cifra alterada.
+  El [lector independiente de muestras](scripts/verificar_libros.py) también
+  distinguió los cinco importes y 24 daños estructurales. En el libro de
+  160 lotes con cinco registros de texto por salida PalmDB se detectaron
+  15 cambios de importe y 43 daños. En [el ensayo de tres capítulos](pruebas/test_libros_r7.py)
+  se separó el índice del cuerpo y se detectaron otras 33 alteraciones. Los
+  tres pares con MOBI perdieron el texto alternativo de las tres imágenes.
+  Faltan corregir esa pérdida y ampliar la cobertura del verificador general.
+- [x] **FLAC · Cuatro avisos A6.** M4A, MOV, MP4 y WebM → FLAC coincidieron con
+  el PCM24 directo de la primera pista. Se detectó la eliminación intencional de
+  los ocho bits inferiores en las cuatro muestras. A6 sigue avisando al ampliar
+  PCM16 a FLAC24. Véase `pruebas.test_rutas_contenido.Audio`.
+- [x] **Alternativas a las tres operaciones bloqueadas.** DOCX → MD → TXT y
+  EPUB → HTML con Pandoc y EPUB → PDF con Calibre conservaron la frase de
+  prueba. Los adaptadores originales siguen bloqueados. PDF → PDF y EPUB → EPUB
+  siguen excluidos por identidad de formato.
+- [ ] **Instalación limpia.** Repetir la certificación en un segundo equipo
+  físico y con los seis motores en Linux nativo. Windows y Ubuntu bajo WSL2
+  coincidieron en los veredictos y la cobertura de las 233 entradas.
+  `--completar` repitió las incompatibles y el informe de cada entorno
+  permitió reutilizar las 233 entradas en otra caché. En el contenedor Linux
+  [con complementos](docker/Dockerfile.nativos) pasaron las 155 entradas
+  nativas aplicables. PDF → PDF se omitió.
+- [ ] **C51 · Docker.** Decidir si se distribuye una imagen fija. Se repitió
+  la instalación de paquetes con `--no-cache` y otra etiqueta. Se conservaron
+  la base por digest, la imagen de referencia y los 156 resultados nativos.
+  Se repitieron las 77 entradas documentales con los mismos veredictos y se
+  renovaron 41 sondeos de la imagen alternativa fuera del paquete.
+- [x] **Siete fallos de la ronda 3.** Las cinco presentaciones conservan los
+  recursos del EPUB intermedio en la prueba dirigida. Los BMP de AZW3 y MOBI
+  usan la primera página con aviso o la indicada mediante `pagina`. Las siete
+  conversiones entregaron archivo con aviso en la matriz.
+- [ ] **Rutas y formatos.** De 1.225 pares, 459 tienen ruta. La instalación
+  eligió 216 directas y 243 cadenas. Se repitieron todas las cadenas con
+  147 `ok`, 64 parciales, 32 avisos y cero fallos. Los 11 avisos nuevos
+  señalan la primera página de libros al pasar por JPG o PNG. Queda revisar
+  el contenido de los parciales, los 19 ICO, las 13 selecciones de primera
+  página (incluidos dos BMP), el texto alternativo visible,
+  OpenDML y otros árboles PDF. Véase la
+  [ejecución por grupo](PLAN-RONDAS.md#resultados-de-las-rondas-locales).
+- [x] **Árboles PDF clásicos de una revisión.** El lector acotado dejó de
+  sumar páginas por menciones en el título, los comentarios o el contenido.
+  El recuento coincidió con Ghostscript en 24 PDF del corpus. Solo el escaneo
+  de más de 8 MiB requirió estimación tras la ronda 8.
+- [x] **PDF mixtos y revisiones clásicas acotadas.** En las
+  [cuatro muestras](pruebas/test_pdf_r8.py) se contaron las hojas vigentes
+  y alcanzables. Nueve daños o excesos de límites produjeron P1.
+  Quedan fuera las revisiones con XRef comprimida y los objetos de otras generaciones.
+- [x] **Imágenes con densidad en centímetros.** Al generar un PDF se interpreta
+  `dpi` en puntos por pulgada. SVG → PNG → PDF mantuvo 80 × 40 píxeles
+  a 150 ppp en Debian, Ubuntu y Windows.
+- [x] **Orden de autores y descripciones.** EPUB → PPTX → ODP conservó tres
+  autores en orden con Pandoc 3.9.0.2. Las alternativas siguen en la descripción
+  accesible y se conserva el aviso D9 por el pie visible.
+- [ ] **AVI OpenDML.** Los [dos AVI de prueba](pruebas/test_avi_r7.py)
+  se decodificaron con los píxeles esperados. Sin el segundo segmento, FFprobe
+  anuncia cuatro cuadros y lee dos. El [control independiente](scripts/verificar_opendml.py)
+  rechazó 844 truncados y 15 daños internos para una pista DIB24. Ampliar
+  a varias pistas y probar qué casos se pueden verificar desde FileX.
+- [x] **ICO y páginas de GIF.** Las 19 rutas a ICO que fallaban entregan
+  archivos legibles con aviso. En la ronda 5 se comprobaron las 137 imágenes
+  de las 19 salidas contra los intermedios reducidos. En las muestras de vídeo,
+  las 121 miniaturas
+  del GIF coincidieron con las páginas de PDF y TIFF tras recomponer los cuadros.
+- [x] **Selección de fotograma.** `--fotograma N` cuenta desde 1 en el vídeo
+  original o en el GIF y admite PNG, JPG y BMP. En seis formatos de entrada,
+  el [control de capturas](scripts/medir_fotogramas.py) verificó 18 PNG
+  píxel a píxel y seis rechazos sin sobrescribir el destino. En la ronda 7
+  se verificaron los seis cuadros de una pista de frecuencia variable, con
+  otra pista preferida y una carátula. Un audio con carátula se rechazó.
+- [ ] **FFmpeg y GPU.** Pasaron las 85 conversiones con FFmpeg 8.1.1-4
+  en el contenedor Linux. Se confirmó la elección de CPU en Windows con poca
+  memoria de vídeo libre. Al disponer de 6.296 MiB, FFmpeg 8.1.2 en Windows
+  rechazó NVENC con el controlador 592.27 por incompatibilidad de API.
+  FileX reintentó la sonda y produjo los 24 cuadros por CPU en H.264, HEVC
+  y AV1. En Ubuntu bajo WSL2, con FFmpeg 8.0.1 y la sonda AV1 corregida,
+  se verificaron los tres codificadores NVENC, incluido AV1 de 10 bits.
+  Falta repetir con una combinación compatible en Windows.
+
+### P1 · OCR experimental
+
+El [banco OCR](PLAN-OCR-GPU.md#banco-sintético-de-240-páginas) ya cubre 720
+lecturas de 240 páginas sintéticas con RapidOCR, PaddleOCR y EasyOCR en CUDA.
+Las 48 páginas de desarrollo y las 192 de evaluación comparten plantillas.
+
+- [ ] **Orden de lectura.** De 24 páginas en columnas mejoraron 24 con
+  RapidOCR, 22 con PaddleOCR y 11 con EasyOCR. Ninguna empeoró. Las otras
+  168 conservaron el mismo texto con los tres motores. Falta revisar las
+  páginas donde no se activó el cambio con PaddleOCR y EasyOCR y
+  ampliar la prueba a tablas de texto y documentos reales de diseño variable.
+  Véase la [evaluación por columnas](PLAN-OCR-GPU.md#orden-de-lectura-por-geometría).
+- [x] **Primer conjunto real independiente.** Se reservaron 18 páginas de
+  [pliegos históricos de FoNDUE](PLAN-OCR-GPU.md#c2--pliegos-históricos-de-fondue)
+  con transcripciones revisadas. Hay 14 en castellano y cuatro en catalán.
+  Las 72 lecturas en CPU dieron un error medio de caracteres por página del
+  21,44 % con Tesseract, 45,78 % con RapidOCR, 46,75 % con PaddleOCR y
+  70,50 % con EasyOCR. RapidOCR registró menos ediciones en las secuencias
+  de cifras. La referencia incluye solo 17 grupos.
+- [x] **Primeras tablas reales.** En [dos tablas de un censo](PLAN-OCR-GPU.md#ronda-6--cifras-y-orden-en-dos-tablas-históricas)
+  se revisaron 168 cantidades. RapidOCR conservó 2/12 filas de población y
+  10/12 de densidad. Tesseract no conservó ninguna fila completa en estos
+  recortes. Ordenar las cajas mejoró las filas de población de 2 a 9 sobre
+  12 y mantuvo las de densidad. El [ensayo](scripts/ensayar_filas_ocr.py)
+  requiere validación en tablas independientes antes de integrarlo.
+- [x] **Inventarios en castellano.** En [dos inventarios digitales](PLAN-OCR-GPU.md#ronda-7--inventarios-en-castellano-y-prosa-a-dos-columnas)
+  RapidOCR en CPU conservó 89/101 filas y 796/808 celdas exactas en orden.
+  Las doce diferencias fueron de descripción. Ambos órdenes empataron en
+  inventarios. La variante por filas alteró la prosa a dos columnas.
+- [x] **Inventario escaneado de otra entidad.** En las 13 primeras filas de
+  [Ganadería](PLAN-OCR-GPU.md#ronda-8--inventario-escaneado-y-orden-de-prosa),
+  RapidOCR conservó 117/117 posiciones, 91/91 campos cotejados y 13 huecos.
+  En prosa a dos columnas, ordenar por filas bajó de 16 a 9 posiciones correctas.
+  Mantener el orden habitual. Las descripciones y unidades se midieron solo por posición.
+- [ ] **Documentos reales.** Ampliar el banco con inventarios escaneados
+  de otras entidades, renglones partidos, celdas vacías y páginas
+  escaneadas sin texto. Los cuatro motores devolvieron cero caracteres con
+  aviso en un PNG blanco sintético. Faltan los giros con PaddleOCR y EasyOCR.
+  De 24 inventarios sintéticos, conservaron todas las cifras 16 con RapidOCR,
+  15 con PaddleOCR y ninguno con EasyOCR.
+- [ ] **Velocidad y memoria.** Hacer tres arranques y veinte lecturas por tamaño
+  y motor. Para lotes de 1, 10 y 50 páginas registrar mediana, percentil 95,
+  tiempo total, RAM máxima y VRAM libre mínima.
+- [ ] **Perfiles por dispositivo.** Probar instalaciones limpias con y sin GPU
+  e inferencia sin red. Validar modelo, pesos, rasterizador, adaptador,
+  dispositivo y versiones antes de reutilizar un perfil tras una prueba corta.
+- [x] **Selección de páginas PDF.** `--paginas 3` o `--paginas 2-4` limita el
+  intervalo que procesa Ghostscript y conserva la numeración original en el JSON.
+- [ ] **PDF.** Limitar recursos antes del rasterizado y conservar
+  el texto nativo de documentos mixtos. En PDF buscable, comprobar
+  alineación, selección, búsqueda y fidelidad visual.
+
+### Publicación y trabajo posterior
+
+- [ ] **Próxima versión.** Elegir la versión, actualizar `pyproject.toml` y
+  [CHANGELOG.md](CHANGELOG.md), ejecutar los controles de la sección 1 sobre
+  la revisión candidata, instalar el paquete en limpio y publicar la etiqueta
+  con sus limitaciones conocidas.
+- [ ] **Integraciones OCR.** Tras validar el contrato, añadir OCR a MCP y al
+  monitor de carpetas. Revisar la resolución de ejecutables en Windows antes
+  de admitir directorios sin confianza.
+- [ ] **Seguimiento histórico.** Revisar C28, C36 y C7 en la
+  [sección 3](#3-seguimiento-del-inventario-histórico) y la comprobación
+  externa de la [sección 4](#4-fuera-del-código).
 
 ## 1. Base 0.1.0 y reparto en paralelo
 
@@ -37,21 +222,10 @@ revisión. El uso con archivos de terceros y la certificación universal siguen 
 |---|---|---|
 | Instalación y portabilidad | Lanzadores, `ci/paquete.py`, segundo equipo | Probar un clon sin caché, importar un informe compatible y repetir solo lo incompatible. Comparar Windows y Linux. |
 | Fidelidad audiovisual | `motores.py`, `grafo.py`, FFmpeg por CPU | Comparar las muestras PCM en otro equipo. Renovar los sondeos afectados después de cambiar el adaptador. |
-| Verificación | `verificador.py`, `contrato.py`, muestras de formatos | Investigar las cinco parciales de Calibre y los cuatro avisos de FLAC. Añadir una prueba válida y una degradada por propiedad antes de cambiar un veredicto. |
-| Documentos y temporales | Docker, `nucleo.py`, `trabajo.py` | Medir N40 con trazas. Coordinar la reconstrucción C51 para conservar la imagen usada como referencia. Vigilar N38 en Windows alojado. |
+| Verificación | `verificador.py`, `contrato.py`, muestras de formatos | Investigar los cinco parciales de Calibre y los avisos de las cadenas. Añadir una prueba válida y una degradada por propiedad antes de cambiar un veredicto. |
+| Documentos y temporales | Docker, `nucleo.py`, `trabajo.py` | Medir N40 durante la copia y en Linux nativo. Completar C51 sin capas previas. Vigilar N38 en Windows alojado. |
 | Rendimiento | Banco de pruebas y un equipo sin carga concurrente | Medir arranque, conversión, memoria máxima y tamaño de salida. Separar primera ejecución, reutilización y lotes. Comparar con los mismos archivos y comprobar fidelidad antes de aceptar optimizaciones. |
 | Integración | CI, guía, historial y publicación | Reunir resultados tras congelar el código. Ejecutar la certificación final fuera de las mediciones de rendimiento y del uso exclusivo de la GPU. |
-
-### Prioridades para ampliar el uso
-
-| Prioridad | Trabajo | Criterio de cierre |
-|---|---|---|
-| P0 · Seguridad documental | Repetir con sustitución concurrente de enlaces en Linux y Windows la prueba de N40. | Pandoc en Docker real ya recibió el contenido del descriptor validado ante una divergencia inyectada. Falta medir la carrera real. Ver [N39 y su límite](bench/toctou-fd.md). |
-| P0 · Fidelidad entre equipos | Repetir la prueba PCM de MP4 → WAV y MP4 → FLAC al cambiar de equipo o compilación. | En Windows local ya se comprobó la primera pista, con y sin certificación. Exigir igualdad de bytes frente a la decodificación directa en cada entorno. |
-| P1 · Portabilidad | Repetir la certificación en un segundo equipo físico y con los seis motores en Linux. | En Windows se han probado la instalación aislada del paquete y el rechazo de un informe incompatible. Publicar los resultados por entorno. |
-| P1 · Verificación | Ampliar los casos con cobertura incompleta. | Verificar texto y propiedades en MOBI y AZW3 y revisar la profundidad de bits de FLAC. Probar además OpenDML, ICO con múltiples tamaños, documentos complejos y otros árboles de páginas PDF. |
-| P1 · Rutas de varios pasos | Ampliar las pruebas de contenido para las rutas encadenadas. | El catálogo y el plan se contrastan para los 1.225 pares posibles. Falta probar todos los recorridos de extremo a extremo y definir cómo elegir un fotograma al extraer una imagen del vídeo. |
-| P1 · Compatibilidad de GPU | Distinguir falta de memoria, codificador ausente y error de inicialización en otros equipos. | Probar selección y alternativa por CPU con distintas versiones de FFmpeg y controladores. Informar el motivo real ante un rechazo de la GPU. |
 
 ### Cómo comprobar un avance
 
@@ -160,8 +334,8 @@ Las prioridades de producto de la sección 1 incluyen pruebas adicionales.
 
 | Fila | Estado | Próximo paso |
 |---|---|---|
-| N40 | Mitigada en código | Medir la carrera real al montar una entrada en Docker. |
-| C51 | Abierta | Comprobar la recertificación tras reconstruir la imagen y decidir si se distribuye una imagen fija. El [cambio de imagen](bench/contenedor-publicable.md) invalidó 40 sondeos. |
+| N40 | Parcial | Se probaron cambios durante y después de la copia en Windows y WSL2. Falta repetir en Linux nativo. |
+| C51 | Parcial | Tras el [cambio de imagen](bench/contenedor-publicable.md) se comprobó la renovación de los 40 sondeos. Queda decidir la distribución. |
 | C28 | Parcial | Revisar la dependencia rota de `msgconvert` y el coste de otra compilación de FFmpeg para los diez codificadores pendientes. Ver [resultados](bench/aristas-escribibles.md). |
 | C36 | Parcial | Quedan dos de siete casos de MCP, una repetición con otro modelo y la observación real de `roots/list_changed`. Ver [informe](bench/mcp-cabos-y-techos.md). |
 | C7 | Aplazada | Medir la demanda con uso real en producción, según la decisión registrada. |
