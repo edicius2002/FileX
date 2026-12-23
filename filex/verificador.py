@@ -1669,17 +1669,19 @@ def _mp3(fh, ruta) -> dict:
 # ---- PDF ------------------------------------------------------------------
 
 def _pdf_paginas_arbol(datos: bytes) -> int | None:
-    """Cuenta hojas de una revisión con tabla xref clásica o con ObjStm y XRef.
+    """Cuenta hojas con tablas xref clásicas o una revisión con ObjStm y XRef.
 
-    Solo generación 0 y tabla completa. None indica que
-    no se pudo leer este perfil. Cero indica un árbol no verificable después
-    de leer la tabla. No interpreta contenidos, texto ni fuentes.
+    Solo generación 0 y tabla inicial completa. None indica que
+    no se pudo leer este perfil. Cero indica un árbol no verificable que
+    tampoco admite una estimación. No interpreta contenidos, texto ni fuentes.
     """
     import re
     import zlib
 
+    # Una cuenta de menciones incluye objetos obsoletos y omite los comprimidos.
+    sin_estimacion = b"/ObjStm" in datos or re.search(rb"/Prev\b", datos) is not None
     if len(datos) > 8 * 1024 * 1024:
-        return None
+        return 0 if sin_estimacion else None
     max_objetos = 4096
     presupuesto = 2 * 1024 * 1024
     tokens = 100_000
@@ -1690,6 +1692,8 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
     cabecera = re.compile(rb"(\d{1,6}) 0 obj\s*")
     inicio = re.compile(rb"stream\r?\n")
     cierre = re.compile(rb"\r?\nendstream\s+endobj\s+")
+    cierre_diferido = re.compile(rb"endstream\s+endobj\s+")
+    diferidos = []
     indice = {0: (0, 0, 65535)}
     objetos = {}
 
@@ -1778,24 +1782,48 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
                 exigir(int.from_bytes(bloque[pos:pos + ancho], "big") == esperado)
                 pos += ancho
 
-    def tabla_clasica(pos):
-        cab = re.compile(rb"xref\s+0\s+(\d{1,6})\s+").match(datos, pos)
-        exigir(cab and 1 < int(cab[1]) <= max_objetos)
+    def tabla_clasica(pos, limite):
+        cab = re.compile(rb"xref\s+").match(datos, pos, limite)
+        exigir(cab)
+        tramo = re.compile(rb"(\d{1,6})\s+(\d{1,6})\s+")
         fila = re.compile(rb"(\d{10}) (\d{5}) ([nf])(?: \r| \n|\r\n)")
         p = cab.end()
         tabla = {}
-        for numero in range(int(cab[1])):
-            m = fila.match(datos, p)
+        while not datos.startswith(b"trailer", p):
+            m = tramo.match(datos, p, limite)
             exigir(m)
-            tabla[numero] = (int(m[3] == b"n"), int(m[1]), int(m[2]))
+            primero, n = int(m[1]), int(m[2])
+            exigir(n and primero + n <= max_objetos)
             p = m.end()
-        exigir(datos.startswith(b"trailer", p))
+            for numero in range(primero, primero + n):
+                m = fila.match(datos, p, limite)
+                exigir(m and numero not in tabla)
+                tabla[numero] = (int(m[3] == b"n"), int(m[1]), int(m[2]))
+                p = m.end()
         dic, fin = leer(datos, p + 7)
-        exigir(isinstance(dic, dict) and dic.keys() <= {b"/Root", b"/Size", b"/Info", b"/ID"})
-        exigir(dic[b"/Size"] == len(tabla))
-        cola = re.fullmatch(rb"\s*startxref\s+(\d{1,8})\s+%%EOF\s*", datos[fin:])
+        # LibreOffice añade DocChecksum al tráiler incluso cuando /Prev solo
+        # enlaza marcadores del documento. No interviene en el árbol de páginas.
+        exigir(isinstance(dic, dict) and dic.keys() <=
+               {b"/Root", b"/Size", b"/Info", b"/ID", b"/Prev", b"/DocChecksum"})
+        cola = re.compile(rb"\s*startxref\s+(\d{1,8})\s+%%EOF\s*").match(datos, fin, limite)
         exigir(cola and int(cola[1]) == pos)
-        return dic[b"/Root"], tabla
+        return dic, tabla, cola.end()
+
+    def revisiones(pos):
+        # Seguir /Prev hacia atrás. Después se comprueba en orden físico que
+        # cada tabla describe exactamente los objetos añadidos en su revisión.
+        limite = len(datos)
+        historial = []
+        filas = 0
+        while True:
+            exigir(len(historial) < 16 and 0 < pos < limite)
+            dic, tabla, fin = tabla_clasica(pos, limite)
+            filas += len(tabla)
+            exigir(filas <= max_objetos and (historial or fin == limite))
+            historial.append((pos, dic, tabla, fin))
+            if b"/Prev" not in dic:
+                return historial
+            limite, pos = pos, dic[b"/Prev"]
 
     def longitud(valor):
         # ImageMagick guarda el tamaño en un objeto separado. Usar su posición
@@ -1826,39 +1854,61 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
         exigir(total == nodo[b"/Count"])
         return total
 
-    clasica = False
+    verificada = False
+    ordinarios = False
     try:
         cab = re.match(rb"%PDF-1\.[0-7]\r?\n", datos)
         exigir(cab)
         pos = blanco.match(datos, cab.end()).end()
         referencias = {}
+        historial = []
         cola = re.search(rb"startxref\s+(\d{1,8})\s+%%EOF\s*\Z", datos[-128:])
         if cola and datos.startswith(b"xref", int(cola[1])):
-            raiz, referencias = tabla_clasica(int(cola[1]))
+            historial = revisiones(int(cola[1]))
+            referencias.update(historial[-1][2])
         while True:
-            if referencias and pos == int(cola[1]):
-                exigir(indice == referencias)
-                clasica = True
-                break
-            # Se salta la carga por su tamaño, sin buscar marcadores entre sus bytes.
+            if historial and pos == historial[-1][0]:
+                _, dic, cambios, pos = historial.pop()
+                exigir(indice == cambios)
+                exigir(dic[b"/Size"] == len(referencias) == max(referencias) + 1)
+                if not historial:
+                    raiz = dic[b"/Root"]
+                    verificada = True
+                    break
+                referencias.update(historial[-1][2])
+                indice = {}
+                pos = blanco.match(datos, pos).end()
+                continue
             obj = cabecera.match(datos, pos)
             exigir(obj)
             numero = int(obj[1])
             registrar(numero, (1, pos, 0))
             dic, fin = leer(datos, obj.end())
             fin = blanco.match(datos, fin).end()
-            if referencias and datos.startswith(b"endobj", fin):
+            if datos.startswith(b"endobj", fin):
+                ordinarios = True
                 objetos[(numero,)] = dic
                 pos = blanco.match(datos, fin + 6).end()
                 continue
             exigir(isinstance(dic, dict))
+            objetos.pop((numero,), None)
             ini = inicio.match(datos, fin)
             exigir(ini)
-            fin = ini.end() + longitud(dic[b"/Length"])
-            exigir(ini.end() < fin <= len(datos))
-            final = cierre.match(datos, fin)
-            exigir(final)
             tipo = dic.get(b"/Type")
+            largo = dic[b"/Length"]
+            if not referencias and isinstance(largo, tuple):
+                # Ghostscript puede guardar la longitud en un ObjStm posterior.
+                # El cierre provisional debe coincidir luego con ese valor y
+                # todas las posiciones deben coincidir con la XRef completa.
+                exigir(tipo not in (b"/ObjStm", b"/XRef"))
+                final = cierre_diferido.search(datos, ini.end())
+                exigir(final)
+                diferidos.append((largo, ini.end(), final.start()))
+            else:
+                fin = ini.end() + longitud(largo)
+                exigir(ini.end() < fin <= len(datos))
+                final = cierre.match(datos, fin)
+                exigir(final)
             if tipo in (b"/ObjStm", b"/XRef"):
                 exigir(not referencias)
                 exigir(dic[b"/Filter"] == b"/FlateDecode")
@@ -1871,17 +1921,22 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
                     exigir(cola and int(cola[1]) == pos)
                     tabla(dic, bloque)
                     raiz = dic[b"/Root"]
+                    verificada = True
                     break
                 miembros(dic, bloque, numero)
             else:
                 exigir(tipo not in (b"/Catalog", b"/Pages", b"/Page"))
             pos = final.end()
 
+        for clave, inicio_flujo, fin_flujo in diferidos:
+            largo = objetos[clave]
+            exigir(isinstance(largo, int) and 0 < largo <= fin_flujo - inicio_flujo)
+            exigir(datos[inicio_flujo + largo:fin_flujo] in (b"", b"\n", b"\r\n"))
         catalogo = objetos[raiz]
         exigir(isinstance(catalogo, dict) and catalogo[b"/Type"] == b"/Catalog")
         n = contar(catalogo[b"/Pages"])
-        if clasica:
-            # Una hoja no referenciada en la tabla clásica no pertenece al árbol.
+        if referencias or ordinarios:
+            # Solo cuentan las hojas alcanzables desde el catálogo vigente.
             return n
         for clave, valor in objetos.items():
             if isinstance(valor, dict):
@@ -1891,14 +1946,14 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
                     exigir(clave == raiz)
         return n
     except (ValueError, TypeError, KeyError, IndexError, zlib.error):
-        return 0 if clasica else None
+        return 0 if verificada or sin_estimacion else None
 
 
 def _pdf(fh, ruta) -> dict:
     """Cuenta paginas y lee el MediaBox sin Ghostscript.
 
-    Para perfiles fuera del lector de árboles conserva la estimación anterior
-    con los objetos visibles, incluidos los PDF mixtos de Ghostscript.
+    La estimación por objetos visibles queda fuera de los perfiles con
+    revisiones incrementales o flujos de objetos.
     """
     datos = fh.read()
     d = {"formato": "pdf", "categoria": "pdf"}
@@ -5004,10 +5059,10 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
                                "densidad declarada", "1:1"))
 
     # ---------- paginas de PDF ----------
-    if cat_e == "pdf" and cat == "imagen" and p.get("pagina_bmp_automatica"):
+    if cat_e == "pdf" and cat == "imagen" and p.get("pagina_automatica"):
         if sonda_ent.get("n_paginas") != 1:
             h.append(_hallazgo(4, "P1", "aviso",
-                               "BMP solo incluye la primera página del PDF. "
+                               "La imagen solo incluye la primera página del PDF. "
                                "Use el parámetro pagina para elegir otra.",
                                sonda_ent.get("n_paginas"), 1))
     if cat == "pdf" and cat_e == "pdf":

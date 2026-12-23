@@ -1,0 +1,105 @@
+"""PDF con sustituciones por /Prev, hojas mixtas y ramas fuera del árbol."""
+from io import BytesIO
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+import zlib
+
+from filex import ocr_pdf, verificador as v
+from pruebas.test_pdf_r7 import arbol, clasico
+
+
+def actualizar(base, cambios):
+    anterior = int(base.splitlines()[-2])
+    datos = bytearray(base)
+    tabla = bytearray(b"xref\n")
+    for num, valor in cambios.items():
+        tabla.extend(b"%d 1\n%010d 00000 n \n" % (num, len(datos)))
+        datos.extend(b"%d 0 obj\n%s\nendobj\n" % (num, valor))
+    pos = len(datos)
+    datos.extend(tabla + b"trailer\n<</Root 1 0 R/Size 10/Prev %d>>\n" % anterior)
+    datos.extend(b"startxref\n%d\n%%%%EOF\n" % pos)
+    return bytes(datos)
+
+
+def segunda():
+    # Retira la rama de tres hojas y sustituye una página existente.
+    return actualizar(clasico(*arbol()), {
+        2: b"<</Type/Pages/Count 2/Kids[9 0 R 3 0 R]/Resources<<>>>>",
+        3: arbol()[2].replace(b"104", b"106"),
+        9: arbol()[2].replace(b"104", b"105"),
+    })
+
+
+def mixto(visible, largo=3):
+    # El flujo de contenido 10 guarda la longitud en el objeto comprimido 11.
+    objetos = arbol() + [arbol()[2], b"<</Length 11 0 R>>\nstream\nq Q\nendstream",
+                         str(largo).encode()]
+    objetos[7] = objetos[7][:-2] + b"/Contents 10 0 R>>"
+    datos = bytearray(b"%PDF-1.7\n")
+    indice = [(0, 0, 65535)]
+    cab, cuerpo = bytearray(), bytearray()
+    n = 0
+    for num, obj in enumerate(objetos, 1):
+        if num in visible or num == 10:
+            indice.append((1, len(datos), 0))
+            datos.extend(b"%d 0 obj\n%s\nendobj\n" % (num, obj))
+        else:
+            indice.append((2, 12, n))
+            cab.extend(b"%d %d " % (num, len(cuerpo)))
+            cuerpo.extend(obj + b"\n")
+            n += 1
+    indice.append((1, len(datos), 0))
+    bloque = zlib.compress(cab + cuerpo)
+    datos.extend(b"12 0 obj\n<</Type/ObjStm/N %d/First %d/Filter/FlateDecode/Length %d>>"
+                 b"\nstream\n%s\nendstream\nendobj\n" % (n, len(cab), len(bloque), bloque))
+    inicio = len(datos)
+    indice.append((1, inicio, 0))
+    tabla = zlib.compress(b"".join(struct.pack(">BHH", *t) for t in indice))
+    datos.extend(b"13 0 obj\n<</Type/XRef/Root 1 0 R/Size 14/W[1 2 2]"
+                 b"/Filter/FlateDecode/Length %d>>\nstream\n%s\nendstream\nendobj\n"
+                 b"startxref\n%d\n%%%%EOF\n" % (len(tabla), tabla, inicio))
+    return bytes(datos)
+
+
+def muestras():
+    yield segunda(), [105, 106]
+    yield actualizar(segunda(), {2: arbol()[1]}), [101, 102, 103, 106]
+    yield mixto({1, 3, 9}), [101, 102, 103, 104]
+    yield mixto({2, 5, 7, 8}), [101, 102, 103, 104]
+
+
+class RevisionesPDF(unittest.TestCase):
+    def test_solo_las_hojas_vigentes_y_alcanzables(self):
+        for datos, anchos in muestras():
+            with self.subTest(tamano=len(datos)):
+                self.assertEqual(v._pdf_paginas_arbol(datos), len(anchos))
+                self.assertEqual(v._pdf(BytesIO(datos), "r.pdf")["n_paginas"], len(anchos))
+
+    def test_danos_y_topes_sin_estimacion_por_menciones(self):
+        d = segunda()
+        exceso = d
+        for _ in range(15):
+            exceso = actualizar(exceso, {2: arbol()[1]})
+        for datos in (d[:-6], exceso, d.replace(b"/Prev ", b"/Prev 9"),
+                      d.replace(b"/Size 10", b"/Size 11"), d.replace(b"Count 2/Kids[9", b"Count 3/Kids[9"),
+                      d.replace(b"2 1\n", b"3 1\n"), mixto({3}, 1), mixto({3}, 9),
+                      mixto({3}).replace(b"/W[1 2 2]", b"/W[1 3 2]")):
+            with self.subTest(tamano=len(datos)):
+                s = v._pdf(BytesIO(datos), "r.pdf")
+                self.assertEqual(s["n_paginas"], 0)
+                self.assertEqual([(h["regla"], h["severidad"])
+                                  for h in v.punto3_propiedades(s, None, {})], [("P1", "aviso")])
+
+    @unittest.skipUnless(ocr_pdf._ghostscript(), "falta Ghostscript")
+    def test_ghostscript_confirma_numero_y_orden(self):
+        for datos, anchos in muestras():
+            with self.subTest(tamano=len(datos)), tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                entrada = base / "r.pdf"
+                entrada.write_bytes(datos)
+                hojas = ocr_pdf.rasterizar(entrada, base, timeout=30, ppp=72)
+                self.assertEqual([int.from_bytes(p.read_bytes()[16:20], "big") for p in hojas],
+                                 anchos)
+                self.assertEqual(v.sondear_en_proceso(str(entrada))["n_paginas"], len(hojas))
