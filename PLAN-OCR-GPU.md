@@ -1,6 +1,6 @@
 # Integración y pruebas de OCR en FileX
 
-**Piloto local del 22/12/2026** sobre [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0).
+**Piloto local actualizado el 23/12/2026** sobre [v0.1.0](https://github.com/edicius2002/FileX/tree/v0.1.0).
 La [guía de uso](GUIA-DE-USO.md#6-ocr-experimental) explica cómo extraer TXT con
 `filex ocr`. Las 232 entradas de la certificación de conversiones permanecen separadas
 del OCR. Este piloto mide páginas de referencia y comprueba el funcionamiento local.
@@ -607,6 +607,68 @@ if ($LASTEXITCODE) { throw "Ensayo de tablas incompleto" }
 & $py -X utf8 -m unittest pruebas.test_tablas_ocr
 $informe = Join-Path $env:TEMP ("filas-" + [guid]::NewGuid().ToString() + ".json")
 & $py -X utf8 -m scripts.ensayar_filas_ocr $pdf $informe --gs .\.venv-motores\Library\bin\gswin64c.exe
+```
+
+## Ronda 7 · Inventarios en castellano y prosa a dos columnas
+
+El 23/12/2026 se reservaron los inventarios de Bienes Nacionales de República
+Dominicana de [marzo de 2019, página 4](https://wp.bn.gob.do/wp-content/uploads/2024/05/Inventario-de-Almacen-Enero-Marzo-2019.pdf#page=4)
+y [marzo de 2024, página 2](https://wp.bn.gob.do/wp-content/uploads/2024/05/Inventario-de-Almacen-Enero-Marzo-2024.pdf#page=2).
+El [ensayo](scripts/evaluar_r7_ocr.py) verifica las huellas SHA-256 de los dos
+PDF y de las 101 filas de texto nativo extraídas con Ghostscript antes de
+ejecutar el OCR. Se fijaron los recortes y las divisiones de la tabla por
+inspección visual. Se excluyeron cabeceras, totales y pies de página.
+Ambos informes proceden del mismo organismo y tienen diseños similares.
+Son documentos digitales rasterizados a 300 ppp, sin ruido de escáner.
+
+Cada recorte pasa una vez por RapidOCR en CPU. Se comparan el orden habitual
+y el ensayo por filas de la ronda 6 sin cambiar sus reglas. Se verifica que
+ambos devuelven las mismas cajas, incluidas las repeticiones. La cuadrícula
+de referencia solo interviene al puntuar. Se asigna cada caja por su centro
+y se exige una caja por celda ocupada con texto idéntico, incluidos espacios,
+signos y ceros iniciales. Una caja fusionada o partida puede penalizar el
+resultado aunque sus caracteres sean correctos. Una fila exacta exige las
+ocho celdas contiguas y en orden, incluida la descripción del producto.
+El recuento de celdas en orden usa la subsecuencia común más larga de
+posiciones exactas y distingue valores repetidos.
+
+| Inventario | Filas exactas habitual → por filas | Celdas exactas en orden habitual → por filas | Fechas | Códigos | Cantidades | Importes |
+|---|---:|---:|---:|---:|---:|---:|
+| Marzo 2019 | 43 → 43 de 52 | 407 → 407 de 416 | 104/104 | 52/52 | 52/52 | 104/104 |
+| Marzo 2024 | 46 → 46 de 49 | 389 → 389 de 392 | 98/98 | 49/49 | 49/49 | 98/98 |
+
+Los dos órdenes empatan en 89 de 101 filas. Las 12 diferencias corresponden
+a descripciones de producto. En 2024 hubo 395 cajas para 392 celdas.
+Las fechas, códigos, cantidades e importes coincidieron en ambos órdenes.
+Se midió con RapidOCR 3.9.2, ONNX Runtime 1.29.0, Ghostscript 10.08.0 y
+Pillow 13.0.0.
+
+En el inventario sintético, ambos órdenes conservaron las seis filas de
+cuatro columnas, con 19 celdas ocupadas exactas y ninguna caja en los cinco
+huecos. El TXT no marca las columnas vacías. En la prosa sintética el orden
+habitual conservó la secuencia de las ocho posiciones por columnas. La
+variante por filas la alteró. Solo cuatro líneas coincidieron literalmente
+con la referencia y la subsecuencia de líneas exactas en orden bajó de
+cuatro a tres. Se mantiene el orden habitual en producción. Queda por probar
+un inventario escaneado de otra entidad con celdas partidas o vacías.
+
+### Repetir la medición de inventarios
+
+Desde la raíz del clon, con los entornos locales de OCR y Ghostscript
+preparados, se descargan 720 kB solo si faltan los PDF. El informe incluye
+huellas, versiones y recuentos sin conservar el texto de las lecturas.
+
+```powershell
+$dir = ".filex-cache/r7-ocr"
+New-Item -ItemType Directory -Path $dir -Force | Out-Null
+$base = "https://wp.bn.gob.do/wp-content/uploads/2024/05/Inventario-de-Almacen-Enero-Marzo-"
+if (!(Test-Path "$dir/bn.pdf")) { Invoke-WebRequest -UseBasicParsing ($base + "2019.pdf") -OutFile "$dir/bn.pdf" }
+if (!(Test-Path "$dir/bn24.pdf")) { Invoke-WebRequest -UseBasicParsing ($base + "2024.pdf") -OutFile "$dir/bn24.pdf" }
+$py = ".\.venv-ocr\Scripts\python.exe"
+$env:OMP_THREAD_LIMIT = "4"
+& $py -X utf8 -m scripts.evaluar_r7_ocr "$dir/bn.pdf" "$dir/bn24.pdf" "$dir/resultado.json" --gs .\.venv-motores\Library\bin\gswin64c.exe
+if ($LASTEXITCODE) { throw "Ensayo R7 incompleto" }
+& $py -X utf8 -m unittest pruebas.test_ocr_r7 pruebas.test_tablas_ocr
 ```
 
 ## Equipo y límites
