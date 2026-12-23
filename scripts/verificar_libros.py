@@ -1,4 +1,4 @@
-"""Control experimental para las muestras de pruebas.test_libros_r5 y R7.
+"""Control experimental para las muestras sintéticas de libros de R5 a R9.
 
 Sólo libros sintéticos pequeños y sin cifrar. Lee el perfil de Calibre medido
 en filex-c13 con la biblioteca estándar. Máximo de 64 registros PalmDB en
@@ -221,22 +221,63 @@ def _kf8(registros, texto):
     return paginas, destinos
 
 
-def _autores(cab, exth):
+def _metadatos(cab, exth):
     fin = exth + _entero(cab, exth + 4)
     pos = exth + 12
     autores = []
+    portada = None
     for _ in range(_entero(cab, exth + 8)):
         tipo = _entero(cab, pos)
         siguiente = pos + _entero(cab, pos + 4)
         _exigir(pos + 8 <= siguiente <= fin, "tamaño de campo EXTH")
         if tipo == 100:
             autores.append(cab[pos + 8:siguiente].decode("utf-8"))
+        elif tipo == 201:
+            _exigir(portada is None and siguiente == pos + 12, "portada EXTH")
+            portada = _entero(cab, pos + 8)
         pos = siguiente
     _exigir(0 <= fin - pos <= 4 and not any(cab[pos:fin]), "relleno EXTH")
-    return autores
+    return autores, portada
 
 
-def _mobi(datos, version):
+def _imagen(datos, tipo):
+    firmas = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}
+    _exigir(tipo in firmas and datos.startswith(firmas[tipo]), "tipo de imagen")
+    return datos
+
+
+def _figura(pagina):
+    figuras = pagina.findall(".//{*}img")
+    _exigir(len(figuras) == 1, "se esperaba una ilustración por capítulo")
+    return figuras[0]
+
+
+def _imagenes_mobi(registros, version, portada, capitulos):
+    cab = registros[0]
+    inicio = _entero(cab, 108)
+    fin = _entero(cab, 192 if version == 8 else 208)  # FDST o FLIS
+    _exigir(_entero(cab, 244) < inicio < fin <= len(registros)
+            and portada is not None and portada < fin - inicio, "portada MOBI")
+    # EXTH 201 cuenta desde cero. recindex y kindle:embed cuentan desde uno.
+    cubierta = registros[inicio + portada]
+    imagenes = [_imagen(cubierta, "image/png" if cubierta.startswith(b"\x89") else "image/jpeg")]
+    for pagina in capitulos:
+        figura = _figura(pagina)
+        if version == 8:
+            ref = re.fullmatch(r"kindle:embed:([0-9A-V]{4})\?mime=(image/png|image/jpeg)",
+                               figura.get("src", ""))
+            _exigir(ref is not None, "referencia de imagen KF8")
+            numero, tipo = int(ref[1], 32), ref[2]
+        else:
+            ref = figura.get("recindex", "")
+            _exigir(re.fullmatch(r"[0-9]{5}", ref), "recindex MOBI")
+            numero, tipo = int(ref), "image/jpeg"
+        _exigir(1 <= numero <= fin - inicio, "registro de imagen MOBI")
+        imagenes.append(_imagen(registros[inicio + numero - 1], tipo))
+    return tuple(imagenes)
+
+
+def _mobi(datos, version, con_imagenes):
     _exigir(datos[60:68] == b"BOOKMOBI", "tipo PalmDB")
     n = _entero(datos, 76, 2)
     _exigir(4 <= n <= 64, "número de registros")
@@ -271,10 +312,16 @@ def _mobi(datos, version):
     _exigir(registros[-1] == b"\xe9\x8e\r\n", "fin MOBI")
     _exigir(_entero(cab, 240) == 3, "banderas PalmDOC")
     texto = _texto_palmdoc(registros[1:cantidad + 1], longitud)
-    autores = _autores(cab, exth)
-    if version == 8:
-        return _muestra(titulo, autores, *_kf8(registros, texto))
+    autores, portada = _metadatos(cab, exth)
+    paginas, destinos = _kf8(registros, texto) if version == 8 else _html_mobi6(texto)
+    muestra = _muestra(titulo, autores, paginas, destinos)
+    if not con_imagenes:
+        return muestra
+    capitulos = paginas[:-1] if destinos is not None else paginas
+    return muestra, _imagenes_mobi(registros, version, portada, capitulos)
 
+
+def _html_mobi6(texto):
     # El HTML MOBI6 de estas muestras usa filepos sin comillas y saltos mbp.
     posiciones = re.findall(rb' filepos=(\d{10})\b', texto)
     inicio = texto.index(b"<body>") + len(b"<body>")
@@ -293,10 +340,32 @@ def _mobi(datos, version):
             paginas.append(ET.Element("div"))
         else:
             paginas[-1].append(nodo)
-    return _muestra(titulo, autores, paginas, [f"{i:010d}" for i in cortes[:-2]])
+    return paginas, [f"{i:010d}" for i in cortes[:-2]]
 
 
-def _epub(datos):
+def _imagenes_epub(z, paquete, recursos, rutas, capitulos):
+    metas = paquete.findall("{*}metadata/{*}meta[@name='cover']")
+    _exigir(len(metas) == 1 and metas[0].get("content") in recursos, "portada EPUB")
+    portada = recursos[metas[0].get("content")].get("href")
+    declarados = {i.get("href"): i.get("media-type") for i in recursos.values()}
+    _exigir(len(declarados) == len(recursos), "rutas EPUB duplicadas")
+    imagenes = [_imagen(z.read(portada), declarados[portada])]
+    if rutas[0] == "titlepage.xhtml":
+        guia = paquete.findall("{*}guide/{*}reference[@type='cover']")
+        _exigir(len(guia) == 1 and guia[0].get("href") == rutas[0], "guía de portada EPUB")
+        svg = capitulos[0].findall(".//{*}image")
+        _exigir(len(svg) == 1 and svg[0].get("{http://www.w3.org/1999/xlink}href") == portada,
+                "portada SVG")
+        capitulos, rutas = capitulos[1:], rutas[1:]
+    for ruta, pagina in zip(rutas, capitulos, strict=True):
+        src = _figura(pagina).get("src", "")
+        nombre = posixpath.normpath(posixpath.join(posixpath.dirname(ruta), src))
+        _exigir(nombre in declarados and not nombre.startswith(("/", "../")), "imagen EPUB")
+        imagenes.append(_imagen(z.read(nombre), declarados[nombre]))
+    return tuple(imagenes)
+
+
+def _epub(datos, con_imagenes):
     with ZipFile(BytesIO(datos)) as z:
         nombres = z.namelist()
         _exigir(0 < len(nombres) <= 32 and len(set(nombres)) == len(nombres)
@@ -338,16 +407,25 @@ def _epub(datos):
                 _exigir(len(cuerpo) and cuerpo[0].get("id"), "ancla EPUB")
                 relativo = posixpath.relpath(nombre, posixpath.dirname(ruta) or ".")
                 destinos.append(relativo + "#" + cuerpo[0].get("id"))
-        return _muestra(titulo, autores, paginas, destinos)
+        muestra = _muestra(titulo, autores, paginas, destinos)
+        if not con_imagenes:
+            return muestra
+        if guia:
+            rutas, paginas = rutas[:-1], paginas[:-1]
+        return muestra, _imagenes_epub(z, paquete, recursos, rutas, paginas)
 
 
-def desglosar_muestra(datos, formato):
-    """Devuelve por separado contenido, índice, autores y alternativas de imagen."""
+def desglosar_muestra(datos, formato, *, con_imagenes=False):
+    """Lee texto y metadatos. Con imágenes devuelve (muestra, imágenes).
+
+    En el perfil ilustrado de R9 se exige una portada y una figura por capítulo.
+    Devuelve los bytes vinculados en ese orden, sin decodificar píxeles.
+    """
     _exigir(0 < len(datos) <= 1_000_000, "tamaño del libro")
     if formato == "epub":
-        return _epub(datos)
+        return _epub(datos, con_imagenes)
     _exigir(formato in ("mobi", "azw3"), "formato desconocido")
-    return _mobi(datos, 6 if formato == "mobi" else 8)
+    return _mobi(datos, 6 if formato == "mobi" else 8, con_imagenes)
 
 
 def leer_muestra(datos, formato):
