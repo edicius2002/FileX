@@ -458,8 +458,8 @@ píxeles por `filex.ocr._leer` en CPU, de un motor a la vez. Los cuatro
 devolvieron cero caracteres y el aviso «página sin texto reconocido».
 Estas cuatro lecturas sintéticas se excluyen de las métricas de FoNDUE.
 
-**PENDIENTE.** Medir los giros con PaddleOCR y EasyOCR. Se interrumpió el
-control de EasyOCR a 90° antes de obtener resultados completos. Reservar
+**Seguimiento.** Los giros de PaddleOCR y EasyOCR se midieron en R10.
+Reservar
 escaneos vacíos con ruido y documentos con fechas, importes y códigos de
 inventario para evaluar el uso administrativo.
 
@@ -795,6 +795,104 @@ if ($LASTEXITCODE) { throw "Ensayo R9 incompleto" }
 & $py -X utf8 -m unittest pruebas.test_ocr_r9 pruebas.test_ocr_r8 pruebas.test_ocr_r7 pruebas.test_tablas_ocr
 ```
 
+## Ronda 10 · OCR en CPU
+
+El 23/12/2026 se compararon los giros de la portada `Moreno_078_1` con el
+control sin rotar de R5. Se comprobaron las huellas de los originales,
+las referencias y las imágenes giradas. Los ángulos son antihorarios.
+La muestra de un solo documento impide generalizar a otras páginas.
+
+| Giro | EasyOCR CER / WER | PaddleOCR CER / WER |
+|---|---|---|
+| 0° | 57,55 % / 82,18 % | 61,22 % / 81,19 % |
+| 90° | 85,10 % / 100,00 % | 69,59 % / 99,01 % |
+| 180° | 77,35 % / 102,97 % | 69,39 % / 98,02 % |
+| 270° | 86,53 % / 100,00 % | 69,59 % / 87,13 % |
+
+Ninguna de las ocho lecturas quedó vacía. Las inserciones pueden llevar el
+error de palabras por encima del 100 %. Con las cuatro portadas a 90°,
+EasyOCR registró 83,67 % de CER y 100 % de WER. Para repetir un giro se
+puede usar `python scripts/evaluar_ocr_real.py Groundtruth --giro 90 --motor paddleocr --portada Moreno_078_1`.
+
+**Márgenes.** El [control de blancos](scripts/evaluar_blancos_ocr.py)
+usa cuatro márgenes inferiores sin líneas anotadas y un PNG uniforme.
+Tesseract, RapidOCR, PaddleOCR y EasyOCR devolvieron cero caracteres y
+aviso en las veinte lecturas. Faltan páginas completas escaneadas en blanco.
+Ejemplo de ejecución con los originales locales y Pillow instalado en el
+intérprete del ensayo, `python -m scripts.evaluar_blancos_ocr Groundtruth --motor easyocr`.
+
+**Perfiles locales.** Los cuatro motores de CPU con pesos locales superaron
+el control `TEXTO 2026` de Ghostscript y reutilizaron su perfil. Se compararon
+las huellas dentro de cada entorno. EasyOCR devolvió un error de ejecución
+en dos controles con `OMP_THREAD_LIMIT=2`. Se completaron dos lecturas de
+la CLI sin esa variable manteniendo dos hilos en OMP y MKL. La comprobación
+de perfil se repite antes del documento y no guarda transcripciones.
+El bloqueo de conexiones en el trabajador alcanza los sockets Python.
+Siguen pendientes la instalación limpia, el aislamiento de red del sistema
+y la medición de los perfiles CUDA.
+
+**Rendimiento bajo carga.** El [banco](scripts/medir_rendimiento_ocr.py)
+abrió tres trabajadores Tesseract 5.5.0 en CPU. Cada lote repitió el mismo
+escaneo `escaneado_d2` de 647 × 850 a 100 ppp. En 81 lecturas no hubo
+salidas vacías. La mediana y el percentil 95 del arranque fueron 603,01
+y 961,79 ms. En veinte lecturas calientes fueron 1.454,13 y 1.755,76 ms.
+El tiempo de cada lote incluye el arranque y excluye el rasterizado.
+
+| Páginas | Mediana por página | p95 por página | Total | RSS máxima muestreada |
+|---:|---:|---:|---:|---:|
+| 1 | 2.006,12 ms | 2.006,12 ms | 2,968 s | 58,51 MiB |
+| 10 | 1.213,45 ms | 1.824,86 ms | 13,003 s | 58,53 MiB |
+| 50 | 1.361,99 ms | 2.067,32 ms | 74,549 s | 59,86 MiB |
+
+La memoria incluye los procesos hijos durante las lecturas. El muestreo
+puede perder picos. Había conversiones concurrentes. RapidOCR agotó el
+plazo del ensayo corto. Se requiere otra tanda sin carga para comparar
+motores, tamaños y VRAM en CUDA. Para repetir la medición con Ghostscript
+en PATH y psutil disponible en el intérprete del banco se puede ejecutar
+`python scripts/medir_rendimiento_ocr.py --motor tesseract=.venv-ocr-tess/Scripts/python.exe --documentos escaneado_d2`.
+
+**Segunda tanda de Tesseract.** Tras terminar la suite y las conversiones,
+se repitió el banco completo con `OMP_THREAD_LIMIT=2` y sin limitar
+`--documentos`. Se completaron 243 lecturas y ninguna quedó vacía.
+La ocupación media de CPU del equipo por tanda fue del 39,4 %, 38,7 %
+y 27,5 % respectivamente. Los tiempos se refieren a tres documentos
+distintos. El contenido y la resolución varían juntos.
+
+| Muestra | Mpx | ppp | Arranque mediana / p95 (ms) | Caliente mediana / p95 (ms) |
+|---|---:|---:|---:|---:|
+| d2 | 0,55 | 100 | 302,77 / 421,74 | 594,79 / 737,87 |
+| d1 | 1,26 | 150 | 313,07 / 323,88 | 606,44 / 709,27 |
+| d4f | 3,23 | 240 | 283,09 / 304,78 | 1.603,75 / 2.090,83 |
+
+| Muestra | Páginas | Mediana (ms) | p95 (ms) | Total con arranque (s) | RSS máxima (MiB) |
+|---|---:|---:|---:|---:|---:|
+| d2 | 1 | 536,25 | 536,25 | 0,958 | 58,49 |
+| d2 | 10 | 543,88 | 655,09 | 5,819 | 59,84 |
+| d2 | 50 | 589,59 | 990,21 | 31,763 | 59,87 |
+| d1 | 1 | 613,51 | 613,51 | 0,927 | 60,78 |
+| d1 | 10 | 698,31 | 885,49 | 7,417 | 60,80 |
+| d1 | 50 | 712,75 | 957,51 | 36,522 | 60,55 |
+| d4f | 1 | 1.458,34 | 1.458,34 | 1,763 | 70,53 |
+| d4f | 10 | 1.573,39 | 1.659,38 | 15,902 | 70,60 |
+| d4f | 50 | 1.540,65 | 1.624,90 | 77,577 | 70,52 |
+
+**PDF.** Una página nativa, una escaneada y otra nativa conservaron ese
+orden en el TXT con 177, 81 y 177 caracteres. Se usó RapidOCR en CPU.
+La selección se limita antes de dibujar. El máximo es de 100 páginas,
+32.768 píxeles por lado, 50 Mpx por página y 500 Mpx por selección.
+La capa nativa se limita a 16 MiB. Un mínimo de diez caracteres
+alfanuméricos evita rasterizar la página y genera un aviso. Una página
+con imagen y pie de texto puede requerir `--forzar-ocr`.
+
+En el [ensayo de PDF buscable](scripts/comprobar_pdf_buscable.py),
+Tesseract generó una página con seis palabras a 144 ppp. Ghostscript
+extrajo todas en orden y se identificaron las seis por sus coordenadas
+con una desviación máxima de un píxel en el inicio y la línea de base.
+ImageMagick contó cero píxeles distintos sobre 1.200 × 600 en gris.
+Los controles rechazaron una cifra alterada y una capa desplazada.
+Quedan por comprobar la selección con ratón, la búsqueda en un visor y
+documentos reales antes de integrar esta salida en la CLI.
+
 ## Equipo y límites
 
 **MEDIDO** en esta HP OMEN 16-am0xxx con Windows 11 Home x64 10.0.26300 y Python 3.11.18.
@@ -870,8 +968,8 @@ se probó como comparador de CPU. OCRmyPDF queda para una futura capa de texto.
   en condiciones controladas. Medir mediana, p95, tiempo total, RAM máxima y
   VRAM libre mínima para lotes de 1, 10 y 50 páginas. El modo automático actual
   elige por disponibilidad, sin estimar la ganancia de tiempo de cada documento.
-- **PDF.** Añadir un límite de recursos previo al rasterizado y selección de páginas.
-  Preservar texto nativo en PDF mixtos. Para PDF buscable, conservar cajas y
+- **PDF.** Combinar texto e imagen en zonas distintas de la misma página.
+  Para PDF buscable, conservar cajas y
   comprobar alineación, búsqueda, selección y fidelidad visual de cada página.
 - **Integraciones.** Una vez validado el contrato, ampliar a MCP y al monitor
   de carpetas. Revisar cómo resuelve Windows los ejecutables externos antes

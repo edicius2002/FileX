@@ -6,6 +6,92 @@ Este plan indica quién puede empezar, qué debe entregar y qué depende de ello
 
 ## Resultados de las rondas locales
 
+### Ronda 10 local · Prioridad P1
+
+**Corte del 23/12/2026.** Rama `nucleo/r10-p1` a partir de `d615d96`.
+El PR #38 conserva el corte anterior. Con Python 3.11 y seis motores en
+Windows se repitieron las 233 entradas en una caché nueva. Las cinco
+omisiones por identidad o bloqueo no cambiaron. De las otras 228, todas
+dieron `ok`. Solo cambiaron los cinco pares de Calibre. Se renovaron los
+173 sondeos de la instalación, con huella de contrato `9804c11b617a0c69`.
+Se importaron las 233 entradas en otra caché sin ejecutar conversiones ni
+cambiar veredictos o cobertura. La instalación del paquete sin red y las
+nueve comprobaciones de integridad pasaron.
+
+**Regresión de Windows.** La suite completa ejecutó 838 casos en 651,56 s,
+con 831 aprobados, siete omisiones y cero fallos. Se repitieron 58 pruebas
+de OCR, PDF y auditoría, incluidas dos añadidas durante la suite. Pasaron
+las cinco de geometría tras generar el PNG a 400 ppp. Las seis omisiones
+restantes se deben a tres pruebas NVENC, una de CUDA, una conversión que
+ya no rasteriza y la sustitución de un archivo abierto en Windows. La GPU
+tenía 3.977 MiB libres en la consulta de esta ronda. Se mantuvo el umbral
+de 6.000 MiB. Los [ensayos de CPU](PLAN-OCR-GPU.md#ronda-10--ocr-en-cpu)
+incluyen perfiles, giros, márgenes escaneados, PDF y consumo de memoria.
+
+**Libros.** El lector de EPUB, MOBI6 y KF8 comprueba el texto en orden,
+autores, título y alternativas, además de la guía del índice cuando la
+fuente la declara. Solo distingue un índice generado si sus enlaces y
+anclas concuerdan. En las cinco muestras se cambió una cifra y apareció
+D9. En PalmDB un final truncado produjo G2 y el cifrado quedó parcial.
+El escritor MOBI6 de la imagen de referencia descartaba el atributo
+`alt`. Se conserva por aparición durante la conversión en ese proceso
+de Calibre, antes de que se calculen posiciones y compresión. El cambio
+depende de la interfaz interna de MobiMLizer. Se releyeron las tres
+descripciones, incluso con la misma imagen en tres capítulos. Las cinco
+salidas ilustradas mantienen el cotejo visual separado de la cobertura
+general. MOBI6 vuelve a comprimir sus imágenes.
+
+**Rutas.** Con las firmas anteriores invalidadas se eligieron 251 cadenas.
+El recuento siguiente usa los sondeos renovados y la instalación de seis
+motores. Entre 1.225 pares hubo 35 identidades, 731 sin ruta, 216 directas
+y 243 cadenas. Siete recorridos variaron respecto de R9, todos con `ok`
+antes y después. Se repitieron las 243 cadenas. Los controles del
+[auditor](scripts/auditar_cadenas.py) usan las muestras de certificación.
+Para reproducirlos, ejecutar por separado
+`python scripts/matriz_rutas.py --instalacion --grupo A3 --ejecutar --auditar --salida A3.json`
+y el mismo comando con `B3` y otro nombre de archivo. Las tres imágenes sin
+referencia ráster requieren Tesseract con el idioma inglés.
+
+| Resultado de R9 | Resultado de R10 | Cadenas | Contraste final |
+|---|---|---:|---|
+| Correcto | Correcto | 147 | Marcadores, imágenes o iconos |
+| Parcial | Correcto | 19 | Se completó el cotejo de libros |
+| Parcial | Parcial | 20 | Marcadores en AZW3 y MOBI procedentes de diez formatos |
+| Parcial | Parcial | 20 | Imágenes desde GIF hacia AVIF, PDF, TIFF y WebP |
+| Parcial | Parcial | 5 | JPG más próximo al último cuadro del GIF |
+| Aviso | Aviso | 19 | ICO limitado a 256 píxeles |
+| Aviso | Aviso | 13 | Selección preventiva o efectiva de la primera página |
+
+Los 101 cotejos de marcadores, 3 por OCR, 119 de miniaturas y 20 de ICO
+pasaron tras repetir cuatro contrastes de imagen. Se conservó el umbral
+de 0,12 de error relativo a la tinta. Para DOCX → PNG → JPG el error
+bajó de 0,144802 a 0,034653 igualando espacio de color, canal alfa y
+filtro de reducción. El texto también coincidió. Los 19 ICO con aviso
+contenían 137 imágenes y se cotejaron 5.226.496 píxeles. El ICO de SVG
+no requirió reducción. En los seis avisos de
+MOBI se eligió la primera de tres páginas. Los seis PDF intermedios de
+AZW3 y el de EPUB tenían una página. En las cinco salidas JPG de vídeo
+solo se representa un cuadro, el 25 de AVI y el 24 en las restantes.
+En los otros veinte destinos de vídeo se cotejaron en orden los 24 o 25
+cuadros de cada salida. De los veinte libros parciales, dieciocho
+procedían de EPUB de Pandoc y dos de EPUB de Calibre.
+Estos controles no demuestran que se conserven el sonido, los tiempos,
+la tipografía ni todas las palabras del original.
+
+**Formatos.** El lector de OpenDML comprueba segmentos, tamaños, índices
+y recuentos por pista para el perfil DIB24 descrito en PENDIENTE. En PDF
+se admiten suplementos `/XRefStm` de objetos comprimidos sin ambigüedad
+entre la tabla y el flujo. Ghostscript 10.08 en modo estricto confirmó las
+páginas de 105 y 104 píxeles de la revisión híbrida y las cuatro de la
+revisión siguiente. Los 24 PDF del corpus conservaron su resultado. Se
+mantiene P1 al alternar directamente tabla y flujo con `/Prev`. Ghostscript
+rechazó cuatro controles en modo estricto y al repararlos llegó a devolver
+cuatro páginas en lugar de una.
+
+**Distribución.** Se mantiene la receta de Docker con base por digest para
+este corte local. Una reconstrucción cambia la identidad de la imagen y
+exige medir sus aristas. No se subió una imagen ni se cambió el registro.
+
 ### Ronda 9 local · Resultados del 23/12/2026
 
 **Corte de las rondas 1–8.** El [PR #38](https://github.com/edicius2002/FileX/pull/38)

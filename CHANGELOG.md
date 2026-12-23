@@ -5,6 +5,15 @@ La versión del paquete se declara en [pyproject.toml](pyproject.toml).
 
 ## Sin publicar
 
+- Las conversiones entre EPUB, MOBI6 y AZW3 cotejan el cuerpo, los autores,
+  el título y las alternativas de las imágenes en libros pequeños compatibles.
+  El escritor MOBI6 conserva las descripciones por aparición. Los libros ilustrados
+  conservan cobertura parcial si falta el contraste visual.
+- El verificador reconoce índices OpenDML DIB24 y referencias híbridas de PDF
+  con tabla clásica y flujo suplementario `/XRefStm` dentro del perfil admitido.
+- En OCR de PDF se comprueban las dimensiones antes del rasterizado y se conserva
+  el texto nativo por página. Se añaden `--forzar-ocr` y `--perfil-local`.
+
 - Al convertir PPTX directamente a PNG, FileX avisa si hay varias
   diapositivas, incluso ocultas, o si no se puede confirmar el recuento.
 - El lector de PDF admite revisiones incrementales con flujos XRef

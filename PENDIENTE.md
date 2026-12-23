@@ -13,16 +13,15 @@ registró 650 pruebas aprobadas, seis omitidas y ningún fallo.
 
 **Avance local de las [rondas de trabajo](PLAN-RONDAS.md)** · Con los seis motores
 se midieron 233 entradas tras incorporar EPUB → PPTX.
-**223 completas, 5 parciales, 0 avisos, 5 omitidas y 0 fallos**.
+**228 completas, 0 parciales, 0 avisos, 5 omitidas y 0 fallos** en Windows R10.
 El EPUB de certificación ya no añade una diapositiva de metadatos.
-Se renovaron 173 sondeos y se reutilizaron las 233 entradas en otra caché
-del mismo equipo, sin diferencias de veredicto.
+Se renovaron los 173 sondeos con la certificación R10. Las 233 entradas se
+reutilizaron en otra caché del mismo equipo sin diferencias de veredicto ni cobertura.
 El [borrador de las rondas 1–8](https://github.com/edicius2002/FileX/pull/38)
 pasó la CI en `f6ed2ab`. La ronda 9 sigue en la rama local
-`nucleo/r9-fidelidad`. En Windows se ejecutaron 805 pruebas con siete omisiones
-y sin fallos. Pasaron aparte la geometría del ráster y cuatro pruebas nuevas
-de OCR y arranque concurrente. Balance combinado de 803 aprobadas y seis
-omitidas entre 809 casos únicos.
+`nucleo/r9-fidelidad`. La ronda 10 sigue en `nucleo/r10-p1`.
+La suite de Windows ejecutó 838 pruebas con siete omisiones y sin fallos.
+Pasaron aparte la geometría del ráster y dos casos nuevos de auditoría y OCR.
 La matriz de rutas y el OCR se evalúan por separado.
 
 ## Lista de trabajo
@@ -53,7 +52,7 @@ La matriz de rutas y el OCR se evalúan por separado.
 
 ### P1 · Conversiones y portabilidad
 
-- [ ] **Calibre · Cinco parciales.** Verificar el texto en AZW3 → EPUB,
+- [x] **Calibre · Cinco parciales.** Se verificó el texto en AZW3 → EPUB,
   MOBI → EPUB, EPUB → AZW3, EPUB → MOBI y MOBI → AZW3. Comprobar también las
   propiedades internas cuando el destino sea MOBI o AZW3. Incluir muestras
   íntegras y degradadas. La relectura a TXT con el propio Calibre conservó
@@ -66,8 +65,11 @@ La matriz de rutas y el OCR se evalúan por separado.
   tres pares con MOBI perdieron el texto alternativo de las tres imágenes.
   En [la ronda 9](pruebas/test_libros_r9.py) se contrastaron la portada,
   las tres ilustraciones y sus referencias en los cinco pares. Se reprodujo
-  la pérdida de alternativas al pasar por MOBI6. Faltan corregir esa pérdida
-  y ampliar la cobertura del verificador general.
+  la pérdida de alternativas al pasar por MOBI6. En R10 se corrigió el escritor
+  y el [lector acotado](filex/libros.py) pasó al contrato. Las cinco muestras
+  simples dieron `ok`. Una cifra alterada en cada una produjo D9. Se recuperaron
+  las tres alternativas en MOBI6 y sus derivados. Las ilustraciones siguen
+  requiriendo cotejo visual y los perfiles no admitidos conservan cobertura parcial.
 - [x] **FLAC · Cuatro avisos A6.** M4A, MOV, MP4 y WebM → FLAC coincidieron con
   el PCM24 directo de la primera pista. Se detectó la eliminación intencional de
   los ocho bits inferiores en las cuatro muestras. A6 sigue avisando al ampliar
@@ -83,7 +85,9 @@ La matriz de rutas y el OCR se evalúan por separado.
   permitió reutilizar las 233 entradas en otra caché. En el contenedor Linux
   [con complementos](docker/Dockerfile.nativos) pasaron las 155 entradas
   nativas aplicables. PDF → PDF se omitió.
-- [ ] **C51 · Docker.** Decidir si se distribuye una imagen fija. Se repitió
+- [x] **C51 · Docker.** En este corte se distribuye la receta con base
+  fijada por digest. No se publica una imagen binaria. Las reconstrucciones
+  con otro identificador requieren certificar la instalación. Se repitió
   la instalación de paquetes con `--no-cache` y otra etiqueta. Se conservaron
   la base por digest, la imagen de referencia y los 156 resultados nativos.
   Se repitieron las 77 entradas documentales con los mismos veredictos y se
@@ -92,14 +96,14 @@ La matriz de rutas y el OCR se evalúan por separado.
   recursos del EPUB intermedio en la prueba dirigida. Los BMP de AZW3 y MOBI
   usan la primera página con aviso o la indicada mediante `pagina`. Las siete
   conversiones entregaron archivo con aviso en la matriz.
-- [ ] **Rutas y formatos.** De 1.225 pares, 459 tienen ruta. La instalación
-  eligió 216 directas y 243 cadenas. Se repitieron todas las cadenas con
-  147 `ok`, 64 parciales, 32 avisos y cero fallos. Los 11 avisos nuevos
-  señalan la primera página de libros al pasar por JPG o PNG. Queda revisar
-  el contenido de los parciales, los 19 ICO, las 13 selecciones de primera
-  página (incluidos dos BMP), el texto alternativo visible,
-  OpenDML y otros árboles PDF. Véase la
-  [ejecución por grupo](PLAN-RONDAS.md#resultados-de-las-rondas-locales).
+- [x] **Revisión de las 243 cadenas.** En R10 se contrastaron las 64
+  parciales de R9 y los 32 avisos. La instalación eligió 216 directas y
+  243 cadenas con 166 `ok`, 45 parciales, 32 avisos y cero fallos.
+  Véanse los [contrastes y límites](PLAN-RONDAS.md#ronda-10-local--prioridad-p1).
+- [ ] **Cobertura de cadenas.** Ampliar los perfiles de los 20 libros
+  generados desde otros formatos. En 25 salidas de vídeo a través de GIF,
+  distinguir conservación de cuadros y pérdida de secuencia. Mantener los
+  avisos por selección de página, reducción de ICO y pies de imagen visibles.
 - [x] **Árboles PDF clásicos de una revisión.** El lector acotado dejó de
   sumar páginas por menciones en el título, los comentarios o el contenido.
   El recuento coincidió con Ghostscript en 24 PDF del corpus. Solo el escaneo
@@ -109,20 +113,22 @@ La matriz de rutas y el OCR se evalúan por separado.
   y alcanzables. Nueve daños o excesos de límites produjeron P1.
 - [x] **Revisiones con XRef comprimida.** Coincidieron el número y orden
   de páginas con Ghostscript tras una y dos actualizaciones. Siete controles
-  inválidos conservaron el aviso P1. Quedan fuera las cadenas híbridas de
-  tablas clásicas y comprimidas y las generaciones distintas de cero.
+  inválidos conservaron el aviso P1. En R10 se añadió el perfil híbrido con
+  `/XRefStm`. Quedan fuera los saltos directos de tipo por `/Prev` y las
+  generaciones distintas de cero.
 - [x] **Imágenes con densidad en centímetros.** Al generar un PDF se interpreta
   `dpi` en puntos por pulgada. SVG → PNG → PDF mantuvo 80 × 40 píxeles
   a 150 ppp en Debian, Ubuntu y Windows.
 - [x] **Orden de autores y descripciones.** EPUB → PPTX → ODP conservó tres
   autores en orden con Pandoc 3.9.0.2. Las alternativas siguen en la descripción
   accesible y se conserva el aviso D9 por el pie visible.
-- [ ] **AVI OpenDML.** Los [dos AVI de prueba](pruebas/test_avi_r7.py)
+- [x] **AVI OpenDML.** Los [dos AVI de prueba](pruebas/test_avi_r7.py)
   se decodificaron con los píxeles esperados. Sin el segundo segmento, FFprobe
   anuncia cuatro cuadros y lee dos. El [control independiente](scripts/verificar_opendml.py)
   rechazó 844 truncados y 15 daños internos para una pista DIB24. Con dos
   pistas se rechazaron [1.288 truncados y 14 daños](pruebas/test_avi_r9.py).
-  Queda definir qué perfiles pueden pasar al verificador general.
+  En R10 se integró DIB24 a dos cuadros por segundo con hasta 16 pistas
+  de igual geometría, 256 segmentos, 65.536 cuadros por pista y 8 MiB.
 - [x] **ICO y páginas de GIF.** Las 19 rutas a ICO que fallaban entregan
   archivos legibles con aviso. En la ronda 5 se comprobaron las 137 imágenes
   de las 19 salidas contra los intermedios reducidos. En las muestras de vídeo,
@@ -185,20 +191,29 @@ Las 48 páginas de desarrollo y las 192 de evaluación comparten plantillas.
 - [ ] **Documentos reales.** Ampliar el banco con inventarios escaneados
   de otras entidades, renglones partidos, celdas vacías y páginas
   escaneadas sin texto. Los cuatro motores devolvieron cero caracteres con
-  aviso en un PNG blanco sintético. Faltan los giros con PaddleOCR y EasyOCR.
+  aviso en un PNG blanco sintético y en cuatro márgenes escaneados.
+  Se midieron los tres giros de una portada con PaddleOCR y EasyOCR en
+  [la ronda 10](PLAN-OCR-GPU.md#ronda-10--ocr-en-cpu).
   De 24 inventarios sintéticos, conservaron todas las cifras 16 con RapidOCR,
   15 con PaddleOCR y ninguno con EasyOCR.
 - [ ] **Velocidad y memoria.** Hacer tres arranques y veinte lecturas por tamaño
   y motor. Para lotes de 1, 10 y 50 páginas registrar mediana, percentil 95,
-  tiempo total, RAM máxima y VRAM libre mínima.
+  tiempo total, RAM máxima y VRAM libre mínima. Tesseract completó en CPU
+  los tres tamaños de R10, con 243 lecturas sin salidas vacías. Quedan los
+  otros tres motores y la medición de VRAM en CUDA.
 - [ ] **Perfiles por dispositivo.** Probar instalaciones limpias con y sin GPU
-  e inferencia sin red. Validar modelo, pesos, rasterizador, adaptador,
-  dispositivo y versiones antes de reutilizar un perfil tras una prueba corta.
+  e inferencia sin red. `--perfil-local` valida modelo, pesos, rasterizador,
+  adaptador, dispositivo y versiones con una lectura corta antes de cada uso.
+  Los cuatro motores crearon y reutilizaron perfiles de CPU en este equipo.
+  El bloqueo de sockets en Python no cubre bibliotecas nativas.
 - [x] **Selección de páginas PDF.** `--paginas 3` o `--paginas 2-4` limita el
   intervalo que procesa Ghostscript y conserva la numeración original en el JSON.
-- [ ] **PDF.** Limitar recursos antes del rasterizado y conservar
-  el texto nativo de documentos mixtos. En PDF buscable, comprobar
-  alineación, selección, búsqueda y fidelidad visual.
+- [x] **PDF mixto por páginas.** Se limitaron los recursos antes del
+  rasterizado y se conservó la capa nativa en dos páginas que rodeaban
+  un escaneo. Permanece el aviso por capas parciales en la misma página.
+- [ ] **PDF buscable.** El [ensayo de R10](scripts/comprobar_pdf_buscable.py)
+  verificó seis palabras por coordenadas en una página sintética. Falta
+  cubrir documentos reales, la selección en un visor y la salida desde la CLI.
 
 ### Publicación y trabajo posterior
 
@@ -237,7 +252,7 @@ revisión. El uso con archivos de terceros y la certificación universal siguen 
 |---|---|---|
 | Instalación y portabilidad | Lanzadores, `ci/paquete.py`, segundo equipo | Probar un clon sin caché, importar un informe compatible y repetir solo lo incompatible. Comparar Windows y Linux. |
 | Fidelidad audiovisual | `motores.py`, `grafo.py`, FFmpeg por CPU | Comparar las muestras PCM en otro equipo. Renovar los sondeos afectados después de cambiar el adaptador. |
-| Verificación | `verificador.py`, `contrato.py`, muestras de formatos | Investigar los cinco parciales de Calibre y los avisos de las cadenas. Añadir una prueba válida y una degradada por propiedad antes de cambiar un veredicto. |
+| Verificación | `verificador.py`, `contrato.py`, muestras de formatos | Ampliar los perfiles de libros y comprobar la secuencia de cuadros con una muestra válida y otra degradada por propiedad. |
 | Documentos y temporales | Docker, `nucleo.py`, `trabajo.py` | Medir N40 durante la copia y en Linux nativo. Completar C51 sin capas previas. Vigilar N38 en Windows alojado. |
 | Rendimiento | Banco de pruebas y un equipo sin carga concurrente | Medir arranque, conversión, memoria máxima y tamaño de salida. Separar primera ejecución, reutilización y lotes. Comparar con los mismos archivos y comprobar fidelidad antes de aceptar optimizaciones. |
 | Integración | CI, guía, historial y publicación | Reunir resultados tras congelar el código. Ejecutar la certificación final fuera de las mediciones de rendimiento y del uso exclusivo de la GPU. |
@@ -350,7 +365,7 @@ Las prioridades de producto de la sección 1 incluyen pruebas adicionales.
 | Fila | Estado | Próximo paso |
 |---|---|---|
 | N40 | Parcial | Se probaron cambios durante y después de la copia en Windows y WSL2. Falta repetir en Linux nativo. |
-| C51 | Parcial | Tras el [cambio de imagen](bench/contenedor-publicable.md) se comprobó la renovación de los 40 sondeos. Queda decidir la distribución. |
+| C51 | Cerrado en R10 | Se mantiene la [receta con base fijada](docker/Dockerfile.c13) y certificación por identificador local. No se publica una imagen binaria en este corte. |
 | C28 | Parcial | Revisar la dependencia rota de `msgconvert` y el coste de otra compilación de FFmpeg para los diez codificadores pendientes. Ver [resultados](bench/aristas-escribibles.md). |
 | C36 | Parcial | Quedan dos de siete casos de MCP, una repetición con otro modelo y la observación real de `roots/list_changed`. Ver [informe](bench/mcp-cabos-y-techos.md). |
 | C7 | Aplazada | Medir la demanda con uso real en producción, según la decisión registrada. |

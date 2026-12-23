@@ -413,6 +413,14 @@ y comprueba `saltos`, `cobertura` y `hallazgos`. Un `aviso` tiene prioridad
 sobre `ok_parcial` sin importar el orden de los pasos. Mantén los originales hasta revisar
 el resultado.
 
+En EPUB → MOBI, EPUB → AZW3, MOBI → AZW3 y la vuelta de MOBI o AZW3 a EPUB,
+FileX coteja texto, título, autores y descripciones de imágenes en el perfil
+de Calibre probado. Un cambio de esos campos produce D9. El lector admite
+hasta 1.000.000 de bytes por libro, 64 registros PalmDB o 32 entradas de
+EPUB con hasta 2.000.000 de bytes expandidos. Un libro cifrado, un índice
+no compatible o ilustraciones sin contraste visual pueden dar `ok_parcial`.
+Revisa por separado la portada, la tipografía y la maquetación.
+
 ## 6. OCR experimental
 
 Desde la raíz de este clon en Windows x64, prepara una sola vez el entorno
@@ -450,11 +458,23 @@ Usa una ruta de salida nueva en una carpeta existente bajo la raíz permitida.
   conserva los números originales. Si falta alguna página solicitada no se
   publica el TXT. Sin esta opción se procesa el PDF completo.
 - El límite de entrada es 256 MiB. Se admiten hasta 100 páginas por operación a 72–400 ppp
-  (200 por defecto). Se comprueban los 50 Mpx por imagen después de rasterizar.
+  (200 por defecto). Antes de rasterizar un PDF se comprueban los límites de
+  50 Mpx por página, 32.768 píxeles por lado y 500 Mpx por selección.
+  La capa de texto extraída puede ocupar hasta 16 MiB en total.
   Reserva espacio temporal para el documento completo. El plazo se aplica a
   Ghostscript y a cada lectura de página. La carga del motor tiene su propio plazo.
-- Esta operación rasteriza las páginas seleccionadas, incluso si ya contienen texto.
-  El TXT pierde la maquetación. La generación de un PDF buscable queda pendiente.
+- En cada página con al menos diez caracteres alfanuméricos de texto nativo se
+  conserva esa capa y se avisa del riesgo de que falte texto de una imagen.
+  Las páginas con menos texto pasan por OCR y se conservan las líneas nativas
+  ausentes de la lectura. Usa `--forzar-ocr` si necesitas releer todas las
+  páginas seleccionadas. El TXT pierde la maquetación. La CLI aún no crea PDF buscables.
+- Con `--perfil-local`, el trabajador debe reconocer un control de Ghostscript
+  antes del documento. Se cotejan los pesos, el motor, el dispositivo, las
+  versiones y el código del adaptador. El JSON informa de creación o reutilización
+  en `perfil_local`. Si todas las páginas se leen de la capa nativa, el campo
+  queda a `null`. Los perfiles viven en la subcarpeta `ocr` de la caché.
+  El control bloquea conexiones de los sockets de Python del trabajador.
+  Las bibliotecas nativas y los programas externos requieren aislamiento aparte.
 
 ### Otros motores y entornos de CPU
 
