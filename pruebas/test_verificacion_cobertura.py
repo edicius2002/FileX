@@ -293,6 +293,15 @@ class Documentos(Cobertura):
                     self.comprobar(entrada, salida, "aviso", "D9")
                 self.comprobar(entrada, self.paquete(formato, construir("")), "fallo", "D9")
 
+    def test_png_cuenta_diapositivas_referenciadas_y_avisa_si_falta_una(self):
+        from pruebas.test_recursos_r4 import PORTADA
+        salida = self.guardar("una.png", PORTADA)
+        partes = ooxml("Título", "pptx")
+        partes["ppt/slides/s2.xml"] = partes["ppt/slides/s1.xml"]
+        self.comprobar(self.paquete("pptx", partes), salida)
+        del partes["ppt/slides/s1.xml"]
+        self.comprobar(self.paquete("pptx", partes), salida, "aviso", "P1")
+
     def test_presentacion_con_y_sin_texto(self):
         entrada = self.paquete("pptx", ooxml("Título", "pptx"))
         self.comprobar(entrada, self.paquete("odp", odf("Título", "presentation")))

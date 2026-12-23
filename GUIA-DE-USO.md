@@ -308,7 +308,10 @@ convierte el PDF a TIFF. Hacia ICO o BMP se prefiere TIFF como intermedio.
 
 Usa `--pagina N` desde 1. En PPTX hacia JPG o PNG, el índice pide una ruta
 por PDF aunque LibreOffice pueda generar directamente un PNG. La ruta
-directa PPTX → PNG puede guardar solo la primera diapositiva sin aviso.
+directa PPTX → PNG entrega una sola imagen. FileX avisa si la presentación
+contiene varias diapositivas, incluidas las ocultas, o si no puede confirmar
+el recuento. Con `--pagina N`, el índice corresponde al PDF intermedio,
+que puede excluir las diapositivas ocultas.
 El catálogo actual admite ODP como destino y carece de ruta de ODP a imagen.
 
 ```powershell

@@ -1669,7 +1669,7 @@ def _mp3(fh, ruta) -> dict:
 # ---- PDF ------------------------------------------------------------------
 
 def _pdf_paginas_arbol(datos: bytes) -> int | None:
-    """Cuenta hojas con tablas xref clásicas o una revisión con ObjStm y XRef.
+    """Cuenta hojas con revisiones de tablas xref clásicas o flujos XRef.
 
     Solo generación 0 y tabla inicial completa. None indica que
     no se pudo leer este perfil. Cero indica un árbol no verificable que
@@ -1696,6 +1696,7 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
     diferidos = []
     indice = {0: (0, 0, 65535)}
     objetos = {}
+    no_reemplazables = set()
 
     def exigir(condicion):
         if not condicion:
@@ -1748,7 +1749,7 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
         return (int(m.group()) if m.group().isdigit() else None), m.end()
 
     def registrar(numero, fila):
-        exigir(0 < numero < max_objetos and numero not in indice)
+        exigir(0 < numero < max_objetos and numero not in indice and numero not in no_reemplazables)
         indice[numero] = fila
 
     def miembros(dic, bloque, numero):
@@ -1769,15 +1770,30 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
             exigir(blanco.fullmatch(buf, fin))
             objetos[(num,)] = valor
 
-    def tabla(dic, bloque):
+    def tabla(dic, bloque, anterior, vigentes):
+        # El índice de esta revisión debe describir exactamente los objetos
+        # recién leídos. No aceptar rangos solapados ni posiciones heredadas.
         exigir(dic.keys() <= {b"/Type", b"/Length", b"/Filter", b"/Size", b"/Root",
-                              b"/Info", b"/ID", b"/Index", b"/W"})
+                              b"/Info", b"/ID", b"/Index", b"/W", b"/Prev"})
+        if anterior is None:
+            exigir(b"/Prev" not in dic)
+        else:
+            exigir(dic[b"/Prev"] == anterior)
         n, anchos = dic[b"/Size"], dic[b"/W"]
-        exigir(n == len(indice) and dic.get(b"/Index", [0, n]) == [0, n])
-        exigir(len(anchos) == 3 and all(1 <= a <= 4 for a in anchos))
-        exigir(len(bloque) == n * sum(anchos))
+        vigentes.update(indice)
+        exigir(n == len(vigentes) == max(vigentes) + 1)
+        rangos = dic.get(b"/Index", [0, n])
+        exigir(isinstance(rangos, list) and len(rangos) % 2 == 0)
+        filas = []
+        for primero, cantidad in zip(rangos[::2], rangos[1::2]):
+            exigir(cantidad > 0 and primero + cantidad <= n)
+            exigir(not filas or primero > filas[-1])
+            filas.extend(range(primero, primero + cantidad))
+        exigir(len(filas) == len(indice))
+        exigir(isinstance(anchos, list) and len(anchos) == 3 and all(1 <= a <= 4 for a in anchos))
+        exigir(len(bloque) == len(filas) * sum(anchos))
         pos = 0
-        for numero in range(n):
+        for numero in filas:
             for ancho, esperado in zip(anchos, indice[numero]):
                 exigir(int.from_bytes(bloque[pos:pos + ancho], "big") == esperado)
                 pos += ancho
@@ -1856,6 +1872,9 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
 
     verificada = False
     ordinarios = False
+    anterior = None
+    vigentes = set()
+    filas_xref = revisiones_xref = 0
     try:
         cab = re.match(rb"%PDF-1\.[0-7]\r?\n", datos)
         exigir(cab)
@@ -1917,12 +1936,25 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
                 presupuesto -= len(bloque)
                 exigir(presupuesto >= 0 and dec.eof and not dec.unused_data)
                 if tipo == b"/XRef":
-                    cola = re.fullmatch(rb"startxref\s+(\d{1,8})\s+%%EOF\s*", datos[final.end():])
+                    cola = re.compile(rb"startxref\s+(\d{1,8})\s+%%EOF\s*").match(datos, final.end())
                     exigir(cola and int(cola[1]) == pos)
-                    tabla(dic, bloque)
-                    raiz = dic[b"/Root"]
-                    verificada = True
-                    break
+                    filas_xref += len(indice)
+                    revisiones_xref += 1
+                    exigir(filas_xref <= max_objetos and revisiones_xref <= 16)
+                    tabla(dic, bloque, anterior, vigentes)
+                    if cola.end() == len(datos):
+                        raiz = dic[b"/Root"]
+                        verificada = True
+                        break
+                    # No se puede reinterpretar la longitud de un flujo previo
+                    # con un objeto reemplazado por una revisión posterior.
+                    exigir(all(clave in objetos for clave, _, _ in diferidos))
+                    no_reemplazables.update(clave[0] for clave, _, _ in diferidos)
+                    anterior, pos = pos, cola.end()
+                    indice = {}
+                    continue
+                # Un ObjStm sustituido dejaría miembros obsoletos en objetos.
+                no_reemplazables.add(numero)
                 miembros(dic, bloque, numero)
             else:
                 exigir(tipo not in (b"/Catalog", b"/Pages", b"/Page"))
@@ -1935,7 +1967,7 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
         catalogo = objetos[raiz]
         exigir(isinstance(catalogo, dict) and catalogo[b"/Type"] == b"/Catalog")
         n = contar(catalogo[b"/Pages"])
-        if referencias or ordinarios:
+        if referencias or ordinarios or anterior is not None:
             # Solo cuentan las hojas alcanzables desde el catálogo vigente.
             return n
         for clave, valor in objetos.items():
@@ -3876,6 +3908,10 @@ def _texto_paquete(ruta, formato, metadatos=None, *, desde_md=False):
                 raise _SinCobertura
             if es_hoja and len(partes) != 1:
                 raise _SinCobertura
+            if not es_hoja and metadatos is not None:
+                # La lista de la presentación incluye las ocultas y excluye
+                # las partes del ZIP que ya no aparecen en la presentación.
+                metadatos["n_diapositivas"] = len(partes)
             cadenas = None
             contenido = []
             for parte in partes:
@@ -5058,6 +5094,15 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
                                   sonda.get("alto_pt", 0) * 25.4 / 72),
                                "densidad declarada", "1:1"))
 
+    if sonda_ent.get("firma") == "pptx" and sonda.get("firma") == "png":
+        n = sonda_ent.get("n_diapositivas")
+        if n != 1:
+            motivo = (f"La presentación tiene {n} diapositivas." if n else
+                      "No se pudo confirmar que la presentación tenga una sola diapositiva.")
+            h.append(_hallazgo(4, "P1", "aviso", motivo +
+                               " El PNG solo incluye una. Use --pagina N para elegir una página del PDF.",
+                               n, 1))
+
     # ---------- paginas de PDF ----------
     if cat_e == "pdf" and cat == "imagen" and p.get("pagina_automatica"):
         if sonda_ent.get("n_paginas") != 1:
@@ -5296,6 +5341,16 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
         t0 = time.perf_counter()
         sonda_sal = dict(sonda_sal)
         _cotejar_paquete(salida, entrada, sonda_sal, sonda_ent)
+        ms["cotejo_documental"] = (time.perf_counter() - t0) * 1000
+    if (entrada and sonda_ent and sonda_ent.get("firma") == "pptx"
+            and sonda_sal.get("firma") == "png"):
+        t0 = time.perf_counter()
+        meta = {}
+        try:
+            _texto_paquete(entrada, "pptx", meta)
+        except (_SinCobertura, ValueError, OSError):
+            meta.clear()  # P1 avisa si no se pudo validar el recuento.
+        sonda_ent = dict(sonda_ent, n_diapositivas=meta.get("n_diapositivas"))
         ms["cotejo_documental"] = (time.perf_counter() - t0) * 1000
 
     ms["alfa"] = 0.0

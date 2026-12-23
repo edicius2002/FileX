@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from filex import cli, motores, verificador
 from filex.certificacion import _fuente_ffmpeg
@@ -458,6 +459,52 @@ class Documentos(_Contenido):
                  if "ARROZ937" in linea or "PAPA672" in linea]
         self.assertEqual(filas, [["ARROZ937", "12345"], ["PAPA672", "23014"]], ruta)
         return ruta
+
+    def test_png_directo_avisa_por_diapositivas_incluso_ocultas(self):
+        md = self.base / "presentacion.md"
+        for n in (1, 2):
+            md.write_text("# Uno\n\n123\n" + "\n---\n\n# Dos\n\n987\n" * (n - 1), encoding="utf8")
+            pptx = self.base / f"{n}.pptx"
+            self.convertir(self.fx, md, pptx)
+        doble = self.base / "2.pptx"
+        oculta = self.base / "oculta.pptx"
+        with ZipFile(doble) as origen, ZipFile(oculta, "w") as copia:
+            for nombre in origen.namelist():
+                datos = origen.read(nombre)
+                if nombre == "ppt/slides/slide2.xml":
+                    datos = datos.replace(b"<p:sld ", b'<p:sld show="0" ', 1)
+                    self.assertIn(b'show="0"', datos)
+                copia.writestr(nombre, datos)
+        # Aislar el paso directo con independencia de los sondeos instalados.
+        self.fx.grafo = Grafo([a for a in self.fx.grafo.aristas if a.motor == "doc_libreoffice"
+                               and (a.origen, a.destino) == ("pptx", "png")])
+        salida = self.base / "salida.png"
+        for entrada in (self.base / "1.pptx", doble, oculta):
+            with self.subTest(entrada=entrada.name):
+                c = self.fx.convertir(str(entrada), str(salida))
+                self.assertTrue(c.ok, c.motivo)
+                self.assertEqual(c.camino.formatos, ["pptx", "png"])
+                self.assertEqual(c.veredicto, "ok" if entrada.stem == "1" else "aviso")
+                if entrada.stem != "1":
+                    aviso, = (h for h in c.saltos[0].hallazgos if h["regla"] == "P1")
+                    self.assertEqual((aviso["esperado"], aviso["obtenido"]), (2, 1))
+
+    def test_pptx_pagina_png_elige_la_segunda_y_protege_el_destino(self):
+        if not any(m.nombre == "ghostscript" for m in self.fx.disponibles):
+            self.skipTest("falta Ghostscript")
+        md = self.base / "original.md"
+        md.write_text("# Uno\n\n123\n\n---\n\n# Dos\n\n987\n", encoding="utf8")
+        pptx, salida = md.with_suffix(".pptx"), md.with_suffix(".png")
+        self.convertir(self.fx, md, pptx)
+        imagenes = []
+        for n in (1, 2):
+            c = self.fx.convertir(str(pptx), str(salida), {"pagina": n})
+            self.assertEqual(c.veredicto, "ok", c.motivo)
+            self.assertEqual(c.camino.formatos, ["pptx", "pdf", "png"])
+            imagenes.append(salida.read_bytes())
+        self.assertTrue(imagenes[0] != imagenes[1])
+        self.assertFalse(self.fx.convertir(str(pptx), str(salida), {"pagina": 3}).ok)
+        self.assertTrue(salida.read_bytes() == imagenes[1])
 
     def test_pptx_via_pdf_no_concatena_diapositivas(self):
         if "ghostscript" not in self.fx.motores or not self.fx.motores["ghostscript"].disponible:

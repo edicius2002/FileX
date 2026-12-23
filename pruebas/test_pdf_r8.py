@@ -63,14 +63,52 @@ def mixto(visible, largo=3):
     return bytes(datos)
 
 
+def revision_comprimida(base, *, anterior=None, desfase=0, indice=b"2 2 14 1", ancho=106):
+    # Reemplaza el nodo 2 y la hoja 3. La rama anterior sigue físicamente en el PDF.
+    if anterior is None:
+        anterior = int(base.splitlines()[-2])
+    datos = bytearray(base)
+    filas = []
+    for num, valor in ((2, b"<</Type/Pages/Count 2/Kids[9 0 R 3 0 R]/Resources<<>>>>"),
+                       (3, arbol()[2].replace(b"104", str(ancho).encode()))):
+        filas.append((1, len(datos), 0))
+        datos.extend(b"%d 0 obj\n%s\nendobj\n" % (num, valor))
+    filas[0] = (1, filas[0][1] + desfase, 0)
+    pos = len(datos)
+    filas.append((1, pos, 0))
+    tabla = zlib.compress(b"".join(struct.pack(">BHH", *f) for f in filas))
+    datos.extend(b"14 0 obj\n<</Type/XRef/Root 1 0 R/Size 15/Prev %d/Index[%s]/W[1 2 2]"
+                 b"/Filter/FlateDecode/Length %d>>\nstream\n%s\nendstream\nendobj\n"
+                 b"startxref\n%d\n%%%%EOF\n" % (anterior, indice, len(tabla), tabla, pos))
+    return bytes(datos)
+
+
 def muestras():
     yield segunda(), [105, 106]
     yield actualizar(segunda(), {2: arbol()[1]}), [101, 102, 103, 106]
     yield mixto({1, 3, 9}), [101, 102, 103, 104]
     yield mixto({2, 5, 7, 8}), [101, 102, 103, 104]
+    base = mixto({1, 9})
+    yield revision_comprimida(base), [104, 106]
+    yield revision_comprimida(revision_comprimida(base), ancho=107), [104, 107]
 
 
 class RevisionesPDF(unittest.TestCase):
+    def test_xref_comprimida_rechaza_referencias_obsoletas_y_limites(self):
+        base = mixto({1, 9})
+        segunda = revision_comprimida(base)
+        exceso = base
+        for _ in range(16):
+            exceso = revision_comprimida(exceso)
+        for datos in (revision_comprimida(base, desfase=-1),
+                      revision_comprimida(segunda, anterior=int(base.splitlines()[-2])),
+                      revision_comprimida(base, indice=b"2 2 3 1"),
+                      revision_comprimida(base, indice=b"2 2 14 2"),
+                      segunda.replace(b"Size 15", b"Size 16"), segunda[:-6], exceso):
+            with self.subTest(tamano=len(datos)):
+                self.assertEqual(v._pdf_paginas_arbol(datos), 0)
+                self.assertTrue(v._pdf(BytesIO(datos), "r.pdf")["arbol_no_verificable"])
+
     def test_solo_las_hojas_vigentes_y_alcanzables(self):
         for datos, anchos in muestras():
             with self.subTest(tamano=len(datos)):
