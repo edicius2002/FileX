@@ -1,0 +1,79 @@
+"""Controles degradados independientes del veredicto de cada salto."""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+from scripts.auditar_cadenas import auditar, comparar, marcadores, _palm
+
+
+class Contenido(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def test_importes_y_orden_de_filas(self):
+        texto = "1 FileX 2026\n2 Prueba 15"
+        self.assertTrue(marcadores("csv", texto)["coincide"])
+        for control in (texto.replace("2026", "20260"), texto.replace("15", "16"),
+                        "2 Prueba 15\n1 FileX 2026", "1 FileX 15\n2 Prueba 2026"):
+            self.assertFalse(marcadores("xlsx", control)["coincide"])
+
+    def test_epub_descarta_metadatos_y_partes_ajenas_al_lomo(self):
+        salida = self.base / "salida.epub"
+        for cifra in ("2026", "2027"):
+            with ZipFile(salida, "w") as z:
+                z.writestr("META-INF/container.xml",
+                           '<container><rootfile full-path="EPUB/content.opf"/></container>')
+                z.writestr("EPUB/content.opf", '<package><manifest><item id="a" href="c.xhtml"/>'
+                           '</manifest><spine><itemref idref="a"/></spine></package>')
+                z.writestr("EPUB/c.xhtml", "<html><head><title>FileX 2026</title></head>"
+                           f"<body>FileX {cifra} Texto de prueba</body></html>")
+                z.writestr("EPUB/huerfana.xhtml", "FileX 2026 Texto de prueba")
+            r = auditar("md", salida, [], None, None, False)
+            self.assertEqual(r["coincide"], cifra == "2026")
+
+    def test_palm_no_basta_con_encontrar_una_frase_en_los_bytes(self):
+        with self.assertRaises(ValueError):
+            _palm(b"FileX 2026 Texto de prueba" * 10, 8)
+
+    def test_pagina_equivocada_blanca_o_ambigua(self):
+        a, b = b"\xff"*99 + b"\x00", b"\x00" + b"\xff"*99
+        self.assertTrue(comparar([a, b], [a], primera=True)["coincide"])
+        self.assertTrue(comparar([a], [a], primera=True)["coincide"])
+        for control in ([b], [b"\xff"*100], [a, b]):
+            self.assertFalse(comparar([a, b], control, primera=True)["coincide"])
+        self.assertFalse(comparar([a, a], [a], primera=True)["coincide"])
+
+    def test_desorden_repeticion_truncado_y_jpg(self):
+        a, b = b"\x40"*100, b"\x42"*100
+        self.assertTrue(comparar([a, b], [a, b])["coincide"])
+        for control in ([b, a], [a, a], [a], [b], [a, b, b]):
+            self.assertFalse(comparar([a, b], control)["coincide"])
+        self.assertTrue(comparar([a, b], [b], jpg_video=True)["coincide"])
+        self.assertFalse(comparar([a, b], [a], jpg_video=True)["coincide"])
+
+    @unittest.skipUnless(shutil.which("magick"), "falta ImageMagick")
+    def test_permutar_cuadros_y_cambiar_un_pixel_ico(self):
+        gif, tif, ico = [self.base / f"muestra.{ext}" for ext in ("gif", "tif", "ico")]
+
+        def magick(*args):
+            subprocess.run(["magick", *args], check=True, timeout=30)
+
+        magick("-size", "48x32", "xc:red", "xc:blue", gif)
+        magick(gif, "-coalesce", tif)
+        magick(gif, "-coalesce", "-type", "TrueColorAlpha", ico)
+
+        def leer(ruta):
+            return auditar("mp4", ruta, [gif], "magick", None, False)["coincide"]
+
+        self.assertTrue(leer(tif))
+        self.assertTrue(leer(ico))
+        magick(gif, "-coalesce", "-reverse", tif)
+        self.assertFalse(leer(tif))
+        datos = bytearray(ico.read_bytes())
+        inicio = int.from_bytes(datos[18:22], "little")
+        datos[inicio + 40] ^= 1
+        ico.write_bytes(datos)
+        self.assertFalse(leer(ico))

@@ -3,12 +3,14 @@
 python -X utf8 scripts/matriz_rutas.py --salida matriz.json
 python -X utf8 scripts/matriz_rutas.py --grupo A3 --salida documentos.json
 python -X utf8 scripts/matriz_rutas.py --grupo B3 --ejecutar --salida nativas.json
+python -X utf8 scripts/matriz_rutas.py --grupo A3 --ejecutar --auditar --salida contenido.json
 """
 from __future__ import annotations
 
 import argparse
 from collections import Counter
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -98,15 +100,23 @@ def main():
     parser.add_argument("--grupo", choices=["A3", "B3"], help="cadenas documentales o nativas")
     parser.add_argument("--instalacion", action="store_true", help="usar motores y costes locales")
     parser.add_argument("--ejecutar", action="store_true", help="ejecutar un grupo de la instalación")
+    parser.add_argument("--auditar", action="store_true", help="contrastar propiedades de la salida final")
     parser.add_argument("--origen", help="limitar a un origen del catálogo")
     parser.add_argument("--salida", type=Path, help="archivo JSON nuevo, UTF-8")
     args = parser.parse_args()
     if args.ejecutar and not args.grupo:
         parser.error("--ejecutar requiere --grupo")
+    if args.auditar and not args.ejecutar:
+        parser.error("--auditar requiere --ejecutar")
     if args.salida and args.salida.exists():
         parser.error("la salida ya existe")
     g = catalogo()
-    fx = FileX() if args.instalacion or args.ejecutar else None
+    if args.auditar:
+        from scripts.auditar_cadenas import Auditar
+        os.environ["MAGICK_OCL_DEVICE"] = "OFF"
+        fx = Auditar()
+    else:
+        fx = FileX() if args.instalacion or args.ejecutar else None
     filas = [f for f in enumerar(g, fx.grafo if fx else None)
              if (not args.origen or f["origen"] == args.origen)
              and (not args.grupo or f["grupo"] == args.grupo)]
@@ -126,13 +136,19 @@ def main():
             muestras = {}
             for fila in filas:
                 try:
-                    r = ejecutar(fx, fila, Path(tmp).resolve(), muestras)
+                    base = Path(tmp).resolve()
+                    if args.auditar:
+                        r = fx.medir(ejecutar, fila, base, muestras)
+                    else:
+                        r = ejecutar(fx, fila, base, muestras)
                 except (OSError, ValueError) as exc:
                     r = dict(estado="error", motivo=type(exc).__name__, contenido="pendiente")
                 fila["resultado"] = r
-                errores += r["estado"] != "ejecutada"
+                errores += r["estado"] != "ejecutada" or r["contenido"] in ("error", "diferencia")
                 print(fila["origen"], fila["destino"], r["estado"], file=sys.stderr, flush=True)
         resumen["estados"] = Counter(f["resultado"]["estado"] for f in filas)
+        if args.auditar:
+            resumen["contenido"] = Counter(f["resultado"]["contenido"] for f in filas)
         resumen["veredictos"] = Counter(f["resultado"].get("veredicto", f["resultado"]["estado"])
                                          for f in filas)
     datos = json.dumps(informe, ensure_ascii=False, indent=2)
