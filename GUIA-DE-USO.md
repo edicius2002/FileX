@@ -358,6 +358,78 @@ lines and changes to reading order against the original. Keep a separate
 RapidOCR transcript. The [local test results](PENDIENTE.md#ocr-language-checks)
 cover horizontal printed text.
 
+### Historical Chinese in vertical columns
+
+Use `--chino-historico` after the two paths for a vertical scan. The default
+variant is `v6`. With the default `auto`, FileX tries CUDA and retries
+the entire document on CPU if the GPU is busy, memory is insufficient
+or a model cannot run on CUDA. Consensus restarts all three readers on
+the same device. Cancellation and timeouts stop the job. Use
+`--dispositivo cpu` to leave the GPU free or `--dispositivo cuda` to
+require GPU execution. The CLI allows 600 seconds per page
+per model in this mode. For modern horizontal text, keep the standard OCR
+order with `--idioma zh-Hans` or `--idioma zh-Hant`.
+
+```powershell
+.\filex.ps1 --raiz . ocr pagina.png lectura.txt --chino-historico
+.\filex.ps1 --raiz . ocr libro.pdf cotejo.txt --paginas 3 --forzar-ocr --chino-historico consenso --json
+```
+
+| Variant | Local reader |
+| --- | --- |
+| `v6` | RapidOCR with PP-OCRv6 Small and R6 detection settings |
+| `v6-server` | PP-OCRv6 Small detector with the PP-OCRv5 Server recognizer |
+| `v5-mobile` | PP-OCRv5 Mobile detector and recognizer |
+| `glm` | GLM-OCR direct recognition |
+| `tonggu` | TongGuOCR direct recognition |
+| `consenso` | Keep `v6` and flag differences with `v6-server` and `glm` |
+
+PP readers group overlapping boxes into bands, then read each band from
+right to left. They reverse wide headings containing only Han characters.
+Inspect mixed layouts, modern headings, handwriting, names and amounts.
+GLM and TongGu read the image directly and may invent or repeat text.
+All variants use TXT output. Keep the default motor and omit `--por-filas`,
+`--completar-texto` and `--perfil-local`. PDF pages with sufficient native
+text retain their existing order unless you choose `--forzar-ocr`.
+
+Consensus runs each model separately. A failed model prevents publication.
+The TXT preserves the primary reading. In CLI JSON, each OCR page has a
+`discrepancias` list with zero-based Unicode character offsets into that
+page, counting line breaks. The end is exclusive. An empty range points to
+a possible omission. Whitespace alone never triggers a disagreement.
+Large or repetitive mismatches can flag the entire page. Agreement does
+not establish accuracy. MCP accepts `chino_historico` with the same values.
+The watcher accepts `--ocr rapidocr --chino-historico consenso`. Both
+summarize affected page numbers in `paginas_con_discrepancias`.
+
+For an optional visual review, save the CLI JSON from the same run as
+the TXT. The local [review script](scripts/revisar_consenso_chino.py)
+creates an HTML copy with highlighted disagreements. Keep the HTML private
+because it includes the transcript.
+
+```powershell
+.\filex.ps1 --raiz . ocr pagina.png pagina.txt --chino-historico consenso --json | Out-File pagina.json -Encoding utf8
+.\.venv-motores\python.exe scripts\revisar_consenso_chino.py pagina.txt pagina.json revision.html
+```
+
+The readers load local weights only. Keep the following directories under
+`.filex-cache/ocr-chino` in the checkout or set `FILEX_MODELOS_CHINOS`
+to an absolute directory with the same layout.
+
+- **PP models.** Use RapidOCR 3.9.2 with its three pretrained v6 and
+  classification files. For the v5 variants, place
+  `ch_PP-OCRv5_det_mobile.onnx`, `ch_PP-OCRv5_rec_mobile.onnx` and
+  `ch_PP-OCRv5_rec_server.onnx` from [RapidAI 3.9.2](https://www.modelscope.cn/models/RapidAI/RapidOCR/files?Revision=v3.9.2)
+  in `ppv5/models`. FileX checks the SHA-256 digest of each weight it uses.
+- **Visual models.** Use a dedicated Python 3.12 environment with PyTorch
+  2.9.1, torchvision 0.24.1, Transformers 5.3.0 and Pillow. Select its
+  Python executable with `FILEX_PY_VLM` or use `.venv-ocr-vlm` for CPU
+  and `.venv-ocr-vlm-gpu` for CUDA. Put the tokenizer, processor, chat
+  template, configuration and safetensors files for
+  [GLM-OCR](https://huggingface.co/zai-org/GLM-OCR/tree/2e85a62840ccac27daa451df36c736c4636b8628)
+  in `vlm/glm` or [TongGuOCR](https://huggingface.co/jzzh2004/TongGuOCR/tree/0ead38f11dfcf4bb81aa200f20a413cc027c8575)
+  in `vlm/tonggu`. Consensus needs GLM and the two PP readers it compares.
+
 ### Review figures before using a transcript
 
 For Spanish scans, run two local CPU engines on the same pages. Start
@@ -411,7 +483,7 @@ Install only the engines you plan to use. The Tesseract setup requires an existi
 .\filex.ps1 --raiz . ocr pagina.png paddle.txt --motor paddleocr --dispositivo cpu
 ```
 
-The checkout looks for interpreters alongside the source. For a package installation, set `FILEX_PY_OCR` to the OCR engine's Python executable. This overrides automatic discovery for **all** engines. Review the [measured results and limitations](PLAN-OCR-GPU.md) before choosing.
+The checkout looks for interpreters alongside the source. For a package installation, set `FILEX_PY_OCR` to the OCR engine's Python executable. GLM and TongGu use `FILEX_PY_VLM` instead. Review the [measured results and limitations](PLAN-OCR-GPU.md) before choosing.
 
 ### OCR through MCP and the folder watcher
 

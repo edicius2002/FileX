@@ -124,10 +124,11 @@ def _ocr(fx: FileX, args) -> int:
     try:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
                               dispositivo=args.dispositivo, idioma=args.idioma,
-                              timeout=args.timeout, ppp=args.ppp,
+                              timeout=args.timeout if args.timeout is not None else (
+                                  600.0 if args.chino_historico else 120.0), ppp=args.ppp,
                               paginas=args.paginas, forzar_ocr=args.forzar_ocr,
                               perfil_local=args.perfil_local, por_filas=args.por_filas,
-                              completar_texto=args.completar_texto)
+                              completar_texto=args.completar_texto, chino_historico=args.chino_historico)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -135,8 +136,8 @@ def _ocr(fx: FileX, args) -> int:
     except (ocr.ErrorOCR, sidecar.ErrorTrabajador, gpu.GpuOcupada, Denegado) as exc:
         codigo, motivo = 1, str(exc)
     except FileNotFoundError:
-        codigo, motivo = 1, ("falta un archivo o el intérprete OCR. "
-                             "Comprueba FILEX_PY_OCR y el entorno del motor.")
+        variables = ("FILEX_PY_OCR y FILEX_PY_VLM" if args.chino_historico else "FILEX_PY_OCR")
+        codigo, motivo = 1, f"falta un archivo o el intérprete OCR. Comprueba {variables}."
     except OSError:
         codigo, motivo = 1, "no se pudo acceder a los archivos o iniciar el trabajador OCR"
     except ValueError as exc:
@@ -157,6 +158,10 @@ def _ocr(fx: FileX, args) -> int:
                 print(f"Perfil OCR {perfil['estado']} · {perfil['huella']}")
             if datos["aviso"]:
                 print(datos["aviso"])
+            for fila in datos["paginas"]:
+                if diferencias := fila.get("discrepancias"):
+                    tramos = ", ".join(f"[{d['inicio']},{d['fin']})" for d in diferencias)
+                    print(f"Página {fila['pagina']} · revisar posiciones desde cero {tramos}")
         return 0
     if args.json:
         print(json.dumps(dict(ok=False, veredicto="fallo", motivo=motivo,
@@ -296,11 +301,14 @@ def construir_parser() -> argparse.ArgumentParser:
     c.set_defaults(func=_convertir)
 
     from .idiomas_ocr import IDIOMAS
-    from .ocr import DISPOSITIVOS, ENTORNOS
+    from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS
     o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
+    o.add_argument("--chino-historico", choices=CHINO_HISTORICO, nargs="?", const="v6",
+                   help="TXT vertical experimental. Por defecto v6 con CUDA y alternativa CPU. "
+                        "Consenso compara v6, v6-server y GLM sin sustituir texto.")
     o.add_argument("--idioma", choices=IDIOMAS, default="auto",
                    help="auto conserva la configuración del motor. zh-Hans es chino simplificado "
                         "y zh-Hant, tradicional. RapidOCR y PaddleOCR usan su modelo multilingüe.")
@@ -318,8 +326,9 @@ def construir_parser() -> argparse.ArgumentParser:
     o.add_argument("--perfil-local", action="store_true",
                    help="validar el motor con Ghostscript y pesos locales antes del OCR, "
                         "con conexiones de Python bloqueadas en el trabajador")
-    o.add_argument("--timeout", type=float, default=120.0,
-                   help="segundos por página y por invocación del rasterizador")
+    o.add_argument("--timeout", type=float,
+                   help="segundos por página, motor e invocación del rasterizador "
+                        "(120 o 600 con --chino-historico)")
     o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")
     o.set_defaults(func=_ocr)
 

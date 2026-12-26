@@ -82,6 +82,8 @@ else:  # El trabajador ejecuta este fichero directamente desde otro entorno.
 # usarse (y probarse) en una maquina sin tarjeta, y como **trabajador** bajo el
 # interprete de un venv donde el paquete `filex` no esta instalado.
 _MODO_TRABAJADOR = "--trabajador" in sys.argv
+CHINOS_PP = ("v6", "v6-server", "v5-mobile")
+CHINOS_VLM = ("glm", "tonggu")
 
 
 # ==========================================================================
@@ -483,9 +485,10 @@ class Trabajador:
         listo = self._leer_linea(TIMEOUT_ARRANQUE_S)
         if not listo or listo.get("evento") != "listo":
             self.cerrar()
+            variable = "FILEX_PY_VLM" if self.motor in CHINOS_VLM else "FILEX_PY_OCR"
             raise ErrorTrabajador(
                 f"no se pudo iniciar {self.motor} en {self.dispositivo}, comprueba "
-                "FILEX_PY_OCR, los modelos y las dependencias locales")
+                f"{variable}, los modelos y las dependencias locales")
         self.arrancado_en = time.monotonic() - t0
         self.ultimo_uso = time.monotonic()
         self.meta = listo
@@ -732,7 +735,9 @@ class Registro:
             if dispositivo != "cpu":
                 raise ValueError("Tesseract requiere CPU")
             return Decision("admitir", "motor de CPU", 0, None, 0, mpx, motor, float("inf"))
-        m = MOTORES.get(motor)
+        # Historical v6 uses the same RapidOCR R6 weights and image path.
+        # Keep a distinct worker key for its reading order.
+        m = MOTORES.get("rapidocr" if motor == "v6" else motor)
         if m is None:
             raise KeyError(
                 f"motor sin recta de VRAM medida: {motor}. Un motor entra en el "
@@ -995,7 +1000,7 @@ def _leer_columnas(textos, cajas):
 
 
 def _sin_red(evento, argumentos):
-    """Solo en el trabajador de validación. No cubre llamadas nativas al SO."""
+    """Block Python network calls for local profiles and historical OCR workers."""
     if evento in {"socket.connect", "socket.sendto", "socket.sendmsg",
                   "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"}:
         raise PermissionError("el perfil local no admite conexiones de red")
@@ -1033,10 +1038,19 @@ def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
     t1 = t0
     gpu = dispositivo == "cuda"
     pico_asignado = None
-    if perfil:
+    chino = motor in CHINOS_PP + CHINOS_VLM
+    if perfil or chino:
         sys.addaudithook(_sin_red)
 
-    if motor == "rapidocr":
+    if chino:
+        from runpy import run_path
+        if not gpu:
+            os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+        modulo = "ocr_chino_pp.py" if motor in CHINOS_PP else "ocr_chino_vlm.py"
+        cargar = run_path(os.path.join(os.path.dirname(os.path.realpath(__file__)), modulo))["cargar"]
+        leer, datos = cargar(motor, dispositivo)
+        meta.update(datos)
+    elif motor == "rapidocr":
         from pathlib import Path
         import onnxruntime as ort
         import rapidocr

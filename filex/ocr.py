@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import formatos, gpu, invocacion, nucleo, ocr_pdf, ocr_perfil, sidecar, verificador
 from .confinamiento import Denegado
+from .consenso_chino import comparar
 from .idiomas_ocr import resolver
 
 
@@ -23,6 +24,8 @@ PROVEEDORES_CUDA = {"rapidocr": "CUDAExecutionProvider", "paddleocr": "gpu:0",
 PROVEEDORES_CPU = {"rapidocr": "CPUExecutionProvider", "paddleocr": "cpu",
                    "easyocr": "cpu", "tesseract": "CPU"}
 DISPOSITIVOS = ("auto", "cpu", "cuda")
+CHINO_HISTORICO = (*sidecar.CHINOS_PP, *sidecar.CHINOS_VLM, "consenso")
+_CONSENSO = ("v6", "v6-server", "glm")
 _FIRMAS = {"png": "png", "jpg": "jpeg", "pdf": "pdf"}
 _MAX_BYTES = 256 * 1024 * 1024
 
@@ -32,7 +35,8 @@ class ErrorOCR(RuntimeError):
 
 
 def python_ocr(motor: str, dispositivo: str = "cpu") -> str:
-    configurado = os.environ.get("FILEX_PY_OCR")
+    vlm = motor in sidecar.CHINOS_VLM
+    configurado = os.environ.get("FILEX_PY_VLM" if vlm else "FILEX_PY_OCR")
     if configurado:
         # No resolver los enlaces del intérprete de un venv en POSIX.
         return str(Path(configurado).expanduser().absolute())
@@ -40,8 +44,8 @@ def python_ocr(motor: str, dispositivo: str = "cpu") -> str:
     # desde la que se lanza el programa, que puede contener los documentos.
     base = Path(__file__).resolve().parents[1]
     if (base / "pyproject.toml").is_file():
-        nombre = ENTORNOS[motor]
-        if dispositivo == "cuda" and motor in ("easyocr", "paddleocr"):
+        nombre = ".venv-ocr-vlm" if vlm else ENTORNOS["rapidocr" if motor in sidecar.CHINOS_PP else motor]
+        if dispositivo == "cuda" and (vlm or motor in ("easyocr", "paddleocr")):
             nombre += "-gpu"
         ruta = base / nombre / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         if ruta.is_file():
@@ -110,7 +114,8 @@ def _tarjeta():
         lock.soltar()
 
 
-def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200):
+def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200,
+          *, por_pagina=False):
     # Reintentar en CPU significa empezar el documento entero en CPU, sin
     # mezclar resultados de dos dispositivos. El registro vive dentro del lock.
     textos, filas = [], []
@@ -118,7 +123,9 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idi
     perfil = None
     if any(p.imagen for p in paginas):
         python = python_ocr(motor, dispositivo)
-        if perfil_ppp is not None or idioma != "auto":
+        if motor in CHINO_HISTORICO:
+            contexto = _RegistroChino(python=python)
+        elif perfil_ppp is not None or idioma != "auto":
             contexto = sidecar.Registro(fabrica=lambda m, d: sidecar.Trabajador(
                 m, d, python=python, perfil_local=perfil_ppp is not None, idioma=idioma))
         else:
@@ -151,7 +158,12 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idi
                 raise sidecar.ErrorTrabajador(f"el motor OCR falló en la página {numero}")
             if r.get("dispositivo") != dispositivo or not r.get("proveedor"):
                 raise sidecar.ErrorTrabajador("el trabajador no confirmó el dispositivo solicitado")
-            if dispositivo == "cuda" and r["proveedor"] != PROVEEDORES_CUDA[motor]:
+            if motor in CHINO_HISTORICO:
+                esperado = (dispositivo if motor in sidecar.CHINOS_VLM else
+                            (PROVEEDORES_CUDA if dispositivo == "cuda" else PROVEEDORES_CPU)["rapidocr"])
+                if r["proveedor"] != esperado or r.get("idioma") != "multilingüe":
+                    raise sidecar.ErrorTrabajador("el trabajador chino no confirmó la configuración")
+            elif dispositivo == "cuda" and r["proveedor"] != PROVEEDORES_CUDA[motor]:
                 raise sidecar.ErrorTrabajador("el proveedor no confirmó el uso de CUDA")
             if idioma != "auto" and r.get("idioma") != resolver(motor, idioma):
                 raise sidecar.ErrorTrabajador("el motor no confirmó la configuración de idioma")
@@ -185,10 +197,60 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idi
                               ms=r.get("ms"), aviso=aviso, veredicto="aviso" if aviso else "ok"))
         if registro is not None and any(t.sobrantes() for t in registro.residentes.values()):
             raise ErrorOCR("el trabajador OCR produjo archivos adicionales")
-    return "\n\f\n".join(textos), filas, perfil
+    return (textos if por_pagina else "\n\f\n".join(textos)), filas, perfil
 
 
-def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200):
+class _RegistroChino(sidecar.Registro):
+    """Run one variant per process under an exclusive GPU reservation."""
+
+    def admitir(self, motor, mpx, dispositivo="cuda"):
+        if motor == "v6":
+            return super().admitir(motor, mpx, dispositivo)
+        if dispositivo == "cpu":
+            return sidecar.Decision("admitir", "CPU", 0, None, 0, mpx, motor, float("inf"))
+        # No fitted memory curve for sharing. _historico reserves the card
+        # and closes the previous worker before loading each variant.
+        libre = self.vram_libre()
+        minimo = self.margen_mib if self.residentes else gpu.LIBRE_MIN_MIB
+        ok = libre is not None and libre >= minimo
+        return sidecar.Decision("admitir" if ok else "rechazar", "GPU exclusiva", None,
+                                libre, minimo, mpx, motor, float("inf") if ok else 0)
+
+
+def _historico(paginas, variante, dispositivo, timeout):
+    motores = _CONSENSO if variante == "consenso" else (variante,)
+    lecturas = {}
+    for motor in motores:
+        _comprobar_cancelacion()
+        textos, filas, _ = _leer(paginas, motor, dispositivo, timeout, None, por_pagina=True)
+        if motor == motores[0]:
+            principal, detalles = textos, filas
+        else:
+            lecturas[motor] = textos
+            for original, segunda in zip(detalles, filas, strict=True):
+                if original["origen"] != "nativo":
+                    original.setdefault("comparado_con", []).append(
+                        {k: segunda[k] for k in ("motor", "modelo", "proveedor", "version", "ms")})
+    if variante == "consenso":
+        for i, fila in enumerate(detalles):
+            if fila["origen"] == "nativo":
+                continue
+            _comprobar_cancelacion()
+            diferencias = comparar(principal[i], {m: paginas_motor[i] for m, paginas_motor in lecturas.items()})
+            fila["discrepancias"] = diferencias
+            if diferencias:
+                fila["veredicto"] = "aviso"
+                fila["aviso"] = (fila["aviso"] + " Revisa las discrepancias del consenso.").strip()
+    return "\n\f\n".join(principal), detalles, None
+
+
+def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200,
+              chino_historico=None):
+    def ejecutar(equipo):
+        if chino_historico:
+            return _historico(paginas, chino_historico, equipo, timeout)
+        return _leer(paginas, motor, equipo, timeout, perfil_ppp, por_filas, idioma, ppp)
+
     aviso = ""
     if dispositivo != "cpu" and any(p.imagen for p in paginas):
         try:
@@ -197,14 +259,14 @@ def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False,
             if motor != "rapidocr" and dispositivo == "auto":
                 raise gpu.GpuOcupada(f"para usar CUDA con {motor} indica --dispositivo cuda")
             with _tarjeta() as aviso:
-                return (*_leer(paginas, motor, "cuda", timeout, perfil_ppp, por_filas, idioma, ppp), aviso)
+                return (*ejecutar("cuda"), aviso)
         except sidecar.TiempoAgotado:
             raise
         except (gpu.GpuOcupada, sidecar.ErrorTrabajador) as exc:
             if dispositivo == "cuda":
                 raise
             aviso = f"Se usó CPU. {exc}"
-    return (*_leer(paginas, motor, "cpu", timeout, perfil_ppp, por_filas, idioma, ppp), aviso)
+    return (*ejecutar("cpu"), aviso)
 
 
 def _cotejar_capa(tsv, capa, *, desordenadas=None, orden_texto=None):
@@ -339,12 +401,12 @@ def _publicar(destino: Path, texto: str | Path):
 
 
 OPCIONES = ("motor", "dispositivo", "ppp", "paginas", "forzar_ocr",
-            "perfil_local", "por_filas", "completar_texto", "idioma")
+            "perfil_local", "por_filas", "completar_texto", "idioma", "chino_historico")
 
 
 def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=120.0,
             ppp=200, paginas=None, forzar_ocr=False, perfil_local=False,
-            por_filas=False, completar_texto=False, idioma="auto"):
+            por_filas=False, completar_texto=False, idioma="auto", chino_historico=None):
     """Validación previa de CLI, MCP y vigilancia, sin acceso al disco."""
     if (not isinstance(motor, str) or not isinstance(dispositivo, str)
             or type(ppp) is not int or (paginas is not None and not isinstance(paginas, str))
@@ -368,6 +430,14 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
     if motor not in ENTORNOS or dispositivo not in DISPOSITIVOS:
         raise ValueError("motor o dispositivo OCR desconocido")
     resolver(motor, idioma)
+    if chino_historico is not None:
+        if chino_historico not in CHINO_HISTORICO:
+            raise ValueError("variante de chino histórico desconocida")
+        if motor != "rapidocr" or formato != ".txt" or perfil_local or por_filas or completar_texto:
+            raise ValueError("--chino-historico requiere TXT y motor predeterminado, sin "
+                             "--perfil-local, --por-filas ni --completar-texto")
+        if idioma != "auto" and not idioma.startswith("zh-"):
+            raise ValueError("--chino-historico requiere auto o un idioma chino")
     if not 0 < timeout <= threading.TIMEOUT_MAX or not 72 <= ppp <= 400:
         raise ValueError("se requiere un tiempo positivo y una resolución de 72 a 400 ppp")
     return ext, formato, limites
@@ -392,7 +462,13 @@ def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
     aviso = info["aviso"]
     if info["motivo_alternativa"]:
         aviso = "Se usó CPU como alternativa. " + aviso.removeprefix(info["motivo_alternativa"]).strip()
-    return dict(ok=True, ruta_salida=salida, paginas=len(info["paginas"]),
+    resumen = {}
+    if "chino_historico" in info:
+        resumen["chino_historico"] = info["chino_historico"]
+        if info["chino_historico"] == "consenso":
+            resumen["paginas_con_discrepancias"] = [
+                f["pagina"] for f in info["paginas"] if f.get("discrepancias")]
+    return dict(ok=True, ruta_salida=salida, paginas=len(info["paginas"]), **resumen,
                 aviso=aviso.strip(), idioma_pedido=info.get("idioma_pedido", "auto"),
                 **{k: info[k] for k in ("motor", "dispositivo", "veredicto", "caracteres")})
 
@@ -400,12 +476,13 @@ def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
 def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
               dispositivo="auto", timeout=120.0, ppp=200, paginas: str | None = None,
               forzar_ocr=False, perfil_local=False, por_filas=False, completar_texto=False,
-              idioma="auto") -> dict:
+              idioma="auto", chino_historico=None) -> dict:
     """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
     ext, formato, limites = validar(
         entrada, salida, motor=motor, dispositivo=dispositivo, timeout=timeout,
         ppp=ppp, paginas=paginas, forzar_ocr=forzar_ocr, perfil_local=perfil_local,
-        por_filas=por_filas, completar_texto=completar_texto, idioma=idioma)
+        por_filas=por_filas, completar_texto=completar_texto, idioma=idioma,
+        chino_historico=chino_historico)
     _comprobar_cancelacion()
     origen, destino = fx._resolver(entrada, salida)
     if not os.path.isfile(origen) or not os.path.isdir(os.path.dirname(destino)):
@@ -425,7 +502,7 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
             else:
                 texto, filas, perfil, aviso = _procesar(
                     numeradas, motor, dispositivo, timeout, ppp if perfil_local else None,
-                    por_filas, idioma, ppp)
+                    por_filas, idioma, ppp, chino_historico)
             _comprobar_cancelacion()
             if fx._resolver(entrada, salida) != (origen, destino):
                 raise Denegado()
@@ -438,6 +515,8 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
         fila.update(dispositivo_pedido=dispositivo,
                     motivo_alternativa="" if fila["origen"] == "nativo" else alternativa)
     avisos = dict.fromkeys(f["aviso"] for f in filas if f["aviso"])
+    if chino_historico and inicio["origen"] != "nativo":
+        avisos["Chino histórico experimental. Revisa nombres, importes y orden de lectura."] = None
     if formato == ".txt" and inicio["motor"] == "tesseract" and idioma.startswith("zh-"):
         avisos["Revisa posibles líneas omitidas en chino. Contrasta con RapidOCR."] = None
     if formato == ".pdf" and ext == "pdf":
@@ -453,4 +532,5 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                 motivo_alternativa=alternativa,
                 proveedor=inicio["proveedor"], modelo=inicio["modelo"], version=inicio["version"],
                 caracteres=sum(f["caracteres"] for f in filas), paginas=filas,
+                **({"chino_historico": chino_historico} if chino_historico else {}),
                 **({"perfil_local": perfil} if perfil_local else {}))
