@@ -218,17 +218,11 @@ class _RegistroChino(sidecar.Registro):
 
 
 def _historico(paginas, variante, dispositivo, timeout):
-    equipo = "cuda" if dispositivo == "cuda" else "cpu"
     motores = _CONSENSO if variante == "consenso" else (variante,)
     lecturas = {}
-    avisos = []
     for motor in motores:
         _comprobar_cancelacion()
-        contexto = _tarjeta() if equipo == "cuda" and any(p.imagen for p in paginas) else nullcontext()
-        with contexto as aviso:
-            textos, filas, _ = _leer(paginas, motor, equipo, timeout, None, por_pagina=True)
-        if aviso:
-            avisos.append(aviso)
+        textos, filas, _ = _leer(paginas, motor, dispositivo, timeout, None, por_pagina=True)
         if motor == motores[0]:
             principal, detalles = textos, filas
         else:
@@ -247,10 +241,16 @@ def _historico(paginas, variante, dispositivo, timeout):
             if diferencias:
                 fila["veredicto"] = "aviso"
                 fila["aviso"] = (fila["aviso"] + " Revisa las discrepancias del consenso.").strip()
-    return "\n\f\n".join(principal), detalles, None, " ".join(dict.fromkeys(avisos))
+    return "\n\f\n".join(principal), detalles, None
 
 
-def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200):
+def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200,
+              chino_historico=None):
+    def ejecutar(equipo):
+        if chino_historico:
+            return _historico(paginas, chino_historico, equipo, timeout)
+        return _leer(paginas, motor, equipo, timeout, perfil_ppp, por_filas, idioma, ppp)
+
     aviso = ""
     if dispositivo != "cpu" and any(p.imagen for p in paginas):
         try:
@@ -259,14 +259,14 @@ def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False,
             if motor != "rapidocr" and dispositivo == "auto":
                 raise gpu.GpuOcupada(f"para usar CUDA con {motor} indica --dispositivo cuda")
             with _tarjeta() as aviso:
-                return (*_leer(paginas, motor, "cuda", timeout, perfil_ppp, por_filas, idioma, ppp), aviso)
+                return (*ejecutar("cuda"), aviso)
         except sidecar.TiempoAgotado:
             raise
         except (gpu.GpuOcupada, sidecar.ErrorTrabajador) as exc:
             if dispositivo == "cuda":
                 raise
             aviso = f"Se usó CPU. {exc}"
-    return (*_leer(paginas, motor, "cpu", timeout, perfil_ppp, por_filas, idioma, ppp), aviso)
+    return (*ejecutar("cpu"), aviso)
 
 
 def _cotejar_capa(tsv, capa, *, desordenadas=None, orden_texto=None):
@@ -499,12 +499,10 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                 texto, filas = _buscable(numeradas, Path(tmp), ppp, timeout, idioma)
                 perfil = None
                 aviso = ""
-            elif chino_historico:
-                texto, filas, perfil, aviso = _historico(numeradas, chino_historico, dispositivo, timeout)
             else:
                 texto, filas, perfil, aviso = _procesar(
                     numeradas, motor, dispositivo, timeout, ppp if perfil_local else None,
-                    por_filas, idioma, ppp)
+                    por_filas, idioma, ppp, chino_historico)
             _comprobar_cancelacion()
             if fx._resolver(entrada, salida) != (origen, destino):
                 raise Denegado()

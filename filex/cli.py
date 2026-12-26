@@ -307,8 +307,8 @@ def construir_parser() -> argparse.ArgumentParser:
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
     o.add_argument("--chino-historico", choices=CHINO_HISTORICO, nargs="?", const="v6",
-                   help="TXT vertical experimental. Por defecto v6 en CPU. Consenso compara "
-                        "v6, v6-server y GLM sin sustituir texto. Solo --dispositivo cuda activa GPU.")
+                   help="TXT vertical experimental. Por defecto v6 con CUDA y alternativa CPU. "
+                        "Consenso compara v6, v6-server y GLM sin sustituir texto.")
     o.add_argument("--idioma", choices=IDIOMAS, default="auto",
                    help="auto conserva la configuración del motor. zh-Hans es chino simplificado "
                         "y zh-Hant, tradicional. RapidOCR y PaddleOCR usan su modelo multilingüe.")

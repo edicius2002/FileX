@@ -2,7 +2,7 @@
 
 import io
 import json
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -23,7 +23,7 @@ class Historico(TestCase):
         self.enterContext(patch("filex.nucleo._motores.sondear_todos", return_value=[]))
         self.enterContext(patch("filex.nucleo.barrer_huerfanos"))
         self.fx = FileX(raices_lectura=[str(self.base)])
-        self.enterContext(patch.object(ocr, "_tarjeta", side_effect=AssertionError("GPU")))
+        self.reserva = self.enterContext(patch.object(ocr, "_tarjeta", side_effect=gpu.GpuOcupada("ocupada")))
         self.enterContext(patch.object(gpu, "vram_libre_mib", side_effect=AssertionError("VRAM")))
         self.textos = {"v6": "孫\n文", "v6-server": "孫又", "glm": "孫 文",
                        "v5-mobile": "孫文", "tonggu": "孫文"}
@@ -39,7 +39,7 @@ class Historico(TestCase):
     def ejecutar(self, **kw):
         return ocr.reconocer(self.fx, str(self.src), str(self.dst), **kw)
 
-    def test_cli_auto_es_cpu_y_consenso_conserva_el_principal(self):
+    def test_cli_auto_reintenta_cpu_y_consenso_conserva_el_principal(self):
         salida = io.StringIO()
         with redirect_stdout(salida):
             codigo = cli.main(["--raiz", str(self.base), "ocr", str(self.src), str(self.dst),
@@ -49,7 +49,8 @@ class Historico(TestCase):
         self.assertEqual(self.dst.read_text(encoding="utf8"), self.textos["v6"])
         self.assertNotIn("孫", salida.getvalue())
         self.assertEqual(datos["dispositivo"], "cpu")
-        self.assertEqual(datos["motivo_alternativa"], "")
+        self.reserva.assert_called_once()
+        self.assertIn("ocupada", datos["motivo_alternativa"])
         fila, = datos["paginas"]
         self.assertEqual(fila["discrepancias"], [dict(inicio=2, fin=3, motores=["v6-server"])])
         self.assertEqual([x["motor"] for x in fila["comparado_con"]], ["v6-server", "glm"])
@@ -76,10 +77,42 @@ class Historico(TestCase):
         for variante in self.textos:
             with self.subTest(variante=variante):
                 self.dst = self.base / (variante + ".txt")
-                info = self.ejecutar(chino_historico=variante, idioma="zh-Hans")
+                info = self.ejecutar(chino_historico=variante, idioma="zh-Hans", dispositivo="cpu")
                 self.assertEqual(info["motor"], variante)
                 self.assertEqual(info["chino_historico"], variante)
         self.assertEqual(self.peticion.call_count, 5)
+        self.reserva.assert_not_called()
+
+    def test_auto_consenso_cuda_o_reinicio_completo(self):
+        self.reserva.side_effect = lambda: nullcontext("")
+        llamadas = []
+        def procesar(motor, ruta, *, dispositivo, timeout):
+            llamadas.append((motor, dispositivo))
+            if dispositivo == "cpu":
+                return self.simular(motor, ruta, dispositivo=dispositivo, timeout=timeout)
+            if motor == "glm" and falla:
+                raise sidecar.ErrorTrabajador("GLM no disponible en CUDA")
+            proveedor = "cuda" if motor == "glm" else "CUDAExecutionProvider"
+            return dict(ok=True, texto="GPU", dispositivo="cuda", proveedor=proveedor, idioma="multilingüe")
+        self.peticion.side_effect = procesar
+        for falla in (False, True):
+            llamadas.clear()
+            self.dst = self.base / f"auto-{falla}.txt"
+            info = self.ejecutar(chino_historico="consenso")
+            equipos = ["cuda", "cpu"] if falla else ["cuda"]
+            self.assertEqual(llamadas, [(m, d) for d in equipos for m in ("v6", "v6-server", "glm")])
+            self.assertEqual(info["dispositivo"], equipos[-1])
+            self.assertEqual(bool(info["motivo_alternativa"]), falla)
+            self.assertEqual(self.dst.read_text(encoding="utf8"), self.textos["v6"] if falla else "GPU")
+        self.assertEqual(self.reserva.call_count, 2)
+
+    def test_auto_agotado_no_repite_el_documento(self):
+        self.reserva.side_effect = lambda: nullcontext("")
+        self.peticion.side_effect = sidecar.TiempoAgotado("límite")
+        with self.assertRaises(sidecar.TiempoAgotado):
+            self.ejecutar(chino_historico="glm")
+        self.assertEqual(self.peticion.call_count, 1)
+        self.assertFalse(self.dst.exists())
 
     def test_no_publica_consenso_incompleto(self):
         primera = self.simular("v6", "", dispositivo="cpu", timeout=30)
@@ -128,7 +161,7 @@ class Historico(TestCase):
         self.assertEqual(codigo, 0)
         self.assertEqual(vigilar.call_args.kwargs["parametros"], {"chino_historico": "consenso"})
 
-    def test_solo_cuda_explicita_toma_el_bloqueo(self):
+    def test_cuda_explicita_no_reintenta_en_cpu(self):
         with patch.object(ocr, "_tarjeta", side_effect=gpu.GpuOcupada("ocupada")) as reserva:
             with self.assertRaises(gpu.GpuOcupada):
                 self.ejecutar(chino_historico="consenso", dispositivo="cuda")

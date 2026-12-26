@@ -330,7 +330,9 @@ def catalogo(fx: FileX) -> list:
                "idioma": {"type": "string", "enum": list(IDIOMAS), "default": "auto",
                           "description": "auto conserva la configuración del motor. RapidOCR y PaddleOCR "
                                          "usan su modelo multilingüe."},
-               "dispositivo": {"type": "string", "enum": list(DISPOSITIVOS), "description": "Predeterminado auto."},
+               "dispositivo": {"type": "string", "enum": list(DISPOSITIVOS), "default": "auto",
+                               "description": "auto intenta CUDA con RapidOCR y chino histórico. "
+                                              "Si no está disponible, repite el documento en CPU."},
                "ppp": {"type": "integer", "minimum": 72, "maximum": 400, "description": "Resolución PDF."},
                "paginas": {"type": "string", "description": "Página o rango PDF, p. ej. 2-4."},
                "forzar_ocr": {"type": "boolean", "description": "Reemplazar texto nativo de PDF."},
@@ -338,7 +340,7 @@ def catalogo(fx: FileX) -> list:
                "por_filas": {"type": "boolean", "description": "Tablas escaneadas, experimental."},
                "chino_historico": {"type": "string", "enum": list(CHINO_HISTORICO),
                                     "description": "Chino vertical a TXT con motor predeterminado. "
-                                                   "auto usa CPU. Consenso conserva v6."},
+                                                   "Consenso conserva v6 y señala páginas con discrepancias."},
                "perfil_local": {"type": "boolean", "description": "Validar pesos antes de extraer TXT."},
            }}, destructiveHint=False, openWorldHint=False),
     ]

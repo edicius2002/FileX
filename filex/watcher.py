@@ -685,7 +685,7 @@ def main(argv=None) -> int:
     p.add_argument("--destino", required=True, help="formato de salida (webp, pdf...)")
     p.add_argument("--ocr", choices=tuple(ocr.ENTORNOS), help="reconocer imágenes y PDF a TXT o PDF buscable")
     p.add_argument("--chino-historico", choices=ocr.CHINO_HISTORICO, nargs="?", const="v6",
-                   help="chino vertical a TXT con --ocr rapidocr. auto usa CPU")
+                   help="chino vertical a TXT con --ocr rapidocr. auto intenta CUDA y admite CPU")
     p.add_argument("--idioma", choices=IDIOMAS,
                    help="idioma para --ocr (auto por defecto). RapidOCR y PaddleOCR "
                         "usan su modelo multilingüe.")

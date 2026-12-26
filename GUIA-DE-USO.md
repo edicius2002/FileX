@@ -361,8 +361,12 @@ cover horizontal printed text.
 ### Historical Chinese in vertical columns
 
 Use `--chino-historico` after the two paths for a vertical scan. The default
-variant is `v6`. All variants use CPU with `auto`. Only an explicit
-`--dispositivo cuda` requests a GPU. The CLI allows 600 seconds per page
+variant is `v6`. With the default `auto`, FileX tries CUDA and retries
+the entire document on CPU if the GPU is busy, memory is insufficient
+or a model cannot run on CUDA. Consensus restarts all three readers on
+the same device. Cancellation and timeouts stop the job. Use
+`--dispositivo cpu` to leave the GPU free or `--dispositivo cuda` to
+require GPU execution. The CLI allows 600 seconds per page
 per model in this mode. For modern horizontal text, keep the standard OCR
 order with `--idioma zh-Hans` or `--idioma zh-Hant`.
 
