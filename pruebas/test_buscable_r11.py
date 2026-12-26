@@ -6,11 +6,30 @@ from pathlib import Path
 import subprocess
 import tempfile
 from unittest import TestCase
+from unittest.mock import patch
 
 from filex import cli, ocr, ocr_pdf
 
 
 class Buscable(TestCase):
+    def test_cifras_transpuestas_con_los_mismos_caracteres(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tsv = Path(tmp) / "palabras.tsv"
+            tsv.write_text("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\t"
+                           "left\ttop\twidth\theight\tconf\ttext\n"
+                           "1\t1\t0\t0\t0\t0\t0\t0\t120\t90\t-1\t\n"
+                           "5\t1\t1\t1\t1\t1\t0\t0\t40\t10\t94\t123\n"
+                           "5\t1\t1\t1\t1\t2\t50\t0\t40\t10\t94\t45\n"
+                           "1\t2\t0\t0\t0\t0\t0\t0\t120\t90\t-1\t\n"
+                           "5\t2\t1\t1\t1\t1\t0\t0\t40\t10\t94\t123\n", encoding="utf8")
+            for texto, esperado in (("123 45", set()), ("1 2 3\n45", set()),
+                                    ("132 45", {7}), ("45 123", {7})):
+                with self.subTest(texto=texto):
+                    avisos = set()
+                    cuentas = ocr._cotejar_capa(tsv, {7: texto, 8: "123"}, desordenadas=avisos)
+                    self.assertEqual(cuentas, {7: 2, 8: 1})
+                    self.assertEqual(avisos, esperado)
+
     def test_cotejo_por_pagina_incluso_con_blancos_y_rango(self):
         with tempfile.TemporaryDirectory() as tmp:
             tsv = Path(tmp) / "capa.tsv"
@@ -57,3 +76,19 @@ class Buscable(TestCase):
             paginas = ocr_pdf.preparar(salida, base, timeout=30, ppp=144)
             self.assertIn("71629", paginas[0].nativo)
             self.assertIn("12345", paginas[1].nativo)
+
+            releer = ocr_pdf.texto_buscable
+
+            def transponer(*args):
+                capa = releer(*args)
+                capa[2] = capa[2].replace("12345", "13245")
+                return capa
+
+            args[4] = str(base / "revisar.pdf")
+            with patch.object(ocr_pdf, "texto_buscable", transponer):
+                rc, info = ejecutar()
+            self.assertEqual(rc, 0, info)
+            self.assertEqual([p["veredicto"] for p in info["paginas"]], ["ok", "aviso"])
+            self.assertIn("Página 2", info["aviso"])
+            self.assertNotIn("13245", json.dumps(info))
+            self.assertNotIn("12345", json.dumps(info))

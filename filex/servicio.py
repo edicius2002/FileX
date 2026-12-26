@@ -465,6 +465,13 @@ def _resumen_conversion(conv) -> dict:
         d["motivo"] = conv.motivo
     if conv.aviso:
         d["aviso"] = conv.aviso
+    pendientes = []
+    for indice, salto in enumerate(conv.saltos, start=1):
+        controles = sorted(k for k, cubierto in salto.cobertura.items() if not cubierto)
+        if controles:
+            pendientes.append({"paso": indice, "controles": controles})
+    if pendientes:
+        d["sin_verificar"] = pendientes
     hall = _hallazgos_cortos(conv.saltos)
     if hall:
         d["hallazgos"] = hall
@@ -735,7 +742,8 @@ class Servicio:
         t = self.trabajos.nuevo("batch")
 
         def corre():
-            hechos, fallidos, rutas = 0, 0, []
+            veredictos = {"ok": 0, "aviso": 0, "ok_parcial": 0, "fallo": 0}
+            rutas = []
             for e in entradas:
                 if t.cancelar.is_set():
                     break
@@ -743,21 +751,18 @@ class Servicio:
                     conv = self.fx.convertir(e, self._salida_de(e, directorio_salida, d),
                                              parametros or {}, timeout=TIMEOUT_MCP)
                 except Exception:
-                    fallidos += 1
+                    veredictos["fallo"] += 1
                     continue
-                if conv.ok:
-                    hechos += 1
-                    if len(rutas) < 5:
-                        rutas.append(conv.salida)
-                else:
-                    # R5: la misma opacidad POR ELEMENTO. `read_multiple_files`
-                    # devolvió 6 mensajes con la lista blanca repetida seis
-                    # veces: 419 tokens para no decir nada.
-                    fallidos += 1
+                veredictos[conv.veredicto] += 1
+                if conv.ok and len(rutas) < 5:
+                    rutas.append(conv.salida)
+            fallidos = veredictos["fallo"]
+            hechos = sum(veredictos.values()) - fallidos
             self.trabajos.terminar(
                 t, CANCELADO if t.cancelar.is_set() else
                 (COMPLETADO if fallidos == 0 else FALLIDO),
                 {"n": len(entradas), "convertidos": hechos, "fallidos": fallidos,
+                 "veredictos": veredictos,
                  "directorio_salida": directorio_salida, "primeras_rutas": rutas})
 
         r = {"job_id": t.id, "estado": TRABAJANDO, "n": len(entradas),

@@ -11,6 +11,44 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from scripts import comparar_ocr as comparador
+from scripts import contrastar_cifras_ocr as cifras
+
+
+class ContrasteTXT(TestCase):
+    def setUp(self):
+        carpeta = Path(self.enterContext(TemporaryDirectory()))
+        self.a, self.b = carpeta / "privado.txt", carpeta / "control.txt"
+
+    def ejecutar(self, codigo):
+        with redirect_stdout(io.StringIO()) as buf:
+            self.assertEqual(cifras.main([str(self.a), str(self.b), "--inicio", "7"]), codigo)
+        for secreto in ("privado", "control.txt", "71629", "71692", "Nombre"):
+            self.assertNotIn(secreto, buf.getvalue())
+        return json.loads(buf.getvalue())
+
+    def test_localiza_primera_diferencia_y_respeta_paginacion(self):
+        self.a.write_text("Nombre ３\n\f\nA 5 71629 5\n\f\nFirma", encoding="utf-8-sig")
+        self.b.write_text("Nombre 3\fB 5 71692 5\fOtros", encoding="utf8")
+        self.assertEqual(self.ejecutar(1), dict(paginas=[3, 3], sin_cifras=[9],
+                         revisar=[dict(pagina=8, motivo="cifras_distintas", primera_diferencia=2)]))
+
+    def test_no_confunde_signos_decimales_duplicados_ni_paginas_vacias(self):
+        self.a.write_text("-7,19%\f6.2\f1 1\f\f2", encoding="utf8")
+        self.b.write_text("7,19%\f6,2\f1\f", encoding="utf8")
+        avisos = self.ejecutar(1)["revisar"]
+        self.assertEqual([a["motivo"] for a in avisos],
+                         ["cifras_distintas"] * 3 + ["pagina_vacia", "falta_pagina"])
+        self.b.write_text("71629", encoding="utf8")
+        self.a.write_text("Nombre 71629", encoding="utf8")
+        self.assertEqual(self.ejecutar(0)["revisar"], [])
+
+    def test_rechaza_mismo_fichero_y_entrada_invalida_sin_imprimir_rutas(self):
+        self.a.write_text("71629", encoding="utf8")
+        self.ejecutar(2)
+        self.b.write_bytes(b"\xff")
+        self.ejecutar(2)
+        self.b = self.a
+        self.ejecutar(2)
 
 
 def lectura(texto="café", proveedor="cpu", dispositivo="cpu"):

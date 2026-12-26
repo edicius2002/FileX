@@ -68,6 +68,16 @@ import sys
 import threading
 import time
 
+if __package__:
+    from .idiomas_ocr import IDIOMAS, resolver
+else:  # El trabajador ejecuta este fichero directamente desde otro entorno.
+    # PYTHONSAFEPATH excluye el directorio del guion. Cargar sólo el módulo
+    # vecino sin añadir el directorio de trabajo a la ruta de importación.
+    from runpy import run_path
+
+    _idiomas = run_path(os.path.join(os.path.dirname(os.path.realpath(__file__)), "idiomas_ocr.py"))
+    IDIOMAS, resolver = _idiomas["IDIOMAS"], _idiomas["resolver"]
+
 # `filex.gpu` solo se importa cuando hace falta: este modulo tiene que poder
 # usarse (y probarse) en una maquina sin tarjeta, y como **trabajador** bajo el
 # interprete de un venv donde el paquete `filex` no esta instalado.
@@ -410,7 +420,11 @@ class Trabajador:
     """
 
     def __init__(self, motor: str, dispositivo: str, python: str | None = None,
-                 guion: str | None = None, cwd: str | None = None, *, perfil_local=False):
+                 guion: str | None = None, cwd: str | None = None, *, perfil_local=False,
+                 idioma: str = "auto"):
+        if idioma not in IDIOMAS:
+            raise ValueError("idioma OCR desconocido")
+        self.idioma = idioma
         self.motor = motor
         self.dispositivo = dispositivo
         self.python = python or sys.executable
@@ -455,6 +469,8 @@ class Trabajador:
         self.censo_inicial = self.censo()
         argv = [self.python, "-X", "utf8", self.guion, "--trabajador", self.motor,
                 self.dispositivo]
+        if self.motor in ("tesseract", "easyocr") and self.idioma != "auto":
+            argv.extend(["--idioma", self.idioma])
         if self.perfil_local:
             argv.append("--perfil-local")
         # Sin shell y con el argv en array. `stdin` es el canal del protocolo:
@@ -759,7 +775,8 @@ class Registro:
 
     def procesar(self, motor: str, ruta: str, *, dispositivo: str = "cuda",
                  mpx: float | None = None,
-                 timeout: float = TIMEOUT_PETICION_S, por_filas: bool = False) -> dict:
+                 timeout: float = TIMEOUT_PETICION_S, por_filas: bool = False,
+                 ppp: int | None = None) -> dict:
         """Una pagina, con la admision **por delante** y el reciclado dentro."""
         if mpx is None:
             mpx = megapixeles(ruta)
@@ -785,6 +802,8 @@ class Registro:
         peticion = {"orden": "ocr", "ruta": os.path.abspath(ruta), "timeout": timeout}
         if por_filas:
             peticion["por_filas"] = True
+        if ppp is not None:
+            peticion["ppp"] = ppp
         r = t.pedir(peticion, timeout=timeout)
         t.paginas += 1
         t.mpx_max_visto = max(t.mpx_max_visto, mpx)
@@ -869,14 +888,38 @@ def _leer_filas(textos, cajas):
         centros.append((sum(xs) / 4, sum(ys) / 4, i))
         alturas.append(max(ys) - min(ys))
     alto = median(alturas)
-    # Acotar el coste cuadrático del ajuste sin excluir celdas de la lectura.
+    # Acotar el ajuste sin excluir celdas de la lectura.
     muestra = centros[::math.ceil(len(centros) / 256)]
-    pendientes = [(v-y) / (u-x) for x, y, _ in muestra for u, v, _ in muestra
-                  if 10*alto < u-x <= 30*alto and abs(v-y) < 0.6*alto]
-    pendiente = median(pendientes) if len(pendientes) >= 5 else 0
+    tolerancia = 0.6 * alto
+
+    def alineacion(pendiente):
+        # Proyectar antes de descartar pares. Dos celdas de una misma fila
+        # pueden diferir más de una línea en altura si la tabla es ancha.
+        niveles = sorted(y - pendiente * x for x, y, _ in muestra)
+        inicio = 0
+        suma = puntos = 0.0
+        for k, nivel in enumerate(niveles):
+            while nivel - niveles[inicio] > tolerancia:
+                suma -= niveles[inicio]
+                inicio += 1
+            # Cada par aporta tolerancia menos distancia vertical. La suma
+            # de la ventana permite puntuar todos sus pares en tiempo lineal.
+            puntos += (k - inicio) * (tolerancia - nivel) + suma
+            suma += nivel
+        return puntos
+
+    # Pendientes hasta ±6 % en pasos de 0,5 %. Conservar la horizontal
+    # salvo que la evidencia supere la de cinco pares perfectamente alineados.
+    pendiente = 0
+    mejor = max(alineacion(0), 5 * tolerancia)
+    for paso in range(1, 13):
+        for candidata in (paso / 200, -paso / 200):
+            puntos = alineacion(candidata)
+            if puntos > mejor:
+                mejor, pendiente = puntos, candidata
     filas = []
     for y, x, i in sorted((y - pendiente*x, x, i) for x, y, i in centros):
-        if not filas or y - filas[-1][0][0] > 0.6*alto:
+        if not filas or y - filas[-1][0][0] > tolerancia:
             filas.append([])
         filas[-1].append((y, x, i))
     return "\n".join(textos[i] for fila in filas for _, _, i in sorted(fila, key=lambda v: v[1]))
@@ -974,11 +1017,12 @@ def _instalacion(pesos, paquetes):
                 arquitectura=platform.machine(), procesador=platform.processor())
 
 
-def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cover
+def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
+                perfil: bool = False) -> None:                # pragma: no cover
     """Carga el motor, dice `listo` y atiende ordenes por lineas de JSON.
 
-    Corre bajo `.venv-ai` (o el que sea), donde `filex` **no** esta instalado:
-    por eso no importa nada del paquete. La configuracion de RapidOCR es la
+    Corre bajo un entorno donde `filex` puede no estar instalado. Solo necesita
+    el módulo vecino de idiomas. La configuracion de RapidOCR es la
     vigente de produccion —`PP-OCRv6 small` + R6, `bench/scripts/ocr_motor.py`—,
     la unica pareja con **0 regresiones sobre 15 documentos**; aplicar R6 a otro
     checkpoint es la trampa 17.
@@ -989,7 +1033,6 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
     t1 = t0
     gpu = dispositivo == "cuda"
     pico_asignado = None
-    perfil = "--perfil-local" in sys.argv
     if perfil:
         sys.addaudithook(_sin_red)
 
@@ -1048,6 +1091,8 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         from pathlib import Path
         if gpu:
             raise ValueError("Tesseract requiere CPU")
+        lenguas = resolver(motor, idioma)
+        requeridas = lenguas.split("+")
         exe = buscar_tesseract()
         if not exe:
             raise FileNotFoundError("Tesseract")
@@ -1055,25 +1100,34 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
         if not datos.is_dir() and os.environ.get("TESSDATA_PREFIX"):
             datos = Path(os.environ["TESSDATA_PREFIX"])
         opciones = ["--tessdata-dir", str(datos)] if datos.is_dir() else []
-        if perfil:
-            meta["instalacion"] = _instalacion(
-                {"tesseract": exe, "spa": datos / "spa.traineddata",
-                 "eng": datos / "eng.traineddata"}, [])
-        version = subprocess.check_output([exe, "--version"], timeout=10, text=True)
+        version = subprocess.check_output([exe, "--version"], timeout=10, text=True,
+                                          stdin=subprocess.DEVNULL)
         idiomas = subprocess.check_output([exe, "--list-langs", *opciones], timeout=10,
-                                          text=True, errors="replace").splitlines()
-        if not {"spa", "eng"} <= set(idiomas):
-            raise FileNotFoundError("faltan spa y eng para Tesseract")
-        meta.update(modelo="tesseract", idioma="spa+eng", proveedor="CPU",
+                                          stdin=subprocess.DEVNULL, text=True,
+                                          errors="replace").splitlines()
+        faltan = [codigo for codigo in requeridas if codigo not in idiomas]
+        if faltan:
+            raise FileNotFoundError("faltan idiomas para Tesseract: " + ", ".join(faltan))
+        if perfil:
+            pesos = {codigo: datos / f"{codigo}.traineddata" for codigo in requeridas}
+            meta["instalacion"] = _instalacion({"tesseract": exe, **pesos}, [])
+        meta.update(modelo="tesseract", idioma=lenguas, proveedor="CPU",
                     version=version.splitlines()[0])
 
         def leer(ruta):
+            dpi = []
+            if "ppp" in orden:
+                if type(orden["ppp"]) is not int or not 72 <= orden["ppp"] <= 400:
+                    raise ValueError("resolución OCR no válida")
+                dpi = ["--dpi", str(orden["ppp"])]
             return subprocess.check_output(
-                [exe, ruta, "stdout", *opciones, "-l", "spa+eng", "--psm", "3"],
+                [exe, ruta, "stdout", *opciones, "-l", lenguas, "--psm", "3", *dpi],
                 stdin=subprocess.DEVNULL, encoding="utf-8",
                 timeout=max(0.1, orden.get("timeout", TIMEOUT_PETICION_S) - 0.5)).strip()
 
     elif motor == "easyocr":
+        lenguas = resolver(motor, idioma)
+        codigos = lenguas.split("+")
         import torch
         import easyocr
         torch.set_num_threads(4)
@@ -1084,10 +1138,14 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
             raise RuntimeError("PyTorch no detectó CUDA")
         base = os.environ.get("EASYOCR_MODULE_PATH", os.path.join(sys.prefix, "easyocr-cache"))
         if perfil:
+            # Reader selecciona el reconocedor según la escritura; inglés
+            # solo tiene su propio modelo. El detector es común.
+            reconocedor = {"es": "latin_g2.pth", "en": "english_g2.pth",
+                           "ch_sim": "zh_sim_g2.pth", "ch_tra": "chinese.pth"}[codigos[0]]
             meta["instalacion"] = _instalacion(
-                {p: os.path.join(base, "model", p) for p in ("craft_mlt_25k.pth", "latin_g2.pth")},
+                {p: os.path.join(base, "model", p) for p in ("craft_mlt_25k.pth", reconocedor)},
                 ["easyocr", "torch", "torchvision"])
-        lector = easyocr.Reader(["es", "en"], gpu=gpu, verbose=False,
+        lector = easyocr.Reader(codigos, gpu=gpu, verbose=False,
                                 model_storage_directory=os.path.join(base, "model"),
                                 user_network_directory=os.path.join(base, "user_network"),
                                 download_enabled=False)
@@ -1099,7 +1157,7 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
                     for red in (lector.detector, lector.recognizer)):
                 raise RuntimeError("EasyOCR no cargó ambos modelos en CUDA")
             pico_asignado = torch.cuda.max_memory_allocated
-        meta.update(modelo="easyocr", idioma="es+en", proveedor=lector.device,
+        meta.update(modelo="easyocr", idioma=lenguas, proveedor=lector.device,
                     version=easyocr.__version__)
 
         def leer(ruta):
@@ -1205,5 +1263,11 @@ def _trabajador(motor: str, dispositivo: str) -> None:          # pragma: no cov
 
 
 if __name__ == "__main__" and _MODO_TRABAJADOR:                 # pragma: no cover
-    i = sys.argv.index("--trabajador")
-    _trabajador(sys.argv[i + 1], sys.argv[i + 2] if len(sys.argv) > i + 2 else "cuda")
+    import argparse
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("--trabajador", required=True)
+    parser.add_argument("dispositivo", nargs="?", choices=("cpu", "cuda"), default="cuda")
+    parser.add_argument("--idioma", choices=IDIOMAS, default="auto")
+    parser.add_argument("--perfil-local", action="store_true")
+    args = parser.parse_args()
+    _trabajador(args.trabajador, args.dispositivo, args.idioma, perfil=args.perfil_local)

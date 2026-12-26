@@ -2,7 +2,7 @@
   "_": "APTO indica que el módulo terminó sin errores dentro del límite de tiempo. Puede incluir pruebas omitidas. Medir con windows-tests.yml y medir=true. Las trazas de septiembre se conservan como referencia.",
   "interprete": "3.11.9",
   "plataforma": "windows (windows-latest)",
-  "medido_en": "https://github.com/edicius2002/FileX/actions/runs/51365466981 (fe3cc61)",
+  "medido_en": "https://github.com/edicius2002/FileX/actions/runs/51996723523 (043c9a3)",
   "tope_por_modulo_s": 90,
   "aptos": [
     "test_a7_ciego",
@@ -11,6 +11,7 @@
     "test_avi_r7",
     "test_avi_r8",
     "test_avi_r9",
+    "test_banco_idiomas",
     "test_banco_ocr",
     "test_bitrate_y_lock",
     "test_blancos_ocr",
@@ -38,6 +39,9 @@
     "test_hito7",
     "test_ico_r3",
     "test_ico_r5",
+    "test_idioma_interfaces",
+    "test_idioma_motor",
+    "test_idiomas_ocr",
     "test_instalacion",
     "test_libros_r11",
     "test_libros_r5",
@@ -94,7 +98,7 @@
       "test_hito7": "16 de 42 fallos -- VERIFICADO en 33826410849 y 33827476219, y REFUTA el motivo anterior: NO es Docker. Las 42 pruebas de este modulo no mencionan a docker ni una vez en su salida integra (`grep -i docker`, 0 lineas), y las 16 que fallan estan en clases que construyen su FileX con `fx_de([mkdtemp()])`: es el FALLO DE PRODUCTO F1. El motivo viejo ('el demonio responde pero no esta ninguna imagen') describe bien el ENTORNO --confirmado: `docker images` devuelve 0 imagenes-- y lo atribuia al modulo equivocado"
     }
   },
-  "alcance_actual": "Los 63 módulos del descubrimiento completo. Los diagnósticos y exclusiones de septiembre son históricos.",
+  "alcance_actual": "Los 67 módulos del descubrimiento completo. Los diagnósticos y exclusiones de septiembre son históricos.",
   "detalle_de_septiembre": {
     "imagemagick": "presente, C:\\Program Files\\ImageMagick-7.1.2-Q16-HDRI\\magick.EXE",
     "ghostscript": "AUSENTE -- falta gswin64c",

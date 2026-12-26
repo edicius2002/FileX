@@ -1,5 +1,5 @@
 {
-  "//": "PLANTILLA. Copia este fichero a .mcp.json y sustituye <RAIZ> por la ruta ABSOLUTA de tu clon de FileX. El .mcp.json real NO se versiona (es config de tu maquina): ver .gitignore.",
+  "//": "Windows. Replace <RAIZ> with the absolute checkout path and <ARCHIVOS> with the allowed file directory. Use forward slashes. Remove optional servers you have not installed.",
   "mcpServers": {
     "markitdown": {
       "type": "stdio",
@@ -20,9 +20,8 @@
     },
     "filex": {
       "type": "stdio",
-      "command": "<RAIZ>/.venv-mcp-filex/Scripts/python.exe",
-      "args": ["-m", "filex.mcp", "--raiz", "<RAIZ>"],
-      "env": { "PYTHONPATH": "<RAIZ>", "PYTHONUTF8": "1" }
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", "<RAIZ>/filex.ps1", "mcp", "--raiz", "<ARCHIVOS>"]
     }
   }
 }

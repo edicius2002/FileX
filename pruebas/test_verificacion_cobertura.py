@@ -125,6 +125,84 @@ class Avisos(TestCase):
 
 
 class Imagenes(Cobertura):
+    # Imagen negra 2x2 con alfa 125, en PNG RGBA, WebP ALPH y WebP sin pérdida.
+    png = bytes.fromhex(
+        "89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d24"
+        "0000001549444154789c63646060a865606060600211200c00070c008180f7d21b"
+        "0000000049454e44ae426082")
+    webp = bytes.fromhex(
+        "524946464400000057454250565038580a00000010000000010000010000414c5048"
+        "05000000007d7d7d7d0056503820180000003001009d012a0200020001402625a400037000fefd366800")
+    vp8l = bytes.fromhex("524946461a000000574542505650384c0e0000002f01400010071011ed0b4444ff03")
+
+    def test_png_webp_exige_transparencia_efectiva(self):
+        entrada = self.guardar("a.png", self.png)
+        for datos in (self.webp, self.vp8l):
+            with self.subTest(datos=datos):
+                r = self.comprobar(entrada, self.guardar("b.webp", datos))
+                self.assertEqual(r["n_procesos"], 0)
+        sin_alfa = bytes.fromhex("524946462400000057454250") + self.webp[44:]
+        for datos in (sin_alfa, self.webp.replace(b"}" * 4, b"\xff" * 4)):
+            with self.subTest(datos=datos):
+                r = self.comprobar(entrada, self.guardar("b.webp", datos), "fallo", "I2")
+                self.assertTrue(r["cobertura"]["4_alfa"])
+
+    def test_png_webp_no_presume_alfa_por_cabeceras(self):
+        entrada = self.guardar("a.png", self.png)
+        # VP8L con alpha_is_used pero píxeles opacos.
+        opaco = self.vp8l.replace(b"\xed\x0b", b"\xfd\x0f")
+        self.comprobar(entrada, self.guardar("b.webp", opaco), "fallo", "I2")
+        # VP8L truncado con longitudes RIFF y de bloque ajustadas.
+        corto = bytearray(self.vp8l[:-4])
+        corto[4] -= 4
+        corto[16] -= 4
+        for datos in (self.webp[:-1], bytes(corto), self.webp[:38] + b"\x02" + self.webp[39:],
+                      self.webp[:34] + b"\x04" + self.webp[35:]):
+            with self.subTest(datos=datos):
+                salida = self.guardar("b.webp", datos)
+                r = self.comprobar(entrada, salida, "ok_parcial", "I2")
+                self.assertFalse(r["cobertura"]["4_alfa"])
+                self.assertFalse(v.verificar(salida, entrada=entrada, censo={}, alfa=True)
+                                 ["cobertura"]["4_alfa"])
+
+    def test_png_webp_limita_idat_y_lienzo_interno(self):
+        import zlib
+
+        # El IDAT arroja más bytes que las dos filas declaradas.
+        comprimido = zlib.compress(bytes(100000))
+        bloque = b"IDAT" + comprimido
+        png = (self.png[:33] + struct.pack(">I", len(comprimido)) + bloque
+               + struct.pack(">I", zlib.crc32(bloque)) + self.png[-12:])
+        r = self.comprobar(self.guardar("a.png", png), self.guardar("b.webp", self.webp),
+                           "ok_parcial")
+        self.assertFalse(r["cobertura"]["4_alfa"])
+        # El lienzo VP8X es 2x2 pero el VP8L declara 300x300.
+        grande = struct.pack("<I", 299 | (299 << 14) | 1 << 28)
+        datos = self.webp[8:30] + self.vp8l[12:21] + grande + self.vp8l[25:]
+        webp = b"RIFF" + struct.pack("<I", len(datos)) + datos
+        r = self.comprobar(self.guardar("a.png", self.png), self.guardar("b.webp", webp),
+                           "ok_parcial")
+        self.assertFalse(r["cobertura"]["4_alfa"])
+
+    def test_png_webp_mantiene_alfa_explicito_e_inyectado(self):
+        import zlib
+
+        def bloque(tipo, datos):
+            return struct.pack(">I", len(datos)) + tipo + datos + struct.pack(">I", zlib.crc32(tipo + datos))
+
+        cab = struct.pack(">IIBBBBB", 257, 257, 8, 6, 0, 0, 0)
+        datos = (self.png[:8] + bloque(b"IHDR", cab)
+                 + bloque(b"IDAT", zlib.compress(bytes(257 * (257 * 4 + 1)))) + self.png[-12:])
+        entrada = self.guardar("a.png", datos)
+        salida = self.guardar("b.webp", self.webp.replace(b"}" * 4, b"\xff" * 4))
+        pedido = {"destino": "webp", "params": {"ancho": 2, "alto": 2}}
+        for opciones, esperado in (({}, "ok_parcial"), ({"alfa": True}, "fallo"),
+                                  ({"sonda_ent": v.sondear(entrada, alfa=True)}, "fallo")):
+            with self.subTest(opciones=opciones):
+                r = v.verificar(salida, pedido, entrada, censo={}, **opciones)
+                self.assertEqual(r["veredicto"], esperado, r["hallazgos"])
+                self.assertEqual(r["cobertura"]["4_alfa"], esperado == "fallo")
+
     def test_geometria_bmp_y_redimensionado(self):
         entrada = self.guardar("a.gif", gif())
         self.comprobar(entrada, self.guardar("b.bmp", bmp()))

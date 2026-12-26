@@ -1,7 +1,7 @@
 # FileX roadmap and limitations
 
-**Updated 23 December 2026 for [0.2.0](https://github.com/edicius2002/FileX/releases/tag/v0.2.0).**
-The main priority is to reproduce verified conversions on a clean installation.
+**Updated 26 December 2026 for [0.2.0](https://github.com/edicius2002/FileX/releases/tag/v0.2.0).**
+Current validation focuses on the local Windows installation.
 See the [user guide](GUIA-DE-USO.md) for setup and the
 [work inventory](ESTADO-Y-REPARTO.md) for historical decisions.
 
@@ -12,9 +12,28 @@ and coverage in another cache on the same machine. Of 243 multi-step routes,
 206 passed and 37 produced warnings. [Round 12](bench/ronda-12.md) added OCR to
 MCP and the folder watcher. OCR is evaluated separately.
 
+[Round 13](bench/ronda-13.md) added bounded PNG to WebP transparency checks,
+an optional table ordering improvement and a two-column PDF test. The new
+checks use synthetic examples and local fixtures. Independent scans and
+selection in a viewer remain open.
+
 ## Open work
 
-### P0 · Input integrity and audio fidelity
+### P0 · Local Windows checks
+
+- [x] **First audio track.** On Windows build 26300 with FFmpeg 8.1.2,
+  `python -m unittest pruebas.test_rutas_portables.FidelidadAudio` passed.
+  WAV (16-bit) and FLAC (24-bit) matched the first MP4 track byte for byte
+  after decoding, with and without certification. The second track was the
+  default. Testing on another computer is outside the current scope.
+- [x] **Clean FileX installation.** On 26 December, a new Python 3.11.18
+  environment installed the 0.2.0 wheel offline and used the six existing
+  engines on this Windows host. Fresh certification produced 228 passes and
+  five expected skips. Importing the report into a second empty cache and
+  reusing it preserved coverage and verdicts for all 233 entries. See the
+  [certification commands](GUIA-DE-USO.md#3-certify-an-installation-and-reuse-results).
+
+### Deferred · Native Linux
 
 - [ ] **N40. Repeat document input checks on native Linux.** Windows and WSL2
   rejected all six changes made during copying before calling a simulated engine.
@@ -23,29 +42,64 @@ MCP and the folder watcher. OCR is evaluated separately.
   thread modified the input between copying and launching Docker. WSL2 also
   allowed path replacement. Windows blocked replacement while the file was open.
   See the [descriptor and container tests](bench/toctou-fd.md).
-- [ ] **Repeat the audio check on another computer.** Convert a two-track MP4
-  to WAV and FLAC, with and without certification. Compare decoded PCM from the
-  first track byte for byte and record the OS and FFmpeg versions. The four
-  local comparisons matched.
-
-### P1 · Installation and hardware
-
-- [ ] **Test clean installations.** Repeat certification on a second physical
-  computer and on native Linux with all six engines. Check offline operation and
+- [ ] **Test a clean installation on native Linux** with all six engines. Check offline operation and
   independent caches. Windows and Ubuntu under WSL2 agreed on verdicts and coverage
   for all 233 entries. `--completar` retested incompatible entries. Each report
   supported reuse of all 233 entries in a separate local cache. In the
   [Linux image with plugins](docker/Dockerfile.nativos), 155 applicable native
   entries passed. PDF to PDF was skipped.
+
+### P1 · Windows hardware
+
 - [ ] **Repeat Windows hardware encoding checks.** FFmpeg 8.1.1-4 passed all
   85 conversions in the Linux container. Windows selected CPU with low free VRAM.
   With 6,296 MiB free, Windows FFmpeg 8.1.2 rejected NVENC because of an API
   mismatch with driver 592.27. FileX retried probing and produced all 24 frames
   on CPU in H.264, HEVC, and AV1. Under Ubuntu on WSL2, FFmpeg 8.0.1 and the
   corrected AV1 probe verified all three NVENC encoders, including 10-bit AV1.
+  The 26 December Windows retest found NVENC API 13.0 where FFmpeg required
+  13.1. All four CPU outputs, including 10-bit AV1, decoded to 24 frames each.
   Windows still requires validation with a compatible encoder and driver.
 
 ### P1 · Experimental OCR
+
+**Windows follow-up, 26 December 2026.** After Round 13, the opt-in row
+sorter began comparing candidate slopes from −6% to +6% on a bounded
+sample of boxes. The same 240 synthetic layouts now retain exact order
+and all 6,190 strings. This is a regression set used during development.
+It measures the order of supplied boxes, not recognition accuracy on scans.
+Run `python -m scripts.ensayar_filas_ocr --sinteticas` to repeat it.
+
+On page 1 of `corpus/pdf/escaneado_d5.pdf` at 300 dpi on CPU, RapidOCR
+matched the seven numeric tokens in the final line of `REFERENCIA-d5.txt`.
+Tesseract changed one. Both misread a letter in a code. The new
+[comparison procedure](GUIA-DE-USO.md#review-figures-before-using-a-transcript)
+flagged the sixth numeric token. This single synthetic page is a diagnostic
+example. Independent real documents are still needed.
+
+**MEASURED** in a CUDA spot check on 26 December 2026. The RTX 5060 Laptop GPU on Windows
+had 5,424 MiB free when RapidOCR selected CPU in automatic mode. For these
+single-page CUDA checks only, the minimum was 5,120 MiB instead of 6,000.
+The exclusive lock and per-page memory check stayed active. All ten reads
+used the requested CUDA provider and passed the local profile control.
+EasyOCR at 300 dpi exceeded the estimated memory budget and was omitted.
+
+| Engine | dpi | D2 character error | D5 character error | D5 numeric edits |
+| --- | ---: | ---: | ---: | ---: |
+| RapidOCR | 200 | 0% | 1.01% | 0 |
+| PaddleOCR | 200 | 0% | 0.67% | 0 |
+| EasyOCR | 200 | 43.04% | 18.79% | 3 |
+| RapidOCR | 300 | 0% | 1.01% | 0 |
+| PaddleOCR | 300 | 0% | 1.01% | 0 |
+
+These are page 1 of `escaneado_d2.pdf` and `escaneado_d5.pdf` under
+`corpus/pdf`, with 79 and 596 normalized reference characters respectively.
+The [scorer](scripts/banco_ocr.py) compared seven D5 numeric tokens.
+RapidOCR and PaddleOCR both read `9-Ñ` as `9-N` at both resolutions.
+At 300 dpi, RapidOCR produced the same whitespace-normalized text on CPU
+and CUDA. The [ONNX probe](scripts/sondar_ocr_cuda.py) recorded 190 CUDA
+operations in detection, 358 in classification and 362 in recognition,
+plus four CPU operations in recognition on D5. Batch timings remain open.
 
 - [ ] **Reading order.** Review cases in which column detection did not activate
   and add varied real layouts. Of 24 column pages, 24 improved with RapidOCR,
@@ -183,6 +237,48 @@ skips, and machine load with published results. See the
   cannot establish timing or audio preservation.
 
 ### OCR evaluations
+
+#### OCR language checks
+
+**MEASURED** on 26 December 2026. FileX read one synthetic horizontal page per selection
+on Windows, with ten lines per page. The [language benchmark](scripts/validar_idiomas_ocr.py)
+compares Unicode NFC text after collapsing whitespace. Counts below are
+character edits against the reference. Each TXT run used a local profile.
+The GPU tests used the temporary 5,120 MiB threshold described above.
+
+| TXT engine | Spanish (272) | English (277) | Simplified Chinese (112) | Traditional Chinese (112) |
+| --- | ---: | ---: | ---: | ---: |
+| RapidOCR on CPU and CUDA | 0 | 0 | 0 | 0 |
+| PaddleOCR on CUDA | 0 | 0 | 0 | 0 |
+| EasyOCR on CPU and CUDA | 16 | 1 | 3 | 6 |
+| Tesseract on CPU | 1 | 0 | 1 | 11 |
+
+All these reads preserved the digit sequence (26 digits per Latin page and
+25 per Chinese page). Tesseract omitted a Traditional Chinese line despite
+preserving every digit. Passing 200 dpi reduced its TXT edits from 67 to 11.
+For Chinese TXT, prefer RapidOCR. The [user guide](GUIA-DE-USO.md#chinese-spanish-and-english)
+lists the new language options and model setup.
+
+Ghostscript read back all four Tesseract searchable PDFs. Spanish had one
+edit and English had none. Chinese PDF extraction added spaces and produced
+65 edits for Simplified and 63 for Traditional. Excluding all whitespace,
+the counts were 9 and 11. In Simplified Chinese, the registration number
+moved before its label. FileX now warns about changes to text order even
+when digit order is stable. The Traditional Chinese omission already occurred
+in recognition, so comparing the PDF with Tesseract's own words cannot catch it.
+Manual review remains necessary. Vertical text, handwriting and independent
+Chinese scans remain open.
+
+To repeat the TXT checks, start with an unused sample directory. The generator
+uses Pillow and the Windows fonts Arial, Microsoft YaHei and Microsoft JhengHei.
+The measurement command requires Ghostscript for the local profile control.
+It includes `huella_perfil` for each successful reading and accepts other
+engines and `--dispositivo cuda`.
+
+```powershell
+.\.venv-ocr\Scripts\python.exe scripts\validar_idiomas_ocr.py --preparar .filex-cache\idiomas-nuevos
+.\.venv-motores\python.exe scripts\validar_idiomas_ocr.py --medir .filex-cache\idiomas-nuevos --motor rapidocr --dispositivo cpu
+```
 
 - [x] **Independent historical pages.** Of 18 [FoNDUE pages](PLAN-OCR-GPU.md#c2--historical-fondue-broadsheets)
   with reviewed transcripts, 14 were Spanish and four Catalan. Across 72 CPU

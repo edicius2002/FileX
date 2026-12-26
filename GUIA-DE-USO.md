@@ -258,6 +258,41 @@ For automation use `convertir … --json`. Exit code 0 covers `ok`, `ok_parcial`
 
 In the tested Calibre profile, EPUB to MOBI or AZW3, MOBI to AZW3, and MOBI or AZW3 to EPUB compare text, title, authors, and image descriptions. Changes trigger D9. The reader accepts up to 1,000,000 bytes per book, 64 PalmDB records or 32 EPUB entries, and up to 2,000,000 expanded bytes. Encryption, unsupported indexes, or illustrations without visual comparison can yield `ok_parcial`. Check covers, fonts, and layout separately.
 
+### Transparency in small PNG to WebP conversions
+
+For supported still images up to 65,536 pixels and 1 MiB per file, FileX
+checks whether non-opaque pixels in the PNG survive as transparency in the
+WebP. An entirely opaque result triggers `I2` if the source actually used
+transparency. The check cannot establish identical alpha values at every
+pixel. If the verifier cannot evaluate a required alpha plane, expect
+`4_alfa: false` in the step's coverage. Larger inputs, interlaced PNGs and
+16-bit PNGs can require a separate review. See the [test results](bench/ronda-13.md).
+
+### Connect an MCP client on Windows
+
+Use the Python environment prepared by the [Windows launcher](filex.ps1).
+Install the optional SDK there and check the catalog before connecting.
+
+```powershell
+.\.venv-motores\python.exe -m pip install "mcp>=2,<3"
+.\filex.ps1 mcp --catalogo
+```
+
+Copy the `filex` entry from [the template](.mcp.json.ejemplo) into the client's
+stdio server configuration. Replace `<RAIZ>` with the checkout directory and
+`<ARCHIVOS>` with the directory of trusted files the server may access.
+Use absolute paths with forward slashes. The other servers in the template
+are optional. When the client supplies roots, access is limited to their
+intersection with the server roots.
+
+After `convert` or `batch`, call `job` with the returned `job_id` and
+`accion="resultado"`. Check the final state before accepting outputs.
+For a single conversion, `sin_verificar` lists any uncovered checks by
+one-based step. For example, `4_alfa` means the verifier could not establish
+whether a required input or output plane used transparency. For strict batches, require
+`estado == "completed"` and `veredictos.ok == n`. The `convertidos` count also
+includes partial results and warnings. Cancelled batches count only attempted files.
+
 ## 6. Experimental OCR
 
 From a Windows x64 checkout, prepare the private RapidOCR environment once with Python 3.11. Include `-Cuda` to install NVIDIA libraries in that environment. Omit it for CPU-only use. Setup downloads packages and models and verifies the three weight files.
@@ -279,6 +314,80 @@ This example requires the PDF corpus file from Git LFS and Ghostscript in the en
 .\filex.ps1 --raiz . ocr escaneo.pdf buscable.pdf --motor tesseract --ppp 200
 ```
 
+### Chinese, Spanish and English
+
+Use `--idioma` on the CLI or folder watcher and `idioma` in Python or the
+MCP `ocr` tool. FileX reports the request as `idioma_pedido`. The effective
+configuration appears as `idioma` on recognized pages. Native pages keep
+their existing text. The selector does not translate text or detect its language.
+
+| Selection | Tesseract | EasyOCR |
+| --- | --- | --- |
+| `auto` (default) or `es+en` | spa+eng | es+en |
+| `es` or `en` | spa or eng | es or en |
+| `zh-Hans` (Simplified Chinese) | chi_sim | ch_sim |
+| `zh-Hant` (Traditional Chinese) | chi_tra | ch_tra |
+| `zh-Hans+en` or `zh-Hant+en` | Adds eng | Adds en |
+
+RapidOCR and PaddleOCR keep their multilingual model for all selections.
+For Chinese TXT, start with RapidOCR. The Chinese `--perfil-local` control
+requires recognition of both the year and the character 年. Other selections
+retain the existing control. Each requested language has a separate profile.
+
+```powershell
+.\filex.ps1 --raiz . ocr escaneo.pdf simplificado.txt --idioma zh-Hans --perfil-local --json
+.\filex.ps1 --raiz . ocr foto.png tradicional.txt --idioma zh-Hant --dispositivo cpu
+.\filex.ps1 --raiz . ocr informe.pdf informe.txt --idioma es --motor paddleocr --dispositivo cpu
+.\filex.ps1 --raiz . ocr report.pdf report.txt --idioma en --motor rapidocr
+.\filex.ps1 --raiz . ocr escaneo.pdf buscable.pdf --motor tesseract --idioma zh-Hans+en
+```
+
+After base setup, the [language installer](scripts/preparar_idiomas_ocr.py)
+adds the two Chinese Tesseract files. Optional switches add the English and
+Chinese EasyOCR weights to existing CPU or CUDA environments. The installer
+checks SHA-256 and refuses to replace different local files. Use
+`--origen DIRECTORY` for offline installation from unpacked weights.
+
+```powershell
+.\.venv-motores\python.exe scripts\preparar_idiomas_ocr.py
+.\.venv-motores\python.exe scripts\preparar_idiomas_ocr.py --easyocr --easyocr-gpu
+```
+
+Chinese searchable PDFs are experimental. Check for inserted spaces, missing
+lines and changes to reading order against the original. Keep a separate
+RapidOCR transcript. The [local test results](PENDIENTE.md#ocr-language-checks)
+cover horizontal printed text.
+
+### Review figures before using a transcript
+
+For Spanish scans, run two local CPU engines on the same pages. Start
+with a short range if the PDF is large. Use new filenames.
+
+```powershell
+.\filex.ps1 --raiz . ocr entrada.pdf lectura.txt --motor rapidocr --dispositivo cpu --ppp 300 --perfil-local --json
+.\filex.ps1 --raiz . ocr entrada.pdf control.txt --motor tesseract --dispositivo cpu --ppp 300 --perfil-local --json
+.\.venv-motores\python.exe scripts\contrastar_cifras_ocr.py lectura.txt control.txt
+```
+
+The [comparison script](scripts/contrastar_cifras_ocr.py) reads two UTF-8 TXT
+files locally, up to 100 pages and 16 MiB each. It uses FileX page breaks.
+If both runs started with `--paginas 7-10`, pass `--inicio 7` to the script.
+For mixed PDFs, use the same text options in both runs. If both retain native
+text, their agreement says nothing about text inside images.
+
+The JSON lists pages to review and the one-based position of the first
+different numeric token. It omits the values. Exit code 1 indicates a
+discrepancy, a blank page or a page-count mismatch. Code 2 indicates invalid
+input. Code 0 means no such issue was found. Check `sin_cifras` for pages
+with no detected numbers. Shared errors, missing digits in both readings and
+changes to letters in identifiers can escape this check. Always verify
+critical fields against the original page.
+
+For searchable PDFs, a page warning flags changes in text or digit order between
+Tesseract's word log and the text Ghostscript read back. Different column
+orders can cause this warning. This check cannot catch an error that was
+already present in Tesseract's recognition.
+
 ### Recognition options and limits
 - **Device.** `auto` tries CUDA for RapidOCR when memory and the GPU are available. On admission or provider failure, FileX restarts the document on CPU and reports the reason. Explicit `cuda` fails if the GPU is unavailable. Cancellation or timeout interrupts the job.
 - **Text output.** TXT uses UTF-8 and separates pages with `\n\f\n`. The JSON summary includes the device, provider, model, timings, and character counts by page. It omits the transcription. A blank-page warning can mean recognition failed. Review numbers, accents, and reading order even with `ok`.
@@ -286,8 +395,8 @@ This example requires the PDF corpus file from Git LFS and Ghostscript in the en
 - **Resource limits.** Inputs can be up to 256 MiB. Each operation accepts up to 100 pages at 72–400 dpi (default 200). Before rendering, FileX checks limits of 50 megapixels per page, 32,768 pixels per side, and 500 megapixels per selection. Extracted text is limited to 16 MiB in total. Reserve temporary space for the entire document. The timeout applies to Ghostscript and each page read. Engine startup has a separate deadline.
 - **Native text.** If a page contains at least ten alphanumeric characters, FileX keeps the native text and warns that text in images may be missing. Otherwise it runs OCR and retains native lines absent from recognition. `--forzar-ocr` rereads every selected page. TXT loses the original layout.
 - **Mixed pages.** For PDF to TXT, `--completar-texto` processes every selected page with OCR and prepends missing native lines. FileX compares whole lines case-insensitively and preserves repetitions. Review ordering and possible duplicates when OCR changes a word. This option conflicts with `--forzar-ocr`.
-- **Scanned tables.** `--por-filas` groups RapidOCR, PaddleOCR, or EasyOCR boxes by height and reads left to right. This experimental mode emits a warning and retains one line per box. It cannot reconstruct empty cells. Avoid it for two-column prose. Native PDF text retains Ghostscript's order.
-- **Searchable PDF.** Use `--motor tesseract` on CPU with `spa`, `eng`, `pdf.ttf`, and Ghostscript. `--perfil-local` is unavailable for PDF output. The timeout covers the entire Tesseract batch. Output is limited to 256 MiB. Ghostscript rereads each page before publication. FileX warns about pages without text. Inspect numbers and selection in a viewer. PDF inputs are rendered in grayscale and lose links, forms, and signatures. Replacing native text requires `--forzar-ocr`. Keep the original.
+- **Scanned tables.** `--por-filas` groups RapidOCR, PaddleOCR, or EasyOCR boxes by height and reads left to right. It compares slopes from −6% to +6% in 0.5 percentage point steps on a sample of up to 256 boxes, then applies the selected slope to all boxes. This experimental mode emits a warning and retains one line per box. It cannot reconstruct empty cells. Avoid it for two-column prose. Native PDF text retains Ghostscript's order.
+- **Searchable PDF.** Use `--motor tesseract` on CPU with the selected language data (default `spa+eng`), `pdf.ttf`, and Ghostscript. `--perfil-local` is unavailable for PDF output. The timeout covers the entire Tesseract batch. Output is limited to 256 MiB. Ghostscript rereads each page before publication. FileX warns about pages without text. Inspect numbers and selection in a viewer. PDF inputs are rendered in grayscale and lose links, forms, and signatures. Replacing native text requires `--forzar-ocr`. Keep the original.
 - **Local profile.** `--perfil-local` first checks recognition on a Ghostscript control sample. FileX checks the weights, engine, device, versions, and adapter code. JSON reports creation or reuse in `perfil_local`. If all pages use native text, this field is `null`. Profiles live in the `ocr` cache subdirectory. The check blocks Python socket connections in the worker. Native libraries and external programs need separate isolation.
 
 ### Other engines and CPU environments

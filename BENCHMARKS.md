@@ -180,7 +180,7 @@ This healing was selective, not exhaustive for laziness. Out, it was left with i
 
 ## Report index
 
-This index covers all 113 reports, including work published after the original September summary.
+This index covers all 114 reports, including work published after the original September summary.
 
 ### Conversion and verification
 
@@ -303,6 +303,7 @@ This index covers all 113 reports, including work published after the original S
 - [RapidOCR memory peaks during text recognition (B22)](bench/cajas-rapidocr.md)
 - [Round 11 · Conversion coverage and CPU OCR](bench/ronda-11.md)
 - [Round 12 · OCR through MCP and the folder watcher](bench/ronda-12.md)
+- [Round 13 · Table reading order, searchable PDFs and transparency](bench/ronda-13.md)
 - [Running Marker with the GPU lock held (B3)](bench/marker-con-lock.md)
 - [Tesseract page segmentation modes 3 and 11 at low resolution](bench/psm-suelo-ppp.md)
 - [The d5 corpus, the 100 dpi threshold and rasterization](bench/corpus-d5.md)

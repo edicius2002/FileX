@@ -64,6 +64,7 @@ from dataclasses import dataclass, field
 
 from . import formatos, ocr
 from .confinamiento import Denegado, mismo_directorio
+from .idiomas_ocr import IDIOMAS
 from .servicio import COMPLETADO, FALLIDO, Trabajos
 from .nucleo import FileX
 
@@ -588,7 +589,8 @@ class Vigilante:
                 r.estado = "convertido" if info["ok"] else "fallido"
                 r.veredicto = info.get("veredicto", "fallo")
                 r.motivo = info.get("motivo") or info.get("aviso", "")
-                r.ocr = {k: info[k] for k in ("motor", "dispositivo", "paginas", "caracteres") if k in info}
+                r.ocr = {k: info[k] for k in ("motor", "dispositivo", "idioma_pedido",
+                                              "paginas", "caracteres") if k in info}
                 self.contadores["atendidos" if info["ok"] else "fallidos"] += 1
                 self.trabajos.terminar(t, COMPLETADO if info["ok"] else FALLIDO, info)
                 self.memoria.marcar(huella)
@@ -681,6 +683,9 @@ def main(argv=None) -> int:
     p.add_argument("--salida", required=True, help="directorio de destino")
     p.add_argument("--destino", required=True, help="formato de salida (webp, pdf...)")
     p.add_argument("--ocr", choices=tuple(ocr.ENTORNOS), help="reconocer imágenes y PDF a TXT o PDF buscable")
+    p.add_argument("--idioma", choices=IDIOMAS,
+                   help="idioma para --ocr (auto por defecto). RapidOCR y PaddleOCR "
+                        "usan su modelo multilingüe.")
     p.add_argument("--raiz", action="append", default=None,
                    help="raíz permitida (lista blanca). Repetible. Sin ninguna "
                         "no hay confinamiento y se avisa.")
@@ -730,6 +735,14 @@ def main(argv=None) -> int:
     if not isinstance(parametros, dict):
         print("--params requiere un objeto JSON", file=sys.stderr)
         return 2
+    if args.idioma is not None:
+        if not args.ocr:
+            print("--idioma requiere --ocr", file=sys.stderr)
+            return 2
+        if "idioma" in parametros and parametros["idioma"] != args.idioma:
+            print("--idioma y --params indican idiomas distintos", file=sys.stderr)
+            return 2
+        parametros["idioma"] = args.idioma
     try:
         v = Vigilante(fx, args.vigilar, args.salida, args.destino,
                       intervalo=args.intervalo, estables=args.estables,
