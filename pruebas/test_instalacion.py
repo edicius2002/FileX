@@ -54,6 +54,22 @@ class InstalacionWindows(unittest.TestCase):
         self.assertTrue(self.raiz.samefile(directorio))
         self.assertEqual(recibidos, args)
 
+    def test_plantilla_mcp_usa_lanzador_y_raiz_separada(self):
+        plantilla = (RAIZ / ".mcp.json.ejemplo").read_text(encoding="utf-8")
+        config = json.loads(plantilla.replace("<RAIZ>", self.clon.as_posix())
+                            .replace("<ARCHIVOS>", self.raiz.as_posix()))["mcpServers"]["filex"]
+        paquete = self.clon / "filex"
+        paquete.mkdir()
+        (paquete / "__init__.py").touch()
+        (paquete / "mcp.py").write_text(
+            "import json, sys\nprint(json.dumps(sys.argv[1:]))\n")
+        entorno = os.environ.copy()
+        entorno["PATH"] = str(Path(sys.executable).parent) + os.pathsep + entorno["PATH"]
+        resultado = subprocess.run([config["command"], *config["args"]], cwd=self.raiz,
+                                   env=entorno, capture_output=True, timeout=30)
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+        self.assertEqual(json.loads(resultado.stdout), ["--raiz", self.raiz.as_posix()])
+
     def preparar_simulado(self, *args, ausente=None, descarga=False):
         entorno = self.clon / ".venv-motores"
         (entorno / "ImageMagick").mkdir(parents=True)

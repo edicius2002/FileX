@@ -1,14 +1,16 @@
 """Ensayo aislado de orden por filas en los dos bloques del censo.
 
 python -m scripts.ensayar_filas_ocr capitulo.pdf informe.json
+python -m scripts.ensayar_filas_ocr --sinteticas
 Solo para tablas conocidas. No decide si un documento es una tabla.
 """
 import argparse
 from contextlib import redirect_stdout
 import io
+from itertools import product
 import json
 from pathlib import Path
-import statistics
+import random
 import sys
 import tempfile
 from unittest.mock import patch
@@ -18,27 +20,34 @@ from scripts import evaluar_tablas_ocr as banco
 
 
 def ordenar(textos, cajas):
-    """Corrige una inclinación leve antes de agrupar centros por altura."""
-    if not textos or cajas is None or len(textos) != len(cajas):
-        return "\n".join(textos)
-    centros = []
-    alturas = []
-    for i, caja in enumerate(cajas):
-        xs, ys = zip(*[(float(x), float(y)) for x, y in caja])
-        centros.append((statistics.mean(xs), statistics.mean(ys), i))
-        alturas.append(max(ys) - min(ys))
-    alto = statistics.median(alturas)
-    # Pares suficientemente separados para estimar la pendiente, pero con
-    # centros próximos en vertical. La mediana limita el efecto de otras filas.
-    pendientes = [(v - y) / (u - x) for x, y, _ in centros for u, v, _ in centros
-                  if 0 < 10 * alto < u - x <= 30 * alto and abs(v - y) < 0.6 * alto]
-    pendiente = statistics.median(pendientes) if len(pendientes) >= 5 else 0
-    filas = []
-    for y, x, i in sorted((y - pendiente * x, x, i) for x, y, i in centros):
-        if not filas or y - filas[-1][0][0] > 0.6 * alto:
-            filas.append([])
-        filas[-1].append((y, x, i))
-    return "\n".join(textos[i] for fila in filas for _, _, i in sorted(fila, key=lambda v: v[1]))
+    """Ensaya el mismo orden que aplica --por-filas en el trabajador."""
+    return sidecar._leer_filas(textos, cajas)
+
+
+def sinteticas():
+    """Measure row order on fixed detections, independently of OCR accuracy."""
+    casos = product((3, 7), (4, 6, 9), (50, 65, 85, 115),
+                    (-0.055, -0.035, 0, 0.035, 0.055), (0, 1))
+    for indice, (filas, columnas, paso, pendiente, ruido) in enumerate(casos):
+        azar = random.Random(750 + indice)
+        celdas = []
+        for i in range(filas):
+            for j in range(columnas):
+                if j and azar.random() < 0.22:
+                    continue
+                x = j * paso
+                y = 22 * i + x * pendiente + ruido * azar.uniform(-1, 1)
+                caja = [(x, y), (x + 24, y), (x + 24, y + 10), (x, y + 10)]
+                celdas.append(("51.20" if j == 1 else f"{i}-{j}", caja))
+        referencia = [texto for texto, _ in celdas]
+        azar.shuffle(celdas)
+        textos, cajas = zip(*celdas)
+        salida = ordenar(textos, cajas).splitlines()
+        if sorted(salida) != sorted(referencia):
+            raise ValueError(f"Se alteraron las celdas del caso {indice}")
+        yield dict(caso=indice, filas=filas, columnas=columnas, paso=paso,
+                   pendiente=pendiente, ruido=ruido, celdas=len(celdas),
+                   orden_exacto=salida == referencia)
 
 
 def comparar(base, referencias):
@@ -72,10 +81,21 @@ def comparar(base, referencias):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pdf", type=Path)
-    parser.add_argument("informe", type=Path)
+    parser.add_argument("pdf", type=Path, nargs="?")
+    parser.add_argument("informe", type=Path, nargs="?")
+    parser.add_argument("--sinteticas", action="store_true",
+                        help="evaluate fixed synthetic boxes without loading an OCR engine")
     parser.add_argument("--gs", default="gs")
     args = parser.parse_args()
+    if args.sinteticas:
+        if args.pdf or args.informe:
+            parser.error("--sinteticas no admite PDF ni informe")
+        casos = list(sinteticas())
+        print(json.dumps(dict(total=len(casos), exactas=sum(c["orden_exacto"] for c in casos),
+                              celdas=sum(c["celdas"] for c in casos), casos=casos)))
+        return
+    if not args.pdf or not args.informe:
+        parser.error("se requiere PDF e informe o --sinteticas")
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         muestras, refs = banco.preparar(args.pdf, args.gs, base)

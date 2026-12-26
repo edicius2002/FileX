@@ -101,8 +101,8 @@ Check figures, reading order, and selection against the original.
 
 ## Measured coverage
 
-On 23 December 2026, [Round 11](bench/ronda-11.md) evaluated all six engines on Windows
-x64 with Python 3.11. Each direct conversion used a sample and the installation's default
+On 26 December 2026, [Round 13](bench/ronda-13.md) repeated the [Round 11](bench/ronda-11.md)
+checks with all six engines on Windows x64 and Python 3.11. Each direct conversion used a sample and the installation's default
 parameters. Multi-step routes were evaluated separately. OCR has its own checks.
 
 | Evaluation | Total | Passed | Partial | Warnings | Skipped | Failed |

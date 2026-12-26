@@ -12,6 +12,49 @@ from scripts.ensayar_filas_ocr import ordenar
 
 
 class TablasOCR(TestCase):
+    def test_importes_en_columnas_desiguales_con_desnivel_mayor_que_una_fila(self):
+        # Referencia de cinco líneas con alturas, anchos y márgenes distintos.
+        # El último importe de cada línea queda por encima del rótulo anterior.
+        filas = [
+            ("A", "1", "27.00", "27.00"),
+            ("B", "2", "6.25", "12.50"),
+            ("C", "", "", "0.00"),
+            ("D", "1", "14.00", "14.00"),
+            ("E", "4", "3.50", "14.00"),
+        ]
+        textos, cajas = [], []
+        for x, y, ancho, alto, columna in zip(
+                (20, 205, 443, 610), (45, 36, 24, 17), (55, 13, 42, 48),
+                (15, 11, 12, 13), zip(*filas), strict=True):
+            for i, texto in enumerate(columna):
+                if texto:
+                    cima = y + 26 * i
+                    cajas.append([(x, cima), (x + ancho, cima),
+                                  (x + ancho, cima + alto), (x, cima + alto)])
+                    textos.append(texto)
+        esperado = [t for fila in filas for t in fila if t]
+        self.assertEqual(ordenar(textos, cajas).splitlines(), esperado)
+
+    def test_tabla_inclinada_con_huecos_y_cifras_repetidas(self):
+        # Una caja por celda impresa, lectura por columnas y tres huecos
+        # sin caja. La referencia se fija antes de alterar la geometría.
+        filas = [
+            ["Norte", "51.20", "", "83.00", "51.20"],
+            ["Centro", "", "26.00", "40.25", "83.00"],
+            ["Sur", "12.50", "31.20", "", "12.50"],
+        ]
+        esperado = [t for fila in filas for t in fila if t]
+        for desnivel in (-3.5, 0, 3.5):
+            with self.subTest(desnivel=desnivel):
+                textos, cajas = [], []
+                for j, columna in enumerate(zip(*filas)):
+                    for i, texto in enumerate(columna):
+                        if texto:
+                            x, y = 65 * j, 20 + 23 * i + desnivel * j
+                            cajas.append([(x, y), (x + 24, y), (x + 24, y + 10), (x, y + 10)])
+                            textos.append(texto)
+                self.assertEqual(sidecar._leer_filas(textos, cajas).splitlines(), esperado)
+
     def test_filas_inclinadas_con_repeticiones_y_orden_de_entrada_por_columna(self):
         textos, cajas = [], []
         for columna in range(9):
@@ -33,6 +76,7 @@ class TablasOCR(TestCase):
         for x in (None, float("nan"), float("inf")):
             cajas = [[(0, 0), (x, 0), (x, 10), (0, 10)]] * 3
             self.assertEqual(sidecar._leer_filas(["A", "B", "A"], cajas), "A\nB\nA")
+            self.assertEqual(ordenar(["A", "B", "A"], cajas), "A\nB\nA")
 
     def test_subtotales_por_decada_y_tamano_de_referencias(self):
         poblacion = list(tablas.referencia(11).values())

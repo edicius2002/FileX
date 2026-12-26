@@ -2298,6 +2298,12 @@ def _pixel_en_byte(octeto, valor, alfa, bd, por_byte, masc):
     return 0
 
 
+# Presupuesto por fichero para la comprobación automática I2 de PNG a WebP.
+# El lector VP8L en Python reconstruye el lienzo y sus transformaciones.
+_MAX_PIXELES_I2 = 256 * 256
+_MAX_BYTES_I2 = 1 << 20
+
+
 def _png_meta(fh) -> dict:
     """Cabecera de un PNG hasta el PRIMER IDAT. No lee ni un byte de pixel."""
     fh.seek(8)
@@ -2313,6 +2319,9 @@ def _png_meta(fh) -> dict:
             m["prof"], m["color"], m["entrelazado"] = c[8], c[9], c[12]
         elif tipo == b"PLTE":
             m["plte"] = ln // 3
+            fh.seek(ln, io.SEEK_CUR)
+        elif tipo == b"acTL":
+            m["animado"] = True
             fh.seek(ln, io.SEEK_CUR)
         elif tipo == b"tRNS":
             m["trns"] = fh.read(ln)
@@ -2345,11 +2354,22 @@ def _png_bloques_idat(fh, pos):
             fh.seek(ln + 4, io.SEEK_CUR)
 
 
-def _png_filas(fh, pos, tam_fila):
+def _png_filas(fh, pos, tam_fila, alto=None):
     """Genera (filtro, bytes_de_la_fila) descomprimiendo lo justo."""
     do = zlib.decompressobj()
     buf = bytearray()
     paso = tam_fila + 1
+    if alto is not None:
+        # I2 automático. Comprobar el flujo entero antes de aceptar la primera
+        # fila transparente. El tamaño declarado no limita por sí solo zlib.
+        esperado = paso * alto
+        datos = b"".join(_png_bloques_idat(fh, pos))
+        filas = do.decompress(datos, esperado + 1)
+        if len(filas) != esperado or not do.eof or do.unused_data:
+            raise ValueError("IDAT incompleto o de tamaño incoherente")
+        for i in range(0, esperado, paso):
+            yield filas[i], filas[i + 1:i + paso]
+        return
     for bloque in _png_bloques_idat(fh, pos):
         buf += do.decompress(bloque)
         while len(buf) >= paso:
@@ -2364,16 +2384,24 @@ def _png_filas(fh, pos, tam_fila):
         del buf[:paso]
 
 
-def _alfa_min_png(ruta: str, exacto: bool = False) -> dict:
+def _alfa_min_png(ruta: str, exacto: bool = False, *, acotado=False) -> dict:
     r = {"formato": "png", "evaluable": True, "exacto": True, "tiene_alfa": False,
          "alfa_min": 1.0, "primer_transparente": None, "filas_leidas": 0,
          "via": "cabecera"}
-    with open(ruta, "rb") as fh:
+    with open(ruta, "rb") as archivo:
+        fh = io.BytesIO(archivo.read(_MAX_BYTES_I2 + 1)) if acotado else archivo
         m = _png_meta(fh)
         ct, bd = m.get("color"), m.get("prof")
         an, al = m.get("ancho"), m.get("alto")
         if ct is None:
             return dict(r, evaluable=False, motivo="IHDR ilegible")
+        if acotado and (fh.getbuffer().nbytes > _MAX_BYTES_I2 or not an or not al
+                        or an * al > _MAX_PIXELES_I2 or m["entrelazado"] or m.get("animado")
+                        or m["pos_idat"] is None or not fh.getvalue().endswith(b"IEND\xaeB\x60\x82")
+                        or not ((ct in (4, 6) and bd == 8) or
+                                (ct == 3 and bd in (1, 2, 4, 8) and m["trns"]
+                                 and len(m["trns"]) <= m["plte"] <= 1 << bd))):
+            raise ValueError("PNG fuera de la comprobación automática de alfa")
         # Sin ningun mecanismo de transparencia: opaco por construccion y el
         # coste es el de leer la cabecera. Cubre el 90 % del corpus real.
         if m["trns"] is None and ct not in (4, 6):
@@ -2415,7 +2443,8 @@ def _alfa_min_png(ruta: str, exacto: bool = False) -> dict:
             previo = bytearray(tam_fila)
             mn = 255
             r["via"] = "paleta+tRNS"
-            for y, (filtro, filt) in enumerate(_png_filas(fh, m["pos_idat"], tam_fila)):
+            filas = _png_filas(fh, m["pos_idat"], tam_fila, al if acotado else None)
+            for y, (filtro, filt) in enumerate(filas):
                 fila = _desfiltrar_carril(filtro, filt, previo)
                 previo = fila
                 r["filas_leidas"] = y + 1
@@ -2456,7 +2485,8 @@ def _alfa_min_png(ruta: str, exacto: bool = False) -> dict:
         previos = None
         mn_pareja = (1 << (8 * bps)) - 1
         r["via"] = "carril alfa (%d de cada %d bytes)" % (bps, bpp)
-        for y, (filtro, filt) in enumerate(_png_filas(fh, m["pos_idat"], tam_fila)):
+        filas = _png_filas(fh, m["pos_idat"], tam_fila, al if acotado else None)
+        for y, (filtro, filt) in enumerate(filas):
             r["filas_leidas"] = y + 1
             carriles = [filt[desp + k::bpp] for k in range(bps)]
             if rapido:
@@ -2658,35 +2688,68 @@ def _alfa_min_png_adam7(fh, m, r, exacto):
 #   * VP8L (sin perdida)                 -> alfa dentro del flujo ARGB.
 # Los dos ultimos exigen un decodificador VP8L completo (_vp8l_decodificar).
 
-def _alfa_min_webp(ruta: str, exacto: bool = False) -> dict:
+def _alfa_min_webp(ruta: str, exacto: bool = False, *, acotado=False) -> dict:
     r = {"formato": "webp", "evaluable": True, "exacto": True, "tiene_alfa": False,
          "alfa_min": 1.0, "primer_transparente": None, "via": "cabecera"}
     with open(ruta, "rb") as fh:
-        datos = fh.read()
+        datos = fh.read(_MAX_BYTES_I2 + 1) if acotado else fh.read()
     if len(datos) < 16 or datos[:4] != b"RIFF" or datos[8:12] != b"WEBP":
         return dict(r, evaluable=False, alfa_min=None, motivo="no es un RIFF/WEBP")
+    if acotado and (len(datos) > _MAX_BYTES_I2 or _u32(datos, 4, be=False) != len(datos) - 8):
+        raise ValueError("WebP demasiado grande o incompleto")
     i = 12
     alph = None
     vp8l = None
+    vp8 = None
+    flags = None
     an = al = None
     while i + 8 <= len(datos):
         tipo = datos[i:i + 4]
         ln = int.from_bytes(datos[i + 4:i + 8], "little")
         cuerpo = datos[i + 8:i + 8 + ln]
         if tipo == b"VP8X":
+            if acotado and (i != 12 or ln != 10 or cuerpo[0] & 2):
+                raise ValueError("VP8X inválido o animado")
+            flags = cuerpo[0] if cuerpo else 0
             an = 1 + int.from_bytes(cuerpo[4:7], "little")
             al = 1 + int.from_bytes(cuerpo[7:10], "little")
         elif tipo == b"ALPH":
+            if acotado and (alph is not None or vp8 is not None or not flags or not flags & 16):
+                raise ValueError("ALPH incoherente con VP8X")
             alph = cuerpo
         elif tipo == b"VP8L":
+            if acotado and vp8l is not None:
+                raise ValueError("VP8L repetido")
             vp8l = cuerpo
-        elif tipo == b"VP8 " and an is None and len(cuerpo) >= 10:
-            an = _u16(cuerpo, 6, be=False) & 0x3FFF
-            al = _u16(cuerpo, 8, be=False) & 0x3FFF
+        elif tipo == b"VP8 ":
+            if acotado and (vp8 is not None or len(cuerpo) <= 10 or cuerpo[3:6] != b"\x9d\x01*"):
+                raise ValueError("VP8 inválido")
+            if len(cuerpo) >= 10:
+                vp8 = (_u16(cuerpo, 6, be=False) & 0x3FFF, _u16(cuerpo, 8, be=False) & 0x3FFF)
+                if an is None:
+                    an, al = vp8
         elif tipo == b"ANMF":
             return dict(r, evaluable=False, alfa_min=None, tiene_alfa=True,
                         motivo="WebP animado: no implementado")
         i += 8 + ln + (ln & 1)
+
+    if acotado:
+        if i != len(datos) or (vp8 is None) == (vp8l is None):
+            raise ValueError("WebP incompleto o ambiguo")
+        if vp8l is not None:
+            if alph is not None or len(vp8l) < 5:
+                raise ValueError("VP8L incoherente")
+            # El tamaño interno del flujo, no sólo el lienzo VP8X, determina
+            # cuántos píxeles reservará el decodificador.
+            bits = _u32(vp8l, 1, be=False)
+            dimensiones = ((bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1)
+            if an is not None and dimensiones != (an, al):
+                raise ValueError("VP8L no coincide con el lienzo")
+            an, al = dimensiones
+        elif vp8 != (an, al) or (flags and flags & 16 and alph is None):
+            raise ValueError("VP8 no coincide con el lienzo o falta ALPH")
+        if not 0 < an * al <= _MAX_PIXELES_I2:
+            raise ValueError("WebP fuera del presupuesto de píxeles")
 
     if alph is None and vp8l is None:
         return r  # ni ALPH ni VP8L: WebP con perdida sin alfa. Coste: cabecera.
@@ -2694,10 +2757,14 @@ def _alfa_min_webp(ruta: str, exacto: bool = False) -> dict:
     if alph is not None:
         r["tiene_alfa"] = True
         cab = alph[0]
+        if acotado and cab & 0xc0:
+            raise ValueError("bits reservados de ALPH")
         preproc, filtro, compr = (cab >> 4) & 3, (cab >> 2) & 3, cab & 3
         if an is None or al is None:
             return dict(r, evaluable=False, alfa_min=None, motivo="sin dimensiones")
         if compr == 0:
+            if acotado and len(alph) != 1 + an * al:
+                raise ValueError("plano ALPH de tamaño incoherente")
             plano = alph[1:1 + an * al]
             r["via"] = "ALPH crudo (filtro %d)" % filtro
         elif compr == 1:
@@ -2727,7 +2794,7 @@ def _alfa_min_webp(ruta: str, exacto: bool = False) -> dict:
     # pone a 0 cuando TODOS los alfa valen 255 (libwebp:
     # has_alpha = WebPPictureHasTransparency). Cuando vale 0 no hace falta
     # decodificar nada: es la diferencia entre 0,1 ms y 2,3 s en 1920x1080.
-    if len(vp8l) >= 5 and vp8l[0] == 0x2F:
+    if not acotado and len(vp8l) >= 5 and vp8l[0] == 0x2F:
         cab5 = int.from_bytes(vp8l[1:5], "little")
         if not ((cab5 >> 28) & 1):
             return dict(r, via="cabecera VP8L (alpha_is_used=0)")
@@ -2778,6 +2845,8 @@ class _BitsLSB:
         if k <= 0:
             return 0
         self._llenar(k)
+        if self.n < k:
+            raise ValueError("flujo VP8L truncado")
         v = self.acc & ((1 << k) - 1)
         self.acc >>= k
         self.n -= k
@@ -2790,6 +2859,8 @@ class _BitsLSB:
         return self.acc & ((1 << k) - 1)
 
     def saltar(self, k):
+        if self.n < k:
+            raise ValueError("flujo VP8L truncado")
         self.acc >>= k
         self.n -= k
 
@@ -2843,6 +2914,8 @@ def _huff_tabla(longitudes):
         codigo = (codigo + cuenta[l - 1]) << 1
         siguiente[l] = codigo
     tam = 1 << maxl
+    if codigo + cuenta[maxl] != tam:
+        raise ValueError("árbol Huffman incompleto o sobresuscrito")
     tabla = [None] * tam
     for sim, l in activos:
         c = siguiente[l]
@@ -5133,8 +5206,12 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
     if cat == "imagen" and cat_e == "imagen":
         alfa_e = sonda_ent.get("tiene_alfa")
         alfa_no_trivial = sonda_ent.get("alfa_no_trivial")
-        if alfa_e and alfa_no_trivial and (not sonda.get("tiene_alfa")
-                                          or sonda.get("alfa_no_trivial") is False):
+        if (alfa_e and alfa_no_trivial and sonda_ent.get("firma") == "png"
+                and sonda.get("firma") == "webp" and sonda.get("alfa_no_evaluable")):
+            h.append(_hallazgo(4, "I2", "informativo", "alfa de salida no evaluable",
+                               "min(alfa) conocido", sonda["alfa_no_evaluable"]))
+        elif alfa_e and alfa_no_trivial and (not sonda.get("tiene_alfa")
+                                             or sonda.get("alfa_no_trivial") is False):
             if dest in SIN_ALFA:
                 h.append(_hallazgo(4, "I2", "informativo",
                                    "%s no admite alfa: perdida inevitable" % dest))
@@ -5522,6 +5599,20 @@ def punto5_escritura(salida: str, pedido: dict, censo: dict | None) -> list:
 PUNTOS = ("1_firma", "2_flujos", "3_propiedades", "4_pedido", "5_escritura")
 
 
+def _medir_alfa_i2(ruta, sonda, lector):
+    """Completa una copia de la sonda sin modificar datos del llamante."""
+    if sonda.get("alfa_no_trivial") is not None:
+        return sonda
+    try:
+        a = lector(ruta, acotado=True)
+    except (OSError, struct.error, IndexError, ValueError, zlib.error) as exc:
+        return dict(sonda, alfa_no_evaluable=str(exc))
+    if not a["evaluable"]:
+        return dict(sonda, alfa_no_evaluable=a["motivo"])
+    return dict(sonda, alfa_min=a["alfa_min"], alfa_no_trivial=a["alfa_min"] < 0.999,
+                tiene_alfa=a["tiene_alfa"], alfa_no_evaluable=None)
+
+
 def verificar(salida: str, pedido: dict | None = None, entrada: str | None = None,
               motor: str = "proceso", sonda_ent: dict | None = None,
               sonda_sal: dict | None = None, alfa: bool = False,
@@ -5530,7 +5621,8 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
 
     alfa=True calcula min(alfa) de la ENTRADA en proceso cuando hace falta para
     la regla I2 y no viene inyectado. Es el unico dato del contrato que exige
-    decodificar pixeles; por eso es opcional y se cronometra aparte.
+    decodificar pixeles. PNG a WebP comprueba ambos extremos automáticamente
+    dentro de un presupuesto pequeño. Su coste se cronometra aparte.
 
     censo = {"antes": {dir: {nombre: tam}}, "despues": {...}} habilita el
     PUNTO 5 (¿escribio el motor fuera de lo declarado?). Sin censo el punto 5
@@ -5589,6 +5681,17 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
         else:
             sonda_ent["alfa_no_evaluable"] = a.get("motivo")
 
+    comprobar_webp = (motor == "proceso" and sonda_ent is not None
+                      and sonda_ent.get("firma") == "png" and sonda_ent.get("tiene_alfa")
+                      and sonda_sal.get("firma") == "webp")
+    if comprobar_webp:
+        t0 = time.perf_counter()
+        if entrada and not alfa:
+            sonda_ent = _medir_alfa_i2(entrada, sonda_ent, _alfa_min_png)
+        if sonda_ent.get("alfa_no_trivial"):
+            sonda_sal = _medir_alfa_i2(salida, sonda_sal, _alfa_min_webp)
+        ms["alfa"] += (time.perf_counter() - t0) * 1000
+
     hallazgos = []
     for nombre, fn in (("1_firma", lambda: punto1_firma(salida, sonda_sal, pedido,
                                                         sonda_ent)),
@@ -5634,10 +5737,13 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
                               (None, "desconocida", "ilegible", "vacio")),
                  # min(alfa) es el unico dato del contrato que exige pixeles:
                  # se cubre si la entrada no tiene alfa (nada que comprobar) o
-                 # si min(alfa) se conoce (calculado o inyectado).
+                 # si min(alfa) se conoce. PNG transparente a WebP requiere
+                 # también evaluar el plano de salida.
                  "4_alfa": (sonda_ent is None
                             or not sonda_ent.get("tiene_alfa")
-                            or sonda_ent.get("alfa_no_trivial") is not None),
+                            or (sonda_ent.get("alfa_no_trivial") is not None
+                                and (not comprobar_webp or not sonda_ent["alfa_no_trivial"]
+                                     or sonda_sal.get("alfa_no_trivial") is not None))),
                  # El punto 5 solo es evaluable EN EL MOMENTO DE CONVERTIR: si
                  # nadie censo el directorio, la informacion ya no existe.
                  # Decirlo es el trabajo del verificador; darlo por bueno seria
@@ -7106,7 +7212,8 @@ AYUDA = """Contrato de verificacion de FileX, en TRES grupos con presupuestos di
       python verificador.py --salida SAL ... --alfa   # y usado por la regla I2
     min(alfa) en proceso: el unico dato del contrato que exige decodificar
     pixeles. SIN el, la regla I2 no es evaluable y el veredicto baja a
-    'ok_parcial' con cobertura 4_alfa=false. NUNCA se calcula por defecto.
+    'ok_parcial' con cobertura 4_alfa=false. PNG a WebP se comprueba de
+    oficio hasta 65536 pixeles y 1 MiB por fichero.
 
   GRUPO C - FIDELIDAD (bajo demanda o en regresion; cuesta como convertir)
       python verificador.py --salida SAL --entrada ENT --solo-fidelidad

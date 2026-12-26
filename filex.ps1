@@ -15,7 +15,12 @@ try {
     # prioridad sobre el clon. Se conserva el directorio para las rutas relativas.
     $env:PYTHONPATH = $PSScriptRoot
     if ($pythonPathInicial) { $env:PYTHONPATH += ";$pythonPathInicial" }
-    & $interprete -P -X utf8 -m filex @args
+    if ($args.Count -gt 0 -and $args[0] -eq 'mcp') {
+        $argumentosMcp = @($args | Select-Object -Skip 1)
+        & $interprete -P -X utf8 -m filex.mcp @argumentosMcp
+    } else {
+        & $interprete -P -X utf8 -m filex @args
+    }
     $resultado = $LASTEXITCODE
 } finally {
     $env:Path = $rutaInicial

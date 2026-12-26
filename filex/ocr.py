@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import formatos, gpu, invocacion, nucleo, ocr_pdf, ocr_perfil, sidecar, verificador
 from .confinamiento import Denegado
+from .idiomas_ocr import resolver
 
 
 ENTORNOS = {"rapidocr": ".venv-ocr", "easyocr": ".venv-ocr-easy",
@@ -109,7 +110,7 @@ def _tarjeta():
         lock.soltar()
 
 
-def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False):
+def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200):
     # Reintentar en CPU significa empezar el documento entero en CPU, sin
     # mezclar resultados de dos dispositivos. El registro vive dentro del lock.
     textos, filas = [], []
@@ -117,16 +118,16 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False):
     perfil = None
     if any(p.imagen for p in paginas):
         python = python_ocr(motor, dispositivo)
-        if perfil_ppp is not None:
+        if perfil_ppp is not None or idioma != "auto":
             contexto = sidecar.Registro(fabrica=lambda m, d: sidecar.Trabajador(
-                m, d, python=python, perfil_local=True))
+                m, d, python=python, perfil_local=perfil_ppp is not None, idioma=idioma))
         else:
             contexto = sidecar.Registro(python=python)
     with contexto as registro:
         if registro is not None and perfil_ppp is not None:
             proveedor = (PROVEEDORES_CUDA if dispositivo == "cuda" else PROVEEDORES_CPU)[motor]
             perfil, instalacion = ocr_perfil.validar(
-                registro, motor, dispositivo, proveedor, timeout, perfil_ppp)
+                registro, motor, dispositivo, proveedor, timeout, perfil_ppp, idioma)
         for pagina in paginas:
             _comprobar_cancelacion()
             numero, nativo = pagina.numero, pagina.nativo
@@ -137,8 +138,12 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False):
                                   modelo=None, idioma=None, version=None, providers=None,
                                   ms=None, aviso="", veredicto="ok"))
                 continue
+            opciones = {"por_filas": True} if por_filas else {}
+            if motor == "tesseract" and idioma.startswith("zh-"):
+                # La resolución inferida puede romper una línea en bloques aislados.
+                opciones["ppp"] = ppp
             r = registro.procesar(motor, str(pagina.imagen), dispositivo=dispositivo,
-                                  timeout=timeout, **({"por_filas": True} if por_filas else {}))
+                                  timeout=timeout, **opciones)
             _comprobar_cancelacion()
             if r.get("rechazada"):
                 raise gpu.GpuOcupada(f"VRAM insuficiente para la página {numero}")
@@ -148,6 +153,8 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False):
                 raise sidecar.ErrorTrabajador("el trabajador no confirmó el dispositivo solicitado")
             if dispositivo == "cuda" and r["proveedor"] != PROVEEDORES_CUDA[motor]:
                 raise sidecar.ErrorTrabajador("el proveedor no confirmó el uso de CUDA")
+            if idioma != "auto" and r.get("idioma") != resolver(motor, idioma):
+                raise sidecar.ErrorTrabajador("el motor no confirmó la configuración de idioma")
             if perfil and (r["proveedor"] != proveedor or
                            registro.residentes[motor, dispositivo].meta.get("instalacion") != instalacion):
                 raise sidecar.ErrorTrabajador("la instalación OCR cambió tras validar el perfil")
@@ -181,7 +188,7 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False):
     return "\n\f\n".join(textos), filas, perfil
 
 
-def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False):
+def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200):
     aviso = ""
     if dispositivo != "cpu" and any(p.imagen for p in paginas):
         try:
@@ -190,18 +197,18 @@ def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False)
             if motor != "rapidocr" and dispositivo == "auto":
                 raise gpu.GpuOcupada(f"para usar CUDA con {motor} indica --dispositivo cuda")
             with _tarjeta() as aviso:
-                return (*_leer(paginas, motor, "cuda", timeout, perfil_ppp, por_filas), aviso)
+                return (*_leer(paginas, motor, "cuda", timeout, perfil_ppp, por_filas, idioma, ppp), aviso)
         except sidecar.TiempoAgotado:
             raise
         except (gpu.GpuOcupada, sidecar.ErrorTrabajador) as exc:
             if dispositivo == "cuda":
                 raise
             aviso = f"Se usó CPU. {exc}"
-    return (*_leer(paginas, motor, "cpu", timeout, perfil_ppp, por_filas), aviso)
+    return (*_leer(paginas, motor, "cpu", timeout, perfil_ppp, por_filas, idioma, ppp), aviso)
 
 
-def _cotejar_capa(tsv, capa):
-    """Contrastar los caracteres de cada página sin depender del orden de lectura."""
+def _cotejar_capa(tsv, capa, *, desordenadas=None, orden_texto=None):
+    """Check character counts and flag changes in digit or text order."""
     from unicodedata import normalize
 
     def caracteres(texto):
@@ -224,19 +231,32 @@ def _cotejar_capa(tsv, capa):
                 numero = numeros[indice]
                 palabras[numero] = 0
                 cuentas[numero] = Counter()
+                pagina = normalize("NFKC", capa[numero])
+                cifras = filter(str.isdecimal, pagina)
+                secuencia = (c for c in pagina if not c.isspace())
             elif indice < 0 or indice != len(palabras) - 1 or campos[0] not in ("2", "3", "4", "5"):
                 raise ErrorOCR("paginación de palabras no válida")
             elif campos[0] == "5" and campos[-1].strip():
                 numero = numeros[indice]
                 palabras[numero] += 1
                 cuentas[numero].update(caracteres(campos[-1]))
+                if orden_texto is not None and numero not in orden_texto:
+                    palabra = normalize("NFKC", campos[-1])
+                    if any(next(secuencia, None) != c for c in palabra if not c.isspace()):
+                        orden_texto.add(numero)
+                # PDF readers can change column order. Keep the result for
+                # review and report only the source page, never its digits.
+                if desordenadas is not None and numero not in desordenadas:
+                    digitos = filter(str.isdecimal, normalize("NFKC", campos[-1]))
+                    if any(next(cifras, None) != d for d in digitos):
+                        desordenadas.add(numero)
     for numero, texto in capa.items():
         if cuentas.get(numero) != caracteres(texto):
             raise ErrorOCR(f"la capa buscable no coincide con el OCR en la página {numero}")
     return palabras
 
 
-def _buscable(paginas, carpeta, ppp, timeout):
+def _buscable(paginas, carpeta, ppp, timeout, idioma="auto"):
     """Tesseract genera el PDF completo en privado. Ghostscript relee cada página."""
     if any(p.imagen is None or p.nativo for p in paginas):
         raise ErrorOCR("el PDF contiene texto nativo. Usa --forzar-ocr para rasterizarlo")
@@ -253,7 +273,9 @@ def _buscable(paginas, carpeta, ppp, timeout):
         fuentes.append(Path("/usr/share/tessdata"))
     datos = carpeta / "tessdata"
     datos.mkdir()
-    for archivo in ("spa.traineddata", "eng.traineddata", "pdf.ttf"):
+    lenguas = resolver("tesseract", idioma)
+    archivos = [f"{codigo}.traineddata" for codigo in lenguas.split("+")]
+    for archivo in [*archivos, "pdf.ttf"]:
         recurso = next((d / archivo for d in fuentes if (d / archivo).is_file()), None)
         if not recurso:
             raise ErrorOCR(f"falta Tesseract con el recurso {archivo}")
@@ -265,7 +287,7 @@ def _buscable(paginas, carpeta, ppp, timeout):
         raise ErrorOCR("no se pudo identificar Tesseract")
     resultado = invocacion.ejecutar(
         [str(exe), "lista.txt", "buscable", "--tessdata-dir", "tessdata", "--dpi", str(ppp),
-         "-l", "spa+eng", "--psm", "3", "-c", "tessedit_create_pdf=1",
+         "-l", lenguas, "--psm", "3", "-c", "tessedit_create_pdf=1",
          "-c", "tessedit_create_tsv=1"],
         cwd=str(carpeta), timeout=timeout)
     _comprobar_cancelacion()
@@ -275,13 +297,22 @@ def _buscable(paginas, carpeta, ppp, timeout):
     if not resultado.ok or not pdf.is_file() or pdf.stat().st_size > _MAX_BYTES:
         raise ErrorOCR("Tesseract no produjo un PDF válido de hasta 256 MiB")
     capa = ocr_pdf.texto_buscable(pdf, [p.numero for p in paginas], timeout)
-    palabras = _cotejar_capa(carpeta / "buscable.tsv", capa)
+    desordenadas, orden_texto = set(), set()
+    palabras = _cotejar_capa(carpeta / "buscable.tsv", capa, desordenadas=desordenadas,
+                             orden_texto=orden_texto)
     filas = []
     for numero, texto in capa.items():
         aviso = "" if texto.strip() else "página sin texto reconocido"
+        if numero in desordenadas:
+            aviso = f"Página {numero}: el orden de las cifras del PDF difiere del OCR. Revisa el original."
+        elif numero in orden_texto:
+            aviso = f"Página {numero}: el orden del texto del PDF difiere del OCR. Revisa el original."
+        if idioma.startswith("zh-"):
+            aviso = (aviso + " PDF en chino experimental. Comprueba espacios y líneas omitidas "
+                     "con el original.").strip()
         filas.append(dict(pagina=numero, caracteres=len(texto), palabras=palabras[numero],
                           motor="tesseract", origen="ocr",
-                          dispositivo="cpu", proveedor="CPU", modelo="tesseract", idioma="spa+eng",
+                          dispositivo="cpu", proveedor="CPU", modelo="tesseract", idioma=lenguas,
                           version=version.salida_txt.splitlines()[0], aviso=aviso,
                           veredicto="aviso" if aviso else "ok"))
     return pdf, filas
@@ -308,12 +339,12 @@ def _publicar(destino: Path, texto: str | Path):
 
 
 OPCIONES = ("motor", "dispositivo", "ppp", "paginas", "forzar_ocr",
-            "perfil_local", "por_filas", "completar_texto")
+            "perfil_local", "por_filas", "completar_texto", "idioma")
 
 
 def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=120.0,
             ppp=200, paginas=None, forzar_ocr=False, perfil_local=False,
-            por_filas=False, completar_texto=False):
+            por_filas=False, completar_texto=False, idioma="auto"):
     """Validación previa de CLI, MCP y vigilancia, sin acceso al disco."""
     if (not isinstance(motor, str) or not isinstance(dispositivo, str)
             or type(ppp) is not int or (paginas is not None and not isinstance(paginas, str))
@@ -336,6 +367,7 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
     limites = ocr_pdf.intervalo(paginas) if paginas is not None else None
     if motor not in ENTORNOS or dispositivo not in DISPOSITIVOS:
         raise ValueError("motor o dispositivo OCR desconocido")
+    resolver(motor, idioma)
     if not 0 < timeout <= threading.TIMEOUT_MAX or not 72 <= ppp <= 400:
         raise ValueError("se requiere un tiempo positivo y una resolución de 72 a 400 ppp")
     return ext, formato, limites
@@ -361,18 +393,19 @@ def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
     if info["motivo_alternativa"]:
         aviso = "Se usó CPU como alternativa. " + aviso.removeprefix(info["motivo_alternativa"]).strip()
     return dict(ok=True, ruta_salida=salida, paginas=len(info["paginas"]),
-                aviso=aviso.strip(),
+                aviso=aviso.strip(), idioma_pedido=info.get("idioma_pedido", "auto"),
                 **{k: info[k] for k in ("motor", "dispositivo", "veredicto", "caracteres")})
 
 
 def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
               dispositivo="auto", timeout=120.0, ppp=200, paginas: str | None = None,
-              forzar_ocr=False, perfil_local=False, por_filas=False, completar_texto=False) -> dict:
+              forzar_ocr=False, perfil_local=False, por_filas=False, completar_texto=False,
+              idioma="auto") -> dict:
     """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
     ext, formato, limites = validar(
         entrada, salida, motor=motor, dispositivo=dispositivo, timeout=timeout,
         ppp=ppp, paginas=paginas, forzar_ocr=forzar_ocr, perfil_local=perfil_local,
-        por_filas=por_filas, completar_texto=completar_texto)
+        por_filas=por_filas, completar_texto=completar_texto, idioma=idioma)
     _comprobar_cancelacion()
     origen, destino = fx._resolver(entrada, salida)
     if not os.path.isfile(origen) or not os.path.isdir(os.path.dirname(destino)):
@@ -386,12 +419,13 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
             numeradas = _preparar(fx, entrada, Path(tmp), ext, ppp, timeout, limites,
                                   forzar_ocr, completar_texto)
             if formato == ".pdf":
-                texto, filas = _buscable(numeradas, Path(tmp), ppp, timeout)
+                texto, filas = _buscable(numeradas, Path(tmp), ppp, timeout, idioma)
                 perfil = None
                 aviso = ""
             else:
                 texto, filas, perfil, aviso = _procesar(
-                    numeradas, motor, dispositivo, timeout, ppp if perfil_local else None, por_filas)
+                    numeradas, motor, dispositivo, timeout, ppp if perfil_local else None,
+                    por_filas, idioma, ppp)
             _comprobar_cancelacion()
             if fx._resolver(entrada, salida) != (origen, destino):
                 raise Denegado()
@@ -404,6 +438,8 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
         fila.update(dispositivo_pedido=dispositivo,
                     motivo_alternativa="" if fila["origen"] == "nativo" else alternativa)
     avisos = dict.fromkeys(f["aviso"] for f in filas if f["aviso"])
+    if formato == ".txt" and inicio["motor"] == "tesseract" and idioma.startswith("zh-"):
+        avisos["Revisa posibles líneas omitidas en chino. Contrasta con RapidOCR."] = None
     if formato == ".pdf" and ext == "pdf":
         avisos["PDF rasterizado en escala de grises."] = None
     if por_filas:
@@ -413,7 +449,7 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
     aviso = " ".join(filter(None, [aviso, *avisos]))
     return dict(ok=True, veredicto="aviso" if aviso else "ok", aviso=aviso,
                 motor=inicio["motor"], motor_pedido=motor, dispositivo_pedido=dispositivo,
-                dispositivo=inicio["dispositivo"],
+                dispositivo=inicio["dispositivo"], idioma_pedido=idioma, idioma=inicio["idioma"],
                 motivo_alternativa=alternativa,
                 proveedor=inicio["proveedor"], modelo=inicio["modelo"], version=inicio["version"],
                 caracteres=sum(f["caracteres"] for f in filas), paginas=filas,

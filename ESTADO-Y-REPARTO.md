@@ -69,6 +69,8 @@ Sections 1 and 3 describe the repository and outstanding items at the time. Sect
 
 ## 1. Repository status
 
+26 December 2026 · [Round 13, table reading order, searchable PDFs and transparency](bench/ronda-13.md).
+
 Update of the 23/12/2026 · [Round 12, MCP and surveillance, version 0.2.0](bench/ronda-12.md).
 
 Update of the 23/12/2026 · [Round 11, chains and controls OCR](bench/ronda-11.md).

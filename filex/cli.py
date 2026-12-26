@@ -123,7 +123,8 @@ def _ocr(fx: FileX, args) -> int:
 
     try:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
-                              dispositivo=args.dispositivo, timeout=args.timeout, ppp=args.ppp,
+                              dispositivo=args.dispositivo, idioma=args.idioma,
+                              timeout=args.timeout, ppp=args.ppp,
                               paginas=args.paginas, forzar_ocr=args.forzar_ocr,
                               perfil_local=args.perfil_local, por_filas=args.por_filas,
                               completar_texto=args.completar_texto)
@@ -150,6 +151,8 @@ def _ocr(fx: FileX, args) -> int:
             if datos["motor"] != "txtwrite":
                 print(f"Proveedor {datos['proveedor']} · versión {datos['version']} · "
                       f"modelo {datos['modelo']}")
+                if datos["idioma"]:
+                    print(f"Idioma pedido {args.idioma} · configuración del motor {datos['idioma']}")
             if perfil := datos.get("perfil_local"):
                 print(f"Perfil OCR {perfil['estado']} · {perfil['huella']}")
             if datos["aviso"]:
@@ -157,7 +160,8 @@ def _ocr(fx: FileX, args) -> int:
         return 0
     if args.json:
         print(json.dumps(dict(ok=False, veredicto="fallo", motivo=motivo,
-                              motor=args.motor, dispositivo_pedido=args.dispositivo),
+                              motor=args.motor, dispositivo_pedido=args.dispositivo,
+                              idioma_pedido=args.idioma),
                          ensure_ascii=False))
     else:
         print(f"No se pudo completar el OCR. {motivo}", file=sys.stderr)
@@ -291,11 +295,15 @@ def construir_parser() -> argparse.ArgumentParser:
     c.add_argument("-v", "--verboso", action="store_true")
     c.set_defaults(func=_convertir)
 
+    from .idiomas_ocr import IDIOMAS
     from .ocr import DISPOSITIVOS, ENTORNOS
     o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
+    o.add_argument("--idioma", choices=IDIOMAS, default="auto",
+                   help="auto conserva la configuración del motor. zh-Hans es chino simplificado "
+                        "y zh-Hant, tradicional. RapidOCR y PaddleOCR usan su modelo multilingüe.")
     o.add_argument("--dispositivo", choices=DISPOSITIVOS, default="auto",
                    help="auto intenta CUDA con RapidOCR. CUDA explícita también admite PaddleOCR y EasyOCR.")
     o.add_argument("--ppp", type=int, default=200, help="resolución PDF, de 72 a 400 (200)")

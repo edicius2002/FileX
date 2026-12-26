@@ -95,6 +95,41 @@ def _esperar(sv, jid, tope=180.0):
 # ==========================================================================
 
 
+class CoberturaDeTrabajos(unittest.TestCase):
+    def test_resultado_separa_pasos_y_omite_controles_cubiertos(self):
+        from filex.grafo import Arista
+        from filex.nucleo import Conversion, Salto
+
+        conv = Conversion("a.png", "b.webp", ok=True)
+        paso = Salto(Arista("png", "webp", "imagen"), veredicto="ok",
+                     cobertura={"1_firma": True})
+        conv.saltos.append(paso)
+        self.assertNotIn("sin_verificar", S._resumen_conversion(conv))
+        conv.saltos.append(Salto(Arista("webp", "png", "imagen"), veredicto="ok_parcial",
+                                 cobertura={"1_firma": True, "4_alfa": False}))
+        self.assertEqual(S._resumen_conversion(conv)["sin_verificar"],
+                         [{"paso": 2, "controles": ["4_alfa"]}])
+
+    def test_lote_cuenta_avisos_parciales_y_excepciones(self):
+        from unittest.mock import Mock
+        from filex.nucleo import Conversion, Salto
+
+        fx = Mock()
+        fx.convertir.side_effect = [
+            Conversion("a", "b", ok=True, saltos=[Salto(None, veredicto=v)])
+            for v in ("ok", "aviso", "ok_parcial")
+        ] + [Conversion("a", "b"), OSError("private")]
+        servicio = S.Servicio(fx, Mock())
+        servicio.trabajos.nuevo.return_value.cancelar.is_set.return_value = False
+        servicio._arrancar = lambda trabajo, funcion: funcion()
+        servicio.batch(list("abcde"), "destino", "webp")
+        res = servicio.trabajos.terminar.call_args.args[2]
+        self.assertEqual(res["convertidos"], 3)
+        self.assertEqual(res["fallidos"], 2)
+        self.assertEqual(res["veredictos"], {"ok": 1, "aviso": 1, "ok_parcial": 1, "fallo": 2})
+        self.assertNotIn("private", str(res))
+
+
 class Catalogo(unittest.TestCase):
     """El catálogo: lo que el modelo ve, y lo único que ve.
 

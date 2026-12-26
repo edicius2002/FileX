@@ -187,6 +187,7 @@ def catalogo(fx: FileX) -> list:
     elija peor: 27 herramientas acertaron 100 %/98 % frente al 85 %/77 % de 8.
     La quinta se paga en tokens, y el precio está medido en `bench/hito4-mcp.md`.
     """
+    from .idiomas_ocr import IDIOMAS
     from .ocr import DISPOSITIVOS, ENTORNOS
     orig = _enum_origen(fx)
     dest = _enum_destino(fx)
@@ -245,8 +246,7 @@ def catalogo(fx: FileX) -> list:
                 "properties": {
                     "ruta": {
                         "type": "string",
-                        "description": "Ruta absoluta del fichero a examinar, dentro "
-                                       "de las raíces permitidas.",
+                        "description": "Ruta absoluta en una raíz permitida.",
                     },
                 },
                 "required": ["ruta"],
@@ -262,14 +262,11 @@ def catalogo(fx: FileX) -> list:
                 "properties": {
                     "formato_origen": {
                         "type": "string", "enum": orig,
-                        "description": "Formato de partida, sin punto (png). Solo "
-                                       "los que algún motor presente sabe leer.",
+                        "description": "Formato de entrada disponible sin punto, p. ej. png.",
                     },
                     "formato_destino": {
                         "type": "string",
-                        "description": "Formato de llegada, opcional y sin punto. "
-                                       "Si se pasa, la respuesta es el camino "
-                                       "concreto en vez de la lista de destinos.",
+                        "description": "Destino sin punto. Omítelo para listar destinos.",
                     },
                 },
                 "required": ["formato_origen"],
@@ -285,20 +282,15 @@ def catalogo(fx: FileX) -> list:
                 "properties": {
                     "entradas": {
                         "type": "array", "items": {"type": "string"}, "minItems": 1,
-                        "description": "Rutas absolutas de origen. Cada una se "
-                                       "valida por separado; una rechazada no "
-                                       "aborta las demás.",
+                        "description": "Rutas absolutas. Un rechazo no cancela las demás.",
                     },
                     "directorio_salida": {
                         "type": "string",
-                        "description": "Dónde se escriben las salidas, con el mismo "
-                                       "nombre base y la extensión nueva. Debe "
-                                       "estar en una raíz de escritura.",
+                        "description": "Directorio permitido. Conserva el nombre y cambia la extensión.",
                     },
                     "formato_destino": {
                         "type": "string", "enum": dest,
-                        "description": "Formato común a todas las entradas. Lista "
-                                       "exhaustiva de lo posible.",
+                        "description": "Formato común de salida.",
                     },
                 },
                 "required": ["entradas", "directorio_salida", "formato_destino"],
@@ -335,6 +327,9 @@ def catalogo(fx: FileX) -> list:
                "entrada": {"type": "string", "description": "Ruta del original."},
                "salida": {"type": "string", "description": "TXT nuevo o PDF buscable con Tesseract en CPU."},
                "motor": {"type": "string", "enum": list(ENTORNOS), "description": "Predeterminado rapidocr."},
+               "idioma": {"type": "string", "enum": list(IDIOMAS), "default": "auto",
+                          "description": "auto conserva la configuración del motor. RapidOCR y PaddleOCR "
+                                         "usan su modelo multilingüe."},
                "dispositivo": {"type": "string", "enum": list(DISPOSITIVOS), "description": "Predeterminado auto."},
                "ppp": {"type": "integer", "minimum": 72, "maximum": 400, "description": "Resolución PDF."},
                "paginas": {"type": "string", "description": "Página o rango PDF, p. ej. 2-4."},
