@@ -188,7 +188,7 @@ def catalogo(fx: FileX) -> list:
     La quinta se paga en tokens, y el precio está medido en `bench/hito4-mcp.md`.
     """
     from .idiomas_ocr import IDIOMAS
-    from .ocr import DISPOSITIVOS, ENTORNOS
+    from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS
     orig = _enum_origen(fx)
     dest = _enum_destino(fx)
     par = _esquema_parametros()
@@ -336,6 +336,9 @@ def catalogo(fx: FileX) -> list:
                "forzar_ocr": {"type": "boolean", "description": "Reemplazar texto nativo de PDF."},
                "completar_texto": {"type": "boolean", "description": "Combinar texto nativo y OCR en TXT."},
                "por_filas": {"type": "boolean", "description": "Tablas escaneadas, experimental."},
+               "chino_historico": {"type": "string", "enum": list(CHINO_HISTORICO),
+                                    "description": "Chino vertical a TXT con motor predeterminado. "
+                                                   "auto usa CPU. Consenso conserva v6."},
                "perfil_local": {"type": "boolean", "description": "Validar pesos antes de extraer TXT."},
            }}, destructiveHint=False, openWorldHint=False),
     ]

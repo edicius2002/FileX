@@ -590,7 +590,8 @@ class Vigilante:
                 r.veredicto = info.get("veredicto", "fallo")
                 r.motivo = info.get("motivo") or info.get("aviso", "")
                 r.ocr = {k: info[k] for k in ("motor", "dispositivo", "idioma_pedido",
-                                              "paginas", "caracteres") if k in info}
+                                              "paginas", "caracteres", "chino_historico",
+                                              "paginas_con_discrepancias") if k in info}
                 self.contadores["atendidos" if info["ok"] else "fallidos"] += 1
                 self.trabajos.terminar(t, COMPLETADO if info["ok"] else FALLIDO, info)
                 self.memoria.marcar(huella)
@@ -683,6 +684,8 @@ def main(argv=None) -> int:
     p.add_argument("--salida", required=True, help="directorio de destino")
     p.add_argument("--destino", required=True, help="formato de salida (webp, pdf...)")
     p.add_argument("--ocr", choices=tuple(ocr.ENTORNOS), help="reconocer imágenes y PDF a TXT o PDF buscable")
+    p.add_argument("--chino-historico", choices=ocr.CHINO_HISTORICO, nargs="?", const="v6",
+                   help="chino vertical a TXT con --ocr rapidocr. auto usa CPU")
     p.add_argument("--idioma", choices=IDIOMAS,
                    help="idioma para --ocr (auto por defecto). RapidOCR y PaddleOCR "
                         "usan su modelo multilingüe.")
@@ -735,6 +738,11 @@ def main(argv=None) -> int:
     if not isinstance(parametros, dict):
         print("--params requiere un objeto JSON", file=sys.stderr)
         return 2
+    if args.chino_historico is not None:
+        if not args.ocr or parametros.get("chino_historico", args.chino_historico) != args.chino_historico:
+            print("--chino-historico requiere --ocr y una variante inequívoca", file=sys.stderr)
+            return 2
+        parametros["chino_historico"] = args.chino_historico
     if args.idioma is not None:
         if not args.ocr:
             print("--idioma requiere --ocr", file=sys.stderr)
