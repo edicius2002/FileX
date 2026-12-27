@@ -21,6 +21,7 @@ avoid a CUDA attempt. Use new paths under writable roots. A sample MCP
   "salida": "scan.txt",
   "perfil_documental": "chino_auto",
   "salida_json": "scan.json",
+  "idioma": "zh-Hant",
   "dispositivo": "cpu"
 }
 ```
@@ -34,6 +35,12 @@ the serialized catalog agreed on all 14 properties. Cross-field constraints
 are enforced in the core. The [probe](scripts/diagnostico_mcp_chino.py)
 checks 30 cases, including the earlier null discrepancy. A running client's
 cached tool list remains unverified.
+
+The requested language can be `auto`, `zh-Hans`, `zh-Hant`, `zh-Hans+en`
+or `zh-Hant+en`. All PP variants use RapidOCR's multilingual configuration.
+The document stores the request in `requested_language` and the worker's
+actual setting in each OCR page's `engine.language`. Choosing a script
+does not convert the literal reading.
 
 ## Replay without inference
 
@@ -147,7 +154,7 @@ $tests = Get-ChildItem pruebas -Filter 'test_*chino*.py' | Where-Object { $_.Bas
 & $VisionPython -B -m unittest pruebas.test_orientacion_chino pruebas.test_revision_chino pruebas.test_segmentacion_chino_guji pruebas.test_ocr_documental.WorkerGrid
 ```
 
-**MEASURED** on Windows in the integration checkout based on `5335885`.
+**MEASURED** on Windows at `5c1dd54`, before the explicit-language fix.
 The two groups passed 169 and 35 tests with zero skips. They include
 legacy and watcher checks, confinement, invalid evidence, cancellation,
 a second-destination collision and the three offline pilot interfaces.
@@ -163,6 +170,44 @@ scores and original literals. All six selected vertical order and matched
 the prior column permutation. One heading reversal was proposed and none
 applied. Inverse projection error stayed below 0.000001 pixel. The existing
 cache lacked observed weight digests. No private inference was repeated.
+
+### Explicit language regression
+
+**MEASURED** at `5c1dd54`. The CLI accepted all six profiles with all five
+languages. The 24 explicit requests failed after a simulated v6 response.
+A real CPU run of the installed CLI with `chino_auto` and `zh-Hant` exited
+2 with `motor OCR desconocido` and left neither output. The language check
+used the weight variant as an engine name. The fix resolves the language
+through `rapidocr` while retaining the selected PP variant in the evidence.
+
+**MEASURED** after the fix. The two test commands above passed 173 and 35
+tests with zero skips. All 30 simulated CLI cases published TXT and JSON
+with exact replay. The three PP variants passed explicit-language checks.
+Fifteen simulated invalid worker responses covering provider, device and
+language were rejected without publication. Unsupported requests failed
+before worker invocation.
+
+The six supplemental installed profile probes from `4985b5b` also passed
+unchanged, including the historical reader and publication failure cases.
+The separate frozen candidate audit remains pending.
+
+The installed CLI, a disposable MCP stdio server and the watcher each ran
+v6 on CPU with the same generated PNG and `zh-Hant`. All three produced
+identical TXT bytes. Both paired outputs passed source and TXT digest
+checks and indexed replay. The watcher kept its TXT-only policy and
+skipped the unchanged input on restart. For the CLI check, run from a
+private directory outside the checkout with the disposable package on
+`PYTHONPATH`, the local worker configured and a synthetic `scan.png`.
+
+```powershell
+& $MainPython -B -X utf8 -m filex --raiz . ocr scan.png lang.txt --perfil-documental chino_auto --dispositivo cpu --salida-json lang.json --idioma zh-Hant --json
+```
+
+Use the MCP argument object above with fresh output paths. For the
+watcher, pass `--ocr rapidocr --idioma zh-Hant` with
+`{"perfil_documental":"chino_auto","dispositivo":"cpu"}` in `--params`.
+These checks exercise language routing. The synthetic raster supplies
+no evidence about script accuracy.
 
 **PENDING** independent blind review, handwriting accuracy, automatic region
 segmentation, name and amount accuracy, broader layout controls, resource

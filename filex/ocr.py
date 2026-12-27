@@ -171,7 +171,9 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idi
                     raise sidecar.ErrorTrabajador("el trabajador chino no confirmó la configuración")
             elif dispositivo == "cuda" and r["proveedor"] != PROVEEDORES_CUDA[motor]:
                 raise sidecar.ErrorTrabajador("el proveedor no confirmó el uso de CUDA")
-            if idioma != "auto" and r.get("idioma") != resolver(motor, idioma):
+            # PP variants identify the weights. RapidOCR owns their language mapping.
+            motor_idioma = "rapidocr" if motor in sidecar.CHINOS_PP else motor
+            if idioma != "auto" and r.get("idioma") != resolver(motor_idioma, idioma):
                 raise sidecar.ErrorTrabajador("el motor no confirmó la configuración de idioma")
             if perfil and (r["proveedor"] != proveedor or
                            registro.residentes[motor, dispositivo].meta.get("instalacion") != instalacion):

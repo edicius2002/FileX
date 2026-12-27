@@ -137,6 +137,81 @@ class Document(TestCase):
                 self.txt.unlink()
                 self.empty()
 
+    def test_cli_profile_languages_publish_replayable_pairs(self):
+        for profile in ocr.PERFILES:
+            for language in ("auto", "zh-Hans", "zh-Hant", "zh-Hans+en", "zh-Hant+en"):
+                with self.subTest(profile=profile, language=language):
+                    log = io.StringIO()
+                    with redirect_stdout(log):
+                        code = cli.main(["--raiz", str(self.root), "ocr", str(self.src), str(self.txt),
+                                         "--dispositivo", "cpu", "--perfil-documental", profile,
+                                         "--idioma", language, "--salida-json", str(self.data), "--json"])
+                    self.assertEqual(code, 0, log.getvalue())
+                    info = json.loads(log.getvalue())
+                    self.assertEqual(info["idioma_pedido"], language)
+                    self.assertEqual(info["idioma"], "multilingüe")
+                    doc = json.loads(self.data.read_bytes())
+                    self.assertEqual(doc["profile"], profile)
+                    self.assertEqual(doc["requested_language"], language)
+                    page, = doc["pages"]
+                    self.assertEqual(page["engine"]["variant"], "v6")
+                    self.assertEqual(page["engine"]["language"], "multilingüe")
+                    self.assertEqual(ocr_documental.render(doc, original=True), LITERAL)
+                    self.assertEqual(ocr_documental.render(doc).encode(), self.txt.read_bytes())
+                    self.txt.unlink()
+                    self.data.unlink()
+        self.assertEqual(self.read.call_count, 30)
+
+    def test_explicit_language_keeps_pp_variant_and_rejects_wrong_metadata(self):
+        for variant in sidecar.CHINOS_PP:
+            options = dict(perfil_documental="chino_registros", chino_historico=variant,
+                           idioma="zh-Hant")
+            for bad in (dict(idioma="zh-Hant"), dict(idioma=None), dict(proveedor="CUDAExecutionProvider"),
+                        dict(proveedor=None), dict(dispositivo="cuda")):
+                with self.subTest(variant=variant, bad=bad):
+                    self.read.return_value = response(variant) | bad
+                    with self.assertRaises(sidecar.ErrorTrabajador):
+                        self.recognize(**options)
+                    self.empty()
+            self.read.return_value = response(variant)
+            info = self.recognize(**options)
+            self.assertEqual(info["motor"], variant)
+            doc = json.loads(self.data.read_bytes())
+            self.assertEqual(doc["pages"][0]["engine"]["variant"], variant)
+            self.assertEqual(ocr_documental.render(doc).encode(), self.txt.read_bytes())
+            self.txt.unlink()
+            self.data.unlink()
+
+    def test_profile_rejects_unsupported_languages_before_reading(self):
+        for language in ("es", "en", "es+en", "zh", "zh-Hant+es", "multilingüe"):
+            with self.subTest(language=language), self.assertRaises(ValueError):
+                self.recognize(idioma=language)
+        self.read.assert_not_called()
+        self.empty()
+
+    def test_explicit_profile_language_in_job_and_watcher(self):
+        jobs = servicio.Trabajos(str(self.tmp / "jobs"))
+        api = servicio.Servicio(self.fx, jobs)
+        options = dict(dispositivo="cpu", perfil_documental="chino_auto", idioma="zh-Hant")
+        ack = api.despachar("ocr", dict(options, entrada=str(self.src), salida=str(self.txt),
+                                        salida_json=str(self.data)))
+        jobs.get(ack["job_id"]).hilo.join(10)
+        result = api.job(ack["job_id"], "resultado")
+        self.assertEqual(result["estado"], servicio.COMPLETADO)
+        self.assertEqual(result["idioma_pedido"], options["idioma"])
+        self.assertEqual(result["ruta_json"], str(self.data))
+        self.assertNotIn("山水", str(result))
+        target = self.root / "watched"
+        target.mkdir()
+        monitor = watcher.Vigilante(self.fx, [self.root], target, "txt", motor_ocr="rapidocr",
+                                    parametros=options, trabajos=jobs, estables=1, cerrojo=False)
+        event, = monitor.paso()
+        self.assertEqual(event.estado, "convertido")
+        self.assertEqual(event.ocr["idioma_pedido"], options["idioma"])
+        self.assertEqual((target / "sample.txt").read_bytes(), self.txt.read_bytes())
+        self.assertEqual(monitor.paso(), [])
+        self.assertEqual(self.read.call_count, 2)
+
     def test_table_veto_and_unknown_scores(self):
         self.read.return_value["evidencia"].update(grid=dict(crossings=9, columns=3, rows=3),
                                                   scores=None)
