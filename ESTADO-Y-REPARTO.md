@@ -6,6 +6,13 @@ This historical inventory supersedes [the original assignments](AGENTES-PRUEBAS-
 
 Sections 1 and 3 describe the repository and outstanding items at the time. Section 4 assigns the work and section 7 records the task descriptions. For current priorities see [the roadmap](PENDIENTE.md).
 
+### Historical Chinese OCR reports
+
+- Reading order and layout cover [vertical columns](bench/ocr-chinese-columns.md), [regional orientation](bench/ocr-chinese-orientation.md) and [Open Guji CV](bench/ocr-chinese-guji.md).
+- Recognition experiments cover [alignment](bench/ocr-chinese-alignment.md), [historical amounts](bench/ocr-chinese-amounts.md) and [handwriting](bench/ocr-chinese-handwriting.md).
+- Local verification includes [evidence replay](bench/ocr-chinese-evidence.md), [page review](bench/ocr-chinese-review.md) and [holdout design](bench/ocr-chinese-holdout.md).
+- The [integration report](bench/ocr-chinese-integration.md) and [MCP study](bench/ocr-chinese-mcp.md) describe the interfaces. See the [initial audit](bench/ocr-chinese-audit.md), [follow-up](bench/ocr-chinese-audit-4b.md) and [explicit language retest](bench/ocr-chinese-audit-4b-retest.md) for validation and limits.
+
 > ## ⚠️ Update at 10:00 on 21 August 2026 — four assignments completed
 >
 > | Agent | Report | Status |
