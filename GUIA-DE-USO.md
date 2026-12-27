@@ -1,5 +1,8 @@
 # FileX user guide
 
+For optional visual comparisons of two local PDF files, see the
+[visual audit command, exit codes and limits](bench/comparativa-2026/visual.md).
+
 ## 1. Requirements
 
 The command-line interface (CLI) requires Python 3.11 or later and at least one conversion engine. Install the engines you need. Run the checks below in the same terminal you plan to use for FileX.

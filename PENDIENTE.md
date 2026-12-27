@@ -73,18 +73,20 @@ test and unavoidable losses still produce actionable warnings.
 
 ### 4. Check document appearance without OCR
 
-- [ ] **Next action.** Render matched pages at the same resolution. Test D1 and G1 with a
+- [x] Render matched pages at the same resolution. Test D1 and G1 with a
   missing page, shifted image, cropped text region and changed color patch.
   Include unchanged pages and benign rendering variations as controls.
-- [ ] Record missed changes and false alarms by fixture. Keep uncertain
+- [x] Record missed changes and false alarms by fixture. Keep uncertain
   results partial. Test DOCX samples with and without explicit page breaks.
 
 Close when the checks detect the seeded losses, pass the unchanged controls
 and document their limits on the benign variations.
 
+[Stage 4 results](bench/comparativa-2026/visual.md)
+
 ### 5. Expand useful conversion routes
 
-- [ ] Rank unreachable pairs by observed requests, available engines and
+- [ ] **Next action.** Rank unreachable pairs by observed requests, available engines and
   properties FileX can verify. Exclude meaningless pairs. Pick the highest
   value supported use case and document the choice.
 - [ ] Add one route at a time. Test a valid input, a damaged input and an
