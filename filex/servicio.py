@@ -714,12 +714,16 @@ class Servicio:
             return {"error": "OCR requiere rutas de entrada y salida"}
         if set(opciones) - set(ocr.OPCIONES):
             return {"error": "opción OCR desconocida"}
+        if any(v is None for v in opciones.values()):
+            return {"error": "omite las opciones OCR sin valor"}
         if not self.fx.validar(entrada, salida):
             return self._denegado()
         try:
             ocr.validar(entrada, salida, **opciones)
         except ValueError as exc:
             return {"error": str(exc)}
+        if "salida_json" in opciones and not self.fx.validar(entrada, opciones["salida_json"]):
+            return self._denegado()
         t = self.trabajos.nuevo("ocr")
 
         def corre():

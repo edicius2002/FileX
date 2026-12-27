@@ -127,32 +127,28 @@ def _enum_destino(fx: FileX) -> list[str]:
 #: herramientas.
 _PARAMETROS = {
     "pagina": {"type": "integer", "minimum": 1, "maximum": 2147483647,
-               "description": "Página desde 1 al rasterizar un PDF con Ghostscript, incluso un PDF intermedio."},
+               "description": "Página PDF desde 1, incluso en PDF intermedio."},
     "fotograma": {"type": "integer", "minimum": 1, "maximum": 2147483647,
-                  "description": "Cuadro de vídeo o GIF desde 1, solo para PNG, JPG o BMP."},
+                  "description": "Vídeo o GIF desde 1 a PNG, JPG o BMP."},
     "ancho": {"type": "integer", "minimum": 1,
-              "description": "Anchura en píxeles. Omitido: no se redimensiona."},
+              "description": "Ancho en píxeles."},
     "alto": {"type": "integer", "minimum": 1,
-             "description": "Altura en píxeles. Omitido: no se redimensiona."},
+             "description": "Altura en píxeles."},
     "calidad": {"type": "integer", "minimum": 1, "maximum": 100,
-                "description": "1-100, solo en formatos con pérdida (jpg, webp, avif)."},
+                "description": "Solo con pérdida (jpg, webp, avif)."},
     "crf": {"type": "integer", "minimum": 0, "maximum": 63,
-            "description": "Calidad de vídeo; menor es mejor y más bytes. "
-                           "Defecto 23 (x264), 33 (VP9)."},
+            "description": "Menor da mejor vídeo y más bytes. x264 23, VP9 33."},
     "copia": {"type": "boolean",
-              "description": "Recontenerizar sin recodificar; solo si el códec "
-                             "cabe en el envase de destino."},
+              "description": "Sin recodificar si el códec es compatible."},
     "dpi": {"type": "integer", "minimum": 1,
-            "description": "Puntos por pulgada al rasterizar un PDF. Usa los "
-                           "NATIVOS del documento: sobremuestrear degrada."},
+            "description": "Usa los DPI nativos del PDF para evitar degradación."},
 }
 
 
 def _esquema_parametros() -> dict:
     return {
         "type": "object",
-        "description": "Ajustes opcionales. Lo que no se pida aquí se deja como "
-                       "esté: no se aplica ninguna transformación no solicitada.",
+        "description": "Solo se aplican los ajustes pedidos.",
         "properties": dict(_PARAMETROS),
         "additionalProperties": False,
     }
@@ -188,7 +184,7 @@ def catalogo(fx: FileX) -> list:
     La quinta se paga en tokens, y el precio está medido en `bench/hito4-mcp.md`.
     """
     from .idiomas_ocr import IDIOMAS
-    from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS
+    from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS, PERFILES
     orig = _enum_origen(fx)
     dest = _enum_destino(fx)
     par = _esquema_parametros()
@@ -203,25 +199,21 @@ def catalogo(fx: FileX) -> list:
             # La descripción declara LO QUE NO HACE. MEDIDO: ninguno de los tres
             # servidores de referencia describe sus límites, y el modo de fallo
             # peligroso es el silencio, no el error.
-            "Convierte y verifica. Consulta job con el job_id para obtener rutas y metadatos. "
-            "Si el formato no es viable falla. Comprueba rutas con list_targets.",
+            "Convierte y verifica. Comprueba formatos con list_targets. Consulta el job_id en job.",
             {
                 "type": "object",
                 "properties": {
                     "entrada": {
                         "type": "string",
-                        "description": "Ruta absoluta del fichero de origen, dentro "
-                                       "de las raíces permitidas.",
+                        "description": "Ruta absoluta en raíz permitida.",
                     },
                     "salida": {
                         "type": "string",
-                        "description": "Ruta absoluta del destino. Su extensión "
-                                       "decide el formato si no se pasa "
-                                       "formato_destino.",
+                        "description": "Ruta absoluta. Por defecto manda la extensión.",
                     },
                     "formato_destino": {
                         "type": "string", "enum": dest,
-                        "description": "Formato de salida admitido por los motores presentes.",
+                        "description": "Formato de salida.",
                     },
                     # `timeout_s` NO se declara, y es una decisión medida: costaba
                     # **55 tokens de catálogo** (3,5 %) por un valor que el
@@ -238,9 +230,7 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "inspect",
-            "Lee las cabeceras de un fichero: formato real por firma de bytes, "
-            "geometría, pistas, duración, páginas. No escribe nada. La firma "
-            "manda sobre la extensión: un .png que sea un JPEG se detecta aquí.",
+            "Lee formato por firma, geometría, pistas, duración y páginas sin escribir.",
             {
                 "type": "object",
                 "properties": {
@@ -262,11 +252,11 @@ def catalogo(fx: FileX) -> list:
                 "properties": {
                     "formato_origen": {
                         "type": "string", "enum": orig,
-                        "description": "Formato de entrada disponible sin punto, p. ej. png.",
+                        "description": "Origen sin punto.",
                     },
                     "formato_destino": {
                         "type": "string",
-                        "description": "Destino sin punto. Omítelo para listar destinos.",
+                        "description": "Destino sin punto. Omite para listar.",
                     },
                 },
                 "required": ["formato_origen"],
@@ -276,7 +266,7 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "batch",
-            "Convierte varios archivos al mismo formato sin ajustes. Usa el job_id en job para rutas y contadores.",
+            "Convierte sin ajustes a un formato común. Consulta el job_id en job.",
             {
                 "type": "object",
                 "properties": {
@@ -311,9 +301,7 @@ def catalogo(fx: FileX) -> list:
                     "accion": {
                         "type": "string",
                         "enum": ["estado", "resultado", "cancelar"],
-                        "description": "estado: fase y tiempo. resultado: además el "
-                                       "veredicto y las rutas escritas. cancelar: "
-                                       "detiene el trabajo.",
+                        "description": "Estado y tiempo. Resultado añade veredicto y rutas.",
                     },
                 },
                 "required": ["job_id"],
@@ -328,16 +316,19 @@ def catalogo(fx: FileX) -> list:
                "salida": {"type": "string", "description": "TXT nuevo o PDF buscable con Tesseract en CPU."},
                "motor": {"type": "string", "enum": list(ENTORNOS), "description": "Predeterminado rapidocr."},
                "idioma": {"type": "string", "enum": list(IDIOMAS), "default": "auto",
-                          "description": "auto conserva la configuración del motor. RapidOCR y PaddleOCR "
-                                         "usan su modelo multilingüe."},
+                          "description": "auto usa el modelo del motor. RapidOCR y PaddleOCR son multilingües."},
                "dispositivo": {"type": "string", "enum": list(DISPOSITIVOS), "default": "auto",
-                               "description": "auto intenta CUDA con RapidOCR y chino histórico. "
-                                              "Si no está disponible, repite el documento en CPU."},
+                               "description": "auto prueba CUDA y luego CPU con RapidOCR y chino histórico."},
                "ppp": {"type": "integer", "minimum": 72, "maximum": 400, "description": "Resolución PDF."},
                "paginas": {"type": "string", "description": "Página o rango PDF, p. ej. 2-4."},
                "forzar_ocr": {"type": "boolean", "description": "Reemplazar texto nativo de PDF."},
                "completar_texto": {"type": "boolean", "description": "Combinar texto nativo y OCR en TXT."},
                "por_filas": {"type": "boolean", "description": "Tablas escaneadas, experimental."},
+               "perfil_documental": {"type": "string", "enum": list(PERFILES),
+                                     "description": "TXT experimental PP v6 sin lector manuscrito especializado. "
+                                                    "Solo histórico y registros admiten chino_historico con PP."},
+               "salida_json": {"type": "string", "pattern": "\\.[jJ][sS][oO][nN]$",
+                               "description": "Ruta .json nueva para evidencia privada con perfil_documental."},
                "chino_historico": {"type": "string", "enum": list(CHINO_HISTORICO),
                                     "description": "Chino vertical a TXT con motor predeterminado. "
                                                    "Consenso conserva v6 y señala páginas con discrepancias."},

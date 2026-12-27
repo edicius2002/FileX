@@ -125,10 +125,12 @@ def _ocr(fx: FileX, args) -> int:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
                               dispositivo=args.dispositivo, idioma=args.idioma,
                               timeout=args.timeout if args.timeout is not None else (
-                                  600.0 if args.chino_historico else 120.0), ppp=args.ppp,
+                                  600.0 if args.chino_historico or args.perfil_documental else 120.0),
+                              ppp=args.ppp,
                               paginas=args.paginas, forzar_ocr=args.forzar_ocr,
                               perfil_local=args.perfil_local, por_filas=args.por_filas,
-                              completar_texto=args.completar_texto, chino_historico=args.chino_historico)
+                              completar_texto=args.completar_texto, chino_historico=args.chino_historico,
+                              perfil_documental=args.perfil_documental, salida_json=args.salida_json)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -156,6 +158,8 @@ def _ocr(fx: FileX, args) -> int:
                     print(f"Idioma pedido {args.idioma} · configuración del motor {datos['idioma']}")
             if perfil := datos.get("perfil_local"):
                 print(f"Perfil OCR {perfil['estado']} · {perfil['huella']}")
+            if datos.get("ruta_json"):
+                print(f"Evidencia local {datos['ruta_json']}")
             if datos["aviso"]:
                 print(datos["aviso"])
             for fila in datos["paginas"]:
@@ -301,11 +305,17 @@ def construir_parser() -> argparse.ArgumentParser:
     c.set_defaults(func=_convertir)
 
     from .idiomas_ocr import IDIOMAS
-    from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS
+    from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS, PERFILES
     o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
+    o.add_argument("--perfil-documental", choices=PERFILES,
+                   help="TXT experimental con PP v6. Moderno y manuscrito conservan el orden "
+                        "original. Sin lector especializado de manuscritos. Solo histórico y registros "
+                        "admiten --chino-historico v6, v6-server o v5-mobile.")
+    o.add_argument("--salida-json", metavar="RUTA",
+                   help="Evidencia privada .json junto al TXT. Requiere --perfil-documental.")
     o.add_argument("--chino-historico", choices=CHINO_HISTORICO, nargs="?", const="v6",
                    help="TXT vertical experimental. Por defecto v6 con CUDA y alternativa CPU. "
                         "Consenso compara v6, v6-server y GLM sin sustituir texto.")

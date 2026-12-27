@@ -401,7 +401,7 @@ class Vigilante:
         self.parametros = dict(parametros or {})
         self.motor_ocr = motor_ocr
         if motor_ocr is not None:
-            if sobrescribir or set(self.parametros) - (set(ocr.OPCIONES) - {"motor"}):
+            if sobrescribir or set(self.parametros) - (set(ocr.OPCIONES) - {"motor", "salida_json"}):
                 raise ValueError("OCR exige una salida nueva y sólo acepta opciones OCR")
             self.parametros["motor"] = motor_ocr
             ocr.validar("entrada.pdf", "salida." + self.destino, timeout=timeout, **self.parametros)
@@ -591,7 +591,7 @@ class Vigilante:
                 r.motivo = info.get("motivo") or info.get("aviso", "")
                 r.ocr = {k: info[k] for k in ("motor", "dispositivo", "idioma_pedido",
                                               "paginas", "caracteres", "chino_historico",
-                                              "paginas_con_discrepancias") if k in info}
+                                              "perfil_documental", "paginas_con_discrepancias") if k in info}
                 self.contadores["atendidos" if info["ok"] else "fallidos"] += 1
                 self.trabajos.terminar(t, COMPLETADO if info["ok"] else FALLIDO, info)
                 self.memoria.marcar(huella)

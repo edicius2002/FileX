@@ -286,6 +286,8 @@ This index covers all 114 reports, including work published after the original S
 
 ### OCR and document recognition
 
+The [historical Chinese OCR reports](ESTADO-Y-REPARTO.md#historical-chinese-ocr-reports) cover vertical layout, handwriting, local evidence and the CLI and MCP audits.
+
 - [Deskew and OCR fidelity on the d4 corpus (B8)](bench/deskew-y-fidelidad.md)
 - [Engine-specific scale factors across four documents](bench/k-por-motor.md)
 - [Four additional Tesseract configurations (B23)](bench/k-tesseract-y-configs-faltantes.md)
