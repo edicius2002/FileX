@@ -616,7 +616,7 @@ class FileX:
     """
 
     def __init__(self, raices_lectura=None, raices_escritura=None, *,
-                 ecualizar_temporal: bool = False) -> None:
+                 ecualizar_temporal: bool = False, entrada_unica: str | None = None) -> None:
         # N14 — el barrido de desechables huérfanos, UNA vez por proceso y en el
         # arranque. Va aquí y no en cada superficie por lo mismo que el cerrojo
         # de destino: las cuatro tienen el agujero y se cierra en el sitio en el
@@ -624,7 +624,12 @@ class FileX:
         # (`filex/trabajo.py::barrer_huerfanos`); un barrido que no lo supiera
         # sería la trampa 26 sobre otro recurso.
         self.barrido = barrer_huerfanos(una_vez=True)
-        self.motores = {m.nombre: m for m in _motores.sondear_todos()}
+        if entrada_unica:
+            origin = formatos.normaliza(os.path.splitext(entrada_unica)[1])
+            engines = _motores.sondear_todos(origen=origin)
+        else:
+            engines = _motores.sondear_todos()
+        self.motores = {m.nombre: m for m in engines}
         self.grafo = Grafo()
         for m in self.motores.values():
             if m.disponible:

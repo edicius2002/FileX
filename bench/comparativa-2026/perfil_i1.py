@@ -47,16 +47,16 @@ EXPECTED = "e6678b82dd9cf4053eac7630b5ce7b421fbcab00c774af14e1c6e145ef5ffe6f"
 CHECKS = {"1_firma", "2_flujos", "3_propiedades", "4_pedido", "4_alfa", "5_escritura"}
 
 
-def measure(mode, i, source, expected_alpha):
-    home = Path("/tmp") / mode / (f"init{i}" if i < 2 else "warm")
+def measure(mode, i, source, expected_alpha, *, package=None, arm=""):
+    home = Path("/tmp") / (arm + mode) / (f"init{i}" if i < 2 else "warm")
     home.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / "config"),
                FILEX_CACHE_DIR=str(home / "cache"))
-    target = Path(f"/tmp/{mode}-{i}.webp")
+    target = Path(f"/tmp/{arm}{mode}-{i}.webp")
     entry = ["-c", PROFILE] if mode == "profile" else ["-m", "filex"]
     args = [sys.executable, "-B", *entry, "--raiz", "/tmp", "convertir", source,
             target, "--json"]
-    cwd = "/tmp/compiled" if mode == "pyc" else "/tmp/source"
+    cwd = package or ("/tmp/compiled" if mode == "pyc" else "/tmp/source")
     stop = threading.Event()
     samples = [0]
 

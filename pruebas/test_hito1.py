@@ -60,7 +60,7 @@ class ArranqueCLI(unittest.TestCase):
                 self.assertEqual(cli.main(["--raiz", "a", "--raiz=b", *orden,
                                            "a/in.png", "b/out.webp", "--json"]), 0)
                 parser.assert_called_once_with(solo_conversion=True)
-                fx.assert_called_once_with(raices_lectura=["a", "b"])
+                fx.assert_called_once_with(raices_lectura=["a", "b"], entrada_unica="a/in.png")
                 args = convertir.call_args.args[1]
                 self.assertEqual((args.entrada, args.salida, args.json), ("a/in.png", "b/out.webp", True))
 

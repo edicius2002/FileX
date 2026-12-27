@@ -44,20 +44,22 @@ the candidate before moving on.
 
 ### 2. Reduce conversion latency
 
-- [ ] **Next action.** Repeat the [I1 measurements](bench/comparativa-2026/perfil_integrado.md)
+- [x] Repeat the [I1 measurements](bench/comparativa-2026/perfil_integrado.md)
   with the checkpoint and proposed change in the same environment. Measure
   source and installed CLI runs separately. Include a repeated batch to
   distinguish startup from conversion cost.
-- [ ] Profile imports, engine discovery, conversion and verification. Change
+- [x] Profile imports, engine discovery, conversion and verification. Change
   one measured bottleneck per trial. Compare median, p95 and peak memory.
 
 Keep an optimization only if its gain repeats across two runs, p95 stays
 within baseline variation and all six checks, output bytes and 40,000 alpha
 values agree for I1. Record a negative result if no change qualifies.
 
+[Stage 2 results](bench/comparativa-2026/latency.md)
+
 ### 3. Account for the 36 multi-step warnings
 
-- [ ] Review the [route list](bench/comparativa-2026/rutas_rc1.csv) in order.
+- [ ] **Next action.** Review the [route list](bench/comparativa-2026/rutas_rc1.csv) in order.
   Start with 11 single-page results, then five single-frame JPEGs, then
   20 ICO size limits. Use multi-page, animated and oversized inputs.
 - [ ] For each route record the observed loss, whether the requested target

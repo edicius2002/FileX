@@ -501,7 +501,10 @@ def main(argv=None) -> int:
         return 0
 
     try:
-        fx = FileX(raices_lectura=args.raiz)
+        if args.orden == "convertir":
+            fx = FileX(raices_lectura=args.raiz, entrada_unica=args.entrada)
+        else:
+            fx = FileX(raices_lectura=args.raiz)
     except ValueError as e:
         print(f"no se puede arrancar: {e}", file=sys.stderr)
         return 2

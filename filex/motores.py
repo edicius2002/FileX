@@ -625,7 +625,42 @@ def _descubrir() -> list:
     return fuera
 
 
-def sondear_todos() -> list[Motor]:
+def _para_entrada(classes, origin):
+    """Limit probes only when static declarations bound every possible path."""
+    if not origin:
+        return classes
+    try:
+        from .motor_contenedor import (
+            CalibreEnContenedor, LibreOfficeEnContenedor, PandocEnContenedor,
+        )
+        known = {ImageMagick, Ghostscript, FFmpeg, CalibreEnContenedor,
+                 LibreOfficeEnContenedor, PandocEnContenedor}
+        if not known.issuperset(classes):
+            return classes
+        outgoing = {}
+        for cls in classes:
+            for edge in cls()._aristas():
+                outgoing.setdefault(edge.origen, []).append((cls, edge.destino))
+    except Exception:
+        # Discovery tolerates missing or broken optional adapters.
+        return classes
+    if origin not in outgoing:
+        return classes
+    # Explicit GIF frame selection uses FFmpeg outside the ordinary graph.
+    needed = {FFmpeg} if origin == "gif" else set()
+    pending, seen = [origin], set()
+    while pending:
+        fmt = pending.pop()
+        if fmt in seen:
+            continue
+        seen.add(fmt)
+        for cls, target in outgoing.get(fmt, ()):
+            needed.add(cls)
+            pending.append(target)
+    return [cls for cls in classes if cls in needed]
+
+
+def sondear_todos(*, origen=None) -> list[Motor]:
     """Sondea los motores UNA vez y devuelve todos, disponibles o no.
 
     «Un motor cuyo binario falta se auto-excluye y la CLI lo informa, en lugar
@@ -633,7 +668,7 @@ def sondear_todos() -> list[Motor]:
     """
     from . import perfiles
     out = []
-    for cls in list(MOTORES) + _descubrir():
+    for cls in _para_entrada(list(MOTORES) + _descubrir(), origen):
         try:
             m = cls()
             m.sondear()
