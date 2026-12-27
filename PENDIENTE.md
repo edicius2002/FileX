@@ -35,20 +35,16 @@ the candidate before moving on.
 
 - [x] Identify the local wheel, check its contents against the working tree
   and confirm the [candidate results](bench/comparativa-2026/candidato.md).
-- [ ] **Next action.** Review the working tree and untracked comparison files
-  for generated outputs, machine paths and private data. Save the reviewed
-  implementation, tests and reports in a local Git checkpoint. Record the
-  commit and wheel digest together.
-- [ ] Reproduce the two-track MKV, mislabeled AVIF, mono WAV, explicit DOCX
-  page break and missing Ghostscript controls from the
-  [comparison](bench/comparativa-2026.md). Keep the expected warnings.
-
-Close when a clean checkout reproduces the controls and the candidate's
-full, partial and skipped results can be traced to the recorded inputs.
+- [x] Review the working tree and comparison files for generated outputs,
+  machine paths and private data. Save the reviewed code, tests and evidence
+  in a [local checkpoint](bench/comparativa-2026/checkpoint.md).
+- [x] Reproduce the two-track MKV, mislabeled AVIF, mono WAV, explicit DOCX
+  page break and missing Ghostscript controls. Record the
+  [direct results by engine and sample](bench/comparativa-2026/directas_rc1.csv).
 
 ### 2. Reduce conversion latency
 
-- [ ] Repeat the [I1 measurements](bench/comparativa-2026/perfil_integrado.md)
+- [ ] **Next action.** Repeat the [I1 measurements](bench/comparativa-2026/perfil_integrado.md)
   with the checkpoint and proposed change in the same environment. Measure
   source and installed CLI runs separately. Include a repeated batch to
   distinguish startup from conversion cost.
