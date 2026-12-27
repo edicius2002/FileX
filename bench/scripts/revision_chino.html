@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'nonce-filex'; base-uri 'none'; form-action 'none'">
+<title>FileX · OCR review</title>
+<style>
+* {box-sizing:border-box; min-width:0; overflow-wrap:anywhere}
+body {margin:0 auto; padding:1rem; max-width:90rem; background:#f6f6f1; color:#213c39; font:1rem/1.5 system-ui,sans-serif}
+header, .bar {display:flex; flex-wrap:wrap; gap:.6rem; align-items:center}
+header {justify-content:space-between; margin-bottom:1rem}
+h1,h2,p {margin:.3rem 0}
+h1 {font:600 1.65rem Georgia,serif}
+h2 {font-size:1.1rem}
+main {display:grid; gap:1rem; grid-template-columns:1fr 1fr 1.5fr; align-items:start}
+section,aside,nav {background:white; border:1px solid #cdd7d2; border-radius:.65rem; padding:1rem}
+button,select,input,textarea {max-width:100%; padding:.55rem; font:inherit; color:inherit; background:white; border:1px solid #a4bab2; border-radius:.35rem}
+input,textarea {display:block; width:100%}
+button {cursor:pointer}
+button:hover {background:#e0efea}
+.primary,[aria-current=true] {background:#155d53; color:white; border-color:#155d53}
+.primary:hover,[aria-current=true]:hover {background:#10493f}
+button:disabled {opacity:.6; cursor:default}
+label {display:block; margin:.7rem 0}
+#list {display:grid; gap:.35rem; max-height:65vh; overflow:auto; margin-top:1rem}
+#list button {text-align:left; white-space:pre-wrap}
+#crop {display:block; max-width:100%; max-height:68vh; margin:1rem auto; object-fit:contain}
+#frame {overflow:auto; max-height:72vh}
+#frame.zoomed #crop {max-width:none; max-height:none; zoom:2}
+[hidden], #crop[hidden] {display:none}
+#literal {font:1.5rem/1.6 serif; white-space:pre-wrap}
+article {padding:.6rem; margin:.6rem 0; border-left:3px solid #bf7b20; background:#fff6e3; white-space:pre-wrap}
+details {margin-top:.6rem}
+summary {cursor:pointer}
+small,output {display:block; color:#46655f}
+#decision {white-space:pre-wrap; background:#e4f4eb; padding:.6rem}
+@media(max-width:900px) {
+ main {grid-template-columns:1fr 1.5fr}
+ nav {grid-column:1/-1}
+ #list {max-height:10rem}
+}
+@media(max-width:560px) {
+ main {grid-template-columns:1fr}
+ #crop {max-height:45vh}
+}
+</style>
+<header>
+  <div><h1>OCR review</h1><small id="identity"></small></div>
+  <div><button id="export" class="primary">Export decisions</button>
+  <small>Resume with --review and the saved JSON.</small></div>
+</header>
+<aside id="unlinked" hidden><h2>Page alerts · no location</h2></aside>
+<main>
+  <nav>
+    <h2>Reading order</h2>
+    <label>View <select id="order">
+      <option value="columns">Column proposal</option>
+      <option value="order">Evidence order</option>
+      <option value="original">Original indices</option>
+    </select></label>
+    <small id="count"></small>
+    <button id="next">Next open alert or doubt</button>
+    <div id="list"></div>
+  </nav>
+  <section id="region">
+    <h2 id="position"></h2>
+    <div class="bar">
+      <p id="location"></p>
+      <button id="zoom" hidden>Enlarge 2×</button>
+    </div>
+    <div id="frame">
+      <canvas id="crop" hidden aria-label="Original bounding rectangle"></canvas>
+    </div>
+    <small id="score"></small>
+    <p id="literal" lang="zh"></p>
+  </section>
+  <section id="review">
+    <h2>Evidence and alternatives</h2>
+    <div id="issues"></div>
+    <h2>Decision</h2>
+    <p id="decision"></p>
+    <label>Reviewer <input id="reviewer" autocomplete="off" spellcheck="false"></label>
+    <label>Reason or source <textarea id="reason" rows="2" spellcheck="false"></textarea></label>
+    <label>Correction <textarea id="correction" rows="2" spellcheck="false"></textarea></label>
+    <div class="bar">
+      <button id="accept">Accept original</button>
+      <button id="doubt">Flag doubt</button>
+      <button id="correct" class="primary">Save correction</button>
+    </div>
+    <output id="message" aria-live="polite"></output>
+  </section>
+</main>
+<script id="data" type="application/json">__PAGE_DATA__</script>
+<script nonce="filex">
+"use strict";
+const el = id => document.getElementById(id);
+const data = JSON.parse(el("data").textContent);
+const decisions = new Map(data.decisions.map(d => [d.index, d]));
+const original = data.boxes.map(box => box.index);
+const linked = original.map(() => []);
+const scan = new Image();
+let current = data.columns[0], parent = data.parent_id;
+const confidence = value => value === null ? "unknown" : String(value);
+function append(root, tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  root.append(node);
+  return node;
+}
+function issue(root, a) {
+  const card = append(root, "article", "");
+  append(card, "strong", a.kind);
+  append(card, "p", a.reason);
+  if (a.indices.length > 1) {
+    append(card, "small", "Group alert · alternatives apply to the group");
+    for (const i of a.indices) append(card, "button", "#" + i).onclick = () => select(i);
+  }
+  for (const alt of a.alternatives) {
+    append(card, "p", alt.literal);
+    append(card, "small", alt.source + " · confidence " + confidence(alt.confidence));
+  }
+  if (a.details) {
+    const details = append(card, "details", "");
+    append(details, "summary", "Details");
+    append(details, "div", JSON.stringify(a.details, null, 2));
+  }
+}
+for (const a of data.alerts) {
+  if (!a.indices.length) {
+    el("unlinked").hidden = false;
+    issue(el("unlinked"), a);
+  }
+  for (const i of a.indices) linked[i].push(a);
+}
+function order() {
+  const mode = el("order").value;
+  return mode === "original" ? original : data[mode];
+}
+function openIssue(i) {
+  const status = decisions.get(i)?.status;
+  return status === "doubtful" || (!status && linked[i].length > 0);
+}
+function draw() {
+  const rect = data.rects[current], canvas = el("crop");
+  canvas.hidden = el("zoom").hidden = true;
+  el("frame").scrollTop = el("frame").scrollLeft = 0;
+  if (rect && scan.complete && !scan.naturalWidth) el("location").textContent = "Image unavailable";
+  if (!rect || !scan.naturalWidth) return;
+  const [x, y, right, bottom] = rect;
+  canvas.width = right - x;
+  canvas.height = bottom - y;
+  canvas.getContext("2d").drawImage(scan, -x, -y);
+  canvas.hidden = el("zoom").hidden = false;
+}
+el("zoom").onclick = () => {
+  const enlarged = el("frame").classList.toggle("zoomed");
+  el("zoom").textContent = enlarged ? "Fit crop" : "Enlarge 2×";
+};
+function select(i) {
+  current = i;
+  const sequence = order(), remaining = sequence.filter(openIssue).length;
+  el("count").textContent = sequence.length + " boxes · " + remaining + " open · " + decisions.size + " decisions";
+  el("next").disabled = remaining === 0;
+  el("list").replaceChildren();
+  for (const j of sequence) {
+    const status = decisions.get(j)?.status ?? (openIssue(j) ? "flagged" : "unreviewed");
+    const button = append(el("list"), "button", "#" + j + " · " + status + "\n" + data.boxes[j].literal);
+    button.setAttribute("aria-current", String(j === i));
+    button.onclick = () => select(j);
+    if (j === i) button.id = "selected";
+  }
+  if (i === undefined) {
+    el("region").hidden = el("review").hidden = true;
+    return;
+  }
+  const list = el("list"), selected = el("selected");
+  list.scrollTop += selected.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  const box = data.boxes[i], d = decisions.get(i);
+  el("position").textContent = "Position " + (sequence.indexOf(i) + 1) + " · original #" + i;
+  el("location").textContent = data.rects[i] ? "Source crop" : "No usable location";
+  el("literal").textContent = box.literal;
+  el("score").textContent = "Original · confidence " + confidence(box.confidence);
+  draw();
+  el("issues").replaceChildren();
+  if (!linked[i].length) append(el("issues"), "p", "No linked alerts");
+  for (const a of linked[i]) issue(el("issues"), a);
+  el("decision").textContent = d ? [d.status, d.correction, d.reason, d.reviewer, d.at].filter(Boolean).join("\n") : "Unreviewed";
+  el("reason").value = el("correction").value = el("message").textContent = "";
+}
+function decide(status) {
+  const reviewer = el("reviewer").value.trim(), reason = el("reason").value.trim();
+  const correction = status === "corrected" ? el("correction").value : null;
+  if (!reviewer || !reason || (correction !== null && !correction.trim())) {
+    el("message").textContent = "Enter reviewer, reason and any required correction.";
+    return;
+  }
+  decisions.set(current, {index:current, reviewer, reason, correction, status, at:new Date().toISOString()});
+  select(current);
+  el("message").textContent = "Recorded in memory. Export to keep changes.";
+}
+el("accept").onclick = () => decide("accepted");
+el("doubt").onclick = () => decide("doubtful");
+el("correct").onclick = () => decide("corrected");
+el("order").onchange = () => select(current);
+el("next").onclick = () => {
+  const seq = order(), start = seq.indexOf(current) + 1;
+  select(seq.slice(start).concat(seq.slice(0,start)).find(openIssue));
+};
+function snapshot() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const id = Array.from(bytes, n => n.toString(16).padStart(2,"0")).join("");
+  return {schema:data.schema, ...data.binding, revision_id:id, parent_id:parent, decisions:[...decisions.values()]};
+}
+el("export").onclick = () => {
+  const record = snapshot();
+  const link = document.createElement("a");
+  link.download = "review-" + record.revision_id + ".json";
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(record, null, 2)], {type:"application/json"}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  parent = record.revision_id;
+};
+el("identity").textContent = data.binding.page_id + " · " + data.binding.run_id;
+scan.onload = draw;
+scan.onerror = () => { el("location").textContent = "Image unavailable"; };
+scan.src = "data:image/png;base64," + data.png;
+select(current);
+</script>
+</html>
