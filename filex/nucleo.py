@@ -607,6 +607,21 @@ class Conversion:
         return peor
 
 
+def _alternativas_salida(hallazgos, destino):
+    """Keep the evidence intact and explain the alternative for a lossy step."""
+    for h in hallazgos:
+        if h.get("severidad") != "aviso" or not h.get("mensaje"):
+            continue
+        regla = h.get("regla")
+        if regla == "I1" and destino == "ico":
+            h["mensaje"] += ". Conserve el original o un PNG a tamaño completo."
+        elif regla == "I-SEQ" and destino == "jpg":
+            h["mensaje"] += ". Conserve la animación o use --fotograma N con FFmpeg."
+        elif regla == "P1" and destino in ("png", "jpg", "tif"):
+            h["mensaje"] += (" Para obtener todas las páginas, use exportar-paginas"
+                             " sobre el PDF con Ghostscript.")
+
+
 class FileX:
     """El núcleo. Las cuatro superficies (CLA, MCP, watcher, API) lo usan a él.
 
@@ -1087,6 +1102,7 @@ class FileX:
         res = contrato.verificar(dentro, entrada, ped, censo)
         s.veredicto = res.get("veredicto", "?")
         s.hallazgos = res.get("hallazgos", [])
+        _alternativas_salida(s.hallazgos, arista.destino)
         s.cobertura = res.get("cobertura", {})
         if s.veredicto == "fallo":
             s.motivo = contrato.resumen(res)

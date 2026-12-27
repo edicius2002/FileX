@@ -59,19 +59,21 @@ values agree for I1. Record a negative result if no change qualifies.
 
 ### 3. Account for the 36 multi-step warnings
 
-- [ ] **Next action.** Review the [route list](bench/comparativa-2026/rutas_rc1.csv) in order.
+- [x] Review the [route list](bench/comparativa-2026/rutas_rc1.csv) in order.
   Start with 11 single-page results, then five single-frame JPEGs, then
   20 ICO size limits. Use multi-page, animated and oversized inputs.
-- [ ] For each route record the observed loss, whether the requested target
+- [x] For each route record the observed loss, whether the requested target
   can preserve the property, and the explicit alternative when available.
   Cover avoidable losses with a failing test before fixing them.
 
 Close when every warning has a disposition, each fix passes its regression
 test and unavoidable losses still produce actionable warnings.
 
+[Stage 3 results](bench/comparativa-2026/warnings.md)
+
 ### 4. Check document appearance without OCR
 
-- [ ] Render matched pages at the same resolution. Test D1 and G1 with a
+- [ ] **Next action.** Render matched pages at the same resolution. Test D1 and G1 with a
   missing page, shifted image, cropped text region and changed color patch.
   Include unchanged pages and benign rendering variations as controls.
 - [ ] Record missed changes and false alarms by fixture. Keep uncertain
