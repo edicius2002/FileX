@@ -220,6 +220,17 @@ class SondeoEnEjecucion(unittest.TestCase):
 
 
 # ==========================================================================
+def _aislar_candado_simulado(caso, carpeta):
+    # These unit tests exercise cached or simulated codecs and lock semantics.
+    # Give both lock mechanisms the same private scope. Real conversions and
+    # device probes still use the machine-wide GPU lock.
+    candado = gpu.Candado
+    caso.enterContext(mock.patch.object(
+        gpu, "Candado", lambda nombre, **kw: candado(nombre + "-" + carpeta, **kw)))
+    caso.enterContext(mock.patch.dict(
+        os.environ, GPU_LOCK=os.path.join(carpeta, "filex-gpu.lock")))
+
+
 class DegradacionSinIntervencion(unittest.TestCase):
     """El criterio del hito 2, punto por punto."""
 
@@ -227,6 +238,7 @@ class DegradacionSinIntervencion(unittest.TestCase):
         gpu.olvidar()
         self.m = motores.FFmpeg()
         self.enterContext(mock.patch.object(gpu, "guardia", return_value=""))
+        _aislar_candado_simulado(self, self.enterContext(tempfile.TemporaryDirectory()))
 
     def tearDown(self):
         gpu.olvidar()
@@ -421,6 +433,7 @@ class LockDeGpu(unittest.TestCase):
         gpu._PROFUNDIDAD = 0
         self.tmp = tempfile.mkdtemp(prefix="test-h2-lock-")
         self.ruta = os.path.join(self.tmp, "filex-gpu.lock")
+        _aislar_candado_simulado(self, self.tmp)
 
     def tearDown(self):
         import shutil

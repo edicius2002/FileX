@@ -5,3 +5,4 @@
 
 e1a6226  (a) External commit from the marker checkout in repos/, inspected on 2026-08-07 (AGENTES-PRUEBAS-PENDIENTES.md §143).
 23b8d3c  (b) Deleting branches ccb/w1..w3 made this commit unreachable (pitfall 115). See bench/documentacion-publica.md. RESULTADOS-MCP.md now uses dcd4057.
+fa3bed2  (a) External frogConvert v3.6.2 release measured in bench/comparativa-2026-a.md. https://github.com/ogfrench/frogConvert/commit/fa3bed223785e6dbc0e8d1df9448b183e43c51d1

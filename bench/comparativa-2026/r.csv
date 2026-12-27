@@ -1,0 +1,15 @@
+proyecto,caso,estado,evidencia
+edicius2002/FileX,I1,valida,WebP de 200×200 con 40000 valores alfa idénticos por FFmpeg
+edicius2002/FileX,I2,valida,AVIF decodificable 1920×1080 con veredicto ok_parcial y cambio de profundidad
+edicius2002/FileX,I3,valida,1920×1080 RGB idéntico con ImageMagick y delta máximo de 3 con FFmpeg
+edicius2002/FileX,V1,valida,Dos pistas AAC y correspondencia PCM normalizada > 0.999 por pista sin identidad binaria
+edicius2002/FileX,A1,valida,PCM s16le idéntico tras decodificar WAV y FLAC
+edicius2002/FileX,D1,valida,Dos páginas con tabla y texto esperado e imagen en la segunda
+edicius2002/FileX,G1,valida,Una imagen UNO de dos diapositivas vía PDF con aviso explícito
+edicius2002/FileX,G2,valida,EPUB a DOCX a RTF conserva títulos y acentos y pie y cifras en orden e imagen incrustada
+edicius2002/FileX,G3,valida,Sin Ghostscript cambia a PNG intermedio y conserva UNO con aviso que recomienda --pagina aunque no funciona sin Ghostscript
+edicius2002/FileX,B1,valida,Nueve salidas válidas y un fallo en HTTP y MCP sin identificar la entrada fallida
+edicius2002/FileX,O1,valida,TXT con 16 ediciones sobre 610 caracteres en tres ejecuciones y 9-Ñ leído como 9-4
+edicius2002/FileX,O2,valida,PDF buscable con 16 ediciones sobre 610 y búsqueda de 1893 positiva y de 9-Ñ negativa
+edicius2002/FileX,O3,valida,TXT conserva texto nativo y PDF rechaza por defecto y requiere forzar con pérdida avisada del color
+edicius2002/FileX,X1,valida,I1 idéntico en las tres interfaces y D1 coincide en render y texto

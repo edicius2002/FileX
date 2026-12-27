@@ -86,6 +86,18 @@ class PaginasComprimidas(TestCase):
         self.comprobar(documento(CATALOGO, PAGINAS, PAGINA, b"(" + b"x" * (2 << 20) + b")"), 0)
         self.comprobar(documento(CATALOGO, PAGINAS, PAGINA, b"[" * 25 + b"]" * 25), 0)
 
+    def test_flujo_grande_solo_se_omite_si_coinciden_longitud_y_tabla(self):
+        from pruebas.test_pdf_r7 import clasico
+        pagina = PAGINA[:-2] + b"/Contents 4 0 R>>"
+        contenido = b"% /Type /Page /Count 99\n" + b" " * (8 << 20)
+        flujo = b"<</Length %d>>\nstream\n" % len(contenido) + contenido + b"\nendstream"
+        datos = clasico(CATALOGO, PAGINAS, pagina, flujo)
+        sonda = v._pdf(BytesIO(datos), "grande.pdf")
+        self.assertTrue(sonda["arbol_verificado"])
+        self.assertEqual(sonda["n_paginas"], 1)
+        self.comprobar(datos.replace(b"/Length 8", b"/Length 7", 1), 0)
+        self.comprobar(datos.replace(b"/Count 1", b"/Count 2", 1), 0)
+
     def test_ghostscript_con_paginas_visibles_y_otros_objetos_comprimidos(self):
         ruta = Path(__file__).resolve().parents[1] / "corpus" / "pdf" / "tipico_texto.pdf"
         if not ruta.is_file() or not ruta.read_bytes().startswith(b"%PDF-"):

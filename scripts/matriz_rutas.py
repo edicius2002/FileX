@@ -60,6 +60,15 @@ def enumerar(grafo, local=None):
             yield fila
 
 
+def pendientes(filas, anterior):
+    """Select changed plans and inconclusive measurements from the same run."""
+    revisadas = {(f["origen"], f["destino"]): f["pasos"] for f in anterior["pares"]
+                 if f.get("resultado", {}).get("estado") == "ejecutada"
+                 and f["resultado"]["contenido"] in
+                 ("coincide", "cuadro_unico", "pagina_unica", "sin_referencia")}
+    return [f for f in filas if revisadas.get((f["origen"], f["destino"])) != f["pasos"]]
+
+
 def revision():
     try:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=RAIZ,
@@ -101,13 +110,21 @@ def main():
     parser.add_argument("--instalacion", action="store_true", help="usar motores y costes locales")
     parser.add_argument("--ejecutar", action="store_true", help="ejecutar un grupo de la instalación")
     parser.add_argument("--auditar", action="store_true", help="contrastar propiedades de la salida final")
-    parser.add_argument("--origen", help="limitar a un origen del catálogo")
+    parser.add_argument("--sin-ocr", action="store_true",
+                        help="limitar la auditoría a texto nativo e imágenes con referencia")
+    parser.add_argument("--origen", action="append", help="limitar a un origen del catálogo, repetible")
+    parser.add_argument("--pendientes", type=Path, metavar="INFORME",
+                        help="repetir únicamente las cadenas nuevas, modificadas o sin validar del grupo")
     parser.add_argument("--salida", type=Path, help="archivo JSON nuevo, UTF-8")
     args = parser.parse_args()
     if args.ejecutar and not args.grupo:
         parser.error("--ejecutar requiere --grupo")
     if args.auditar and not args.ejecutar:
         parser.error("--auditar requiere --ejecutar")
+    if args.sin_ocr and not args.auditar:
+        parser.error("--sin-ocr requiere --auditar")
+    if args.pendientes and not args.auditar:
+        parser.error("--pendientes requiere --auditar")
     if args.salida and args.salida.exists():
         parser.error("la salida ya existe")
     g = catalogo()
@@ -115,13 +132,20 @@ def main():
         from scripts.auditar_cadenas import Auditar
         os.environ["MAGICK_OCL_DEVICE"] = "OFF"
         fx = Auditar()
+        fx.sin_ocr = args.sin_ocr
     else:
         fx = FileX() if args.instalacion or args.ejecutar else None
     filas = [f for f in enumerar(g, fx.grafo if fx else None)
-             if (not args.origen or f["origen"] == args.origen)
+             if (not args.origen or f["origen"] in args.origen)
              and (not args.grupo or f["grupo"] == args.grupo)]
     if not filas:
         parser.error("selección sin pares")
+    if args.pendientes:
+        anterior = json.loads(args.pendientes.read_text(encoding="utf-8"))
+        if (anterior.get("instalacion") != {m.nombre: m.build for m in fx.disponibles}
+                or anterior.get("sin_ocr", False) != args.sin_ocr):
+            parser.error("el informe anterior requiere los mismos motores y modo de auditoría")
+        filas = pendientes(filas, anterior)
     resumen = dict(tipos=Counter(f["tipo"] for f in filas),
                    grupos=Counter(f["grupo"] for f in filas if f["grupo"]),
                    saltos=Counter(len(f["pasos"]) for f in filas if f["pasos"]))
@@ -129,6 +153,8 @@ def main():
                    resumen=resumen, pares=filas)
     if fx:
         informe["instalacion"] = {m.nombre: m.build for m in fx.disponibles}
+        if args.sin_ocr:
+            informe["sin_ocr"] = True
         resumen["cambios"] = sum("referencia" in f for f in filas)
     errores = 0
     if args.ejecutar:

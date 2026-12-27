@@ -56,7 +56,7 @@ from dataclasses import dataclass, field
 
 from . import cerrojo, confinamiento as _conf
 from . import contrato, formatos, invocacion
-from .nucleo import FileX
+from .nucleo import MOTIVO_NO_ES_FICHERO, MOTIVO_OCUPADO, Conversion, FileX
 
 # **`subprocess` no se importa aquí, y no es un descuido: es la comprobación.**
 # Todo motor externo se lanza por `filex.invocacion.ejecutar()`, que construye el
@@ -78,6 +78,10 @@ TIMEOUT_MCP = 300.0
 #: sugerido por el servidor» del vocabulario de SEP-1686 (`PLAN-ORQUESTADOR.md`
 #: §5.3), que fue eliminado de la especificación y hay que reconstruir a mano.
 SONDEO_MS = 1000
+
+# Limit each public result while retaining all failures in the job record.
+FALLOS_POR_PAGINA = 20
+MAX_REINTENTOS = 2
 
 #: Vocabulario de estado de SEP-1686. Se conserva aunque el mecanismo ya no
 #: exista en el protocolo: es el que los clientes y los modelos reconocen.
@@ -488,6 +492,53 @@ def _resumen_conversion(conv) -> dict:
 # ==========================================================================
 
 
+def _motivo_lote(conv: Conversion) -> str:
+    # Free-form reasons may include paths, command arguments or engine output.
+    if conv.motivo in (_conf.MENSAJE_OPACO, MOTIVO_OCUPADO, MOTIVO_NO_ES_FICHERO,
+                       "origen y destino son el mismo formato",
+                       "otra conversión está escribiendo ya esa ruta de salida",
+                       "cancelado", "tiempo_agotado", "motor_no_disponible"):
+        return conv.motivo
+    if conv.saltos:
+        ultimo = conv.saltos[-1]
+        if ultimo.rc is None:
+            return "no_se_pudo_iniciar_el_motor"
+        if ultimo.rc != 0:
+            return "el_motor_rechazo_la_conversion"
+        return "verificacion_fallida"
+    if conv.camino is None:
+        return "sin_ruta_de_conversion"
+    return "conversion_fallida"
+
+
+def _resumen_paginas(conv: Conversion, formato: str) -> dict:
+    # Only the final directory is public. Individual staging paths are disposable.
+    veredictos = {"ok": 0, "aviso": 0, "ok_parcial": 0, "fallo": 0}
+    d = {"ok": conv.ok, "veredicto": conv.veredicto, "veredictos": veredictos}
+    n = 0
+    for salto in conv.saltos:
+        estado = salto.veredicto if salto.rc == 0 and salto.veredicto in veredictos else "fallo"
+        if salto.arista.destino == "pdf":
+            d["pdf_intermedio"] = estado
+            continue
+        n += 1
+        veredictos[estado] += 1
+        if estado == "fallo":
+            d["pagina_fallida"] = n
+    d["paginas"] = n if conv.ok else 0
+    if conv.ok:
+        d["directorio_salida"] = os.path.abspath(conv.salida)
+        d["patron"] = f"pagina-%0{max(3, len(str(n)))}d.{formato}"
+    elif conv.motivo in ("la carpeta de salida ya existe", "exportación cancelada",
+                         "no se pudo verificar el número de diapositivas",
+                         "no se pudo verificar el número de páginas del PDF",
+                         "no se pudo leer la entrada o publicar las páginas"):
+        d["motivo"] = conv.motivo
+    else:
+        d["motivo"] = _motivo_lote(conv)
+    return d
+
+
 class Servicio:
     """Toda la lógica de las cinco herramientas, sin una línea de protocolo.
 
@@ -642,8 +693,16 @@ class Servicio:
         return s
 
     def convert(self, entrada: str, salida: str, formato_destino: str = "",
-                parametros: dict | None = None, timeout_s: float | None = None) -> dict:
-        if formato_destino:
+                parametros: dict | None = None, timeout_s: float | None = None,
+                todas_las_paginas: bool = False) -> dict:
+        if type(todas_las_paginas) is not bool:
+            return {"error": "todas_las_paginas debe ser un booleano"}
+        if todas_las_paginas:
+            d = formatos.normaliza(formato_destino or "png")
+            if parametros or d not in ("png", "jpg") or formatos.normaliza(
+                    os.path.splitext(entrada)[1]) not in ("pdf", "pptx", "odp"):
+                return {"error": "todas_las_paginas requiere PDF, PPTX u ODP y PNG o JPG sin ajustes"}
+        elif formato_destino:
             d = formatos.normaliza(formato_destino)
             if formatos.normaliza(os.path.splitext(salida)[1]) != d:
                 salida = os.path.splitext(salida)[0] + "." + d
@@ -652,9 +711,12 @@ class Servicio:
         # El plan se calcula AQUÍ, antes de devolver el asa: es puro, cuesta
         # microsegundos, y es lo que hace que el modelo sepa desde el primer
         # turno que el camino rasteriza — en vez de descubrirlo al recoger.
-        dec = (self.fx.planificar(entrada, salida, parametros)
-               if parametros and ("fotograma" in parametros or "pagina" in parametros)
-               else self.fx.planificar(entrada, salida))
+        if todas_las_paginas:
+            dec = self.fx.planificar(entrada, "pagina." + d, {"pagina": 1})
+        elif parametros and ("fotograma" in parametros or "pagina" in parametros):
+            dec = self.fx.planificar(entrada, salida, parametros)
+        else:
+            dec = self.fx.planificar(entrada, salida)
         if not dec.hay or (dec.camino is not None and dec.camino.saltos == 0):
             # **Falla AQUÍ, no dentro del trabajo.** Que no haya camino se sabe
             # en microsegundos y sin tocar el disco: devolver un `job_id` para
@@ -686,7 +748,10 @@ class Servicio:
 
         def corre():
             try:
-                conv = self.fx.convertir(entrada, salida, parametros or {}, timeout=tope)
+                if todas_las_paginas:
+                    conv = self.fx.exportar_paginas(entrada, salida, d, timeout=tope)
+                else:
+                    conv = self.fx.convertir(entrada, salida, parametros or {}, timeout=tope)
                 if conv.ok:
                     estado = COMPLETADO
                 elif t.cancelar.is_set():
@@ -696,7 +761,8 @@ class Servicio:
                     estado = CANCELADO
                 else:
                     estado = FALLIDO
-                self.trabajos.terminar(t, estado, _resumen_conversion(conv))
+                resumen = _resumen_paginas(conv, d) if todas_las_paginas else _resumen_conversion(conv)
+                self.trabajos.terminar(t, estado, resumen)
             except Exception as e:                      # nunca la traza al modelo
                 self.trabajos.terminar(t, FALLIDO, {"ok": False, "motivo": type(e).__name__})
 
@@ -741,32 +807,52 @@ class Servicio:
         return r
 
     def batch(self, entradas: list[str], directorio_salida: str,
-              formato_destino: str, parametros: dict | None = None) -> dict:
+              formato_destino: str, parametros: dict | None = None, reintentos: int = 0) -> dict:
+        if type(reintentos) is not int or not 0 <= reintentos <= MAX_REINTENTOS:
+            return {"error": f"reintentos debe ser un entero de 0 a {MAX_REINTENTOS}"}
         d = formatos.normaliza(formato_destino)
         t = self.trabajos.nuevo("batch")
 
         def corre():
             veredictos = {"ok": 0, "aviso": 0, "ok_parcial": 0, "fallo": 0}
             rutas = []
-            for e in entradas:
+            fallos = []
+            extras = 0
+            for indice, e in enumerate(entradas, 1):
                 if t.cancelar.is_set():
                     break
                 try:
-                    conv = self.fx.convertir(e, self._salida_de(e, directorio_salida, d),
-                                             parametros or {}, timeout=TIMEOUT_MCP)
+                    salida = self._salida_de(e, directorio_salida, d)
+                    for intento in range(reintentos + 1):
+                        if intento:
+                            if t.cancelar.wait(0.25 * intento):
+                                break
+                            extras += 1
+                        conv = self.fx.convertir(e, salida, parametros or {}, timeout=TIMEOUT_MCP)
+                        if conv.ok or conv.motivo not in ("tiempo_agotado", MOTIVO_OCUPADO):
+                            break
+                except _conf.Denegado:
+                    motivo = _conf.MENSAJE_OPACO
                 except Exception:
-                    veredictos["fallo"] += 1
-                    continue
-                veredictos[conv.veredicto] += 1
-                if conv.ok and len(rutas) < 5:
-                    rutas.append(conv.salida)
-            fallidos = veredictos["fallo"]
+                    motivo = "error_interno"
+                else:
+                    veredicto = conv.veredicto
+                    if veredicto != "fallo":
+                        veredictos[veredicto] += 1
+                        if len(rutas) < 5:
+                            rutas.append(conv.salida)
+                        continue
+                    motivo = _motivo_lote(conv)
+                fallos.append({"indice": indice, "motivo": motivo})
+            fallidos = len(fallos)
+            veredictos["fallo"] = fallidos
             hechos = sum(veredictos.values()) - fallidos
             self.trabajos.terminar(
                 t, CANCELADO if t.cancelar.is_set() else
                 (COMPLETADO if fallidos == 0 else FALLIDO),
                 {"n": len(entradas), "convertidos": hechos, "fallidos": fallidos,
-                 "veredictos": veredictos,
+                 "veredictos": veredictos, "fallos": fallos,
+                 **({"reintentos_realizados": extras} if reintentos else {}),
                  "directorio_salida": directorio_salida, "primeras_rutas": rutas})
 
         r = {"job_id": t.id, "estado": TRABAJANDO, "n": len(entradas),
@@ -828,7 +914,9 @@ class Servicio:
                         "orden dejada en el disco; el proceso dueño vive y la "
                         "atenderá, pero no lo ha hecho todavía"}
 
-    def job(self, job_id: str, accion: str = "estado") -> dict:
+    def job(self, job_id: str, accion: str = "estado", pagina_fallos: int = 1) -> dict:
+        if type(pagina_fallos) is not int or pagina_fallos < 1:
+            return {"error": "pagina_fallos debe ser un entero positivo"}
         t = self.trabajos.get(job_id)
         if t is None:
             return {"error": "job_id desconocido"}
@@ -892,6 +980,12 @@ class Servicio:
             return base
         if accion == "resultado" and t.resultado:
             base.update(t.resultado)
+            if t.tipo == "batch" and "fallos" in base:
+                # Slice only the response. Older records have counts but no details.
+                fin = pagina_fallos * FALLOS_POR_PAGINA
+                if fin < len(base["fallos"]):
+                    base["siguiente_pagina_fallos"] = pagina_fallos + 1
+                base["fallos"] = base["fallos"][fin - FALLOS_POR_PAGINA:fin]
         return base
 
     # ----------------------------------------------------------- despachador
@@ -916,14 +1010,16 @@ class Servicio:
         if faltan:
             return {"error": f"faltan parámetros obligatorios: {', '.join(faltan)}"}
         permitidos = {"convert": ("entrada", "salida", "formato_destino",
-                                  "parametros", "timeout_s"),
+                                  "parametros", "timeout_s", "todas_las_paginas"),
                       "ocr": args.keys(),  # ocr rechaza opciones desconocidas, incluso nulas
                       "inspect": ("ruta",),
                       "list_targets": ("formato_origen", "formato_destino"),
                       "batch": ("entradas", "directorio_salida", "formato_destino",
-                                "parametros"),
-                      "job": ("job_id", "accion")}[nombre]
-        kw = {k: v for k, v in args.items() if k in permitidos and (nombre == "ocr" or v is not None)}
+                                "parametros", "reintentos"),
+                      "job": ("job_id", "accion", "pagina_fallos")}[nombre]
+        kw = {k: v for k, v in args.items() if k in permitidos
+              and (nombre == "ocr" or k in ("pagina_fallos", "reintentos", "todas_las_paginas")
+                   or v is not None)}
         try:
             return getattr(self, metodo)(**kw)
         except _conf.Denegado:

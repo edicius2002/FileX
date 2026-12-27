@@ -16,7 +16,7 @@ from filex import certificacion, huella, perfiles
 from filex.grafo import Camino, Decision, Paso
 from filex.nucleo import FileX
 
-SELECCION = {"doc_calibre": 8, "doc_libreoffice": 16, "doc_pandoc": 17,
+SELECCION = {"doc_calibre": 8, "doc_libreoffice": 17, "doc_pandoc": 17,
              "ffmpeg": 70, "imagemagick": 62}
 
 
@@ -52,13 +52,17 @@ def renovar(informe, carpeta):
     for ruta in rutas:
         nombre = ruta.stem
         anterior = json.loads(ruta.read_text(encoding="utf-8"))
-        if (anterior["motor"] != nombre or len(anterior["aristas"]) != SELECCION[nombre]
+        pares = set(anterior["aristas"])
+        if nombre == "doc_libreoffice":
+            # Include the new import route when refreshing an older package.
+            pares.add("odp>pdf")
+        if (anterior["motor"] != nombre or len(pares) != SELECCION[nombre]
                 or (nombre == "doc_calibre" and "epub>epub" not in anterior["aristas"])):
             raise ValueError(f"revisar la selección de aristas de {nombre}")
         m = fx.motores[nombre]
         filas = perfiles._validar(m, perfiles.entorno(m), informe["motores"][nombre])
         aristas = {}
-        for par in sorted(anterior["aristas"]):
+        for par in sorted(pares):
             fila = filas[par]
             if fila["importada"]:
                 raise ValueError(f"se requiere una medición local de {nombre} {par}")

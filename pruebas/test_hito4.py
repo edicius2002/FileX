@@ -127,7 +127,150 @@ class CoberturaDeTrabajos(unittest.TestCase):
         self.assertEqual(res["convertidos"], 3)
         self.assertEqual(res["fallidos"], 2)
         self.assertEqual(res["veredictos"], {"ok": 1, "aviso": 1, "ok_parcial": 1, "fallo": 2})
+        self.assertEqual(res["fallos"], [{"indice": 4, "motivo": "sin_ruta_de_conversion"},
+                                         {"indice": 5, "motivo": "error_interno"}])
         self.assertNotIn("private", str(res))
+
+    def test_lote_pagina_fallos_sin_filtrar_rutas_ni_errores(self):
+        # B1. Index the original inputs even when failures are sparse.
+        from unittest.mock import Mock
+        from filex.nucleo import Conversion, Salto
+
+        fx = Mock()
+        fx.convertir.side_effect = [
+            Conversion("x", "ok.webp", ok=True) if i % 2 else
+            Conversion("privado", "y", motivo="privado",
+                       saltos=[Salto(None, rc=1, err="privado")])
+            for i in range(40)
+        ] + [Conversion("privado", "y", motivo="privado",
+                        saltos=[Salto(None, rc=0, veredicto="fallo")]),
+             OSError("privado"), _conf.Denegado()]
+        with tempfile.TemporaryDirectory() as carpeta:
+            servicio = S.Servicio(fx, S.Trabajos(carpeta))
+            servicio._arrancar = lambda trabajo, funcion: funcion()
+            asa = servicio.batch(["privado.png"] * 43, "destino", "webp")
+            consulta = {"job_id": asa["job_id"], "accion": "resultado"}
+            self.assertNotIn("fallos", servicio.job(asa["job_id"]))
+            primera = servicio.despachar("job", consulta)
+            self.assertEqual(primera["estado"], S.FALLIDO)
+            self.assertEqual((primera["convertidos"], primera["fallidos"]), (20, 23))
+            self.assertEqual(primera["fallos"], [
+                {"indice": i, "motivo": "el_motor_rechazo_la_conversion"}
+                for i in range(1, 41, 2)])
+            self.assertEqual(primera["siguiente_pagina_fallos"], 2)
+            self.assertEqual(len(primera["primeras_rutas"]), 5)
+
+            # Another process can resume the same result from disk.
+            otro = S.Servicio(fx, S.Trabajos(carpeta))
+            ultima = otro.despachar("job", dict(consulta, pagina_fallos=2))
+            self.assertEqual(ultima["fallos"], [
+                {"indice": 41, "motivo": "verificacion_fallida"},
+                {"indice": 42, "motivo": "error_interno"},
+                {"indice": 43, "motivo": _conf.MENSAJE_OPACO}])
+            self.assertNotIn("siguiente_pagina_fallos", ultima)
+            self.assertEqual(otro.despachar("job", consulta), primera)
+            vacia = otro.despachar("job", dict(consulta, pagina_fallos=3))
+            self.assertEqual(vacia["fallos"], [])
+            self.assertNotIn("siguiente_pagina_fallos", vacia)
+            registro = Path(carpeta) / (asa["job_id"] + ".json")
+            self.assertNotIn("privado", registro.read_text("utf8"))
+            for pagina in (False, True, 0, -1, 1.2, "2", None):
+                with self.subTest(pagina=pagina):
+                    invalida = dict(consulta, pagina_fallos=pagina)
+                    self.assertIn("error", otro.despachar("job", invalida))
+
+    def test_lote_antiguo_no_inventa_detalles(self):
+        with tempfile.TemporaryDirectory() as carpeta:
+            trabajos = S.Trabajos(carpeta)
+            t = trabajos.nuevo("batch")
+            trabajos.terminar(t, S.FALLIDO, {"n": 1, "convertidos": 0, "fallidos": 1})
+            res = S.Servicio(None, S.Trabajos(carpeta)).job(t.id, "resultado")
+            self.assertEqual(res["fallidos"], 1)
+            self.assertNotIn("fallos", res)
+            self.assertNotIn("siguiente_pagina_fallos", res)
+
+
+class SeriesYReintentos(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import Mock
+        self.fx = Mock()
+        self.base = self.enterContext(tempfile.TemporaryDirectory())
+        self.sv = S.Servicio(self.fx, S.Trabajos(self.base))
+        self.sv._arrancar = lambda trabajo, funcion: funcion()
+        self.serie = dict(entrada="presentacion.pptx", salida="imagenes.v1", todas_las_paginas=True)
+        self.lote = dict(entradas=["a", "b", "c", "d"], directorio_salida="sal", formato_destino="webp")
+
+    def resultado(self, op, args):
+        asa = self.sv.despachar(op, args)
+        self.assertIn("job_id", asa)
+        return self.sv.job(asa["job_id"], "resultado")
+
+    def test_serie_acotada_y_sin_rutas_privadas(self):
+        from filex.grafo import Arista, Camino, Paso
+        from filex.nucleo import Conversion, Salto
+        pdf = Arista("pptx", "pdf", "office")
+        png = Arista("pdf", "png", "ghostscript")
+        self.fx.planificar.return_value.camino = Camino([Paso(pdf), Paso(png)], 2)
+        self.fx.planificar.return_value.aviso = ""
+        conv = Conversion("entrada", self.serie["salida"], ok=True)
+        conv.saltos = [Salto(pdf, rc=0, veredicto="aviso", ruta="privado.pdf")]
+        conv.saltos.extend([Salto(png, rc=0, veredicto="ok")] * 1001)
+        self.fx.exportar_paginas.return_value = conv
+        res = self.resultado("convert", self.serie)
+        self.fx.exportar_paginas.assert_called_once_with(
+            self.serie["entrada"], "imagenes.v1", "png", timeout=S.TIMEOUT_MCP)
+        self.fx.convertir.assert_not_called()
+        self.assertEqual((res["paginas"], res["patron"]), (1001, "pagina-%04d.png"))
+        self.assertEqual(res["veredictos"]["ok"], 1001)
+        self.assertEqual(res["pdf_intermedio"], "aviso")
+        self.assertEqual(res["veredicto"], "aviso")
+        self.assertLess(len(json.dumps(res)), 600)
+        self.assertNotIn("privado", str(res))
+        conv.ok = False
+        conv.saltos[-1] = Salto(png, rc=1, err="privado")
+        conv.motivo = "página 1001: privado"
+        fallo = self.resultado("convert", self.serie)
+        self.assertEqual((fallo["paginas"], fallo["pagina_fallida"]), (0, 1001))
+        self.assertNotIn("directorio_salida", fallo)
+        self.assertNotIn("privado", str(fallo))
+
+    def test_serie_rechaza_conflictos_antes_del_trabajo(self):
+        for cambio in ({"entrada": "a.png"}, {"formato_destino": "pdf"}, {"parametros": {"pagina": 2}},
+                       {"todas_las_paginas": "false"}, {"todas_las_paginas": None}):
+            self.assertIn("error", self.sv.despachar("convert", dict(self.serie, **cambio)))
+        self.fx.validar.return_value = False
+        self.assertEqual(self.sv.despachar("convert", self.serie), S.Servicio._denegado())
+        self.assertFalse(self.sv.trabajos._t)
+
+    def test_reintentos_acotados_solo_transitorios(self):
+        from filex.nucleo import Conversion, MOTIVO_OCUPADO
+        exito = Conversion("a", "a.webp", ok=True)
+        temporal = Conversion("b", "b.webp", motivo="tiempo_agotado")
+        ocupado = Conversion("d", "d.webp", motivo=MOTIVO_OCUPADO)
+        self.fx.convertir.side_effect = [exito, temporal, exito, OSError("privado"), ocupado, ocupado]
+        res = self.resultado("batch", dict(self.lote, reintentos=1))
+        self.assertEqual([c.args[0] for c in self.fx.convertir.call_args_list], list("abbcdd"))
+        self.assertEqual((res["convertidos"], res["fallidos"], res["reintentos_realizados"]), (2, 2, 2))
+        self.assertEqual([f["indice"] for f in res["fallos"]], [3, 4])
+        self.fx.convertir.side_effect = [temporal]
+        res = self.resultado("batch", dict(self.lote, entradas=["a"]))
+        self.assertEqual(res["fallos"][0]["motivo"], "tiempo_agotado")
+        self.assertNotIn("reintentos_realizados", res)
+        for numero in (True, -1, 3, 1.5, None, "2"):
+            self.assertIn("error", self.sv.despachar("batch", dict(self.lote, reintentos=numero)))
+
+    def test_cancelar_impide_el_reintento(self):
+        from filex.nucleo import Conversion
+        del self.sv._arrancar
+        def temporal(*args, **kwargs):
+            trabajo, = self.sv.trabajos._t.values()
+            self.sv.job(trabajo.id, "cancelar")
+            return Conversion("a", "a.webp", motivo="tiempo_agotado")
+        self.fx.convertir.side_effect = temporal
+        asa = self.sv.despachar("batch", dict(self.lote, reintentos=2))
+        res = _esperar(self.sv, asa["job_id"], tope=5)
+        self.assertEqual((res["estado"], res["reintentos_realizados"]), (S.CANCELADO, 0))
+        self.fx.convertir.assert_called_once()
 
 
 class Catalogo(unittest.TestCase):
@@ -141,6 +284,17 @@ class Catalogo(unittest.TestCase):
     def setUp(self):
         self.fx = FileX()
         self.h = M.catalogo(self.fx)
+
+    def test_job_anuncia_paginacion_de_fallos(self):
+        herramientas = json.loads(M.catalogo_serializado(self.fx))
+        props = {h["name"]: h["inputSchema"]["properties"] for h in herramientas}
+        self.assertEqual(props["convert"]["todas_las_paginas"]["type"], "boolean")
+        self.assertEqual(props["batch"]["reintentos"]["maximum"], 2)
+        job, = [h for h in herramientas if h["name"] == "job"]
+        esquema = job["inputSchema"]
+        prop = esquema["properties"]["pagina_fallos"]
+        self.assertEqual((prop["type"], prop["minimum"]), ("integer", 1))
+        self.assertNotIn("pagina_fallos", esquema["required"])
 
     def test_cada_parametro_lleva_description(self):
         """MEDIDO: **0 de 193** parámetros de los tres catálogos de referencia

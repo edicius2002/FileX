@@ -1,6 +1,12 @@
 # FileX roadmap and limitations
 
-**Updated 26 December 2026 for [0.2.0](https://github.com/edicius2002/FileX/releases/tag/v0.2.0).**
+**Updated 27 December 2026 for the local 0.3.0rc1 candidate.**
+The [candidate checks](bench/comparativa-2026/candidato.md) cover all 234
+direct entries, 251 multi-step routes, the clean Windows wheel and independent
+caches. Of 36 warnings, 20 concern ICO dimensions, 11 concern single-page
+output and five concern single-frame JPEGs. The three partial direct results
+are DOCX to PDF samples without explicit breaks. Earlier round totals below
+describe their original versions.
 Current validation focuses on the local Windows installation.
 See the [user guide](GUIA-DE-USO.md) for setup and the
 [work inventory](ESTADO-Y-REPARTO.md) for historical decisions.
@@ -16,6 +22,91 @@ MCP and the folder watcher. OCR is evaluated separately.
 an optional table ordering improvement and a two-column PDF test. The new
 checks use synthetic examples and local fixtures. Independent scans and
 selection in a viewer remain open.
+
+## Sequential work after 0.3.0rc1
+
+Work through one stage at a time. Keep OCR outside this sequence. Start each
+stage from the last accepted build. Record the build, inputs, commands and
+results in a new report under `bench/` so the original comparison stays reproducible.
+If a change loses content or weakens verification, fix it or leave it out of
+the candidate before moving on.
+
+### 1. Preserve the candidate and its evidence
+
+- [x] Identify the local wheel, check its contents against the working tree
+  and confirm the [candidate results](bench/comparativa-2026/candidato.md).
+- [ ] **Next action.** Review the working tree and untracked comparison files
+  for generated outputs, machine paths and private data. Save the reviewed
+  implementation, tests and reports in a local Git checkpoint. Record the
+  commit and wheel digest together.
+- [ ] Reproduce the two-track MKV, mislabeled AVIF, mono WAV, explicit DOCX
+  page break and missing Ghostscript controls from the
+  [comparison](bench/comparativa-2026.md). Keep the expected warnings.
+
+Close when a clean checkout reproduces the controls and the candidate's
+full, partial and skipped results can be traced to the recorded inputs.
+
+### 2. Reduce conversion latency
+
+- [ ] Repeat the [I1 measurements](bench/comparativa-2026/perfil_integrado.md)
+  with the checkpoint and proposed change in the same environment. Measure
+  source and installed CLI runs separately. Include a repeated batch to
+  distinguish startup from conversion cost.
+- [ ] Profile imports, engine discovery, conversion and verification. Change
+  one measured bottleneck per trial. Compare median, p95 and peak memory.
+
+Keep an optimization only if its gain repeats across two runs, p95 stays
+within baseline variation and all six checks, output bytes and 40,000 alpha
+values agree for I1. Record a negative result if no change qualifies.
+
+### 3. Account for the 36 multi-step warnings
+
+- [ ] Review the [route list](bench/comparativa-2026/rutas_rc1.csv) in order.
+  Start with 11 single-page results, then five single-frame JPEGs, then
+  20 ICO size limits. Use multi-page, animated and oversized inputs.
+- [ ] For each route record the observed loss, whether the requested target
+  can preserve the property, and the explicit alternative when available.
+  Cover avoidable losses with a failing test before fixing them.
+
+Close when every warning has a disposition, each fix passes its regression
+test and unavoidable losses still produce actionable warnings.
+
+### 4. Check document appearance without OCR
+
+- [ ] Render matched pages at the same resolution. Test D1 and G1 with a
+  missing page, shifted image, cropped text region and changed color patch.
+  Include unchanged pages and benign rendering variations as controls.
+- [ ] Record missed changes and false alarms by fixture. Keep uncertain
+  results partial. Test DOCX samples with and without explicit page breaks.
+
+Close when the checks detect the seeded losses, pass the unchanged controls
+and document their limits on the benign variations.
+
+### 5. Expand useful conversion routes
+
+- [ ] Rank unreachable pairs by observed requests, available engines and
+  properties FileX can verify. Exclude meaningless pairs. Pick the highest
+  value supported use case and document the choice.
+- [ ] Add one route at a time. Test a valid input, a damaged input and an
+  unavailable engine. Rebuild the route matrix and inspect changed paths.
+
+Accept a route only when its output decodes, the promised properties hold
+and existing routes retain their checks. Report unique pairs separately
+from direct entries counted per engine.
+
+### 6. Compare again and prepare the release
+
+- [ ] Repeat matched non-OCR cases using the same inputs, limits and engine
+  versions. Record blocked, unsupported and inconclusive cases separately.
+  Compare speed only for equivalent interfaces and workloads.
+- [ ] Repeat direct certification, multi-step audits, HTTP and MCP retries,
+  page exports and the clean offline wheel test with two fresh caches.
+  Follow the [reproduction commands](bench/comparativa-2026/candidato.md).
+- [ ] Publish the local results in a new report with per-case changes,
+  remaining warnings, partial checks and skips. Prepare release notes.
+
+Close when no unexplained failures or coverage regressions remain and both
+caches agree. Tagging and external publication are separate release decisions.
 
 ## Open work
 

@@ -222,7 +222,7 @@ def _leer_raster(origen, salida):
     return detalle
 
 
-def auditar(origen, salida, intermedios, magick, gs, p1):
+def auditar(origen, salida, intermedios, magick, gs, p1, *, sin_ocr=False):
     ext = salida.suffix
     if ext == ".ico":
         datos = salida.read_bytes()
@@ -235,6 +235,8 @@ def auditar(origen, salida, intermedios, magick, gs, p1):
     if ext not in (".jpg", ".png", ".avif", ".webp", ".gif", ".tif", ".bmp", ".pdf"):
         return marcadores(origen, _documento(salida))
     if not intermedios:
+        if sin_ocr:
+            return dict(prueba="sin ráster de referencia", coincide=None)
         return _leer_raster(origen, salida)
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
@@ -251,6 +253,7 @@ def auditar(origen, salida, intermedios, magick, gs, p1):
         datos.update(referencia=referencia.suffix, primera_pagina=p1, jpg_video=jpg_video)
         if normalizar:
             datos["normalizacion"] = "sRGB y Lanczos"
+        if normalizar and not sin_ocr:
             # Un OCR positivo no anula la diferencia medida en el ráster.
             try:
                 datos["texto"] = _leer_raster(origen, salida)
@@ -262,6 +265,8 @@ def auditar(origen, salida, intermedios, magick, gs, p1):
 class Auditar(FileX):
     """Guardar sólo los testigos necesarios antes de que se limpien los saltos."""
 
+    sin_ocr = False
+
     def _un_salto(self, arista, entrada, *args, **kwargs):
         if arista.origen in ("pdf", "gif", "png", "tif"):
             self.intermedios.append(Path(entrada))
@@ -271,7 +276,8 @@ class Auditar(FileX):
             try:
                 self.detalle = auditar(self.origen, Path(salto.ruta), self.intermedios,
                                        self.motores["imagemagick"].binario,
-                                       self.motores["ghostscript"].binario, self.p1)
+                                       self.motores["ghostscript"].binario, self.p1,
+                                       sin_ocr=self.sin_ocr)
             except (ValueError, OSError, subprocess.SubprocessError, ET.ParseError,
                     BadZipFile, KeyError, AttributeError, IndexError, StopIteration) as exc:
                 self.detalle = dict(error=type(exc).__name__,
@@ -288,6 +294,8 @@ class Auditar(FileX):
             detalle = self.detalle or {"error": "sin contraste"}
             if "error" in detalle:
                 estado = "error"
+            elif detalle["coincide"] is None:
+                estado = "sin_referencia"
             elif not detalle["coincide"]:
                 estado = "diferencia"
             elif detalle.get("jpg_video"):

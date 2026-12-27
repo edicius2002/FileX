@@ -1714,18 +1714,19 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
     import re
     import zlib
 
-    # Una cuenta de menciones incluye objetos obsoletos y omite los comprimidos.
-    sin_estimacion = (b"/ObjStm" in datos or b"/XRef" in datos
+    # Larger image-heavy documents must pass full tree validation. Never
+    # count /Page tokens in their payloads when structural checks fail.
+    if len(datos) > 32 << 20:
+        return 0
+    sin_estimacion = (len(datos) > 8 << 20 or b"/ObjStm" in datos or b"/XRef" in datos
                       or re.search(rb"/Prev\b", datos) is not None)
-    if len(datos) > 8 * 1024 * 1024:
-        return 0 if sin_estimacion else None
     max_objetos = 4096
     presupuesto = 2 * 1024 * 1024
     tokens = 100_000
     blanco = re.compile(rb"(?:[ \t\r\n]|%[^\r\n]*)*+")
     nombre = re.compile(rb"/[^#\x00\t\r\n\f ()<>\[\]{}/%]+")
     ref = re.compile(rb"(\d{1,6})[ \r\n\t]+0[ \r\n\t]+R")
-    atomo = re.compile(rb"-?\d{1,16}(?:\.\d{1,16})?|null|true|false|<[0-9a-fA-F]*>")
+    atomo = re.compile(rb"-?(?:\d{1,16}(?:\.\d{1,16})?|\.\d{1,16})|null|true|false|<[0-9a-fA-F]*>")
     cabecera = re.compile(rb"(\d{1,6}) 0 obj\s*")
     inicio = re.compile(rb"stream\r?\n")
     cierre = re.compile(rb"\r?\nendstream\s+endobj\s+")
@@ -1812,7 +1813,7 @@ def _pdf_paginas_arbol(datos: bytes) -> int | None:
         nonlocal presupuesto
         exigir(dic[b"/Filter"] == b"/FlateDecode")
         dec = zlib.decompressobj()
-        bloque = dec.decompress(datos[ini:fin], presupuesto + 1)
+        bloque = dec.decompress(memoryview(datos)[ini:fin], presupuesto + 1)
         presupuesto -= len(bloque)
         exigir(presupuesto >= 0 and dec.eof and not dec.unused_data)
         return bloque
@@ -2047,6 +2048,7 @@ def _pdf(fh, ruta) -> dict:
     datos = fh.read()
     d = {"formato": "pdf", "categoria": "pdf"}
     arbol = _pdf_paginas_arbol(datos)
+    d["arbol_verificado"] = bool(arbol)
     n = arbol or 0
     i = 0
     while arbol is None:
@@ -3889,6 +3891,51 @@ def _diapositiva_pandoc(cuerpo, formato, ns):
     return None
 
 
+def _saltos_docx(cuerpo, ns):
+    """Count explicit page boundaries between nonempty runs of body text."""
+    def activo(nodo):
+        return nodo is not None and nodo.get(ns + "val", "1") in ("1", "true", "on")
+
+    # Complex fields can span paragraphs and change which runs are visible.
+    if next(cuerpo.iter(ns + "fldChar"), None) is not None:
+        return None
+    propiedades = {ns + nombre for nombre in ("id", "alias", "tag", "lock", "text", "richText")}
+
+    def elementos(nodo, buscado, nivel=0):
+        # Only descend through transparent wrappers. Do not follow link
+        # targets or assume that bound data or placeholders will be printed.
+        for hijo in nodo:
+            if hijo.tag == buscado:
+                yield hijo
+            elif nivel < 8 and hijo.tag == ns + "hyperlink" and buscado == ns + "r":
+                yield from elementos(hijo, buscado, nivel + 1)
+            elif nivel < 8 and hijo.tag == ns + "sdt":
+                contenido = hijo.findall(ns + "sdtContent")
+                props = hijo.findall(ns + "sdtPr")
+                if (len(contenido) == 1 and len(props) <= 1
+                        and all(p.tag in propiedades for bloque in props for p in bloque)):
+                    yield from elementos(contenido[0], buscado, nivel + 1)
+
+    # Leading, repeated or trailing breaks need not produce a separate page.
+    saltos = 0
+    hay_texto = pendiente = False
+    for parrafo in elementos(cuerpo, ns + "p"):
+        if activo(parrafo.find(ns + "pPr/" + ns + "pageBreakBefore")):
+            pendiente = hay_texto
+        for tramo in elementos(parrafo, ns + "r"):
+            if activo(tramo.find(ns + "rPr/" + ns + "vanish")):
+                continue
+            for elemento in tramo:
+                if elemento.tag == ns + "br" and elemento.get(ns + "type") == "page":
+                    pendiente = hay_texto
+                elif elemento.tag == ns + "t" and (elemento.text or "").strip():
+                    if pendiente:
+                        saltos += 1
+                        pendiente = False
+                    hay_texto = True
+    return saltos
+
+
 def _texto_paquete(ruta, formato, metadatos=None, *, desde_md=False):
     import posixpath
     import zipfile
@@ -3959,6 +4006,9 @@ def _texto_paquete(ruta, formato, metadatos=None, *, desde_md=False):
                 raiz = xml("content.xml", office + "document-content")
                 tipo = "text" if formato == "odt" else "presentation"
                 cuerpo = obligatorio(raiz.find(office + "body/" + office + tipo))
+                if metadatos is not None and formato == "odp":
+                    diapositiva = "{urn:oasis:names:tc:opendocument:xmlns:drawing:1.0}page"
+                    metadatos["n_diapositivas"] = len(cuerpo.findall(diapositiva))
                 if (metadatos is not None and len(cuerpo) and cuerpo[0].tag == texto + "p"
                         and cuerpo[0].get(texto + "style-name") == "Title"):
                     metadatos["titulo"] = "".join(cuerpo[0].itertext())
@@ -4019,6 +4069,8 @@ def _texto_paquete(ruta, formato, metadatos=None, *, desde_md=False):
             doc = xml(principal, ns_doc + raiz)
             if formato == "docx":
                 cuerpo = obligatorio(doc.find(ns_doc + "body"))
+                if metadatos is not None:
+                    metadatos["saltos_pagina"] = _saltos_docx(cuerpo, ns_doc)
                 if metadatos is not None and len(cuerpo) and cuerpo[0].tag == ns_doc + "p":
                     estilo = cuerpo[0].find(ns_doc + "pPr/" + ns_doc + "pStyle")
                     if estilo is not None:
@@ -4086,6 +4138,16 @@ def _texto_paquete(ruta, formato, metadatos=None, *, desde_md=False):
     except (KeyError, IndexError, StopIteration, zipfile.BadZipFile, ET.ParseError,
             LookupError, zlib.error, EOFError, ValueError, NotImplementedError) as exc:
         raise ValueError("paquete incompleto o XML ilegible") from exc
+
+
+def contar_diapositivas(ruta, formato):
+    """Count referenced slides, including hidden ones, within the package limits."""
+    meta = {}
+    try:
+        _texto_paquete(ruta, formato, meta)
+    except (_SinCobertura, ValueError, OSError):
+        return None
+    return meta.get("n_diapositivas")
 
 
 def _texto_origen(ruta, firma, metadatos=None):
@@ -5382,14 +5444,38 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
                                   sonda.get("alto_pt", 0) * 25.4 / 72),
                                "densidad declarada", "1:1"))
 
+    if sonda_ent.get("firma") == "docx" and cat == "pdf":
+        saltos = sonda_ent.get("saltos_pagina")
+        if not saltos:
+            h.append(_hallazgo(4, "P1", "informativo",
+                               "No se pudieron leer los saltos de página del DOCX." if saltos is None
+                               else "Sin saltos explícitos entre textos del DOCX, no se puede "
+                                    "comprobar la paginación."))
+        elif not sonda.get("arbol_verificado"):
+            h.append(_hallazgo(4, "P1", "informativo",
+                               "Sin un recuento de páginas fiable del PDF no se pueden "
+                               "comprobar los saltos explícitos del DOCX.", saltos + 1))
+        elif sonda["n_paginas"] <= saltos:
+            h.append(_hallazgo(4, "P1", "aviso",
+                               "Los saltos de página explícitos del DOCX requieren al menos "
+                               f"{saltos + 1} páginas. El PDF tiene {sonda['n_paginas']}.",
+                               saltos + 1, sonda["n_paginas"]))
+
     if sonda_ent.get("firma") == "pptx" and sonda.get("firma") == "png":
         n = sonda_ent.get("n_diapositivas")
         if n != 1:
             motivo = (f"La presentación tiene {n} diapositivas." if n else
                       "No se pudo confirmar que la presentación tenga una sola diapositiva.")
-            h.append(_hallazgo(4, "P1", "aviso", motivo +
-                               " El PNG solo incluye una. Use --pagina N para elegir una página del PDF.",
-                               n, 1))
+            seleccion = pedido.get("puede_elegir_pagina")
+            if seleccion is False:
+                consejo = ("Para elegir otra se necesita una ruta por PDF con Ghostscript. "
+                           "Puede exportar la presentación a PDF.")
+            elif seleccion is True:
+                consejo = "Use --pagina N para elegir una página del PDF."
+            else:
+                consejo = "La opción --pagina N requiere una ruta por PDF con Ghostscript."
+            h.append(_hallazgo(4, "P1", "aviso",
+                               f"{motivo} El PNG solo incluye una. {consejo}", n, 1))
 
     # ---------- paginas de PDF ----------
     if cat_e == "pdf" and cat == "imagen" and p.get("pagina_automatica"):
@@ -5656,15 +5742,16 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
                 import libros
             sonda_sal = dict(sonda_sal)
             libros.cotejar(salida, destino, entrada, origen, sonda_sal)
-    if (entrada and sonda_ent and sonda_ent.get("firma") == "pptx"
-            and sonda_sal.get("firma") == "png"):
+    if (entrada and sonda_ent and (sonda_ent.get("firma"), sonda_sal.get("firma"))
+            in {("pptx", "png"), ("docx", "pdf")}):
         t0 = time.perf_counter()
         meta = {}
         try:
-            _texto_paquete(entrada, "pptx", meta)
+            _texto_paquete(entrada, sonda_ent["firma"], meta)
         except (_SinCobertura, ValueError, OSError):
-            meta.clear()  # P1 avisa si no se pudo validar el recuento.
-        sonda_ent = dict(sonda_ent, n_diapositivas=meta.get("n_diapositivas"))
+            meta.clear()  # Discard counts from incomplete packages.
+        campo = "n_diapositivas" if sonda_ent["firma"] == "pptx" else "saltos_pagina"
+        sonda_ent = dict(sonda_ent, **{campo: meta.get(campo)})
         ms["cotejo_documental"] = (time.perf_counter() - t0) * 1000
 
     ms["alfa"] = 0.0
@@ -5730,6 +5817,9 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
                                    (None, "desconocida", "ilegible", "vacio")),
                  "4_pedido": (sonda_ent is not None and not sonda_sal.get("error")
                               and not sonda_ent.get("error")
+                              and (sonda_ent.get("firma") != "docx" or sonda_sal.get("firma") != "pdf"
+                                   or bool(sonda_ent.get("saltos_pagina")
+                                           and sonda_sal.get("arbol_verificado")))
                               and sonda_sal.get("texto_conservado", True) is not None
                               and (sonda_sal.get("firma") not in ("bmp", "ico") or
                                    bool(sonda_ent.get("ancho") and sonda_ent.get("alto")))

@@ -1,0 +1,26 @@
+proyecto,caso,estado,evidencia
+vid-factory/convertagent,I1,valida,CLI y dos rutas HTTP entregaron WebP idénticos con alfa exacto
+vid-factory/convertagent,V1,valida,REST 3/3 y ruta propia 1/1 perdieron la segunda pista sin aviso
+vid-factory/convertagent,D1,valida,PDF de dos páginas con texto e imagen en las tres rutas
+vid-factory/convertagent,B1,valida,Bucle CLI con nueve WebP válidos y error explícito en 10.png
+vid-factory/convertagent,X1,indeterminada,CLI y REST coinciden con la ruta propia pero initialize en /mcp devolvió 404
+C4illin/ConvertX,I1,valida,Vips dio WebP de 2574 B con alfa exacto
+C4illin/ConvertX,I2,invalida,Vips falló y con ImageMagick 3/3 descargas marcadas Done contenían PNG
+C4illin/ConvertX,I3,valida,PNG 1920x1080 con error absoluto medio RGB 0.01715
+C4illin/ConvertX,V1,valida,3/3 MP4 con una de dos pistas de audio y estado Done
+C4illin/ConvertX,D1,valida,PDF de dos páginas con texto e imagen y render coincidente con ConvertAgent
+C4illin/ConvertX,B1,valida,Lote nativo con nueve WebP válidos y décima descarga inhabilitada
+VERT-sh/VERT,I1,valida,WebP de 2574 B con alfa exacto
+VERT-sh/VERT,I3,valida,PNG 1920x1080 con error absoluto medio RGB 0.01715
+VERT-sh/VERT,A1,valida,3/3 FLAC de mono a estéreo con pico de 4095 a 2896 sin aviso
+VERT-sh/VERT,B1,valida,ZIP con nueve WebP y aviso para 10.png con alternativa de motor
+snapotter-hq/SnapOtter,I1,valida,Adaptador image-engine entregó WebP de 2496 B con alfa exacto
+snapotter-hq/SnapOtter,I2,valida,Adaptador image-engine entregó AVIF decodificable de 2772 B
+snapotter-hq/SnapOtter,V1,valida,processV2 devolvió 3/3 MP4 con una sola pista de audio sin aviso al llamador
+snapotter-hq/SnapOtter,B1,valida,Bucle del adaptador con nueve WebP y error de cabecera en el décimo
+snapotter-hq/SnapOtter,O1,valida,runTesseractPdf con Tesseract rápido entregó texto pero leyó 9-4 en lugar de 9-Ñ
+transmute-app/transmute,I1,valida,PillowConverter entregó WebP de 2586 B con alfa exacto
+transmute-app/transmute,I2,valida,PillowConverter entregó AVIF con AV1 y error absoluto medio RGB 1.4059
+transmute-app/transmute,V1,valida,FFmpegConverter perdió la segunda pista en 3/3 MP4 sin avisar al llamador
+transmute-app/transmute,D1,valida,PyPandocConverter redujo dos páginas a una en 3/3 PDF sin aviso de paginación
+transmute-app/transmute,B1,valida,Bucle de PillowConverter con nueve WebP y Truncated File Read en el décimo

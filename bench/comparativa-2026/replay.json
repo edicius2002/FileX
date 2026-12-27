@@ -1,0 +1,627 @@
+[
+  {
+    "case": "A1",
+    "sha256": "c21b63e7ece9d71f4d71ed3009bfaed7b9457f6bc2bf139150f052a2a179a4ed",
+    "magic": "664c61430000002212001200",
+    "path": "R/base/A1.flac",
+    "verdict": "ok_parcial",
+    "issues": [],
+    "channels": 1
+  },
+  {
+    "case": "A1",
+    "sha256": "a9f1a8a54fc7645b3309575c717ed690e13cda4b9206d181174babb960b488d0",
+    "magic": "664c61430000002212001200",
+    "path": "B/vert-out/A1-trivial.flac",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "A2",
+        "fallo",
+        "numero de canales alterado sin pedirlo"
+      ]
+    ],
+    "channels": 2
+  },
+  {
+    "case": "A1",
+    "sha256": "a9f1a8a54fc7645b3309575c717ed690e13cda4b9206d181174babb960b488d0",
+    "magic": "664c61430000002212001200",
+    "path": "B/vert-out/A1-VERT_Multi.flac",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "A2",
+        "fallo",
+        "numero de canales alterado sin pedirlo"
+      ]
+    ],
+    "channels": 2
+  },
+  {
+    "case": "A1",
+    "sha256": "a9f1a8a54fc7645b3309575c717ed690e13cda4b9206d181174babb960b488d0",
+    "magic": "664c61430000002212001200",
+    "path": "B/vert-out/A1b-VERT_Multi.flac",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "A2",
+        "fallo",
+        "numero de canales alterado sin pedirlo"
+      ]
+    ],
+    "channels": 2
+  },
+  {
+    "case": "A1",
+    "sha256": "a9f1a8a54fc7645b3309575c717ed690e13cda4b9206d181174babb960b488d0",
+    "magic": "664c61430000002212001200",
+    "path": "B/vert-out/A1c-VERT_Multi.flac",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "A2",
+        "fallo",
+        "numero de canales alterado sin pedirlo"
+      ]
+    ],
+    "channels": 2
+  },
+  {
+    "case": "A1",
+    "sha256": "8a5403701bea1edf268aa07649e16b6dc68aa7a462d71acdc231d507ab895128",
+    "magic": "664c61438000002210001000",
+    "path": "A/out/web3/A1-0.flac",
+    "verdict": "ok_parcial",
+    "issues": [],
+    "channels": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "31b05de147ed11fce3d0d18b74771a1fbd8f5f60ec87f612a5b1a6fa6fc99398",
+    "magic": "000000206674797069736f6d",
+    "path": "R/base/V1.mp4",
+    "verdict": "ok_parcial",
+    "issues": [],
+    "audio_tracks": 2
+  },
+  {
+    "case": "V1",
+    "sha256": "7e91d6bd14c1c4a905a5d45375dff60fc58a516ba7c4ac794a5bda413a53c1be",
+    "magic": "000000206674797069736f6d",
+    "path": "A/out/convertr/V1/normal/default.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "7e91d6bd14c1c4a905a5d45375dff60fc58a516ba7c4ac794a5bda413a53c1be",
+    "magic": "000000206674797069736f6d",
+    "path": "A/out/convertr/V1/normal/lossless.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "7e91d6bd14c1c4a905a5d45375dff60fc58a516ba7c4ac794a5bda413a53c1be",
+    "magic": "000000206674797069736f6d",
+    "path": "A/out/convertr/V1/normal/max1.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "7e91d6bd14c1c4a905a5d45375dff60fc58a516ba7c4ac794a5bda413a53c1be",
+    "magic": "000000206674797069736f6d",
+    "path": "A/out/convertr/V1/normal/quality.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "7e91d6bd14c1c4a905a5d45375dff60fc58a516ba7c4ac794a5bda413a53c1be",
+    "magic": "000000206674797069736f6d",
+    "path": "A/out/convertr/V1/normal/repeat2.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "7e91d6bd14c1c4a905a5d45375dff60fc58a516ba7c4ac794a5bda413a53c1be",
+    "magic": "000000206674797069736f6d",
+    "path": "A/out/convertr/V1/normal/repeat3.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea",
+    "magic": "000000206674797069736f6d",
+    "path": "B/ca-out/V1-3320-1.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea",
+    "magic": "000000206674797069736f6d",
+    "path": "B/ca-out/V1-3320-2.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea",
+    "magic": "000000206674797069736f6d",
+    "path": "B/ca-out/V1-3320-3.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea",
+    "magic": "000000206674797069736f6d",
+    "path": "B/ca-out/V1-3321-1.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea",
+    "magic": "000000206674797069736f6d",
+    "path": "B/cx-out/V1-1430800-patologico_2pistas.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea",
+    "magic": "000000206674797069736f6d",
+    "path": "B/cx-out/V1-2981300-patologico_2pistas.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea",
+    "magic": "000000206674797069736f6d",
+    "path": "B/cx-out/V1-8100400-patologico_2pistas.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "dc5800b1aac66c9ae2149cbf856f307b89ec577a44bfa8c0ebef80b42723db57",
+    "magic": "000000206674797069736f6d",
+    "path": "B/trans-out/V1-0.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "dc5800b1aac66c9ae2149cbf856f307b89ec577a44bfa8c0ebef80b42723db57",
+    "magic": "000000206674797069736f6d",
+    "path": "B/trans-out/V1-1.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "dc5800b1aac66c9ae2149cbf856f307b89ec577a44bfa8c0ebef80b42723db57",
+    "magic": "000000206674797069736f6d",
+    "path": "B/trans-out/V1-2.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c143d5657d46b39160cb955ab954354b697e2c3dc2ae5d1619da83694e326fc",
+    "magic": "000000206674797069736f6d",
+    "path": "B/snap-out/V1-1.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c143d5657d46b39160cb955ab954354b697e2c3dc2ae5d1619da83694e326fc",
+    "magic": "000000206674797069736f6d",
+    "path": "B/snap-out/V1-2.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "1c143d5657d46b39160cb955ab954354b697e2c3dc2ae5d1619da83694e326fc",
+    "magic": "000000206674797069736f6d",
+    "path": "B/snap-out/V1-3.mp4",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "V3",
+        "fallo",
+        "numero de pistas de audio distinto del esperado"
+      ]
+    ],
+    "audio_tracks": 1
+  },
+  {
+    "case": "V1",
+    "sha256": "3abcbc518323ba2f59d8a965e5285b86080b3cc151b58c93d87b9731bb6ef52c",
+    "magic": "0000001c6674797069736f6d",
+    "path": "A/out/web3/V1-0.mp4",
+    "verdict": "ok_parcial",
+    "issues": [],
+    "audio_tracks": 2
+  },
+  {
+    "case": "V1",
+    "sha256": "3abcbc518323ba2f59d8a965e5285b86080b3cc151b58c93d87b9731bb6ef52c",
+    "magic": "0000001c6674797069736f6d",
+    "path": "A/out/web3/V1-1.mp4",
+    "verdict": "ok_parcial",
+    "issues": [],
+    "audio_tracks": 2
+  },
+  {
+    "case": "V1",
+    "sha256": "3abcbc518323ba2f59d8a965e5285b86080b3cc151b58c93d87b9731bb6ef52c",
+    "magic": "0000001c6674797069736f6d",
+    "path": "A/out/web3/V1-2.mp4",
+    "verdict": "ok_parcial",
+    "issues": [],
+    "audio_tracks": 2
+  },
+  {
+    "case": "D1",
+    "sha256": "de967d4ec45a0068a8c78ed15293fd070f36447f9da73aa9a43af8eb9a2ec30c",
+    "magic": "255044462d312e370a25c3a4",
+    "path": "R/base/D1.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "230c94c5bc3df540d8b02c124c6f4094f5bb6755f9dbf28c8410f63389492e30",
+    "magic": "255044462d312e370a25e4f0",
+    "path": "A/out/convertr/D1/normal/default.pdf",
+    "verdict": "aviso",
+    "issues": [
+      [
+        "P1",
+        "aviso",
+        "no se pudo validar el arbol de paginas"
+      ]
+    ]
+  },
+  {
+    "case": "D1",
+    "sha256": "db407bac9311d25ff17ed55e3694a8f22a9b25ac7d20ce6147ac97538cff5d1d",
+    "magic": "255044462d312e370a25e4f0",
+    "path": "A/out/convertr/D1/normal/lossless.pdf",
+    "verdict": "aviso",
+    "issues": [
+      [
+        "P1",
+        "aviso",
+        "no se pudo validar el arbol de paginas"
+      ]
+    ]
+  },
+  {
+    "case": "D1",
+    "sha256": "52ddaa6bdfe85150770e1ade316fea24cd8e01e456af7017447597da2bb1b766",
+    "magic": "255044462d312e370a25e4f0",
+    "path": "A/out/convertr/D1/normal/max1.pdf",
+    "verdict": "aviso",
+    "issues": [
+      [
+        "P1",
+        "aviso",
+        "no se pudo validar el arbol de paginas"
+      ]
+    ]
+  },
+  {
+    "case": "D1",
+    "sha256": "19a2b7a17569225ac70e5d8d56f9079eae92a5f9aa99c33a44513c03f5c7fe06",
+    "magic": "255044462d312e370a25c3a4",
+    "path": "A/out/convertr/D1/normal/quality.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "948f6190776918ec0edad8f4852740a62be0bd1677891dd13f17e48233632869",
+    "magic": "255044462d312e370a25c3a4",
+    "path": "B/ca-out/D1-3320-1.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "f2f855d5564060bfda1f8eb5ad0f820fcd75f7870f8cdb7060c97e89dd0b1633",
+    "magic": "255044462d312e370a25c3a4",
+    "path": "B/ca-out/D1-3321-1.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "a39a0cdf1690bd76bd21276159fe1871d74f00db031a6a9da39dc875550d4db8",
+    "magic": "255044462d312e370a25c3a4",
+    "path": "B/ca-out/D1-cli.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "a39a0cdf1690bd76bd21276159fe1871d74f00db031a6a9da39dc875550d4db8",
+    "magic": "255044462d312e370a25c3a4",
+    "path": "B/ca-out/D1.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "4de0ea0946a9cd85cb1ba91dda9e8600b898053d44993e88952c34726df4e867",
+    "magic": "255044462d312e370a25c3a4",
+    "path": "B/cx-out/D1-8096900-D1.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "6d17d7f6c6a66056d0ee931f47dd0c8e51d1c7955c41ba2920f503be30f63d7d",
+    "magic": "255044462d312e370a25f09f",
+    "path": "B/trans-out/D1.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "6d17d7f6c6a66056d0ee931f47dd0c8e51d1c7955c41ba2920f503be30f63d7d",
+    "magic": "255044462d312e370a25f09f",
+    "path": "B/trans-out/D1b.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "6d17d7f6c6a66056d0ee931f47dd0c8e51d1c7955c41ba2920f503be30f63d7d",
+    "magic": "255044462d312e370a25f09f",
+    "path": "B/trans-out/D1c.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "D1",
+    "sha256": "3db033e8487395d4b33b129cbbd6ab4df598cbb89028e6480301c9af6bae5709",
+    "magic": "255044462d312e370a25c3a4",
+    "path": "C/gotenberg/D1/1/D1.pdf",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "I2",
+    "sha256": "c470b4ddaaba9fc3c8f803babe35191019bbf01d73da8b6a542d387686247d93",
+    "magic": "0000001c6674797061766966",
+    "path": "R/base/I2.avif",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "I2",
+    "sha256": "b59d75dbec3cdf5e11e80f263e5355776e111d67425194f9d050882328faa2ca",
+    "magic": "89504e470d0a1a0a0000000d",
+    "path": "B/cx-out/I2im-0503300-tipico.avif",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "G3",
+        "fallo",
+        "la firma real no corresponde a la extension pedida"
+      ]
+    ]
+  },
+  {
+    "case": "I2",
+    "sha256": "25a91066dfeddcd07b0abac5ded3c79b16fd22f3f050368ffe17752cf13307cf",
+    "magic": "89504e470d0a1a0a0000000d",
+    "path": "B/cx-out/I2im-3028500-tipico.avif",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "G3",
+        "fallo",
+        "la firma real no corresponde a la extension pedida"
+      ]
+    ]
+  },
+  {
+    "case": "I2",
+    "sha256": "530e38053d70dc85a581e77fecf2004b6419e9d12616497ec50e2dacd64c4bda",
+    "magic": "89504e470d0a1a0a0000000d",
+    "path": "B/cx-out/I2im-7477600-tipico.avif",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "G3",
+        "fallo",
+        "la firma real no corresponde a la extension pedida"
+      ]
+    ]
+  },
+  {
+    "case": "I2",
+    "sha256": "e0ccd8eeab91a2a7fea7d3c4060e04f2cd2c8af9b07796d2d12b2ae297fa346a",
+    "magic": "0000001c6674797061766966",
+    "path": "B/snap-out/I2.avif",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "I2",
+    "sha256": "8e70d2901707d08c526aa90255c59bd24bc8edd84a1703b22b29b8ed84ce930c",
+    "magic": "000000206674797061766966",
+    "path": "B/trans-out/I2.avif",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "I2",
+    "sha256": "5c7b7475e3d44a051d2c8b6ad059c9df91f58e651e949d1a0603f501b11cb68b",
+    "magic": "0000001c6674797061766966",
+    "path": "A/out/web3/I2-0.avif",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "I2",
+    "sha256": "5c7b7475e3d44a051d2c8b6ad059c9df91f58e651e949d1a0603f501b11cb68b",
+    "magic": "0000001c6674797061766966",
+    "path": "A/out/web3/I2-1.avif",
+    "verdict": "ok_parcial",
+    "issues": []
+  },
+  {
+    "case": "I2",
+    "sha256": "e645f85a6eec4e4d50f29f6b5336cf4916f2ed196e43913f04ca80e9bc1d0953",
+    "magic": "89504e470d0a1a0a0000000d",
+    "path": "R/mal.avif",
+    "verdict": "fallo",
+    "issues": [
+      [
+        "G3",
+        "fallo",
+        "la firma real no corresponde a la extension pedida"
+      ]
+    ]
+  }
+]

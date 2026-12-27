@@ -13,9 +13,46 @@ from tempfile import TemporaryDirectory
 import tomllib
 
 
+def comprobar_certificacion(ejecutar, cli, env, base, motores):
+    """Exercise the installed CLI with a fresh cache, an import and a cache hit."""
+    informe = base / "certificacion.json"
+    resumen = {}
+    for fase, opciones in (
+        ("local", ["--repetir", "--exportar", informe]),
+        ("importar", ["--importar", informe]),
+        ("reutilizar", []),
+    ):
+        if fase == "importar":
+            env["FILEX_CACHE_DIR"] = str(base / "segunda-cache")
+        resultado = json.loads(ejecutar(cli, "certificar", "--json", "--timeout", "210",
+                                       *opciones, timeout=3600))
+        if set(resultado["motores"]) != set(motores):
+            raise RuntimeError(f"{fase}: se necesitan los seis motores")
+        medidas = {}
+        for nombre, motor in resultado["motores"].items():
+            filas = motor["aristas"]
+            if not filas or len(filas) != motores[nombre]["total"]:
+                raise RuntimeError(f"{fase}: catálogo incompleto de {nombre}")
+            if fase == "reutilizar" and (motor["evaluadas"] or motor["reutilizadas"] != len(filas)):
+                raise RuntimeError(f"{nombre} no reutilizó todos los resultados")
+            for par, fila in filas.items():
+                if fila["importada"] != (fase != "local"):
+                    raise RuntimeError(f"{fase}: origen inesperado de {nombre} {par}")
+                medidas[nombre, par] = (fila["veredicto"], fila["cobertura"])
+        if fase == "local":
+            resumen = medidas
+        elif medidas != resumen:
+            raise RuntimeError(f"{fase}: cambiaron los veredictos o la cobertura")
+        print(f"{fase} · {len(medidas)} aristas", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sin-red", action="store_true")
+    parser.add_argument("--certificar", action="store_true",
+                        help="medir los seis motores y verificar la importación y reutilización")
+    parser.add_argument("--guardar-en", type=Path, metavar="DIRECTORIO",
+                        help="conservar el wheel verificado sin reemplazar archivos")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     with TemporaryDirectory(prefix="filex paquete ") as temporal:
@@ -30,9 +67,9 @@ def main():
         env.pop("PYTHONPATH", None)
         env.pop("PYTHONHOME", None)
 
-        def ejecutar(*orden):
+        def ejecutar(*orden, timeout=180):
             return subprocess.check_output(orden, env=env, cwd=base, text=True,
-                                           encoding="utf-8", timeout=180).strip()
+                                           encoding="utf-8", timeout=timeout).strip()
 
         opciones = ["--no-index", "--no-build-isolation"] if args.sin_red else []
         ejecutar(sys.executable, "-m", "pip", "wheel", "--no-deps", *opciones, str(fuente))
@@ -61,6 +98,16 @@ def main():
         if not esperados <= inventario["motores"].keys():
             raise RuntimeError("faltan adaptadores en la instalación")
         print(f"{wheel.name} instalado, CLI operativa y {len(originales)} sondeos íntegros")
+        if args.certificar:
+            if not all(inventario["motores"][m]["disponible"] for m in esperados):
+                raise RuntimeError("se necesitan los seis motores disponibles")
+            comprobar_certificacion(ejecutar, cli, env, base, inventario["motores"])
+        if args.guardar_en:
+            args.guardar_en.mkdir(parents=True, exist_ok=True)
+            destino = args.guardar_en / wheel.name
+            with wheel.open("rb") as fuente_wheel, destino.open("xb") as salida:
+                shutil.copyfileobj(fuente_wheel, salida)
+            print(destino)
 
 
 if __name__ == "__main__":

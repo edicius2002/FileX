@@ -151,7 +151,7 @@ python scripts/renovar_sondeos.py informe.json --escribir
 python -X utf8 -m unittest pruebas.test_sondeo
 ```
 
-Before running `--escribir`, review failures, warnings, and exclusions. The script checks environment compatibility and the local origin of selected measurements. Each invocation also runs Calibre's internal EPUB-to-EPUB step with a temporary sample. The CLI excludes same-format conversions. Only `--escribir` replaces the five JSON files under `filex/sondeo`. Review their 173 entries and keep the report outside Git. Changing the Docker image invalidates 41 document probes.
+Before running `--escribir`, review failures, warnings, and exclusions. The script checks environment compatibility and the local origin of selected measurements. Each invocation also runs Calibre's internal EPUB-to-EPUB step with a temporary sample. The CLI excludes same-format conversions. Only `--escribir` replaces the five JSON files under `filex/sondeo`. Review their 174 entries and keep the report outside Git. Changing the Docker image invalidates 42 document probes.
 
 ### Test native engines in a Linux container
 
@@ -192,7 +192,7 @@ For GIF to PDF or TIFF, FileX composites each frame before writing its page.
 ### Select a page or slide
 Ghostscript produces one image when rendering PDF to JPEG or PNG. The same applies to BMP through PDF. Without a page number, FileX uses the first page and warns when the source has multiple pages or the count is uncertain. Convert PDF to TIFF to retain all pages. The planner prefers TIFF as an intermediate for ICO and BMP.
 
-Use `--pagina N`, starting at 1. For PPTX to JPEG or PNG this selects a route through PDF, even when LibreOffice can export PNG directly. Direct PPTX-to-PNG export produces one image. FileX warns if the presentation contains multiple slides, including hidden slides, or if the count is unknown. With `--pagina N`, the index refers to the intermediate PDF, which may omit hidden slides. ODP is available as a destination. The catalog currently has no ODP-to-image route.
+Use `--pagina N`, starting at 1. For PPTX or ODP to JPEG or PNG this selects a route through PDF, even when LibreOffice can export PNG directly. Direct PPTX-to-PNG export produces one image. FileX warns if the presentation contains multiple slides, including hidden slides, or if the count is unknown. It suggests `--pagina` only when the installed engines support that route. The index refers to the intermediate PDF, which may omit hidden slides.
 
 ```powershell
 filex plan diapositivas.pptx segunda.jpg --pagina 2
@@ -208,6 +208,34 @@ fx.convertir("libro.mobi", "pagina.bmp", {"pagina": 2})
 ```
 
 An invalid page or a route that does not render PDF through Ghostscript leaves any prior output intact. Choose either `--pagina` or `--fotograma`. For image-to-PDF conversions, `dpi` always means dots per inch, even if the original PNG uses pixels per centimeter.
+
+### Export all pages
+
+Choose a new folder under an existing writable directory. Ghostscript renders the pages. For PPTX and ODP, FileX first creates one PDF using LibreOffice.
+
+```sh
+python -m filex --raiz . exportar-paginas diapositivas.pptx imagenes --json
+python -m filex --raiz . exportar-paginas informe.pdf fotos --formato jpg
+```
+
+The first command writes `imagenes/pagina-001.png`, `imagenes/pagina-002.png` and so on. The JSON includes the intermediate PDF verdict, if applicable, and coverage and findings per page. In Python, use `fx.exportar_paginas("diapositivas.odp", "imagenes", formato="png")`. Inspect the returned conversion's `ok`, `veredicto` and `saltos`. The timeout applies to each engine invocation.
+
+For HTTP, send the following body to `POST /convertir`. For MCP, pass the same fields to `convert`. Use absolute paths inside the configured roots.
+
+```json
+{
+  "entrada": "C:/trabajo/diapositivas.odp",
+  "salida": "C:/trabajo/imagenes",
+  "todas_las_paginas": true,
+  "formato_destino": "jpg"
+}
+```
+
+Omit `parametros`. The default format is PNG. Use the returned `job_id` to request `accion="resultado"`. Successful results include `paginas`, `directorio_salida` and a filename pattern such as `pagina-%03d.jpg`, with numbering from 1. Check `veredictos` and the intermediate PDF verdict when present. A failed export reports zero published pages and identifies `pagina_fallida` when the failure occurred during a page conversion.
+
+FileX checks each image before publishing the folder. It refuses an existing destination, a failed page, a slide count mismatch (including omitted hidden slides) or a PDF whose page tree it cannot validate. The tree check supports a subset of PDF layouts up to 32 MiB and 4,096 objects. It limits decompression to 2 MiB and parsing to 100,000 tokens. Individual page selection remains available for other PDFs. The checks establish counts and file properties. Review the rendered images for layout and text fidelity.
+
+For DOCX to PDF, FileX compares the minimum page count implied by explicit breaks between visible body text with the verified PDF count. This includes text in hyperlinks and static content controls within the supported nesting depth. A shortfall raises `P1`. With complex fields, missing traceable breaks or an unreliable page count, `4_pedido` is false. Extra pages from natural wrapping are allowed. The check cannot establish exact break positions.
 
 ### Export icons
 Each ICO image fits within 256 × 256 pixels. FileX preserves the aspect ratio and warns when it reduces an image. Smaller images retain their dimensions by default. For `ancho` or `alto`, specify an integer from 1 to 256. Incompatible dimensions prevent publication. For example, a 320 × 180 image becomes 256 × 144.
@@ -292,6 +320,25 @@ one-based step. For example, `4_alfa` means the verifier could not establish
 whether a required input or output plane used transparency. For strict batches, require
 `estado == "completed"` and `veredictos.ok == n`. The `convertidos` count also
 includes partial results and warnings. Cancelled batches count only attempted files.
+
+New batch results include `fallos`, with up to 20 entries ordered by the original
+input list. Each entry has a one-based `indice` and a controlled `motivo`. To collect
+another page, pass the returned `siguiente_pagina_fallos` value as `pagina_fallos`
+to the same job. For example, use `job(job_id, accion="resultado", pagina_fallos=2)`
+or `GET /trabajos/{id}?accion=resultado&pagina_fallos=2`. Counts apply to the
+whole job. Older records may have counts alone.
+
+After correcting the inputs, submit a new batch containing only
+`[entradas[f["indice"] - 1] for f in fallos]` using the failures collected across
+all pages. Keep the original input order until you have mapped the indices.
+Unattempted items in a cancelled job require separate handling.
+
+For transient failures, set `reintentos` to 1 or 2 in MCP `batch` or HTTP
+`POST /lote`. The default is 0. Only a timeout or an occupied destination
+qualifies. FileX waits 250 ms before the first retry and 500 ms before the second.
+Cancellation interrupts the wait. When enabled, `reintentos_realizados` counts
+extra attempts across the job. Each input contributes one final verdict.
+Correct rejected files before submitting them again.
 
 ## 6. Experimental OCR
 

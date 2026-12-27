@@ -1,14 +1,23 @@
 """R6 · Eliminar la diapositiva automática sin borrar el texto del libro."""
 
+import io
+import json
 import shutil
+import sys
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from filex import invocacion, motor_contenedor, verificador
+from filex import cli, invocacion, motor_contenedor, verificador
 from filex.certificacion import _TEXTO
+from filex.grafo import Arista
+from filex.nucleo import FileX
 from pruebas import test_verificacion_cobertura as documentos
+from pruebas.test_pdf_comprimido import CATALOGO, PAGINA, PAGINAS, documento
 from pruebas.test_recursos_r4 import INTERIOR, PORTADA, _libro
 
 
@@ -112,3 +121,115 @@ class Presentaciones(documentos.Cobertura):
         pptx = self.convertir(motor_contenedor.PandocEnContenedor(), libro, "pptx")
         self.assertIn("Ilustración", verificador._texto_paquete(pptx, "pptx"))
         self.comprobar(str(libro), str(pptx), "aviso", "D9")
+
+
+class _Raster:
+    disponible = True
+    nombre = "ghostscript"
+    aristas = [Arista("pdf", "png", nombre, rasteriza=True)]
+
+    def __init__(self):
+        self.paginas = []
+        self.corrupta = None
+
+    def orden(self, entrada, salida, pedido, **kwargs):
+        pagina = pedido["pagina"]
+        self.paginas.append(pagina)
+        datos = b"invalid" if self.corrupta == pagina else PORTADA
+        return [sys.executable, "-c", "import sys; open(sys.argv[1],'wb').write("
+                + repr(datos) + ")", salida]
+
+
+class ExportarPaginas(unittest.TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.entrada = self.base / "dos.pdf"
+        dos = b"<</Type/Pages/Count 2/Kids[3 0 R 4 0 R]>>"
+        self.entrada.write_bytes(documento(CATALOGO, dos, PAGINA, PAGINA))
+        self.destino = self.base / "serie"
+        self.motor = _Raster()
+        self.enterContext(patch("filex.nucleo._motores.sondear_todos", return_value=[self.motor]))
+        self.fx = FileX([str(self.base)])
+
+    def exportar(self):
+        return self.fx.exportar_paginas(str(self.entrada), str(self.destino))
+
+    def test_cli_verifica_y_numera_en_orden(self):
+        salida = io.StringIO()
+        with redirect_stdout(salida):
+            rc = cli.main(["--raiz", str(self.base), "exportar-paginas", str(self.entrada),
+                           str(self.destino), "--json"])
+        self.assertEqual(rc, 0, salida.getvalue())
+        paginas = json.loads(salida.getvalue())["paginas"]
+        self.assertEqual([p["pagina"] for p in paginas], [1, 2])
+        self.assertEqual(self.motor.paginas, [1, 2])
+        for i, p in enumerate(paginas, 1):
+            self.assertTrue(p["cobertura"]["5_escritura"])
+            ruta = self.destino / f"pagina-{i:03d}.png"
+            self.assertEqual(Path(p["salida"]), ruta)
+            self.assertEqual(ruta.read_bytes(), PORTADA)
+        self.assertEqual(len(list(self.destino.iterdir())), 2)
+
+    def test_fallo_de_verificacion_no_publica_nada_y_se_puede_reintentar(self):
+        self.motor.corrupta = 2
+        fallo = self.exportar()
+        self.assertFalse(fallo.ok)
+        self.assertIn("2", fallo.motivo)
+        self.assertEqual(list(self.base.iterdir()), [self.entrada])
+        self.motor.corrupta = None
+        self.assertTrue(self.exportar().ok)
+
+    def test_no_reemplaza_carpeta_ni_sale_de_la_raiz(self):
+        self.destino.mkdir()
+        self.assertFalse(self.exportar().ok)
+        fuera = str(self.base.parent / (self.base.name + "-fuera"))
+        self.assertFalse(self.fx.exportar_paginas(str(self.entrada), fuera).ok)
+        self.assertEqual(self.motor.paginas, [])
+
+    def test_no_acepta_un_recuento_estimado_o_una_ruta_sin_ghostscript(self):
+        self.entrada.write_bytes(b"%PDF-1.4\n/Type /Page\n%%EOF")
+        self.assertFalse(self.exportar().ok)
+        with patch("filex.nucleo._motores.sondear_todos", return_value=[]):
+            fallo = FileX().exportar_paginas(str(self.entrada), str(self.destino))
+        self.assertIn("Ghostscript", fallo.motivo)
+        self.assertEqual(self.motor.paginas, [])
+        self.assertFalse(self.destino.exists())
+
+    def test_odp_exige_todas_las_diapositivas_y_solo_crea_un_pdf(self):
+        self.assertIn(("odp", "pdf"), motor_contenedor.LibreOfficeEnContenedor._DECLARADAS)
+        original = self.entrada.read_bytes()
+        self.entrada = self.base / "dos.odp"
+        partes = documentos.odf("", "presentation")
+        pagina = '<d:page xmlns:d="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"/>'
+        partes["content.xml"] = partes["content.xml"].replace("<t:p></t:p>", pagina * 2)
+        with ZipFile(self.entrada, "w") as paquete:
+            for nombre, contenido in partes.items():
+                paquete.writestr(nombre, contenido)
+
+        class Presentacion:
+            nombre = "presentacion"
+            disponible = True
+            aristas = [Arista("odp", "pdf", nombre)]
+            llamadas = 0
+            pdf = documento(CATALOGO, PAGINAS, PAGINA)
+
+            def orden(self, entrada, salida, pedido, **kwargs):
+                self.llamadas += 1
+                return [sys.executable, "-c", "import sys; open(sys.argv[1],'wb').write("
+                        + repr(self.pdf) + ")", salida]
+
+        office = Presentacion()
+        with patch("filex.nucleo._motores.sondear_todos", return_value=[office, self.motor]):
+            self.fx = FileX([str(self.base)])
+        fallo = self.exportar()
+        self.assertFalse(fallo.ok)
+        self.assertIn("2 diapositivas", fallo.motivo)
+        self.assertFalse(self.destino.exists())
+        self.assertEqual(self.motor.paginas, [])
+        office.pdf = original
+        office.llamadas = 0
+        resultado = self.exportar()
+        self.assertTrue(resultado.ok, resultado.motivo)
+        self.assertEqual(office.llamadas, 1)
+        self.assertEqual(self.motor.paginas, [1, 2])
+        self.assertEqual(len(resultado.saltos), 3)

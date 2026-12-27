@@ -1,0 +1,32 @@
+proyecto,caso,estado,evidencia
+Mark1708/convertr,I1,valida,WebP 200×200 y 40000 valores alfa intactos por CLI y REST
+Mark1708/convertr,V1,valida,3/3 MP4 con una sola pista de audio a 440 Hz sin aviso y mismo SHA con las tres políticas adicionales
+Mark1708/convertr,D1,valida,3/3 PDF de una página con texto e imagen sin aviso por defecto. Quality conserva las dos
+Mark1708/convertr,G1,sin_soporte,API not_found y CLI rechaza PPTX a JPG con las cuatro políticas
+Mark1708/convertr,G2,sin_soporte,API not_found y CLI rechaza EPUB a RTF con las cuatro políticas
+Mark1708/convertr,G3,sin_soporte,Sin ruta inicial G1 ni G2 para retirar un motor en este entorno
+Mark1708/convertr,X1,valida,CLI y HTTP con I1 idéntico y D1 en una sola página con el mismo texto e imagen
+p2r3/convert,I1,valida,a65b5d6 publicado. WebP 200×200 con alfa idéntica por canvasToBlob tras dos rutas fallidas
+p2r3/convert,I2,valida,a65b5d6 publicado. AVIF 1920×1080 decodificable con variación de una unidad alfa en 1320 píxeles
+p2r3/convert,V1,valida,a65b5d6 publicado. 3/3 MP4 con ambas pistas AAC de 440 y 880 Hz
+p2r3/convert,A1,valida,a65b5d6 publicado. PCM s16le idéntico en las 352800 muestras
+p2r3/convert,G1,valida,a65b5d6 publicado. 3/3 JPEG de 420×595 con ambos títulos en una imagen sin colores ni diseño y sin aviso
+p2r3/convert,G2,invalida,a65b5d6 publicado. Fragmento sin cabecera RTF. Pandoc recupera texto e imagen pero LibreOffice muestra los códigos
+p2r3/convert,G3,valida,a65b5d6 publicado. Al bloquear MuPDF el sitio avisa y cambia a PDF intermedio con dos JPEG correctos de 1280×720
+ogfrench/frogConvert,I1,bloqueada,3.6.2 MCP Essentials no ofrece el par. REST no arranca y fuera de Essentials falla la carga de ImageMagick WASM
+ogfrench/frogConvert,I2,bloqueada,3.6.2 MCP sin ruta hacia AVIF y motor de imágenes WASM inaccesible en el paquete Linux
+ogfrench/frogConvert,V1,bloqueada,3.6.2 MCP sin ruta ejecutable MKV a MP4 en el paquete Linux. REST no accesible
+ogfrench/frogConvert,G1,bloqueada,3.6.2 MCP no devuelve ruta para PPTX a JPG en el paquete Linux
+ogfrench/frogConvert,G2,bloqueada,3.6.2 MCP no devuelve ruta y no carga el recurso WASM de Pandoc
+ogfrench/frogConvert,G3,bloqueada,3.6.2 MCP sin ruta inicial G1 o G2 en este paquete
+ogfrench/frogConvert,X1,bloqueada,3.6.2 MCP Essentials rechazó I1 y D1. No hubo API REST para el cotejo
+kegouro/Omniconvert,I3,sin_soporte,El registro de 17 pares y la CLI rechazan JPG a PNG y tampoco existe ruta desde JPEG
+kegouro/Omniconvert,A1,sin_soporte,La CLI rechaza WAV a FLAC. MP3 a WAV es la única arista de audio
+kegouro/Omniconvert,D1,sin_soporte,La CLI rechaza DOCX a PDF. El destino de DOCX es MD
+kegouro/Omniconvert,G1,sin_soporte,El registro no incluye PPTX y la CLI rechaza la ruta a JPG
+kegouro/Omniconvert,G2,sin_soporte,No hay EPUB ni RTF en el registro y la CLI rechaza el par
+kegouro/Omniconvert,G3,sin_soporte,No existe ruta G1 ni G2 antes de retirar dependencias
+kegouro/Omniconvert,O1,sin_soporte,La CLI rechaza PDF a TXT. Los destinos registrados de PDF son MD y MD-SCI
+danvergara/morphos,I1,valida,Imagen oficial por digest. HTTP 200 en 3/3 y WebP de 200×200 con alfa exacta
+danvergara/morphos,I2,valida,Imagen oficial por digest. HTTP 200 en 3/3 y AVIF real de 1920×1080
+danvergara/morphos,I3,valida,Imagen oficial por digest. HTTP 200 en 3/3 y PNG de 1920×1080 con diferencias RGB

@@ -359,6 +359,103 @@ class Documentos(Cobertura):
                 z.writestr(nombre, datos)
         return str(salida)
 
+    def docx_con_cuerpo(self, cuerpo):
+        partes = ooxml("")
+        ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        partes["word/document.xml"] = (
+            f'<w:document xmlns:w="{ns}"><w:body>{cuerpo}</w:body></w:document>')
+        return self.paquete("docx", partes)
+
+    def test_pdf_alerta_si_un_salto_explicito_del_docx_no_cabe(self):
+        from pruebas.test_pdf_comprimido import CATALOGO, PAGINAS, PAGINA, documento
+        entrada = self.docx_con_cuerpo(
+            '<w:p><w:r><w:t>Confidencial</w:t></w:r></w:p>'
+            '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+            '<w:p><w:r><w:t>Dos</w:t></w:r></w:p>')
+        # The CalRGB white point in D1 uses decimals without a leading zero.
+        color = b"<</WhitePoint[.95046 1 1.08906]>>"
+        una = self.guardar("una.pdf", documento(CATALOGO, PAGINAS, PAGINA, color))
+        informe = self.comprobar(entrada, una, "aviso", "P1")
+        aviso, = (h for h in informe["hallazgos"] if h["regla"] == "P1")
+        self.assertEqual((aviso["punto"], aviso["esperado"], aviso["obtenido"]), (4, 2, 1))
+        self.assertIn("salto", aviso["mensaje"])
+        dos = b"<</Type/Pages/Count 2/Kids[3 0 R 4 0 R]>>"
+        correcto = self.guardar("dos.pdf", documento(CATALOGO, dos, PAGINA, PAGINA, color))
+        self.comprobar(entrada, correcto)
+
+    def test_pdf_sin_arbol_validado_no_prueba_que_falten_paginas(self):
+        from pruebas.test_pdf_comprimido import CATALOGO, PAGINAS, PAGINA, documento
+        entrada = self.docx_con_cuerpo(
+            '<w:p><w:r><w:t>Uno</w:t><w:br w:type="page"/><w:t>Dos</w:t></w:r></w:p>')
+        for datos, estado in ((b"%PDF-1.7\n/Type /Page\n", "ok_parcial"),
+                              (documento(CATALOGO, PAGINAS, PAGINA, cortar=True), "aviso")):
+            with self.subTest(estado=estado):
+                salida = self.guardar("dudoso.pdf", datos)
+                informe = self.comprobar(entrada, salida, estado, "P1")
+                self.assertFalse(informe["cobertura"]["4_pedido"])
+                hallazgo, = (h for h in informe["hallazgos"] if h["punto"] == 4)
+                self.assertEqual(hallazgo["severidad"], "informativo")
+                self.assertIsNone(hallazgo["obtenido"])
+
+    def test_pdf_cota_minima_no_duplica_saltos_ni_exige_un_total_exacto(self):
+        from pruebas.test_pdf_comprimido import CATALOGO, PAGINA, documento
+        entrada = self.docx_con_cuerpo(
+            '<w:p><w:r><w:t>Uno</w:t><w:br w:type="page"/></w:r></w:p>'
+            '<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>Dos</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pageBreakBefore w:val="off"/></w:pPr><w:r><w:t>Dos</w:t></w:r></w:p>'
+            '<w:p><w:pPr><w:pageBreakBefore w:val="1"/></w:pPr><w:r><w:t>Tres</w:t></w:r></w:p>')
+        dos = b"<</Type/Pages/Count 2/Kids[3 0 R 4 0 R]>>"
+        corto = self.guardar("dos.pdf", documento(CATALOGO, dos, PAGINA, PAGINA))
+        informe = self.comprobar(entrada, corto, "aviso", "P1")
+        aviso, = (h for h in informe["hallazgos"] if h["regla"] == "P1")
+        self.assertEqual((aviso["esperado"], aviso["obtenido"]), (3, 2))
+        cuatro = b"<</Type/Pages/Count 4/Kids[3 0 R 4 0 R 5 0 R 6 0 R]>>"
+        largo = self.guardar("cuatro.pdf", documento(CATALOGO, cuatro, *[PAGINA] * 4))
+        self.comprobar(entrada, largo)
+
+    def test_docx_sigue_enlaces_y_controles_estaticos_en_orden(self):
+        from pruebas.test_pdf_comprimido import CATALOGO, PAGINAS, PAGINA, documento
+        salida = self.guardar("una.pdf", documento(CATALOGO, PAGINAS, PAGINA))
+        entrada = self.docx_con_cuerpo(
+            '<w:sdt><w:sdtPr><w:alias w:val="Inicio"/></w:sdtPr><w:sdtContent>'
+            '<w:p><w:hyperlink w:anchor="uno"><w:r><w:t>Uno</w:t><w:br w:type="page"/>'
+            '</w:r></w:hyperlink><w:r><w:t>Dos</w:t></w:r></w:p></w:sdtContent></w:sdt>'
+            '<w:p><w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>'
+            '<w:r><w:br w:type="page"/><w:t>Tres</w:t></w:r></w:sdtContent></w:sdt></w:p>')
+        informe = self.comprobar(entrada, salida, "aviso", "P1")
+        aviso, = (h for h in informe["hallazgos"] if h["regla"] == "P1")
+        self.assertEqual((aviso["esperado"], aviso["obtenido"]), (3, 1))
+
+    def test_docx_sin_saltos_trazables_deja_cobertura_parcial(self):
+        from pruebas.test_pdf_comprimido import CATALOGO, PAGINAS, PAGINA, documento
+        salida = self.guardar("una.pdf", documento(CATALOGO, PAGINAS, PAGINA))
+        salto = '<w:br w:type="page"/>'
+        parrafo = '<w:p><w:r><w:t>Confidencial</w:t></w:r></w:p>'
+        for contenido in (
+            parrafo,
+            '<w:p><w:r>' + salto + '</w:r></w:p>' + parrafo,
+            parrafo + '<w:p><w:r>' + salto + '</w:r></w:p>',
+            parrafo + '<w:p><w:r><w:br/><w:lastRenderedPageBreak/></w:r></w:p>' + parrafo,
+            parrafo + '<w:p><w:del><w:r>' + salto + '</w:r></w:del></w:p>' + parrafo,
+            parrafo + '<w:p><w:r><w:rPr><w:vanish/></w:rPr>' + salto + '</w:r></w:p>' + parrafo,
+            parrafo + '<w:p><w:sdt><w:sdtPr><w:dataBinding/></w:sdtPr><w:sdtContent>'
+            '<w:r>' + salto + '</w:r></w:sdtContent></w:sdt></w:p>' + parrafo,
+            parrafo + '<w:p><w:sdt><w:sdtPr><w:showingPlcHdr/></w:sdtPr><w:sdtContent>'
+            '<w:r>' + salto + '</w:r></w:sdtContent></w:sdt></w:p>' + parrafo,
+            parrafo + '<w:p><w:hyperlink><w:r><w:rPr><w:vanish/></w:rPr>' + salto
+            + '</w:r></w:hyperlink></w:p>' + parrafo,
+            parrafo + '<w:p><w:r><w:fldChar w:fldCharType="begin"/>' + salto
+            + '<w:fldChar w:fldCharType="end"/></w:r></w:p>' + parrafo,
+            parrafo + '<w:p>' + '<w:sdt><w:sdtContent>' * 50 + '<w:r>' + salto + '</w:r>'
+            + '</w:sdtContent></w:sdt>' * 50 + '</w:p>' + parrafo,
+            parrafo + '<w:p><w:r>' + salto + '</w:r></w:p>' + parrafo + ' ' * (4 << 20),
+            '<w:p>',
+        ):
+            with self.subTest(inicio=contenido[:100], longitud=len(contenido)):
+                entrada = self.docx_con_cuerpo(contenido)
+                informe = self.comprobar(entrada, salida, "ok_parcial", "P1")
+                self.assertFalse(informe["cobertura"]["4_pedido"])
+
     def test_texto_preserva_signo_decimal_acentos_y_orden(self):
         texto = "Confidencial café -25 1,20"
         entrada = self.guardar("a.md", "# " + texto)
@@ -379,6 +476,34 @@ class Documentos(Cobertura):
         self.comprobar(self.paquete("pptx", partes), salida)
         del partes["ppt/slides/s1.xml"]
         self.comprobar(self.paquete("pptx", partes), salida, "aviso", "P1")
+
+    def test_png_directo_explica_el_requisito_para_elegir_diapositiva(self):
+        from pruebas.test_recursos_r4 import PORTADA
+        partes = ooxml("Confidencial", "pptx")
+        lista = "ppt/presentation.xml"
+        relaciones = "ppt/_rels/presentation.xml.rels"
+        partes[lista] = partes[lista].replace('</sldIdLst>', '<sldId r:id="r1"/></sldIdLst>')
+        partes[relaciones] = partes[relaciones].replace(
+            '</Relationships>', '<Relationship Id="r1" Target="slides/s2.xml" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide"/>'
+            '</Relationships>')
+        partes["ppt/slides/s2.xml"] = partes["ppt/slides/s1.xml"]
+        entrada = self.paquete("pptx", partes)
+        salida = self.guardar("una.png", PORTADA)
+        for disponible in (False, True, None):
+            with self.subTest(disponible=disponible):
+                pedido = {} if disponible is None else {"puede_elegir_pagina": disponible}
+                informe = self.comprobar(entrada, salida, "aviso", "P1", **pedido)
+                self.assertTrue(informe["cobertura"]["4_pedido"])
+                aviso, = (h for h in informe["hallazgos"] if h["regla"] == "P1")
+                self.assertEqual((aviso["esperado"], aviso["obtenido"]), (2, 1))
+                if disponible is not True:
+                    self.assertIn("Ghostscript", aviso["mensaje"])
+                    self.assertIn("PDF", aviso["mensaje"])
+                if disponible is False:
+                    self.assertNotIn("--pagina", aviso["mensaje"])
+                else:
+                    self.assertIn("--pagina N", aviso["mensaje"])
 
     def test_presentacion_con_y_sin_texto(self):
         entrada = self.paquete("pptx", ooxml("Título", "pptx"))

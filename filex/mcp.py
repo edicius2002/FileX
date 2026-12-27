@@ -60,7 +60,7 @@ from .nucleo import FileX
 # demostraban (`api.py` y `watcher.py` importaban de aquí). Esto es una
 # importación **para uso propio**, no una reexportación: no se puede construir
 # un servidor sin su servicio. Quien no hable MCP importa de `.servicio`.
-from .servicio import Servicio, Trabajos
+from .servicio import FALLOS_POR_PAGINA, MAX_REINTENTOS, Servicio, Trabajos
 
 # **`subprocess` no se importa aquí, y no es un descuido: es la comprobación.**
 # Todo motor externo se lanza por `filex.invocacion.ejecutar()`, que construye el
@@ -127,28 +127,28 @@ def _enum_destino(fx: FileX) -> list[str]:
 #: herramientas.
 _PARAMETROS = {
     "pagina": {"type": "integer", "minimum": 1, "maximum": 2147483647,
-               "description": "Página PDF desde 1, incluso en PDF intermedio."},
+               "description": "Página PDF desde 1."},
     "fotograma": {"type": "integer", "minimum": 1, "maximum": 2147483647,
                   "description": "Vídeo o GIF desde 1 a PNG, JPG o BMP."},
     "ancho": {"type": "integer", "minimum": 1,
-              "description": "Ancho en píxeles."},
+              "description": "Ancho (px)."},
     "alto": {"type": "integer", "minimum": 1,
-             "description": "Altura en píxeles."},
+             "description": "Alto (px)."},
     "calidad": {"type": "integer", "minimum": 1, "maximum": 100,
-                "description": "Solo con pérdida (jpg, webp, avif)."},
+                "description": "JPG, WebP o AVIF."},
     "crf": {"type": "integer", "minimum": 0, "maximum": 63,
-            "description": "Menor da mejor vídeo y más bytes. x264 23, VP9 33."},
+            "description": "Menor valor, mayor calidad de vídeo."},
     "copia": {"type": "boolean",
-              "description": "Sin recodificar si el códec es compatible."},
+              "description": "Sin recodificar."},
     "dpi": {"type": "integer", "minimum": 1,
-            "description": "Usa los DPI nativos del PDF para evitar degradación."},
+            "description": "Resolución PDF."},
 }
 
 
 def _esquema_parametros() -> dict:
     return {
         "type": "object",
-        "description": "Solo se aplican los ajustes pedidos.",
+        "description": "Ajustes opcionales.",
         "properties": dict(_PARAMETROS),
         "additionalProperties": False,
     }
@@ -199,21 +199,25 @@ def catalogo(fx: FileX) -> list:
             # La descripción declara LO QUE NO HACE. MEDIDO: ninguno de los tres
             # servidores de referencia describe sus límites, y el modo de fallo
             # peligroso es el silencio, no el error.
-            "Convierte y verifica. Comprueba formatos con list_targets. Consulta el job_id en job.",
+            "Convierte y verifica. Devuelve job_id.",
             {
                 "type": "object",
                 "properties": {
                     "entrada": {
                         "type": "string",
-                        "description": "Ruta absoluta en raíz permitida.",
+                        "description": "Ruta absoluta.",
                     },
                     "salida": {
                         "type": "string",
-                        "description": "Ruta absoluta. Por defecto manda la extensión.",
+                        "description": "Ruta absoluta de archivo o carpeta.",
                     },
                     "formato_destino": {
                         "type": "string", "enum": dest,
-                        "description": "Formato de salida.",
+                        "description": "Por defecto usa la extensión del archivo.",
+                    },
+                    "todas_las_paginas": {
+                        "type": "boolean",
+                        "description": "PDF/PPTX/ODP a carpeta nueva sin ajustes. PNG por defecto o JPG.",
                     },
                     # `timeout_s` NO se declara, y es una decisión medida: costaba
                     # **55 tokens de catálogo** (3,5 %) por un valor que el
@@ -230,13 +234,13 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "inspect",
-            "Lee formato por firma, geometría, pistas, duración y páginas sin escribir.",
+            "Inspecciona firma y metadatos.",
             {
                 "type": "object",
                 "properties": {
                     "ruta": {
                         "type": "string",
-                        "description": "Ruta absoluta en una raíz permitida.",
+                        "description": "Ruta absoluta.",
                     },
                 },
                 "required": ["ruta"],
@@ -246,7 +250,7 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "list_targets",
-            "Enumera destinos de convert. Con destino indica camino, motores y pérdidas o el motivo del rechazo.",
+            "Lista destinos o explica una conversión.",
             {
                 "type": "object",
                 "properties": {
@@ -256,7 +260,7 @@ def catalogo(fx: FileX) -> list:
                     },
                     "formato_destino": {
                         "type": "string",
-                        "description": "Destino sin punto. Omite para listar.",
+                        "description": "Destino opcional.",
                     },
                 },
                 "required": ["formato_origen"],
@@ -266,21 +270,25 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "batch",
-            "Convierte sin ajustes a un formato común. Consulta el job_id en job.",
+            "Convierte en lote. Devuelve job_id.",
             {
                 "type": "object",
                 "properties": {
                     "entradas": {
                         "type": "array", "items": {"type": "string"}, "minItems": 1,
-                        "description": "Rutas absolutas. Un rechazo no cancela las demás.",
+                        "description": "Rutas absolutas independientes.",
                     },
                     "directorio_salida": {
                         "type": "string",
-                        "description": "Directorio permitido. Conserva el nombre y cambia la extensión.",
+                        "description": "Conserva nombres.",
                     },
                     "formato_destino": {
                         "type": "string", "enum": dest,
-                        "description": "Formato común de salida.",
+                        "description": "Formato común.",
+                    },
+                    "reintentos": {
+                        "type": "integer", "minimum": 0, "maximum": MAX_REINTENTOS,
+                        "description": "Por entrada, solo fallos transitorios. Predeterminado 0.",
                     },
                 },
                 "required": ["entradas", "directorio_salida", "formato_destino"],
@@ -290,18 +298,23 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "job",
-            "Consulta o cancela un trabajo sin bloquear.",
+            "Consulta o cancela.",
             {
                 "type": "object",
                 "properties": {
                     "job_id": {
                         "type": "string",
-                        "description": "Identificador de convert, batch u ocr.",
+                        "description": "Identificador.",
                     },
                     "accion": {
                         "type": "string",
                         "enum": ["estado", "resultado", "cancelar"],
-                        "description": "Estado y tiempo. Resultado añade veredicto y rutas.",
+                        "description": "Por defecto estado.",
+                    },
+                    "pagina_fallos": {
+                        "type": "integer", "minimum": 1,
+                        "description": f"Batch, {FALLOS_POR_PAGINA} por página. "
+                                       "Índices desde 1. Sigue siguiente_pagina_fallos.",
                     },
                 },
                 "required": ["job_id"],

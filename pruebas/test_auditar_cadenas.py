@@ -21,6 +21,17 @@ class Contenido(unittest.TestCase):
                         "2 Prueba 15\n1 FileX 2026", "1 FileX 15\n2 Prueba 2026"):
             self.assertFalse(marcadores("xlsx", control)["coincide"])
 
+    def test_pendientes_compara_el_plan_completo_y_repite_diferencias(self):
+        from scripts.matriz_rutas import pendientes
+        plan = [dict(origen=o, destino="png", pasos=[{"motor": "actual"}])
+                for o in ("tex", "docx", "md", "odt", "odp")]
+        anterior = [dict(f, resultado=dict(estado="ejecutada", contenido="coincide"))
+                    for f in plan[:-1]]
+        anterior[1]["pasos"] = [{"motor": "alternativo"}]
+        anterior[2]["resultado"]["contenido"] = "diferencia"
+        anterior[3]["resultado"]["estado"] = "fallo"
+        self.assertEqual(pendientes(plan, {"pares": anterior}), plan[1:])
+
     def test_epub_descarta_metadatos_y_partes_ajenas_al_lomo(self):
         salida = self.base / "salida.epub"
         for cifra in ("2026", "2027"):
@@ -55,6 +66,20 @@ class Contenido(unittest.TestCase):
         for control in ([b], [b"\xff"*100], [a, b]):
             self.assertFalse(comparar([a, b], control, primera=True)["coincide"])
         self.assertFalse(comparar([a, a], [a], primera=True)["coincide"])
+
+    def test_sin_lector_no_atribuye_contenido_a_una_imagen_sin_referencia(self):
+        with patch("scripts.auditar_cadenas._leer_raster", side_effect=AssertionError):
+            r = auditar("md", self.base / "salida.png", [], None, None, False,
+                        sin_ocr=True)
+        self.assertIsNone(r["coincide"])
+
+    def test_sin_lector_mantiene_el_contraste_rgb_de_jpeg(self):
+        with patch("scripts.auditar_cadenas._leer_raster", side_effect=AssertionError), \
+                patch("scripts.auditar_cadenas._miniaturas", return_value=[bytes(100)]):
+            r = auditar("md", self.base / "salida.jpg", [self.base / "previo.png"],
+                        None, None, False, sin_ocr=True)
+        self.assertTrue(r["coincide"])
+        self.assertNotIn("texto", r)
 
     def test_desorden_repeticion_truncado_y_jpg(self):
         a, b = b"\x40"*100, b"\x42"*100

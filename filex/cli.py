@@ -282,7 +282,44 @@ def _convertir(fx: FileX, args) -> int:
     return 0
 
 
-def construir_parser() -> argparse.ArgumentParser:
+def _exportar_paginas(fx: FileX, args) -> int:
+    conv = fx.exportar_paginas(args.entrada, args.salida, args.formato, timeout=args.timeout)
+    paginas = []
+    previo = None
+    for s in conv.saltos:
+        informe = dict(motor=s.arista.motor, veredicto=s.veredicto, cobertura=s.cobertura,
+                       hallazgos=s.hallazgos, rc=s.rc)
+        if s.arista.destino == "pdf":
+            previo = informe
+        else:
+            paginas.append(dict(informe, pagina=len(paginas) + 1,
+                                salida=s.ruta if conv.ok else None))
+    if args.json:
+        print(json.dumps(dict(entrada=conv.entrada, salida=conv.salida, ok=conv.ok,
+                              veredicto=conv.veredicto, motivo=conv.motivo,
+                              pdf_intermedio=previo, paginas=paginas), ensure_ascii=False, indent=1))
+    elif not conv.ok:
+        print(f"NO EXPORTADO — {conv.motivo}", file=sys.stderr)
+    else:
+        print(f"{conv.salida}   [{conv.veredicto}]")
+        for p in paginas:
+            print(f"  {p['salida']}   [{p['veredicto']}]")
+        for s in conv.saltos:
+            for h in s.hallazgos:
+                if h.get("severidad") == "aviso":
+                    print(f"  {h['regla']} — {h['mensaje']}")
+    return 0 if conv.ok else 1
+
+
+def _seleccion(comando: argparse.ArgumentParser) -> None:
+    seleccion = comando.add_mutually_exclusive_group()
+    seleccion.add_argument("--fotograma", type=int, metavar="N",
+                           help="extraer un cuadro de vídeo o GIF a PNG, JPG o BMP, desde 1")
+    seleccion.add_argument("--pagina", type=int, metavar="N",
+                           help="elegir la página al rasterizar un PDF con Ghostscript, desde 1")
+
+
+def construir_parser(*, solo_conversion: bool = False) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="filex",
         description="Conversor universal con verificación obligatoria de la salida.",
@@ -302,7 +339,21 @@ def construir_parser() -> argparse.ArgumentParser:
     c.add_argument("--timeout", type=float, default=120.0)
     c.add_argument("--json", action="store_true")
     c.add_argument("-v", "--verboso", action="store_true")
+    _seleccion(c)
     c.set_defaults(func=_convertir)
+
+    e = sub.add_parser("exportar-paginas", help="exportar cada página de un PDF, PPTX u ODP como imagen")
+    e.add_argument("entrada")
+    e.add_argument("salida", help="carpeta nueva para las imágenes numeradas")
+    e.add_argument("--formato", choices=("png", "jpg"), default="png")
+    e.add_argument("--timeout", type=float, default=120.0, help="segundos por invocación")
+    e.add_argument("--json", action="store_true")
+    e.set_defaults(func=_exportar_paginas)
+
+    # Una conversión conocida no necesita cargar las dependencias de las
+    # demás órdenes. La ayuda global y el parser público siguen completos.
+    if solo_conversion:
+        return p
 
     from .idiomas_ocr import IDIOMAS
     from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS, PERFILES
@@ -366,12 +417,7 @@ def construir_parser() -> argparse.ArgumentParser:
     pl = sub.add_parser("plan", help="qué camino se elegiría, y qué se descarta")
     pl.add_argument("entrada")
     pl.add_argument("salida")
-    for comando in (pl, c):
-        seleccion = comando.add_mutually_exclusive_group()
-        seleccion.add_argument("--fotograma", type=int, metavar="N",
-                               help="extraer un cuadro de vídeo o GIF a PNG, JPG o BMP, desde 1")
-        seleccion.add_argument("--pagina", type=int, metavar="N",
-                               help="elegir la página al rasterizar un PDF con Ghostscript, desde 1")
+    _seleccion(pl)
     pl.set_defaults(func=_plan)
     return p
 
@@ -390,7 +436,7 @@ def _consola_utf8() -> None:
             pass
 
 
-_ORDENES = {"convertir", "motores", "destinos", "plan", "certificar", "ocr"}
+_ORDENES = {"convertir", "exportar-paginas", "motores", "destinos", "plan", "certificar", "ocr"}
 
 
 def main(argv=None) -> int:
@@ -422,7 +468,6 @@ def main(argv=None) -> int:
     dependa de uno de los dos se rompería sin aviso.
     """
     _consola_utf8()
-    p = construir_parser()
     argv = list(argv if argv is not None else sys.argv[1:])
 
     # `filex a.png b.webp` sin subcomando: la forma corta del hito 1.
@@ -434,8 +479,11 @@ def main(argv=None) -> int:
     # estaba MUERTA desde el commit del hito 1 (MEDIDO: nunca se ejecutó).
     # La raíz es una opción global y su valor no es el archivo de entrada.
     inicio = 0
+    prefijo_valido = True
     while inicio < len(argv):
         if argv[inicio] == "--raiz":
+            if inicio + 1 >= len(argv) or argv[inicio + 1].startswith("-"):
+                prefijo_valido = False  # argparse debe mostrar la ayuda global ante un error
             inicio += 2
         elif argv[inicio].startswith("--raiz="):
             inicio += 1
@@ -445,6 +493,8 @@ def main(argv=None) -> int:
     if len(resto) == 2 and resto[0] not in _ORDENES:
         argv.insert(inicio, "convertir")
 
+    orden = argv[inicio] if inicio < len(argv) else None
+    p = construir_parser(solo_conversion=prefijo_valido and orden in ("convertir", "exportar-paginas"))
     args = p.parse_args(argv)
     if args.orden is None:
         p.print_help()
@@ -455,7 +505,7 @@ def main(argv=None) -> int:
     except ValueError as e:
         print(f"no se puede arrancar: {e}", file=sys.stderr)
         return 2
-    if args.raiz is None and args.orden in ("convertir", "ocr"):
+    if args.raiz is None and args.orden in ("convertir", "exportar-paginas", "ocr"):
         print("aviso: sin --raiz no hay lista blanca (denegar por defecto está "
               "desactivado)", file=sys.stderr)
     return args.func(fx, args)

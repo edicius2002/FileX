@@ -3,6 +3,15 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 The package version is defined in [pyproject.toml](pyproject.toml).
 
+## 0.3.0rc1 (local release candidate)
+
+- HTTP and MCP accept `todas_las_paginas` for verified page exports and `reintentos` for transient batch failures.
+- PDF tree validation now accepts supported files up to 32 MiB. DOCX pagination checks include hyperlinks and static content controls.
+- The CLI builds a smaller parser for conversions and page exports. Other commands retain the full command list.
+- Export PDF, PPTX and ODP pages as numbered PNG or JPEG files with `exportar-paginas`. LibreOffice now provides the ODP to PDF route.
+- HTTP and MCP batch results identify failed inputs by one-based index and reason, with 20 failures per page.
+- Direct PPTX to PNG warnings account for Ghostscript availability. DOCX to PDF checks now flag page counts below the minimum implied by explicit page breaks and report partial coverage when pagination cannot be checked.
+
 ## [0.2.0](https://github.com/edicius2002/FileX/releases/tag/v0.2.0) · 2026-12-23
 
 ### Added

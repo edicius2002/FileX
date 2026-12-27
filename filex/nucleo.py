@@ -884,6 +884,114 @@ class FileX:
             for t in temporales:
                 t.cerrar()
 
+    def exportar_paginas(self, entrada: str, salida: str, formato: str = "png",
+                         *, timeout: float = invocacion.TIMEOUT_POR_DEFECTO) -> Conversion:
+        """Render one verified PDF snapshot into a new directory of numbered images."""
+        conv = Conversion(entrada, salida)
+        try:
+            origen, destino = self._resolver(entrada, salida)
+        except Denegado as e:
+            conv.motivo = str(e)
+            return conv
+        if not os.path.isfile(origen) or not os.path.isdir(os.path.dirname(destino)):
+            conv.motivo = "ruta no accesible"
+            return conv
+        ext = formatos.normaliza(os.path.splitext(entrada)[1])
+        if ext not in ("pdf", "pptx", "odp") or formato not in ("png", "jpg"):
+            conv.motivo = "exportar-paginas requiere PDF, PPTX u ODP y salida PNG o JPG"
+            return conv
+        dec = self.planificar(entrada, "pagina." + formato, {"pagina": 1})
+        conv.camino = dec.camino
+        if not dec.hay:
+            conv.motivo = dec.motivo
+            return conv
+        pasos = dec.camino.pasos
+        raster = pasos[-1].arista
+        if raster.motor != "ghostscript" or raster.origen != "pdf" or len(pasos) != (1 if ext == "pdf" else 2):
+            conv.motivo = "se necesita una ruta directa de PDF a imagen con Ghostscript"
+            return conv
+        if not _reservar_destino(destino):
+            conv.motivo = MOTIVO_OCUPADO
+            return conv
+        temporales = []
+        diapositivas = None
+        try:
+            if os.path.lexists(destino):
+                conv.motivo = "la carpeta de salida ya existe"
+                return conv
+            # Use one snapshot for the count, every render and every check.
+            with DirectorioDeTrabajo() as privado, self._abrir_entrada(entrada) as ent:
+                archivo = privado.destino("entrada." + ext)
+                with (open(ent.ruta if ent.fd is None else os.dup(ent.fd), "rb") as fuente,
+                      open(archivo, "x+b") as copia):
+                    _copiar_documento(fuente, copia)
+                v = contrato.verificador()
+                pdf = archivo
+                if ext != "pdf":
+                    diapositivas = v.contar_diapositivas(archivo, ext)
+                    if not diapositivas:
+                        conv.motivo = "no se pudo verificar el número de diapositivas"
+                        return conv
+                    previo = self._un_salto(pasos[0].arista, archivo, destino, {},
+                                            ultimo=False, timeout=timeout, temporales=temporales)
+                    conv.saltos.append(previo)
+                    if previo.rc != 0 or previo.veredicto == "fallo":
+                        conv.motivo = previo.motivo or "no se pudo crear el PDF intermedio"
+                        return conv
+                    pdf = previo.ruta
+                sonda = v.sondear(pdf)
+                n = sonda.get("n_paginas")
+                if not sonda.get("arbol_verificado") or not n:
+                    conv.motivo = "no se pudo verificar el número de páginas del PDF"
+                    return conv
+                if diapositivas is not None and n != diapositivas:
+                    conv.motivo = (f"el PDF contiene {n} páginas para "
+                                   f"{diapositivas} diapositivas")
+                    return conv
+                self._publicar_paginas(conv, pdf, destino, raster, n, timeout)
+        except Denegado as e:
+            conv.motivo = str(e)
+        except OSError:
+            conv.motivo = "no se pudo leer la entrada o publicar las páginas"
+        finally:
+            _soltar_destino(destino)
+            for t in temporales:
+                t.cerrar()
+        return conv
+
+    def _publicar_paginas(self, conv: Conversion, pdf: str, destino: str,
+                           raster: Arista, n: int, timeout: float) -> None:
+        """Stage sibling files on the destination volume until every page passes."""
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory(dir=os.path.dirname(destino), prefix=".filex-") as tmp:
+            serie = os.path.join(tmp, "paginas")
+            os.mkdir(serie)
+            ancho = max(3, len(str(n)))
+            for numero in range(1, n + 1):
+                if invocacion.hilo_cancelado():
+                    conv.motivo = "exportación cancelada"
+                    return
+                nombre = f"pagina-{numero:0{ancho}d}.{raster.destino}"
+                trabajos = []
+                try:
+                    s = self._un_salto(raster, pdf, os.path.join(serie, nombre),
+                                       {"pagina": numero}, ultimo=True,
+                                       timeout=timeout, temporales=trabajos)
+                finally:
+                    for t in trabajos:
+                        t.cerrar()
+                conv.saltos.append(s)
+                if s.rc != 0 or s.veredicto == "fallo":
+                    conv.motivo = f"página {numero}: {s.motivo or 'falló el motor'}"
+                    return
+                s.ruta = os.path.join(destino, nombre)
+            if os.path.lexists(destino):
+                conv.motivo = "la carpeta de salida ya existe"
+                return
+            os.rename(serie, destino)
+            conv.ok = True
+
     def _un_salto(self, arista: Arista, entrada: str, destino_final: str,
                   pedido: dict, *, ultimo: bool, timeout: float,
                   temporales: list) -> Salto:
@@ -968,6 +1076,9 @@ class FileX:
             ped["params"] = dict(ped.get("params") or {}, solo_audio=True)
         ped["params"] = dict(ped.get("params") or {}, **declarado)
         ped.update(declarado)
+        if (arista.origen, arista.destino) == ("pptx", "png"):
+            ped["puede_elegir_pagina"] = self.planificar(
+                "entrada.pptx", "salida.png", {"pagina": 1}).hay
         res = contrato.verificar(dentro, entrada, ped, censo)
         s.veredicto = res.get("veredicto", "?")
         s.hallazgos = res.get("hallazgos", [])
