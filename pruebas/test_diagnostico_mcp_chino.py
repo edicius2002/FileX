@@ -62,15 +62,13 @@ class Contract(TestCase):
         for source in ("core", "cli", "catalog", "wire"):
             self.assertEqual(report[source], READERS, source)
         expected = {}
-        for name in ["omitted", *READERS]:
+        for name in ["omitted", *READERS, *ocr.PERFILES, "profile", "pair"]:
             expected[name] = dict(schema=True, service="admitted")
-        for name in ("language", "engine", "rows", "local", "complete"):
+        for name in ("language", "engine", "rows", "local", "complete", "incompatible", "sidecar"):
             expected[name] = dict(schema=True, service="rejected")
-        for name in ("unknown", "boolean", "low_dpi", "profile", "sidecar"):
+        for name in ("unknown", "boolean", "low_dpi", "null", "null_profile", "null_json",
+                     "invalid_profile", "invalid_extension"):
             expected[name] = dict(schema=False, service="rejected")
-        # Observed discrepancy at this revision. Revisit when enforcing
-        # non-null string options at the protocol boundary.
-        expected["null"] = dict(schema=False, service="admitted")
         self.assertEqual(report["cases"], expected)
         for private in ("fixture.pdf", "existing.txt", "sentinel", "job_id", "synthetic"):
             self.assertNotIn(private, json.dumps(report))

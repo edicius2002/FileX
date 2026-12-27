@@ -1,5 +1,9 @@
 # Historical Chinese OCR over MCP
 
+This report records the original baseline. The
+[integrated experiment](ocr-chinese-integration.md) adds two optional fields,
+rejects explicit nulls and updates the probe to test the current contract.
+
 At revision `0f02051`, the FileX catalog and a fresh local stdio server
 returned the **same OCR input schema**. This worker's active tool declaration
 also included `chino_historico`. A separate session reported it missing.

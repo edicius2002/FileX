@@ -358,6 +358,47 @@ lines and changes to reading order against the original. Keep a separate
 RapidOCR transcript. The [local test results](PENDIENTE.md#ocr-language-checks)
 cover horizontal printed text.
 
+### Experimental Chinese document profiles
+
+Choose a profile explicitly to keep the original box readings and try
+column ordering. The examples assume an existing private directory,
+an input file and the local RapidOCR worker described below.
+
+```powershell
+python -m filex --raiz . ocr scan.png scan.txt --dispositivo cpu --perfil-documental chino_auto --salida-json scan.json
+python -m filex --raiz . ocr book.pdf register.txt --paginas 2-3 --forzar-ocr --dispositivo cpu --perfil-documental chino_registros
+```
+
+| Profile | TXT view |
+| --- | --- |
+| `chino_moderno` | Original detector order |
+| `chino_historico` | Right-to-left columns when the page has strong vertical evidence |
+| `chino_registros` | Same column rule with a warning to check names and amounts |
+| `chino_manuscrito` | Original order and a warning. Uses the print reader, with no handwriting model. |
+| `chino_mixto` | Preserve mixed layouts. Use columns only on confidently vertical pages. |
+| `chino_auto` | Same conservative page decision as mixed mode |
+
+All six select PP-OCRv6 Small with R6 by default. The historical and
+register profiles also accept `--chino-historico v6`, `v6-server` or
+`v5-mobile`. Keep the default motor, TXT output and `auto` or a Chinese
+language. Omit `--por-filas`, `--perfil-local` and `--completar-texto`.
+PDF pages retain native text unless forced to rasterize. Profile mode
+never reverses a heading. Without a profile, existing OCR and historical
+reader behavior continue unchanged.
+
+The optional `--salida-json` requires a profile and a new local JSON path.
+It stores **private text and coordinates**. Keep both outputs private.
+The separate `--json` flag prints CLI metadata. See the
+[evidence and replay guide](bench/ocr-chinese-integration.md) for limits,
+verification and manual review.
+
+MCP `ocr` takes the same profile names in `perfil_documental` and the
+optional path in `salida_json`. Omit inactive fields. Use `job` with
+`accion=resultado` to retrieve `ruta_salida` and, when requested,
+`ruta_json` after successful verification. The watcher still supports
+historical OCR. Its `--params` accepts a profile for TXT only and rejects a
+fixed JSON destination shared across jobs.
+
 ### Historical Chinese in vertical columns
 
 Use `--chino-historico` after the two paths for a vertical scan. The default

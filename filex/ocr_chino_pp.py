@@ -29,6 +29,45 @@ def _verificar(ruta):
     return str(ruta)
 
 
+def pesos(motor):
+    det, rec, _ = _MODELOS[motor]
+    nombres = {"cls": "ch_ppocr_mobile_v2.0_cls_mobile.onnx"}
+    for etapa, tipo in (("det", det), ("rec", rec)):
+        prefijo = "PP-OCRv6" if tipo == "small" else "ch_PP-OCRv5"
+        nombres[etapa] = f"{prefijo}_{etapa}_{tipo}.onnx"
+    return nombres
+
+
+def _evidencia(resultado, motor):
+    """Keep original arrays together, including any missing confidence values."""
+    from importlib.metadata import version
+    from runpy import run_path
+
+    import cv2
+
+    lineas = list(resultado.txts or ())
+    if any("\n" in s for s in lineas):
+        raise ValueError("Expected one literal per box")
+    cajas = resultado.boxes.tolist() if resultado.boxes is not None else []
+    scores = resultado.scores
+    if scores is not None:
+        scores = [None if v is None else float(v) for v in scores]
+    rejilla = None
+    if resultado.img is not None and lineas:
+        gray = cv2.cvtColor(resultado.img, cv2.COLOR_BGR2GRAY)
+        # Bound the connected-component analysis on large scans.
+        h, w = gray.shape
+        if max(h, w) > 1600:
+            scale = 1600 / max(h, w)
+            gray = cv2.resize(gray, (max(1, round(w * scale)), max(1, round(h * scale))),
+                              interpolation=cv2.INTER_AREA)
+        inspector = run_path(str(Path(__file__).with_name("rejilla_chino.py")))["inspect_grid"]
+        rejilla = inspector(gray)
+    return dict(text="\n".join(lineas), lines=len(lineas), boxes=cajas, scores=scores,
+                grid=rejilla, rapidocr=version("rapidocr"), opencv=cv2.__version__,
+                weights_sha256={k: _SHA[v] for k, v in pesos(motor).items()})
+
+
 def vertical(textos, cajas):
     """Read boxes with overlapping vertical extents as a right-to-left band.
 
@@ -71,12 +110,11 @@ def cargar(motor, dispositivo):
         "EngineConfig.onnxruntime.inter_op_num_threads": 1,
         "EngineConfig.onnxruntime.use_cuda": cuda,
         "EngineConfig.onnxruntime.cuda_ep_cfg.device_id": 0,
-        "Cls.model_path": _verificar(base / "ch_ppocr_mobile_v2.0_cls_mobile.onnx"),
+        "Cls.model_path": _verificar(base / pesos(motor)["cls"]),
     }
     for etapa, tipo in (("Det", det), ("Rec", rec)):
         v6 = tipo == "small"
-        prefijo = "PP-OCRv6" if v6 else "ch_PP-OCRv5"
-        nombre = f"{prefijo}_{etapa.lower()}_{tipo}.onnx"
+        nombre = pesos(motor)[etapa.lower()]
         params[f"{etapa}.model_path"] = _verificar((base if v6 else modelos) / nombre)
         params[f"{etapa}.ocr_version"] = OCRVersion("PP-OCRv6" if v6 else "PP-OCRv5")
         params[f"{etapa}.model_type"] = ModelType(tipo)
@@ -97,8 +135,10 @@ def cargar(motor, dispositivo):
             raise RuntimeError("ONNX Runtime no activó el proveedor solicitado")
         sesion.disable_fallback()
 
-    def leer(ruta):
+    def leer(ruta, *, evidencia=False):
         resultado = lector(ruta)
+        if evidencia:
+            return _evidencia(resultado, motor)
         if not resultado or not resultado.txts:
             return ""
         return vertical(resultado.txts, resultado.boxes.tolist())

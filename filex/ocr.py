@@ -8,13 +8,15 @@ import sys
 import tempfile
 import threading
 from collections import Counter
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 
 from . import formatos, gpu, invocacion, nucleo, ocr_pdf, ocr_perfil, sidecar, verificador
 from .confinamiento import Denegado
 from .consenso_chino import comparar
 from .idiomas_ocr import resolver
+from .ocr_documental import Documento, PERFILES
+from .ocr_publicacion import publish
 
 
 ENTORNOS = {"rapidocr": ".venv-ocr", "easyocr": ".venv-ocr-easy",
@@ -115,7 +117,7 @@ def _tarjeta():
 
 
 def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200,
-          *, por_pagina=False):
+          *, por_pagina=False, documento=None):
     # Reintentar en CPU significa empezar el documento entero en CPU, sin
     # mezclar resultados de dos dispositivos. El registro vive dentro del lock.
     textos, filas = [], []
@@ -139,6 +141,8 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idi
             _comprobar_cancelacion()
             numero, nativo = pagina.numero, pagina.nativo
             if pagina.imagen is None:
+                if documento is not None:
+                    documento.add(pagina, nativo)
                 textos.append(nativo)
                 filas.append(dict(pagina=numero, caracteres=len(nativo), motor="txtwrite",
                                   origen="nativo", dispositivo="cpu", proveedor="Ghostscript",
@@ -146,6 +150,8 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idi
                                   ms=None, aviso="", veredicto="ok"))
                 continue
             opciones = {"por_filas": True} if por_filas else {}
+            if documento is not None:
+                opciones["evidencia"] = True
             if motor == "tesseract" and idioma.startswith("zh-"):
                 # La resolución inferida puede romper una línea en bloques aislados.
                 opciones["ppp"] = ppp
@@ -173,6 +179,11 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idi
             texto = r.get("texto")
             if not isinstance(texto, str) or r.get("chars", len(texto)) != len(texto):
                 raise ErrorOCR(f"respuesta OCR incompleta en la página {numero}")
+            if documento is not None:
+                try:
+                    texto = documento.add(pagina, texto, motor, r)
+                except (KeyError, TypeError, ValueError, ArithmeticError, IndexError):
+                    raise ErrorOCR(f"evidencia OCR inválida en la página {numero}") from None
             aviso = "" if texto.strip() else "página sin texto reconocido"
             origen = "ocr"
             if nativo:
@@ -245,8 +256,12 @@ def _historico(paginas, variante, dispositivo, timeout):
 
 
 def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200,
-              chino_historico=None):
+              chino_historico=None, documento=None):
     def ejecutar(equipo):
+        if documento is not None:
+            documento.restart()
+            return _leer(paginas, chino_historico or "v6", equipo, timeout, None,
+                         idioma=idioma, documento=documento)
         if chino_historico:
             return _historico(paginas, chino_historico, equipo, timeout)
         return _leer(paginas, motor, equipo, timeout, perfil_ppp, por_filas, idioma, ppp)
@@ -401,12 +416,14 @@ def _publicar(destino: Path, texto: str | Path):
 
 
 OPCIONES = ("motor", "dispositivo", "ppp", "paginas", "forzar_ocr",
-            "perfil_local", "por_filas", "completar_texto", "idioma", "chino_historico")
+            "perfil_local", "por_filas", "completar_texto", "idioma", "chino_historico",
+            "perfil_documental", "salida_json")
 
 
 def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=120.0,
             ppp=200, paginas=None, forzar_ocr=False, perfil_local=False,
-            por_filas=False, completar_texto=False, idioma="auto", chino_historico=None):
+            por_filas=False, completar_texto=False, idioma="auto", chino_historico=None,
+            perfil_documental=None, salida_json=None):
     """Validación previa de CLI, MCP y vigilancia, sin acceso al disco."""
     if (not isinstance(motor, str) or not isinstance(dispositivo, str)
             or type(ppp) is not int or (paginas is not None and not isinstance(paginas, str))
@@ -430,15 +447,27 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
     if motor not in ENTORNOS or dispositivo not in DISPOSITIVOS:
         raise ValueError("motor o dispositivo OCR desconocido")
     resolver(motor, idioma)
-    if chino_historico is not None:
-        if chino_historico not in CHINO_HISTORICO:
+    if salida_json is not None:
+        if (not isinstance(salida_json, str) or "\x00" in salida_json
+                or Path(salida_json).suffix.lower() != ".json" or perfil_documental is None):
+            raise ValueError("--salida-json requiere una ruta .json nueva y --perfil-documental")
+    if perfil_documental is not None:
+        if perfil_documental not in PERFILES:
+            raise ValueError("perfil documental desconocido")
+        if chino_historico is not None and (
+                perfil_documental not in ("chino_historico", "chino_registros")
+                or chino_historico not in sidecar.CHINOS_PP):
+            raise ValueError("solo los perfiles histórico y registros admiten variantes PP")
+    if chino_historico is not None or perfil_documental is not None:
+        if chino_historico is not None and chino_historico not in CHINO_HISTORICO:
             raise ValueError("variante de chino histórico desconocida")
         if motor != "rapidocr" or formato != ".txt" or perfil_local or por_filas or completar_texto:
-            raise ValueError("--chino-historico requiere TXT y motor predeterminado, sin "
+            raise ValueError("OCR chino requiere TXT y motor predeterminado, sin "
                              "--perfil-local, --por-filas ni --completar-texto")
         if idioma != "auto" and not idioma.startswith("zh-"):
-            raise ValueError("--chino-historico requiere auto o un idioma chino")
-    if not 0 < timeout <= threading.TIMEOUT_MAX or not 72 <= ppp <= 400:
+            raise ValueError("OCR chino requiere auto o un idioma chino")
+    if (type(timeout) not in (int, float) or not 0 < timeout <= threading.TIMEOUT_MAX
+            or not 72 <= ppp <= 400):
         raise ValueError("se requiere un tiempo positivo y una resolución de 72 a 400 ppp")
     return ext, formato, limites
 
@@ -463,6 +492,9 @@ def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
     if info["motivo_alternativa"]:
         aviso = "Se usó CPU como alternativa. " + aviso.removeprefix(info["motivo_alternativa"]).strip()
     resumen = {}
+    for key in ("perfil_documental", "ruta_json"):
+        if key in info:
+            resumen[key] = info[key]
     if "chino_historico" in info:
         resumen["chino_historico"] = info["chino_historico"]
         if info["chino_historico"] == "consenso":
@@ -476,25 +508,47 @@ def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
 def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
               dispositivo="auto", timeout=120.0, ppp=200, paginas: str | None = None,
               forzar_ocr=False, perfil_local=False, por_filas=False, completar_texto=False,
-              idioma="auto", chino_historico=None) -> dict:
+              idioma="auto", chino_historico=None, perfil_documental=None, salida_json=None) -> dict:
     """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
     ext, formato, limites = validar(
         entrada, salida, motor=motor, dispositivo=dispositivo, timeout=timeout,
         ppp=ppp, paginas=paginas, forzar_ocr=forzar_ocr, perfil_local=perfil_local,
         por_filas=por_filas, completar_texto=completar_texto, idioma=idioma,
-        chino_historico=chino_historico)
+        chino_historico=chino_historico, perfil_documental=perfil_documental, salida_json=salida_json)
     _comprobar_cancelacion()
     origen, destino = fx._resolver(entrada, salida)
-    if not os.path.isfile(origen) or not os.path.isdir(os.path.dirname(destino)):
-        raise Denegado()
-    if os.path.lexists(destino):
-        raise FileExistsError()
-    if not nucleo._reservar_destino(destino):
-        raise ErrorOCR("otra conversión ya está escribiendo esa ruta de salida")
-    try:
+    rutas = [(salida, destino)]
+    if salida_json:
+        rutas.append((salida_json, fx._resolver(entrada, salida_json)[1]))
+
+    def comprobar():
+        _comprobar_cancelacion()
+        for pedida, resuelta in rutas:
+            if fx._resolver(entrada, pedida) != (origen, resuelta):
+                raise Denegado()
+
+    with ExitStack() as reservas:
+        for _, ruta in rutas:
+            if not os.path.isfile(origen) or not os.path.isdir(os.path.dirname(ruta)):
+                raise Denegado()
+            if os.path.lexists(ruta):
+                raise FileExistsError()
+            if not nucleo._reservar_destino(ruta):
+                raise ErrorOCR("otra conversión ya está escribiendo esa ruta de salida")
+            reservas.callback(nucleo._soltar_destino, ruta)
         with tempfile.TemporaryDirectory(prefix="filex-ocr-") as tmp:
             numeradas = _preparar(fx, entrada, Path(tmp), ext, ppp, timeout, limites,
                                   forzar_ocr, completar_texto)
+            if perfil_documental:
+                primera, ultima = limites or (1, len(numeradas))
+                if (not 0 < len(numeradas) <= ocr_pdf.MAX_PAGINAS
+                        or [p.numero for p in numeradas] != list(range(primera, ultima + 1))):
+                    raise ErrorOCR("intervalo de páginas incompleto")
+                if any(p.imagen and max(sidecar.dimensiones(str(p.imagen))) > ocr_pdf.MAX_LADO
+                       for p in numeradas):
+                    raise ErrorOCR("dimensiones de imagen no admitidas")
+            documento = (Documento(Path(tmp) / f"entrada.{ext}", perfil_documental, idioma, ppp)
+                         if perfil_documental else None)
             if formato == ".pdf":
                 texto, filas = _buscable(numeradas, Path(tmp), ppp, timeout, idioma)
                 perfil = None
@@ -502,20 +556,28 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
             else:
                 texto, filas, perfil, aviso = _procesar(
                     numeradas, motor, dispositivo, timeout, ppp if perfil_local else None,
-                    por_filas, idioma, ppp, chino_historico)
-            _comprobar_cancelacion()
-            if fx._resolver(entrada, salida) != (origen, destino):
-                raise Denegado()
-            _publicar(Path(destino), texto)
-    finally:
-        nucleo._soltar_destino(destino)
+                    por_filas, idioma, ppp, chino_historico, documento)
+            comprobar()
+            if documento is None:
+                _publicar(Path(destino), texto)
+            else:
+                outputs = [(Path(destino), texto.encode())]
+                if salida_json:
+                    outputs.append((Path(rutas[1][1]), documento.encode(numeradas, texto)))
+                publish(fx, outputs, comprobar)
     inicio = next((f for f in filas if f["origen"] != "nativo"), filas[0])
     alternativa = aviso if dispositivo == "auto" and inicio["dispositivo"] == "cpu" else ""
     for fila in filas:
         fila.update(dispositivo_pedido=dispositivo,
                     motivo_alternativa="" if fila["origen"] == "nativo" else alternativa)
     avisos = dict.fromkeys(f["aviso"] for f in filas if f["aviso"])
-    if chino_historico and inicio["origen"] != "nativo":
+    if perfil_documental:
+        avisos["Perfil chino experimental. Revisa el orden y las lecturas con el original."] = None
+        if perfil_documental == "chino_manuscrito":
+            avisos["Lectura literal sin modelo especializado en manuscritos."] = None
+        if perfil_documental == "chino_registros":
+            avisos["No se validaron nombres ni importes."] = None
+    elif chino_historico and inicio["origen"] != "nativo":
         avisos["Chino histórico experimental. Revisa nombres, importes y orden de lectura."] = None
     if formato == ".txt" and inicio["motor"] == "tesseract" and idioma.startswith("zh-"):
         avisos["Revisa posibles líneas omitidas en chino. Contrasta con RapidOCR."] = None
@@ -533,4 +595,6 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                 proveedor=inicio["proveedor"], modelo=inicio["modelo"], version=inicio["version"],
                 caracteres=sum(f["caracteres"] for f in filas), paginas=filas,
                 **({"chino_historico": chino_historico} if chino_historico else {}),
+                **({"perfil_documental": perfil_documental} if perfil_documental else {}),
+                **({"ruta_json": salida_json} if salida_json else {}),
                 **({"perfil_local": perfil} if perfil_local else {}))

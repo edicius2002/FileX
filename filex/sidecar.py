@@ -193,6 +193,7 @@ TIMEOUT_ARRANQUE_S = float(os.environ.get("FILEX_SIDECAR_ARRANQUE_S", "120"))
 #: Cuantas lineas ajenas al protocolo se toleran en `stdout` antes de rendirse.
 #: El tope de tiempo manda igualmente; esto solo acota el bucle.
 _LINEAS_INTRUSAS_MAX = 200
+_MAX_EVIDENCIA = 8 * 1024 * 1024
 
 
 # ==========================================================================
@@ -300,8 +301,8 @@ def orden_descendente(paginas):
 # ==========================================================================
 # La geometria, leida de la cabecera EN PROCESO
 # ==========================================================================
-def megapixeles(ruta: str) -> float:
-    """Mpx de un PNG o un JPEG, leyendo **la cabecera**, no el fichero.
+def dimensiones(ruta: str) -> tuple[int, int]:
+    """Width and height of a PNG or JPEG from the header.
 
     *«Verificar leyendo cabeceras en proceso, no con `ffprobe`»*: aqui la
     alternativa costaria un lanzamiento de proceso por pagina para saber si la
@@ -313,7 +314,7 @@ def megapixeles(ruta: str) -> float:
         if cab[:8] == b"\x89PNG\r\n\x1a\n" and cab[12:16] == b"IHDR":
             an = int.from_bytes(cab[16:20], "big")
             al = int.from_bytes(cab[20:24], "big")
-            return an * al / 1e6
+            return an, al
         if cab[:2] == b"\xff\xd8":
             f.seek(2)
             while True:
@@ -328,9 +329,14 @@ def megapixeles(ruta: str) -> float:
                     c = f.read(largo - 2)
                     al = int.from_bytes(c[1:3], "big")
                     an = int.from_bytes(c[3:5], "big")
-                    return an * al / 1e6
+                    return an, al
                 f.seek(largo - 2, os.SEEK_CUR)
     raise ValueError(f"no se pudo leer la geometria de {os.path.basename(ruta)}")
+
+
+def megapixeles(ruta: str) -> float:
+    ancho, alto = dimensiones(ruta)
+    return ancho * alto / 1e6
 
 
 # ==========================================================================
@@ -578,7 +584,7 @@ class Trabajador:
         self.arrancar()
 
     # -- protocolo --------------------------------------------------------
-    def _leer_linea(self, timeout: float) -> dict | None:
+    def _leer_linea(self, timeout: float, *, evidencia=False) -> dict | None:
         """Lee una linea de JSON del trabajador **con tope**.
 
         El tope se implementa con un hilo porque en Windows no hay `select` sobre
@@ -587,9 +593,11 @@ class Trabajador:
         """
         salida: list = []
 
+        stdout = self.proc.stdout
+
         def leer():
             try:
-                salida.append(self.proc.stdout.readline())
+                salida.append(stdout.readline(_MAX_EVIDENCIA + 1) if evidencia else stdout.readline())
             except (OSError, ValueError):
                 salida.append(b"")
 
@@ -603,16 +611,26 @@ class Trabajador:
             salida.clear()
             h = threading.Thread(target=leer, daemon=True)
             h.start()
-            h.join(max(0.0, limite - time.monotonic()))
+            if evidencia:
+                from . import invocacion
+                while h.is_alive() and time.monotonic() < limite:
+                    if invocacion.hilo_cancelado():
+                        self.matar()
+                        raise InterruptedError("OCR cancelado")
+                    h.join(min(0.1, max(0.0, limite - time.monotonic())))
+            else:
+                h.join(max(0.0, limite - time.monotonic()))
             if h.is_alive():
                 self.matar()
                 raise TiempoAgotado(
                     f"el trabajador de {self.motor} agoto su tope de {timeout} s")
             linea = salida[0] if salida else b""
+            if evidencia and (len(linea) > _MAX_EVIDENCIA or not linea.endswith(b"\n")):
+                return None
             if not linea:
                 return None
             try:
-                respuesta = json.loads(linea.decode("utf-8", "replace"))
+                respuesta = json.loads(linea.decode("utf-8", "strict" if evidencia else "replace"))
                 if isinstance(respuesta, dict) and ("evento" in respuesta or "ok" in respuesta):
                     return respuesta
             except ValueError:
@@ -642,7 +660,8 @@ class Trabajador:
                 raise ErrorTrabajador(
                     f"no se pudo hablar con el trabajador de {self.motor} "
                     f"({type(e).__name__})") from None
-            r = self._leer_linea(timeout)
+            r = (self._leer_linea(timeout, evidencia=True) if orden.get("evidencia")
+                 else self._leer_linea(timeout))
             if r is None:
                 self.matar()
                 raise ErrorTrabajador(
@@ -781,7 +800,7 @@ class Registro:
     def procesar(self, motor: str, ruta: str, *, dispositivo: str = "cuda",
                  mpx: float | None = None,
                  timeout: float = TIMEOUT_PETICION_S, por_filas: bool = False,
-                 ppp: int | None = None) -> dict:
+                 ppp: int | None = None, evidencia: bool = False) -> dict:
         """Una pagina, con la admision **por delante** y el reciclado dentro."""
         if mpx is None:
             mpx = megapixeles(ruta)
@@ -805,6 +824,8 @@ class Registro:
                         "via_entrada": "ruta"}
             d = d2
         peticion = {"orden": "ocr", "ruta": os.path.abspath(ruta), "timeout": timeout}
+        if evidencia:
+            peticion["evidencia"] = True
         if por_filas:
             peticion["por_filas"] = True
         if ppp is not None:
@@ -1259,9 +1280,16 @@ def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
             t = time.perf_counter()
             try:
                 ordenar = _leer_filas if orden.get("por_filas") else _leer_columnas
-                texto = leer(orden["ruta"])
+                datos = None
+                if orden.get("evidencia"):
+                    datos = leer(orden["ruta"], evidencia=True)
+                    texto = datos.pop("text")
+                else:
+                    texto = leer(orden["ruta"])
                 r = {"ok": True, "chars": len(texto), "texto": texto,
                      "ms": round((time.perf_counter() - t) * 1000, 1)}
+                if datos is not None:
+                    r["evidencia"] = datos
                 if pico_asignado is not None:
                     # Pico acumulado de tensores del proceso, no VRAM total.
                     r["pico_asignado_mib"] = round(pico_asignado() / 2**20, 2)

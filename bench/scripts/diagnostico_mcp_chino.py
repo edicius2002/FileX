@@ -46,6 +46,8 @@ def _digest(schema):
 
 def _cases():
     yield "omitted", {}
+    for profile in ocr.PERFILES:
+        yield profile, dict(perfil_documental=profile)
     for reader in ocr.CHINO_HISTORICO:
         yield reader, dict(chino_historico=reader, idioma="zh-Hant")
     for name, options in {
@@ -60,6 +62,12 @@ def _cases():
         "low_dpi": dict(ppp=71),
         "profile": dict(perfil_documental="chino_registros"),
         "sidecar": dict(salida_json="extra.json"),
+        "pair": dict(perfil_documental="chino_registros", salida_json="extra.json"),
+        "null_profile": dict(perfil_documental=None),
+        "null_json": dict(salida_json=None),
+        "invalid_profile": dict(perfil_documental="registros"),
+        "incompatible": dict(perfil_documental="chino_historico", chino_historico="glm"),
+        "invalid_extension": dict(perfil_documental="chino_registros", salida_json="extra.txt"),
     }.items():
         yield name, {"chino_historico": "v6", **options}
 
@@ -116,6 +124,8 @@ async def _wire(base, env):
                 schema = _schema(listing.model_dump(by_alias=True, exclude_none=True)["tools"])
                 validator = Draft202012Validator(schema)
                 for name, options in _cases():
+                    if options.get("salida_json"):
+                        options["salida_json"] = str(base / options["salida_json"])
                     args = dict(entrada=str(src), salida=str(dst), dispositivo="cpu", **options)
                     cases[name] = dict(schema=validator.is_valid(args),
                                        service=await _admission(client, args))
@@ -221,8 +231,7 @@ def main():
         print(json.dumps(dict(error=type(exc).__name__)))
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
-    # Baseline includes the service's observed handling of explicit null.
-    admitted = {*ocr.CHINO_HISTORICO, "omitted", "null"}
+    admitted = {*ocr.CHINO_HISTORICO, *ocr.PERFILES, "omitted", "profile", "pair"}
     drift = any(case["service"] != ("admitted" if name in admitted else "rejected")
                 for name, case in report["cases"].items())
     return int(report["core"] != report["cli"] or report["core"] != report["wire"]
