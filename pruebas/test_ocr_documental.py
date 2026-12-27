@@ -320,7 +320,9 @@ class Document(TestCase):
         link = os.link
 
         def race(src, dst):
-            if dst == self.data:
+            # Linux publishes via /proc/self/fd/<directory fd>/out.json.
+            if dst.resolve() == self.data:
+                self.assertTrue(self.txt.exists())
                 dst.write_bytes(b"sentinel")
             link(src, dst)
 

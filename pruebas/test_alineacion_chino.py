@@ -228,7 +228,8 @@ def png():
 
 class Command(TestCase):
     def test_private_output_and_rejection_before_second_save(self):
-        with TemporaryDirectory() as tmp, patch.object(evidence, "ROOT", Path(tmp)):
+        # Match the resolved project root even when Windows TEMP uses an 8.3 alias.
+        with TemporaryDirectory() as tmp, patch.object(evidence, "ROOT", Path(tmp).resolve()):
             image = Path(tmp) / "demo.png"
             image.write_bytes(png())
             args = ["--document-id", "demo", "--page", "1", "--image", str(image)]
