@@ -69,6 +69,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seis", action="store_true", help="Require all six engines")
     parser.add_argument(
+        "--version",
+        choices=("0.3.0rc2", "0.3.0rc3"),
+        default="0.3.0rc2",
+        help="Expected installed version to compare with the rc2 reference",
+    )
+    parser.add_argument(
         "--target", type=Path, help="Explicit pip --target installation"
     )
     args = parser.parse_args()
@@ -80,10 +86,12 @@ def main():
     if args.target:
         target = args.target.resolve(strict=True)
         if (
-            not (target / "filex-0.3.0rc2.dist-info/METADATA").is_file()
+            not (target / f"filex-{args.version}.dist-info/METADATA").is_file()
             or not (target / "filex/__init__.py").is_file()
         ):
-            parser.error("--target must contain an installed FileX 0.3.0rc2 wheel")
+            parser.error(
+                f"--target must contain an installed FileX {args.version} wheel"
+            )
         env["PYTHONPATH"] = str(target)
         mode = ["-s", "-P"]
     command = [sys.executable, *mode, "-B", "-X", "utf8", "-m", "filex"]
@@ -91,8 +99,8 @@ def main():
         version = subprocess.check_output(
             [*command, "--version"], env=env, cwd=temp, timeout=30
         )
-        if version.strip() != b"filex 0.3.0rc2":
-            raise ValueError("Expected installed FileX 0.3.0rc2")
+        if version.strip() != f"filex {args.version}".encode():
+            raise ValueError(f"Expected installed FileX {args.version}")
         report = Path(temp) / "report.json"
         for phase, cache, options in (
             ("local", "first", ["--repetir", "--exportar", report]),

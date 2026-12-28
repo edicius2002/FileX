@@ -243,6 +243,7 @@ def _convertir(fx: FileX, args) -> int:
                 "rc": s.rc, "ms": round(s.ms, 1), "veredicto": s.veredicto,
                 "cobertura": s.cobertura, "hallazgos": s.hallazgos,
                 "sobrantes": s.sobrantes,
+                **({"video": s.video} if s.video else {}),
             } for s in conv.saltos],
             "descartados": [{"camino": c.formatos, "motivo": m}
                             for c, m in conv.rechazados],
@@ -270,6 +271,10 @@ def _convertir(fx: FileX, args) -> int:
         print(f"  {s.arista}  rc={s.rc}  {_fmt_ms(s.ms)}  "
               f"contrato {cubiertos}/{len([k for k in cob if k[0].isdigit()])} "
               f"→ {s.veredicto}")
+        if s.video:
+            print(f"      codificador: {s.video['codec_video_real']}")
+            if s.video.get("degradado_motivo"):
+                print(f"      {s.video['degradado_de']}: {s.video['degradado_motivo']}")
         for h in s.hallazgos:
             print(f"      [{h.get('severidad')}] {h.get('regla')}: {h.get('mensaje')}")
         if s.sobrantes:
@@ -311,6 +316,75 @@ def _exportar_paginas(fx: FileX, args) -> int:
     return 0 if conv.ok else 1
 
 
+def _lote(fx: FileX, args) -> int:
+    """Use one engine registry and the same batch worker as HTTP and MCP."""
+    import os
+    from tempfile import TemporaryDirectory
+
+    from .confinamiento import MENSAJE_OPACO, Denegado
+    from .servicio import COMPLETADO, Servicio, Trabajos
+
+    def error(texto, codigo=2):
+        if args.json:
+            print(json.dumps({"error": texto}, ensure_ascii=False))
+        else:
+            print(texto, file=sys.stderr)
+        return codigo
+
+    if not formatos.conocido(args.formato):
+        return error("formato de destino desconocido")
+    formato = formatos.normaliza(args.formato)
+    try:
+        directorio = args.directorio
+        if fx.confinamiento is not None:
+            directorio = fx.confinamiento.resolver(directorio, escritura=True)
+        if not os.path.isdir(directorio):
+            return error("se necesita una carpeta de salida existente", 1)
+        with TemporaryDirectory() as tmp:
+            servicio = Servicio(fx, Trabajos(tmp))
+            # Detect collisions before the worker can replace an earlier output.
+            nombres = set()
+            for indice, entrada in enumerate(args.entradas, 1):
+                salida = servicio._salida_de(entrada, directorio, formato)
+                fx.validar_nombre_salida(salida)
+                nombre = os.path.basename(salida)
+                clave = os.path.normcase(nombre)
+                if clave in nombres:
+                    return error(f"destino repetido en la entrada {indice}")
+                if os.path.lexists(salida):
+                    return error(f"ya existe el destino de la entrada {indice}", 1)
+                nombres.add(clave)
+            inicio = servicio.batch(args.entradas, directorio, formato, reintentos=args.reintentos)
+            if "error" in inicio:
+                return error(inicio["error"])
+            trabajo = servicio.trabajos.get(inicio["job_id"])
+            try:
+                while trabajo.hilo.is_alive():
+                    trabajo.hilo.join(0.2)
+            except KeyboardInterrupt:
+                servicio.job(trabajo.id, "cancelar")
+                trabajo.hilo.join()
+                return error("lote cancelado", 130)
+            if not trabajo.resultado:
+                return error("el lote terminó sin resultado", 1)
+            # The local result includes every failure, without RPC pagination.
+            resultado = trabajo.resultado
+    except Denegado:
+        return error(MENSAJE_OPACO, 1)
+    except OSError:
+        return error("no se pudo preparar el lote", 1)
+
+    if args.json:
+        print(json.dumps({"estado": trabajo.estado, "ms": round(trabajo.ms, 1),
+                          **resultado}, ensure_ascii=False))
+    else:
+        print(f"{resultado['convertidos']} de {resultado['n']} convertidos · "
+              f"{_resumen(resultado['veredictos'])}")
+        for fallo in resultado["fallos"]:
+            print(f"  entrada {fallo['indice']}: {fallo['motivo']}")
+    return 0 if trabajo.estado == COMPLETADO else 1
+
+
 def _seleccion(comando: argparse.ArgumentParser) -> None:
     seleccion = comando.add_mutually_exclusive_group()
     seleccion.add_argument("--fotograma", type=int, metavar="N",
@@ -319,7 +393,7 @@ def _seleccion(comando: argparse.ArgumentParser) -> None:
                            help="elegir la página al rasterizar un PDF con Ghostscript, desde 1")
 
 
-def construir_parser(*, solo_conversion: bool = False) -> argparse.ArgumentParser:
+def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="filex",
         description="Conversor universal con verificación obligatoria de la salida.",
@@ -353,6 +427,16 @@ def construir_parser(*, solo_conversion: bool = False) -> argparse.ArgumentParse
     # Una conversión conocida no necesita cargar las dependencias de las
     # demás órdenes. La ayuda global y el parser público siguen completos.
     if solo_conversion:
+        return p
+
+    lote = sub.add_parser("lote", help="convertir varias entradas en el mismo proceso")
+    lote.add_argument("formato", help="extensión de destino")
+    lote.add_argument("directorio", help="carpeta existente, rechaza destinos existentes al inicio")
+    lote.add_argument("entradas", nargs="+", help="rutas o '-' para leer una ruta por línea de stdin")
+    lote.add_argument("--reintentos", type=int, default=0, help="reintentar fallos transitorios (0 a 2)")
+    lote.add_argument("--json", action="store_true")
+    lote.set_defaults(func=_lote)
+    if solo_lote:
         return p
 
     from .idiomas_ocr import IDIOMAS
@@ -436,7 +520,7 @@ def _consola_utf8() -> None:
             pass
 
 
-_ORDENES = {"convertir", "exportar-paginas", "motores", "destinos", "plan", "certificar", "ocr"}
+_ORDENES = {"convertir", "exportar-paginas", "lote", "motores", "destinos", "plan", "certificar", "ocr"}
 
 
 def main(argv=None) -> int:
@@ -451,7 +535,7 @@ def main(argv=None) -> int:
       completar: conversión rechazada (`convertir`), sin camino (`plan`), o
       un formato conocido sin destinos alcanzables con los motores presentes
       (`destinos`) o fallo de lectura, motor o publicación (`ocr`).
-    - **130**: cancelación del OCR.
+    - **130**: cancelación del OCR o del lote.
     - **2**: error de USO/ENTRADA — lo que argparse ya genera por su cuenta
       (`-h`/`--version` son excepción con 0), más `--params` no siendo JSON
       válido *o* siendo JSON válido pero no un objeto (ambos, MEDIDO, antes
@@ -494,21 +578,32 @@ def main(argv=None) -> int:
         argv.insert(inicio, "convertir")
 
     orden = argv[inicio] if inicio < len(argv) else None
-    p = construir_parser(solo_conversion=prefijo_valido and orden in ("convertir", "exportar-paginas"))
+    if prefijo_valido and orden == "lote":
+        p = construir_parser(solo_lote=True)
+    else:
+        p = construir_parser(solo_conversion=prefijo_valido and orden in ("convertir", "exportar-paginas"))
     args = p.parse_args(argv)
     if args.orden is None:
         p.print_help()
         return 0
 
+    entrada = args.entrada if args.orden == "convertir" else None
+    if args.orden == "lote":
+        if args.entradas == ["-"]:
+            args.entradas = [line.rstrip("\r\n") for line in sys.stdin]
+        if not args.entradas or any(e in ("", "-") or "\0" in e for e in args.entradas):
+            p.error("indica rutas no vacías o '-' como única entrada para leer stdin")
+        if len({formatos.normaliza(Path(e).suffix) for e in args.entradas}) == 1:
+            entrada = args.entradas[0]
     try:
-        if args.orden == "convertir":
-            fx = FileX(raices_lectura=args.raiz, entrada_unica=args.entrada)
+        if entrada is not None:
+            fx = FileX(raices_lectura=args.raiz, entrada_unica=entrada)
         else:
             fx = FileX(raices_lectura=args.raiz)
     except ValueError as e:
         print(f"no se puede arrancar: {e}", file=sys.stderr)
         return 2
-    if args.raiz is None and args.orden in ("convertir", "exportar-paginas", "ocr"):
+    if args.raiz is None and args.orden in ("convertir", "exportar-paginas", "lote", "ocr"):
         print("aviso: sin --raiz no hay lista blanca (denegar por defecto está "
               "desactivado)", file=sys.stderr)
     return args.func(fx, args)

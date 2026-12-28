@@ -471,6 +471,8 @@ def _resumen_conversion(conv) -> dict:
         d["aviso"] = conv.aviso
     pendientes = []
     for indice, salto in enumerate(conv.saltos, start=1):
+        if salto.video:
+            d["video"] = salto.video
         controles = sorted(k for k, cubierto in salto.cobertura.items() if not cubierto)
         if controles:
             pendientes.append({"paso": indice, "controles": controles})

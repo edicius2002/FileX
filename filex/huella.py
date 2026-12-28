@@ -469,9 +469,17 @@ def _sello(tabla: dict, nombres) -> str:
 
 
 def de_contrato() -> str:
-    base = de_alcance(_leer(os.path.join(_PAQUETE, "verificador.py")),
-                      ENTRADAS_CONTRATO)
-    return _sha(base + "|" + de_fichero(os.path.join(_PAQUETE, "libros.py")))
+    from . import _contrato_medido as medido
+
+    fuente = _leer(os.path.join(_PAQUETE, "verificador.py"))
+    libros = os.path.join(_PAQUETE, "libros.py")
+    # Only reuse a result shipped with this package. A local edit in any
+    # input, including this algorithm, falls back to the normal AST walk.
+    if (sys.implementation.name, sys.version_info[:3]) == medido.INTERPRETE:
+        textos = (fuente, _leer(libros), _leer(__file__))
+        if tuple(hashlib.sha256(s.encode("utf-8")).hexdigest() for s in textos) == medido.FUENTES:
+            return medido.CONTRATO
+    return _sha(de_alcance(fuente, ENTRADAS_CONTRATO) + "|" + de_fichero(libros))
 
 
 def _leer(ruta: str) -> str:

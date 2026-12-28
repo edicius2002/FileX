@@ -579,6 +579,8 @@ class Salto:
     ruta: str = ""
     #: `stderr` crudo. Para el log y para el humano. **Nunca para un modelo.**
     err: str = ""
+    # Only the encoder decision from the adapter, never the raw FFmpeg log.
+    video: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -731,7 +733,8 @@ class FileX:
 
     # ------------------------------------------------------------ conversión
 
-    def _resolver(self, entrada: str, salida: str) -> tuple[str, str]:
+    @staticmethod
+    def validar_nombre_salida(salida: str) -> None:
         # R12 sobre el NOMBRE DE SALIDA, y va ANTES de mirar si hay lista
         # blanca: sin esto se escriben 94 B en el flujo alternativo de un
         # fichero ajeno con `veredicto: ok`, y el contenido visible de la
@@ -739,6 +742,9 @@ class FileX:
         # del destino no basta — el nombre del fichero no lo miraba nadie.
         if not nombre_seguro(os.path.basename(os.path.abspath(salida))):
             raise Denegado()
+
+    def _resolver(self, entrada: str, salida: str) -> tuple[str, str]:
+        self.validar_nombre_salida(salida)
         if self.confinamiento is None:
             return os.path.abspath(entrada), os.path.abspath(salida)
         # N32: las DOS llamadas a `resolver()` de aquí abajo (entrada +
@@ -1042,6 +1048,10 @@ class FileX:
             if isinstance(argv, tuple):
                 argv, declarado = argv
                 declarado = dict(declarado or {})
+                if arista.motor == "ffmpeg" and declarado.get("codec_video_real"):
+                    s.video = {k: declarado[k] for k in (
+                        "codec_video_real", "nvenc", "degradado_de", "degradado_rc",
+                        "degradado_motivo") if k in declarado}
         except Exception as e:
             s.motivo = f"no se pudo construir la orden: {e}"
             return s

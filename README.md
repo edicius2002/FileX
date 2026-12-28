@@ -12,7 +12,7 @@ when converting MKV to MP4, FileX compares the input and output tracks to detect
 
 [Get started](#quick-start) · [User guide](GUIA-DE-USO.md) · [Release notes](CHANGELOG.md) · [Known limitations](PENDIENTE.md) · [Contributing](CONTRIBUTING.md)
 
-This checkout contains the local **0.3.0rc2** release candidate. The published
+This checkout contains the local **0.3.0rc3** release candidate. The published
 [0.2.0 release](https://github.com/edicius2002/FileX/releases/tag/v0.2.0) predates these changes. FileX is intended for
 **trusted local files**. Available conversions and verification coverage depend on the engines,
 their versions, and the source file. Review warnings before automating a workflow.
@@ -35,6 +35,17 @@ python -m filex --raiz . convertir input.mkv output.mp4 --json
 The CLI uses Spanish command names. `motores` lists engines, `destinos` lists reachable
 formats, `plan` previews a route, and `convertir` runs it. `--raiz .` limits file access
 to the current directory. Without this option the CLI has no directory allowlist.
+
+For a group of images, create an empty output folder and use one process
+for the entire batch. With ImageMagick available, run the following.
+
+```sh
+mkdir converted
+python -m filex --raiz . lote webp converted first.png second.png --json
+```
+
+The [batch guide](GUIA-DE-USO.md#batch-conversion) covers lists read from
+standard input, retries and failure indices.
 
 From this checkout, `python -m filex --raiz . exportar-paginas slides.pptx images --json`
 creates a new folder of numbered PNG files with a verification report for each slide.

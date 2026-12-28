@@ -1,6 +1,10 @@
 # FileX roadmap and limitations
 
-**Updated 27 December 2026 for the local 0.3.0rc2 candidate.**
+**Updated 27 December 2026 for the local 0.3.0rc3 candidate.**
+The [rc3 report](bench/comparativa-2026/rc3.md) covers startup time, batch
+conversion, NVENC and package verification. Independent Linux hardware
+and longer runs on varied media remain open.
+
 The [rc2 checks](bench/comparativa-2026/rc2.md) cover 235 direct entries
 across six engines and 261 multi-step routes. The local plan reaches 479
 distinct pairs, up from 468 in [rc1](bench/comparativa-2026/candidato.md).

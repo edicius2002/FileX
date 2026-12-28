@@ -3,6 +3,12 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 The package version is defined in [pyproject.toml](pyproject.toml).
 
+## 0.3.0rc3 (local release candidate)
+
+- Convert batches with `filex lote` from arguments or standard input, reusing one engine registry.
+- Reuse the measured verifier fingerprint on matching CPython 3.11.18 installations. Changed sources or runtimes use the normal AST calculation.
+- Report the selected video encoder and CPU fallback reason in conversion results. When FFmpeg reports an NVENC API mismatch, retain the required and available versions.
+
 ## 0.3.0rc2 (local release candidate)
 
 - Limit single-conversion CLI discovery to engines reachable from the input.

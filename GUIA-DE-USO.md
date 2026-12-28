@@ -172,7 +172,7 @@ For a different local tag, add `--build-arg BASE=filex-c13:etiqueta` at build ti
 ### Audio and video
 FileX extracts the first audio track in file order. For multilingual content, check that order before conversion. The track marked as default may be different.
 
-If FFmpeg cannot start NVENC, read `degradado_motivo` in the codec decision. FileX distinguishes a missing encoder, unsupported hardware, memory pressure, and driver diagnostics. A memory or driver initialization failure during probing selects CPU for that job. FileX may retry NVENC on the next job. The GPU memory reserve can also trigger CPU fallback.
+For a video conversion, check `saltos[].video.codec_video_real` in CLI JSON or `video.codec_video_real` in the HTTP or MCP conversion summary. When FileX falls back to CPU, `video.degradado_motivo` explains why. If FFmpeg reports an NVENC API mismatch, the message includes the required and available versions and any reported minimum driver version. A memory or driver initialization failure during probing selects CPU for that job. FileX may retry NVENC on the next job. The GPU memory reserve can also trigger CPU fallback.
 
 AV1 with NVENC uses 4:2:0 in the probe and the conversion. Both 8-bit and 10-bit input are supported. Conversion from 4:4:4 reduces chroma resolution. An encoder listed by FFmpeg may still fail to initialize with the installed driver. Run `python -m scripts.medir_nvenc informe.json` from the checkout to check your configuration. The four-sample report includes the actual encoder, pixel format, and decoded frame count. A successful run may have used CPU.
 
@@ -197,6 +197,19 @@ The conversion command accepts `h264`, `hevc` or `av1` and uses the current
 directory as its allowed root unless you specify `--raiz`. Choose a new MP4
 filename. FileX can select CPU if the hardware probe fails. Check the encoder
 printed to standard error. Use the first command for a strict hardware test.
+
+### Batch conversion
+
+Create an empty output directory under an allowed root. Run one process for all inputs with a common target format.
+
+```sh
+mkdir converted
+python -m filex --raiz . lote webp converted first.png second.png --json
+```
+
+For long lists, use `-` as the only input and supply one path per line on standard input. Each file keeps its base name. FileX rejects duplicate or existing output names before processing. Give each simultaneous batch its own directory because this check does not reserve names against other writers. Mixed input formats trigger full engine discovery.
+
+Use `--reintentos 1` or `--reintentos 2` to retry transient failures. The default is zero retries. Check `convertidos`, `veredictos` and `fallos` in JSON. Failure indices start at 1 in input order. Successful outputs remain available if another input fails. Correct the failed inputs and submit only those entries to the same directory.
 
 ### Route selection
 

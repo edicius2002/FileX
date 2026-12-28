@@ -495,6 +495,27 @@ def formato_nvenc(codec: str) -> list[str]:
     return []
 
 
+def _version_nvenc(texto: str) -> str:
+    """Keep numeric compatibility information without forwarding FFmpeg logs."""
+    import re
+
+    api = re.search(
+        r"driver does not support the required nvenc api version\.\s*"
+        r"required:\s*([0-9]{1,3}\.[0-9]{1,3})\s+found:\s*([0-9]{1,3}\.[0-9]{1,3})\b",
+        texto,
+    )
+    if not api:
+        return ""
+    motivo = f"FFmpeg requiere la API NVENC {api[1]} y el controlador ofrece {api[2]}"
+    minimo = re.search(
+        r"minimum required nvidia driver for nvenc is ([0-9]{1,4}\.[0-9]{1,4})\b",
+        texto,
+    )
+    if minimo:
+        motivo += f". Controlador mínimo indicado por FFmpeg: {minimo[1]}"
+    return motivo
+
+
 def _sondear(codec: str) -> tuple[bool, int, str]:
     argv = [_ffmpeg(), "-hide_banner", "-nostdin", "-y",
             "-f", "lavfi", "-i", f"testsrc=size={SONDA_LIENZO}:rate=25",
@@ -522,7 +543,7 @@ def _sondear(codec: str) -> tuple[bool, int, str]:
         motivo = "FFmpeg informó memoria insuficiente al abrir el codificador"
     elif any(m in txt for m in ("cannot load", "cannot init cuda", "failed to initialise",
                                  "driver does not support", "minimum required nvidia driver")):
-        motivo = "no se pudo inicializar el controlador o la biblioteca de NVENC"
+        motivo = _version_nvenc(txt) or "no se pudo inicializar el controlador o la biblioteca de NVENC"
     elif "no capable devices found" in txt or "codec not supported" in txt:
         motivo = _SIN_SOPORTE
     elif rc == AVERROR_EXTERNAL:
