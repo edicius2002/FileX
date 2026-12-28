@@ -12,7 +12,7 @@ when converting MKV to MP4, FileX compares the input and output tracks to detect
 
 [Get started](#quick-start) · [User guide](GUIA-DE-USO.md) · [Release notes](CHANGELOG.md) · [Known limitations](PENDIENTE.md) · [Contributing](CONTRIBUTING.md)
 
-This checkout contains the local **0.3.0rc1** release candidate. The published
+This checkout contains the local **0.3.0rc2** release candidate. The published
 [0.2.0 release](https://github.com/edicius2002/FileX/releases/tag/v0.2.0) predates these changes. FileX is intended for
 **trusted local files**. Available conversions and verification coverage depend on the engines,
 their versions, and the source file. Review warnings before automating a workflow.
@@ -122,7 +122,9 @@ JPEG outputs. The five direct skips include PDF to PDF, EPUB to EPUB, and three 
 blocked by the adapters. Direct counts include overlapping engine capabilities.
 
 The [follow-up checks](bench/comparativa-2026/seguimiento.md) added ODP to PDF and
-tested 234 direct conversions. The checkout includes [174 reference probes](filex/sondeo/).
+tested 234 direct conversions. The [editable presentation route](bench/comparativa-2026/editable.md)
+adds ODP to PPTX, bringing the direct count to 235. The checkout includes
+[175 reference probes](filex/sondeo/).
 The remaining 60 entries come from adapter tables. These measurements apply to the tested samples and environment.
 
 For earlier measurements, see [benchmarks](BENCHMARKS.md), the [report index](BENCHMARKS.md#report-index),

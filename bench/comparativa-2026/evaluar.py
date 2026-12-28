@@ -139,6 +139,17 @@ def controls(avif):
     )
 
 
+def rtf_positions(path):
+    # G2 uses a hex fallback in LibreOffice and a literal '?' in Pandoc.
+    text = re.sub(
+        r"\\u(-?\d+) ?(?:\\'[0-9a-fA-F]{2}|\?)",
+        lambda m: chr(int(m[1]) % 65536),
+        path.read_bytes().decode("latin1"),
+    )
+    words = ["Árbol UNO", "9-Ñ", "Pie rojo", "Río DOS", "4.827,31"]
+    return [text.find(w) for w in words]
+
+
 def audit(folder):
     results = {}
     alpha = image(jobs["I1"][0])[3::4]
@@ -183,14 +194,8 @@ def audit(folder):
         if case == "G1":
             r["pixels"] = len(image(p)) // 4
         if case == "G2":
-            text = re.sub(
-                r"\\u(-?\d+)\\'[0-9a-f]{2}",
-                lambda m: chr(int(m[1]) % 65536),
-                p.read_bytes().decode("latin1"),
-            )
-            words = ["Árbol UNO", "9-Ñ", "Pie rojo", "Río DOS", "4.827,31"]
-            r["positions"] = [text.find(w) for w in words]
-            r["image"] = r"\pngblip" in text
+            r["positions"] = rtf_positions(p)
+            r["image"] = b"\\pngblip" in p.read_bytes()
         if case.startswith("O"):
             if ext == "txt":
                 pages = p.read_text("utf8").split("\f")

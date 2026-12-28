@@ -3,6 +3,13 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 The package version is defined in [pyproject.toml](pyproject.toml).
 
+## 0.3.0rc2 (local release candidate)
+
+- Limit single-conversion CLI discovery to engines reachable from the input.
+- Explain how to keep pages, animation frames and full-size images when a single output loses them.
+- Compare two PDF renders locally with the optional `python -m filex.visual` command.
+- Convert editable ODP presentations to PPTX and reject missing slides. Refresh 175 reference probes.
+
 ## 0.3.0rc1 (local release candidate)
 
 - HTTP and MCP accept `todas_las_paginas` for verified page exports and `reintentos` for transient batch failures.

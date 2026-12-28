@@ -157,7 +157,8 @@ if __name__ == "__main__":
         (folder / ("sin-gs-" + k + ".json")).write_bytes(p.stdout)
     for i in (1, 2, 3):
         name = f"G3segunda{i}"
-        target = root / "alternativas"
+        # The original controles.py reads the shared folder. Isolate later runs.
+        target = (folder if "--aislar" in sys.argv[2:] else root) / "alternativas"
         target.mkdir(exist_ok=True)
         p = subprocess.run(
             [

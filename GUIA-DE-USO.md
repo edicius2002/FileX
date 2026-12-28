@@ -154,7 +154,7 @@ python scripts/renovar_sondeos.py informe.json --escribir
 python -X utf8 -m unittest pruebas.test_sondeo
 ```
 
-Before running `--escribir`, review failures, warnings, and exclusions. The script checks environment compatibility and the local origin of selected measurements. Each invocation also runs Calibre's internal EPUB-to-EPUB step with a temporary sample. The CLI excludes same-format conversions. Only `--escribir` replaces the five JSON files under `filex/sondeo`. Review their 174 entries and keep the report outside Git. Changing the Docker image invalidates 42 document probes.
+Before running `--escribir`, review failures, warnings, and exclusions. The script checks environment compatibility and the local origin of selected measurements. Each invocation also runs Calibre's internal EPUB-to-EPUB step with a temporary sample. The CLI excludes same-format conversions. Only `--escribir` replaces the five JSON files under `filex/sondeo`. Review their 175 entries and keep the report outside Git. Changing the Docker image invalidates 43 document probes.
 
 ### Test native engines in a Linux container
 
@@ -214,7 +214,11 @@ An invalid page or a route that does not render PDF through Ghostscript leaves a
 
 ### Export all pages
 
-Choose a new folder under an existing writable directory. Ghostscript renders the pages. For PPTX and ODP, FileX first creates one PDF using LibreOffice.
+To keep slides editable, run `filex convertir original.odp returned.pptx`
+with the LibreOffice engine. A missing slide fails verification, even when
+its text was empty. Review the appearance separately for complex layouts.
+
+For image exports, choose a new folder under an existing writable directory. Ghostscript renders the pages. For PPTX and ODP, FileX first creates one PDF using LibreOffice.
 
 ```sh
 python -m filex --raiz . exportar-paginas diapositivas.pptx imagenes --json

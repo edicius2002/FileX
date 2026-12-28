@@ -1,12 +1,13 @@
 # FileX roadmap and limitations
 
-**Updated 27 December 2026 for the local 0.3.0rc1 candidate.**
-The [candidate checks](bench/comparativa-2026/candidato.md) cover all 234
-direct entries, 251 multi-step routes, the clean Windows wheel and independent
-caches. Of 36 warnings, 20 concern ICO dimensions, 11 concern single-page
-output and five concern single-frame JPEGs. The three partial direct results
-are DOCX to PDF samples without explicit breaks. Earlier round totals below
-describe their original versions.
+**Updated 27 December 2026 for the local 0.3.0rc2 candidate.**
+The [rc2 checks](bench/comparativa-2026/rc2.md) cover 235 direct entries
+across six engines and 261 multi-step routes. The local plan reaches 479
+distinct pairs, up from 468 in [rc1](bench/comparativa-2026/candidato.md).
+The clean Windows installation reproduced all 235 verdicts and coverage
+records in a second cache. The 36 warnings, three partial DOCX to PDF
+checks and five direct exclusions remain visible. Two PNG outputs still
+lack reference images. Earlier totals describe their original versions.
 Current validation focuses on the local Windows installation.
 See the [user guide](GUIA-DE-USO.md) for setup and the
 [work inventory](ESTADO-Y-REPARTO.md) for historical decisions.
@@ -100,17 +101,19 @@ from direct entries counted per engine.
 
 ### 6. Compare again and prepare the release
 
-- [ ] **Next action.** Repeat matched non-OCR cases using the same inputs, limits and engine
+- [x] Repeat matched non-OCR cases using the same inputs, limits and engine
   versions. Record blocked, unsupported and inconclusive cases separately.
   Compare speed only for equivalent interfaces and workloads.
-- [ ] Repeat direct certification, multi-step audits, HTTP and MCP retries,
+- [x] Repeat direct certification, multi-step audits, HTTP and MCP retries,
   page exports and the clean offline wheel test with two fresh caches.
   Follow the [reproduction commands](bench/comparativa-2026/candidato.md).
-- [ ] Publish the local results in a new report with per-case changes,
+- [x] Publish the local results in a new report with per-case changes,
   remaining warnings, partial checks and skips. Prepare release notes.
 
 Close when no unexplained failures or coverage regressions remain and both
 caches agree. Tagging and external publication are separate release decisions.
+
+[Stage 6 results](bench/comparativa-2026/rc2.md)
 
 ## Open work
 
