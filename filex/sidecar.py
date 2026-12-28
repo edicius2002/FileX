@@ -429,10 +429,12 @@ class Trabajador:
 
     def __init__(self, motor: str, dispositivo: str, python: str | None = None,
                  guion: str | None = None, cwd: str | None = None, *, perfil_local=False,
-                 idioma: str = "auto"):
+                 idioma: str = "auto", chino_v2=None, giro_chino=None):
         if idioma not in IDIOMAS:
             raise ValueError("idioma OCR desconocido")
         self.idioma = idioma
+        self.chino_v2 = chino_v2
+        self.giro_chino = giro_chino
         self.motor = motor
         self.dispositivo = dispositivo
         self.python = python or sys.executable
@@ -481,6 +483,8 @@ class Trabajador:
             argv.extend(["--idioma", self.idioma])
         if self.perfil_local:
             argv.append("--perfil-local")
+        if self.chino_v2 is not None:
+            argv.extend(["--chino-v2", self.chino_v2, "--giro-chino", self.giro_chino or "0"])
         # Sin shell y con el argv en array. `stdin` es el canal del protocolo:
         # es la excepcion declarada en la cabecera de este modulo.
         self.proc = subprocess.Popen(
@@ -1044,7 +1048,7 @@ def _instalacion(pesos, paquetes):
 
 
 def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
-                perfil: bool = False) -> None:                # pragma: no cover
+                perfil: bool = False, chino_v2=None, giro_chino=None) -> None:  # pragma: no cover
     """Carga el motor, dice `listo` y atiende ordenes por lineas de JSON.
 
     Corre bajo un entorno donde `filex` puede no estar instalado. Solo necesita
@@ -1067,9 +1071,18 @@ def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
         from runpy import run_path
         if not gpu:
             os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-        modulo = "ocr_chino_pp.py" if motor in CHINOS_PP else "ocr_chino_vlm.py"
-        cargar = run_path(os.path.join(os.path.dirname(os.path.realpath(__file__)), modulo))["cargar"]
-        leer, datos = cargar(motor, dispositivo)
+        if chino_v2 is not None:
+            if motor != "v6":
+                raise ValueError("V2 requires PP-OCRv6")
+            # The engine interpreter may not have FileX installed. Load the
+            # package adjacent to this worker, never from the disposable cwd.
+            sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+            from filex.ocr_chino_v2 import cargar
+            leer, datos = cargar(chino_v2, giro_chino, dispositivo)
+        else:
+            modulo = "ocr_chino_pp.py" if motor in CHINOS_PP else "ocr_chino_vlm.py"
+            cargar = run_path(os.path.join(os.path.dirname(os.path.realpath(__file__)), modulo))["cargar"]
+            leer, datos = cargar(motor, dispositivo)
         meta.update(datos)
     elif motor == "rapidocr":
         from pathlib import Path
@@ -1311,5 +1324,8 @@ if __name__ == "__main__" and _MODO_TRABAJADOR:                 # pragma: no cov
     parser.add_argument("dispositivo", nargs="?", choices=("cpu", "cuda"), default="cuda")
     parser.add_argument("--idioma", choices=IDIOMAS, default="auto")
     parser.add_argument("--perfil-local", action="store_true")
+    parser.add_argument("--chino-v2", choices=("rapido", "medio", "libro", "libro-medio"))
+    parser.add_argument("--giro-chino", choices=("0","90","180","270","auto"))
     args = parser.parse_args()
-    _trabajador(args.trabajador, args.dispositivo, args.idioma, perfil=args.perfil_local)
+    _trabajador(args.trabajador, args.dispositivo, args.idioma, perfil=args.perfil_local,
+                chino_v2=args.chino_v2, giro_chino=args.giro_chino)

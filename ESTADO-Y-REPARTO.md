@@ -8,6 +8,10 @@ Sections 1 and 3 describe the repository and outstanding items at the time. Sect
 
 ### Historical Chinese OCR reports
 
+The [V2 report](bench/ocr-chinese-v2.md) measures the opt-in reader.
+The [V2 guide](GUIA-DE-USO.md#chinese-ocr-v2-for-scans-and-books)
+covers book output and rotation options.
+
 See [initial editable review and interface checks](bench/ocr-chinese-v1-interfaces.md)
 for the first local release and [the usage guide](GUIA-DE-USO.md#chinese-ocr-with-editable-local-review)
 for the CLI and MCP options.

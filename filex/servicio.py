@@ -791,16 +791,19 @@ class Servicio:
         except ValueError as exc:
             return {"error": str(exc)}
         if opciones.get("revision_chino"):
-            adicionales = ocr.rutas_revision(salida, opciones.get("salida_json"))
+            adicionales = list(ocr.rutas_revision(salida, opciones.get("salida_json")))
         else:
             adicionales = [opciones["salida_json"]] if "salida_json" in opciones else []
+        if opciones.get("chino_v2") in ("libro", "libro-medio"):
+            adicionales.append(ocr.ruta_libro(salida))
         if any(not self.fx.validar(entrada, ruta) for ruta in adicionales):
             return self._denegado()
         t = self.trabajos.nuevo("ocr")
 
         def corre():
             try:
-                info = ocr.reconocer_trabajo(self.fx, entrada, salida, opciones, TIMEOUT_MCP)
+                timeout = 600.0 if opciones.get("chino_v2") else TIMEOUT_MCP
+                info = ocr.reconocer_trabajo(self.fx, entrada, salida, opciones, timeout)
             except _conf.Denegado:
                 info = {"ok": False, "motivo": _conf.MENSAJE_OPACO}
             estado = COMPLETADO if info["ok"] else CANCELADO if t.cancelar.is_set() else FALLIDO

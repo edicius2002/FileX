@@ -90,7 +90,7 @@ def vertical(textos, cajas):
     return "\n".join(texto for franja in franjas for _, _, texto in sorted(franja))
 
 
-def cargar(motor, dispositivo):
+def _crear_lector(motor, dispositivo):
     """Validate all three sessions before accepting pages."""
     if motor not in _MODELOS or dispositivo not in ("cpu", "cuda"):
         raise ValueError("Motor o dispositivo de OCR chino no admitido")
@@ -135,6 +135,13 @@ def cargar(motor, dispositivo):
             raise RuntimeError("ONNX Runtime no activó el proveedor solicitado")
         sesion.disable_fallback()
 
+    return lector, dict(modelo=modelo, version=ort.__version__, proveedor=proveedor,
+                        providers=providers, idioma="multilingüe")
+
+
+def cargar(motor, dispositivo):
+    lector, meta = _crear_lector(motor, dispositivo)
+
     def leer(ruta, *, evidencia=False):
         resultado = lector(ruta)
         if evidencia:
@@ -143,5 +150,4 @@ def cargar(motor, dispositivo):
             return ""
         return vertical(resultado.txts, resultado.boxes.tolist())
 
-    return leer, dict(modelo=modelo, version=ort.__version__, proveedor=proveedor,
-                      providers=providers, idioma="multilingüe")
+    return leer, meta

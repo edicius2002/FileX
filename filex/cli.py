@@ -126,13 +126,14 @@ def _ocr(fx: FileX, args) -> int:
                               dispositivo=args.dispositivo, idioma=args.idioma,
                               timeout=args.timeout if args.timeout is not None else (
                                   600.0 if args.chino_historico or args.perfil_documental
-                                  or args.revision_chino else 120.0),
+                                  or args.revision_chino or args.chino_v2 else 120.0),
                               ppp=args.ppp,
                               paginas=args.paginas, forzar_ocr=args.forzar_ocr,
                               perfil_local=args.perfil_local, por_filas=args.por_filas,
                               completar_texto=args.completar_texto, chino_historico=args.chino_historico,
                               perfil_documental=args.perfil_documental, salida_json=args.salida_json,
-                              revision_chino=args.revision_chino, contrastar_chino=args.contrastar_chino)
+                              revision_chino=args.revision_chino, contrastar_chino=args.contrastar_chino,
+                              chino_v2=args.chino_v2, giro_chino=args.giro_chino)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -160,6 +161,10 @@ def _ocr(fx: FileX, args) -> int:
                     print(f"Idioma pedido {args.idioma} · configuración del motor {datos['idioma']}")
             if perfil := datos.get("perfil_local"):
                 print(f"Perfil OCR {perfil['estado']} · {perfil['huella']}")
+            if datos.get("chino_v2"):
+                print(f"Chino V2 · {datos['chino_v2']} · giro {datos.get('giro_chino') or '0'}")
+            if datos.get("ruta_libro"):
+                print(f"Lectura alternativa {datos['ruta_libro']}")
             if datos.get("ruta_json"):
                 print(f"Evidencia local {datos['ruta_json']}")
             if datos.get("ruta_revision"):
@@ -500,7 +505,14 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
         return p
 
     from .idiomas_ocr import IDIOMAS
-    from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS, PERFILES
+    from .ocr import (
+        CHINO_HISTORICO,
+        CHINO_V2,
+        DISPOSITIVOS,
+        ENTORNOS,
+        GIROS_CHINO,
+        PERFILES,
+    )
     o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
@@ -509,8 +521,15 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
                    help="TXT experimental con PP v6. Moderno y manuscrito conservan el orden "
                         "original. Sin lector especializado de manuscritos. Solo histórico y registros "
                         "admiten --chino-historico v6, v6-server o v5-mobile.")
+    o.add_argument("--chino-v2", choices=CHINO_V2,
+                   help="OCR chino a TXT. medio añade relectura selectiva con Medium. "
+                        "libro conserva el TXT principal y añade .libro.txt con otro orden. "
+                        "libro-medio combina ambas opciones.")
+    o.add_argument("--giro-chino", choices=GIROS_CHINO,
+                   help="Corrección horaria en grados con --chino-v2 (por defecto 0). "
+                        "auto prueba cuatro orientaciones por imagen.")
     o.add_argument("--salida-json", metavar="RUTA",
-                   help="Evidencia privada .json. Requiere --perfil-documental o --revision-chino.")
+                   help="Evidencia privada .json con --perfil-documental, --revision-chino o --chino-v2.")
     o.add_argument("--revision-chino", action="store_true",
                    help="Crear TXT, JSON y visor HTML privado editable. Usa chino_auto por defecto.")
     o.add_argument("--contrastar-chino", action="store_true",
@@ -537,7 +556,7 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
                         "con conexiones de Python bloqueadas en el trabajador")
     o.add_argument("--timeout", type=float,
                    help="segundos por página, motor e invocación del rasterizador "
-                        "(120 o 600 con --chino-historico)")
+                        "(120 o 600 en los modos de OCR chino)")
     o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")
     o.set_defaults(func=_ocr)
 
