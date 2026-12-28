@@ -5,6 +5,8 @@ the [user guide](GUIA-DE-USO.md), [priorities](PENDIENTE.md), and
 [work inventory](ESTADO-Y-REPARTO.md). Read [the engineering notes](CLAUDE.md)
 before changing engine invocation, verification, or process management.
 
+For the optional Rust and TypeScript workspace, see the [migration setup](docs/migracion/README.md). Python development and the CLI still work independently.
+
 ## 1. Continuous integration
 
 | Workflow | Coverage |
