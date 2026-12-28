@@ -8,7 +8,7 @@
 
 **Tecnologías propuestas** — Python 3.11+, Rust estable con Cargo, PyO3 y maturin para la extensión opcional, TypeScript estricto, Tauri 2, Vite y Vitest para escritorio. Fijar versiones compatibles y archivos de bloqueo en el primer cambio que use cada herramienta.
 
-**Especificación y base** — Este documento contiene el diseño propuesto. El comportamiento de referencia está en la [guía de uso de main](https://github.com/edicius2002/FileX/blob/8da791182e01e1f9345c91885616a33e35b7deae/GUIA-DE-USO.md) y en sus pruebas. Corte del 28 de diciembre de 2026, `main` en `8da7911`, versión `0.3.0rc4`. La [preparación del repositorio](../../migracion/README.md) cubre el entorno de desarrollo. Las tareas A–E y cualquier cambio de producción siguen pendientes.
+**Especificación y base** — Este documento contiene el diseño propuesto. El comportamiento de referencia está en la [guía de uso de main](https://github.com/edicius2002/FileX/blob/8da791182e01e1f9345c91885616a33e35b7deae/GUIA-DE-USO.md) y en sus pruebas. Corte del 28 de diciembre de 2026, `main` en `8da7911`, versión `0.3.0rc4`. La [preparación del repositorio](../../migracion/README.md) cubre el entorno de desarrollo. La referencia A1 se registró sin cambios en el paquete de producción.
 
 ## Decisión de inversión
 
@@ -75,11 +75,11 @@ El diagrama representa la primera versión híbrida. La CLI nativa de D3 podrá 
 
 **Archivos** — Crear `contracts/v1/casos.json`, `bench/migracion/referencia.py`, `bench/migracion/MANIFIESTO.md` y `pruebas/test_migracion_referencia.py`. Consultar `scripts/matriz_rutas.py`, `filex/contrato.py` y `filex/servicio.py`.
 
-- [ ] Comprobar `git status --short --branch`, `git rev-parse HEAD`, los originales Git LFS y `python -m filex motores --json`. Conservar el inventario del host, versión de Python, modelos, CPU, GPU y carga concurrente.
-- [ ] Escribir `test_normalizar_conserva_perdidas`. Un resultado con una pista perdida, un aviso distinto o una cobertura reducida debe diferir del original. Ejecutar `python -m unittest pruebas.test_migracion_referencia -v` y comprobar que falta la implementación.
-- [ ] Implementar `normalizar(resultado: dict) -> dict` en `referencia.py`. Sustituir únicamente identificadores efímeros, tiempos y prefijos temporales. Conservar orden de pasos, motor, parámetros, formatos, avisos, reglas, valores esperados y observados, cobertura y estado de publicación.
-- [ ] Capturar casos de CLI, HTTP, MCP y watcher. Incluir PNG de 16 bits, PNG con alfa, MKV con dos pistas, WAV mono, DOCX de dos páginas, PPTX de dos diapositivas, PDF mixto, un archivo truncado y un destino ocupado. Guardar datos reproducibles y referencias al corpus.
-- [ ] Ejecutar las órdenes siguientes desde la raíz en un entorno preparado. Usar una carpeta de resultados nueva para cada corrida, por ejemplo bajo `.filex-cache/`, y anteponerla a los cuatro nombres JSON siguientes. Fijar `FILEX_CACHE_DIR` a una caché vacía y exclusiva para esta corrida y mantenerla al inventariar y auditar las rutas. Registrar los fallos iniciales y las repeticiones por separado.
+- [x] Comprobar `git status --short --branch`, `git rev-parse HEAD`, los originales Git LFS y `python -m filex motores --json`. Conservar el inventario del host, versión de Python, modelos, CPU, GPU y carga concurrente.
+- [x] Escribir `test_normalizar_conserva_perdidas`. Un resultado con una pista perdida, un aviso distinto o una cobertura reducida debe diferir del original. Ejecutar `python -m unittest pruebas.test_migracion_referencia -v` y comprobar que falta la implementación.
+- [x] Implementar `normalizar(resultado: dict) -> dict` en `referencia.py`. Sustituir únicamente identificadores efímeros, tiempos y prefijos temporales. Conservar orden de pasos, motor, parámetros, formatos, avisos, reglas, valores esperados y observados, cobertura y estado de publicación.
+- [x] Capturar casos de CLI, HTTP, MCP y watcher. Incluir PNG de 16 bits, PNG con alfa, MKV con dos pistas, WAV mono, DOCX de dos páginas, PPTX de dos diapositivas, PDF mixto, un archivo truncado y un destino ocupado. Guardar datos reproducibles y referencias al corpus.
+- [x] Ejecutar las órdenes siguientes desde la raíz en un entorno preparado. Usar una carpeta de resultados nueva para cada corrida, por ejemplo bajo `.filex-cache/`, y anteponerla a los cuatro nombres JSON siguientes. Fijar `FILEX_CACHE_DIR` a una caché vacía y exclusiva para esta corrida y mantenerla al inventariar y auditar las rutas. Registrar los fallos iniciales y las repeticiones por separado.
 
 ```powershell
 python -X utf8 ci/integridad.py
@@ -91,8 +91,10 @@ python -X utf8 scripts/matriz_rutas.py --grupo A3 --ejecutar --auditar --sin-ocr
 python -X utf8 scripts/matriz_rutas.py --grupo B3 --ejecutar --auditar --sin-ocr --salida nativas-base.json
 ```
 
-- [ ] En el host de seis motores repetir `python -X utf8 ci/paquete.py --certificar` para validar el paquete instalado, la importación y la reutilización. Comparar las entradas directas por motor, origen, destino, veredicto y cobertura. Registrar por separado las omitidas y los errores. Un catálogo enumerado no demuestra ejecución.
-- [ ] Repetir el test de normalización y confirmar que pasa. Cerrar el cambio con los casos y el manifiesto, dejando los informes brutos fuera del control de versiones.
+- [x] En el host de seis motores repetir `python -X utf8 ci/paquete.py --certificar` para validar el paquete instalado, la importación y la reutilización. Comparar las entradas directas por motor, origen, destino, veredicto y cobertura. Registrar por separado las omitidas y los errores. Un catálogo enumerado no demuestra ejecución.
+- [x] Repetir el test de normalización y confirmar que pasa. Cerrar el cambio con los casos y el manifiesto, dejando los informes brutos fuera del control de versiones.
+
+**Evidencia del 28 de diciembre** — [Manifiesto, controles y resultados de A1](../../../bench/migracion/MANIFIESTO.md). Las 479 rutas se contrastaron con los seis motores. Una ruta directa tiene cobertura parcial y 38 cadenas emitieron avisos.
 
 **Aceptación** — En el entorno de seis motores del corte se observaron 35 orígenes, 218 pares directos y 261 encadenados, 479 en total. Las 235 entradas por motor incluyen duplicados. La última auditoría encadenada completa documentada corresponde a RC2. Obtener una referencia nueva antes de exigir paridad. La ejecución local previa descubrió 1.282 pruebas, omitió 141 y tuvo cuatro incidencias que pasaron al repetir sus grupos con el entorno preparado. Registrar la ejecución completa nueva antes de declarar la base conforme.
 

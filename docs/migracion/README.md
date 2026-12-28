@@ -1,6 +1,6 @@
 # FileX migration workspace
 
-This branch starts at `8da7911` (FileX 0.3.0rc4). The [implementation plan in Spanish](../superpowers/plans/2026-12-28-migracion-rust-python-typescript.md) records the proposed rollout, evidence and rollback criteria. This setup covers phases 0A and 0B.
+This branch starts at `8da7911` (FileX 0.3.0rc4). The [implementation plan in Spanish](../superpowers/plans/2026-12-28-migracion-rust-python-typescript.md) records the proposed rollout, evidence and rollback criteria. The [A1 measurement record](../../bench/migracion/MANIFIESTO.md) includes a reproducible six-engine audit and the recorded interface responses.
 
 ## What works now
 
@@ -66,7 +66,7 @@ The two native icons come from `apps/desktop/src/filex.svg`. Generate them with 
 
 ## Boundaries for the next changes
 
-1. **A1** captures public behavior and engine evidence before changes to production code. Keep raw measurements and host paths under `.filex-cache/`. Publish only sanitized cases, the manifest and normalized comparisons.
+1. **A1** captured public behavior and engine evidence before changes to production code. Keep raw measurements and host paths under `.filex-cache/`. Publish only sanitized cases, the manifest and normalized comparisons.
 2. **A2** adds `crates/filex-probe` as a workspace member. Measure the same work with persistent Python, a fresh CLI and Rust. Require evidence for each module.
 3. **B** may add a separate PyO3 distribution built with maturin. The root package retains setuptools. Keep Python authoritative during comparisons and reject stale evidence for the native backend.
 4. **C** adds a typed bridge to one persistent Python service after A1. Rust owns native capabilities, Python owns each conversion and publication, and TypeScript presents validated metadata. Test job recovery, session boundaries and output collisions before allowing writes.
