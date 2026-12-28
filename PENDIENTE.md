@@ -6,8 +6,10 @@ across six engines and 261 multi-step routes. The local plan reaches 479
 distinct pairs, up from 468 in [rc1](bench/comparativa-2026/candidato.md).
 The clean Windows installation reproduced all 235 verdicts and coverage
 records in a second cache. The 36 warnings, three partial DOCX to PDF
-checks and five direct exclusions remain visible. Two PNG outputs still
-lack reference images. Earlier totals describe their original versions.
+checks and five direct exclusions remain visible. The [follow-up audit](bench/comparativa-2026/cierre_rc2.md)
+added reference checks for the last two PNG outputs. All 261 multi-step
+routes now have a content comparison on the tested fixtures. Earlier
+totals describe their original versions.
 Current validation focuses on the local Windows installation.
 See the [user guide](GUIA-DE-USO.md) for setup and the
 [work inventory](ESTADO-Y-REPARTO.md) for historical decisions.
@@ -133,6 +135,11 @@ caches agree. Tagging and external publication are separate release decisions.
 
 ### Deferred · Native Linux
 
+The [rc2 platform checks](bench/comparativa-2026/plataformas_rc2.md)
+reproduced the Windows verdicts and coverage on all 156 entries available
+in the Linux container. The container had three engines. The independent
+six-engine host and the document copy tests below remain open.
+
 - [ ] **N40. Repeat document input checks on native Linux.** Windows and WSL2
   rejected all six changes made during copying before calling a simulated engine.
   Reading a descriptor twice cannot guarantee an atomic snapshot. On Windows and
@@ -148,6 +155,10 @@ caches agree. Tagging and external publication are separate release decisions.
   entries passed. PDF to PDF was skipped.
 
 ### P1 · Windows hardware
+
+The [rc2 Windows run](bench/comparativa-2026/plataformas_rc2.md#windows-gpu-and-cpu-fallback)
+decoded 24 frames in each of four CPU outputs. Free video memory stayed
+below the 6,000 MiB threshold. The driver reported NVENC API 13.0.
 
 - [ ] **Repeat Windows hardware encoding checks.** FFmpeg 8.1.1-4 passed all
   85 conversions in the Linux container. Windows selected CPU with low free VRAM.

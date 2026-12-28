@@ -65,7 +65,7 @@ def pendientes(filas, anterior):
     revisadas = {(f["origen"], f["destino"]): f["pasos"] for f in anterior["pares"]
                  if f.get("resultado", {}).get("estado") == "ejecutada"
                  and f["resultado"]["contenido"] in
-                 ("coincide", "cuadro_unico", "pagina_unica", "sin_referencia")}
+                 ("coincide", "cuadro_unico", "pagina_unica")}
     return [f for f in filas if revisadas.get((f["origen"], f["destino"])) != f["pasos"]]
 
 

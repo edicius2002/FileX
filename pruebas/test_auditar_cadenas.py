@@ -1,13 +1,16 @@
 """Controles degradados independientes del veredicto de cada salto."""
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from scripts.auditar_cadenas import auditar, comparar, marcadores, _palm
+from filex.grafo import Arista, Grafo
+from filex.nucleo import FileX, Salto
+from scripts.auditar_cadenas import Auditar, _palm, auditar, comparar, marcadores
 
 
 class Contenido(unittest.TestCase):
@@ -23,13 +26,14 @@ class Contenido(unittest.TestCase):
 
     def test_pendientes_compara_el_plan_completo_y_repite_diferencias(self):
         from scripts.matriz_rutas import pendientes
-        plan = [dict(origen=o, destino="png", pasos=[{"motor": "actual"}])
-                for o in ("tex", "docx", "md", "odt", "odp")]
-        anterior = [dict(f, resultado=dict(estado="ejecutada", contenido="coincide"))
+        plan = [{"origen": o, "destino": "png", "pasos": [{"motor": "actual"}]}
+                for o in ("tex", "docx", "md", "odt", "epub", "odp")]
+        anterior = [dict(f, resultado={"estado": "ejecutada", "contenido": "coincide"})
                     for f in plan[:-1]]
         anterior[1]["pasos"] = [{"motor": "alternativo"}]
         anterior[2]["resultado"]["contenido"] = "diferencia"
         anterior[3]["resultado"]["estado"] = "fallo"
+        anterior[4]["resultado"]["contenido"] = "sin_referencia"
         self.assertEqual(pendientes(plan, {"pares": anterior}), plan[1:])
 
     def test_epub_descarta_metadatos_y_partes_ajenas_al_lomo(self):
@@ -80,6 +84,64 @@ class Contenido(unittest.TestCase):
                         None, None, False, sin_ocr=True)
         self.assertTrue(r["coincide"])
         self.assertNotIn("texto", r)
+
+    def _oficina(self, formato, texto="FileX 2026 Texto de prueba"):
+        fx = Auditar.__new__(Auditar)
+        fx.origen = "md" if formato == "pptx" else "epub"
+        fx.intermedios, fx.sin_ocr, fx.p1 = [], True, False
+        fx.motores = {m: SimpleNamespace(binario=m, disponible=True)
+                      for m in ("ghostscript", "imagemagick")}
+        png = Arista(formato, "png", "doc_libreoffice")
+        pdf = Arista(formato, "pdf", "doc_libreoffice")
+        fx.grafo = Grafo([png, pdf])
+        entrada = self.base / f"temporal.{formato}"
+        with ZipFile(entrada, "w") as z:
+            nombre = "ppt/slides/slide1.xml" if formato == "pptx" else "word/document.xml"
+            z.writestr(nombre, f"<doc><t>{texto}</t></doc>")
+        referencia = Salto(pdf, rc=0, veredicto="ok_parcial", ruta="referencia.pdf")
+        return fx, png, entrada, referencia
+
+    def test_png_oficina_contrasta_el_pdf_sin_publicarlo_ni_ocultar_perdidas(self):
+        blanco = b"\xff" * 100
+        tinta = bytes(4) + blanco[4:]
+        for formato in ("docx", "pptx"):
+            fx, png, entrada, referencia = self._oficina(formato)
+            for antes, final, esperado in (([tinta], tinta, True), ([tinta], blanco, False),
+                                           ([tinta], tinta[::-1], False), ([tinta, tinta], tinta, False)):
+                salida = Salto(png, rc=0, veredicto="ok", ruta="final.png")
+                temporales = []
+                with patch.object(FileX, "_un_salto", side_effect=[salida, referencia]) as convertir, \
+                        patch("scripts.auditar_cadenas._rasterizar", return_value=["ref.png"]), \
+                        patch("scripts.auditar_cadenas._miniaturas", side_effect=[antes, [final]]), \
+                        patch("scripts.auditar_cadenas._leer_raster", side_effect=AssertionError):
+                    actual = fx._un_salto(png, str(entrada), "final.png", {},
+                                           ultimo=True, timeout=90, temporales=temporales)
+                self.assertIs(actual, salida)
+                self.assertIs(fx.detalle["coincide"], esperado)
+                self.assertEqual(fx.detalle["veredicto_pdf"], "ok_parcial")
+                self.assertEqual(convertir.call_args.args[:2], (referencia.arista, str(entrada)))
+                self.assertFalse(convertir.call_args.kwargs["ultimo"])
+                self.assertIs(convertir.call_args.kwargs["temporales"], temporales)
+
+    def test_png_oficina_texto_perdido_o_referencia_inconclusa(self):
+        def medir():
+            return fx._png_oficina(png, str(entrada), self.base / "salida.png", 90, [])
+
+        fx, png, entrada, ref = self._oficina("docx", "FileX 2026")
+        self.assertFalse(medir()["coincide"])
+        fx, png, entrada, ref = self._oficina("pptx")
+        with patch.object(FileX, "_un_salto", return_value=ref) as convertir:
+            fx.motores["ghostscript"].disponible = False
+            self.assertIsNone(medir()["coincide"])
+            convertir.assert_not_called()
+            fx.motores["ghostscript"].disponible = True
+            with patch("scripts.auditar_cadenas._rasterizar", side_effect=OSError):
+                self.assertIsNone(medir()["coincide"])
+            with patch("scripts.auditar_cadenas._rasterizar", return_value=["ref.png"]), \
+                    patch("scripts.auditar_cadenas._miniaturas", return_value=[b"\xff" * 100]):
+                self.assertIsNone(medir()["coincide"])
+            ref.veredicto = "fallo"
+            self.assertIsNone(medir()["coincide"])
 
     def test_desorden_repeticion_truncado_y_jpg(self):
         a, b = b"\x40"*100, b"\x42"*100
