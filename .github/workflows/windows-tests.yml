@@ -44,7 +44,7 @@ jobs:
             }
           }
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
         with:
           # El proyecto declara `requires-python = ">=3.11"` y se mide en
           # 3.11.x -- misma versión que suite.yml e integridad.yml, y por el
@@ -92,7 +92,7 @@ jobs:
       # `always()` a proposito: si la sonda revienta a mitad, lo que interesa
       # es justo la salida que ya habia escrito -- descartar la salida del caso
       # que falla es la trampa 103.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         if: >-
           always() && github.event_name == 'workflow_dispatch' && inputs.medir
         with:
