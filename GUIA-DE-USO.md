@@ -176,6 +176,30 @@ If FFmpeg cannot start NVENC, read `degradado_motivo` in the codec decision. Fil
 
 AV1 with NVENC uses 4:2:0 in the probe and the conversion. Both 8-bit and 10-bit input are supported. Conversion from 4:4:4 reduces chroma resolution. An encoder listed by FFmpeg may still fail to initialize with the installed driver. Run `python -m scripts.medir_nvenc informe.json` from the checkout to check your configuration. The four-sample report includes the actual encoder, pixel format, and decoded frame count. A successful run may have used CPU.
 
+Use `python -m scripts.medir_nvenc informe.json --exigir-nvenc` to require
+hardware in all four samples. The report includes the memory threshold,
+encoder decision and reason for any CPU fallback.
+
+#### Optional Windows NVENC profile
+
+The [Windows measurements and setup](bench/comparativa-2026/nvenc_windows.md)
+use a local copy of FFmpeg 8.0.1 Full with NVENC API 13.0. The profile checks
+both executable hashes and sets a 4,096 MiB free-memory threshold for this
+process only. Use trusted local inputs. The standard CLI retains its existing
+engine settings and 6,000 MiB default. Run these commands from the checkout.
+
+```powershell
+python -m scripts.nvenc_windows --comprobar nvenc.json
+python -m scripts.nvenc_windows entrada.mkv salida.mp4 --codec hevc
+```
+
+The conversion command accepts `h264`, `hevc` or `av1` and uses the current
+directory as its allowed root unless you specify `--raiz`. Choose a new MP4
+filename. FileX can select CPU if the hardware probe fails. Check the encoder
+printed to standard error. Use the first command for a strict hardware test.
+
+### Route selection
+
 The planner prioritizes text preservation and avoiding losses before comparing execution times. It penalizes intermediate 16-bit WAV and FLAC files that may round samples, and PDF intermediates that could lose transparency or bit depth when rendered. Check the plan for remaining risks.
 
 Routes have at most four steps. Animated GIFs produced from video cannot serve as intermediate files for PNG or BMP because ImageMagick would create one file per frame. A single-image GIF can be converted to PNG or BMP.

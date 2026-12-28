@@ -156,11 +156,16 @@ six-engine host and the document copy tests below remain open.
 
 ### P1 · Windows hardware
 
-The [rc2 Windows run](bench/comparativa-2026/plataformas_rc2.md#windows-gpu-and-cpu-fallback)
-decoded 24 frames in each of four CPU outputs. Free video memory stayed
-below the 6,000 MiB threshold. The driver reported NVENC API 13.0.
+- [x] **Repeat Windows hardware encoding checks.** The [Windows hardware
+  follow-up](bench/comparativa-2026/nvenc_windows.md) verified H.264,
+  HEVC and both 8-bit and 10-bit AV1 on the RTX 5060 Laptop GPU with
+  driver 592.27, FFmpeg 8.0.1 Full and a 4,096 MiB minimum. The profile
+  is opt-in. The installed FFmpeg 8.1.2 still requires NVENC API 13.1.
+  Each of the three encoders rejected driver API 13.0 when probed with
+  sufficient memory. The standard 6,000 MiB policy is unchanged.
 
-- [ ] **Repeat Windows hardware encoding checks.** FFmpeg 8.1.1-4 passed all
+  Earlier [platform checks](bench/comparativa-2026/plataformas_rc2.md)
+  used the standard policy. FFmpeg 8.1.1-4 passed all
   85 conversions in the Linux container. Windows selected CPU with low free VRAM.
   With 6,296 MiB free, Windows FFmpeg 8.1.2 rejected NVENC because of an API
   mismatch with driver 592.27. FileX retried probing and produced all 24 frames
@@ -168,7 +173,7 @@ below the 6,000 MiB threshold. The driver reported NVENC API 13.0.
   corrected AV1 probe verified all three NVENC encoders, including 10-bit AV1.
   The 26 December Windows retest found NVENC API 13.0 where FFmpeg required
   13.1. All four CPU outputs, including 10-bit AV1, decoded to 24 frames each.
-  Windows still requires validation with a compatible encoder and driver.
+  Those checks did not verify the Windows hardware path.
 
 ### P1 · Experimental OCR
 
