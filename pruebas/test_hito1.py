@@ -10,18 +10,21 @@ que saber cuál es cuál.
 from __future__ import annotations
 
 import os
+import contextlib
+import io
 from pathlib import Path
 import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from filex import formatos, invocacion  # noqa: E402
 from filex.confinamiento import (Confinamiento, Denegado, _norm,  # noqa: E402
                                  nombre_seguro)
-from filex.grafo import REAL, SIN_SONDEAR, Arista, Grafo  # noqa: E402
+from filex.grafo import REAL, Arista, Grafo  # noqa: E402
 from filex.nucleo import FileX  # noqa: E402
 from filex.trabajo import DirectorioDeTrabajo  # noqa: E402
 
@@ -44,6 +47,44 @@ def _es_real(ruta: str) -> bool:
             return not fh.read(40).startswith(b"version https://git-lfs")
     except OSError:
         return False
+
+
+class ArranqueCLI(unittest.TestCase):
+    def test_conversion_directa_y_corta_con_raices(self):
+        from filex import cli
+
+        for orden in (["convertir"], []):
+            with self.subTest(orden=orden), patch.object(cli, "FileX") as fx, \
+                    patch.object(cli, "_convertir", return_value=0) as convertir, \
+                    patch.object(cli, "construir_parser", wraps=cli.construir_parser) as parser:
+                self.assertEqual(cli.main(["--raiz", "a", "--raiz=b", *orden,
+                                           "a/in.png", "b/out.webp", "--json"]), 0)
+                parser.assert_called_once_with(solo_conversion=True)
+                fx.assert_called_once_with(raices_lectura=["a", "b"], entrada_unica="a/in.png")
+                args = convertir.call_args.args[1]
+                self.assertEqual((args.entrada, args.salida, args.json), ("a/in.png", "b/out.webp", True))
+
+    def test_seleccion_y_exportacion_conservan_sus_opciones(self):
+        from filex import cli
+
+        parser = cli.construir_parser(solo_conversion=True)
+        entrada = ["convertir", "a.pdf", "b.png", "--pagina", "2"]
+        self.assertEqual(parser.parse_args(entrada).pagina, 2)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+            parser.parse_args([*entrada, "--fotograma", "3"])
+        self.assertEqual(exc.exception.code, 2)
+        args = parser.parse_args(["exportar-paginas", "a.pdf", "b", "--formato", "jpg"])
+        self.assertEqual(args.formato, "jpg")
+        self.assertIs(args.func, cli._exportar_paginas)
+
+    def test_error_de_raiz_conserva_la_ayuda_global(self):
+        from filex import cli
+
+        errores = io.StringIO()
+        with contextlib.redirect_stderr(errores), self.assertRaises(SystemExit) as exc:
+            cli.main(["--raiz", "--version", "convertir", "a.png", "b.webp"])
+        self.assertEqual(exc.exception.code, 2)
+        self.assertIn("certificar", errores.getvalue())
 
 
 class ElegirBien(unittest.TestCase):

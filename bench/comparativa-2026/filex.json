@@ -1,0 +1,851 @@
+{
+  "base": {
+    "I1": {
+      "source": "1e0ea1fb03488afd1dd3e5335fdc27ebfafdceca4f74a242110967269235dc81",
+      "verdict": "ok",
+      "steps": [
+        "imagemagick"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "e6678b82dd9cf4053eac7630b5ce7b421fbcab00c774af14e1c6e145ef5ffe6f",
+      "size": 2496,
+      "alpha_equal": true
+    },
+    "I2": {
+      "source": "e645f85a6eec4e4d50f29f6b5336cf4916f2ed196e43913f04ca80e9bc1d0953",
+      "verdict": "ok_parcial",
+      "steps": [
+        "imagemagick"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "c470b4ddaaba9fc3c8f803babe35191019bbf01d73da8b6a542d387686247d93",
+      "size": 2137,
+      "avif": true,
+      "same_pixel_count": true
+    },
+    "I3": {
+      "source": "920a3d6f7e0a10e580e699225611f33dc203bf3d2bb993455b5e0fc7cb711cc0",
+      "verdict": "ok",
+      "steps": [
+        "imagemagick"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "9060760eabcbc1d88b295bd7ea5c3706940a1f86b73d0c9c2e0c1a30d9b4a4ee",
+      "size": 32622,
+      "same_pixel_count": true,
+      "rgb_diff_pixels": 65576
+    },
+    "V1": {
+      "source": "e333ad7f6d175d8a3b9e41d3a749165394a3469e12665b126bba7c7f4f3407bd",
+      "verdict": "ok",
+      "steps": [
+        "ffmpeg"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "31b05de147ed11fce3d0d18b74771a1fbd8f5f60ec87f612a5b1a6fa6fc99398",
+      "size": 3966077,
+      "before": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "tags": {}
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "tags": {},
+            "pcm": "f7b2a24b44b7f67f63987978242daef1a5f967b545bfafbc41564c242ffe9c70"
+          },
+          {
+            "index": 2,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "tags": {},
+            "pcm": "5b0403b4aae1fc1f2ec11282b91afc6ba557d05f7a5bfacfdb1d2d250b873883"
+          }
+        ],
+        "format": {
+          "duration": "10.023000"
+        }
+      },
+      "after": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "tags": {
+              "language": "und"
+            }
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "tags": {
+              "language": "und"
+            },
+            "pcm": "d4dc98f94fc8f1f5d164a261f9689e5654ab809ed807a797458229d8584cdff0"
+          },
+          {
+            "index": 2,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "tags": {
+              "language": "und"
+            },
+            "pcm": "bf956787496ab2f14448bc5ac6d50a97d210a0390b66df18468824daa5a349be"
+          }
+        ],
+        "format": {
+          "duration": "10.008005"
+        }
+      }
+    },
+    "A1": {
+      "source": "b5fb614afefa1581dd00e2e417ba2578081ca7b512ed375d478890fbd86d2123",
+      "verdict": "ok",
+      "steps": [
+        "ffmpeg"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "c21b63e7ece9d71f4d71ed3009bfaed7b9457f6bc2bf139150f052a2a179a4ed",
+      "size": 104320,
+      "before": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "pcm_s16le",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "pcm": "11947a6ccc547b5c22c04c01a9b247a6fe4f3041e0c85d29e5fb0b7ce5ecd50b"
+          }
+        ],
+        "format": {
+          "duration": "8.000000"
+        }
+      },
+      "after": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "flac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "pcm": "11947a6ccc547b5c22c04c01a9b247a6fe4f3041e0c85d29e5fb0b7ce5ecd50b"
+          }
+        ],
+        "format": {
+          "duration": "8.000000"
+        }
+      }
+    },
+    "D1": {
+      "source": "6adf3a92b3ffd0312d251ee9a92975e52366ee05c59c7aa1807bd8362f6c06c4",
+      "verdict": "ok",
+      "steps": [
+        "doc_libreoffice"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "de967d4ec45a0068a8c78ed15293fd070f36447f9da73aa9a43af8eb9a2ec30c",
+      "size": 28143,
+      "pages": [
+        {
+          "text": "UNO 9-Ñ Código Importe 7-B 4.827,31",
+          "images": 0,
+          "pixels": "c999b693b85733751f4788ca7d34b2b94b1d4b0a43ab0310f1a00966a159566c"
+        },
+        {
+          "text": "DOS 12-K",
+          "images": 1,
+          "pixels": "d1e3f46fed352db02d82900b0b1a48d0b235af4445515ea2040cb0a7107d5a57"
+        }
+      ]
+    },
+    "G1": {
+      "source": "ca11b9ae8610b359cc056d4a2831a500df2d47e23aade9d0e512bcafdbaeb192",
+      "verdict": "aviso",
+      "steps": [
+        "doc_libreoffice",
+        "ghostscript"
+      ],
+      "warning": "",
+      "issues": [
+        "La imagen solo incluye la primera página del PDF. Use el parámetro pagina para elegir otra."
+      ],
+      "sha256": "579388ad7b511afd68b2e044add154288bfe4a8239274411a4f1dbff3849eeb5",
+      "size": 33708,
+      "pixels": 1266000
+    },
+    "G2": {
+      "source": "30038ea5f0212675924e422ee954bd5c924fd6bdb0bd674625c9818ee5d3c674",
+      "verdict": "ok",
+      "steps": [
+        "doc_pandoc",
+        "doc_libreoffice"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "030c33de5d3fc8237a8b018ca4558c62cd5c3f7ccfd937647710d5a2e980928f",
+      "size": 10736,
+      "positions": [
+        9389,
+        9430,
+        9509,
+        10522,
+        10608
+      ],
+      "image": true
+    },
+    "O1": {
+      "source": "c04b242c8758ca98fa96a4613c2ca3fb3cc5cadecb20451e17d11cd9845b8dfe",
+      "verdict": "aviso",
+      "steps": [],
+      "warning": "Se usó CPU. CUDA no está habilitada para tesseract",
+      "issues": [],
+      "sha256": "dfd193adfe3fb7916ab4aab86d2b87ca44e8d1664b9cf53781111f588be60389",
+      "size": 645,
+      "ocr": {
+        "edits": 16,
+        "n": 610,
+        "cer": 0.02623,
+        "numbers": [
+          "4",
+          "827",
+          "2026",
+          "14",
+          "15",
+          "402",
+          "1893",
+          "7",
+          "9",
+          "4",
+          "12"
+        ],
+        "codes": [
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    "O2": {
+      "source": "c04b242c8758ca98fa96a4613c2ca3fb3cc5cadecb20451e17d11cd9845b8dfe",
+      "verdict": "aviso",
+      "steps": [],
+      "warning": "PDF rasterizado en escala de grises.",
+      "issues": [],
+      "sha256": "d81ea37c4731d893388d19e5e4cd83f74de682a9ce48abe26df135797d9e5136",
+      "size": 190769,
+      "search_9_ene": [
+        0
+      ],
+      "search_1893": [
+        1
+      ],
+      "render_sha256": [
+        "43f4cf2752f355c988721dcd354527b48fed1b29795ea2c8ab518d263815569f"
+      ],
+      "ocr": {
+        "edits": 16,
+        "n": 610,
+        "cer": 0.02623,
+        "numbers": [
+          "4",
+          "827",
+          "2026",
+          "14",
+          "15",
+          "402",
+          "1893",
+          "7",
+          "9",
+          "4",
+          "12"
+        ],
+        "codes": [
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    "O3txt": {
+      "source": "e37abde08bdab7e59b9423d79907ccc50b751a9eb2f1add70c787b253073db22",
+      "verdict": "aviso",
+      "steps": [],
+      "warning": "Se usó CPU. CUDA no está habilitada para tesseract Se conservó el texto nativo. Si la capa está incompleta, usa --forzar-ocr.",
+      "issues": [],
+      "sha256": "a1890f4378fd7387e61ce7279039a3fe7ae93aa9dc7f7d6efb2467845888c5bf",
+      "size": 861,
+      "ocr": {
+        "edits": 16,
+        "n": 610,
+        "cer": 0.02623,
+        "numbers": [
+          "4",
+          "827",
+          "2026",
+          "14",
+          "15",
+          "402",
+          "1893",
+          "7",
+          "9",
+          "4",
+          "12"
+        ],
+        "codes": [
+          true,
+          false,
+          true
+        ]
+      },
+      "first_page": "Columna 1 fila 1 9-Ñ Columna 2 fila 1 9-Ñ Columna 1 fila 2 9-Ñ Columna 2 fila 2 9-Ñ Columna 1 fila 3 9-Ñ Columna 2 fila 3 9-Ñ"
+    },
+    "O3pdf": {
+      "source": "e37abde08bdab7e59b9423d79907ccc50b751a9eb2f1add70c787b253073db22",
+      "verdict": "fallo",
+      "steps": [],
+      "warning": "",
+      "issues": [],
+      "reason": "el PDF contiene texto nativo. Usa --forzar-ocr para rasterizarlo"
+    },
+    "O3forced": {
+      "source": "e37abde08bdab7e59b9423d79907ccc50b751a9eb2f1add70c787b253073db22",
+      "verdict": "aviso",
+      "steps": [],
+      "warning": "PDF rasterizado en escala de grises.",
+      "issues": [],
+      "sha256": "619a8534ad519c25176733de8d1ca3da3e14b409ef114c7ab6aecd93b454f03a",
+      "size": 212803,
+      "search_9_ene": [
+        6,
+        0
+      ],
+      "search_1893": [
+        0,
+        1
+      ],
+      "render_sha256": [
+        "4bf88dbe6c1ed7f8057559bc6313ac80a02cc71ea8ce2ff5a189257503551e11",
+        "43f4cf2752f355c988721dcd354527b48fed1b29795ea2c8ab518d263815569f"
+      ],
+      "band": [
+        130,
+        130,
+        130
+      ],
+      "ocr": {
+        "edits": 16,
+        "n": 610,
+        "cer": 0.02623,
+        "numbers": [
+          "4",
+          "827",
+          "2026",
+          "14",
+          "15",
+          "402",
+          "1893",
+          "7",
+          "9",
+          "4",
+          "12"
+        ],
+        "codes": [
+          true,
+          false,
+          true
+        ]
+      },
+      "first_page": "Columna 1 fila 1 9-Ñ Columna 2 fila 1 9-Ñ Columna 1 fila 2 9-Ñ Columna 2 fila 2 9-Ñ Columna 1 fila 3 9-Ñ Columna 2 fila 3 9-Ñ"
+    }
+  },
+  "posterior": {
+    "I1": {
+      "source": "1e0ea1fb03488afd1dd3e5335fdc27ebfafdceca4f74a242110967269235dc81",
+      "verdict": "ok",
+      "steps": [
+        "imagemagick"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "e6678b82dd9cf4053eac7630b5ce7b421fbcab00c774af14e1c6e145ef5ffe6f",
+      "size": 2496,
+      "alpha_equal": true
+    },
+    "I2": {
+      "source": "e645f85a6eec4e4d50f29f6b5336cf4916f2ed196e43913f04ca80e9bc1d0953",
+      "verdict": "ok_parcial",
+      "steps": [
+        "imagemagick"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "c470b4ddaaba9fc3c8f803babe35191019bbf01d73da8b6a542d387686247d93",
+      "size": 2137,
+      "avif": true,
+      "same_pixel_count": true
+    },
+    "I3": {
+      "source": "920a3d6f7e0a10e580e699225611f33dc203bf3d2bb993455b5e0fc7cb711cc0",
+      "verdict": "ok",
+      "steps": [
+        "imagemagick"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "11aeb731dffe9913c5bad5409a514fba27b32e764a06b7cd539ade0346640b11",
+      "size": 32622,
+      "same_pixel_count": true,
+      "rgb_diff_pixels": 65576
+    },
+    "V1": {
+      "source": "e333ad7f6d175d8a3b9e41d3a749165394a3469e12665b126bba7c7f4f3407bd",
+      "verdict": "ok",
+      "steps": [
+        "ffmpeg"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "31b05de147ed11fce3d0d18b74771a1fbd8f5f60ec87f612a5b1a6fa6fc99398",
+      "size": 3966077,
+      "before": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "tags": {}
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "tags": {},
+            "pcm": "f7b2a24b44b7f67f63987978242daef1a5f967b545bfafbc41564c242ffe9c70"
+          },
+          {
+            "index": 2,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "tags": {},
+            "pcm": "5b0403b4aae1fc1f2ec11282b91afc6ba557d05f7a5bfacfdb1d2d250b873883"
+          }
+        ],
+        "format": {
+          "duration": "10.023000"
+        }
+      },
+      "after": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_type": "video",
+            "tags": {
+              "language": "und"
+            }
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "tags": {
+              "language": "und"
+            },
+            "pcm": "d4dc98f94fc8f1f5d164a261f9689e5654ab809ed807a797458229d8584cdff0"
+          },
+          {
+            "index": 2,
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "tags": {
+              "language": "und"
+            },
+            "pcm": "bf956787496ab2f14448bc5ac6d50a97d210a0390b66df18468824daa5a349be"
+          }
+        ],
+        "format": {
+          "duration": "10.008005"
+        }
+      }
+    },
+    "A1": {
+      "source": "b5fb614afefa1581dd00e2e417ba2578081ca7b512ed375d478890fbd86d2123",
+      "verdict": "ok",
+      "steps": [
+        "ffmpeg"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "c21b63e7ece9d71f4d71ed3009bfaed7b9457f6bc2bf139150f052a2a179a4ed",
+      "size": 104320,
+      "before": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "pcm_s16le",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "pcm": "11947a6ccc547b5c22c04c01a9b247a6fe4f3041e0c85d29e5fb0b7ce5ecd50b"
+          }
+        ],
+        "format": {
+          "duration": "8.000000"
+        }
+      },
+      "after": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "flac",
+            "codec_type": "audio",
+            "sample_rate": "44100",
+            "channels": 1,
+            "pcm": "11947a6ccc547b5c22c04c01a9b247a6fe4f3041e0c85d29e5fb0b7ce5ecd50b"
+          }
+        ],
+        "format": {
+          "duration": "8.000000"
+        }
+      }
+    },
+    "D1": {
+      "source": "6adf3a92b3ffd0312d251ee9a92975e52366ee05c59c7aa1807bd8362f6c06c4",
+      "verdict": "ok",
+      "steps": [
+        "doc_libreoffice"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "6ae588ed4457cfdbbf660c62090fc81d6e129777a8c96dfc8ccb66f493e8c454",
+      "size": 28143,
+      "pages": [
+        {
+          "text": "UNO 9-Ñ Código Importe 7-B 4.827,31",
+          "images": 0,
+          "pixels": "c999b693b85733751f4788ca7d34b2b94b1d4b0a43ab0310f1a00966a159566c"
+        },
+        {
+          "text": "DOS 12-K",
+          "images": 1,
+          "pixels": "d1e3f46fed352db02d82900b0b1a48d0b235af4445515ea2040cb0a7107d5a57"
+        }
+      ]
+    },
+    "G1": {
+      "source": "ca11b9ae8610b359cc056d4a2831a500df2d47e23aade9d0e512bcafdbaeb192",
+      "verdict": "aviso",
+      "steps": [
+        "doc_libreoffice",
+        "ghostscript"
+      ],
+      "warning": "",
+      "issues": [
+        "La imagen solo incluye la primera página del PDF. Use el parámetro pagina para elegir otra."
+      ],
+      "sha256": "579388ad7b511afd68b2e044add154288bfe4a8239274411a4f1dbff3849eeb5",
+      "size": 33708,
+      "pixels": 1266000
+    },
+    "G2": {
+      "source": "30038ea5f0212675924e422ee954bd5c924fd6bdb0bd674625c9818ee5d3c674",
+      "verdict": "ok",
+      "steps": [
+        "doc_pandoc",
+        "doc_libreoffice"
+      ],
+      "warning": "",
+      "issues": [],
+      "sha256": "aa9663eebf7ffa3d82fa2a213afa1a200125c3c7613495eb14505e34dd6d0d0a",
+      "size": 10736,
+      "positions": [
+        9389,
+        9430,
+        9509,
+        10522,
+        10608
+      ],
+      "image": true
+    }
+  },
+  "repro1": {
+    "O1": {
+      "source": "c04b242c8758ca98fa96a4613c2ca3fb3cc5cadecb20451e17d11cd9845b8dfe",
+      "verdict": "aviso",
+      "steps": [],
+      "warning": "Se usó CPU. CUDA no está habilitada para tesseract",
+      "issues": [],
+      "sha256": "dfd193adfe3fb7916ab4aab86d2b87ca44e8d1664b9cf53781111f588be60389",
+      "size": 645,
+      "ocr": {
+        "edits": 16,
+        "n": 610,
+        "cer": 0.02623,
+        "numbers": [
+          "4",
+          "827",
+          "2026",
+          "14",
+          "15",
+          "402",
+          "1893",
+          "7",
+          "9",
+          "4",
+          "12"
+        ],
+        "codes": [
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    "O2": {
+      "source": "c04b242c8758ca98fa96a4613c2ca3fb3cc5cadecb20451e17d11cd9845b8dfe",
+      "verdict": "aviso",
+      "steps": [],
+      "warning": "PDF rasterizado en escala de grises.",
+      "issues": [],
+      "sha256": "4b97bfd4da30e076db57bae921734813a0cde52c3cc6240735248456696d3d5f",
+      "size": 190769,
+      "search_9_ene": [
+        0
+      ],
+      "search_1893": [
+        1
+      ],
+      "render_sha256": [
+        "43f4cf2752f355c988721dcd354527b48fed1b29795ea2c8ab518d263815569f"
+      ],
+      "ocr": {
+        "edits": 16,
+        "n": 610,
+        "cer": 0.02623,
+        "numbers": [
+          "4",
+          "827",
+          "2026",
+          "14",
+          "15",
+          "402",
+          "1893",
+          "7",
+          "9",
+          "4",
+          "12"
+        ],
+        "codes": [
+          true,
+          false,
+          true
+        ]
+      }
+    }
+  },
+  "repro2": {
+    "O1": {
+      "source": "c04b242c8758ca98fa96a4613c2ca3fb3cc5cadecb20451e17d11cd9845b8dfe",
+      "verdict": "aviso",
+      "steps": [],
+      "warning": "Se usó CPU. CUDA no está habilitada para tesseract",
+      "issues": [],
+      "sha256": "dfd193adfe3fb7916ab4aab86d2b87ca44e8d1664b9cf53781111f588be60389",
+      "size": 645,
+      "ocr": {
+        "edits": 16,
+        "n": 610,
+        "cer": 0.02623,
+        "numbers": [
+          "4",
+          "827",
+          "2026",
+          "14",
+          "15",
+          "402",
+          "1893",
+          "7",
+          "9",
+          "4",
+          "12"
+        ],
+        "codes": [
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    "O2": {
+      "source": "c04b242c8758ca98fa96a4613c2ca3fb3cc5cadecb20451e17d11cd9845b8dfe",
+      "verdict": "aviso",
+      "steps": [],
+      "warning": "PDF rasterizado en escala de grises.",
+      "issues": [],
+      "sha256": "a4568bcaa452c849821b1779bef6a42505cd09d5b1044155076cfc37a2c9b9ae",
+      "size": 190769,
+      "search_9_ene": [
+        0
+      ],
+      "search_1893": [
+        1
+      ],
+      "render_sha256": [
+        "43f4cf2752f355c988721dcd354527b48fed1b29795ea2c8ab518d263815569f"
+      ],
+      "ocr": {
+        "edits": 16,
+        "n": 610,
+        "cer": 0.02623,
+        "numbers": [
+          "4",
+          "827",
+          "2026",
+          "14",
+          "15",
+          "402",
+          "1893",
+          "7",
+          "9",
+          "4",
+          "12"
+        ],
+        "codes": [
+          true,
+          false,
+          true
+        ]
+      }
+    }
+  },
+  "interfaces": {
+    "http-I1": {
+      "estado": "completed",
+      "veredicto": "ok",
+      "identical": true
+    },
+    "http-D1": {
+      "estado": "completed",
+      "veredicto": "ok",
+      "pages": [
+        {
+          "text": "UNO 9-Ñ Código Importe 7-B 4.827,31",
+          "images": 0,
+          "pixels": "c999b693b85733751f4788ca7d34b2b94b1d4b0a43ab0310f1a00966a159566c"
+        },
+        {
+          "text": "DOS 12-K",
+          "images": 1,
+          "pixels": "d1e3f46fed352db02d82900b0b1a48d0b235af4445515ea2040cb0a7107d5a57"
+        }
+      ]
+    },
+    "http-B1": {
+      "estado": "failed",
+      "convertidos": 9,
+      "fallidos": 1,
+      "names": [
+        "01.webp",
+        "02.webp",
+        "03.webp",
+        "04.webp",
+        "05.webp",
+        "06.webp",
+        "07.webp",
+        "08.webp",
+        "09.webp"
+      ],
+      "identical": true
+    },
+    "mcp-I1": {
+      "estado": "completed",
+      "veredicto": "ok",
+      "identical": true
+    },
+    "mcp-D1": {
+      "estado": "completed",
+      "veredicto": "ok",
+      "pages": [
+        {
+          "text": "UNO 9-Ñ Código Importe 7-B 4.827,31",
+          "images": 0,
+          "pixels": "c999b693b85733751f4788ca7d34b2b94b1d4b0a43ab0310f1a00966a159566c"
+        },
+        {
+          "text": "DOS 12-K",
+          "images": 1,
+          "pixels": "d1e3f46fed352db02d82900b0b1a48d0b235af4445515ea2040cb0a7107d5a57"
+        }
+      ]
+    },
+    "mcp-B1": {
+      "estado": "failed",
+      "convertidos": 9,
+      "fallidos": 1,
+      "names": [
+        "01.webp",
+        "02.webp",
+        "03.webp",
+        "04.webp",
+        "05.webp",
+        "06.webp",
+        "07.webp",
+        "08.webp",
+        "09.webp"
+      ],
+      "identical": true
+    },
+    "G3": [
+      "pptx",
+      "png",
+      "jpg"
+    ]
+  }
+}

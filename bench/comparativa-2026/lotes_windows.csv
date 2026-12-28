@@ -1,0 +1,4 @@
+count,matched,failures,elapsed_ms,worker_ms,ms_per_file,peak_kib,mid_kib,last_kib
+100,100,0,16050.48,14207.2,160.505,,,
+100,100,0,15002.74,13501.0,150.027,,,
+100,100,0,14509.68,13183.7,145.097,,,

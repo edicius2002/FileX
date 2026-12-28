@@ -1,5 +1,7 @@
 # FileX benchmarks and measurement conditions
 
+[December 2026 comparison](bench/comparativa-2026.md) covers routing, audio preservation, batch failures and OCR across a shared set of fixtures.
+
 > This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/BENCHMARKS.md)
 
 This historical summary draws on the 100 reports tracked under [bench/](bench/) on 4 September 2026. The original review began on 3 September. Each figure was checked against its source section, following [the measurement guidelines](CLAUDE.md) and pitfall 55. Sample sizes, equipment and input characteristics determine how to interpret each result. For current coverage, see the [README](README.md#measured-coverage).

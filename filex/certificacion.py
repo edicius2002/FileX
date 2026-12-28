@@ -39,6 +39,7 @@ _TEXTO = {
 _DOCUMENTOS = {
     "docx": ("doc_pandoc", "md"),
     "pptx": ("doc_pandoc", "md"),
+    "odp": ("doc_libreoffice", "pptx"),
     "odt": ("doc_libreoffice", "rtf"),
     "xlsx": ("doc_libreoffice", "csv"),
     "epub": ("doc_calibre", "html"),

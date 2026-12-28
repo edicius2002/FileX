@@ -579,6 +579,8 @@ class Salto:
     ruta: str = ""
     #: `stderr` crudo. Para el log y para el humano. **Nunca para un modelo.**
     err: str = ""
+    # Only the encoder decision from the adapter, never the raw FFmpeg log.
+    video: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -607,6 +609,21 @@ class Conversion:
         return peor
 
 
+def _alternativas_salida(hallazgos, destino):
+    """Keep the evidence intact and explain the alternative for a lossy step."""
+    for h in hallazgos:
+        if h.get("severidad") != "aviso" or not h.get("mensaje"):
+            continue
+        regla = h.get("regla")
+        if regla == "I1" and destino == "ico":
+            h["mensaje"] += ". Conserve el original o un PNG a tamaño completo."
+        elif regla == "I-SEQ" and destino == "jpg":
+            h["mensaje"] += ". Conserve la animación o use --fotograma N con FFmpeg."
+        elif regla == "P1" and destino in ("png", "jpg", "tif"):
+            h["mensaje"] += (" Para obtener todas las páginas, use exportar-paginas"
+                             " sobre el PDF con Ghostscript.")
+
+
 class FileX:
     """El núcleo. Las cuatro superficies (CLA, MCP, watcher, API) lo usan a él.
 
@@ -616,7 +633,7 @@ class FileX:
     """
 
     def __init__(self, raices_lectura=None, raices_escritura=None, *,
-                 ecualizar_temporal: bool = False) -> None:
+                 ecualizar_temporal: bool = False, entrada_unica: str | None = None) -> None:
         # N14 — el barrido de desechables huérfanos, UNA vez por proceso y en el
         # arranque. Va aquí y no en cada superficie por lo mismo que el cerrojo
         # de destino: las cuatro tienen el agujero y se cierra en el sitio en el
@@ -624,7 +641,12 @@ class FileX:
         # (`filex/trabajo.py::barrer_huerfanos`); un barrido que no lo supiera
         # sería la trampa 26 sobre otro recurso.
         self.barrido = barrer_huerfanos(una_vez=True)
-        self.motores = {m.nombre: m for m in _motores.sondear_todos()}
+        if entrada_unica:
+            origin = formatos.normaliza(os.path.splitext(entrada_unica)[1])
+            engines = _motores.sondear_todos(origen=origin)
+        else:
+            engines = _motores.sondear_todos()
+        self.motores = {m.nombre: m for m in engines}
         self.grafo = Grafo()
         for m in self.motores.values():
             if m.disponible:
@@ -662,6 +684,13 @@ class FileX:
     def planificar(self, entrada: str, salida: str, pedido: dict | None = None) -> Decision:
         o = formatos.normaliza(os.path.splitext(entrada)[1])
         d = formatos.normaliza(os.path.splitext(salida)[1])
+        if pedido and "perfil_video" in pedido:
+            try:
+                _motores.validar_perfil_video(pedido, d)
+            except ValueError as exc:
+                return Decision(None, motivo=str(exc))
+            if o not in _motores.FFmpeg._VIDEO:
+                return Decision(None, motivo="perfil_video requiere una entrada de vídeo")
         if pedido and "pagina" in pedido:
             n = pedido["pagina"]
             if type(n) is not int or not 1 <= n <= 2147483647:
@@ -711,7 +740,8 @@ class FileX:
 
     # ------------------------------------------------------------ conversión
 
-    def _resolver(self, entrada: str, salida: str) -> tuple[str, str]:
+    @staticmethod
+    def validar_nombre_salida(salida: str) -> None:
         # R12 sobre el NOMBRE DE SALIDA, y va ANTES de mirar si hay lista
         # blanca: sin esto se escriben 94 B en el flujo alternativo de un
         # fichero ajeno con `veredicto: ok`, y el contenido visible de la
@@ -719,6 +749,9 @@ class FileX:
         # del destino no basta — el nombre del fichero no lo miraba nadie.
         if not nombre_seguro(os.path.basename(os.path.abspath(salida))):
             raise Denegado()
+
+    def _resolver(self, entrada: str, salida: str) -> tuple[str, str]:
+        self.validar_nombre_salida(salida)
         if self.confinamiento is None:
             return os.path.abspath(entrada), os.path.abspath(salida)
         # N32: las DOS llamadas a `resolver()` de aquí abajo (entrada +
@@ -884,6 +917,114 @@ class FileX:
             for t in temporales:
                 t.cerrar()
 
+    def exportar_paginas(self, entrada: str, salida: str, formato: str = "png",
+                         *, timeout: float = invocacion.TIMEOUT_POR_DEFECTO) -> Conversion:
+        """Render one verified PDF snapshot into a new directory of numbered images."""
+        conv = Conversion(entrada, salida)
+        try:
+            origen, destino = self._resolver(entrada, salida)
+        except Denegado as e:
+            conv.motivo = str(e)
+            return conv
+        if not os.path.isfile(origen) or not os.path.isdir(os.path.dirname(destino)):
+            conv.motivo = "ruta no accesible"
+            return conv
+        ext = formatos.normaliza(os.path.splitext(entrada)[1])
+        if ext not in ("pdf", "pptx", "odp") or formato not in ("png", "jpg"):
+            conv.motivo = "exportar-paginas requiere PDF, PPTX u ODP y salida PNG o JPG"
+            return conv
+        dec = self.planificar(entrada, "pagina." + formato, {"pagina": 1})
+        conv.camino = dec.camino
+        if not dec.hay:
+            conv.motivo = dec.motivo
+            return conv
+        pasos = dec.camino.pasos
+        raster = pasos[-1].arista
+        if raster.motor != "ghostscript" or raster.origen != "pdf" or len(pasos) != (1 if ext == "pdf" else 2):
+            conv.motivo = "se necesita una ruta directa de PDF a imagen con Ghostscript"
+            return conv
+        if not _reservar_destino(destino):
+            conv.motivo = MOTIVO_OCUPADO
+            return conv
+        temporales = []
+        diapositivas = None
+        try:
+            if os.path.lexists(destino):
+                conv.motivo = "la carpeta de salida ya existe"
+                return conv
+            # Use one snapshot for the count, every render and every check.
+            with DirectorioDeTrabajo() as privado, self._abrir_entrada(entrada) as ent:
+                archivo = privado.destino("entrada." + ext)
+                with (open(ent.ruta if ent.fd is None else os.dup(ent.fd), "rb") as fuente,
+                      open(archivo, "x+b") as copia):
+                    _copiar_documento(fuente, copia)
+                v = contrato.verificador()
+                pdf = archivo
+                if ext != "pdf":
+                    diapositivas = v.contar_diapositivas(archivo, ext)
+                    if not diapositivas:
+                        conv.motivo = "no se pudo verificar el número de diapositivas"
+                        return conv
+                    previo = self._un_salto(pasos[0].arista, archivo, destino, {},
+                                            ultimo=False, timeout=timeout, temporales=temporales)
+                    conv.saltos.append(previo)
+                    if previo.rc != 0 or previo.veredicto == "fallo":
+                        conv.motivo = previo.motivo or "no se pudo crear el PDF intermedio"
+                        return conv
+                    pdf = previo.ruta
+                sonda = v.sondear(pdf)
+                n = sonda.get("n_paginas")
+                if not sonda.get("arbol_verificado") or not n:
+                    conv.motivo = "no se pudo verificar el número de páginas del PDF"
+                    return conv
+                if diapositivas is not None and n != diapositivas:
+                    conv.motivo = (f"el PDF contiene {n} páginas para "
+                                   f"{diapositivas} diapositivas")
+                    return conv
+                self._publicar_paginas(conv, pdf, destino, raster, n, timeout)
+        except Denegado as e:
+            conv.motivo = str(e)
+        except OSError:
+            conv.motivo = "no se pudo leer la entrada o publicar las páginas"
+        finally:
+            _soltar_destino(destino)
+            for t in temporales:
+                t.cerrar()
+        return conv
+
+    def _publicar_paginas(self, conv: Conversion, pdf: str, destino: str,
+                           raster: Arista, n: int, timeout: float) -> None:
+        """Stage sibling files on the destination volume until every page passes."""
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory(dir=os.path.dirname(destino), prefix=".filex-") as tmp:
+            serie = os.path.join(tmp, "paginas")
+            os.mkdir(serie)
+            ancho = max(3, len(str(n)))
+            for numero in range(1, n + 1):
+                if invocacion.hilo_cancelado():
+                    conv.motivo = "exportación cancelada"
+                    return
+                nombre = f"pagina-{numero:0{ancho}d}.{raster.destino}"
+                trabajos = []
+                try:
+                    s = self._un_salto(raster, pdf, os.path.join(serie, nombre),
+                                       {"pagina": numero}, ultimo=True,
+                                       timeout=timeout, temporales=trabajos)
+                finally:
+                    for t in trabajos:
+                        t.cerrar()
+                conv.saltos.append(s)
+                if s.rc != 0 or s.veredicto == "fallo":
+                    conv.motivo = f"página {numero}: {s.motivo or 'falló el motor'}"
+                    return
+                s.ruta = os.path.join(destino, nombre)
+            if os.path.lexists(destino):
+                conv.motivo = "la carpeta de salida ya existe"
+                return
+            os.rename(serie, destino)
+            conv.ok = True
+
     def _un_salto(self, arista: Arista, entrada: str, destino_final: str,
                   pedido: dict, *, ultimo: bool, timeout: float,
                   temporales: list) -> Salto:
@@ -914,6 +1055,10 @@ class FileX:
             if isinstance(argv, tuple):
                 argv, declarado = argv
                 declarado = dict(declarado or {})
+                if arista.motor == "ffmpeg" and declarado.get("codec_video_real"):
+                    s.video = {k: declarado[k] for k in (
+                        "codec_video_real", "nvenc", "degradado_de", "degradado_rc",
+                        "degradado_motivo", "perfil_video", "calidad_constante") if k in declarado}
         except Exception as e:
             s.motivo = f"no se pudo construir la orden: {e}"
             return s
@@ -968,9 +1113,13 @@ class FileX:
             ped["params"] = dict(ped.get("params") or {}, solo_audio=True)
         ped["params"] = dict(ped.get("params") or {}, **declarado)
         ped.update(declarado)
+        if (arista.origen, arista.destino) == ("pptx", "png"):
+            ped["puede_elegir_pagina"] = self.planificar(
+                "entrada.pptx", "salida.png", {"pagina": 1}).hay
         res = contrato.verificar(dentro, entrada, ped, censo)
         s.veredicto = res.get("veredicto", "?")
         s.hallazgos = res.get("hallazgos", [])
+        _alternativas_salida(s.hallazgos, arista.destino)
         s.cobertura = res.get("cobertura", {})
         if s.veredicto == "fallo":
             s.motivo = contrato.resumen(res)

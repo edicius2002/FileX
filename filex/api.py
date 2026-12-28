@@ -267,7 +267,7 @@ class Manejador(BaseHTTPRequestHandler):
         if not self._defensas(es_post=False):
             return
         u = urlparse(self.path)
-        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        q = {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}
         ruta = u.path.rstrip("/") or "/"
 
         if ruta == "/" or ruta == "/salud":
@@ -293,7 +293,15 @@ class Manejador(BaseHTTPRequestHandler):
             return self._responder(404 if d.get("error") else 200, d)
         if ruta.startswith("/trabajos/"):
             jid = ruta[len("/trabajos/"):]
+            valor = q.get("pagina_fallos", "1")
+            try:
+                pagina = int(valor) if valor.isdecimal() else 0
+            except ValueError:
+                pagina = 0
+            if pagina < 1:
+                return self._rechazo(400, "pagina_fallos debe ser un entero positivo")
             d = self.servicio.despachar("job", {"job_id": jid,
+                                                "pagina_fallos": pagina,
                                                 "accion": q.get("accion", "estado")})
             return self._responder(404 if d.get("error") else 200, d)
         return self._rechazo(404, "no hay tal recurso")

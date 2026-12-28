@@ -80,6 +80,8 @@ for the CLI and MCP options.
 
 ## 1. Repository status
 
+27 December 2026 ? [Cross-project comparison](bench/comparativa-2026.md) ? [Routing and formats](bench/comparativa-2026-a.md) ? [Interfaces and batches](bench/comparativa-2026-b.md) ? [Documents and OCR](bench/comparativa-2026-c.md).
+
 26 December 2026 · [Round 13, table reading order, searchable PDFs and transparency](bench/ronda-13.md).
 
 Update of the 23/12/2026 · [Round 12, MCP and surveillance, version 0.2.0](bench/ronda-12.md).

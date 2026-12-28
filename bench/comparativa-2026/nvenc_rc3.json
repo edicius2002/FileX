@@ -1,0 +1,79 @@
+{
+  "version": "ffmpeg 8.0.1-full_build-www.gyan.dev",
+  "minimo_mib": 4096,
+  "nvenc_verificado": true,
+  "resultados": [
+    {
+      "entrada": "yuv420p",
+      "pedido": "h264",
+      "libre_mib": 5118,
+      "codec_video_real": "h264_nvenc",
+      "degradado_de": "",
+      "degradado_rc": 0,
+      "degradado_motivo": "",
+      "veredicto": "ok",
+      "coincide": true,
+      "codificador": "h264_nvenc",
+      "comentario": "filex.codec=h264_nvenc",
+      "pista": {
+        "codec_name": "h264",
+        "pix_fmt": "yuv420p",
+        "nb_read_frames": "24"
+      }
+    },
+    {
+      "entrada": "yuv420p",
+      "pedido": "hevc",
+      "libre_mib": 5118,
+      "codec_video_real": "hevc_nvenc",
+      "degradado_de": "",
+      "degradado_rc": 0,
+      "degradado_motivo": "",
+      "veredicto": "ok",
+      "coincide": true,
+      "codificador": "hevc_nvenc",
+      "comentario": "filex.codec=hevc_nvenc",
+      "pista": {
+        "codec_name": "hevc",
+        "pix_fmt": "yuv420p",
+        "nb_read_frames": "24"
+      }
+    },
+    {
+      "entrada": "yuv420p",
+      "pedido": "av1",
+      "libre_mib": 5118,
+      "codec_video_real": "av1_nvenc",
+      "degradado_de": "",
+      "degradado_rc": 0,
+      "degradado_motivo": "",
+      "veredicto": "ok",
+      "coincide": true,
+      "codificador": "av1_nvenc",
+      "comentario": "filex.codec=av1_nvenc",
+      "pista": {
+        "codec_name": "av1",
+        "pix_fmt": "yuv420p",
+        "nb_read_frames": "24"
+      }
+    },
+    {
+      "entrada": "yuv420p10le",
+      "pedido": "av1",
+      "libre_mib": 5118,
+      "codec_video_real": "av1_nvenc",
+      "degradado_de": "",
+      "degradado_rc": 0,
+      "degradado_motivo": "",
+      "veredicto": "ok",
+      "coincide": true,
+      "codificador": "av1_nvenc",
+      "comentario": "filex.codec=av1_nvenc",
+      "pista": {
+        "codec_name": "av1",
+        "pix_fmt": "yuv420p10le",
+        "nb_read_frames": "24"
+      }
+    }
+  ]
+}

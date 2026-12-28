@@ -1,5 +1,7 @@
 # Industry gap under review: no one chains conversions
 
+> **Scope correction, 27 December 2026.** The seven-project search below describes its original sample. Other projects implement automatic routing. See the [new routing tests](../bench/comparativa-2026-a.md) and [cross-project comparison](../bench/comparativa-2026.md) for measured examples. Explicit pipelines and automatic path selection are distinct capabilities.
+
 > This document includes machine translation. [Original in Spanish](https://github.com/edicius2002/FileX/blob/fc9f4ed/analysis/00-hueco-multisalto.md)
 
 Sweeping over the 7 cloned orchestrators, looking for `dijkstra|shortest.?path|conversion.?graph|multi.?hop|conversion.?chain|find.?path` in your source code (excluding tests, node_modules and false positives of file routes):

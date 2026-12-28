@@ -36,7 +36,9 @@ class Renovacion(unittest.TestCase):
         previos = {p: p.read_bytes() for p in self.carpeta.iterdir()}
         nuevos = renovar.renovar(self.informe, self.carpeta)
         self.medir.assert_called_once_with()
-        self.assertEqual(sum(len(d["aristas"]) for d in nuevos.values()), 173)
+        self.assertEqual(sum(len(d["aristas"]) for d in nuevos.values()), 175)
+        self.assertIn("odp>pptx", nuevos[self.carpeta / "doc_libreoffice.json"]["aristas"])
+        self.assertIn("odp>pdf", nuevos[self.carpeta / "doc_libreoffice.json"]["aristas"])
         self.assertIn("epub>pptx", nuevos[self.carpeta / "doc_pandoc.json"]["aristas"])
         fila = nuevos[self.carpeta / "doc_calibre.json"]["aristas"]["epub>epub"]
         self.assertEqual((fila["ms"], fila["veredicto"]), (17, "ok_parcial"))

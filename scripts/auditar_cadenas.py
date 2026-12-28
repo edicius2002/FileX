@@ -222,7 +222,7 @@ def _leer_raster(origen, salida):
     return detalle
 
 
-def auditar(origen, salida, intermedios, magick, gs, p1):
+def auditar(origen, salida, intermedios, magick, gs, p1, *, sin_ocr=False):
     ext = salida.suffix
     if ext == ".ico":
         datos = salida.read_bytes()
@@ -235,6 +235,8 @@ def auditar(origen, salida, intermedios, magick, gs, p1):
     if ext not in (".jpg", ".png", ".avif", ".webp", ".gif", ".tif", ".bmp", ".pdf"):
         return marcadores(origen, _documento(salida))
     if not intermedios:
+        if sin_ocr:
+            return dict(prueba="sin ráster de referencia", coincide=None)
         return _leer_raster(origen, salida)
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
@@ -251,6 +253,7 @@ def auditar(origen, salida, intermedios, magick, gs, p1):
         datos.update(referencia=referencia.suffix, primera_pagina=p1, jpg_video=jpg_video)
         if normalizar:
             datos["normalizacion"] = "sRGB y Lanczos"
+        if normalizar and not sin_ocr:
             # Un OCR positivo no anula la diferencia medida en el ráster.
             try:
                 datos["texto"] = _leer_raster(origen, salida)
@@ -262,6 +265,41 @@ def auditar(origen, salida, intermedios, magick, gs, p1):
 class Auditar(FileX):
     """Guardar sólo los testigos necesarios antes de que se limpien los saltos."""
 
+    sin_ocr = False
+
+    def _png_oficina(self, arista, entrada, salida, timeout, temporales):
+        """Cross-check a direct office raster against a second export of its input."""
+        texto = marcadores(self.origen, _documento(Path(entrada)))
+        if not texto["coincide"]:
+            texto["referencia"] = arista.origen
+            return texto
+
+        sin_ref = {"prueba": "sin ráster de referencia", "coincide": None}
+        pdf = next((a for a in self.grafo.aristas if a.motor == arista.motor
+                    and a.origen == arista.origen and a.destino == "pdf"), None)
+        if pdf is None or not all(m in self.motores and self.motores[m].disponible
+                                  for m in ("ghostscript", "imagemagick")):
+            return sin_ref
+        # Share the transaction's temporary directories, never publish the PDF.
+        # Calling FileX directly prevents recursion into the audit hook.
+        try:
+            ref = super()._un_salto(pdf, entrada, str(salida.with_suffix(".pdf")), {},
+                                    ultimo=False, timeout=timeout, temporales=temporales)
+            if ref.rc != 0 or ref.veredicto not in ("ok", "ok_parcial"):
+                return sin_ref
+            with tempfile.TemporaryDirectory() as tmp:
+                paginas = _rasterizar(self.motores["ghostscript"].binario, Path(ref.ruta), Path(tmp))
+                magick = self.motores["imagemagick"].binario
+                antes = _miniaturas(magick, paginas, normalizar=True)
+                if not antes or any(not p or min(p) == 255 for p in antes):
+                    return sin_ref
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return sin_ref
+        datos = comparar(antes, _miniaturas(magick, [salida], normalizar=True))
+        datos.update(referencia=f"{arista.origen}>pdf>png", texto=texto,
+                     veredicto_pdf=ref.veredicto)
+        return datos
+
     def _un_salto(self, arista, entrada, *args, **kwargs):
         if arista.origen in ("pdf", "gif", "png", "tif"):
             self.intermedios.append(Path(entrada))
@@ -269,9 +307,15 @@ class Auditar(FileX):
         self.p1 |= any(h["regla"] == "P1" and h["severidad"] == "aviso" for h in salto.hallazgos)
         if kwargs["ultimo"] and salto.rc == 0 and salto.veredicto != "fallo":
             try:
-                self.detalle = auditar(self.origen, Path(salto.ruta), self.intermedios,
-                                       self.motores["imagemagick"].binario,
-                                       self.motores["ghostscript"].binario, self.p1)
+                if (self.sin_ocr and not self.intermedios and arista.motor == "doc_libreoffice"
+                        and arista.origen in ("docx", "pptx") and arista.destino == "png"):
+                    self.detalle = self._png_oficina(arista, entrada, Path(salto.ruta),
+                                                    kwargs["timeout"], kwargs["temporales"])
+                else:
+                    self.detalle = auditar(self.origen, Path(salto.ruta), self.intermedios,
+                                           self.motores["imagemagick"].binario,
+                                           self.motores["ghostscript"].binario, self.p1,
+                                           sin_ocr=self.sin_ocr)
             except (ValueError, OSError, subprocess.SubprocessError, ET.ParseError,
                     BadZipFile, KeyError, AttributeError, IndexError, StopIteration) as exc:
                 self.detalle = dict(error=type(exc).__name__,
@@ -288,6 +332,8 @@ class Auditar(FileX):
             detalle = self.detalle or {"error": "sin contraste"}
             if "error" in detalle:
                 estado = "error"
+            elif detalle["coincide"] is None:
+                estado = "sin_referencia"
             elif not detalle["coincide"]:
                 estado = "diferencia"
             elif detalle.get("jpg_video"):

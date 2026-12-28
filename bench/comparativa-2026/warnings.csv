@@ -1,0 +1,37 @@
+grupo,origen,destino,pasos,estado,veredicto,reglas,contenido,constraint,alternative
+A3,azw3,avif,doc_calibre>pdf|ghostscript>png|imagemagick>avif,ejecutada,aviso,P1,pagina_unica,single-page renderer,PDF then exportar-paginas
+A3,azw3,bmp,doc_calibre>pdf|ghostscript>tif|imagemagick>bmp,ejecutada,aviso,P1,pagina_unica,single-page renderer,PDF then exportar-paginas
+A3,azw3,jpg,doc_calibre>pdf|ghostscript>jpg,ejecutada,aviso,P1,pagina_unica,single-page renderer,PDF then exportar-paginas
+A3,azw3,png,doc_calibre>pdf|ghostscript>png,ejecutada,aviso,P1,pagina_unica,single-page renderer,PDF then exportar-paginas
+A3,azw3,webp,doc_calibre>pdf|ghostscript>png|imagemagick>webp,ejecutada,aviso,P1,pagina_unica,single-page renderer,PDF then exportar-paginas
+A3,epub,jpg,doc_calibre>pdf|ghostscript>jpg,ejecutada,aviso,P1,pagina_unica,single-page renderer,PDF then exportar-paginas
+A3,mobi,avif,doc_calibre>pdf|ghostscript>png|imagemagick>avif,ejecutada,aviso,P1,coincide,single-page renderer,PDF then exportar-paginas
+A3,mobi,bmp,doc_calibre>pdf|ghostscript>tif|imagemagick>bmp,ejecutada,aviso,P1,coincide,single-page renderer,PDF then exportar-paginas
+A3,mobi,jpg,doc_calibre>pdf|ghostscript>jpg,ejecutada,aviso,P1,coincide,single-page renderer,PDF then exportar-paginas
+A3,mobi,png,doc_calibre>pdf|ghostscript>png,ejecutada,aviso,P1,coincide,single-page renderer,PDF then exportar-paginas
+A3,mobi,webp,doc_calibre>pdf|ghostscript>png|imagemagick>webp,ejecutada,aviso,P1,coincide,single-page renderer,PDF then exportar-paginas
+B3,avi,jpg,ffmpeg>gif|imagemagick>jpg,ejecutada,aviso,I-SEQ,cuadro_unico,single JPEG,keep video or select --fotograma N
+B3,mkv,jpg,ffmpeg>gif|imagemagick>jpg,ejecutada,aviso,I-SEQ,cuadro_unico,single JPEG,keep video or select --fotograma N
+B3,mov,jpg,ffmpeg>gif|imagemagick>jpg,ejecutada,aviso,I-SEQ,cuadro_unico,single JPEG,keep video or select --fotograma N
+B3,mp4,jpg,ffmpeg>gif|imagemagick>jpg,ejecutada,aviso,I-SEQ,cuadro_unico,single JPEG,keep video or select --fotograma N
+B3,webm,jpg,ffmpeg>gif|imagemagick>jpg,ejecutada,aviso,I-SEQ,cuadro_unico,single JPEG,keep video or select --fotograma N
+B3,avi,ico,ffmpeg>gif|imagemagick>ico,ejecutada,aviso,I1|I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,azw3,ico,doc_calibre>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,csv,ico,doc_libreoffice>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,docx,ico,doc_libreoffice>png|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,epub,ico,doc_pandoc>docx|doc_libreoffice>png|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,html,ico,doc_libreoffice>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,md,ico,doc_pandoc>pptx|doc_libreoffice>png|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+B3,mkv,ico,ffmpeg>gif|imagemagick>ico,ejecutada,aviso,I1|I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,mobi,ico,doc_calibre>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1|I1|I1|I1,coincide,ICO 256 px limit,keep original or full-size PNG
+B3,mov,ico,ffmpeg>gif|imagemagick>ico,ejecutada,aviso,I1|I1,coincide,ICO 256 px limit,keep original or full-size PNG
+B3,mp4,ico,ffmpeg>gif|imagemagick>ico,ejecutada,aviso,I1|I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,odp,ico,doc_libreoffice>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,odt,ico,doc_libreoffice>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+B3,pdf,ico,ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,pptx,ico,doc_libreoffice>png|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,rtf,ico,doc_libreoffice>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,tex,ico,doc_pandoc>docx|doc_libreoffice>png|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,txt,ico,doc_libreoffice>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG
+B3,webm,ico,ffmpeg>gif|imagemagick>ico,ejecutada,aviso,I1|I1,coincide,ICO 256 px limit,keep original or full-size PNG
+A3,xlsx,ico,doc_libreoffice>pdf|ghostscript>tif|imagemagick>ico,ejecutada,aviso,I1,coincide,ICO 256 px limit,keep original or full-size PNG

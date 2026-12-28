@@ -12,7 +12,8 @@ when converting MKV to MP4, FileX compares the input and output tracks to detect
 
 [Get started](#quick-start) · [User guide](GUIA-DE-USO.md) · [Release notes](CHANGELOG.md) · [Known limitations](PENDIENTE.md) · [Contributing](CONTRIBUTING.md)
 
-FileX [0.2.0](https://github.com/edicius2002/FileX/releases/tag/v0.2.0) is intended for
+This checkout contains the local **0.3.0rc4** release candidate. The published
+[0.2.0 release](https://github.com/edicius2002/FileX/releases/tag/v0.2.0) predates these changes. FileX is intended for
 **trusted local files**. Available conversions and verification coverage depend on the engines,
 their versions, and the source file. Review warnings before automating a workflow.
 
@@ -34,6 +35,23 @@ python -m filex --raiz . convertir input.mkv output.mp4 --json
 The CLI uses Spanish command names. `motores` lists engines, `destinos` lists reachable
 formats, `plan` previews a route, and `convertir` runs it. `--raiz .` limits file access
 to the current directory. Without this option the CLI has no directory allowlist.
+
+For a group of images, create an empty output folder and use one process
+for the entire batch. With ImageMagick available, run the following.
+
+```sh
+mkdir converted
+python -m filex --raiz . lote webp converted first.png second.png --json
+```
+
+The [batch guide](GUIA-DE-USO.md#batch-conversion) covers lists read from
+standard input, optional parallel workers, retries and failure indices.
+For video, see the [compression profiles](GUIA-DE-USO.md#video-compression-profiles)
+and [local comparison](bench/comparativa-2026/rc4.md).
+
+From this checkout, `python -m filex --raiz . exportar-paginas slides.pptx images --json`
+creates a new folder of numbered PNG files with a verification report for each slide.
+See [engine requirements and limits](GUIA-DE-USO.md#export-all-pages).
 
 ### Windows setup
 
@@ -115,8 +133,12 @@ parameters. Multi-step routes were evaluated separately. OCR has its own checks.
 The 37 warnings cover 19 ICO reductions, 13 single-page outputs, and five single-frame
 JPEG outputs. The five direct skips include PDF to PDF, EPUB to EPUB, and three operations
 blocked by the adapters. Direct counts include overlapping engine capabilities.
-The package includes [173 reference probes](filex/sondeo/). The remaining 60 entries
-come from adapter tables. These measurements apply to the tested samples and environment.
+
+The [follow-up checks](bench/comparativa-2026/seguimiento.md) added ODP to PDF and
+tested 234 direct conversions. The [editable presentation route](bench/comparativa-2026/editable.md)
+adds ODP to PPTX, bringing the direct count to 235. The checkout includes
+[175 reference probes](filex/sondeo/).
+The remaining 60 entries come from adapter tables. These measurements apply to the tested samples and environment.
 
 For earlier measurements, see [benchmarks](BENCHMARKS.md), the [report index](BENCHMARKS.md#report-index),
 and the [project history](ESTADO-Y-REPARTO.md). Reports distinguish **MEASURED** results

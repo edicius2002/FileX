@@ -1,6 +1,24 @@
 # FileX roadmap and limitations
 
-**Updated 26 December 2026 for [0.2.0](https://github.com/edicius2002/FileX/releases/tag/v0.2.0).**
+**Updated 27 December 2026 for the local 0.3.0rc4 candidate.**
+The [rc4 report](bench/comparativa-2026/rc4.md) covers bounded image
+concurrency, video quality choices and the final local comparison. Remaining
+limitations include single-process startup cost, AV1 alpha decoding and
+DOCX pagination without explicit breaks.
+
+The [rc3 report](bench/comparativa-2026/rc3.md) covers startup time, batch
+conversion, NVENC and package verification. Independent Linux hardware
+and longer runs on varied media remain open.
+
+The [rc2 checks](bench/comparativa-2026/rc2.md) cover 235 direct entries
+across six engines and 261 multi-step routes. The local plan reaches 479
+distinct pairs, up from 468 in [rc1](bench/comparativa-2026/candidato.md).
+The clean Windows installation reproduced all 235 verdicts and coverage
+records in a second cache. The 36 warnings, three partial DOCX to PDF
+checks and five direct exclusions remain visible. The [follow-up audit](bench/comparativa-2026/cierre_rc2.md)
+added reference checks for the last two PNG outputs. All 261 multi-step
+routes now have a content comparison on the tested fixtures. Earlier
+totals describe their original versions.
 Current validation focuses on the local Windows installation.
 See the [user guide](GUIA-DE-USO.md) for setup and the
 [work inventory](ESTADO-Y-REPARTO.md) for historical decisions.
@@ -16,6 +34,97 @@ MCP and the folder watcher. OCR is evaluated separately.
 an optional table ordering improvement and a two-column PDF test. The new
 checks use synthetic examples and local fixtures. Independent scans and
 selection in a viewer remain open.
+
+## Sequential work after 0.3.0rc1
+
+Work through one stage at a time. Keep OCR outside this sequence. Start each
+stage from the last accepted build. Record the build, inputs, commands and
+results in a new report under `bench/` so the original comparison stays reproducible.
+If a change loses content or weakens verification, fix it or leave it out of
+the candidate before moving on.
+
+### 1. Preserve the candidate and its evidence
+
+- [x] Identify the local wheel, check its contents against the working tree
+  and confirm the [candidate results](bench/comparativa-2026/candidato.md).
+- [x] Review the working tree and comparison files for generated outputs,
+  machine paths and private data. Save the reviewed code, tests and evidence
+  in a [local checkpoint](bench/comparativa-2026/checkpoint.md).
+- [x] Reproduce the two-track MKV, mislabeled AVIF, mono WAV, explicit DOCX
+  page break and missing Ghostscript controls. Record the
+  [direct results by engine and sample](bench/comparativa-2026/directas_rc1.csv).
+
+### 2. Reduce conversion latency
+
+- [x] Repeat the [I1 measurements](bench/comparativa-2026/perfil_integrado.md)
+  with the checkpoint and proposed change in the same environment. Measure
+  source and installed CLI runs separately. Include a repeated batch to
+  distinguish startup from conversion cost.
+- [x] Profile imports, engine discovery, conversion and verification. Change
+  one measured bottleneck per trial. Compare median, p95 and peak memory.
+
+Keep an optimization only if its gain repeats across two runs, p95 stays
+within baseline variation and all six checks, output bytes and 40,000 alpha
+values agree for I1. Record a negative result if no change qualifies.
+
+[Stage 2 results](bench/comparativa-2026/latency.md)
+
+### 3. Account for the 36 multi-step warnings
+
+- [x] Review the [route list](bench/comparativa-2026/rutas_rc1.csv) in order.
+  Start with 11 single-page results, then five single-frame JPEGs, then
+  20 ICO size limits. Use multi-page, animated and oversized inputs.
+- [x] For each route record the observed loss, whether the requested target
+  can preserve the property, and the explicit alternative when available.
+  Cover avoidable losses with a failing test before fixing them.
+
+Close when every warning has a disposition, each fix passes its regression
+test and unavoidable losses still produce actionable warnings.
+
+[Stage 3 results](bench/comparativa-2026/warnings.md)
+
+### 4. Check document appearance without OCR
+
+- [x] Render matched pages at the same resolution. Test D1 and G1 with a
+  missing page, shifted image, cropped text region and changed color patch.
+  Include unchanged pages and benign rendering variations as controls.
+- [x] Record missed changes and false alarms by fixture. Keep uncertain
+  results partial. Test DOCX samples with and without explicit page breaks.
+
+Close when the checks detect the seeded losses, pass the unchanged controls
+and document their limits on the benign variations.
+
+[Stage 4 results](bench/comparativa-2026/visual.md)
+
+### 5. Expand useful conversion routes
+
+- [x] Rank unreachable pairs by observed requests, available engines and
+  properties FileX can verify. Exclude meaningless pairs. Pick the highest
+  value supported use case and document the choice.
+- [x] Add one route at a time. Test a valid input, a damaged input and an
+  unavailable engine. Rebuild the route matrix and inspect changed paths.
+
+Accept a route only when its output decodes, the promised properties hold
+and existing routes retain their checks. Report unique pairs separately
+from direct entries counted per engine.
+
+[Stage 5 results](bench/comparativa-2026/editable.md)
+
+### 6. Compare again and prepare the release
+
+- [x] Repeat matched non-OCR cases using the same inputs, limits and engine
+  versions. Record blocked, unsupported and inconclusive cases separately.
+  Compare speed only for equivalent interfaces and workloads.
+- [x] Repeat direct certification, multi-step audits, HTTP and MCP retries,
+  page exports and the clean offline wheel test with two fresh caches.
+  Follow the [reproduction commands](bench/comparativa-2026/candidato.md).
+- [x] Publish the local results in a new report with per-case changes,
+  remaining warnings, partial checks and skips. Prepare release notes.
+
+Close when no unexplained failures or coverage regressions remain and both
+caches agree. Tagging and external publication are separate release decisions.
+
+[Stage 6 results](bench/comparativa-2026/rc2.md)
 
 ## Open work
 
@@ -35,6 +144,11 @@ selection in a viewer remain open.
 
 ### Deferred · Native Linux
 
+The [rc2 platform checks](bench/comparativa-2026/plataformas_rc2.md)
+reproduced the Windows verdicts and coverage on all 156 entries available
+in the Linux container. The container had three engines. The independent
+six-engine host and the document copy tests below remain open.
+
 - [ ] **N40. Repeat document input checks on native Linux.** Windows and WSL2
   rejected all six changes made during copying before calling a simulated engine.
   Reading a descriptor twice cannot guarantee an atomic snapshot. On Windows and
@@ -51,7 +165,16 @@ selection in a viewer remain open.
 
 ### P1 · Windows hardware
 
-- [ ] **Repeat Windows hardware encoding checks.** FFmpeg 8.1.1-4 passed all
+- [x] **Repeat Windows hardware encoding checks.** The [Windows hardware
+  follow-up](bench/comparativa-2026/nvenc_windows.md) verified H.264,
+  HEVC and both 8-bit and 10-bit AV1 on the RTX 5060 Laptop GPU with
+  driver 592.27, FFmpeg 8.0.1 Full and a 4,096 MiB minimum. The profile
+  is opt-in. The installed FFmpeg 8.1.2 still requires NVENC API 13.1.
+  Each of the three encoders rejected driver API 13.0 when probed with
+  sufficient memory. The standard 6,000 MiB policy is unchanged.
+
+  Earlier [platform checks](bench/comparativa-2026/plataformas_rc2.md)
+  used the standard policy. FFmpeg 8.1.1-4 passed all
   85 conversions in the Linux container. Windows selected CPU with low free VRAM.
   With 6,296 MiB free, Windows FFmpeg 8.1.2 rejected NVENC because of an API
   mismatch with driver 592.27. FileX retried probing and produced all 24 frames
@@ -59,7 +182,7 @@ selection in a viewer remain open.
   corrected AV1 probe verified all three NVENC encoders, including 10-bit AV1.
   The 26 December Windows retest found NVENC API 13.0 where FFmpeg required
   13.1. All four CPU outputs, including 10-bit AV1, decoded to 24 frames each.
-  Windows still requires validation with a compatible encoder and driver.
+  Those checks did not verify the Windows hardware path.
 
 ### P1 · Experimental OCR
 

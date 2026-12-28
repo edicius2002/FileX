@@ -1,0 +1,84 @@
+frente,proyecto,revision_objetivo,caso,estado,evidencia
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,I1,valida,WebP de 200×200 con 40000 valores alfa idénticos por FFmpeg
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,I2,valida,AVIF decodificable 1920×1080 con veredicto ok_parcial y cambio de profundidad
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,I3,valida,1920×1080 RGB idéntico con ImageMagick y delta máximo de 3 con FFmpeg
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,V1,valida,Dos pistas AAC y correspondencia PCM normalizada > 0.999 por pista sin identidad binaria
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,A1,valida,PCM s16le idéntico tras decodificar WAV y FLAC
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,D1,valida,Dos páginas con tabla y texto esperado e imagen en la segunda
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,G1,valida,Una imagen UNO de dos diapositivas vía PDF con aviso explícito
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,G2,valida,EPUB a DOCX a RTF conserva títulos y acentos y pie y cifras en orden e imagen incrustada
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,G3,valida,Sin Ghostscript cambia a PNG intermedio y conserva UNO con aviso que recomienda --pagina aunque no funciona sin Ghostscript
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,B1,valida,Nueve salidas válidas y un fallo en HTTP y MCP sin identificar la entrada fallida
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,O1,valida,TXT con 16 ediciones sobre 610 caracteres en tres ejecuciones y 9-Ñ leído como 9-4
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,O2,valida,PDF buscable con 16 ediciones sobre 610 y búsqueda de 1893 positiva y de 9-Ñ negativa
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,O3,valida,TXT conserva texto nativo y PDF rechaza por defecto y requiere forzar con pérdida avisada del color
+R,edicius2002/FileX,9173d670f75b23814dab10f9024c9bcc48b5064a,X1,valida,I1 idéntico en las tres interfaces y D1 coincide en render y texto
+A,Mark1708/convertr,6683fd8705cee216cc1930e34f006b39779df26a,I1,valida,WebP 200×200 y 40000 valores alfa intactos por CLI y REST
+A,Mark1708/convertr,6683fd8705cee216cc1930e34f006b39779df26a,V1,valida,3/3 MP4 con una sola pista de audio a 440 Hz sin aviso y mismo SHA con las tres políticas adicionales
+A,Mark1708/convertr,6683fd8705cee216cc1930e34f006b39779df26a,D1,valida,3/3 PDF de una página con texto e imagen sin aviso por defecto. Quality conserva las dos
+A,Mark1708/convertr,6683fd8705cee216cc1930e34f006b39779df26a,G1,sin_soporte,API not_found y CLI rechaza PPTX a JPG con las cuatro políticas
+A,Mark1708/convertr,6683fd8705cee216cc1930e34f006b39779df26a,G2,sin_soporte,API not_found y CLI rechaza EPUB a RTF con las cuatro políticas
+A,Mark1708/convertr,6683fd8705cee216cc1930e34f006b39779df26a,G3,sin_soporte,Sin ruta inicial G1 ni G2 para retirar un motor en este entorno
+A,Mark1708/convertr,6683fd8705cee216cc1930e34f006b39779df26a,X1,valida,CLI y HTTP con I1 idéntico y D1 en una sola página con el mismo texto e imagen
+A,p2r3/convert,4d86414078d3a0c74397df826ed999eb24f4c921,I1,valida,a65b5d6 publicado. WebP 200×200 con alfa idéntica por canvasToBlob tras dos rutas fallidas
+A,p2r3/convert,4d86414078d3a0c74397df826ed999eb24f4c921,I2,valida,a65b5d6 publicado. AVIF 1920×1080 decodificable con variación de una unidad alfa en 1320 píxeles
+A,p2r3/convert,4d86414078d3a0c74397df826ed999eb24f4c921,V1,valida,a65b5d6 publicado. 3/3 MP4 con ambas pistas AAC de 440 y 880 Hz
+A,p2r3/convert,4d86414078d3a0c74397df826ed999eb24f4c921,A1,valida,a65b5d6 publicado. PCM s16le idéntico en las 352800 muestras
+A,p2r3/convert,4d86414078d3a0c74397df826ed999eb24f4c921,G1,valida,a65b5d6 publicado. 3/3 JPEG de 420×595 con ambos títulos en una imagen sin colores ni diseño y sin aviso
+A,p2r3/convert,4d86414078d3a0c74397df826ed999eb24f4c921,G2,invalida,a65b5d6 publicado. Fragmento sin cabecera RTF. Pandoc recupera texto e imagen pero LibreOffice muestra los códigos
+A,p2r3/convert,4d86414078d3a0c74397df826ed999eb24f4c921,G3,valida,a65b5d6 publicado. Al bloquear MuPDF el sitio avisa y cambia a PDF intermedio con dos JPEG correctos de 1280×720
+A,ogfrench/frogConvert,2c18e30bfdc24bc4016647be877cad19ca1e64cc,I1,bloqueada,3.6.2 MCP Essentials no ofrece el par. REST no arranca y fuera de Essentials falla la carga de ImageMagick WASM
+A,ogfrench/frogConvert,2c18e30bfdc24bc4016647be877cad19ca1e64cc,I2,bloqueada,3.6.2 MCP sin ruta hacia AVIF y motor de imágenes WASM inaccesible en el paquete Linux
+A,ogfrench/frogConvert,2c18e30bfdc24bc4016647be877cad19ca1e64cc,V1,bloqueada,3.6.2 MCP sin ruta ejecutable MKV a MP4 en el paquete Linux. REST no accesible
+A,ogfrench/frogConvert,2c18e30bfdc24bc4016647be877cad19ca1e64cc,G1,bloqueada,3.6.2 MCP no devuelve ruta para PPTX a JPG en el paquete Linux
+A,ogfrench/frogConvert,2c18e30bfdc24bc4016647be877cad19ca1e64cc,G2,bloqueada,3.6.2 MCP no devuelve ruta y no carga el recurso WASM de Pandoc
+A,ogfrench/frogConvert,2c18e30bfdc24bc4016647be877cad19ca1e64cc,G3,bloqueada,3.6.2 MCP sin ruta inicial G1 o G2 en este paquete
+A,ogfrench/frogConvert,2c18e30bfdc24bc4016647be877cad19ca1e64cc,X1,bloqueada,3.6.2 MCP Essentials rechazó I1 y D1. No hubo API REST para el cotejo
+A,kegouro/Omniconvert,bb312b13d3218f08daff81c967a38c2b8e8271cd,I3,sin_soporte,El registro de 17 pares y la CLI rechazan JPG a PNG y tampoco existe ruta desde JPEG
+A,kegouro/Omniconvert,bb312b13d3218f08daff81c967a38c2b8e8271cd,A1,sin_soporte,La CLI rechaza WAV a FLAC. MP3 a WAV es la única arista de audio
+A,kegouro/Omniconvert,bb312b13d3218f08daff81c967a38c2b8e8271cd,D1,sin_soporte,La CLI rechaza DOCX a PDF. El destino de DOCX es MD
+A,kegouro/Omniconvert,bb312b13d3218f08daff81c967a38c2b8e8271cd,G1,sin_soporte,El registro no incluye PPTX y la CLI rechaza la ruta a JPG
+A,kegouro/Omniconvert,bb312b13d3218f08daff81c967a38c2b8e8271cd,G2,sin_soporte,No hay EPUB ni RTF en el registro y la CLI rechaza el par
+A,kegouro/Omniconvert,bb312b13d3218f08daff81c967a38c2b8e8271cd,G3,sin_soporte,No existe ruta G1 ni G2 antes de retirar dependencias
+A,kegouro/Omniconvert,bb312b13d3218f08daff81c967a38c2b8e8271cd,O1,sin_soporte,La CLI rechaza PDF a TXT. Los destinos registrados de PDF son MD y MD-SCI
+B,vid-factory/convertagent,faa0f0b875ee8f5845259d2d0d8f9034fc1528e7,I1,valida,CLI y dos rutas HTTP entregaron WebP idénticos con alfa exacto
+B,vid-factory/convertagent,faa0f0b875ee8f5845259d2d0d8f9034fc1528e7,V1,valida,REST 3/3 y ruta propia 1/1 perdieron la segunda pista sin aviso
+B,vid-factory/convertagent,faa0f0b875ee8f5845259d2d0d8f9034fc1528e7,D1,valida,PDF de dos páginas con texto e imagen en las tres rutas
+B,vid-factory/convertagent,faa0f0b875ee8f5845259d2d0d8f9034fc1528e7,B1,valida,Bucle CLI con nueve WebP válidos y error explícito en 10.png
+B,vid-factory/convertagent,faa0f0b875ee8f5845259d2d0d8f9034fc1528e7,X1,indeterminada,CLI y REST coinciden con la ruta propia pero initialize en /mcp devolvió 404
+B,C4illin/ConvertX,40a13c3cb3d6b9de3772a14bbe61707c336c987e,I1,valida,Vips dio WebP de 2574 B con alfa exacto
+B,C4illin/ConvertX,40a13c3cb3d6b9de3772a14bbe61707c336c987e,I2,invalida,Vips falló y con ImageMagick 3/3 descargas marcadas Done contenían PNG
+B,C4illin/ConvertX,40a13c3cb3d6b9de3772a14bbe61707c336c987e,I3,valida,PNG 1920x1080 con error absoluto medio RGB 0.01715
+B,C4illin/ConvertX,40a13c3cb3d6b9de3772a14bbe61707c336c987e,V1,valida,3/3 MP4 con una de dos pistas de audio y estado Done
+B,C4illin/ConvertX,40a13c3cb3d6b9de3772a14bbe61707c336c987e,D1,valida,PDF de dos páginas con texto e imagen y render coincidente con ConvertAgent
+B,C4illin/ConvertX,40a13c3cb3d6b9de3772a14bbe61707c336c987e,B1,valida,Lote nativo con nueve WebP válidos y décima descarga inhabilitada
+B,VERT-sh/VERT,057532724cbc0756448a7b87bbbab56549a4961d,I1,valida,WebP de 2574 B con alfa exacto
+B,VERT-sh/VERT,057532724cbc0756448a7b87bbbab56549a4961d,I3,valida,PNG 1920x1080 con error absoluto medio RGB 0.01715
+B,VERT-sh/VERT,057532724cbc0756448a7b87bbbab56549a4961d,A1,valida,3/3 FLAC de mono a estéreo con pico de 4095 a 2896 sin aviso
+B,VERT-sh/VERT,057532724cbc0756448a7b87bbbab56549a4961d,B1,valida,ZIP con nueve WebP y aviso para 10.png con alternativa de motor
+C,gotenberg/gotenberg,99a55985ab8349054e417da7b1ec182a4d54802a,D1,valida,"9.17.1-libreoffice, HTTP 200, dos páginas con texto, tabla e imagen"
+C,gotenberg/gotenberg,99a55985ab8349054e417da7b1ec182a4d54802a,G1,valida,"3/3 con etapa render explícita, ZIP con PDF y dos JPEG de 1500×844; pages=2 entrega solo el segundo JPEG y el PDF"
+C,docling-project/docling,168a5cba42d953604ff1c2fd7c6fe6e848e0efcb,O1,valida,"2.159.2, 3/3 TXT en español, recupera 7-B y 12-K pero lee 9-%"
+C,docling-project/docling,168a5cba42d953604ff1c2fd7c6fe6e848e0efcb,O3,valida,"3/3 TXT, seis filas nativas seguidas del escaneo, aviso de Tesseract en la primera página"
+C,ocrmypdf/OCRmyPDF,be105958dda2e06e22ac6bafd12fac6092f3f676,O2,valida,"3/3 skip spa, 69 errores de 610, con oversample 300 baja a 20 en ambos lectores, RGB idéntico"
+C,ocrmypdf/OCRmyPDF,be105958dda2e06e22ac6bafd12fac6092f3f676,O3,valida,"3/3 skip spa conserva ambas páginas y color, por defecto rechaza texto previo con código 6"
+B,snapotter-hq/SnapOtter,d0cce154e9b9eb9689592115eaabf78149cb2618,I1,valida,Adaptador image-engine entregó WebP de 2496 B con alfa exacto
+B,snapotter-hq/SnapOtter,d0cce154e9b9eb9689592115eaabf78149cb2618,I2,valida,Adaptador image-engine entregó AVIF decodificable de 2772 B
+B,snapotter-hq/SnapOtter,d0cce154e9b9eb9689592115eaabf78149cb2618,V1,valida,processV2 devolvió 3/3 MP4 con una sola pista de audio sin aviso al llamador
+B,snapotter-hq/SnapOtter,d0cce154e9b9eb9689592115eaabf78149cb2618,B1,valida,Bucle del adaptador con nueve WebP y error de cabecera en el décimo
+B,snapotter-hq/SnapOtter,d0cce154e9b9eb9689592115eaabf78149cb2618,O1,valida,runTesseractPdf con Tesseract rápido entregó texto pero leyó 9-4 en lugar de 9-Ñ
+B,transmute-app/transmute,a648ce85381113810a75b88d2f6141e1414940a4,I1,valida,PillowConverter entregó WebP de 2586 B con alfa exacto
+B,transmute-app/transmute,a648ce85381113810a75b88d2f6141e1414940a4,I2,valida,PillowConverter entregó AVIF con AV1 y error absoluto medio RGB 1.4059
+B,transmute-app/transmute,a648ce85381113810a75b88d2f6141e1414940a4,V1,valida,FFmpegConverter perdió la segunda pista en 3/3 MP4 sin avisar al llamador
+B,transmute-app/transmute,a648ce85381113810a75b88d2f6141e1414940a4,D1,valida,PyPandocConverter redujo dos páginas a una en 3/3 PDF sin aviso de paginación
+B,transmute-app/transmute,a648ce85381113810a75b88d2f6141e1414940a4,B1,valida,Bucle de PillowConverter con nueve WebP y Truncated File Read en el décimo
+A,danvergara/morphos,13ee176a273e1bcee62bc78b1fe1b0f59f66bd35,I1,valida,Imagen oficial por digest. HTTP 200 en 3/3 y WebP de 200×200 con alfa exacta
+A,danvergara/morphos,13ee176a273e1bcee62bc78b1fe1b0f59f66bd35,I2,valida,Imagen oficial por digest. HTTP 200 en 3/3 y AVIF real de 1920×1080
+A,danvergara/morphos,13ee176a273e1bcee62bc78b1fe1b0f59f66bd35,I3,valida,Imagen oficial por digest. HTTP 200 en 3/3 y PNG de 1920×1080 con diferencias RGB
+C,Stirling-Tools/Stirling-PDF,8e6dbb291d4a9665b7dc9fe690578067b6e54180,D1,valida,"3.6.3, HTTP 200, dos páginas, tabla e imagen"
+C,Stirling-Tools/Stirling-PDF,8e6dbb291d4a9665b7dc9fe690578067b6e54180,O2,valida,"3/3 skip-text spa, 83 errores de 610 en Poppler y 76 en PyMuPDF, RGB idéntico"
+C,Stirling-Tools/Stirling-PDF,8e6dbb291d4a9665b7dc9fe690578067b6e54180,O3,valida,"3/3 skip-text spa, texto nativo y RGB conservados, 83 errores de 610 en Poppler y 76 en PyMuPDF"
+C,ncsa/Polyglot,280065f15e5b5a2602e0ac06688f4d38bb84cb8c,I3,bloqueada,Compose rechaza formato heredado y el conversor ImageMagick tiene manifiesto Docker v1 incompatible
+C,ncsa/Polyglot,280065f15e5b5a2602e0ac06688f4d38bb84cb8c,G1,bloqueada,"Compose incompatible, sin ruta PPTX a JPG verificada"
+C,ncsa/Polyglot,280065f15e5b5a2602e0ac06688f4d38bb84cb8c,G2,bloqueada,"Compose incompatible, sin ruta EPUB a RTF verificada"
+C,ncsa/Polyglot,280065f15e5b5a2602e0ac06688f4d38bb84cb8c,G3,bloqueada,Sin línea base ejecutable de G1 ni G2 para retirar un motor

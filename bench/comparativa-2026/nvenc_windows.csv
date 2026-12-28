@@ -1,0 +1,13 @@
+build,min_mib,free_mib,input,request,encoder,passed,frames,probe_rc,fallback_reason
+ffmpeg 8.1.2-full_build-www.gyan.dev,4096,5311,yuv420p,h264,libx264,ok,24,-40,no se pudo inicializar el controlador o la biblioteca de NVENC
+ffmpeg 8.1.2-full_build-www.gyan.dev,4096,5311,yuv420p,hevc,libx265,ok,24,-40,no se pudo inicializar el controlador o la biblioteca de NVENC
+ffmpeg 8.1.2-full_build-www.gyan.dev,4096,5311,yuv420p,av1,libsvtav1,ok,24,-40,no se pudo inicializar el controlador o la biblioteca de NVENC
+ffmpeg 8.1.2-full_build-www.gyan.dev,4096,5311,yuv420p10le,av1,libsvtav1,ok,24,-40,no se pudo inicializar el controlador o la biblioteca de NVENC
+ffmpeg 8.0.1-full_build-www.gyan.dev,6000,5311,yuv420p,h264,libx264,ok,24,0,OCUPADA por terceros: 5311 MiB libres < 6000 de mínimo
+ffmpeg 8.0.1-full_build-www.gyan.dev,6000,5311,yuv420p,hevc,libx265,ok,24,0,OCUPADA por terceros: 5311 MiB libres < 6000 de mínimo
+ffmpeg 8.0.1-full_build-www.gyan.dev,6000,5311,yuv420p,av1,libsvtav1,ok,24,0,OCUPADA por terceros: 5311 MiB libres < 6000 de mínimo
+ffmpeg 8.0.1-full_build-www.gyan.dev,6000,5311,yuv420p10le,av1,libsvtav1,ok,24,0,OCUPADA por terceros: 5311 MiB libres < 6000 de mínimo
+ffmpeg 8.0.1-full_build-www.gyan.dev,4096,5353,yuv420p,h264,h264_nvenc,ok,24,,
+ffmpeg 8.0.1-full_build-www.gyan.dev,4096,5353,yuv420p,hevc,hevc_nvenc,ok,24,,
+ffmpeg 8.0.1-full_build-www.gyan.dev,4096,5353,yuv420p,av1,av1_nvenc,ok,24,,
+ffmpeg 8.0.1-full_build-www.gyan.dev,4096,5353,yuv420p10le,av1,av1_nvenc,ok,24,,

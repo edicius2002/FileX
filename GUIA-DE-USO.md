@@ -1,5 +1,8 @@
 # FileX user guide
 
+For optional visual comparisons of two local PDF files, see the
+[visual audit command, exit codes and limits](bench/comparativa-2026/visual.md).
+
 ## 1. Requirements
 
 The command-line interface (CLI) requires Python 3.11 or later and at least one conversion engine. Install the engines you need. Run the checks below in the same terminal you plan to use for FileX.
@@ -151,7 +154,7 @@ python scripts/renovar_sondeos.py informe.json --escribir
 python -X utf8 -m unittest pruebas.test_sondeo
 ```
 
-Before running `--escribir`, review failures, warnings, and exclusions. The script checks environment compatibility and the local origin of selected measurements. Each invocation also runs Calibre's internal EPUB-to-EPUB step with a temporary sample. The CLI excludes same-format conversions. Only `--escribir` replaces the five JSON files under `filex/sondeo`. Review their 173 entries and keep the report outside Git. Changing the Docker image invalidates 41 document probes.
+Before running `--escribir`, review failures, warnings, and exclusions. The script checks environment compatibility and the local origin of selected measurements. Each invocation also runs Calibre's internal EPUB-to-EPUB step with a temporary sample. The CLI excludes same-format conversions. Only `--escribir` replaces the five JSON files under `filex/sondeo`. Review their 175 entries and keep the report outside Git. Changing the Docker image invalidates 43 document probes.
 
 ### Test native engines in a Linux container
 
@@ -169,9 +172,73 @@ For a different local tag, add `--build-arg BASE=filex-c13:etiqueta` at build ti
 ### Audio and video
 FileX extracts the first audio track in file order. For multilingual content, check that order before conversion. The track marked as default may be different.
 
-If FFmpeg cannot start NVENC, read `degradado_motivo` in the codec decision. FileX distinguishes a missing encoder, unsupported hardware, memory pressure, and driver diagnostics. A memory or driver initialization failure during probing selects CPU for that job. FileX may retry NVENC on the next job. The GPU memory reserve can also trigger CPU fallback.
+For a video conversion, check `saltos[].video.codec_video_real` in CLI JSON or `video.codec_video_real` in the HTTP or MCP conversion summary. When FileX falls back to CPU, `video.degradado_motivo` explains why. If FFmpeg reports an NVENC API mismatch, the message includes the required and available versions and any reported minimum driver version. A memory or driver initialization failure during probing selects CPU for that job. FileX may retry NVENC on the next job. The GPU memory reserve can also trigger CPU fallback.
 
 AV1 with NVENC uses 4:2:0 in the probe and the conversion. Both 8-bit and 10-bit input are supported. Conversion from 4:4:4 reduces chroma resolution. An encoder listed by FFmpeg may still fail to initialize with the installed driver. Run `python -m scripts.medir_nvenc informe.json` from the checkout to check your configuration. The four-sample report includes the actual encoder, pixel format, and decoded frame count. A successful run may have used CPU.
+
+Use `python -m scripts.medir_nvenc informe.json --exigir-nvenc` to require
+hardware in all four samples. The report includes the memory threshold,
+encoder decision and reason for any CPU fallback.
+
+#### Video compression profiles
+
+Choose `calidad` to favor detail, `equilibrio` for the existing explicit
+codec settings or `reduccion` to favor a smaller file. Set `codec_video`
+to `h264`, `hevc` or `av1` and choose an MP4 or MKV target. A profile
+cannot be combined with `crf`, `bitrate_video`, stream copying or frame
+selection. No existing default changes when this option is omitted.
+
+```sh
+python -m filex --raiz . convertir input.mkv output.mp4 --params '{"codec_video":"hevc","perfil_video":"reduccion"}' --json
+```
+
+The example uses POSIX shell quoting. For PowerShell with the optional
+Windows launcher, use the command below. Review `perfil_video`,
+`calidad_constante` and `codec_video_real` in the JSON video object.
+The number is CQ for NVENC and CRF for CPU encoders. Compare the
+[measured file sizes and quality](bench/comparativa-2026/video_rc4.md)
+within a single encoder. Actual savings depend on the source.
+
+#### Optional Windows NVENC profile
+
+The [Windows measurements and setup](bench/comparativa-2026/nvenc_windows.md)
+use a local copy of FFmpeg 8.0.1 Full with NVENC API 13.0. The profile checks
+both executable hashes and sets a 4,096 MiB free-memory threshold for this
+process only. Use trusted local inputs. The standard CLI retains its existing
+engine settings and 6,000 MiB default. Run these commands from the checkout.
+
+```powershell
+python -m scripts.nvenc_windows --comprobar nvenc.json
+python -m scripts.nvenc_windows entrada.mkv salida.mp4 --codec hevc --perfil reduccion
+```
+
+The launcher checks the portable directory first. If missing, it looks
+for the same verified pair of binaries in absolute PATH directories.
+The conversion command accepts `h264`, `hevc` or `av1` and uses the current
+directory as its allowed root unless you specify `--raiz`. Choose a new MP4
+filename. FileX can select CPU if the hardware probe fails. Check the encoder
+printed to standard error. Use the first command for a strict hardware test.
+
+### Batch conversion
+
+Create an empty output directory under an allowed root. Run one process for all inputs with a common target format.
+
+```sh
+mkdir converted
+python -m filex --raiz . lote webp converted first.png second.png --json
+```
+
+For long lists, use `-` as the only input and supply one path per line on standard input. Each file keeps its base name. FileX rejects duplicate or existing output names before processing. Give each simultaneous batch its own directory because this check does not reserve names against other writers. Mixed input formats trigger full engine discovery.
+
+To process images concurrently, add `--trabajadores 2`, `3` or `4`. Each
+input and the target must be PNG, JPG, BMP or WebP and each input format
+must differ from the target. The default is one worker. Start with two,
+then check elapsed time and memory on your files. More workers can slow
+down a small batch.
+
+Use `--reintentos 1` or `--reintentos 2` to retry transient failures. The default is zero retries. Check `convertidos`, `veredictos` and `fallos` in JSON. Failure indices start at 1 in input order. Successful outputs remain available if another input fails. Correct the failed inputs and submit only those entries to the same directory.
+
+### Route selection
 
 The planner prioritizes text preservation and avoiding losses before comparing execution times. It penalizes intermediate 16-bit WAV and FLAC files that may round samples, and PDF intermediates that could lose transparency or bit depth when rendered. Check the plan for remaining risks.
 
@@ -192,7 +259,7 @@ For GIF to PDF or TIFF, FileX composites each frame before writing its page.
 ### Select a page or slide
 Ghostscript produces one image when rendering PDF to JPEG or PNG. The same applies to BMP through PDF. Without a page number, FileX uses the first page and warns when the source has multiple pages or the count is uncertain. Convert PDF to TIFF to retain all pages. The planner prefers TIFF as an intermediate for ICO and BMP.
 
-Use `--pagina N`, starting at 1. For PPTX to JPEG or PNG this selects a route through PDF, even when LibreOffice can export PNG directly. Direct PPTX-to-PNG export produces one image. FileX warns if the presentation contains multiple slides, including hidden slides, or if the count is unknown. With `--pagina N`, the index refers to the intermediate PDF, which may omit hidden slides. ODP is available as a destination. The catalog currently has no ODP-to-image route.
+Use `--pagina N`, starting at 1. For PPTX or ODP to JPEG or PNG this selects a route through PDF, even when LibreOffice can export PNG directly. Direct PPTX-to-PNG export produces one image. FileX warns if the presentation contains multiple slides, including hidden slides, or if the count is unknown. It suggests `--pagina` only when the installed engines support that route. The index refers to the intermediate PDF, which may omit hidden slides.
 
 ```powershell
 filex plan diapositivas.pptx segunda.jpg --pagina 2
@@ -208,6 +275,38 @@ fx.convertir("libro.mobi", "pagina.bmp", {"pagina": 2})
 ```
 
 An invalid page or a route that does not render PDF through Ghostscript leaves any prior output intact. Choose either `--pagina` or `--fotograma`. For image-to-PDF conversions, `dpi` always means dots per inch, even if the original PNG uses pixels per centimeter.
+
+### Export all pages
+
+To keep slides editable, run `filex convertir original.odp returned.pptx`
+with the LibreOffice engine. A missing slide fails verification, even when
+its text was empty. Review the appearance separately for complex layouts.
+
+For image exports, choose a new folder under an existing writable directory. Ghostscript renders the pages. For PPTX and ODP, FileX first creates one PDF using LibreOffice.
+
+```sh
+python -m filex --raiz . exportar-paginas diapositivas.pptx imagenes --json
+python -m filex --raiz . exportar-paginas informe.pdf fotos --formato jpg
+```
+
+The first command writes `imagenes/pagina-001.png`, `imagenes/pagina-002.png` and so on. The JSON includes the intermediate PDF verdict, if applicable, and coverage and findings per page. In Python, use `fx.exportar_paginas("diapositivas.odp", "imagenes", formato="png")`. Inspect the returned conversion's `ok`, `veredicto` and `saltos`. The timeout applies to each engine invocation.
+
+For HTTP, send the following body to `POST /convertir`. For MCP, pass the same fields to `convert`. Use absolute paths inside the configured roots.
+
+```json
+{
+  "entrada": "C:/trabajo/diapositivas.odp",
+  "salida": "C:/trabajo/imagenes",
+  "todas_las_paginas": true,
+  "formato_destino": "jpg"
+}
+```
+
+Omit `parametros`. The default format is PNG. Use the returned `job_id` to request `accion="resultado"`. Successful results include `paginas`, `directorio_salida` and a filename pattern such as `pagina-%03d.jpg`, with numbering from 1. Check `veredictos` and the intermediate PDF verdict when present. A failed export reports zero published pages and identifies `pagina_fallida` when the failure occurred during a page conversion.
+
+FileX checks each image before publishing the folder. It refuses an existing destination, a failed page, a slide count mismatch (including omitted hidden slides) or a PDF whose page tree it cannot validate. The tree check supports a subset of PDF layouts up to 32 MiB and 4,096 objects. It limits decompression to 2 MiB and parsing to 100,000 tokens. Individual page selection remains available for other PDFs. The checks establish counts and file properties. Review the rendered images for layout and text fidelity.
+
+For DOCX to PDF, FileX compares the minimum page count implied by explicit breaks between visible body text with the verified PDF count. This includes text in hyperlinks and static content controls within the supported nesting depth. A shortfall raises `P1`. With complex fields, missing traceable breaks or an unreliable page count, `4_pedido` is false. Extra pages from natural wrapping are allowed. The check cannot establish exact break positions.
 
 ### Export icons
 Each ICO image fits within 256 × 256 pixels. FileX preserves the aspect ratio and warns when it reduces an image. Smaller images retain their dimensions by default. For `ancho` or `alto`, specify an integer from 1 to 256. Incompatible dimensions prevent publication. For example, a 320 × 180 image becomes 256 × 144.
@@ -292,6 +391,25 @@ one-based step. For example, `4_alfa` means the verifier could not establish
 whether a required input or output plane used transparency. For strict batches, require
 `estado == "completed"` and `veredictos.ok == n`. The `convertidos` count also
 includes partial results and warnings. Cancelled batches count only attempted files.
+
+New batch results include `fallos`, with up to 20 entries ordered by the original
+input list. Each entry has a one-based `indice` and a controlled `motivo`. To collect
+another page, pass the returned `siguiente_pagina_fallos` value as `pagina_fallos`
+to the same job. For example, use `job(job_id, accion="resultado", pagina_fallos=2)`
+or `GET /trabajos/{id}?accion=resultado&pagina_fallos=2`. Counts apply to the
+whole job. Older records may have counts alone.
+
+After correcting the inputs, submit a new batch containing only
+`[entradas[f["indice"] - 1] for f in fallos]` using the failures collected across
+all pages. Keep the original input order until you have mapped the indices.
+Unattempted items in a cancelled job require separate handling.
+
+For transient failures, set `reintentos` to 1 or 2 in MCP `batch` or HTTP
+`POST /lote`. The default is 0. Only a timeout or an occupied destination
+qualifies. FileX waits 250 ms before the first retry and 500 ms before the second.
+Cancellation interrupts the wait. When enabled, `reintentos_realizados` counts
+extra attempts across the job. Each input contributes one final verdict.
+Correct rejected files before submitting them again.
 
 ## 6. Experimental OCR
 

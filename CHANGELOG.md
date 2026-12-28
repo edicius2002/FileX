@@ -3,6 +3,35 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 The package version is defined in [pyproject.toml](pyproject.toml).
 
+## 0.3.0rc4 (local release candidate)
+
+- Run CLI image batches with up to four workers and preserve input indices on failures. Sequential processing remains the default.
+- Choose a video compression profile for H.264, HEVC or AV1. Check the encoder and applied CQ or CRF in the result.
+- Detect low-byte transparency in 16-bit PNGs and warn about missing pages after explicit DOCX section breaks.
+- Refresh the bundled probes for the revised verifier. See the [local comparison](bench/comparativa-2026/rc4.md) for the measured limits.
+
+## 0.3.0rc3 (local release candidate)
+
+- Convert batches with `filex lote` from arguments or standard input, reusing one engine registry.
+- Reuse the measured verifier fingerprint on matching CPython 3.11.18 installations. Changed sources or runtimes use the normal AST calculation.
+- Report the selected video encoder and CPU fallback reason in conversion results. When FFmpeg reports an NVENC API mismatch, retain the required and available versions.
+
+## 0.3.0rc2 (local release candidate)
+
+- Limit single-conversion CLI discovery to engines reachable from the input.
+- Explain how to keep pages, animation frames and full-size images when a single output loses them.
+- Compare two PDF renders locally with the optional `python -m filex.visual` command.
+- Convert editable ODP presentations to PPTX and reject missing slides. Refresh 175 reference probes.
+
+## 0.3.0rc1 (local release candidate)
+
+- HTTP and MCP accept `todas_las_paginas` for verified page exports and `reintentos` for transient batch failures.
+- PDF tree validation now accepts supported files up to 32 MiB. DOCX pagination checks include hyperlinks and static content controls.
+- The CLI builds a smaller parser for conversions and page exports. Other commands retain the full command list.
+- Export PDF, PPTX and ODP pages as numbered PNG or JPEG files with `exportar-paginas`. LibreOffice now provides the ODP to PDF route.
+- HTTP and MCP batch results identify failed inputs by one-based index and reason, with 20 failures per page.
+- Direct PPTX to PNG warnings account for Ghostscript availability. DOCX to PDF checks now flag page counts below the minimum implied by explicit page breaks and report partial coverage when pagination cannot be checked.
+
 ## [0.2.0](https://github.com/edicius2002/FileX/releases/tag/v0.2.0) · 2026-12-23
 
 ### Added

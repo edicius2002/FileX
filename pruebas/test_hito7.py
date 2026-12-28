@@ -885,6 +885,42 @@ class ApiDefensas(unittest.TestCase):
         self.assertIn("aristas", d)
         self.assertTrue(d["confinado"])
 
+    def test_lote_pagina_los_rechazos_sin_revelar_rutas(self):
+        # B1. Missing inputs and forbidden paths share the same opaque reason.
+        ausente = os.path.join(self.dir, "privado.png")
+        cod, asa, _ = self._http("POST", "/lote", {
+            "entradas": [ausente] * 20 + [PNG],
+            "directorio_salida": self.dir, "formato_destino": "webp"})
+        self.assertEqual(cod, 202)
+        ruta = f"/trabajos/{asa['job_id']}?accion=resultado"
+        for _ in range(200):
+            cod, res, _ = self._http("GET", ruta)
+            if res.get("estado") != "working":
+                break
+            time.sleep(0.05)
+        self.assertEqual((cod, res["estado"], res["fallidos"]), (200, "failed", 21))
+        self.assertEqual(res["fallos"], [{"indice": i, "motivo": _conf.MENSAJE_OPACO}
+                                         for i in range(1, 21)])
+        self.assertNotIn("privado", str(res))
+        siguiente = res["siguiente_pagina_fallos"]
+        cod, fin, _ = self._http("GET", f"{ruta}&pagina_fallos={siguiente}")
+        self.assertEqual(cod, 200)
+        self.assertEqual(fin["fallos"], [{"indice": 21, "motivo": _conf.MENSAJE_OPACO}])
+        self.assertNotIn("siguiente_pagina_fallos", fin)
+        for invalida in ("0", "-1", "abc", "1.2", "", "1_2"):
+            self.assertEqual(self._http("GET", ruta + "&pagina_fallos=" + invalida)[0], 400)
+
+    def test_opciones_de_serie_y_lote_rechazadas_sin_asa(self):
+        for ruta, cuerpo in [
+            ("/convertir", dict(entrada="a.pdf", salida="x", todas_las_paginas=True,
+                                parametros={"pagina": 1})),
+            ("/lote", dict(entradas=["a.png"], directorio_salida=self.dir,
+                           formato_destino="webp", reintentos=3)),
+        ]:
+            cod, res, _ = self._http("POST", ruta, cuerpo)
+            self.assertEqual(cod, 400)
+            self.assertNotIn("job_id", res)
+
     def test_host_ajeno_rechazado(self):
         """DNS rebinding: el navegador resuelve `malo.example` a 127.0.0.1 y
         manda ese nombre en `Host`. MEDIDO: 421."""
