@@ -1,0 +1,15 @@
+[package]
+name = "filex-desktop"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

@@ -1,0 +1,5 @@
+# Build tools for the isolated migration environment only.
+maturin==1.17.2
+packaging==26.4
+setuptools==84.2.1
+wheel==0.48.0

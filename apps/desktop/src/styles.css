@@ -1,0 +1,33 @@
+:root {
+  background: #102335;
+  color: #f6fafc;
+  font: 100%/1.5 system-ui, sans-serif;
+}
+
+body {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  margin: 0;
+}
+
+main {
+  padding: 2rem;
+  text-align: center;
+}
+
+h1 {
+  margin: 0.5rem 0;
+  font-size: 3rem;
+  letter-spacing: -0.05em;
+}
+
+p {
+  margin: 0.4rem 0;
+  color: #b5c9d8;
+}
+
+#status {
+  color: #78e4ca;
+  font-weight: 600;
+}

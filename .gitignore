@@ -15,10 +15,14 @@ coverage.xml
 htmlcov/
 *.egg-info/
 
-# JavaScript package and build artifacts (if root tooling is added)
+# JavaScript, Rust and Tauri build artifacts. Keep both dependency locks.
 node_modules/
 dist/
 build/
+target/
+/apps/desktop/src-tauri/gen/
+/apps/desktop/coverage/
+*.pyd
 
 # Local configuration and runtime state
 .env
