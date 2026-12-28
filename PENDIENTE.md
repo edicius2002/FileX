@@ -1,6 +1,11 @@
 # FileX roadmap and limitations
 
-**Updated 27 December 2026 for the local 0.3.0rc3 candidate.**
+**Updated 27 December 2026 for the local 0.3.0rc4 candidate.**
+The [rc4 report](bench/comparativa-2026/rc4.md) covers bounded image
+concurrency, video quality choices and the final local comparison. Remaining
+limitations include single-process startup cost, AV1 alpha decoding and
+DOCX pagination without explicit breaks.
+
 The [rc3 report](bench/comparativa-2026/rc3.md) covers startup time, batch
 conversion, NVENC and package verification. Independent Linux hardware
 and longer runs on varied media remain open.

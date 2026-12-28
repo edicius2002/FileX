@@ -140,7 +140,7 @@ def similarity(src, dst):
     return float(re.findall(rb"All:([0-9.]+)", data)[-1])
 
 
-def convert(fx, src, dst, codec, cq):
+def convert(fx, src, dst, codec, cq, profile=None):
     from filex import gpu, invocacion
 
     stop = threading.Event()
@@ -168,9 +168,12 @@ def convert(fx, src, dst, codec, cq):
         job.start()
         try:
             start = time.perf_counter()
-            result = fx.convertir(
-                str(src), str(dst), {"codec_video": codec, "crf": cq}, timeout=45
-            )
+            request = {"codec_video": codec}
+            if profile:
+                request["perfil_video"] = profile
+            else:
+                request["crf"] = cq
+            result = fx.convertir(str(src), str(dst), request, timeout=45)
             elapsed = time.perf_counter() - start
         finally:
             stop.set()
@@ -182,12 +185,24 @@ def convert(fx, src, dst, codec, cq):
         raise ValueError(
             f"Expected a verified NVENC output for {codec}: {result.motivo}"
         )
+    if profile:
+        decision = result.saltos[0].video
+        if (
+            decision.get("perfil_video") != profile
+            or decision.get("calidad_constante") != cq
+        ):
+            raise ValueError(f"Unexpected profile decision: {decision}")
     return result, elapsed, samples
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv", type=Path)
+    parser.add_argument(
+        "--perfiles",
+        action="store_true",
+        help="Compare three named quality settings on short clips",
+    )
     args = parser.parse_args()
     configure(BIN)
     os.environ["FILEX_GPU_ESPERA"] = "8"
@@ -231,6 +246,7 @@ def main():
                 "temp_max_c",
                 "temp_end_c",
                 "encoder_peak_pct",
+                *(["profile"] if args.perfiles else []),
             ]
         )
         start = time.monotonic()
@@ -239,15 +255,28 @@ def main():
             (3840, 5, ("hevc",)),
             (1920, 60, ("hevc",)),
         ):
+            if args.perfiles and seconds == 60:
+                continue
             src = source(folder, width, seconds)
             verify(src, "h264", width, seconds * FPS)
             for codec in codecs:
                 default = 28 if codec == "hevc" else 30
-                for cq in [default] if seconds == 60 else [default, default + 4]:
+                if args.perfiles:
+                    cases = [
+                        (default - 4, "calidad"),
+                        (default, "equilibrio"),
+                        (default + 4, "reduccion"),
+                    ]
+                else:
+                    cases = [(default, None)]
+                    if seconds != 60:
+                        cases.append((default + 4, None))
+                previous = None
+                for cq, profile in cases:
                     if time.monotonic() - start > 140:
                         raise TimeoutError("Time budget reached")
                     dst = src.with_suffix(f".{codec}.{cq}.mp4")
-                    result, elapsed, samples = convert(fx, src, dst, codec, cq)
+                    result, elapsed, samples = convert(fx, src, dst, codec, cq, profile)
                     verify(dst, codec, width, seconds * FPS)
                     ssim = similarity(src, dst)
                     free, temp, load = zip(*samples, strict=True)
@@ -269,10 +298,20 @@ def main():
                         max(temp),
                         temp[-1],
                         max(load),
+                        *([profile] if args.perfiles else []),
                     ]
                     writer.writerow(row)
                     out.flush()
                     print(*row, flush=True)
+                    if args.perfiles:
+                        current = dst.stat().st_size, ssim
+                        if previous and not (
+                            current[0] < previous[0] and current[1] < previous[1]
+                        ):
+                            raise ValueError(
+                                f"Unexpected size or SSIM order for {codec} at {width}px"
+                            )
+                        previous = current
 
 
 if __name__ == "__main__":

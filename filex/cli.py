@@ -273,6 +273,9 @@ def _convertir(fx: FileX, args) -> int:
               f"→ {s.veredicto}")
         if s.video:
             print(f"      codificador: {s.video['codec_video_real']}")
+            if s.video.get("perfil_video"):
+                escala = "CQ" if s.video.get("nvenc") else "CRF"
+                print(f"      perfil: {s.video['perfil_video']} ({escala} {s.video['calidad_constante']})")
             if s.video.get("degradado_motivo"):
                 print(f"      {s.video['degradado_de']}: {s.video['degradado_motivo']}")
         for h in s.hallazgos:
@@ -316,13 +319,37 @@ def _exportar_paginas(fx: FileX, args) -> int:
     return 0 if conv.ok else 1
 
 
+def _resumen_grupos(grupos, directorio, reintentos):
+    """Merge interleaved batches, retaining original one-based input order."""
+    cuentas = Counter()
+    fallos = []
+    muestras = []
+    n = extras = 0
+    for desplazamiento, grupo in enumerate(grupos):
+        n += grupo["n"]
+        cuentas.update(grupo["veredictos"])
+        extras += grupo.get("reintentos_realizados", 0)
+        malos = {f["indice"] for f in grupo["fallos"]}
+        for f in grupo["fallos"]:
+            indice = (f["indice"] - 1) * len(grupos) + desplazamiento + 1
+            fallos.append({**f, "indice": indice})
+        buenos = (i for i in range(1, grupo["n"] + 1) if i not in malos)
+        for i, ruta in zip(buenos, grupo["primeras_rutas"]):
+            muestras.append(((i - 1) * len(grupos) + desplazamiento, ruta))
+    return {"n": n, "convertidos": sum(g["convertidos"] for g in grupos), "fallidos": len(fallos),
+            "veredictos": dict(cuentas), "fallos": sorted(fallos, key=lambda f: f["indice"]),
+            **({"reintentos_realizados": extras} if reintentos else {}),
+            "directorio_salida": directorio,
+            "primeras_rutas": [ruta for _, ruta in sorted(muestras)[:5]]}
+
+
 def _lote(fx: FileX, args) -> int:
     """Use one engine registry and the same batch worker as HTTP and MCP."""
     import os
     from tempfile import TemporaryDirectory
 
     from .confinamiento import MENSAJE_OPACO, Denegado
-    from .servicio import COMPLETADO, Servicio, Trabajos
+    from .servicio import COMPLETADO, FALLIDO, Servicio, Trabajos
 
     def error(texto, codigo=2):
         if args.json:
@@ -334,6 +361,12 @@ def _lote(fx: FileX, args) -> int:
     if not formatos.conocido(args.formato):
         return error("formato de destino desconocido")
     formato = formatos.normaliza(args.formato)
+    if args.trabajadores > 1:
+        imagenes = {"png", "jpg", "webp", "bmp"}
+        if formato not in imagenes or any(
+                formatos.normaliza(Path(e).suffix) not in imagenes - {formato}
+                for e in args.entradas):
+            return error("el lote paralelo requiere imágenes PNG, JPG, WebP o BMP en formatos distintos")
     try:
         directorio = args.directorio
         if fx.confinamiento is not None:
@@ -354,35 +387,52 @@ def _lote(fx: FileX, args) -> int:
                 if os.path.lexists(salida):
                     return error(f"ya existe el destino de la entrada {indice}", 1)
                 nombres.add(clave)
-            inicio = servicio.batch(args.entradas, directorio, formato, reintentos=args.reintentos)
-            if "error" in inicio:
-                return error(inicio["error"])
-            trabajo = servicio.trabajos.get(inicio["job_id"])
+            # Use the service's cancellable jobs, one per worker. Do not create
+            # an independent thread pool outside the invocation registry.
+            trabajos = []
+            cantidad = min(args.trabajadores, len(args.entradas))
             try:
-                while trabajo.hilo.is_alive():
-                    trabajo.hilo.join(0.2)
+                for i in range(cantidad):
+                    inicio = servicio.batch(args.entradas[i::cantidad], directorio,
+                                            formato, reintentos=args.reintentos)
+                    if "error" in inicio:
+                        return error(inicio["error"])
+                    trabajos.append(servicio.trabajos.get(inicio["job_id"]))
+                for trabajo in trabajos:
+                    while trabajo.hilo.is_alive():
+                        trabajo.hilo.join(0.2)
             except KeyboardInterrupt:
-                servicio.job(trabajo.id, "cancelar")
-                trabajo.hilo.join()
                 return error("lote cancelado", 130)
-            if not trabajo.resultado:
+            finally:
+                activos = [t for t in trabajos if t.hilo.is_alive()]
+                for t in activos:
+                    servicio.job(t.id, "cancelar")
+                for t in activos:
+                    t.hilo.join()
+            if any(not t.resultado or "veredictos" not in t.resultado for t in trabajos):
                 return error("el lote terminó sin resultado", 1)
             # The local result includes every failure, without RPC pagination.
-            resultado = trabajo.resultado
+            if cantidad == 1:
+                resultado, estado, ms = trabajo.resultado, trabajo.estado, trabajo.ms
+            else:
+                resultado = _resumen_grupos([t.resultado for t in trabajos], directorio,
+                                            args.reintentos)
+                estado = COMPLETADO if all(t.estado == COMPLETADO for t in trabajos) else FALLIDO
+                ms = (max(t.fin for t in trabajos) - min(t.creado for t in trabajos)) * 1000
     except Denegado:
         return error(MENSAJE_OPACO, 1)
     except OSError:
         return error("no se pudo preparar el lote", 1)
 
     if args.json:
-        print(json.dumps({"estado": trabajo.estado, "ms": round(trabajo.ms, 1),
+        print(json.dumps({"estado": estado, "ms": round(ms, 1),
                           **resultado}, ensure_ascii=False))
     else:
         print(f"{resultado['convertidos']} de {resultado['n']} convertidos · "
               f"{_resumen(resultado['veredictos'])}")
         for fallo in resultado["fallos"]:
             print(f"  entrada {fallo['indice']}: {fallo['motivo']}")
-    return 0 if trabajo.estado == COMPLETADO else 1
+    return 0 if estado == COMPLETADO else 1
 
 
 def _seleccion(comando: argparse.ArgumentParser) -> None:
@@ -434,6 +484,8 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     lote.add_argument("directorio", help="carpeta existente, rechaza destinos existentes al inicio")
     lote.add_argument("entradas", nargs="+", help="rutas o '-' para leer una ruta por línea de stdin")
     lote.add_argument("--reintentos", type=int, default=0, help="reintentar fallos transitorios (0 a 2)")
+    lote.add_argument("--trabajadores", type=int, choices=range(1, 5), default=1,
+                      help="lotes de imágenes en paralelo (PNG, JPG, WebP o BMP, por defecto 1)")
     lote.add_argument("--json", action="store_true")
     lote.set_defaults(func=_lote)
     if solo_lote:

@@ -180,6 +180,25 @@ Use `python -m scripts.medir_nvenc informe.json --exigir-nvenc` to require
 hardware in all four samples. The report includes the memory threshold,
 encoder decision and reason for any CPU fallback.
 
+#### Video compression profiles
+
+Choose `calidad` to favor detail, `equilibrio` for the existing explicit
+codec settings or `reduccion` to favor a smaller file. Set `codec_video`
+to `h264`, `hevc` or `av1` and choose an MP4 or MKV target. A profile
+cannot be combined with `crf`, `bitrate_video`, stream copying or frame
+selection. No existing default changes when this option is omitted.
+
+```sh
+python -m filex --raiz . convertir input.mkv output.mp4 --params '{"codec_video":"hevc","perfil_video":"reduccion"}' --json
+```
+
+The example uses POSIX shell quoting. For PowerShell with the optional
+Windows launcher, use the command below. Review `perfil_video`,
+`calidad_constante` and `codec_video_real` in the JSON video object.
+The number is CQ for NVENC and CRF for CPU encoders. Compare the
+[measured file sizes and quality](bench/comparativa-2026/video_rc4.md)
+within a single encoder. Actual savings depend on the source.
+
 #### Optional Windows NVENC profile
 
 The [Windows measurements and setup](bench/comparativa-2026/nvenc_windows.md)
@@ -190,9 +209,11 @@ engine settings and 6,000 MiB default. Run these commands from the checkout.
 
 ```powershell
 python -m scripts.nvenc_windows --comprobar nvenc.json
-python -m scripts.nvenc_windows entrada.mkv salida.mp4 --codec hevc
+python -m scripts.nvenc_windows entrada.mkv salida.mp4 --codec hevc --perfil reduccion
 ```
 
+The launcher checks the portable directory first. If missing, it looks
+for the same verified pair of binaries in absolute PATH directories.
 The conversion command accepts `h264`, `hevc` or `av1` and uses the current
 directory as its allowed root unless you specify `--raiz`. Choose a new MP4
 filename. FileX can select CPU if the hardware probe fails. Check the encoder
@@ -208,6 +229,12 @@ python -m filex --raiz . lote webp converted first.png second.png --json
 ```
 
 For long lists, use `-` as the only input and supply one path per line on standard input. Each file keeps its base name. FileX rejects duplicate or existing output names before processing. Give each simultaneous batch its own directory because this check does not reserve names against other writers. Mixed input formats trigger full engine discovery.
+
+To process images concurrently, add `--trabajadores 2`, `3` or `4`. Each
+input and the target must be PNG, JPG, BMP or WebP and each input format
+must differ from the target. The default is one worker. Start with two,
+then check elapsed time and memory on your files. More workers can slow
+down a small batch.
 
 Use `--reintentos 1` or `--reintentos 2` to retry transient failures. The default is zero retries. Check `convertidos`, `veredictos` and `fallos` in JSON. Failure indices start at 1 in input order. Successful outputs remain available if another input fails. Correct the failed inputs and submit only those entries to the same directory.
 

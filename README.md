@@ -12,7 +12,7 @@ when converting MKV to MP4, FileX compares the input and output tracks to detect
 
 [Get started](#quick-start) · [User guide](GUIA-DE-USO.md) · [Release notes](CHANGELOG.md) · [Known limitations](PENDIENTE.md) · [Contributing](CONTRIBUTING.md)
 
-This checkout contains the local **0.3.0rc3** release candidate. The published
+This checkout contains the local **0.3.0rc4** release candidate. The published
 [0.2.0 release](https://github.com/edicius2002/FileX/releases/tag/v0.2.0) predates these changes. FileX is intended for
 **trusted local files**. Available conversions and verification coverage depend on the engines,
 their versions, and the source file. Review warnings before automating a workflow.
@@ -45,7 +45,9 @@ python -m filex --raiz . lote webp converted first.png second.png --json
 ```
 
 The [batch guide](GUIA-DE-USO.md#batch-conversion) covers lists read from
-standard input, retries and failure indices.
+standard input, optional parallel workers, retries and failure indices.
+For video, see the [compression profiles](GUIA-DE-USO.md#video-compression-profiles)
+and [local comparison](bench/comparativa-2026/rc4.md).
 
 From this checkout, `python -m filex --raiz . exportar-paginas slides.pptx images --json`
 creates a new folder of numbered PNG files with a verification report for each slide.

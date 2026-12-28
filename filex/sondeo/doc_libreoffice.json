@@ -6,115 +6,115 @@
   "huella": {
     "motor": "aa94246afad8fd38",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "c44facb9f69844ff"
+    "contrato": "f432e8340a2aaf2e"
   },
   "interprete": "3.11",
   "aristas": {
     "csv>pdf": {
       "estado": "real",
-      "ms": 1116.62,
+      "ms": 1480.75,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "csv>xlsx": {
       "estado": "real",
-      "ms": 1098.68,
+      "ms": 1187.33,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "docx>rtf": {
       "estado": "real",
-      "ms": 1389.46,
+      "ms": 1157.98,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "html>odt": {
       "estado": "real",
-      "ms": 1116.59,
+      "ms": 1116.15,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "odp>pdf": {
       "estado": "real",
-      "ms": 1062.85,
+      "ms": 1914.01,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "odp>pptx": {
       "estado": "real",
-      "ms": 1107.84,
+      "ms": 1684.0,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "odt>html": {
       "estado": "real",
-      "ms": 1112.05,
+      "ms": 1512.22,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "pptx>odp": {
       "estado": "real",
-      "ms": 1268.2,
+      "ms": 4069.87,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "pptx>pdf": {
       "estado": "real",
-      "ms": 1129.09,
+      "ms": 2742.05,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "pptx>png": {
       "estado": "real",
-      "ms": 1149.18,
+      "ms": 1950.65,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "rtf>docx": {
       "estado": "real",
-      "ms": 968.83,
+      "ms": 4872.84,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "rtf>odt": {
       "estado": "real",
-      "ms": 1110.85,
+      "ms": 1222.49,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "svg>pdf": {
       "estado": "real",
-      "ms": 893.9,
+      "ms": 1344.28,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "svg>png": {
       "estado": "real",
-      "ms": 857.63,
+      "ms": 1961.38,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "txt>odt": {
       "estado": "real",
-      "ms": 1095.37,
+      "ms": 1540.79,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "xlsx>csv": {
       "estado": "real",
-      "ms": 975.38,
+      "ms": 1536.43,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "xlsx>html": {
       "estado": "real",
-      "ms": 944.7,
+      "ms": 1659.69,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "xlsx>pdf": {
       "estado": "real",
-      "ms": 1005.78,
+      "ms": 1432.06,
       "veredicto": "ok",
       "motivo": "contrato ok"
     }

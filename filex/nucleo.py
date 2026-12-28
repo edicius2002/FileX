@@ -684,6 +684,13 @@ class FileX:
     def planificar(self, entrada: str, salida: str, pedido: dict | None = None) -> Decision:
         o = formatos.normaliza(os.path.splitext(entrada)[1])
         d = formatos.normaliza(os.path.splitext(salida)[1])
+        if pedido and "perfil_video" in pedido:
+            try:
+                _motores.validar_perfil_video(pedido, d)
+            except ValueError as exc:
+                return Decision(None, motivo=str(exc))
+            if o not in _motores.FFmpeg._VIDEO:
+                return Decision(None, motivo="perfil_video requiere una entrada de vídeo")
         if pedido and "pagina" in pedido:
             n = pedido["pagina"]
             if type(n) is not int or not 1 <= n <= 2147483647:
@@ -1051,7 +1058,7 @@ class FileX:
                 if arista.motor == "ffmpeg" and declarado.get("codec_video_real"):
                     s.video = {k: declarado[k] for k in (
                         "codec_video_real", "nvenc", "degradado_de", "degradado_rc",
-                        "degradado_motivo") if k in declarado}
+                        "degradado_motivo", "perfil_video", "calidad_constante") if k in declarado}
         except Exception as e:
             s.motivo = f"no se pudo construir la orden: {e}"
             return s

@@ -3,6 +3,13 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 The package version is defined in [pyproject.toml](pyproject.toml).
 
+## 0.3.0rc4 (local release candidate)
+
+- Run CLI image batches with up to four workers and preserve input indices on failures. Sequential processing remains the default.
+- Choose a video compression profile for H.264, HEVC or AV1. Check the encoder and applied CQ or CRF in the result.
+- Detect low-byte transparency in 16-bit PNGs and warn about missing pages after explicit DOCX section breaks.
+- Refresh the bundled probes for the revised verifier. See the [local comparison](bench/comparativa-2026/rc4.md) for the measured limits.
+
 ## 0.3.0rc3 (local release candidate)
 
 - Convert batches with `filex lote` from arguments or standard input, reusing one engine registry.

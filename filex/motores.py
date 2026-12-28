@@ -98,6 +98,25 @@ FAMILIA_TASA = {
 }
 
 
+PERFILES_VIDEO = {"calidad": -4, "equilibrio": 0, "reduccion": 4}
+
+
+def validar_perfil_video(pedido: dict, destino: str) -> None:
+    """Reject ambiguous quality requests before probing the GPU."""
+    if "perfil_video" not in pedido:
+        return
+    perfil = pedido["perfil_video"]
+    codec = pedido.get("codec_video")
+    if not isinstance(perfil, str) or perfil not in PERFILES_VIDEO:
+        raise ValueError("perfil_video debe ser calidad, equilibrio o reduccion")
+    if not isinstance(codec, str) or codec_normaliza(codec) not in ("h264", "hevc", "av1"):
+        raise ValueError("perfil_video requiere codec_video h264, hevc o av1")
+    if destino not in ("mp4", "mkv"):
+        raise ValueError("perfil_video requiere salida MP4 o MKV")
+    if pedido.get("copia") or any(k in pedido for k in ("crf", "bitrate_video", "fotograma")):
+        raise ValueError("perfil_video no admite copia, crf, bitrate_video ni fotograma")
+
+
 def codec_normaliza(nombre: str) -> str:
     n = (nombre or "").strip().lower()
     return ALIAS_CODEC.get(n, n)
@@ -466,6 +485,9 @@ class FFmpeg(Motor):
             # escala y NO son la misma: `-cq` en NVENC, `-crf` en x265, SVT-AV1
             # y VP9. El número que llega es el que pidió quien llama.
             q = int(pedido.get("crf", 28 if info["codec_video"] == "hevc" else 30))
+            if "perfil_video" in pedido:
+                decidido["perfil_video"] = pedido["perfil_video"]
+                q += PERFILES_VIDEO[pedido["perfil_video"]]
             argv += por_calidad(q)
             decidido["calidad_constante"] = q
         return argv
@@ -489,6 +511,7 @@ class FFmpeg(Motor):
     def orden(self, entrada: str, salida: str, pedido: dict,
               *, timeout: float | None = None):
         d = formatos.normaliza(os.path.splitext(salida)[1])
+        validar_perfil_video(pedido, d)
         fo = formatos.formato(d)
         #: Lo que este motor decide por su cuenta y el contrato tiene que saber.
         decidido: dict = {}

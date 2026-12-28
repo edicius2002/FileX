@@ -1399,7 +1399,8 @@ def _isobmff(fh, tam_fichero: str) -> dict:
                 if c:
                     d["canales"] = c[0]
                     d["profundidad_bits"] = c[1] if len(c) > 1 else 8
-                    d["tiene_alfa"] = c[0] == 4
+                    # Auxiliary properties may precede the main pixel layout.
+                    d["tiene_alfa"] = d.get("tiene_alfa", False) or c[0] == 4
             elif tipo == b"av1C":
                 fh.seek(di)
                 c = fh.read(4)
@@ -2386,7 +2387,7 @@ def _png_filas(fh, pos, tam_fila, alto=None):
         del buf[:paso]
 
 
-def _alfa_min_png(ruta: str, exacto: bool = False, *, acotado=False) -> dict:
+def _alfa_min_png(ruta: str, exacto: bool = False, *, acotado=False, para_avif=False) -> dict:
     r = {"formato": "png", "evaluable": True, "exacto": True, "tiene_alfa": False,
          "alfa_min": 1.0, "primer_transparente": None, "filas_leidas": 0,
          "via": "cabecera"}
@@ -2397,10 +2398,14 @@ def _alfa_min_png(ruta: str, exacto: bool = False, *, acotado=False) -> dict:
         an, al = m.get("ancho"), m.get("alto")
         if ct is None:
             return dict(r, evaluable=False, motivo="IHDR ilegible")
+        # AVIF only needs the source PNG lanes. Limit the inflated data to
+        # about 16 MiB and cap both dimensions to avoid pathological rows.
+        limite = 1920 * 1080 if para_avif else _MAX_PIXELES_I2
         if acotado and (fh.getbuffer().nbytes > _MAX_BYTES_I2 or not an or not al
-                        or an * al > _MAX_PIXELES_I2 or m["entrelazado"] or m.get("animado")
+                        or an * al > limite or (para_avif and max(an, al) > 4096)
+                        or m["entrelazado"] or m.get("animado")
                         or m["pos_idat"] is None or not fh.getvalue().endswith(b"IEND\xaeB\x60\x82")
-                        or not ((ct in (4, 6) and bd == 8) or
+                        or not ((ct in (4, 6) and (bd == 8 or (para_avif and bd == 16))) or
                                 (ct == 3 and bd in (1, 2, 4, 8) and m["trns"]
                                  and len(m["trns"]) <= m["plte"] <= 1 << bd))):
             raise ValueError("PNG fuera de la comprobación automática de alfa")
@@ -2515,7 +2520,7 @@ def _alfa_min_png(ruta: str, exacto: bool = False, *, acotado=False) -> dict:
                         r["primer_transparente"] = (rec[0].index(v), y)
             else:
                 hi, lo = rec[0], rec[1]
-                if min(hi) < 255:
+                if min(hi) < 255 or min(lo) < 255:
                     for j in range(an):
                         v = (hi[j] << 8) | lo[j]
                         if v < mn_pareja:
@@ -3893,6 +3898,8 @@ def _diapositiva_pandoc(cuerpo, formato, ns):
 
 def _saltos_docx(cuerpo, ns):
     """Count explicit page boundaries between nonempty runs of body text."""
+    from itertools import pairwise
+
     def activo(nodo):
         return nodo is not None and nodo.get(ns + "val", "1") in ("1", "true", "on")
 
@@ -3916,6 +3923,24 @@ def _saltos_docx(cuerpo, ns):
                         and all(p.tag in propiedades for bloque in props for p in bloque)):
                     yield from elementos(contenido[0], buscado, nivel + 1)
 
+    # The section ending in a paragraph describes its own start. The next
+    # section's ending properties determine the transition after that paragraph.
+    # Avoid implicit defaults and revision marks. Only direct body sections
+    # are unambiguous here.
+    secciones = []
+    for parrafo in cuerpo.findall(ns + "p"):
+        seccion = parrafo.find(ns + "pPr/" + ns + "sectPr")
+        if seccion is not None:
+            secciones.append((parrafo, seccion))
+    finales = cuerpo.findall(ns + "sectPr")
+    paginar = set()
+    if len(finales) == 1 and len(secciones) + 1 == sum(1 for _ in cuerpo.iter(ns + "sectPr")):
+        secciones.append((None, finales[0]))
+        for (anterior, _), (_, siguiente) in pairwise(secciones):
+            tipos = siguiente.findall(ns + "type")
+            if len(tipos) == 1 and tipos[0].get(ns + "val") in ("nextPage", "oddPage", "evenPage"):
+                paginar.add(anterior)
+
     # Leading, repeated or trailing breaks need not produce a separate page.
     saltos = 0
     hay_texto = pendiente = False
@@ -3933,6 +3958,8 @@ def _saltos_docx(cuerpo, ns):
                         saltos += 1
                         pendiente = False
                     hay_texto = True
+        if parrafo in paginar:
+            pendiente = hay_texto
     return saltos
 
 
@@ -5271,8 +5298,9 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
     if cat == "imagen" and cat_e == "imagen":
         alfa_e = sonda_ent.get("tiene_alfa")
         alfa_no_trivial = sonda_ent.get("alfa_no_trivial")
-        if (alfa_e and alfa_no_trivial and sonda_ent.get("firma") == "png"
-                and sonda.get("firma") == "webp" and sonda.get("alfa_no_evaluable")):
+        if (alfa_e and sonda_ent.get("firma") == "png" and sonda.get("alfa_no_evaluable")
+                and (sonda.get("firma") == "avif"
+                     or (sonda.get("firma") == "webp" and alfa_no_trivial))):
             h.append(_hallazgo(4, "I2", "informativo", "alfa de salida no evaluable",
                                "min(alfa) conocido", sonda["alfa_no_evaluable"]))
         elif alfa_e and alfa_no_trivial and (not sonda.get("tiene_alfa")
@@ -5695,12 +5723,12 @@ def punto5_escritura(salida: str, pedido: dict, censo: dict | None) -> list:
 PUNTOS = ("1_firma", "2_flujos", "3_propiedades", "4_pedido", "5_escritura")
 
 
-def _medir_alfa_i2(ruta, sonda, lector):
+def _medir_alfa_i2(ruta, sonda, lector, **opciones):
     """Completa una copia de la sonda sin modificar datos del llamante."""
     if sonda.get("alfa_no_trivial") is not None:
         return sonda
     try:
-        a = lector(ruta, acotado=True)
+        a = lector(ruta, acotado=True, **opciones)
     except (OSError, struct.error, IndexError, ValueError, zlib.error) as exc:
         return dict(sonda, alfa_no_evaluable=str(exc))
     if not a["evaluable"]:
@@ -5778,14 +5806,25 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
         else:
             sonda_ent["alfa_no_evaluable"] = a.get("motivo")
 
-    comprobar_webp = (motor == "proceso" and sonda_ent is not None
-                      and sonda_ent.get("firma") == "png" and sonda_ent.get("tiene_alfa")
-                      and sonda_sal.get("firma") == "webp")
-    if comprobar_webp:
+    exigir_plano = False
+    if (motor == "proceso" and sonda_ent is not None
+            and sonda_ent.get("firma") == "png" and sonda_ent.get("tiene_alfa")
+            and sonda_sal.get("firma") in ("webp", "avif")):
         t0 = time.perf_counter()
+        avif = sonda_sal.get("firma") == "avif"
         if entrada and not alfa:
-            sonda_ent = _medir_alfa_i2(entrada, sonda_ent, _alfa_min_png)
-        if sonda_ent.get("alfa_no_trivial"):
+            sonda_ent = _medir_alfa_i2(entrada, sonda_ent, _alfa_min_png, para_avif=avif)
+        if avif and sonda_ent.get("alfa_min") is not None:
+            # Even a change confined to the low byte means the source is
+            # not fully opaque. A declared plane cannot prove preservation.
+            sonda_ent = dict(sonda_ent, alfa_no_trivial=sonda_ent["alfa_min"] < 1)
+        exigir_plano = bool(sonda_ent.get("alfa_no_trivial"))
+        if avif and sonda_sal.get("tiene_alfa"):
+            # AV1 can introduce transparency even on entirely opaque inputs.
+            exigir_plano = True
+            if sonda_sal.get("alfa_no_trivial") is None:
+                sonda_sal = dict(sonda_sal, alfa_no_evaluable="plano alfa AV1 sin decodificar")
+        elif not avif and exigir_plano:
             sonda_sal = _medir_alfa_i2(salida, sonda_sal, _alfa_min_webp)
         ms["alfa"] += (time.perf_counter() - t0) * 1000
 
@@ -5842,7 +5881,7 @@ def verificar(salida: str, pedido: dict | None = None, entrada: str | None = Non
                  "4_alfa": (sonda_ent is None
                             or not sonda_ent.get("tiene_alfa")
                             or (sonda_ent.get("alfa_no_trivial") is not None
-                                and (not comprobar_webp or not sonda_ent["alfa_no_trivial"]
+                                and (not exigir_plano
                                      or sonda_sal.get("alfa_no_trivial") is not None))),
                  # El punto 5 solo es evaluable EN EL MOMENTO DE CONVERTIR: si
                  # nadie censo el directorio, la informacion ya no existe.

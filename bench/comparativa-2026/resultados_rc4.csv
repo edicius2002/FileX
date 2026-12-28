@@ -1,0 +1,73 @@
+project,case,status,observation,sha256
+edicius2002/FileX,I1,valid,WEBP 200x200,e6678b82dd9cf4053eac7630b5ce7b421fbcab00c774af14e1c6e145ef5ffe6f
+edicius2002/FileX,I2,valid,AVIF 1920x1080,c470b4ddaaba9fc3c8f803babe35191019bbf01d73da8b6a542d387686247d93
+edicius2002/FileX,I3,valid,PNG 1920x1080,858d396cbb7bbee799c7c1f9b95b4f1e74b7d32fc33896c1d9ab881b3ac84924
+edicius2002/FileX,V1,valid,"Audio tracks 2, channels [1, 1]",31b05de147ed11fce3d0d18b74771a1fbd8f5f60ec87f612a5b1a6fa6fc99398
+edicius2002/FileX,A1,valid,"Audio tracks 1, channels [1]",c21b63e7ece9d71f4d71ed3009bfaed7b9457f6bc2bf139150f052a2a179a4ed
+edicius2002/FileX,D1,valid,"Pages 2, text extracted",1ea9ef0c531edd52722474cb37e682521e01dd966db90cf34e0f62ed66b1ac31
+edicius2002/FileX,G1,valid,JPEG 1500x844,579388ad7b511afd68b2e044add154288bfe4a8239274411a4f1dbff3849eeb5
+edicius2002/FileX,G2,valid,RTF header present,5d370c67211fef9a6fe73bc40421da14e10f51c265ae596ba1cb13457e73da2f
+edicius2002/FileX,G3,valid,Fallback with single-slide warning,
+edicius2002/FileX,B1,valid,9 converted and failure 10 identified on HTTP and MCP,
+edicius2002/FileX,X1,valid,"CLI, HTTP and MCP completed I1 and D1",
+Mark1708/convertr,I1,valid,WEBP 200x200,90ee6be60a81393aae8eb1f1659d078fe7eda4c28d08380aded596cc2977e52c
+Mark1708/convertr,V1,valid,"Audio tracks 1, channels [1]",7e91d6bd14c1c4a905a5d45375dff60fc58a516ba7c4ac794a5bda413a53c1be
+Mark1708/convertr,D1,valid,"Pages 1, text extracted",ac32479c7737f2811eecf2e862b4f0326ed5342a2e690fd0d4bd8f6ea8eb0ef2
+Mark1708/convertr,G1,unsupported,No route for the requested pair,
+Mark1708/convertr,G2,unsupported,No route for the requested pair,
+Mark1708/convertr,G3,unsupported,No initial route,
+Mark1708/convertr,X1,valid,Matched I1 bytes and D1 pages and text across CLI and HTTP,
+p2r3/convert,I1,valid,WEBP 200x200,bc0805809cc45d710aca4e47af318df3707b6866411ce414631cb5a5700d3b7b
+p2r3/convert,I2,valid,AVIF 1920x1080,5c7b7475e3d44a051d2c8b6ad059c9df91f58e651e949d1a0603f501b11cb68b
+p2r3/convert,V1,valid,"Audio tracks 2, channels [1, 1]",bb4386331ef87b4a2141773bccd4e6b854e538e48f9dffa8942a24d68b8f4c23
+p2r3/convert,A1,valid,"Audio tracks 1, channels [1]",8a5403701bea1edf268aa07649e16b6dc68aa7a462d71acdc231d507ab895128
+p2r3/convert,G1,valid,JPEG 420x595,617466df2376c3fabe0698bf6e0079aa7e5a71624c8abf20d2475170be4e6326
+p2r3/convert,G2,invalid,No standalone RTF header,74dd2fc004b9e8a6a1a3a49f38a3cfa2e0c365cfe399b25ff3a5c5eef8ea33c9
+p2r3/convert,G3,valid,JPEG 1280x720 / JPEG 1280x720,18e6d1326aeaaa301ffa7b158af7e62b363f3514d6ec6582ebfd393f6412d9c8
+ogfrench/frogConvert,I1,blocked,No working route in MCP or full REST package,
+ogfrench/frogConvert,I2,blocked,No working route in MCP or full REST package,
+ogfrench/frogConvert,V1,blocked,No working route in MCP or full REST package,
+ogfrench/frogConvert,G1,blocked,No working route in MCP or full REST package,
+ogfrench/frogConvert,G2,blocked,No working route in MCP or full REST package,
+ogfrench/frogConvert,G3,blocked,No working route in MCP or full REST package,
+ogfrench/frogConvert,X1,blocked,No working route in MCP or full REST package,
+kegouro/Omniconvert,I3,unsupported,No route for the requested pair,
+kegouro/Omniconvert,A1,unsupported,No route for the requested pair,
+kegouro/Omniconvert,D1,unsupported,No route for the requested pair,
+kegouro/Omniconvert,G1,unsupported,No route for the requested pair,
+kegouro/Omniconvert,G2,unsupported,No route for the requested pair,
+kegouro/Omniconvert,G3,unsupported,No initial route,
+vid-factory/convertagent,I1,valid,WEBP 200x200,90ee6be60a81393aae8eb1f1659d078fe7eda4c28d08380aded596cc2977e52c
+vid-factory/convertagent,V1,valid,"Audio tracks 1, channels [1]",1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea
+vid-factory/convertagent,D1,valid,"Pages 2, text extracted",f585139e32fff2eb9d47ad68860c94949e000fce4b462b4e5853e1248ab92ebd
+vid-factory/convertagent,B1,valid,9 decoded images,b259bb81f5097f9acb56b2a458a75e2ea7d4345521dee257cdf3711ba8a2d7b3
+vid-factory/convertagent,X1,inconclusive,HTTP 404 for standard MCP initialization,
+C4illin/ConvertX,I1,valid,WEBP 200x200,ecfb856a3342ea16db8c4bd02b833a92712fc0df2acc61ff7b86fa165b85c02c
+C4illin/ConvertX,I2,invalid,PNG 1920x1080,e4f7ee796725c54876436a0b2d1ffa6b453e6211d32bfee848426dd0328625d4
+C4illin/ConvertX,I3,valid,PNG 1920x1080,489d18963c956eb92c0a0e2922bb2dcf1a384c222b26e39a5b175107c1eb4377
+C4illin/ConvertX,V1,valid,"Audio tracks 1, channels [1]",1c3f99a573b8b9028426af2f2f7d71b5b7c58171821111156dad9a5943a7eaea
+C4illin/ConvertX,D1,valid,"Pages 2, text extracted",81f9e4321d53c0f00786d381a6b2361dfbc5db27de992c0df064721979a05f65
+C4illin/ConvertX,B1,valid,9 decoded images,5764893f6a48afb3314797b120c4066598f886637d815c92afb06fadf2e0fd52
+VERT-sh/VERT,I1,valid,WEBP 200x200,ecfb856a3342ea16db8c4bd02b833a92712fc0df2acc61ff7b86fa165b85c02c
+VERT-sh/VERT,I3,valid,PNG 1920x1080,a86dd9270113759fb0662f229d01cbb7faecbecc38a7f5afae74671fa433f0c5
+VERT-sh/VERT,A1,valid,"Audio tracks 1, channels [2]",a9f1a8a54fc7645b3309575c717ed690e13cda4b9206d181174babb960b488d0
+VERT-sh/VERT,B1,valid,9 decoded images,5764893f6a48afb3314797b120c4066598f886637d815c92afb06fadf2e0fd52
+gotenberg/gotenberg,D1,valid,"Pages 2, text extracted",8c0a12cfd59e5d6a26527172fe26148fa97fcdb992ceb1ec0bfa96bb5a2ebc80
+gotenberg/gotenberg,G1,valid,2 decoded images,4362b0419c40f17e71cb5e43ac6f51d8577254504c68e32c6797a8506cfcb9a5
+snapotter-hq/SnapOtter,I1,valid,WEBP 200x200,e6678b82dd9cf4053eac7630b5ce7b421fbcab00c774af14e1c6e145ef5ffe6f
+snapotter-hq/SnapOtter,I2,valid,AVIF 1920x1080,e0ccd8eeab91a2a7fea7d3c4060e04f2cd2c8af9b07796d2d12b2ae297fa346a
+snapotter-hq/SnapOtter,V1,valid,"Audio tracks 1, channels [1]",1c143d5657d46b39160cb955ab954354b697e2c3dc2ae5d1619da83694e326fc
+snapotter-hq/SnapOtter,B1,valid,9 decoded images,954a8a6e73b81535965a50da3ac0cf740b617381d749745e1d2eeeeaf6a99e77
+transmute-app/transmute,I1,valid,WEBP 200x200,f1f050e271b9fae8d0f4a1a4fbf613cdd7523b98b4f5f0b29621456140c3e2c1
+transmute-app/transmute,I2,valid,AVIF 1920x1080,8e70d2901707d08c526aa90255c59bd24bc8edd84a1703b22b29b8ed84ce930c
+transmute-app/transmute,V1,valid,"Audio tracks 1, channels [1]",dc5800b1aac66c9ae2149cbf856f307b89ec577a44bfa8c0ebef80b42723db57
+transmute-app/transmute,D1,valid,"Pages 1, text extracted",6d17d7f6c6a66056d0ee931f47dd0c8e51d1c7955c41ba2920f503be30f63d7d
+transmute-app/transmute,B1,valid,9 decoded images,57fa0d3a30816c13898a4e45ce484ab3faea67de7dcd30b8d28230b44b02032e
+danvergara/morphos,I1,valid,WEBP 200x200,0af4564a8e0c1efd266e8228a35305d669f84a52cb1d82c2f82c23ceb2102b1e
+danvergara/morphos,I2,valid,AVIF 1920x1080,e256260fccb4c2201036c8677c41b57de5f67c6ca7a7e6940f4832d12a251413
+danvergara/morphos,I3,valid,PNG 1920x1080,f6ce67340c3a57ecadffe43f6da4c91285eb2e6e6964869bf98ca1b8a5b4fed5
+Stirling-Tools/Stirling-PDF,D1,valid,"Pages 2, text extracted",3ae47633c9b4bbde7f57f6e6b5950bb767077b0243d676ee6c2a78509d5891c2
+ncsa/Polyglot,I3,blocked,Compose rejected the local configuration before startup,
+ncsa/Polyglot,G1,blocked,Compose rejected the local configuration before startup,
+ncsa/Polyglot,G2,blocked,Compose rejected the local configuration before startup,
+ncsa/Polyglot,G3,blocked,Compose rejected the local configuration before startup,

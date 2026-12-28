@@ -15,7 +15,7 @@ from pathlib import Path
 EXPECTED = "e6678b82dd9cf4053eac7630b5ce7b421fbcab00c774af14e1c6e145ef5ffe6f"
 
 
-def run(size, src, root):
+def run(size, src, root, workers=1):
     inputs = root / "inputs"
     outputs = root / "outputs"
     inputs.mkdir()
@@ -38,6 +38,8 @@ def run(size, src, root):
         "-",
         "--json",
     ]
+    if workers != 1:
+        args.extend(["--trabajadores", str(workers)])
     stop = threading.Event()
     rss = []
 
