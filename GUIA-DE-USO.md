@@ -515,10 +515,10 @@ and repeated text are review cues. Check names, amounts, possible omissions
 and their positions against the scan. The CLI viewer is separate from the
 three-reader historical consensus. The watcher continues to produce TXT only.
 
-For MCP, call \`ocr\` with a new TXT path. Use forward slashes in Windows JSON
+For MCP, call `ocr` with a new TXT path. Use forward slashes in Windows JSON
 paths. Both paths must be inside the configured roots.
 
-\`\`\`json
+```json
 {
   "entrada": "scan.pdf",
   "salida": "lectura.txt",
@@ -529,13 +529,13 @@ paths. Both paths must be inside the configured roots.
   "revision_chino": true,
   "contrastar_chino": true
 }
-\`\`\`
+```
 
-Poll \`job\` with the returned \`job_id\` and \`accion\` set to \`resultado\`.
-After completion, open \`ruta_revision\` locally. The result also includes
-\`ruta_salida\`, \`ruta_json\` and \`alertas_revision\`. The server keeps OCR text
-and images out of the reply. Omit \`contrastar_chino\` for a single reader.
-Without \`revision_chino\`, the existing TXT and optional JSON flow remains
+Poll `job` with the returned `job_id` and `accion` set to `resultado`.
+After completion, open `ruta_revision` locally. The result also includes
+`ruta_salida`, `ruta_json` and `alertas_revision`. The server keeps OCR text
+and images out of the reply. Omit `contrastar_chino` for a single reader.
+Without `revision_chino`, the existing TXT and optional JSON flow remains
 available. Restart the stdio server and refresh the tool list after updating
 if the client still advertises the old schema.
 
@@ -545,6 +545,79 @@ standalone PP variants and explicit Chinese RapidOCR jobs use a minimum of
 4,096 MiB of free VRAM. The 7,500 MiB warning remains active. An explicit
 `GPU_LIBRE_MIN_MIB` overrides the minimum. Other engines, including GLM
 and three-reader consensus, retain their previous 6,000 MiB default.
+
+### Chinese OCR V2 for scans and books
+
+V2 is opt-in. Start with `--chino-v2 rapido` for upright printed Chinese.
+Omit `--chino-v2` to keep the existing OCR behavior. V2 reads PNG, JPEG
+and PDF and writes TXT. It keeps native PDF text where available. Use
+`--forzar-ocr` on a PDF if its text layer is wrong. The rotation and
+recognition options apply only to pages that need OCR.
+
+| `--chino-v2` | What it does |
+| --- | --- |
+| `rapido` | Read with PP-OCRv6 Small and preserve the orientation of long vertical columns. |
+| `medio` | Also reread selected crops with PP-OCRv6 Medium on the same page. |
+| `libro` | Use Small with column ordering and write a separate book view. |
+| `libro-medio` | Combine book output with the selective Medium pass. |
+
+For `libro` and `libro-medio`, compare `lectura.txt` and `lectura.libro.txt`
+against the scan. The latter can place a section heading first or read
+ruled prose as columns. Both files keep the same recognized lines and may
+be identical. Use the primary file for records and verify each name and
+amount manually. The reader can skip changes on pages that look like
+tables or registers. This safeguard can also miss mistakes or block useful
+corrections.
+
+Use `--giro-chino` to specify the **clockwise correction** in degrees,
+`0` (default), `90`, `180` or `270`. Use `auto` for uncertain orientation.
+It evaluates four directions per scanned page and takes longer. The
+examples assume Ghostscript on PATH for PDFs, local model files, and new
+output names in an existing private directory.
+
+```powershell
+.\.venv-motores\python.exe -m filex --raiz . ocr scan.png page.txt --chino-v2 rapido --giro-chino 90
+.\.venv-motores\python.exe -m filex --raiz . ocr book.pdf lectura.txt --paginas 3-4 --chino-v2 libro-medio --revision-chino --dispositivo cuda
+```
+
+V2 uses `chino_auto`. Keep the default RapidOCR motor and choose `auto`,
+`zh-Hans` or `zh-Hant` for the language. Omit `--chino-historico`,
+`--contrastar-chino`, `--por-filas`, `--perfil-local` and `--completar-texto`.
+Use `--salida-json` for private evidence or `--revision-chino` for evidence
+and an editable HTML review of the primary reading. The device options
+are `auto`, `cpu` and `cuda` as described above.
+
+For MCP, send the following arguments to `ocr`. The `giro_chino` value is
+a string, including when specifying an angle. Both interfaces require a V2
+mode when you supply a rotation.
+
+```json
+{
+  "entrada": "book.pdf",
+  "salida": "chapter.txt",
+  "paginas": "3-4",
+  "chino_v2": "libro",
+  "giro_chino": "auto",
+  "revision_chino": true
+}
+```
+
+Use `job` with the returned `job_id` and `accion=resultado`. Book modes
+include `ruta_libro` alongside `ruta_salida`. Open the files locally.
+The reply contains metadata only. Keep all outputs private.
+
+**Model setup.** Use the [local PP reader](#historical-chinese-in-vertical-columns)
+with RapidOCR 3.9.2. For `medio` or `libro-medio`, also download
+[PP-OCRv6_rec_medium.onnx from RapidAI 3.9.2](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv6/rec/PP-OCRv6_rec_medium.onnx).
+Save it under `opciones-v2` in the directory specified by
+`FILEX_MODELOS_CHINOS` or, in a checkout, under
+`.filex-cache/ocr-chino/opciones-v2`. In PowerShell, run
+`Get-FileHash -Algorithm SHA256 .\PP-OCRv6_rec_medium.onnx` in that folder.
+The expected hash is
+`eef444829dbbe18d7fea59a3f6eb75647518d2b3a9568d27c92e42940204894b`.
+FileX checks local weights before use. See the
+[V2 measurements and limits](bench/ocr-chinese-v2.md) for accuracy,
+rotation and resource checks.
 
 ### Experimental Chinese document profiles
 
@@ -574,7 +647,8 @@ PDF pages retain native text unless forced to rasterize. Profile mode
 never reverses a heading. Without a profile, existing OCR and historical
 reader behavior continue unchanged.
 
-The optional `--salida-json` requires a profile and a new local JSON path.
+The optional `--salida-json` requires a new local JSON path and a profile.
+V2 and editable review can select the profile automatically.
 It stores **private text and coordinates**. Keep both outputs private.
 The separate `--json` flag prints CLI metadata. See the
 [evidence and replay guide](bench/ocr-chinese-integration.md) for limits,

@@ -188,7 +188,14 @@ def catalogo(fx: FileX) -> list:
     La quinta se paga en tokens, y el precio está medido en `bench/hito4-mcp.md`.
     """
     from .idiomas_ocr import IDIOMAS
-    from .ocr import CHINO_HISTORICO, DISPOSITIVOS, ENTORNOS, PERFILES
+    from .ocr import (
+        CHINO_HISTORICO,
+        CHINO_V2,
+        DISPOSITIVOS,
+        ENTORNOS,
+        GIROS_CHINO,
+        PERFILES,
+    )
     orig = _enum_origen(fx)
     dest = _enum_destino(fx)
     par = _esquema_parametros()
@@ -345,8 +352,12 @@ def catalogo(fx: FileX) -> list:
                                      "description": "TXT chino PP. Manuscritos sin lector especializado."},
                "revision_chino": {"type": "boolean", "description": "TXT + JSON + visor HTML privado. chino_auto."},
                "contrastar_chino": {"type": "boolean", "description": "Segundo lector PP con revision_chino."},
+               "chino_v2": {"type": "string", "enum": list(CHINO_V2),
+                            "description": "TXT. medio relee con Medium. libro añade .libro.txt."},
+               "giro_chino": {"type": "string", "enum": list(GIROS_CHINO),
+                              "description": "Con chino_v2. Grados horarios o auto (4 lecturas)."},
                "salida_json": {"type": "string", "pattern": "\\.[jJ][sS][oO][nN]$",
-                               "description": "Evidencia privada con perfil."},
+                               "description": "Evidencia privada con perfil o chino_v2."},
                "chino_historico": {"type": "string", "enum": list(CHINO_HISTORICO),
                                     "description": "Chino vertical. Consenso conserva v6."},
                "perfil_local": {"type": "boolean", "description": "Validar pesos."},

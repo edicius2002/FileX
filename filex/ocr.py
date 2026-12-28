@@ -126,7 +126,10 @@ def _leer(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idi
     perfil = None
     if any(p.imagen for p in paginas):
         python = python_ocr(motor, dispositivo)
-        if motor in CHINO_HISTORICO:
+        if documento is not None and documento.chino_v2:
+            contexto = _RegistroChino(fabrica=lambda m, d: sidecar.Trabajador(
+                m, d, python=python, chino_v2=documento.chino_v2, giro_chino=documento.giro_chino))
+        elif motor in CHINO_HISTORICO:
             contexto = _RegistroChino(python=python)
         elif perfil_ppp is not None or idioma != "auto":
             contexto = sidecar.Registro(fabrica=lambda m, d: sidecar.Trabajador(
@@ -424,9 +427,15 @@ def _publicar(destino: Path, texto: str | Path):
 
 
 OPCIONES_REVISION = ("revision_chino", "contrastar_chino")
+CHINO_V2 = ("rapido", "medio", "libro", "libro-medio")
+GIROS_CHINO = ("0", "90", "180", "270", "auto")
 OPCIONES = ("motor", "dispositivo", "ppp", "paginas", "forzar_ocr",
             "perfil_local", "por_filas", "completar_texto", "idioma", "chino_historico",
-            "perfil_documental", "salida_json")
+            "perfil_documental", "salida_json", "chino_v2", "giro_chino")
+
+
+def ruta_libro(salida):
+    return str(Path(salida).with_suffix(".libro.txt"))
 
 
 def rutas_revision(salida, salida_json=None):
@@ -440,7 +449,7 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
             ppp=200, paginas=None, forzar_ocr=False, perfil_local=False,
             por_filas=False, completar_texto=False, idioma="auto", chino_historico=None,
             perfil_documental=None, salida_json=None,
-            revision_chino=False, contrastar_chino=False):
+            revision_chino=False, contrastar_chino=False, chino_v2=None, giro_chino=None):
     """Validación previa de CLI, MCP y vigilancia, sin acceso al disco."""
     if (not isinstance(motor, str) or not isinstance(dispositivo, str)
             or type(ppp) is not int or (paginas is not None and not isinstance(paginas, str))
@@ -466,6 +475,14 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
     resolver(motor, idioma)
     if type(revision_chino) is not bool or type(contrastar_chino) is not bool:
         raise ValueError("opciones de revisión no válidas")
+    if giro_chino is not None and (chino_v2 is None or giro_chino not in GIROS_CHINO):
+        raise ValueError("--giro-chino requiere --chino-v2 y un giro válido")
+    if chino_v2 is not None:
+        if chino_v2 not in CHINO_V2:
+            raise ValueError("modo de --chino-v2 desconocido")
+        if contrastar_chino or chino_historico is not None or perfil_documental not in (None, "chino_auto"):
+            raise ValueError("--chino-v2 requiere chino_auto, sin --chino-historico ni --contrastar-chino")
+        perfil_documental = "chino_auto"
     if contrastar_chino and not revision_chino:
         raise ValueError("--contrastar-chino requiere --revision-chino")
     if revision_chino:
@@ -476,7 +493,8 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
     if salida_json is not None:
         if (not isinstance(salida_json, str) or "\x00" in salida_json
                 or Path(salida_json).suffix.lower() != ".json" or perfil_documental is None):
-            raise ValueError("--salida-json requiere una ruta .json nueva y --perfil-documental")
+            raise ValueError("--salida-json requiere una ruta .json nueva y "
+                             "--perfil-documental, --revision-chino o --chino-v2")
     if perfil_documental is not None:
         if perfil_documental not in PERFILES:
             raise ValueError("perfil documental desconocido")
@@ -519,7 +537,8 @@ def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
         aviso = "Se usó CPU como alternativa. " + aviso.removeprefix(info["motivo_alternativa"]).strip()
     resumen = {}
     for key in ("ruta_revision", "alertas_revision", "contraste_chino", "dispositivo_contraste",
-                "proveedor_contraste", "perfil_documental", "ruta_json"):
+                "proveedor_contraste", "perfil_documental", "ruta_json",
+                "chino_v2", "giro_chino", "ruta_libro"):
         if key in info:
             resumen[key] = info[key]
     if "chino_historico" in info:
@@ -536,15 +555,19 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
               dispositivo="auto", timeout=120.0, ppp=200, paginas: str | None = None,
               forzar_ocr=False, perfil_local=False, por_filas=False, completar_texto=False,
               idioma="auto", chino_historico=None, perfil_documental=None, salida_json=None,
-              revision_chino=False, contrastar_chino=False) -> dict:
+              revision_chino=False, contrastar_chino=False, chino_v2=None, giro_chino=None) -> dict:
     """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
     ext, formato, limites = validar(
         entrada, salida, motor=motor, dispositivo=dispositivo, timeout=timeout,
         revision_chino=revision_chino, contrastar_chino=contrastar_chino,
+        chino_v2=chino_v2, giro_chino=giro_chino,
         ppp=ppp, paginas=paginas, forzar_ocr=forzar_ocr, perfil_local=perfil_local,
         por_filas=por_filas, completar_texto=completar_texto, idioma=idioma,
         chino_historico=chino_historico, perfil_documental=perfil_documental, salida_json=salida_json)
     _comprobar_cancelacion()
+    if chino_v2:
+        perfil_documental = "chino_auto"
+        giro_chino = giro_chino or "0"
     if revision_chino:
         perfil_documental = perfil_documental or "chino_auto"
         salida_json, salida_html = rutas_revision(salida, salida_json)
@@ -554,6 +577,9 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
         rutas.append((salida_json, fx._resolver(entrada, salida_json)[1]))
     if revision_chino:
         rutas.append((salida_html, fx._resolver(entrada, salida_html)[1]))
+    libro = ruta_libro(salida) if chino_v2 in ("libro", "libro-medio") else None
+    if libro:
+        rutas.append((libro, fx._resolver(entrada, libro)[1]))
     revision = {}
 
     def comprobar():
@@ -587,6 +613,9 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                 from . import visor_chino
                 visor_chino.comprobar_tamano(numeradas)
             documento = Documento(fuente, perfil_documental, idioma, ppp) if perfil_documental else None
+            if chino_v2:
+                documento.chino_v2 = chino_v2
+                documento.giro_chino = giro_chino
             if formato == ".pdf":
                 texto, filas = _buscable(numeradas, Path(tmp), ppp, timeout, idioma)
                 perfil = None
@@ -620,6 +649,8 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                     html, cantidad = visor_chino.crear(outputs[1][1], numeradas, otra)
                     outputs.append((Path(rutas[2][1]), html))
                     revision = dict(ruta_revision=salida_html, alertas_revision=cantidad, **contraste)
+                if libro:
+                    outputs.append((Path(rutas[-1][1]), documento.libro().encode()))
                 publish(fx, outputs, comprobar)
     inicio = next((f for f in filas if f["origen"] != "nativo"), filas[0])
     alternativa = aviso if dispositivo == "auto" and inicio["dispositivo"] == "cpu" else ""
@@ -652,6 +683,8 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                 caracteres=sum(f["caracteres"] for f in filas), paginas=filas,
                 **({"chino_historico": chino_historico} if chino_historico else {}),
                 **({"perfil_documental": perfil_documental} if perfil_documental else {}),
+                **({"chino_v2": chino_v2, "giro_chino": giro_chino} if chino_v2 else {}),
+                **({"ruta_libro": libro} if libro else {}),
                 **revision,
                 **({"ruta_json": salida_json} if salida_json else {}),
                 **({"perfil_local": perfil} if perfil_local else {}))
