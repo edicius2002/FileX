@@ -8,6 +8,10 @@ Sections 1 and 3 describe the repository and outstanding items at the time. Sect
 
 ### Historical Chinese OCR reports
 
+See [initial editable review and interface checks](bench/ocr-chinese-v1-interfaces.md)
+for the first local release and [the usage guide](GUIA-DE-USO.md#chinese-ocr-with-editable-local-review)
+for the CLI and MCP options.
+
 - Reading order and layout cover [vertical columns](bench/ocr-chinese-columns.md), [regional orientation](bench/ocr-chinese-orientation.md) and [Open Guji CV](bench/ocr-chinese-guji.md).
 - Recognition experiments cover [alignment](bench/ocr-chinese-alignment.md), [historical amounts](bench/ocr-chinese-amounts.md) and [handwriting](bench/ocr-chinese-handwriting.md).
 - Local verification includes [evidence replay](bench/ocr-chinese-evidence.md), [page review](bench/ocr-chinese-review.md) and [holdout design](bench/ocr-chinese-holdout.md).

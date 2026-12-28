@@ -106,6 +106,8 @@ EINVAL = -22
 #: Umbrales de la guardia, en MiB libres. Los mismos que `bench/lib/harness.sh`.
 LIBRE_AVISO_MIB = int(os.environ.get("GPU_LIBRE_AVISO_MIB", "7500"))
 LIBRE_MIN_MIB = int(os.environ.get("GPU_LIBRE_MIN_MIB", "6000"))
+# Chinese PP readers run sequentially. Respect an explicit system-wide override.
+CHINO_PP_MIN_MIB = int(os.environ.get("GPU_LIBRE_MIN_MIB", "4096"))
 
 #: `abortar` (por defecto) · `avisar` · `ignorar`. Mismo nombre y mismos valores
 #: que el arnés, para que una tanda mixta no tenga dos políticas.
@@ -151,7 +153,7 @@ def vram_libre_mib() -> int | None:
         return None
 
 
-def ocupacion_ajena() -> tuple[int, str]:
+def ocupacion_ajena(*, minimo=None) -> tuple[int, str]:
     """`(0 despejado | 1 estrecha | 2 ocupada, motivo legible)`.
 
     Los tres estados del arnés, con los mismos umbrales. **Sin censo por PID**:
@@ -161,8 +163,10 @@ def ocupacion_ajena() -> tuple[int, str]:
     libre = vram_libre_mib()
     if libre is None:
         return 1, "nvidia-smi no responde: no se puede comprobar la ocupación"
-    if libre < LIBRE_MIN_MIB:
-        return 2, f"OCUPADA por terceros: {libre} MiB libres < {LIBRE_MIN_MIB} de mínimo"
+    if minimo is None:
+        minimo = LIBRE_MIN_MIB
+    if libre < minimo:
+        return 2, f"OCUPADA por terceros: {libre} MiB libres < {minimo} de mínimo"
     if libre < LIBRE_AVISO_MIB:
         return 1, f"ESTRECHA: {libre} MiB libres < {LIBRE_AVISO_MIB} de aviso"
     return 0, f"despejada: {libre} MiB libres"
@@ -172,14 +176,14 @@ class GpuOcupada(RuntimeError):
     """La tarjeta la ocupa alguien que no coopera. No hay lock que lo arregle."""
 
 
-def guardia() -> str:
+def guardia(*, minimo=None) -> str:
     """Aplica `GPU_GUARD`. Devuelve el aviso (vacío si todo despejado).
 
     Lanza `GpuOcupada` con `GPU_GUARD=abortar`, que es el valor por defecto:
     *«el modo de fallo no es un número algo peor, sino una tanda entera sin
     resultado»*.
     """
-    estado, motivo = ocupacion_ajena()
+    estado, motivo = ocupacion_ajena(minimo=minimo)
     if estado == 0:
         return ""
     if estado == 2 and GUARD == "abortar":

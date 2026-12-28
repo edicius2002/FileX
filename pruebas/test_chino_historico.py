@@ -84,7 +84,7 @@ class Historico(TestCase):
         self.reserva.assert_not_called()
 
     def test_auto_consenso_cuda_o_reinicio_completo(self):
-        self.reserva.side_effect = lambda: nullcontext("")
+        self.reserva.side_effect = lambda *, chino_pp: nullcontext("")
         llamadas = []
         def procesar(motor, ruta, *, dispositivo, timeout):
             llamadas.append((motor, dispositivo))
@@ -99,6 +99,7 @@ class Historico(TestCase):
             llamadas.clear()
             self.dst = self.base / f"auto-{falla}.txt"
             info = self.ejecutar(chino_historico="consenso")
+            self.reserva.assert_called_with(chino_pp=False)
             equipos = ["cuda", "cpu"] if falla else ["cuda"]
             self.assertEqual(llamadas, [(m, d) for d in equipos for m in ("v6", "v6-server", "glm")])
             self.assertEqual(info["dispositivo"], equipos[-1])
@@ -107,10 +108,11 @@ class Historico(TestCase):
         self.assertEqual(self.reserva.call_count, 2)
 
     def test_auto_agotado_no_repite_el_documento(self):
-        self.reserva.side_effect = lambda: nullcontext("")
+        self.reserva.side_effect = lambda *, chino_pp: nullcontext("")
         self.peticion.side_effect = sidecar.TiempoAgotado("límite")
         with self.assertRaises(sidecar.TiempoAgotado):
             self.ejecutar(chino_historico="glm")
+        self.reserva.assert_called_once_with(chino_pp=False)
         self.assertEqual(self.peticion.call_count, 1)
         self.assertFalse(self.dst.exists())
 

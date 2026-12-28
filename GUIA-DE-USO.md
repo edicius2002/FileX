@@ -358,6 +358,76 @@ lines and changes to reading order against the original. Keep a separate
 RapidOCR transcript. The [local test results](PENDIENTE.md#ocr-language-checks)
 cover horizontal printed text.
 
+### Chinese OCR with editable local review
+
+From the Windows checkout, use the local OCR environment described below.
+For PDF files, make Ghostscript available on the current shell's PATH.
+Choose a new output name in an existing private folder.
+
+```powershell
+$env:Path = "$PWD\.venv-motores\Library\bin;$env:Path"
+.\.venv-motores\python.exe -m filex --raiz . ocr scan.png lectura.txt --revision-chino --dispositivo cuda
+.\.venv-motores\python.exe -m filex --raiz . ocr book.pdf registro.txt --paginas 3-4 --perfil-documental chino_registros --revision-chino --contrastar-chino --dispositivo cuda
+```
+
+The CLI flag `--revision-chino` selects `chino_auto` unless you specify
+another Chinese profile. It publishes TXT, matching JSON evidence and an
+editable HTML file with the same stem. Use `--salida-json` to change the
+evidence path. All three paths must be new. The HTML contains private
+images and readings. Keep it local. The viewer accepts up to 48 MiB of
+combined input rasters and 96 MiB of HTML. For larger scans, work in
+page ranges or reduce `--ppp`. Native PDF text has no associated raster
+unless you use `--forzar-ocr`.
+
+Open the HTML in a browser. Select an image box or a line to locate its
+counterpart. Check the alerts, edit lines, change their order, omit a line
+or choose **Invertir título** for a suggested heading. Line breaks can
+restore missing text. **Guardar revisión** downloads a separate JSON with
+your changes. Choose **Reanudar** in the same HTML to load that download.
+**Exportar TXT** downloads the current transcription of all pages, including
+unreviewed lines. The initial evidence stays unchanged. Closing the tab
+discards unsaved changes. The JSON exported by the viewer is tied to this
+specific run and differs from the evidence produced by the OCR.
+
+Optional `--contrastar-chino` runs a second local reader sequentially
+(v6-server, or v6 when v6-server is primary). It needs both sets of weights
+and can be slow on CPU. It adds an alternate reading and warns about
+differences. A failed reader prevents publication. Agreement, low scores
+and repeated text are review cues. Check names, amounts, possible omissions
+and their positions against the scan. The CLI viewer is separate from the
+three-reader historical consensus. The watcher continues to produce TXT only.
+
+For MCP, call \`ocr\` with a new TXT path. Use forward slashes in Windows JSON
+paths. Both paths must be inside the configured roots.
+
+\`\`\`json
+{
+  "entrada": "scan.pdf",
+  "salida": "lectura.txt",
+  "paginas": "1-2",
+  "idioma": "zh-Hant",
+  "perfil_documental": "chino_registros",
+  "dispositivo": "cuda",
+  "revision_chino": true,
+  "contrastar_chino": true
+}
+\`\`\`
+
+Poll \`job\` with the returned \`job_id\` and \`accion\` set to \`resultado\`.
+After completion, open \`ruta_revision\` locally. The result also includes
+\`ruta_salida\`, \`ruta_json\` and \`alertas_revision\`. The server keeps OCR text
+and images out of the reply. Omit \`contrastar_chino\` for a single reader.
+Without \`revision_chino\`, the existing TXT and optional JSON flow remains
+available. Restart the stdio server and refresh the tool list after updating
+if the client still advertises the old schema.
+
+The default `auto` device attempts CUDA and can fall back to CPU.
+`--dispositivo cuda` requires CUDA for inferred pages. Chinese PP profiles,
+standalone PP variants and explicit Chinese RapidOCR jobs use a minimum of
+4,096 MiB of free VRAM. The 7,500 MiB warning remains active. An explicit
+`GPU_LIBRE_MIN_MIB` overrides the minimum. Other engines, including GLM
+and three-reader consensus, retain their previous 6,000 MiB default.
+
 ### Experimental Chinese document profiles
 
 Choose a profile explicitly to keep the original box readings and try
