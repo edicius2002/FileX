@@ -133,7 +133,9 @@ def _ocr(fx: FileX, args) -> int:
                               completar_texto=args.completar_texto, chino_historico=args.chino_historico,
                               perfil_documental=args.perfil_documental, salida_json=args.salida_json,
                               revision_chino=args.revision_chino, contrastar_chino=args.contrastar_chino,
-                              chino_v2=args.chino_v2, giro_chino=args.giro_chino)
+                              chino_v2=args.chino_v2, giro_chino=args.giro_chino,
+                              verificar_cobertura=args.verificar_cobertura,
+                              recuperar_omisiones=args.recuperar_omisiones)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -173,6 +175,9 @@ def _ocr(fx: FileX, args) -> int:
                 print(f"Segunda lectura {datos['contraste_chino']} · {datos['proveedor_contraste']}")
                 if datos.get("aviso_contraste"):
                     print(datos["aviso_contraste"])
+            if "regiones" in datos:
+                print(f"{datos['regiones']} regiones · {datos['regiones_reintentadas']} releídas · "
+                      f"{datos['regiones_para_revision']} para revisar")
             if datos["aviso"]:
                 print(datos["aviso"])
             for fila in datos["paginas"]:
@@ -518,9 +523,12 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
     o.add_argument("--perfil-documental", choices=PERFILES,
-                   help="TXT experimental con PP v6. Moderno y manuscrito conservan el orden "
-                        "original. Sin lector especializado de manuscritos. Solo histórico y registros "
-                        "admiten --chino-historico v6, v6-server o v5-mobile.")
+                   help="TXT experimental. Los perfiles chino_* usan PP. Los demás analizan regiones "
+                        "con RapidOCR y contraste Tesseract. Sin lector manuscrito especializado.")
+    o.add_argument("--verificar-cobertura", action=argparse.BooleanOptionalAction,
+                   help="Contrastar con Tesseract en perfiles regionales (activado por defecto).")
+    o.add_argument("--recuperar-omisiones", action=argparse.BooleanOptionalAction,
+                   help="Releer hasta 16 regiones por página (activado en perfiles regionales).")
     o.add_argument("--chino-v2", choices=CHINO_V2,
                    help="OCR chino a TXT. medio añade relectura selectiva con Medium. "
                         "libro conserva el TXT principal y añade .libro.txt con otro orden. "

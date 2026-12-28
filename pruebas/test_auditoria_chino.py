@@ -463,6 +463,12 @@ class Installed(TestCase):
                     "chino_manuscrito",
                     "chino_mixto",
                     "chino_auto",
+                    "historico_auto",
+                    "registro_historico",
+                    "manuscrito_latino",
+                    "tabla_historica",
+                    "documento_mixto",
+                    "formulario_historico",
                 },
             )
             for profile in choices:

@@ -126,7 +126,7 @@ class Document(TestCase):
         self.assertEqual(tool["inputSchema"]["properties"]["perfil_documental"]["enum"],
                          list(ocr.PERFILES))
         parser = cli.construir_parser()
-        for profile in ocr.PERFILES:
+        for profile in ocr.PERFILES_CHINOS:
             with self.subTest(profile=profile):
                 args = parser.parse_args(["ocr", "a.png", "b.txt", "--perfil-documental", profile])
                 self.assertEqual(args.perfil_documental, profile)
@@ -138,7 +138,7 @@ class Document(TestCase):
                 self.empty()
 
     def test_cli_profile_languages_publish_replayable_pairs(self):
-        for profile in ocr.PERFILES:
+        for profile in ocr.PERFILES_CHINOS:
             for language in ("auto", "zh-Hans", "zh-Hant", "zh-Hans+en", "zh-Hant+en"):
                 with self.subTest(profile=profile, language=language):
                     log = io.StringIO()
