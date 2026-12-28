@@ -6,379 +6,379 @@
   "huella": {
     "motor": "0f68da0def40fd51",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "f7fcafdbbdf9485e"
+    "contrato": "c44facb9f69844ff"
   },
   "interprete": "3.11",
   "aristas": {
     "avif>bmp": {
       "estado": "real",
-      "ms": 84.65,
+      "ms": 85.4,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avif>gif": {
       "estado": "real",
-      "ms": 91.72,
+      "ms": 95.47,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avif>ico": {
       "estado": "real",
-      "ms": 89.04,
+      "ms": 88.46,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avif>jpg": {
       "estado": "real",
-      "ms": 88.37,
+      "ms": 87.79,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avif>pdf": {
       "estado": "real",
-      "ms": 102.96,
+      "ms": 93.54,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avif>png": {
       "estado": "real",
-      "ms": 85.16,
+      "ms": 86.85,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avif>tif": {
       "estado": "real",
-      "ms": 90.49,
+      "ms": 91.11,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "avif>webp": {
       "estado": "real",
-      "ms": 84.31,
+      "ms": 80.73,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "bmp>avif": {
       "estado": "real",
-      "ms": 115.89,
+      "ms": 135.88,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "bmp>gif": {
       "estado": "real",
-      "ms": 87.44,
+      "ms": 90.77,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "bmp>ico": {
       "estado": "real",
-      "ms": 74.03,
+      "ms": 81.19,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "bmp>jpg": {
       "estado": "real",
-      "ms": 77.92,
+      "ms": 74.94,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "bmp>pdf": {
       "estado": "real",
-      "ms": 83.7,
+      "ms": 87.08,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "bmp>png": {
       "estado": "real",
-      "ms": 82.99,
+      "ms": 86.89,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "bmp>tif": {
       "estado": "real",
-      "ms": 87.96,
+      "ms": 80.49,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "bmp>webp": {
       "estado": "real",
-      "ms": 85.95,
+      "ms": 81.28,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "gif>avif": {
       "estado": "real",
-      "ms": 127.1,
+      "ms": 111.45,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "gif>bmp": {
       "estado": "real",
-      "ms": 83.47,
+      "ms": 80.59,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "gif>ico": {
       "estado": "real",
-      "ms": 79.78,
+      "ms": 81.27,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "gif>jpg": {
       "estado": "real",
-      "ms": 86.51,
+      "ms": 75.89,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "gif>pdf": {
       "estado": "real",
-      "ms": 79.96,
+      "ms": 71.17,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "gif>png": {
       "estado": "real",
-      "ms": 84.34,
+      "ms": 69.7,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "gif>tif": {
       "estado": "real",
-      "ms": 98.73,
+      "ms": 82.8,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "gif>webp": {
       "estado": "real",
-      "ms": 100.3,
+      "ms": 87.92,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ico>avif": {
       "estado": "real",
-      "ms": 195.3,
+      "ms": 114.46,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ico>bmp": {
       "estado": "real",
-      "ms": 94.63,
+      "ms": 69.49,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ico>gif": {
       "estado": "real",
-      "ms": 123.56,
+      "ms": 80.28,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ico>jpg": {
       "estado": "real",
-      "ms": 93.01,
+      "ms": 73.27,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ico>pdf": {
       "estado": "real",
-      "ms": 110.78,
+      "ms": 70.25,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ico>png": {
       "estado": "real",
-      "ms": 96.47,
+      "ms": 75.26,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ico>tif": {
       "estado": "real",
-      "ms": 99.55,
+      "ms": 74.85,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "ico>webp": {
       "estado": "real",
-      "ms": 94.04,
+      "ms": 77.92,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "jpg>avif": {
       "estado": "real",
-      "ms": 182.73,
+      "ms": 122.19,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "jpg>bmp": {
       "estado": "real",
-      "ms": 95.8,
+      "ms": 73.39,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "jpg>gif": {
       "estado": "real",
-      "ms": 137.7,
+      "ms": 86.67,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "jpg>ico": {
       "estado": "real",
-      "ms": 110.54,
+      "ms": 73.32,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "jpg>pdf": {
       "estado": "real",
-      "ms": 128.18,
+      "ms": 116.72,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "jpg>png": {
       "estado": "real",
-      "ms": 86.57,
+      "ms": 78.44,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "jpg>tif": {
       "estado": "real",
-      "ms": 114.1,
+      "ms": 80.91,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "jpg>webp": {
       "estado": "real",
-      "ms": 88.0,
+      "ms": 83.97,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "png>bmp": {
       "estado": "real",
-      "ms": 135.76,
+      "ms": 97.57,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "png>gif": {
       "estado": "real",
-      "ms": 112.71,
+      "ms": 82.91,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "png>ico": {
       "estado": "real",
-      "ms": 104.38,
+      "ms": 90.21,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "png>tif": {
       "estado": "real",
-      "ms": 111.53,
+      "ms": 91.53,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "svg>jpg": {
       "estado": "real",
-      "ms": 198.07,
+      "ms": 163.54,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "svg>png": {
       "estado": "real",
-      "ms": 221.78,
+      "ms": 174.55,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "svg>webp": {
       "estado": "real",
-      "ms": 262.11,
+      "ms": 121.42,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tif>avif": {
       "estado": "real",
-      "ms": 184.25,
+      "ms": 114.23,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tif>bmp": {
       "estado": "real",
-      "ms": 118.95,
+      "ms": 70.18,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tif>gif": {
       "estado": "real",
-      "ms": 106.82,
+      "ms": 80.37,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tif>ico": {
       "estado": "real",
-      "ms": 104.62,
+      "ms": 69.82,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tif>jpg": {
       "estado": "real",
-      "ms": 109.58,
+      "ms": 72.23,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tif>pdf": {
       "estado": "real",
-      "ms": 104.86,
+      "ms": 86.13,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "tif>webp": {
       "estado": "real",
-      "ms": 106.5,
+      "ms": 75.12,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webp>avif": {
       "estado": "real",
-      "ms": 288.88,
+      "ms": 182.84,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webp>bmp": {
       "estado": "real",
-      "ms": 148.2,
+      "ms": 102.8,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webp>gif": {
       "estado": "real",
-      "ms": 113.28,
+      "ms": 113.26,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webp>ico": {
       "estado": "real",
-      "ms": 105.39,
+      "ms": 83.43,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webp>jpg": {
       "estado": "real",
-      "ms": 93.61,
+      "ms": 81.94,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webp>pdf": {
       "estado": "real",
-      "ms": 142.44,
+      "ms": 91.34,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webp>png": {
       "estado": "real",
-      "ms": 127.29,
+      "ms": 91.69,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "webp>tif": {
       "estado": "real",
-      "ms": 112.01,
+      "ms": 85.0,
       "veredicto": "ok",
       "motivo": "contrato ok"
     }

@@ -86,19 +86,21 @@ and document their limits on the benign variations.
 
 ### 5. Expand useful conversion routes
 
-- [ ] **Next action.** Rank unreachable pairs by observed requests, available engines and
+- [x] Rank unreachable pairs by observed requests, available engines and
   properties FileX can verify. Exclude meaningless pairs. Pick the highest
   value supported use case and document the choice.
-- [ ] Add one route at a time. Test a valid input, a damaged input and an
+- [x] Add one route at a time. Test a valid input, a damaged input and an
   unavailable engine. Rebuild the route matrix and inspect changed paths.
 
 Accept a route only when its output decodes, the promised properties hold
 and existing routes retain their checks. Report unique pairs separately
 from direct entries counted per engine.
 
+[Stage 5 results](bench/comparativa-2026/editable.md)
+
 ### 6. Compare again and prepare the release
 
-- [ ] Repeat matched non-OCR cases using the same inputs, limits and engine
+- [ ] **Next action.** Repeat matched non-OCR cases using the same inputs, limits and engine
   versions. Record blocked, unsupported and inconclusive cases separately.
   Compare speed only for equivalent interfaces and workloads.
 - [ ] Repeat direct certification, multi-step audits, HTTP and MCP retries,

@@ -6,55 +6,55 @@
   "huella": {
     "motor": "ade97ce2b84e3949",
     "invocacion": "3a2c16603bb46673",
-    "contrato": "f7fcafdbbdf9485e"
+    "contrato": "c44facb9f69844ff"
   },
   "interprete": "3.11",
   "aristas": {
     "azw3>epub": {
       "estado": "real",
-      "ms": 1757.05,
+      "ms": 1701.02,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "azw3>pdf": {
       "estado": "real",
-      "ms": 3104.97,
+      "ms": 3065.17,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "epub>epub": {
       "estado": "real",
-      "ms": 2210.26,
+      "ms": 1503.84,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "md>epub": {
       "estado": "real",
-      "ms": 1862.97,
+      "ms": 1572.52,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mobi>azw3": {
       "estado": "real",
-      "ms": 6415.16,
+      "ms": 1213.2,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mobi>epub": {
       "estado": "real",
-      "ms": 2187.06,
+      "ms": 1594.77,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "mobi>pdf": {
       "estado": "real",
-      "ms": 3291.51,
+      "ms": 2635.27,
       "veredicto": "ok",
       "motivo": "contrato ok"
     },
     "txt>epub": {
       "estado": "real",
-      "ms": 2262.84,
+      "ms": 1609.24,
       "veredicto": "ok",
       "motivo": "contrato ok"
     }

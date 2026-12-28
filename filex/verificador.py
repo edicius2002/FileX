@@ -4252,6 +4252,9 @@ def _cotejar_paquete(salida, entrada, sal, ent):
         esperado = normal(_texto_origen(entrada, ent.get("firma"), meta_ent))
     except (_SinCobertura, ValueError, OSError, csv.Error):
         return
+    if ent.get("firma") == "odp" and sal["firma"] == "pptx":
+        sal["diapositivas_origen"] = meta_ent.get("n_diapositivas")
+        sal["n_diapositivas"] = meta_sal.get("n_diapositivas")
     if esperado and isinstance(esperado, list) == isinstance(obtenido, list):
         sal["texto_conservado"] = esperado == obtenido
         if sal["firma"] == "pptx" and "tabla" in meta_ent:
@@ -5461,6 +5464,13 @@ def punto4_pedido(sonda: dict, sonda_ent: dict | None, pedido: dict) -> list:
                                f"{saltos + 1} páginas. El PDF tiene {sonda['n_paginas']}.",
                                saltos + 1, sonda["n_paginas"]))
 
+    if sonda_ent.get("firma") == "odp" and sonda.get("firma") == "pptx":
+        antes = sonda.get("diapositivas_origen")
+        despues = sonda.get("n_diapositivas")
+        if not antes or antes != despues:
+            h.append(_hallazgo(4, "P1", "fallo",
+                               "No se acredita el mismo número de diapositivas de ODP a PPTX.",
+                               antes, despues))
     if sonda_ent.get("firma") == "pptx" and sonda.get("firma") == "png":
         n = sonda_ent.get("n_diapositivas")
         if n != 1:

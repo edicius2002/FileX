@@ -16,7 +16,7 @@ from filex import certificacion, huella, perfiles
 from filex.grafo import Camino, Decision, Paso
 from filex.nucleo import FileX
 
-SELECCION = {"doc_calibre": 8, "doc_libreoffice": 17, "doc_pandoc": 17,
+SELECCION = {"doc_calibre": 8, "doc_libreoffice": 18, "doc_pandoc": 17,
              "ffmpeg": 70, "imagemagick": 62}
 
 
@@ -55,7 +55,7 @@ def renovar(informe, carpeta):
         pares = set(anterior["aristas"])
         if nombre == "doc_libreoffice":
             # Include the new import route when refreshing an older package.
-            pares.add("odp>pdf")
+            pares.update({"odp>pdf", "odp>pptx"})
         if (anterior["motor"] != nombre or len(pares) != SELECCION[nombre]
                 or (nombre == "doc_calibre" and "epub>epub" not in anterior["aristas"])):
             raise ValueError(f"revisar la selección de aristas de {nombre}")

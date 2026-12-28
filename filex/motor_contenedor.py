@@ -572,6 +572,7 @@ class LibreOfficeEnContenedor(_EnContenedor, Motor):
                    ("xlsx", "csv"): False, ("xlsx", "html"): False,
                    ("csv", "pdf"): False, ("pptx", "pdf"): False,
                    ("pptx", "odp"): False, ("odp", "pdf"): False,
+                   ("odp", "pptx"): False,
                    ("svg", "pdf"): False,
                    ("pptx", "png"): True, ("svg", "png"): True}
     COSTE_SIN_SONDEAR = 1.21
