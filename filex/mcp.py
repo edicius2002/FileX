@@ -127,32 +127,32 @@ def _enum_destino(fx: FileX) -> list[str]:
 #: herramientas.
 _PARAMETROS = {
     "pagina": {"type": "integer", "minimum": 1, "maximum": 2147483647,
-               "description": "Página PDF desde 1."},
+               "description": "Página PDF"},
     "fotograma": {"type": "integer", "minimum": 1, "maximum": 2147483647,
-                  "description": "Vídeo o GIF desde 1 a PNG, JPG o BMP."},
+                  "description": "Vídeo/GIF desde 1"},
     "ancho": {"type": "integer", "minimum": 1,
-              "description": "Ancho (px)."},
+              "description": "px"},
     "alto": {"type": "integer", "minimum": 1,
-             "description": "Alto (px)."},
+             "description": "px"},
     "calidad": {"type": "integer", "minimum": 1, "maximum": 100,
-                "description": "JPG, WebP o AVIF."},
+                "description": "JPG/WebP/AVIF"},
     "crf": {"type": "integer", "minimum": 0, "maximum": 63,
-            "description": "Menor valor, mayor calidad de vídeo."},
-    "codec_video": {"type": "string", "enum": ["h264", "hevc", "av1"],
-                    "description": "Códec de vídeo de salida."},
-    "perfil_video": {"type": "string", "enum": ["calidad", "equilibrio", "reduccion"],
-                     "description": "MP4 o MKV con codec_video, sin crf ni bitrate."},
+            "description": "Menor mejora calidad"},
+    "codec_video": {"enum": ["h264", "hevc", "av1"],
+                    "description": "Códec final"},
+    "perfil_video": {"enum": ["calidad", "equilibrio", "reduccion"],
+                     "description": "MP4/MKV con codec_video, sin crf/bitrate"},
     "copia": {"type": "boolean",
-              "description": "Sin recodificar."},
+              "description": "Sin recodificar"},
     "dpi": {"type": "integer", "minimum": 1,
-            "description": "Resolución PDF."},
+            "description": "PDF"},
 }
 
 
 def _esquema_parametros() -> dict:
     return {
         "type": "object",
-        "description": "Ajustes opcionales.",
+        "description": "Ajustes",
         "properties": dict(_PARAMETROS),
         "additionalProperties": False,
     }
@@ -204,31 +204,32 @@ def catalogo(fx: FileX) -> list:
         return {"name": nombre, "description": desc, "inputSchema": esquema,
                 "annotations": anot or None}
 
+    # String enums already restrict both the type and the allowed values.
     herr = [
         h(
             "convert",
             # La descripción declara LO QUE NO HACE. MEDIDO: ninguno de los tres
             # servidores de referencia describe sus límites, y el modo de fallo
             # peligroso es el silencio, no el error.
-            "Convierte y verifica. Devuelve job_id.",
+            "Convierte, verifica y devuelve job_id",
             {
                 "type": "object",
                 "properties": {
                     "entrada": {
                         "type": "string",
-                        "description": "Ruta absoluta.",
+                        "description": "Ruta absoluta",
                     },
                     "salida": {
                         "type": "string",
-                        "description": "Ruta absoluta de archivo o carpeta.",
+                        "description": "Ruta absoluta",
                     },
                     "formato_destino": {
-                        "type": "string", "enum": dest,
-                        "description": "Por defecto usa la extensión del archivo.",
+                        "enum": dest,
+                        "description": "Por extensión",
                     },
                     "todas_las_paginas": {
                         "type": "boolean",
-                        "description": "PDF/PPTX/ODP a carpeta nueva sin ajustes. PNG por defecto o JPG.",
+                        "description": "PDF/PPTX/ODP a carpeta nueva",
                     },
                     # `timeout_s` NO se declara, y es una decisión medida: costaba
                     # **55 tokens de catálogo** (3,5 %) por un valor que el
@@ -245,13 +246,13 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "inspect",
-            "Inspecciona firma y metadatos.",
+            "Firma y metadatos",
             {
                 "type": "object",
                 "properties": {
                     "ruta": {
                         "type": "string",
-                        "description": "Ruta absoluta.",
+                        "description": "Ruta absoluta",
                     },
                 },
                 "required": ["ruta"],
@@ -261,17 +262,17 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "list_targets",
-            "Lista destinos o explica una conversión.",
+            "Destinos o ruta",
             {
                 "type": "object",
                 "properties": {
                     "formato_origen": {
-                        "type": "string", "enum": orig,
-                        "description": "Origen sin punto.",
+                        "enum": orig,
+                        "description": "Sin punto",
                     },
                     "formato_destino": {
                         "type": "string",
-                        "description": "Destino opcional.",
+                        "description": "Opcional",
                     },
                 },
                 "required": ["formato_origen"],
@@ -281,25 +282,25 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "batch",
-            "Convierte en lote. Devuelve job_id.",
+            "Lote con job_id",
             {
                 "type": "object",
                 "properties": {
                     "entradas": {
                         "type": "array", "items": {"type": "string"}, "minItems": 1,
-                        "description": "Rutas absolutas independientes.",
+                        "description": "Rutas absolutas",
                     },
                     "directorio_salida": {
                         "type": "string",
-                        "description": "Conserva nombres.",
+                        "description": "Mismos nombres",
                     },
                     "formato_destino": {
-                        "type": "string", "enum": dest,
-                        "description": "Formato común.",
+                        "enum": dest,
+                        "description": "Formato común",
                     },
                     "reintentos": {
                         "type": "integer", "minimum": 0, "maximum": MAX_REINTENTOS,
-                        "description": "Por entrada, solo fallos transitorios. Predeterminado 0.",
+                        "description": "Fallos transitorios",
                     },
                 },
                 "required": ["entradas", "directorio_salida", "formato_destino"],
@@ -309,23 +310,22 @@ def catalogo(fx: FileX) -> list:
         ),
         h(
             "job",
-            "Consulta o cancela.",
+            "Consulta o cancela",
             {
                 "type": "object",
                 "properties": {
                     "job_id": {
                         "type": "string",
-                        "description": "Identificador.",
+                        "description": "Identificador",
                     },
                     "accion": {
-                        "type": "string",
                         "enum": ["estado", "resultado", "cancelar"],
-                        "description": "Por defecto estado.",
+                        "description": "Inicialmente estado",
                     },
                     "pagina_fallos": {
                         "type": "integer", "minimum": 1,
-                        "description": f"Batch, {FALLOS_POR_PAGINA} por página. "
-                                       "Índices desde 1. Sigue siguiente_pagina_fallos.",
+                        "description": f"{FALLOS_POR_PAGINA}/pág., "
+                                       "desde 1",
                     },
                 },
                 "required": ["job_id"],
@@ -333,34 +333,36 @@ def catalogo(fx: FileX) -> list:
             },
             openWorldHint=False,
         ),
-        h("ocr", "PNG, JPEG o PDF a texto. Sin sobrescribir. Consulta job.",
+        h("ocr", "PNG/JPEG/PDF a texto",
           {"type": "object", "required": ["entrada", "salida"], "additionalProperties": False,
            "properties": {
-               "entrada": {"type": "string", "description": "Original."},
-               "salida": {"type": "string", "description": "TXT o PDF buscable (Tesseract CPU)."},
-               "motor": {"type": "string", "enum": list(ENTORNOS), "description": "Predeterminado rapidocr."},
-               "idioma": {"type": "string", "enum": list(IDIOMAS), "default": "auto",
-                          "description": "RapidOCR y PaddleOCR multilingües."},
-               "dispositivo": {"type": "string", "enum": list(DISPOSITIVOS), "default": "auto",
-                               "description": "auto permite CPU."},
-               "ppp": {"type": "integer", "minimum": 72, "maximum": 400, "description": "Resolución PDF."},
-               "paginas": {"type": "string", "description": "PDF, p. ej. 2-4."},
-               "forzar_ocr": {"type": "boolean", "description": "Reemplazar texto nativo de PDF."},
-               "completar_texto": {"type": "boolean", "description": "TXT nativo + OCR."},
-               "por_filas": {"type": "boolean", "description": "Orden tabular."},
-               "perfil_documental": {"type": "string", "enum": list(PERFILES),
-                                     "description": "TXT chino PP. Manuscritos sin lector especializado."},
-               "revision_chino": {"type": "boolean", "description": "TXT + JSON + visor HTML privado. chino_auto."},
-               "contrastar_chino": {"type": "boolean", "description": "Segundo lector PP con revision_chino."},
+               "entrada": {"type": "string", "description": "Original"},
+               "salida": {"type": "string", "description": "TXT o PDF buscable (Tesseract CPU)"},
+               "motor": {"enum": list(ENTORNOS), "description": "Por defecto rapidocr"},
+               "idioma": {"enum": list(IDIOMAS), "default": "auto",
+                          "description": "Idioma OCR"},
+               "dispositivo": {"enum": list(DISPOSITIVOS), "default": "auto",
+                               "description": "auto/CPU"},
+               "ppp": {"type": "integer", "minimum": 72, "maximum": 400, "description": "PDF"},
+               "paginas": {"type": "string", "description": "2-4"},
+               "forzar_ocr": {"type": "boolean", "description": "Sustituye texto"},
+               "completar_texto": {"type": "boolean", "description": "Texto + OCR"},
+               "por_filas": {"type": "boolean", "description": "Orden tabular"},
+               "perfil_documental": {"enum": list(PERFILES),
+                                     "description": "TXT sin HTR"},
+               "verificar_cobertura": {"type": "boolean", "description": "Contraste Tesseract"},
+               "recuperar_omisiones": {"type": "boolean", "description": "Relectura"},
+               "revision_chino": {"type": "boolean", "description": "Visor y JSON"},
+               "contrastar_chino": {"type": "boolean", "description": "Con visor"},
                "chino_v2": {"type": "string", "enum": list(CHINO_V2),
-                            "description": "TXT. medio relee con Medium. libro añade .libro.txt."},
+                            "description": "libro añade .libro.txt"},
                "giro_chino": {"type": "string", "enum": list(GIROS_CHINO),
-                              "description": "Con chino_v2. Grados horarios o auto (4 lecturas)."},
+                              "description": "chino_v2, grados horarios o auto ×4"},
                "salida_json": {"type": "string", "pattern": "\\.[jJ][sS][oO][nN]$",
-                               "description": "Evidencia privada con perfil o chino_v2."},
-               "chino_historico": {"type": "string", "enum": list(CHINO_HISTORICO),
-                                    "description": "Chino vertical. Consenso conserva v6."},
-               "perfil_local": {"type": "boolean", "description": "Validar pesos."},
+                               "description": "Evidencia"},
+               "chino_historico": {"enum": list(CHINO_HISTORICO),
+                                    "description": "Columnas verticales"},
+               "perfil_local": {"type": "boolean", "description": "Valida pesos"},
            }}, destructiveHint=False, openWorldHint=False),
     ]
 

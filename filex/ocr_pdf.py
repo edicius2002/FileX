@@ -144,7 +144,7 @@ def _extraer(orden, entrada, carpeta, timeout, numeros):
 
 def preparar(entrada: Path, carpeta: Path, *, timeout: float, ppp: int,
              limites: tuple[int, int] | None = None, forzar_ocr=False,
-             completar_texto=False) -> list[Pagina]:
+             completar_texto=False, color=False) -> list[Pagina]:
     """Admite el intervalo entero antes de extraer texto o dibujar páginas."""
     if type(ppp) is not int or not 72 <= ppp <= 400:
         raise ValueError("la resolución debe estar entre 72 y 400 ppp")
@@ -172,7 +172,9 @@ def preparar(entrada: Path, carpeta: Path, *, timeout: float, ppp: int,
         paginas.mkdir()
         if len(escaneos) != len(numeros):
             orden = [*base, "-sPageList=" + ",".join(map(str, escaneos))]
-        _ejecutar([*orden, "-sDEVICE=pnggray", f"-r{ppp}",
+        # La plantilla de extranjería distingue los separadores rojos de la tinta.
+        dispositivo = "png16m" if color else "pnggray"
+        _ejecutar([*orden, f"-sDEVICE={dispositivo}", f"-r{ppp}",
                    "-sOutputFile=pagina-%04d.png", "-f", str(entrada)],
                   paginas, timeout, "rasterizar")
         for n, imagen in _archivos(paginas, escaneos, "png"):

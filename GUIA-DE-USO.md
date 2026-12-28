@@ -476,6 +476,92 @@ lines and changes to reading order against the original. Keep a separate
 RapidOCR transcript. The [local test results](PENDIENTE.md#ocr-language-checks)
 cover horizontal printed text.
 
+### Experimental historical records and forms
+
+Use a regional profile to compare fields in a scanned register. The default
+RapidOCR worker needs its local model files, NumPy and OpenCV. Tesseract runs
+separately on CPU with the requested language (Spanish and English for
+`auto`). If it is unavailable, check `paginas_sin_contraste`. An unavailable
+reader is distinct from a successful empty reading.
+
+```powershell
+.\filex.ps1 --raiz . ocr registro.pdf lectura.txt --paginas 2 --forzar-ocr --perfil-documental registro_historico --salida-json lectura.json
+```
+
+| Profile | Use |
+| --- | --- |
+| `historico_auto` | Look for portrait cards with a diagonal signature area, two-entry registers, ruled tables, columns or line bands. |
+| `registro_historico` | Expect a register. Flag missing grid evidence. |
+| `formulario_historico` | Check card and register templates and flag unconfirmed layouts. |
+| `tabla_historica` | Look for grid intersections without imposing portrait or signature fields. |
+| `manuscrito_latino` | Locate horizontal lines and try bounded context. Uses the standard print reader. |
+| `documento_mixto` | Separate tall Han detections from remaining horizontal bands on mixed pages. |
+
+The six profiles accept RapidOCR to a new TXT file. Omit `por_filas`,
+`perfil_local`, `completar_texto` and `chino_historico`. PDF pages retain
+their native text unless forced. Rasterized pages use color for red rules.
+For MCP, restart the local server after updating the checkout. Call `ocr`
+with absolute paths permitted by the session, then poll `job` with
+`accion="resultado"`. Both switches below default to true for regional
+profiles. CLI equivalents for disabling them are `--no-verificar-cobertura`
+and `--no-recuperar-omisiones`.
+
+```json
+{
+  "entrada": "D:/Archivo/registro.pdf",
+  "salida": "D:/Archivo/lectura.txt",
+  "salida_json": "D:/Archivo/lectura.json",
+  "paginas": "2",
+  "forzar_ocr": true,
+  "perfil_documental": "registro_historico",
+  "verificar_cobertura": true,
+  "recuperar_omisiones": true
+}
+```
+
+The TXT follows proposed region order and retains unassigned RapidOCR lines
+at the end. A field with ink and no alphanumeric reading can receive a
+candidate marked `[Revisar …]`. Verify these candidates, numbers, names and
+signature zones against the original. The optional private JSON
+(`filex.ocr-regiones/1`) keeps the initial readings, boxes, coordinates,
+angles, attempted crops, alerts and comparisons. Coordinates use original
+raster pixels with exclusive right and bottom bounds. Crop transforms map
+pixel centers. Scores depend on the engine. The comparison uses Tesseract
+words grouped from TSV, so spacing can differ from a previous TXT run.
+
+Up to 256 regions and 16 selective RapidOCR retries are proposed per page.
+Dense grids can fall back to horizontal bands marked `tabla_densa_por_filas`.
+This preserves row context but leaves individual cells unverified. A signature
+crop can also contain the printed label. Its angle may differ from the ink.
+Check `regiones_truncadas`, `limite_de_reintentos` and `cajas_sin_region`.
+Each crop is limited to 16 megapixels. Worker evidence is limited to 8 MiB
+per reply and document evidence to 32 MiB. Split dense PDFs with `--paginas`.
+Agreement and its length-based ceiling never certify a transcription.
+
+To recover initial text without inferred region order or retry candidates,
+use `filex.ocr_historico.render(document, original=True)` on the parsed JSON.
+For a private visual review, the following checkout utilities accept trusted
+local files. Use a fresh output directory. The viewer verifies the source and
+raster hashes, requires NumPy and OpenCV, and rasterizes PDF pages with
+Ghostscript. It produces `index.html` and individual crops. The optional
+TrOCR pilot needs an existing local model and a separate environment with
+Pillow, torch, transformers and safetensors. It accepts single-line Latin
+crops. Its output stays separate for review.
+
+```powershell
+python -m bench.scripts.revisar_regiones registro.pdf lectura.json revision --pagina 2
+python -m bench.scripts.probar_htr_local modelo_local revision/renglones candidatos.jsonl
+python -m bench.scripts.diagnostico_lecturas carpeta_de_lecturas_previas --paginas Paginas.csv
+```
+
+The last utility independently summarizes previously saved comparison
+records with `giro`, `rapidocr`, `tesseract` and `comparacion` fields. The
+optional CSV identifies the reviewed subset and verifies its reading hashes.
+Omit the CSV to count all scored readings in the directory. This utility
+does not run OCR. Keep source pages and all related crops together when
+reserving independent evaluation data. Measure omissions, exact numbers,
+name character errors and row associations against reviewed fields.
+
 ### Chinese OCR with editable local review
 
 From the Windows checkout, use the local OCR environment described below.

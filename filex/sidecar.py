@@ -804,7 +804,8 @@ class Registro:
     def procesar(self, motor: str, ruta: str, *, dispositivo: str = "cuda",
                  mpx: float | None = None,
                  timeout: float = TIMEOUT_PETICION_S, por_filas: bool = False,
-                 ppp: int | None = None, evidencia: bool = False) -> dict:
+                 ppp: int | None = None, evidencia: bool = False,
+                 perfil_regional: str | None = None, recortes: list | None = None) -> dict:
         """Una pagina, con la admision **por delante** y el reciclado dentro."""
         if mpx is None:
             mpx = megapixeles(ruta)
@@ -830,6 +831,10 @@ class Registro:
         peticion = {"orden": "ocr", "ruta": os.path.abspath(ruta), "timeout": timeout}
         if evidencia:
             peticion["evidencia"] = True
+        if perfil_regional is not None or recortes is not None:
+            if not evidencia or motor != "rapidocr" or (perfil_regional is not None and recortes is not None):
+                raise ValueError("Las regiones requieren evidencia RapidOCR")
+            peticion.update(perfil_regional=perfil_regional, recortes=recortes)
         if por_filas:
             peticion["por_filas"] = True
         if ppp is not None:
@@ -1051,8 +1056,8 @@ def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
                 perfil: bool = False, chino_v2=None, giro_chino=None) -> None:  # pragma: no cover
     """Carga el motor, dice `listo` y atiende ordenes por lineas de JSON.
 
-    Corre bajo un entorno donde `filex` puede no estar instalado. Solo necesita
-    el módulo vecino de idiomas. La configuracion de RapidOCR es la
+    Corre bajo un entorno donde `filex` puede no estar instalado. Carga los
+    módulos vecinos por ruta absoluta. La configuracion de RapidOCR es la
     vigente de produccion —`PP-OCRv6 small` + R6, `bench/scripts/ocr_motor.py`—,
     la unica pareja con **0 regresiones sobre 15 documentos**; aplicar R6 a otro
     checkpoint es la trampa 17.
@@ -1131,7 +1136,10 @@ def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
         meta.update(modelo="PP-OCRv6 small + R6", idioma="multilingüe",
                     proveedor=proveedor, providers=proveedores, version=ort.__version__)
 
-        def leer(ruta):
+        def leer(ruta, *, evidencia=False):
+            if evidencia:
+                return regional["leer_pagina"](lector, ruta, orden.get("perfil_regional"),
+                                               orden.get("recortes"))
             r = lector(ruta)
             return ordenar(r.txts, getattr(r, "boxes", None)) if r and r.txts else ""
 
@@ -1162,16 +1170,19 @@ def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
         meta.update(modelo="tesseract", idioma=lenguas, proveedor="CPU",
                     version=version.splitlines()[0])
 
-        def leer(ruta):
+        def leer(ruta, *, evidencia=False):
             dpi = []
             if "ppp" in orden:
                 if type(orden["ppp"]) is not int or not 72 <= orden["ppp"] <= 400:
                     raise ValueError("resolución OCR no válida")
                 dpi = ["--dpi", str(orden["ppp"])]
-            return subprocess.check_output(
-                [exe, ruta, "stdout", *opciones, "-l", lenguas, "--psm", "3", *dpi],
+            formato = ["-c", "tessedit_create_tsv=1"] if evidencia else []
+            salida = subprocess.check_output(
+                [exe, ruta, "stdout", *opciones, "-l", lenguas, "--psm", "3", *dpi, *formato],
                 stdin=subprocess.DEVNULL, encoding="utf-8",
-                timeout=max(0.1, orden.get("timeout", TIMEOUT_PETICION_S) - 0.5)).strip()
+                timeout=max(0.1, orden.get("timeout", TIMEOUT_PETICION_S) - 0.5))
+            # A trailing blank word still has a twelfth TSV field.
+            return regional["leer_tsv"](salida) if evidencia else salida.strip()
 
     elif motor == "easyocr":
         lenguas = resolver(motor, idioma)
@@ -1279,6 +1290,7 @@ def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
     sys.stdout.write(json.dumps(meta, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
+    regional = None
     for linea in sys.stdin:
         linea = linea.strip()
         if not linea:
@@ -1295,6 +1307,10 @@ def _trabajador(motor: str, dispositivo: str, idioma: str = "auto", *,
                 ordenar = _leer_filas if orden.get("por_filas") else _leer_columnas
                 datos = None
                 if orden.get("evidencia"):
+                    if motor in ("rapidocr", "tesseract") and regional is None:
+                        from runpy import run_path
+                        regional = run_path(os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                                         "ocr_regional_worker.py"))
                     datos = leer(orden["ruta"], evidencia=True)
                     texto = datos.pop("text")
                 else:
