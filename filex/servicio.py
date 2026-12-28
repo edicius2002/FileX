@@ -712,7 +712,7 @@ class Servicio:
         from . import ocr
         if not isinstance(entrada, str) or not isinstance(salida, str):
             return {"error": "OCR requiere rutas de entrada y salida"}
-        if set(opciones) - set(ocr.OPCIONES):
+        if set(opciones) - set(ocr.OPCIONES + ocr.OPCIONES_REVISION):
             return {"error": "opción OCR desconocida"}
         if any(v is None for v in opciones.values()):
             return {"error": "omite las opciones OCR sin valor"}
@@ -722,7 +722,11 @@ class Servicio:
             ocr.validar(entrada, salida, **opciones)
         except ValueError as exc:
             return {"error": str(exc)}
-        if "salida_json" in opciones and not self.fx.validar(entrada, opciones["salida_json"]):
+        if opciones.get("revision_chino"):
+            adicionales = ocr.rutas_revision(salida, opciones.get("salida_json"))
+        else:
+            adicionales = [opciones["salida_json"]] if "salida_json" in opciones else []
+        if any(not self.fx.validar(entrada, ruta) for ruta in adicionales):
             return self._denegado()
         t = self.trabajos.nuevo("ocr")
 

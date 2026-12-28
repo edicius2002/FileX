@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>FileX · Revisión de chino</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.45 system-ui,sans-serif;color:#183334;background:#f5f6f2;--green:#096b5b;--rule:#d7dfda}
+body,h1,p{margin:0}
+header,nav,.bar,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,nav,footer{padding:12px 3vw}
+header{background:#163c3b;color:white}
+header b{font-size:22px;letter-spacing:-1px}
+header span{color:#c6dcd6}
+h1{font-size:18px;font-weight:600}
+.push{margin-left:auto}
+button,select,.button{cursor:pointer;background:white;color:#1d4543;border:1px solid #cbd7d3;border-radius:7px;padding:7px 12px;font:inherit;font-size:14px;font-weight:550}
+button:hover,select:hover,.button:hover{background:#e3f4ee}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #3f9bcb;outline-offset:2px}
+.primary{color:#113b32;background:#94e4be;border-color:#94e4be}
+main{display:grid;grid-template-columns:1.12fr 1fr;gap:18px;margin:0 3vw;height:calc(100dvh - 181px);min-height:440px}
+section{display:flex;flex-direction:column;min-width:0;overflow:hidden;border-radius:12px;border:1px solid var(--rule);background:white}
+.bar{padding:12px 15px;border-bottom:1px solid var(--rule)}
+#paper{background:#dee5e0;overflow:auto;flex:1;min-height:0}
+#sheet{position:relative;margin:auto}
+#scan{display:block;width:100%;image-orientation:none}
+svg{position:absolute;inset:0;width:100%;height:100%}
+polygon{cursor:pointer;fill:transparent;stroke:#23786477;stroke-width:1;vector-effect:non-scaling-stroke}
+polygon.flag{fill:#e9a73522;stroke:#b06d13}
+polygon:hover,polygon.selected{fill:#20cda440;stroke:var(--green);stroke-width:3}
+#native{padding:30px}
+#review{overflow:auto;min-height:0;flex:1}
+details{margin:10px 14px;padding:10px 12px;background:#f3f6f4;border-radius:8px}
+summary{cursor:pointer;font-weight:600}
+#notices{color:#794410;background:#fff3dc}
+#notices p{margin:8px 0}
+#notices button{padding:2px 7px;margin:2px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:18px/1.6 serif}
+.line{padding:10px 16px;border-left:4px solid transparent;border-bottom:1px solid #e6ede9}
+.line.flag{border-left-color:#dd9836}
+.line.active{background:#ebf8f4;border-left-color:var(--green)}
+.row{color:#546d68;font-size:13px;gap:6px;margin-bottom:6px}
+.row button{padding:3px 8px;font-size:13px}
+.row small{color:#894113;font-size:13px}
+textarea{display:block;resize:vertical;width:100%;border:1px solid #cad8d4;border-radius:6px;padding:7px 10px;font:20px/1.45 "Microsoft YaHei","Noto Sans CJK TC",serif;color:#132928}
+textarea:disabled{color:#7f8983;text-decoration:line-through}
+footer,#meta,#state{font-size:13px;color:#506a64}
+#state{color:#c4e9dd}
+[hidden]{display:none!important}
+@media(max-width:840px){main{grid-template-columns:1fr;height:auto}section:first-child{height:42dvh}section:last-child{height:68dvh}header .push{margin-left:0}header span{display:none}}
+</style>
+<header>
+<b>FileX</b><span>／</span><h1>Revisión de chino</h1>
+<div class="push" id="state" role="status"></div>
+<button id="open">Reanudar</button><input id="file" type="file" accept=".json" hidden>
+<button id="save">Guardar revisión</button><button id="export" class="primary">Exportar TXT ↓</button>
+</header>
+<nav>
+<button id="prev" aria-label="Página anterior">←</button>
+<select id="page" aria-label="Página"></select>
+<button id="next" aria-label="Página siguiente">→</button>
+<span id="meta"></span>
+<button class="push" id="reset">Restaurar página</button>
+</nav>
+<main>
+<section>
+<div class="bar"><strong>Original</strong><span class="push"></span>
+<button id="minus" aria-label="Alejar">−</button><button id="fit" title="Ajustar al ancho">100 %</button><button id="plus" aria-label="Acercar">+</button></div>
+<div id="paper"><div id="sheet"><img id="scan" alt="Página original"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<p id="native">Esta página conserva la capa de texto del PDF. Para ver la imagen, repite la lectura con <code>--forzar-ocr</code>.</p></div>
+</section>
+<section>
+<div class="bar"><strong>Transcripción</strong><span id="count" class="push"></span><button id="order">Orden del detector</button></div>
+<div id="review">
+<details id="notices" open><summary></summary><div id="warnings"></div></details>
+<details id="second"><summary></summary><pre id="other" lang="zh"></pre></details>
+<div id="lines"></div>
+</div>
+</section>
+</main>
+<footer>Documento privado · Los avisos se refieren al OCR original. Guarda la revisión en JSON antes de cerrar. El TXT incluye todas las páginas.</footer>
+<script id="data" type="application/json"><!--FILEX_DATA--></script>
+<script>
+"use strict";
+const by=id=>document.getElementById(id);
+const doc=JSON.parse(by("data").textContent);
+const fresh=p=>({lines:p.lines.length?[...p.lines]:[""],order:p.order.length?[...p.order]:[0],omit:[]});
+let edits=doc.pages.map(fresh), index=0, dirty=false, zoom=100;
+const current=()=>doc.pages[index], draft=()=>edits[index];
+const labels={vertical_rtl:"Vertical",horizontal:"Horizontal",table:"Tabla",mixed:"Mixta",abstain:"Orientación incierta"};
+const profile={chino_moderno:"Impreso",chino_registros:"Registros",chino_manuscrito:"Manuscrito · lector de imprenta",chino_historico:"Histórico",chino_mixto:"Mixto",chino_auto:"Automático"};
+const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+function button(text,title,action){
+ const b=node("button",text); b.title=title; b.setAttribute("aria-label",title); b.onclick=action; return b;
+}
+function changed(){
+ dirty=true;by("state").textContent="Cambios sin guardar";
+}
+function focusLine(i,source){
+ document.querySelectorAll(".active,.selected").forEach(el=>el.classList.remove("active","selected"));
+ const line=by("line"+i), box=by("box"+i);
+ line.classList.add("active");box?.classList.add("selected");
+ if(source!=="text")line.scrollIntoView({block:"nearest"});
+ if(source!=="image")box?.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+function scale(n){
+ zoom=Math.max(50,Math.min(400,n));by("sheet").style.width=zoom+"%";by("fit").textContent=zoom+" %";
+}
+function drawImage(p,flags){
+ by("sheet").hidden=!p.image;by("native").hidden=!!p.image;
+ for(const id of ["minus","fit","plus"])by(id).disabled=!p.image;
+ by("map").replaceChildren();by("scan").removeAttribute("src");
+ if(!p.image)return;
+ by("scan").src=p.image;
+ by("map").setAttribute("viewBox","0 0 "+p.size.join(" "));
+ p.polygons.forEach((points,i)=>{
+   if(!points)return;
+   const box=document.createElementNS("http://www.w3.org/2000/svg","polygon");
+   box.id="box"+i;box.setAttribute("points",points.map(x=>x.join(",")).join(" "));
+   if(flags.has(i))box.classList.add("flag");
+   box.onclick=()=>focusLine(i,"image");by("map").append(box);
+ });
+}
+function drawLines(){
+ const p=current(), d=draft(), list=by("lines");
+ list.replaceChildren();
+ const flags=new Set(p.alerts.flatMap(a=>a[0]));
+ by("count").textContent=(d.order.length-d.omit.length)+" líneas";
+ const original=d.order.every((i,k)=>i===k);
+ by("order").textContent=original?"Orden de lectura":"Orden del detector";
+ by("order").disabled=original&&p.order.every((i,k)=>i===k);
+ by("order").onclick=()=>{
+   d.order=original?fresh(p).order:d.order.map((_,i)=>i);changed();drawLines();
+ };
+ d.order.forEach((i,k)=>{
+   const line=node("div",""),row=node("div",""),input=node("textarea","");
+   line.id="line"+i;line.className="line"+(flags.has(i)?" flag":"");row.className="row";
+   row.append(node("span","Línea "+(k+1)));
+   if(flags.has(i))row.append(node("small","Revisar"));
+   const spacer=node("span","");spacer.className="push";row.append(spacer);
+   const omitted=d.omit.includes(i);
+   if(p.headings.includes(i)){
+     const flip=button("Invertir título","Invertir los caracteres del encabezado",()=>{
+       d.lines[i]=Array.from(d.lines[i]).reverse().join("");changed();drawLines();focusLine(i);
+     });flip.disabled=omitted;row.append(flip);
+   }
+   for(const [sign,step,title] of [["↑",-1,"Subir"],["↓",1,"Bajar"]]){
+     const j=k+step,b=button(sign,title+" línea "+(k+1),()=>{
+       [d.order[k],d.order[j]]=[d.order[j],i];changed();drawLines();focusLine(i);
+     });b.disabled=j<0||j>=d.order.length;row.append(b);
+   }
+   row.append(button(omitted?"Incluir":"Omitir","Cambiar inclusión de línea "+(k+1),()=>{
+     d.omit=omitted?d.omit.filter(n=>n!==i):[...d.omit,i];changed();drawLines();focusLine(i);
+   }));
+   input.setAttribute("aria-label","Texto de línea "+(k+1));input.lang="zh";input.spellcheck=false;
+   input.disabled=omitted;input.value=d.lines[i];input.title=p.lines[i]??"";
+   input.rows=Math.min(6,Math.max(1,Math.ceil(input.value.length/22),input.value.split("\n").length));
+   input.onfocus=()=>focusLine(i,"text");
+   input.oninput=()=>{d.lines[i]=input.value;changed()};
+   line.append(row,input);list.append(line);
+ });
+}
+function show(n){
+ index=n;const p=current();
+ by("page").selectedIndex=index;by("prev").disabled=!index;by("next").disabled=index===doc.pages.length-1;
+ by("meta").textContent=[profile[doc.profile],p.engine,p.image?labels[p.layout]:"Texto nativo",p.view==="columns"?"Lectura inicial en columnas de derecha a izquierda":"Lectura inicial en orden original"].join(" · ");
+ by("notices").hidden=!p.alerts.length;
+ by("notices").querySelector("summary").textContent="Avisos de revisión ("+p.alerts.length+")";
+ by("warnings").replaceChildren();
+ for(const [ids,message] of p.alerts){
+   const row=node("p",message+" ");
+   if(ids.length){
+     let pos=0;
+     const jump=button("Ver zonas ("+ids.length+")","Recorrer zonas señaladas",()=>{
+       focusLine(ids[pos]);jump.textContent="Zona "+(pos+1)+" de "+ids.length;pos=(pos+1)%ids.length;
+     });row.append(jump);
+   }
+   by("warnings").append(row);
+ }
+ by("second").hidden=p.other===null;
+ by("second").querySelector("summary").textContent="Segunda lectura · "+p.otherEngine;
+ by("other").textContent=p.other??"";
+ drawImage(p,new Set(p.alerts.flatMap(a=>a[0])));drawLines();scale(100);
+ by("review").scrollTop=by("paper").scrollTop=by("paper").scrollLeft=0;
+}
+function download(name,text,type){
+ const a=node("a","");a.href=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"}));
+ a.download="filex-"+doc.id.slice(0,10)+name;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function checkEdits(){
+ if(edits.every(valid))return true;
+ alert("Quita los saltos de página y caracteres de control de las líneas editadas antes de descargar.");
+ return false;
+}
+by("export").onclick=()=>{
+ if(!checkEdits())return;
+ download("-revisado.txt",edits.map(d=>{
+   const omitted=new Set(d.omit);
+   return d.order.filter(i=>!omitted.has(i)).map(i=>d.lines[i]).join("\n");
+ }).join("\n\f\n"),"text/plain");
+};
+by("save").onclick=()=>{
+ if(!checkEdits())return;
+ const data=JSON.stringify({schema:"filex.revision-chino/1",id:doc.id,edits});
+ if(new Blob([data]).size>64*1024*1024){alert("La revisión supera 64 MiB. Reduce las ediciones o exporta el TXT.");return}
+ download("-revision.json",data,"application/json");
+ dirty=false;by("state").textContent="Descarga solicitada";
+};
+function valid(d,n){
+ const count=Math.max(1,doc.pages[n].lines.length);
+ const indices=a=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(i=>Number.isInteger(i)&&i>=0&&i<count);
+ return d&&indices(d.order)&&d.order.length===count&&indices(d.omit)&&Array.isArray(d.lines)&&
+    d.lines.length===count&&d.lines.every(t=>typeof t==="string"&&!/[\x00\f\r]/.test(t));
+}
+by("open").onclick=()=>by("file").click();
+by("file").onchange=async e=>{
+ const file=e.target.files[0];e.target.value="";
+ if(!file)return;
+ try{
+   if(file.size>64*1024*1024)throw Error();
+   const saved=JSON.parse(await file.text());
+   if(saved.schema!=="filex.revision-chino/1"||saved.id!==doc.id||!Array.isArray(saved.edits)||
+      saved.edits.length!==doc.pages.length||!saved.edits.every(valid))throw Error();
+   if(dirty&&!confirm("¿Sustituir los cambios sin guardar?"))return;
+   edits=saved.edits;dirty=false;show(index);by("state").textContent="Revisión cargada";
+ }catch{alert("Revisión inválida o de otro documento. Elige el JSON guardado desde este visor.")}
+};
+by("reset").onclick=()=>{
+ if(confirm("¿Descartar las correcciones de esta página?")){edits[index]=fresh(current());changed();show(index)}
+};
+by("minus").onclick=()=>scale(zoom-25);by("plus").onclick=()=>scale(zoom+25);by("fit").onclick=()=>scale(100);
+by("prev").onclick=()=>show(index-1);by("next").onclick=()=>show(index+1);
+doc.pages.forEach((p,n)=>by("page").add(new Option("Página "+p.number+" · "+(n+1)+"/"+doc.pages.length)));
+by("page").onchange=e=>show(e.target.selectedIndex);
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+show(0);
+</script>
+</html>

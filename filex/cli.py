@@ -125,12 +125,14 @@ def _ocr(fx: FileX, args) -> int:
         datos = ocr.reconocer(fx, args.entrada, args.salida, motor=args.motor,
                               dispositivo=args.dispositivo, idioma=args.idioma,
                               timeout=args.timeout if args.timeout is not None else (
-                                  600.0 if args.chino_historico or args.perfil_documental else 120.0),
+                                  600.0 if args.chino_historico or args.perfil_documental
+                                  or args.revision_chino else 120.0),
                               ppp=args.ppp,
                               paginas=args.paginas, forzar_ocr=args.forzar_ocr,
                               perfil_local=args.perfil_local, por_filas=args.por_filas,
                               completar_texto=args.completar_texto, chino_historico=args.chino_historico,
-                              perfil_documental=args.perfil_documental, salida_json=args.salida_json)
+                              perfil_documental=args.perfil_documental, salida_json=args.salida_json,
+                              revision_chino=args.revision_chino, contrastar_chino=args.contrastar_chino)
     except (KeyboardInterrupt, InterruptedError):
         codigo, motivo = 130, "OCR cancelado"
     except FileExistsError:
@@ -160,6 +162,12 @@ def _ocr(fx: FileX, args) -> int:
                 print(f"Perfil OCR {perfil['estado']} · {perfil['huella']}")
             if datos.get("ruta_json"):
                 print(f"Evidencia local {datos['ruta_json']}")
+            if datos.get("ruta_revision"):
+                print(f"Visor privado {datos['ruta_revision']} · {datos['alertas_revision']} avisos")
+            if datos.get("contraste_chino"):
+                print(f"Segunda lectura {datos['contraste_chino']} · {datos['proveedor_contraste']}")
+                if datos.get("aviso_contraste"):
+                    print(datos["aviso_contraste"])
             if datos["aviso"]:
                 print(datos["aviso"])
             for fila in datos["paginas"]:
@@ -315,7 +323,11 @@ def construir_parser() -> argparse.ArgumentParser:
                         "original. Sin lector especializado de manuscritos. Solo histórico y registros "
                         "admiten --chino-historico v6, v6-server o v5-mobile.")
     o.add_argument("--salida-json", metavar="RUTA",
-                   help="Evidencia privada .json junto al TXT. Requiere --perfil-documental.")
+                   help="Evidencia privada .json. Requiere --perfil-documental o --revision-chino.")
+    o.add_argument("--revision-chino", action="store_true",
+                   help="Crear TXT, JSON y visor HTML privado editable. Usa chino_auto por defecto.")
+    o.add_argument("--contrastar-chino", action="store_true",
+                   help="Añadir otra lectura PP al visor de --revision-chino. Requiere más tiempo.")
     o.add_argument("--chino-historico", choices=CHINO_HISTORICO, nargs="?", const="v6",
                    help="TXT vertical experimental. Por defecto v6 con CUDA y alternativa CPU. "
                         "Consenso compara v6, v6-server y GLM sin sustituir texto.")

@@ -24,4 +24,4 @@ packages = ["filex"]
 include-package-data = false
 
 [tool.setuptools.package-data]
-filex = ["sondeo/*.json"]
+filex = ["sondeo/*.json", "visor_chino.html"]

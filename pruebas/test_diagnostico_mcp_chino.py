@@ -58,7 +58,8 @@ class Contract(TestCase):
         report = probe.contract()
         self.assertEqual(report["filex"], report["server"])
         self.assertEqual(report["catalog_sha256"], report["wire_sha256"])
-        self.assertEqual(report["fields"], sorted(["entrada", "salida", *ocr.OPCIONES]))
+        self.assertEqual(report["fields"], sorted(["entrada", "salida", *ocr.OPCIONES,
+                                                    "revision_chino", "contrastar_chino"]))
         for source in ("core", "cli", "catalog", "wire"):
             self.assertEqual(report[source], READERS, source)
         expected = {}
