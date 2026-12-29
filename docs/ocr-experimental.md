@@ -1,6 +1,6 @@
 # Segunda lectura experimental de OCR
 
-Los cinco modos se piden a la herramienta MCP `ocr` mediante `experimental` o a la CLI mediante `--experimental`. Cada trabajo acepta un solo modo. En esta instalación local se ejecutan en CPU. El OCR habitual conserva su comportamiento cuando se omite la opción.
+Los cinco modos se piden a la herramienta MCP `ocr` mediante `experimental` o a la CLI mediante `--experimental`. Cada trabajo acepta un solo modo. Con los modos experimentales, `auto` y `cpu` usan CPU. Para activar CUDA solicita `dispositivo="cuda"` en MCP o `--dispositivo cuda` en la CLI. El OCR habitual conserva su comportamiento.
 
 | Modo | Uso | Evidencia |
 | --- | --- | --- |
@@ -10,6 +10,14 @@ Los cinco modos se piden a la herramienta MCP `ocr` mediante `experimental` o a 
 | `experimental_manuscrito` | Renglones latinos | Contrasta la lectura regional con Kraken M7b. Solo propone texto con letras y tinta suficiente. No se entrenó con las correcciones del usuario. |
 | `experimental_consenso` | Documentos históricos con regiones | Compara el original de RapidOCR y Tesseract por región. Solo propone coincidencias tras normalizar Unicode y espacios. |
 
+## Aceleración CUDA
+
+La lectura base usa PP-OCRv6 o RapidOCR en CUDA. En R6 y R8, ONNX Runtime procesa NDL30 y Hanzi y PyTorch procesa EasyOCR. En `experimental_agn_cpu` se mantiene el nombre histórico y TrOCR admite CUDA. El modo manuscrito ejecuta Kraken M7b en CUDA. Tesseract, la segmentación y las reglas de comparación siguen en CPU. En consenso solo se acelera RapidOCR.
+
+FileX mantiene una reserva de GPU durante ambas lecturas. Si la GPU está ocupada, falta VRAM o falla un modelo solicitado, el trabajo falla sin publicar salidas parciales. Para volver a intentarlo en CPU, solicita `cpu`. Los PDF con texto nativo pueden omitir por completo el reconocimiento.
+
+En el JSON, `segunda_lectura.dispositivo_pedido` e `inferencias_cuda` aparecen al pedir CUDA. El contador por etapa registra llamadas a modelos con CUDA, incluidas las que agrupan varios caracteres. `columnas` corresponde a NDL30, `easy` a EasyOCR y los contadores de R6 y R8 a las consultas de Hanzi. Un cero indica que esa etapa omitió el modelo. Si no hubo inferencias de segunda lectura en CUDA, `segunda_lectura.dispositivo` indica `cpu`, incluso cuando la lectura base se aceleró. Es el caso del consenso y puede ocurrir si faltan regiones aptas.
+
 ## Ejemplo MCP con un recorte
 
 ```json
@@ -17,6 +25,7 @@ Los cinco modos se piden a la herramienta MCP `ocr` mediante `experimental` o a 
   "entrada": "D:/ejemplos/edad.png",
   "salida": "D:/ejemplos/edad-revision.txt",
   "experimental": "experimental_agn_cpu",
+  "dispositivo": "cuda",
   "campo_agn": "edad"
 }
 ```
@@ -26,8 +35,7 @@ Usa rutas autorizadas y nuevas para las salidas. Consulta `job` con el identific
 ## Ejemplo local
 
 ```powershell
-$fx = "$env:LOCALAPPDATA/FileX/mcp/ocr-experimental-1c22793/filex.ps1"
-& $fx ocr D:/ejemplos/columna.png D:/ejemplos/columna-revision.txt --experimental experimental_chino_r6
+& .\filex.ps1 ocr D:/ejemplos/columna.png D:/ejemplos/columna-revision.txt --experimental experimental_chino_r8 --dispositivo cuda
 ```
 
 En PDF puedes escoger un intervalo con `paginas`. La capa de texto nativo se conserva y se omite de la segunda lectura salvo que pidas `forzar_ocr`. Los controles de rutas y publicación conjunta se aplican también al JSON.

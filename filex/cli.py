@@ -526,7 +526,7 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
     o.add_argument("--experimental", choices=EXPERIMENTALES,
-                   help="Segunda lectura CPU en JSON privado. Conserva el TXT base.")
+                   help="Segunda lectura en JSON privado. CPU por defecto, CUDA con --dispositivo cuda.")
     o.add_argument("--campo-agn", choices=CAMPOS_AGN,
                    help="Usar la imagen completa como recorte de un solo campo AGN.")
     o.add_argument("--perfil-documental", choices=PERFILES,
@@ -556,7 +556,7 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
                    help="auto conserva la configuración del motor. zh-Hans es chino simplificado "
                         "y zh-Hant, tradicional. RapidOCR y PaddleOCR usan su modelo multilingüe.")
     o.add_argument("--dispositivo", choices=DISPOSITIVOS, default="auto",
-                   help="auto intenta CUDA con RapidOCR. CUDA explícita también admite PaddleOCR y EasyOCR.")
+                   help="auto usa CPU en modos experimentales e intenta CUDA con RapidOCR habitual.")
     o.add_argument("--ppp", type=int, default=200, help="resolución PDF, de 72 a 400 (200)")
     o.add_argument("--paginas", metavar="N[-M]",
                    help="página o intervalo inclusivo de un PDF (ej. 3 o 2-4, máximo 100 páginas)")
