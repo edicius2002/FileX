@@ -102,13 +102,15 @@ python -X utf8 scripts/matriz_rutas.py --grupo B3 --ejecutar --auditar --sin-ocr
 
 **Archivos** — Ampliar el workspace de `Cargo.toml` y crear `crates/filex-probe/Cargo.toml`, `crates/filex-probe/src/main.rs`, `bench/migracion/latencia.py`, `bench/migracion/decision.md` y `pruebas/test_migracion_latencia.py`. Mantener el prototipo fuera del paquete de producción.
 
-- [ ] Escribir `test_excluye_salida_sin_verificar` y `test_compara_mismo_motor_y_parametros`. Ejecutar `python -m unittest pruebas.test_migracion_latencia -v` y comprobar el fallo inicial.
-- [ ] Implementar `medir(modo: str, entradas: list[str], repeticiones: int) -> list[dict]`. Comparar CLI Python nueva, instancia Python reutilizada, API local persistente y prototipo Rust compilado en modo release. Medir desde la petición hasta la salida verificada, incluyendo el arranque cuando corresponda.
-- [ ] Limitar el prototipo a PNG → WebP con ImageMagick. Medir por separado descubrimiento, lectura de cabeceras, ejecución y comprobación. Pasar cada salida por el mismo verificador de referencia. Si falta el censo de escritura, declarar cobertura parcial y excluir el caso de la comparación de paridad completa.
-- [ ] Ejecutar `cargo test -p filex-probe`, `cargo build --release -p filex-probe` y la prueba Python anterior. Comprobar que una extensión falsa y una salida corrupta invalidan el ensayo.
-- [ ] Ejecutar `python -m bench.migracion.latencia --repeticiones 30 --lotes 1 100 1000` en Windows y Linux. Alternar el orden, separar tres calentamientos, repetir en dos sesiones y fijar imágenes, versiones, almacenamiento y trabajadores. Medir p50, p95, CPU, memoria máxima del árbol de procesos, bytes, cobertura y propiedades de salida.
-- [ ] Registrar la decisión por carga en `decision.md`. Separar beneficios por persistencia, por lenguaje y por diferencias de motor. Guardar el prototipo y las mediciones como cambio independiente.
+- [x] Escribir `test_excluye_salida_sin_verificar` y `test_compara_mismo_motor_y_parametros`. Ejecutar `python -m unittest pruebas.test_migracion_latencia -v` y comprobar el fallo inicial.
+- [x] Implementar `medir(modo: str, entradas: list[str], repeticiones: int) -> list[dict]`. Comparar CLI Python nueva, instancia Python reutilizada, API local persistente y prototipo Rust compilado en modo release. Medir desde la petición hasta la salida verificada, incluyendo el arranque cuando corresponda.
+- [x] Limitar el prototipo a PNG → WebP con ImageMagick. Medir por separado descubrimiento, lectura de cabeceras, ejecución y comprobación. Pasar cada salida por el mismo verificador de referencia. Si falta el censo de escritura, declarar cobertura parcial y excluir el caso de la comparación de paridad completa.
+- [x] Ejecutar `cargo test -p filex-probe`, `cargo build --release -p filex-probe` y la prueba Python anterior. Comprobar que una extensión falsa y una salida corrupta invalidan el ensayo.
+- [ ] Ejecutar `python -m bench.migracion.latencia --repeticiones 30 --lotes 1 100 1000 --salida .filex-cache/medicion-01` en Windows y Linux. Alternar el orden, separar tres calentamientos, repetir en dos sesiones y fijar imágenes, versiones, almacenamiento y trabajadores. Medir p50, p95, CPU, memoria máxima del árbol de procesos, bytes, cobertura y propiedades de salida.
+- [x] Registrar la decisión por carga en `decision.md`. Separar beneficios por persistencia, por lenguaje y por diferencias de motor. Guardar el prototipo y las mediciones como cambio independiente.
 - [ ] Antes de financiar B o cada módulo de D, medir su contribución a la carga de referencia con Python persistente y el mismo número de trabajadores. Medir lectura, copias y cruce PyO3 juntos para cada formato de B. Para D, aislar planificación, verificación y ejecución. Si la cuota medida impide el beneficio propuesto en tiempo y no hay hipótesis de ahorro de memoria, posponer ese módulo. Confirmar el beneficio de extremo a extremo antes de activarlo. El prototipo PNG → WebP no autoriza otros formatos.
+
+**Piloto del 28 de diciembre** — [Mediciones y decisión provisional](../../../bench/migracion/decision.md). Dos sesiones por sistema con una imagen favorecen reutilizar Python. Los lotes son pruebas funcionales. Quedan pendientes las series completas, los máximos de memoria y el perfil por módulo. C1 puede avanzar.
 
 **Punto de decisión propuesto** — Para sustituir un módulo, exigir la misma cobertura y una reducción repetible de al menos 20 % en p50 o memoria máxima de la carga elegida, sin empeorar p95 más de 5 %. Si el beneficio solo aparece frente a un proceso nuevo, priorizar la reutilización de Python. Si hay ruido o faltan verificaciones, repetir antes de decidir. El escritorio puede avanzar desde A1.
 
@@ -239,4 +241,4 @@ El escritorio puede pedir los destinos de PNG con este mensaje.
 - [ ] Explicar cualquier diferencia de ruta, cobertura, bytes, contenido o consumo de memoria. Impedir que un aviso desaparezca sin una prueba que justifique el cambio.
 - [ ] Ensayar la reversión antes de activar una nueva implementación por defecto. Actualizar esta lista y la guía al cerrar cada entrega.
 
-**Primer entregable recomendado** — Abrir el cambio A1 con casos de referencia y el inventario reproducible. El primer cambio de producción se elige al revisar las mediciones de A2.
+**Siguiente entrega recomendada** — Implementar C1 con Python persistente y comprobar la recuperación de trabajos antes de permitir escrituras. Completar A2 antes de sustituir módulos de producción.
