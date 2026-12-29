@@ -5,9 +5,7 @@ fn context() -> tauri::Context<tauri::Wry> {
 }
 
 fn main() {
-    tauri::Builder::default()
-        .run(context())
-        .expect("FileX desktop could not start");
+    filex_desktop::run(context());
 }
 
 #[cfg(all(test, feature = "custom-protocol"))]

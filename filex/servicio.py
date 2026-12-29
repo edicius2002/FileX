@@ -162,10 +162,14 @@ class Trabajos:
 
     def nuevo(self, tipo: str) -> Trabajo:
         t = Trabajo(id=uuid.uuid4().hex[:12], tipo=tipo)
+        self._registrar(t)
+        return t
+
+    def _registrar(self, t: Trabajo) -> None:
+        """Allow a transport to durably reserve the ID before worker startup."""
         with self._lock:
             self._t[t.id] = t
         self.volcar(t)
-        return t
 
     def get(self, jid: str) -> Trabajo | None:
         with self._lock:

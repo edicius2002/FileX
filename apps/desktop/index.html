@@ -10,8 +10,11 @@
     <main>
       <img src="/src/filex.svg?no-inline" alt="" width="72" height="72">
       <h1>FileX</h1>
-      <p id="status">Loading the desktop preview…</p>
-      <p>File conversion is available through the FileX CLI.</p>
+      <p id="status" role="status">Desktop preview</p>
+      <p>Choose a folder to read and a folder for results.<br>
+        This check lists available PNG conversions without writing a file.</p>
+      <button id="connect" type="button" hidden>Choose folders</button>
+      <p id="detail" aria-live="polite"></p>
     </main>
   </body>
 </html>

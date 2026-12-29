@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FileX desktop JSON Lines v1",
+  "oneOf": [{"$ref":"#/$defs/request"},{"$ref":"#/$defs/response"}],
+  "$defs": {
+    "path": {"type":"string","minLength":1},
+    "format": {"type":"string","pattern":"^[a-zA-Z0-9]{1,16}$"},
+    "id": {"type":"string","pattern":"^[a-zA-Z0-9_-]{1,64}$"},
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version","id","metodo","args"],
+      "properties": {
+        "version": {"const":1},
+        "id": {"$ref":"#/$defs/id"},
+        "metodo": {"type":"string"},
+        "args": {"type":"object"}
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "metodo": {"const":"inspect"},
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["ruta"],
+              "properties": {"ruta":{"$ref":"#/$defs/path"}}
+            }
+          }
+        },
+        {
+          "properties": {
+            "metodo": {"const":"list_targets"},
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["formato_origen"],
+              "properties": {"formato_origen":{"$ref":"#/$defs/format"},"formato_destino":{"$ref":"#/$defs/format"}}
+            }
+          }
+        },
+        {
+          "properties": {
+            "metodo": {"const":"convert"},
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entrada","salida"],
+              "properties": {
+                "entrada": {"$ref":"#/$defs/path"},
+                "salida": {"$ref":"#/$defs/path"},
+                "formato_destino": {"$ref":"#/$defs/format"},
+                "parametros": {"type":"object"},
+                "timeout_s": {"type":"number","exclusiveMinimum":0,"maximum":900},
+                "todas_las_paginas": {"type":"boolean"}
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "metodo": {"const":"job"},
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["job_id"],
+              "properties": {
+                "job_id": {"type":"string","pattern":"^[a-f0-9]{12}$"},
+                "accion": {"enum":["estado","resultado","cancelar"]},
+                "pagina_fallos": {"type":"integer","minimum":1}
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "metodo": {"const":"batch"},
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entradas","directorio_salida","formato_destino"],
+              "properties": {
+                "entradas": {"type":"array","items":{"$ref":"#/$defs/path"},"minItems":1},
+                "directorio_salida": {"$ref":"#/$defs/path"},
+                "formato_destino": {"$ref":"#/$defs/format"},
+                "parametros": {"type":"object"},
+                "reintentos": {"type":"integer","minimum":0,"maximum":2}
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "metodo": {"const":"ocr"},
+            "args": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["entrada","salida"],
+              "properties": {
+                "entrada": {"$ref":"#/$defs/path"},
+                "salida": {"$ref":"#/$defs/path"},
+                "motor": {"type":"string"},
+                "dispositivo": {"type":"string"},
+                "ppp": {"type":"integer"},
+                "paginas": {"type":"string"},
+                "forzar_ocr": {"type":"boolean"},
+                "perfil_local": {"type":"boolean"},
+                "por_filas": {"type":"boolean"},
+                "completar_texto": {"type":"boolean"},
+                "idioma": {"type":"string"},
+                "chino_historico": {"type":"string"},
+                "perfil_documental": {"type":"string"},
+                "salida_json": {"$ref":"#/$defs/path"},
+                "chino_v2": {"type":"string"},
+                "giro_chino": {"type":"string"},
+                "verificar_cobertura": {"type":"boolean"},
+                "recuperar_omisiones": {"type":"boolean"},
+                "revision_chino": {"type":"boolean"},
+                "contrastar_chino": {"type":"boolean"}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version","id","resultado"],
+          "properties": {
+            "version": {"const":1},
+            "id": {"$ref":"#/$defs/id"},
+            "resultado": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "n": {"type":"number"},
+                "ms": {"type":"number"},
+                "ms_motor": {"type":"number"},
+                "inspect_ms": {"type":"number"},
+                "sondeo_ms": {"type":"number"},
+                "bytes": {"type":"number"},
+                "ancho": {"type":"number"},
+                "alto": {"type":"number"},
+                "duracion_s": {"type":"number"},
+                "n_imagenes": {"type":"number"},
+                "paginas": {"type":"number"},
+                "caracteres": {"type":"number"},
+                "fallidos": {"type":"number"},
+                "convertidos": {"type":"number"},
+                "pagina_fallida": {"type":"number"},
+                "siguiente_pagina_fallos": {"type":"number"},
+                "reintentos_realizados": {"type":"number"},
+                "saltos": {"type":"number"},
+                "canales": {"type":"number"},
+                "frecuencia_hz": {"type":"number"},
+                "bits": {"type":"number"},
+                "ok": {"type":"boolean"},
+                "posible": {"type":"boolean"},
+                "tiene_alfa": {"type":"boolean"},
+                "motor_detenido": {"type":"boolean"},
+                "incierto": {"type":"boolean"},
+                "huerfano": {"type":"boolean"},
+                "aviso": {"type":"boolean"},
+                "job_id": {"type":"string"},
+                "estado": {"type":"string"},
+                "veredicto": {"type":"string"},
+                "firma": {"type":"string"},
+                "origen": {"type":"string"},
+                "destino": {"type":"string"},
+                "ruta_salida": {"type":"string"},
+                "directorio_salida": {"type":"string"},
+                "motor": {"type":"string"},
+                "dispositivo": {"type":"string"},
+                "patron": {"type":"string"},
+                "motores": {"type":"array","items":{"type":"string"}},
+                "destinos": {"type":"array","items":{"type":"string"}},
+                "camino": {"type":"array","items":{"type":"string"}},
+                "evidencia": {"type":"array","items":{"type":"string"}},
+                "primeras_rutas": {"type":"array","items":{"type":"string"}},
+                "hallazgos": {"type":"array","items":{"type":"string"}},
+                "veredictos": {"type":"object","additionalProperties":{"type":"integer"}},
+                "fallos": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["indice"],
+                    "properties": {"indice":{"type":"integer"}},
+                    "additionalProperties": false
+                  }
+                },
+                "sin_verificar": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["paso","controles"],
+                    "properties": {"paso":{"type":"integer"},"controles":{"type":"array","items":{"type":"string"}}},
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version","id","error"],
+          "properties": {
+            "version": {"const":1},
+            "id": {"anyOf":[{"$ref":"#/$defs/id"},{"const":""}]},
+            "error": {
+              "enum": [
+                "peticion_invalida",
+                "operacion_rechazada",
+                "ocupado",
+                "desconocido",
+                "conflicto",
+                "sin_sesion",
+                "error_interno"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
