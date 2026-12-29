@@ -780,7 +780,7 @@ class Servicio:
         from . import ocr
         if not isinstance(entrada, str) or not isinstance(salida, str):
             return {"error": "OCR requiere rutas de entrada y salida"}
-        if set(opciones) - set(ocr.OPCIONES + ocr.OPCIONES_REVISION):
+        if set(opciones) - set(ocr.OPCIONES + ocr.OPCIONES_REVISION + ("experimental", "campo_agn")):
             return {"error": "opción OCR desconocida"}
         if any(v is None for v in opciones.values()):
             return {"error": "omite las opciones OCR sin valor"}
@@ -790,6 +790,8 @@ class Servicio:
             ocr.validar(entrada, salida, **opciones)
         except ValueError as exc:
             return {"error": str(exc)}
+        if opciones.get("experimental"):
+            opciones.setdefault("salida_json", ocr.rutas_revision(salida)[0])
         if opciones.get("revision_chino"):
             adicionales = list(ocr.rutas_revision(salida, opciones.get("salida_json")))
         else:
@@ -802,7 +804,7 @@ class Servicio:
 
         def corre():
             try:
-                timeout = 600.0 if opciones.get("chino_v2") else TIMEOUT_MCP
+                timeout = 600.0 if opciones.get("chino_v2") or opciones.get("experimental") else TIMEOUT_MCP
                 info = ocr.reconocer_trabajo(self.fx, entrada, salida, opciones, timeout)
             except _conf.Denegado:
                 info = {"ok": False, "motivo": _conf.MENSAJE_OPACO}
