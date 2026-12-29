@@ -126,11 +126,12 @@ def _ocr(fx: FileX, args) -> int:
                               dispositivo=args.dispositivo, idioma=args.idioma,
                               timeout=args.timeout if args.timeout is not None else (
                                   600.0 if args.chino_historico or args.perfil_documental
-                                  or args.revision_chino or args.chino_v2 else 120.0),
+                                  or args.revision_chino or args.chino_v2 or args.experimental else 120.0),
                               ppp=args.ppp,
                               paginas=args.paginas, forzar_ocr=args.forzar_ocr,
                               perfil_local=args.perfil_local, por_filas=args.por_filas,
                               completar_texto=args.completar_texto, chino_historico=args.chino_historico,
+                              experimental=args.experimental, campo_agn=args.campo_agn,
                               perfil_documental=args.perfil_documental, salida_json=args.salida_json,
                               revision_chino=args.revision_chino, contrastar_chino=args.contrastar_chino,
                               chino_v2=args.chino_v2, giro_chino=args.giro_chino,
@@ -513,6 +514,8 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     from .ocr import (
         CHINO_HISTORICO,
         CHINO_V2,
+        EXPERIMENTALES,
+        CAMPOS_AGN,
         DISPOSITIVOS,
         ENTORNOS,
         GIROS_CHINO,
@@ -522,6 +525,10 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     o.add_argument("entrada")
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
+    o.add_argument("--experimental", choices=EXPERIMENTALES,
+                   help="Segunda lectura CPU en JSON privado. Conserva el TXT base.")
+    o.add_argument("--campo-agn", choices=CAMPOS_AGN,
+                   help="Usar la imagen completa como recorte de un solo campo AGN.")
     o.add_argument("--perfil-documental", choices=PERFILES,
                    help="TXT experimental. Los perfiles chino_* usan PP. Los demás analizan regiones "
                         "con RapidOCR y contraste Tesseract. Sin lector manuscrito especializado.")

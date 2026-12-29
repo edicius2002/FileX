@@ -59,7 +59,8 @@ class Contract(TestCase):
         self.assertEqual(report["filex"], report["server"])
         self.assertEqual(report["catalog_sha256"], report["wire_sha256"])
         self.assertEqual(report["fields"], sorted(["entrada", "salida", *ocr.OPCIONES,
-                                                    "revision_chino", "contrastar_chino"]))
+                                                    "revision_chino", "contrastar_chino",
+                                                    "experimental", "campo_agn"]))
         for source in ("core", "cli", "catalog", "wire"):
             self.assertEqual(report[source], READERS, source)
         expected = {}
