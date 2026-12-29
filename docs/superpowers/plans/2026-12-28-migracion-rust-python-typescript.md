@@ -112,6 +112,8 @@ python -X utf8 scripts/matriz_rutas.py --grupo B3 --ejecutar --auditar --sin-ocr
 
 **Piloto del 28 de diciembre** — [Mediciones y decisión provisional](../../../bench/migracion/decision.md). Dos sesiones por sistema con una imagen favorecen reutilizar Python. Los lotes son pruebas funcionales. Quedan pendientes las series completas, los máximos de memoria y el perfil por módulo. C1 puede avanzar.
 
+**Estudio con procesos aislados** — [Protocolo, recuperación y primeros resultados](../../../bench/migracion/estudio.md). Cada modalidad usa contadores del sistema operativo para el árbol de procesos. La primera sesión de una imagen en ambos sistemas queda por debajo del ahorro exigido. Faltan los lotes y la repetición independiente. El coste del cruce PyO3 sigue pendiente.
+
 **Punto de decisión propuesto** — Para sustituir un módulo, exigir la misma cobertura y una reducción repetible de al menos 20 % en p50 o memoria máxima de la carga elegida, sin empeorar p95 más de 5 %. Si el beneficio solo aparece frente a un proceso nuevo, priorizar la reutilización de Python. Si hay ruido o faltan verificaciones, repetir antes de decidir. El escritorio puede avanzar desde A1.
 
 **Contexto** — En [RC4](https://github.com/edicius2002/FileX/blob/8da7911/bench/comparativa-2026/rc4.md) la CLI sobre Linux midió 144,30 ms por imagen y 960,10 ms por lote de 100 con cuatro trabajadores. En la prueba exploratoria local de Windows se observaron 1.507,64 ms con proceso nuevo y 191,42 ms reutilizando el núcleo. Se usaron diez observaciones por modalidad tras tres calentamientos y hubo carga variable. Estas series no son directamente comparables ni predicen la velocidad de Rust.

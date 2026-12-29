@@ -1,5 +1,7 @@
 # A2 pilot · 28 December 2026
 
+The [follow-up study](estudio.md) records OS process-tree accounting and profiles persistent Python. Its measurements are separate from the pilot below.
+
 **Keep the Python implementation.** For the desktop bridge (C1), reuse a Python process and measure how quickly the client learns that a job has finished. Defer B and D until specific modules have been profiled and demonstrate a benefit with equivalent safeguards. This pilot covers one small PNG only.
 
 ## Single image

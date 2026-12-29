@@ -177,7 +177,7 @@ def enviar(mode, fx, request, probe, magick, inputs, out):
     return {}
 
 
-def serie(modos, entradas, repeticiones, probe=PROBE):
+def serie(modos, entradas, repeticiones, probe=PROBE, *, medidor=recursos):
     if not entradas or repeticiones < 1:
         raise ValueError("Supply inputs and a positive repetition count")
     with TemporaryDirectory(prefix="fx-timing-") as temp:
@@ -216,7 +216,7 @@ def serie(modos, entradas, repeticiones, probe=PROBE):
                 for mode in modos[offset:] + modos[:offset]:
                     with TemporaryDirectory(dir=base) as folder:
                         out = Path(folder)
-                        with recursos() as usage:
+                        with medidor() as usage:
                             start = perf_counter()
                             stages = enviar(mode, fx, request, probe, magick, inputs, out)
                             elapsed = (perf_counter() - start) * 1000
@@ -230,6 +230,9 @@ def serie(modos, entradas, repeticiones, probe=PROBE):
                         if len(list(out.iterdir())) != len(inputs):
                             raise ValueError("Unexpected output count")
                         yield dict(mode=mode, n=len(inputs), iteration=round_id, ms=elapsed,
+                                   python=platform.python_version(),
+                                   input_sha256=key if len(expected) == 1 else None,
+                                   output_sha256=hashes[0] if len(expected) == 1 else None,
                                    warmup=round_id < 0, bytes=total, build=motor.build,
                                    reference_discovery_ms=discovery, controls=list(CONTROLES),
                                    properties=[v[1] for v in expected.values()], **usage, **stages)
