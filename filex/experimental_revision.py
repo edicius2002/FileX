@@ -69,13 +69,15 @@ def revisar(fila, col, imagen, leer):
 def main():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from experimental_vertical import gris, onnx
+    from experimental_worker import Inferencia
 
+    equipo = Inferencia(sys.argv[2])
     modelo = None
 
     def leer(im):
         nonlocal modelo
         if modelo is None:
-            modelo = onnx()
+            modelo = onnx(equipo)
         return modelo(im)
 
     ruta = Path("propuestas.json")
@@ -92,6 +94,7 @@ def main():
         for fila in p["lecturas"]:
             revisar(fila, columnas[fila["indice"]], imagen, leer)
     ruta.write_text(json.dumps(paginas, ensure_ascii=False, allow_nan=False), encoding="utf8")
+    equipo.guardar(sys.argv[1])
 
 
 if __name__ == "__main__":

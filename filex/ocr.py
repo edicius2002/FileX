@@ -278,7 +278,7 @@ def _historico(paginas, variante, dispositivo, timeout):
 
 
 def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200,
-              chino_historico=None, documento=None):
+              chino_historico=None, documento=None, *, reservas_cuda=None):
     def ejecutar(equipo):
         if documento is not None:
             documento.restart()
@@ -301,6 +301,10 @@ def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False,
             chino_pp = (isinstance(documento, Documento) or chino_historico in sidecar.CHINOS_PP
                         or (not chino_historico and documento is None and motor == "rapidocr"
                             and idioma.startswith("zh-")))
+            if reservas_cuda is not None and dispositivo == "cuda":
+                # La segunda lectura comparte la reserva hasta terminar el documento.
+                aviso = reservas_cuda.enter_context(_tarjeta(chino_pp=chino_pp))
+                return (*ejecutar("cuda"), aviso)
             with _tarjeta(chino_pp=chino_pp) as aviso:
                 return (*ejecutar("cuda"), aviso)
         except sidecar.TiempoAgotado:
@@ -669,7 +673,8 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
             else:
                 texto, filas, perfil, aviso = _procesar(
                     numeradas, motor, dispositivo, timeout, ppp if perfil_local else None,
-                    por_filas, idioma, ppp, chino_historico, documento)
+                    por_filas, idioma, ppp, chino_historico, documento,
+                    reservas_cuda=reservas if experimental else None)
             comprobar()
             if documento is None:
                 _publicar(Path(destino), texto)
@@ -679,7 +684,7 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                     datos = documento.encode(numeradas, texto)
                     if experimental:
                         datos, revision = anotar(datos, numeradas, experimental, campo_agn,
-                                                 Path(tmp), timeout)
+                                                 Path(tmp), timeout, dispositivo)
                     outputs.append((Path(rutas[1][1]), datos))
                 if revision_chino:
                     otra = None

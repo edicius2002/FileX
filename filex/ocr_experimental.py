@@ -39,8 +39,8 @@ def configurar(
 ):
     if Path(salida).suffix.lower() != ".txt":
         raise ValueError("Los modos experimentales requieren salida TXT")
-    if modo not in EXPERIMENTALES or dispositivo not in ("auto", "cpu"):
-        raise ValueError("Elige un modo experimental válido en CPU")
+    if modo not in EXPERIMENTALES or dispositivo not in ("auto", "cpu", "cuda"):
+        raise ValueError("Modo experimental o dispositivo no admitido")
     if campo is not None and (modo != AGN or campo not in CAMPOS_AGN):
         raise ValueError("campo_agn requiere experimental_agn_cpu y un campo admitido")
     esperado = {
@@ -61,7 +61,7 @@ def configurar(
         )
     if evidencia is None:
         evidencia = str(Path(salida).with_suffix(".json"))
-    return esperado, v2, giro, evidencia, "cpu"
+    return esperado, v2, giro, evidencia, "cpu" if dispositivo == "auto" else dispositivo
 
 
 def _consenso(pagina):
@@ -123,14 +123,13 @@ def _regiones(pagina, modo, campo):
         }
 
 
-def _ejecutar(carpeta, etapa, timeout):
+def _ejecutar(carpeta, etapa, timeout, dispositivo="cpu"):
     entorno = ".venv-ocr" if etapa in ("columnas", *VERTICALES) else ".venv-ocr-easy-gpu"
     py = BASE / entorno / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not py.is_file():
         raise ValueError("Falta el entorno local de segunda lectura")
     env = dict(
         os.environ,
-        CUDA_VISIBLE_DEVICES="-1",
         HF_HUB_OFFLINE="1",
         TRANSFORMERS_OFFLINE="1",
         HF_HUB_DISABLE_TELEMETRY="1",
@@ -145,6 +144,8 @@ def _ejecutar(carpeta, etapa, timeout):
         TORCH_HOME=str(carpeta),
         MPLCONFIGDIR=str(carpeta),
     )
+    if dispositivo == "cpu":
+        env["CUDA_VISIBLE_DEVICES"] = "-1"
     script = "experimental_revision.py" if etapa == REVISION else "experimental_worker.py"
     cmd = [
         str(py),
@@ -154,6 +155,7 @@ def _ejecutar(carpeta, etapa, timeout):
         "utf8",
         str(Path(__file__).with_name(script)),
         etapa,
+        dispositivo,
     ]
     res = invocacion.ejecutar(cmd, cwd=str(carpeta), entorno=env, timeout=timeout)
     if res.cancelado:
@@ -161,10 +163,18 @@ def _ejecutar(carpeta, etapa, timeout):
     if res.agotado:
         raise ValueError("Tiempo agotado en segunda lectura. Reduce las páginas.")
     if res.rc != 0:
-        raise ValueError("Falló el lector experimental. Comprueba los modelos locales.")
+        raise ValueError(f"Falló la etapa {etapa} en {dispositivo}. Comprueba el dispositivo y los modelos locales.")
+    if dispositivo == "cuda":
+        registro = carpeta / f"inferencias-{etapa}.json"
+        if not registro.is_file() or registro.stat().st_size > 256:
+            raise ValueError("El lector experimental no confirmó CUDA")
+        total = json.loads(registro.read_bytes())
+        _check(type(total) is int and total >= 0)
+        return total
+    return 0
 
 
-def anotar(datos, paginas, modo, campo, tmp, timeout):
+def anotar(datos, paginas, modo, campo, tmp, timeout, dispositivo="cpu"):
     doc = json.loads(datos)
     reportes = []
     tareas = []
@@ -197,14 +207,14 @@ def anotar(datos, paginas, modo, campo, tmp, timeout):
                 "cajas": cajas,
             }
         )
+    inferencias = {}
     if tareas:
         (tmp / "tareas.json").write_bytes(_encode(tareas))
-        if modo in VERTICALES:
-            _ejecutar(tmp, "columnas", timeout)
-            _ejecutar(tmp, "easy", timeout)
+        etapas = ["columnas", "easy"] if modo in VERTICALES else []
         if modo == REVISION:
-            _ejecutar(tmp, CHINO, timeout)
-        _ejecutar(tmp, modo, timeout)
+            etapas.append(CHINO)
+        for etapa in [*etapas, modo]:
+            inferencias[etapa] = _ejecutar(tmp, etapa, timeout, dispositivo)
         path = tmp / "propuestas.json"
         _check(path.stat().st_size <= MAX_JSON)
         resultados = json.loads(path.read_bytes())
@@ -217,8 +227,11 @@ def anotar(datos, paginas, modo, campo, tmp, timeout):
     propuestas = sum(bool(r.get("propuesta")) for p in reportes for r in p["lecturas"])
     resumen = {"experimental": modo, "propuestas": propuestas, "revisadas": revisadas}
     doc["segunda_lectura"] = dict(
-        **resumen, campo_agn=campo, dispositivo="cpu", aplicada=False, paginas=reportes
+        **resumen, campo_agn=campo, dispositivo="cuda" if any(inferencias.values()) else "cpu",
+        aplicada=False, paginas=reportes
     )
+    if dispositivo == "cuda":
+        doc["segunda_lectura"].update(dispositivo_pedido="cuda", inferencias_cuda=inferencias)
     doc["evidence_sha256"] = _fingerprint(doc)
     result = _encode(doc)
     _check(len(result) <= MAX_JSON)

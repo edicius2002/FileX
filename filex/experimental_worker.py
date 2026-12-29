@@ -1,4 +1,4 @@
-"""Local CPU subprocess. Only consumes the private manifest prepared by FileX."""
+"""Local OCR subprocess. Only consumes the private manifest prepared by FileX."""
 
 import hashlib
 import itertools
@@ -21,6 +21,25 @@ MAX_LINEAS = 24
 MAX_GLIFOS = 160
 
 
+class Inferencia:
+    """Contar invocaciones reales. Hay etapas que omiten el modelo por falta de candidatos."""
+
+    def __init__(self, dispositivo):
+        if dispositivo not in ("cpu", "cuda"):
+            raise ValueError("Dispositivo de inferencia no admitido")
+        self.dispositivo = dispositivo
+        self.llamadas = 0
+
+    def confirmar(self, tensor):
+        if tensor.device.type != self.dispositivo:
+            raise ValueError("La salida del modelo está en otro dispositivo")
+        self.llamadas += 1
+
+    def guardar(self, etapa):
+        if self.dispositivo == "cuda":
+            Path(f"inferencias-{etapa}.json").write_text(str(self.llamadas), encoding="ascii")
+
+
 def verificar(path, esperado):
     with path.open("rb") as archivo:
         if hashlib.file_digest(archivo, "sha256").hexdigest() != esperado:
@@ -35,7 +54,7 @@ def gris(path):
         return np.asarray(image.convert("L"))
 
 
-def trocr():
+def trocr(equipo):
     sys.path.insert(0, str(CACHE / "ocr-chino/vlm/deps"))
     import torch
     from transformers import TrOCRProcessor, VisionEncoderDecoderModel
@@ -54,7 +73,7 @@ def trocr():
             ruta, local_files_only=True, use_safetensors=True, trust_remote_code=False
         )
         .eval()
-        .cpu()
+        .to(equipo.dispositivo)
     )
 
     @torch.inference_mode()
@@ -63,8 +82,11 @@ def trocr():
             images=Image.fromarray(g).convert("RGB"), return_tensors="pt"
         ).pixel_values
         seq = net.generate(
-            pixel_values=x, max_length=64, num_beams=4, use_cache=True, do_sample=False
+            pixel_values=x.to(equipo.dispositivo), max_length=64, num_beams=4,
+            use_cache=True, do_sample=False
         )
+        equipo.confirmar(seq)
+        seq = seq.cpu()
         if int(seq[0, -1]) != net.config.eos_token_id:
             return ""
         return proc.batch_decode(
@@ -74,7 +96,7 @@ def trocr():
     return leer
 
 
-def m7b():
+def m7b(equipo):
     sys.path.insert(0, str(HIST / "r3/manuscritos/libs"))
     import torch
     from kraken.lib.vgsl import TorchVGSLModel
@@ -85,7 +107,7 @@ def m7b():
         "79eafb5303f308adced38a75a676eb0c0bd376028a98c4b7835a50274ee78789",
     )
     modelo = TorchVGSLModel.load_model(str(path))
-    net = modelo.nn.eval().cpu()
+    net = modelo.nn.eval().to(equipo.dispositivo)
     vocab = {v[0]: k for k, v in modelo.codec.c2l.items()}
 
     @torch.inference_mode()
@@ -102,7 +124,8 @@ def m7b():
             ).float()
             / 255
         )
-        logits = net(x[None, None])[0].squeeze(2)
+        logits = net(x[None, None].to(equipo.dispositivo))[0].squeeze(2)
+        equipo.confirmar(logits)
         if not torch.isfinite(logits).all():
             raise ValueError("CTC")
         ids = logits.argmax(1)[0].tolist()
@@ -113,7 +136,7 @@ def m7b():
     return leer
 
 
-def regional(tareas, es_agn):
+def regional(tareas, es_agn, equipo):
     from experimental_cpu import elegir, prioridad, unir
     from experimental_segmentar import lineas
 
@@ -145,7 +168,7 @@ def regional(tareas, es_agn):
             for z in zonas:
                 a, b, c, d = z["caja"]
                 if lector is None:
-                    lector = trocr() if es_agn else m7b()
+                    lector = trocr(equipo) if es_agn else m7b(equipo)
                 s = lector(recorte[b:d, a:c])
                 registro["franjas"].append(
                     {
@@ -195,25 +218,24 @@ def regional(tareas, es_agn):
         }
 
 
-def main():
-    modo = sys.argv[1]
+def ejecutar(modo, equipo):
     tareas = json.loads(Path("tareas.json").read_bytes())
     if modo == "columnas":
         from experimental_vertical import preparar
 
-        preparar(tareas)
+        preparar(tareas, equipo)
         return
     if modo == "easy":
         from experimental_vertical import segunda
 
-        segunda(tareas)
+        segunda(tareas, equipo)
         return
     if modo == "experimental_chino_r6":
         from experimental_vertical import resolver
 
-        resultados = resolver(tareas)
+        resultados = resolver(tareas, equipo)
     else:
-        resultados = regional(tareas, modo == "experimental_agn_cpu")
+        resultados = regional(tareas, modo == "experimental_agn_cpu", equipo)
     Path("propuestas.json").write_text(
         json.dumps(list(resultados), ensure_ascii=False, allow_nan=False),
         encoding="utf8",
@@ -221,4 +243,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    equipo = Inferencia(sys.argv[2])
+    ejecutar(sys.argv[1], equipo)
+    equipo.guardar(sys.argv[1])

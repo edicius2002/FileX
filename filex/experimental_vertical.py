@@ -201,7 +201,7 @@ def tesseract():
     )
 
 
-def onnx(ndl=False):
+def onnx(equipo, ndl=False):
     import onnxruntime as ort
 
     if ndl:
@@ -230,9 +230,14 @@ def onnx(ndl=False):
     opt.log_severity_level = 3
     opt.intra_op_num_threads = 2
     opt.inter_op_num_threads = 1
-    net = ort.InferenceSession(
-        str(path), sess_options=opt, providers=["CPUExecutionProvider"]
-    )
+    proveedor = "CPUExecutionProvider"
+    if equipo.dispositivo == "cuda":
+        ort.preload_dlls(directory="")
+        proveedor = "CUDAExecutionProvider"
+    net = ort.InferenceSession(str(path), sess_options=opt, providers=[proveedor])
+    if net.get_providers()[:1] != [proveedor]:
+        raise ValueError("ONNX Runtime no activó el proveedor solicitado")
+    net.disable_fallback()
     (inp,) = net.get_inputs()
 
     def inferir(im):
@@ -260,6 +265,7 @@ def onnx(ndl=False):
                 np.asarray(rgb, dtype=np.float32).transpose(2, 0, 1) / 127.5 - 1
             )
         y = net.run(None, {inp.name: np.ascontiguousarray(x[None])})[0][0]
+        equipo.llamadas += 1
         if y.shape[-1] != len(v):
             raise ValueError("Vocabulario")
         ids = y.argmax(1).tolist()
@@ -272,8 +278,8 @@ def onnx(ndl=False):
     return inferir
 
 
-def preparar(tareas):
-    ndl = onnx(True)
+def preparar(tareas, equipo):
+    ndl = onnx(equipo, ndl=True)
     tess, cerrar = tesseract()
     try:
         for t in tareas:
@@ -354,7 +360,7 @@ def preparar(tareas):
         cerrar()
 
 
-def easy():
+def easy(equipo):
     import torch
     from easyocr.config import recognition_models
     from easyocr.model.model import Model
@@ -368,12 +374,14 @@ def easy():
     net = Model(1, 512, 512, len(vocab))
     weights = torch.load(path, map_location="cpu", weights_only=True)
     net.load_state_dict({k.removeprefix("module."): v for k, v in weights.items()})
-    net.eval()
+    net.eval().to(equipo.dispositivo)
 
     @torch.inference_mode()
     def inferir(tiles):
         x = torch.as_tensor(tiles).float().unsqueeze(1) / 127.5 - 1
-        ids = net(x, None).argmax(-1).tolist()
+        logits = net(x.to(equipo.dispositivo), None)
+        equipo.confirmar(logits)
+        ids = logits.argmax(-1).tolist()
         return [
             "".join(
                 vocab[i] for j, i in enumerate(row) if i and (not j or row[j - 1] != i)
@@ -460,7 +468,7 @@ def evaluar(col, imagen, leer):
         }
 
 
-def segunda(tareas):
+def segunda(tareas, equipo):
     modelo = None
     for t in tareas:
         n = t["pagina"]
@@ -468,7 +476,7 @@ def segunda(tareas):
         tiles = np.load(f"tiles-{n}.npy", allow_pickle=False)
         if len(tiles):
             if modelo is None:
-                modelo = easy()
+                modelo = easy(equipo)
             textos = []
             for start in range(0, len(tiles), 16):
                 textos.extend(modelo(tiles[start : start + 16]))
@@ -482,13 +490,13 @@ def segunda(tareas):
         Path(f"easy-{n}.json").write_text(json.dumps(data), encoding="utf8")
 
 
-def resolver(tareas):
+def resolver(tareas, equipo):
     modelo = None
 
     def leer(crop):
         nonlocal modelo
         if modelo is None:
-            modelo = onnx()
+            modelo = onnx(equipo)
         return modelo(crop)
 
     for t in tareas:
