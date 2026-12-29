@@ -70,6 +70,6 @@ The two native icons come from `apps/desktop/src/filex.svg`. Generate them with 
 2. **A2** has a [PNG to WebP pilot](../../bench/migracion/decision.md) with a benchmark-only Rust executable in `crates/filex-probe`. Keep Python in production while batch measurements and per-module profiling remain open.
 3. **B** may add a separate PyO3 distribution built with maturin. The root package retains setuptools. Keep Python authoritative during comparisons and reject stale evidence for the native backend.
 4. **C** adds a typed bridge to one persistent Python service after A1. Rust owns native capabilities, Python owns each conversion and publication, and TypeScript presents validated metadata. Test job recovery, session boundaries and output collisions before allowing writes.
-5. Add continuous integration checks as each toolchain is introduced into the development workflow. Retain the existing Python jobs. Release and rollback testing belong to E.
+5. [Migration checks](../../.github/workflows/migracion.yml) validate the recorded contracts, standalone Python packaging and desktop builds on Linux and Windows. Existing Python and GPU workflows remain separate. Live engine audits, performance runs and release testing are outside this workflow.
 
 To stop using the preview, close it and run the existing Python commands. Preparation requires no data migration, global PATH changes or changes to the MCP launchers.
