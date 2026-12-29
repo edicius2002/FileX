@@ -13,6 +13,9 @@ describe("desktop development build", () => {
   it("keeps packaging disabled and limits resources to local assets", () => {
     expect(config.bundle.active).toBe(false);
     expect(config.app.security.csp).toContain("default-src 'self'");
-    expect(config.app.security.capabilities).toEqual([]);
+    expect(config.app.security.capabilities).toEqual([{
+      identifier: "desktop-drop", windows: ["main"],
+      permissions: ["core:event:allow-listen", "core:event:allow-unlisten"],
+    }]);
   });
 });

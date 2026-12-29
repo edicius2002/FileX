@@ -167,6 +167,7 @@
                 "job_id": {"type":"string"},
                 "estado": {"type":"string"},
                 "veredicto": {"type":"string"},
+                "motivo": {"type":"string"},
                 "firma": {"type":"string"},
                 "origen": {"type":"string"},
                 "destino": {"type":"string"},
@@ -187,7 +188,7 @@
                   "items": {
                     "type": "object",
                     "required": ["indice"],
-                    "properties": {"indice":{"type":"integer"}},
+                    "properties": {"indice":{"type":"integer"},"motivo":{"type":"string"}},
                     "additionalProperties": false
                   }
                 },
@@ -218,6 +219,8 @@
                 "ocupado",
                 "desconocido",
                 "conflicto",
+                "destino_existente",
+                "destino_repetido",
                 "sin_sesion",
                 "error_interno"
               ]

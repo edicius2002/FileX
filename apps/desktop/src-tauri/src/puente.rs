@@ -57,6 +57,23 @@ pub struct Respuesta {
 }
 
 impl Peticion {
+    pub fn autorizada(&self, archivos: &[PathBuf]) -> bool {
+        let selected = |v: &Value| {
+            v.as_str()
+                .is_some_and(|p| archivos.iter().any(|f| f == Path::new(p)))
+        };
+        match self.metodo {
+            Metodo::Inspect => self.args.get("ruta").is_some_and(selected),
+            Metodo::Convert | Metodo::Ocr => self.args.get("entrada").is_some_and(selected),
+            Metodo::Batch => self
+                .args
+                .get("entradas")
+                .and_then(Value::as_array)
+                .is_some_and(|items| !items.is_empty() && items.iter().all(selected)),
+            Metodo::Job | Metodo::ListTargets => true,
+        }
+    }
+
     fn codificar(&self) -> Result<Vec<u8>, ErrorPuente> {
         if self.version != 1
             || !(1..=64).contains(&self.id.len())
@@ -103,12 +120,16 @@ impl Proceso {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000); // CREATE_NO_WINDOW
         }
-        let mut child = command
+        command
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
-            .args(["-X", "utf8", "-m", "filex.escritorio", "--lectura"])
-            .arg(&session.lectura)
-            .arg("--escritura")
-            .arg(&session.escritura)
+            .args(["-X", "utf8", "-m", "filex.escritorio"]);
+        for root in &session.lectura {
+            command.arg("--lectura").arg(root);
+        }
+        if let Some(dir) = &session.escritura {
+            command.arg("--escritura").arg(dir);
+        }
+        let mut child = command
             .arg("--estado")
             .arg(&session.estado)
             .arg("--sesion")
@@ -186,14 +207,14 @@ impl Drop for Proceso {
 
 pub struct Sesion {
     id: String,
-    lectura: PathBuf,
-    escritura: PathBuf,
+    lectura: Vec<PathBuf>,
+    escritura: Option<PathBuf>,
     estado: PathBuf,
     proceso: Option<Proceso>,
 }
 
 impl Sesion {
-    pub fn nueva(lectura: PathBuf, escritura: PathBuf, estado: PathBuf) -> Self {
+    pub fn nueva(lectura: Vec<PathBuf>, escritura: Option<PathBuf>, estado: PathBuf) -> Self {
         Self {
             id: Uuid::new_v4().simple().to_string(),
             lectura,
@@ -231,6 +252,19 @@ mod tests {
     }
 
     #[test]
+    fn limits_operations_to_selected_files() {
+        let selected = [PathBuf::from("a.png"), PathBuf::from("b.png")];
+        assert!(request("one", "inspect", json!({"ruta":"b.png"})).autorizada(&selected));
+        assert!(!request("one", "convert", json!({"entrada":"c.png"})).autorizada(&selected));
+        assert!(
+            !request("one", "batch", json!({"entradas":["a.png","c.png"]})).autorizada(&selected)
+        );
+        assert!(
+            request("one", "batch", json!({"entradas":["b.png","a.png"]})).autorizada(&selected)
+        );
+    }
+
+    #[test]
     fn rejects_invalid_requests_and_unrelated_replies() {
         assert!(
             serde_json::from_value::<Peticion>(json!({
@@ -256,7 +290,7 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         let src = root.join("ejemplo.unknown");
         std::fs::write(&src, "PRIVADO").unwrap();
-        let session = Sesion::nueva(root.clone(), root.clone(), tmp.join("state"));
+        let session = Sesion::nueva(vec![root.clone()], Some(root.clone()), tmp.join("state"));
         let shared = Arc::new(Mutex::new(session));
         let calls = ["a", "b"].map(|id| {
             let s = shared.clone();

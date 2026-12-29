@@ -545,6 +545,13 @@ def _resumen_paginas(conv: Conversion, formato: str) -> dict:
     return d
 
 
+class ErrorLote(ValueError):
+    def __init__(self, codigo, indice):
+        self.codigo = codigo
+        self.indice = indice
+        super().__init__(codigo)
+
+
 class Servicio:
     """Toda la lógica de las cinco herramientas, sin una línea de protocolo.
 
@@ -570,6 +577,22 @@ class Servicio:
     def _salida_de(self, entrada: str, directorio: str, destino: str) -> str:
         base = os.path.splitext(os.path.basename(entrada))[0]
         return os.path.join(directorio, f"{base}.{destino}")
+
+    def validar_destinos(self, entradas, directorio, formato, *, validar_entradas=False):
+        """Check every final name before dispatch. CLI reports unreadable inputs per item."""
+        nombres = set()
+        for indice, entrada in enumerate(entradas, 1):
+            salida = self._salida_de(entrada, directorio, formato)
+            self.fx.validar_nombre_salida(salida)
+            clave = os.path.normcase(os.path.basename(salida))
+            if clave in nombres:
+                raise ErrorLote("destino_repetido", indice)
+            if validar_entradas and (not self.fx.validar(entrada, salida)
+                                     or not os.path.isfile(entrada) or not os.access(entrada, os.R_OK)):
+                raise _conf.Denegado()
+            if os.path.lexists(salida):
+                raise ErrorLote("destino_existente", indice)
+            nombres.add(clave)
 
     def _arrancar(self, t: Trabajo, cuerpo) -> str:
         """Lanza el hilo de un trabajo. **La única puerta, y por eso es un

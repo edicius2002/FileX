@@ -165,12 +165,14 @@ El escritorio puede pedir los destinos de PNG con este mensaje.
 
 **Archivos** — Ampliar `apps/desktop/index.html`, `src/main.ts` y `src/styles.css`. Añadir `src/filex.ts`, `src/trabajos.ts` y `src/trabajos.test.ts` bajo la aplicación. Extraer la validación de lotes de `filex/cli.py` para compartirla con el escritorio.
 
-- [ ] Escribir con Vitest los casos `muestraAvisoAunqueComplete`, `indicaCoberturaParcial`, `listaFallosPaginados` y `cancelacionPendiente`. Confirmar el fallo inicial con `npm --prefix apps/desktop test -- --run`.
-- [ ] Mantener `strict` en TypeScript. Implementar `solicitar<T>(metodo: Metodo, args: Record<string, unknown>, validar: (dato: unknown) => T): Promise<T>` con validación en ejecución. Consultar destinos al backend para cada origen. Evitar mantener un catálogo paralelo.
-- [ ] Antes de iniciar un lote, validar en Python todos los nombres finales y permisos. Reutilizar las reglas de la CLI para detectar destinos existentes y repetidos, incluidas diferencias de mayúsculas según la plataforma. Probar `a/foto.png` y `b/foto.jpg` hacia WebP y un destino previo, con cero llamadas al motor. Cubrir también la creación concurrente del destino entre validación y publicación. Conservar intacto el archivo del otro escritor y el comportamiento público de HTTP y MCP.
-- [ ] Implementar selección de archivo y salida, inspección, conversión individual y por lote, estado en curso sin porcentaje inventado mientras el servicio no exponga progreso por entrada, cancelación y detalle de hallazgos. Respetar `sondeo_ms`. Distinguir los estados `working`, `completed`, `failed`, `cancelled` de los veredictos `ok`, `ok_parcial`, `aviso`, `fallo`. Ante un veredicto ausente, indicar que falta información.
-- [ ] Ejecutar las pruebas Vitest y `npm --prefix apps/desktop run build`. Probar un lote de diez entradas con una corrupta en posiciones 1, 5 y 10, y otro con 41 fallos en tres páginas. Reintentar solo lo corregido y comprobar que no se reescriben los éxitos previos.
-- [ ] Guardar el primer escritorio funcional. Verificar que puede retirarse sin cambiar el comportamiento de la CLI ni del MCP.
+- [x] Escribir con Vitest los casos `muestraAvisoAunqueComplete`, `indicaCoberturaParcial`, `listaFallosPaginados` y `cancelacionPendiente`. Confirmar el fallo inicial con `npm --prefix apps/desktop test -- --run`.
+- [x] Mantener `strict` en TypeScript. Implementar `solicitar<T>(metodo: Metodo, args: Record<string, unknown>, validar: (dato: unknown) => T): Promise<T>` con validación en ejecución. Consultar destinos al backend para cada origen. Evitar mantener un catálogo paralelo.
+- [x] Antes de iniciar un lote, validar en Python todos los nombres finales y permisos. Reutilizar las reglas de la CLI para detectar destinos existentes y repetidos, incluidas diferencias de mayúsculas según la plataforma. Probar `a/foto.png` y `b/foto.jpg` hacia WebP y un destino previo, con cero llamadas al motor. Cubrir también la creación concurrente del destino entre validación y publicación. Conservar intacto el archivo del otro escritor y el comportamiento público de HTTP y MCP.
+- [x] Implementar selección de archivo y salida, inspección, conversión individual y por lote, estado en curso sin porcentaje inventado mientras el servicio no exponga progreso por entrada, cancelación y detalle de hallazgos. Respetar `sondeo_ms`. Distinguir los estados `working`, `completed`, `failed`, `cancelled` de los veredictos `ok`, `ok_parcial`, `aviso`, `fallo`. Ante un veredicto ausente, indicar que falta información.
+- [x] Ejecutar las pruebas Vitest y `npm --prefix apps/desktop run build`. Probar un lote de diez entradas con una corrupta en posiciones 1, 5 y 10, y otro con 41 fallos en tres páginas. Reintentar solo lo corregido y comprobar que no se reescriben los éxitos previos.
+- [x] Guardar el primer escritorio funcional. Verificar que puede retirarse sin cambiar el comportamiento de la CLI ni del MCP.
+
+**Evidencia de C2** — [Interfaz, protección de salidas y lotes](../../migracion/escritorio.md#c2-acceptance). Las 12 respuestas se mantuvieron frente a C1. Se probó la interfaz en Chromium con selección simulada y Python real. Queda la comprobación manual del diálogo y el arrastre nativos.
 
 ### C3. Incorporar el OCR existente
 
@@ -243,4 +245,4 @@ El escritorio puede pedir los destinos de PNG con este mensaje.
 - [ ] Explicar cualquier diferencia de ruta, cobertura, bytes, contenido o consumo de memoria. Impedir que un aviso desaparezca sin una prueba que justifique el cambio.
 - [ ] Ensayar la reversión antes de activar una nueva implementación por defecto. Actualizar esta lista y la guía al cerrar cada entrega.
 
-**Siguiente entrega recomendada** — Implementar C2 empezando por las pruebas de colisiones y publicación sin sobrescritura. Completar A2 antes de sustituir módulos de producción.
+**Siguiente entrega recomendada** — Incorporar el OCR existente en C3 y verificar la selección nativa en el escritorio. Completar A2 antes de sustituir módulos de producción.

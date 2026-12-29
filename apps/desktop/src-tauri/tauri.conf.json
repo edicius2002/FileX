@@ -9,10 +9,14 @@
   },
   "app": {
     "windows": [
-      { "title": "FileX Dev", "width": 720, "height": 480 }
+      { "title": "FileX", "width": 1080, "height": 740, "minWidth": 660, "minHeight": 560 }
     ],
     "security": {
-      "capabilities": [],
+      "capabilities": [{
+        "identifier": "desktop-drop",
+        "windows": ["main"],
+        "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+      }],
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'"
     }
   },

@@ -367,7 +367,7 @@ def _lote(fx: FileX, args) -> int:
     from tempfile import TemporaryDirectory
 
     from .confinamiento import MENSAJE_OPACO, Denegado
-    from .servicio import COMPLETADO, FALLIDO, Servicio, Trabajos
+    from .servicio import COMPLETADO, FALLIDO, ErrorLote, Servicio, Trabajos
 
     def error(texto, codigo=2):
         if args.json:
@@ -393,18 +393,12 @@ def _lote(fx: FileX, args) -> int:
             return error("se necesita una carpeta de salida existente", 1)
         with TemporaryDirectory() as tmp:
             servicio = Servicio(fx, Trabajos(tmp))
-            # Detect collisions before the worker can replace an earlier output.
-            nombres = set()
-            for indice, entrada in enumerate(args.entradas, 1):
-                salida = servicio._salida_de(entrada, directorio, formato)
-                fx.validar_nombre_salida(salida)
-                nombre = os.path.basename(salida)
-                clave = os.path.normcase(nombre)
-                if clave in nombres:
-                    return error(f"destino repetido en la entrada {indice}")
-                if os.path.lexists(salida):
-                    return error(f"ya existe el destino de la entrada {indice}", 1)
-                nombres.add(clave)
+            try:
+                servicio.validar_destinos(args.entradas, directorio, formato)
+            except ErrorLote as exc:
+                if exc.codigo == "destino_repetido":
+                    return error(f"destino repetido en la entrada {exc.indice}")
+                return error(f"ya existe el destino de la entrada {exc.indice}", 1)
             # Use the service's cancellable jobs, one per worker. Do not create
             # an independent thread pool outside the invocation registry.
             trabajos = []

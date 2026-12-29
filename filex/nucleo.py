@@ -797,6 +797,9 @@ class FileX:
         except Denegado:
             return False
 
+    def _publicar_archivo(self, origen: str, destino: str) -> None:
+        mover_a_destino(origen, destino)
+
     def convertir(self, entrada: str, salida: str, pedido: dict | None = None,
                   *, timeout: float = invocacion.TIMEOUT_POR_DEFECTO) -> Conversion:
         pedido = dict(pedido or {})
@@ -1148,7 +1151,7 @@ class FileX:
                 # N12: `mover_a_destino` en vez de `t.recoger`, que hace
                 # `shutil.move` y **pisa en silencio**. La detección y la acción
                 # son ahora la misma llamada del sistema.
-                mover_a_destino(t.destino(nombre), destino_final)
+                self._publicar_archivo(t.destino(nombre), destino_final)
             except DestinoNoEsFichero:
                 # N20: el mismo `errno` que el de abajo y **otro** motivo. La
                 # comprobación temprana de `convertir` cubre el caso normal;

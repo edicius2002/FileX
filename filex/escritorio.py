@@ -1,18 +1,22 @@
 """Private desktop adapter. Only the native host chooses roots and session."""
 import argparse
-from contextlib import closing
+from contextlib import closing, suppress
+import errno
 from hashlib import sha256
 import json
 import math
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import sys
+import tempfile
 
 from . import cerrojo, formatos, invocacion, ocr
-from .nucleo import FileX
-from .servicio import Servicio, Trabajos
+from .nucleo import DestinoOcupado, FileX, MOTIVO_OCUPADO, MOTIVO_NO_ES_FICHERO
+from .confinamiento import Denegado
+from .servicio import ErrorLote, Servicio, Trabajos
 
 MAX_LINE = 65536
 WRITES = {"batch", "convert", "ocr"}
@@ -83,12 +87,8 @@ class Registro(Trabajos):
                 if previous[0] != fingerprint:
                     return {"error": "conflicto"}
                 return self._consultar(service, previous[1])
-            if method == "batch":
-                dst = formatos.normaliza(args["formato_destino"])
-                for src in args["entradas"]:
-                    name = os.path.splitext(os.path.basename(src))[0] + "." + dst
-                    if not service.fx.validar(src, os.path.join(args["directorio_salida"], name)):
-                        return {"error": "denegado"}
+            if method in {"batch", "convert"}:
+                _validar_destinos(service, method, args)
             self.peticion = (ident, fingerprint)
             result = service.despachar(method, args)
             if "error" in result and (saved := self._buscar(ident)):
@@ -119,17 +119,65 @@ class Registro(Trabajos):
             t.hilo.join()
 
 
+def _validar_destinos(service, method, args):
+    fx = service.fx
+    if method == "batch":
+        folder = fx.confinamiento.resolver(args["directorio_salida"], escritura=True)
+        dst = formatos.normaliza(args["formato_destino"])
+        if not formatos.conocido(dst) or not os.path.isdir(folder) or not os.access(folder, os.W_OK):
+            raise Denegado()
+        service.validar_destinos(args["entradas"], folder, dst, validar_entradas=True)
+        return
+    salida = args["salida"]
+    if args.get("formato_destino") and not args.get("todas_las_paginas"):
+        dst = formatos.normaliza(args["formato_destino"])
+        if formatos.normaliza(os.path.splitext(salida)[1]) != dst:
+            salida = os.path.splitext(salida)[0] + "." + dst
+    if not fx.validar(args["entrada"], salida) or not os.access(os.path.dirname(salida), os.W_OK):
+        raise Denegado()
+    if os.path.lexists(salida):
+        raise ErrorLote("destino_existente", 1)
+
+
+class FileXEscritorio(FileX):
+    def _publicar_archivo(self, origen, destino):
+        # On Windows rename refuses an occupied name. On POSIX link creates
+        # the final name atomically and the workspace cleans up the source.
+        publish = os.rename if os.name == "nt" else os.link
+        folder = self.confinamiento.resolver(os.path.dirname(destino), escritura=True)
+        destino = os.path.join(folder, os.path.basename(destino))
+        try:
+            publish(origen, destino)
+        except OSError as exc:
+            if exc.errno != errno.EXDEV and getattr(exc, "winerror", None) != 17:
+                raise DestinoOcupado(exc.errno, str(exc), destino) from exc
+            # Stage across volumes, then perform the same exclusive operation.
+            fd, temp = tempfile.mkstemp(dir=folder, suffix=".parcial", prefix=".filex-")
+            try:
+                with os.fdopen(fd, "wb") as dst, open(origen, "rb") as src:
+                    shutil.copyfileobj(src, dst)
+                publish(temp, destino)
+            except OSError as err:
+                raise DestinoOcupado(err.errno, str(err), destino) from err
+            finally:
+                with suppress(FileNotFoundError):
+                    os.remove(temp)
+
+
 def abrir(lectura, escritura, estado, sesion):
     if not re.fullmatch("[a-f0-9]{32}", sesion):
         raise ValueError("invalid native session")
-    roots = [Path(p).resolve(strict=True) for p in (lectura, escritura)]
+    inputs = lectura if isinstance(lectura, list) else [lectura]
+    reads = [str(Path(p).resolve(strict=True)) for p in inputs]
+    writes = [str(Path(escritura).resolve(strict=True))] if escritura else []
     state = Path(estado).resolve()
-    if any(not p.is_dir() or p.is_relative_to(state) or state.is_relative_to(p) for p in roots):
+    if not reads or any(not p.is_dir() or p.is_relative_to(state) or state.is_relative_to(p)
+                        for p in map(Path, reads + writes)):
         raise ValueError("select data folders separate from desktop state")
-    key = _digest([sesion, *map(str, roots)])
+    key = _digest([sesion, reads, writes])
     directory = state / key
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    return Servicio(FileX([str(roots[0])], [str(roots[1])]), Registro(directory))
+    return Servicio(FileXEscritorio(reads, writes), Registro(directory))
 
 
 def _valido(m, args):
@@ -191,6 +239,17 @@ FLAGS = set("ok posible tiene_alfa motor_detenido incierto huerfano".split())
 STRINGS = set("job_id estado veredicto firma origen destino ruta_salida directorio_salida "
               "motor dispositivo patron".split())
 LISTS = {"motores", "destinos", "camino", "evidencia", "primeras_rutas"}
+REASONS = {
+    MOTIVO_OCUPADO: "destino_ocupado",
+    MOTIVO_NO_ES_FICHERO: "destino_ocupado",
+    "otra conversión está escribiendo ya esa ruta de salida": "destino_ocupado",
+    "ruta no accesible": "ruta_no_accesible",
+    "tiempo_agotado": "tiempo_agotado",
+    "motor_no_disponible": "motor_no_disponible",
+    "el_motor_rechazo_la_conversion": "rechazo_del_motor",
+    "verificacion_fallida": "verificacion_fallida",
+    "sin_ruta_de_conversion": "sin_ruta_de_conversion",
+}
 
 
 def _metadata(data):
@@ -205,8 +264,12 @@ def _metadata(data):
     if "veredictos" in data:
         result["veredictos"] = {k: n for k, n in data["veredictos"].items()
                                 if k in {"ok", "aviso", "ok_parcial", "fallo"} and type(n) is int}
+    if data.get("motivo") in REASONS:
+        result["motivo"] = REASONS[data["motivo"]]
     if "fallos" in data:
-        result["fallos"] = [{"indice": f["indice"]} for f in data["fallos"]
+        result["fallos"] = [{"indice": f["indice"],
+                             "motivo": REASONS.get(f.get("motivo"), "conversion_fallida")}
+                            for f in data["fallos"]
                             if type(f.get("indice")) is int]
     if "sin_verificar" in data:
         result["sin_verificar"] = [
@@ -239,6 +302,10 @@ def procesar(mensaje: dict, servicio: Servicio) -> dict:
                 code = "operacion_rechazada"
             return dict(header, error=code)
         return dict(header, resultado=_metadata(result))
+    except ErrorLote as exc:
+        return dict(header, error=exc.codigo)
+    except Denegado:
+        return dict(header, error="operacion_rechazada")
     except Exception as exc:
         print(type(exc).__name__, file=sys.stderr)
         return dict(header, error="error_interno")
@@ -270,7 +337,9 @@ def _servir(service, source, sink):
 
 def main():
     parser = argparse.ArgumentParser()
-    for name in ("lectura", "escritura", "estado", "sesion"):
+    parser.add_argument("--lectura", action="append", required=True)
+    parser.add_argument("--escritura")
+    for name in ("estado", "sesion"):
         parser.add_argument("--" + name, required=True)
     args = parser.parse_args()
     # Keep the original pipe private even if a dependency writes to stdout.
