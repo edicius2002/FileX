@@ -178,10 +178,12 @@ El escritorio puede pedir los destinos de PNG con este mensaje.
 
 **Archivos** — Crear `apps/desktop/src/ocr.ts`, `apps/desktop/src/ocr.test.ts` y `pruebas/test_ocr_escritorio.py`. Reutilizar `filex/ocr.py`, `filex/sidecar.py` y `filex/ocr_pdf.py`.
 
-- [ ] Escribir `test_pdf_mixto_respeta_paginas`, `test_cuda_explicita_no_degrada_en_silencio` y `test_sin_modelos_sigue_convirtiendo`. Comparar las opciones y salidas con CLI sobre el mismo documento.
-- [ ] Implementar `iniciarOcr(opciones: OpcionesOcr): Promise<Trabajo>`. Permitir TXT y PDF buscable según el motor, rango de páginas, CPU, CUDA, automático y perfiles disponibles. Presentar el aviso de rasterización antes de forzar OCR en un PDF mixto. Mantener la descarga de modelos fuera del flujo de conversión.
-- [ ] Ejecutar `python -m unittest pruebas.test_ocr_escritorio pruebas.test_ocr_documental pruebas.test_interfaces_chino_v2 pruebas.test_visor_regional -v` y repetir Vitest. Contrastar texto nativo, orden, avisos, selección de dispositivo y ausencia de contenido OCR en los registros.
-- [ ] Validar en CPU y en un host CUDA cuando se declare soporte GPU. Registrar hardware ausente como prueba pendiente. Publicar la integración OCR separada de los cambios de precisión.
+- [x] Escribir `test_pdf_mixto_respeta_paginas`, `test_cuda_explicita_no_degrada_en_silencio` y `test_sin_modelos_sigue_convirtiendo`. Comparar las opciones y salidas con CLI sobre el mismo documento.
+- [x] Implementar `iniciarOcr(opciones: OpcionesOcr): Promise<Trabajo>`. Permitir TXT y PDF buscable según el motor, rango de páginas, CPU, CUDA, automático y perfiles disponibles. Presentar el aviso de rasterización antes de forzar OCR en un PDF mixto. Mantener la descarga de modelos fuera del flujo de conversión.
+- [x] Ejecutar `python -m unittest pruebas.test_ocr_escritorio pruebas.test_ocr_documental pruebas.test_interfaces_chino_v2 pruebas.test_visor_regional -v` y repetir Vitest. Contrastar texto nativo, orden, avisos, selección de dispositivo y ausencia de contenido OCR en los registros.
+- [x] Validar en CPU y en un host CUDA cuando se declare soporte GPU. Registrar hardware ausente como prueba pendiente. Publicar la integración OCR separada de los cambios de precisión.
+
+**Evidencia de C3** — [Aceptación y reproducción](../../migracion/escritorio.md#c3-acceptance). En Windows, Tesseract en CPU y RapidOCR en modo automático y CUDA coincidieron con la CLI sobre O3. Se compararon los bytes del TXT y la capa de texto del PDF buscable. Las cuatro ejecuciones conservaron el veredicto de aviso. Chromium usó selección simulada y el proceso Python real. Queda la comprobación manual del selector y el arrastre nativos.
 
 ## D. Ampliar el núcleo Rust solo donde compense
 
@@ -245,4 +247,4 @@ El escritorio puede pedir los destinos de PNG con este mensaje.
 - [ ] Explicar cualquier diferencia de ruta, cobertura, bytes, contenido o consumo de memoria. Impedir que un aviso desaparezca sin una prueba que justifique el cambio.
 - [ ] Ensayar la reversión antes de activar una nueva implementación por defecto. Actualizar esta lista y la guía al cerrar cada entrega.
 
-**Siguiente entrega recomendada** — Incorporar el OCR existente en C3 y verificar la selección nativa en el escritorio. Completar A2 antes de sustituir módulos de producción.
+**Siguiente entrega recomendada** — Completar A2 con las dos sesiones de 30 repeticiones para lotes de 1, 100 y 1000 en Windows y Linux. Medir memoria y coste por módulo antes de decidir si se justifica B o D. Verificar también el selector y el arrastre en la ventana nativa.

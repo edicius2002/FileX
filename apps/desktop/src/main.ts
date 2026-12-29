@@ -2,6 +2,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { cadenas, formatosComunes, inspeccion, invalido, Rechazo, solicitar } from "./filex";
 import { estadoVisible, paginar, reintentar, validarTrabajo, type Fallo, type Trabajo } from "./trabajos";
+import { capacidadesOcr, construirOcr, iniciarOcr, resumenOcr, type CatalogoOcr } from "./ocr";
+import { opcionesOcr, setupOcr } from "./formularioOcr";
 import "./styles.css";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -15,6 +17,8 @@ const native = isTauri();
 
 let inputs: string[] = [];
 let output = "";
+let ocrMode = false;
+let catalog: CatalogoOcr | null = null;
 let working = false;
 let selecting = false;
 let cancelling = false;
@@ -37,14 +41,20 @@ function describe(error: unknown) {
 
 function controls() {
   const locked = working || selecting || !!recover;
+  const ready = inputs.length === 1 && !!catalog;
+  button("convert-mode").disabled = button("ocr-mode").disabled = locked;
+  el("conversion-settings").hidden = ocrMode;
+  el("ocr-settings").hidden = !ocrMode || !ready;
+  (el("ocr-settings") as HTMLFieldSetElement).disabled = locked;
+  el("ocr-empty").hidden = !ocrMode || ready;
   for (const id of ["add","clear","folder"]) button(id).disabled = locked || !native;
   for (const b of document.querySelectorAll<HTMLButtonElement>(".remove")) b.disabled = locked;
   format.disabled = locked || !format.value;
   quality.disabled = locked;
   el("image-settings").hidden = !["jpg","webp","avif"].includes(format.value);
-  button("run").disabled = locked || !format.value || !output || !inputs.length;
+  button("run").disabled = locked || !output || !inputs.length || (ocrMode ? !ready : !format.value);
   button("run").hidden = working;
-  button("run").querySelector("span")!.textContent = inputs.length > 1
+  button("run").querySelector("span")!.textContent = ocrMode ? "Iniciar OCR" : inputs.length > 1
     ? "Convertir " + inputs.length + " archivos" : "Convertir";
   button("cancel").hidden = !working;
   button("cancel").disabled = !active || cancelling;
@@ -52,6 +62,24 @@ function controls() {
   button("retry").hidden = !failed.length || locked;
   button("resume").hidden = !recover || working;
 }
+
+function mode(ocr: boolean) {
+  ocrMode = ocr;
+  document.body.classList.toggle("ocr", ocr);
+  button("ocr-mode").setAttribute("aria-pressed", String(ocr));
+  button("convert-mode").setAttribute("aria-pressed", String(!ocr));
+  document.querySelector("h1")!.textContent = ocr ? "Extraer texto" : "Convertir archivos";
+  document.querySelector(".intro")!.textContent = ocr
+    ? "Reconoce un PDF, PNG o JPEG en tu equipo. Guarda el texto en un archivo nuevo."
+    : "Elige uno o varios archivos y comprueba el resultado de la conversión.";
+  document.querySelector("#drop strong")!.textContent = ocr ? "Arrastra tu documento aquí" : "Arrastra tus archivos aquí";
+  el("result").hidden = true;
+  failed = [];
+  note();
+  controls();
+}
+button("convert-mode").onclick = () => mode(false);
+button("ocr-mode").onclick = () => mode(true);
 
 function drawFiles() {
   el("count").textContent = String(inputs.length);
@@ -89,9 +117,16 @@ async function retain(paths: string[]) {
   return paths;
 }
 
-async function inspect(path: string) {
+async function inspect(path: string, changed = false) {
   try {
-    metadata.set(path, await solicitar("inspect", { ruta:path }, inspeccion));
+    const info = await solicitar("inspect", { ruta:path }, x => ({
+      description: inspeccion(x), catalog: capacidadesOcr(x),
+    }));
+    metadata.set(path, info.description);
+    if (inputs.length === 1 && /\.(png|jpe?g|pdf)$/i.test(path)) {
+      catalog = info.catalog;
+      if (catalog) setupOcr(catalog, extension(path) === "pdf", changed);
+    }
   } catch {
     metadata.set(path, "No se pudo inspeccionar");
   }
@@ -106,7 +141,9 @@ async function select(action: () => Promise<unknown>) {
     const next = await action();
     if (next === null) return;
     if (!cadenas(next)) throw invalido();
+    const changed = inputs.length !== next.length || inputs[0] !== next[0];
     inputs = next;
+    catalog = null;
     failed = [];
     metadata.clear();
     el("result").hidden = true;
@@ -122,10 +159,10 @@ async function select(action: () => Promise<unknown>) {
       else if (options.includes("webp")) format.value = "webp";
     } else {
       format.replaceChildren(new Option("Sin formatos comunes",""));
-      note("No hay un destino común disponible. Revisa las extensiones y los motores instalados.");
+      if (!ocrMode) note("No hay un destino común disponible. Revisa las extensiones y los motores instalados.");
     }
     // Keep a single outstanding inspection on the shared transport.
-    for (const path of inputs) await inspect(path);
+    for (const path of inputs) await inspect(path, changed);
   } catch (error) {
     note(describe(error));
     if (!format.value && inputs.length) format.replaceChildren(new Option("Sin conexión", ""));
@@ -172,7 +209,8 @@ function report(t: Trabajo, paths: string[], failures: Fallo[]) {
   }
   if (t.ruta_salida) details.push(t.ruta_salida);
   if (t.bytes !== undefined) details.push(t.bytes.toLocaleString("es-PE") + " bytes");
-  if (t.motivo) details.push("Motivo · " + t.motivo.replaceAll("_", " "));
+  if (ocrMode) details.push(...resumenOcr(t));
+  else if (t.motivo) details.push("Motivo · " + t.motivo.replaceAll("_", " "));
   if (t.motores?.length) details.push("Motores · " + t.motores.join(" → "));
   if (t.aviso) details.push("El motor ha comunicado un aviso. Revisa el resultado.");
   for (const h of t.hallazgos ?? []) details.push("Hallazgo · " + h);
@@ -182,12 +220,12 @@ function report(t: Trabajo, paths: string[], failures: Fallo[]) {
     if (!path) throw invalido();
     details.push(`#${f.indice} · ${name(path)} · ${f.motivo?.replaceAll("_", " ") ?? "Error de conversión"}`);
   }
-  if (!t.incierto && t.estado === "failed") {
+  if (!ocrMode && !t.incierto && t.estado === "failed") {
     failed = t.n === undefined && paths.length === 1 ? paths : reintentar(paths, failures);
     if (failed.length) details.push("Corrige los archivos en su ubicación original antes de reintentar.");
   }
-  const status = estadoVisible(t);
-  show(status, status === "Conversión verificada" ? "ok" : "warning", details);
+  const status = estadoVisible(t).replace("Conversión", ocrMode ? "Lectura" : "Conversión");
+  show(status, status.endsWith(" verificada") ? "ok" : "warning", details);
   el("result").scrollIntoView({block: "nearest"});
 }
 
@@ -198,12 +236,22 @@ async function query(id: string, page = 1) {
 }
 
 function start(paths: string[]) {
-  if (working || selecting || recover || !paths.length || !format.value || !output) return;
+  if (working || selecting || recover || !paths.length || !output ||
+      (ocrMode ? paths.length !== 1 || !catalog : !format.value)) return;
   const id = crypto.randomUUID();
   const target = format.value;
   const params = el("image-settings").hidden || !quality.value ? {} : {calidad: Number(quality.value)};
   const single = paths.length === 1;
   const first = paths[0]!;
+  const ocr = ocrMode ? opcionesOcr(first, output) : null;
+  if (ocr) {
+    try { construirOcr(ocr); }
+    catch (error) {
+      note(describe(error));
+      el("notice").scrollIntoView({block:"nearest"});
+      return;
+    }
+  }
   const separator = output.includes("\\") ? "\\" : "/";
   const filename = name(first).replace(/\.[^.]+$/, "") + "." + target;
   const args = single
@@ -218,20 +266,21 @@ function start(paths: string[]) {
     recover = null;
     note();
     controls();
-    show("Preparando conversión…", "working");
+    show(ocr ? "Preparando OCR…" : "Preparando conversión…", "working");
     try {
       if (retrying) {
         for (const path of paths) await inspect(path);
         drawFiles();
       }
       const initial = known ? await query(known) :
+        ocr ? await iniciarOcr(ocr, id) :
         await solicitar(single ? "convert" : "batch", args, validarTrabajo, id);
       known = active = initial.job_id;
       controls();
       let t = initial;
       if (t.estado !== "working") t = await query(known);
       while (t.estado === "working") {
-        show(estadoVisible(t, cancelling), "working");
+        show(ocr && !cancelling ? "Reconociendo texto…" : estadoVisible(t, cancelling), "working");
         await wait(t.sondeo_ms ?? 1000);
         t = await query(known);
       }
@@ -241,7 +290,8 @@ function start(paths: string[]) {
       report(t, paths, failures);
     } catch (error) {
       if (!(error instanceof Rechazo) && error !== "peticion_invalida") recover = execute;
-      show(recover ? "Conexión interrumpida" : "No se pudo convertir", "warning", [describe(error)]);
+      show(recover ? "Conexión interrumpida" : ocr ? "No se pudo iniciar el OCR" : "No se pudo convertir",
+           "warning", [describe(error)]);
     } finally {
       active = "";
       working = false;
@@ -251,6 +301,10 @@ function start(paths: string[]) {
   void execute();
 }
 
+el("ocr-settings").addEventListener("input", () => {
+  note();
+  el("result").hidden = true;
+});
 button("run").onclick = () => start([...inputs]);
 button("retry").onclick = () => start([...failed]);
 button("resume").onclick = () => { if (recover) void recover(); };

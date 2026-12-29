@@ -561,9 +561,10 @@ class Servicio:
     disco pasa por `FileX`.
     """
 
-    def __init__(self, fx: FileX, trabajos: Trabajos | None = None) -> None:
+    def __init__(self, fx: FileX, trabajos: Trabajos | None = None, *, detalle_ocr=False) -> None:
         self.fx = fx
         self.trabajos = trabajos or Trabajos()
+        self.detalle_ocr = detalle_ocr
 
     # ---------------------------------------------------------------- útiles
 
@@ -830,7 +831,8 @@ class Servicio:
         def corre():
             try:
                 timeout = 600.0 if opciones.get("chino_v2") else TIMEOUT_MCP
-                info = ocr.reconocer_trabajo(self.fx, entrada, salida, opciones, timeout)
+                info = ocr.reconocer_trabajo(self.fx, entrada, salida, opciones, timeout,
+                                             detalle=self.detalle_ocr)
             except _conf.Denegado:
                 info = {"ok": False, "motivo": _conf.MENSAJE_OPACO}
             estado = COMPLETADO if info["ok"] else CANCELADO if t.cancelar.is_set() else FALLIDO

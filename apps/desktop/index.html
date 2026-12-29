@@ -14,7 +14,13 @@
       </div>
     </header>
     <main class="shell">
-      <h1>Convertir archivos</h1>
+      <div class="row mode-row">
+        <h1>Convertir archivos</h1>
+        <div class="modes" role="group" aria-label="Operación">
+          <button id="convert-mode" aria-pressed="true">Conversión</button>
+          <button id="ocr-mode" aria-pressed="false">Extraer texto · OCR</button>
+        </div>
+      </div>
       <p class="intro">Elige uno o varios archivos y comprueba el resultado de la conversión.</p>
       <div id="notice" role="alert" hidden></div>
       <div class="layout">
@@ -51,6 +57,7 @@
         </section>
         <section class="panel options">
           <h2>Salida</h2>
+          <div id="conversion-settings">
           <label for="format">Formato de destino</label>
           <select id="format" disabled><option value="">Selecciona archivos primero</option></select>
           <div id="image-settings" hidden>
@@ -62,6 +69,70 @@
               <option value="60">Compacta · 60</option>
             </select>
           </div>
+          </div>
+          <p class="help" id="ocr-empty" hidden>Selecciona un solo PDF, PNG o JPEG válido para ver las opciones de reconocimiento.</p>
+          <fieldset id="ocr-settings" hidden>
+            <legend>Reconocimiento de texto</legend>
+            <div class="ocr-grid">
+              <div>
+                <label for="engine">Motor</label>
+                <select id="engine"></select>
+              </div>
+              <div>
+                <label for="device">Dispositivo</label>
+                <select id="device">
+                  <option value="auto">Automático</option>
+                  <option value="cpu">CPU</option>
+                  <option value="cuda">CUDA</option>
+                </select>
+              </div>
+              <div>
+                <label for="ocr-format">Resultado</label>
+                <select id="ocr-format">
+                  <option value="txt">Texto · TXT</option>
+                  <option value="pdf">PDF buscable</option>
+                </select>
+              </div>
+              <div>
+                <label for="language">Idioma</label>
+                <select id="language"></select>
+              </div>
+            </div>
+            <p id="ocr-hint" class="help"></p>
+            <div id="pdf-settings" hidden>
+              <div class="ocr-grid">
+                <div>
+                  <label for="pages">Páginas</label>
+                  <input id="pages" placeholder="Todas o 2-4" maxlength="21" autocomplete="off">
+                </div>
+                <div>
+                  <label for="dpi">Resolución (ppp)</label>
+                  <input type="number" id="dpi" min="72" max="400" value="200">
+                </div>
+              </div>
+              <label for="layer">Texto existente</label>
+              <select id="layer">
+                <option value="conservar">Conservar texto nativo</option>
+                <option value="completar">Completar con OCR</option>
+                <option value="forzar">Forzar OCR en todas las páginas</option>
+              </select>
+              <p class="help" id="layer-hint"></p>
+              <div id="raster" hidden>
+                <p>FileX rasterizará las páginas elegidas e ignorará el texto nativo. En un PDF mixto se pueden perder detalles y aparecer errores de lectura.</p>
+                <label class="check"><input type="checkbox" id="confirm-raster"> Acepto rasterizar estas páginas</label>
+              </div>
+            </div>
+            <div id="profiles">
+              <label for="profile">Perfil documental</label>
+              <select id="profile"></select>
+              <p class="help" id="profile-hint" hidden>Perfil experimental. Revisa el orden, las cifras y las firmas.</p>
+            </div>
+            <details id="extra">
+              <summary>Ajustes de lectura</summary>
+              <label class="check" id="rows-field"><input type="checkbox" id="rows"> Leer por filas (experimental)</label>
+              <label class="check"><input type="checkbox" id="local-profile"> Validar perfil de rendimiento local</label>
+            </details>
+          </fieldset>
           <label for="folder">Guardar en</label>
           <button id="folder" class="field">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5h7l2 2h9v12H3zM3 10h18"/></svg>

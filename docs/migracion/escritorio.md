@@ -1,4 +1,4 @@
-# Desktop conversion · C1 and C2
+# Desktop conversion and OCR
 
 ## Run the development build
 
@@ -20,7 +20,15 @@ npm.cmd --prefix apps/desktop run tauri -- dev
 
 The desktop checks destination names with the same rules as the CLI. It validates all input permissions before batch dispatch. Publication of a verified file uses an exclusive rename on Windows or a new hard link on POSIX. Cross-volume conversion first stages a copy in the destination folder. An existing name stops publication, including a name created by another writer during conversion. Filesystems without the required primitive fail closed. The default CLI, HTTP and MCP publication policy is unchanged.
 
-Vite alone cannot authorize files. OCR controls belong to C3.
+Vite alone cannot authorize files.
+
+## OCR
+
+Choose **Extraer texto · OCR**, select one PDF, PNG or JPEG and choose a separate output folder. FileX writes a new `<name>.ocr.txt` or `<name>.ocr.pdf` and rejects existing names. The engine list describes supported options. It does not check for installed weights. Configure the worker with `FILEX_PY_OCR` before launching the app. Provide local models and engine binaries separately. PDF input requires Ghostscript. Missing OCR resources leave ordinary conversions available.
+
+- TXT preserves native text by default. For PDF, choose a single page or a contiguous range of up to 100 pages. The form also supports completing existing text or forcing a fresh reading. RapidOCR offers experimental document profiles.
+- Searchable PDF selects Tesseract on CPU. To replace an existing text layer, choose **Forzar OCR** and confirm rasterization of the chosen pages. The new PDF uses grayscale images. Check layout, reading order and figures against the source.
+- Automatic device selection can fall back to CPU. An explicit CUDA request for recognition fails when unavailable. Check the reported engine, device, page counts and warnings. Open the saved file to read the text.
 
 The development host loads the Python module from this checkout. It falls back to `python` on Windows and `python3` elsewhere. Packaging a standalone app and selecting an installed FileX distribution belong to E.
 
@@ -51,5 +59,30 @@ All 12 normalized observations of CLI, HTTP, MCP and watcher matched an isolated
 With ImageMagick on PATH and the original Git LFS alpha PNG available, run `python -m bench.migracion.lotes_escritorio`. It uses temporary files, tests one bad input at positions 1, 5 and 10 of ten, then checks 41 failures across three pages. It corrects and retries only failed inputs and compares bytes and modification times for earlier successes.
 
 The Windows run passed these cases. An automated Chromium check used simulated native file selection and a real Python worker to exercise partial failure, correction, retry and rejection of existing output. The native dialog and OS drag gesture still need a manual desktop check. All 12 interface observations matched the local pre-C2 capture. The historical A1 difference described above remains open.
+
+## C3 acceptance
+
+Run these checks from the repository root. The live comparison uses the mixed two-page O3 fixture from `bench/comparativa-2026/entradas.py`. Adjust interpreter paths for preinstalled workers. Tesseract needs its executable and language data. RapidOCR needs the corresponding local models and a compatible runtime for CUDA.
+
+```powershell
+python -m unittest pruebas.test_ocr_escritorio pruebas.test_ocr_documental pruebas.test_interfaces_chino_v2 pruebas.test_visor_regional -v
+$env:FILEX_PY_OCR = (Resolve-Path .venv-ocr-tess/Scripts/python.exe).Path
+python -m bench.migracion.ocr_escritorio .venv-compara/inputs/O3.pdf
+python -m bench.migracion.ocr_escritorio .venv-compara/inputs/O3.pdf --formato pdf
+$env:FILEX_PY_OCR = (Resolve-Path .venv-ocr/Scripts/python.exe).Path
+python -m bench.migracion.ocr_escritorio .venv-compara/inputs/O3.pdf --motor rapidocr --dispositivo auto --paginas 2
+python -m bench.migracion.ocr_escritorio .venv-compara/inputs/O3.pdf --motor rapidocr --dispositivo cuda --idioma zh-Hans+en
+```
+
+Windows results for the same input and options on both interfaces follow. Each run reported `aviso`. TXT bytes matched the CLI. The PDF test forced rasterization and independently read both searchable text layers with Ghostscript. Their text matched.
+
+| Engine | Requested device | Actual device | Output | Pages | Native pages preserved | Characters |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tesseract | CPU | CPU | TXT | 1–2 | 1 | 818 |
+| Tesseract | CPU | CPU | PDF | 1–2 | 0 | 3374 |
+| RapidOCR | Auto | CPU | TXT | 2 | 0 | 609 |
+| RapidOCR (`zh-Hans+en`) | CUDA | RTX 5060 Laptop GPU | TXT | 1–2 | 1 | 816 |
+
+These results check interface parity. Recognition accuracy was outside this test. Chromium with simulated native selection and a real Python worker verified TXT, the confirmation before rasterization, searchable PDF and switching back to conversion. A manual check of native selection and drag and drop remains open.
 
 To withdraw the desktop, close the app and use the Python interfaces. The CLI and MCP require neither Tauri nor Node. No data migration is needed.

@@ -16,6 +16,7 @@ import tempfile
 from . import cerrojo, formatos, invocacion, ocr
 from .nucleo import DestinoOcupado, FileX, MOTIVO_OCUPADO, MOTIVO_NO_ES_FICHERO
 from .confinamiento import Denegado
+from .idiomas_ocr import IDIOMAS
 from .servicio import ErrorLote, Servicio, Trabajos
 
 MAX_LINE = 65536
@@ -87,7 +88,7 @@ class Registro(Trabajos):
                 if previous[0] != fingerprint:
                     return {"error": "conflicto"}
                 return self._consultar(service, previous[1])
-            if method in {"batch", "convert"}:
+            if method in WRITES:
                 _validar_destinos(service, method, args)
             self.peticion = (ident, fingerprint)
             result = service.despachar(method, args)
@@ -177,7 +178,7 @@ def abrir(lectura, escritura, estado, sesion):
     key = _digest([sesion, reads, writes])
     directory = state / key
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    return Servicio(FileXEscritorio(reads, writes), Registro(directory))
+    return Servicio(FileXEscritorio(reads, writes), Registro(directory), detalle_ocr=True)
 
 
 def _valido(m, args):
@@ -233,13 +234,17 @@ def _path(v):
 # Project metadata by field and type. Never forward engine output, free-form
 # reasons, exception messages, recognized text or arbitrary nested dictionaries.
 NUMBERS = set("n ms ms_motor inspect_ms sondeo_ms bytes ancho alto duracion_s n_imagenes "
-              "paginas caracteres fallidos convertidos pagina_fallida siguiente_pagina_fallos "
+              "paginas caracteres paginas_nativas paginas_mixtas fallidos convertidos pagina_fallida siguiente_pagina_fallos "
               "reintentos_realizados saltos canales frecuencia_hz bits".split())
-FLAGS = set("ok posible tiene_alfa motor_detenido incierto huerfano".split())
+FLAGS = set("ok posible tiene_alfa motor_detenido incierto huerfano alternativa_cpu texto_nativo".split())
 STRINGS = set("job_id estado veredicto firma origen destino ruta_salida directorio_salida "
-              "motor dispositivo patron".split())
+              "motor dispositivo dispositivo_pedido idioma_pedido perfil_documental patron".split())
 LISTS = {"motores", "destinos", "camino", "evidencia", "primeras_rutas"}
 REASONS = {
+    "el destino ya existe": "destino_existente",
+    "no se pudo validar la entrada o la salida OCR": "ocr_no_validado",
+    "OCR no disponible, revisa el motor y el dispositivo": "ocr_no_disponible",
+    "no se pudo completar el OCR": "ocr_fallido",
     MOTIVO_OCUPADO: "destino_ocupado",
     MOTIVO_NO_ES_FICHERO: "destino_ocupado",
     "otra conversión está escribiendo ya esa ruta de salida": "destino_ocupado",
@@ -261,6 +266,8 @@ def _metadata(data):
             result[k] = v
     if data.get("aviso") or data.get("aviso_cerrojo"):
         result["aviso"] = True
+    if "paginas_con_aviso" in data:
+        result["paginas_con_aviso"] = [n for n in data["paginas_con_aviso"] if type(n) is int]
     if "veredictos" in data:
         result["veredictos"] = {k: n for k, n in data["veredictos"].items()
                                 if k in {"ok", "aviso", "ok_parcial", "fallo"} and type(n) is int}
@@ -301,7 +308,12 @@ def procesar(mensaje: dict, servicio: Servicio) -> dict:
             if code not in ("conflicto", "desconocido", "ocupado"):
                 code = "operacion_rechazada"
             return dict(header, error=code)
-        return dict(header, resultado=_metadata(result))
+        metadata = _metadata(result)
+        if msg["metodo"] == "inspect" and metadata.get("firma") in {"pdf", "png", "jpeg"}:
+            # Supported settings only. Loading workers or weights belongs to an explicit job.
+            metadata.update(motores_ocr=list(ocr.ENTORNOS), idiomas_ocr=list(IDIOMAS),
+                            perfiles_ocr=list(ocr.PERFILES))
+        return dict(header, resultado=metadata)
     except ErrorLote as exc:
         return dict(header, error=exc.codigo)
     except Denegado:

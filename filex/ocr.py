@@ -540,7 +540,7 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
     return ext, formato, limites
 
 
-def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
+def reconocer_trabajo(fx, entrada, salida, opciones, timeout, *, detalle=False):
     """Resumen limitado para bitácoras. No propagar texto ni errores del motor."""
     try:
         info = reconocer(fx, entrada, salida, timeout=timeout, **opciones)
@@ -571,6 +571,16 @@ def reconocer_trabajo(fx, entrada, salida, opciones, timeout):
         if info["chino_historico"] == "consenso":
             resumen["paginas_con_discrepancias"] = [
                 f["pagina"] for f in info["paginas"] if f.get("discrepancias")]
+    if detalle:
+        filas = info["paginas"]
+        resumen.update(
+            alternativa_cpu=bool(info["motivo_alternativa"]),
+            texto_nativo=any(p["origen"] in ("nativo", "mixto") for p in filas),
+            paginas_nativas=sum(p["origen"] == "nativo" for p in filas),
+            paginas_mixtas=sum(p["origen"] == "mixto" for p in filas),
+            paginas_con_aviso=[p["pagina"] for p in filas if p.get("aviso")],
+            dispositivo_pedido=info["dispositivo_pedido"],
+        )
     return dict(ok=True, ruta_salida=salida, paginas=len(info["paginas"]), **resumen,
                 aviso=aviso.strip(), idioma_pedido=info.get("idioma_pedido", "auto"),
                 **{k: info[k] for k in ("motor", "dispositivo", "veredicto", "caracteres")})

@@ -15,6 +15,18 @@ export interface Trabajo {
   ruta_salida?: string;
   bytes?: number;
   motivo?: string;
+  motor?: string;
+  idioma_pedido?: string;
+  dispositivo?: string;
+  dispositivo_pedido?: string;
+  perfil_documental?: string;
+  paginas?: number;
+  paginas_nativas?: number;
+  paginas_mixtas?: number;
+  paginas_con_aviso?: number[];
+  caracteres?: number;
+  texto_nativo?: boolean;
+  alternativa_cpu?: boolean;
   n?: number;
   convertidos?: number;
   fallidos?: number;
@@ -35,20 +47,23 @@ export function validarTrabajo(x: unknown): Trabajo {
   if ("veredicto" in x && !veredictos.some(v => x.veredicto === v)) throw invalido();
   const counts = x.veredictos;
   if (counts !== undefined && (!objeto(counts) || !veredictos.every(v => entero(counts[v])))) throw invalido();
-  for (const key of ["n","convertidos","fallidos","bytes"]) {
+  for (const key of ["n","convertidos","fallidos","bytes","paginas","paginas_nativas","paginas_mixtas","caracteres"]) {
     if (key in x && !entero(x[key])) throw invalido();
   }
   for (const key of ["sondeo_ms","siguiente_pagina_fallos"]) {
     if (key in x && !entero(x[key], 1)) throw invalido();
   }
-  for (const key of ["aviso","incierto"]) {
+  for (const key of ["aviso","incierto","texto_nativo","alternativa_cpu"]) {
     if (key in x && typeof x[key] !== "boolean") throw invalido();
   }
   for (const key of ["hallazgos","motores"]) {
     if (key in x && !cadenas(x[key])) throw invalido();
   }
-  if ("ruta_salida" in x && typeof x.ruta_salida !== "string") throw invalido();
-  if ("motivo" in x && typeof x.motivo !== "string") throw invalido();
+  for (const key of ["ruta_salida","motivo","motor","idioma_pedido","dispositivo","dispositivo_pedido","perfil_documental"]) {
+    if (key in x && typeof x[key] !== "string") throw invalido();
+  }
+  if ("paginas_con_aviso" in x && (!Array.isArray(x.paginas_con_aviso)
+      || !x.paginas_con_aviso.every(n => entero(n, 1)))) throw invalido();
   if ("sin_verificar" in x && (!Array.isArray(x.sin_verificar) || !x.sin_verificar.every(
     p => objeto(p) && entero(p.paso, 1) && cadenas(p.controles)))) throw invalido();
   if ("fallos" in x && (!Array.isArray(x.fallos) || !x.fallos.every(
