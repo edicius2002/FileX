@@ -8,12 +8,14 @@ from . import invocacion
 from .experimental_cpu import literal
 from .ocr_documental import MAX_JSON, _check, _encode, _fingerprint
 
-CHINO, AGN, HTR, CONSENSO = EXPERIMENTALES = (
+CHINO, AGN, HTR, CONSENSO, REVISION = EXPERIMENTALES = (
     "experimental_chino_r6",
     "experimental_agn_cpu",
     "experimental_manuscrito",
     "experimental_consenso",
+    "experimental_chino_r8",
 )
+VERTICALES = (CHINO, REVISION)
 CAMPOS_AGN = (
     "edad",
     "numero",
@@ -45,11 +47,12 @@ def configurar(
         AGN: "registro_historico",
         HTR: "manuscrito_latino",
         CHINO: "chino_auto",
+        REVISION: "chino_auto",
         CONSENSO: "historico_auto",
     }[modo]
     if perfil not in (None, esperado):
         raise ValueError(f"El modo seleccionado requiere el perfil {esperado}")
-    if modo == CHINO:
+    if modo in VERTICALES:
         v2 = "rapido" if v2 is None else v2
         giro = "270" if giro is None else giro
     elif v2 is not None or giro is not None or contraste is False or recuperar is True:
@@ -121,7 +124,7 @@ def _regiones(pagina, modo, campo):
 
 
 def _ejecutar(carpeta, etapa, timeout):
-    entorno = ".venv-ocr" if etapa in ("columnas", CHINO) else ".venv-ocr-easy-gpu"
+    entorno = ".venv-ocr" if etapa in ("columnas", *VERTICALES) else ".venv-ocr-easy-gpu"
     py = BASE / entorno / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if not py.is_file():
         raise ValueError("Falta el entorno local de segunda lectura")
@@ -142,13 +145,14 @@ def _ejecutar(carpeta, etapa, timeout):
         TORCH_HOME=str(carpeta),
         MPLCONFIGDIR=str(carpeta),
     )
+    script = "experimental_revision.py" if etapa == REVISION else "experimental_worker.py"
     cmd = [
         str(py),
         "-I",
         "-B",
         "-X",
         "utf8",
-        str(Path(__file__).with_name("experimental_worker.py")),
+        str(Path(__file__).with_name(script)),
         etapa,
     ]
     res = invocacion.ejecutar(cmd, cwd=str(carpeta), entorno=env, timeout=timeout)
@@ -175,7 +179,7 @@ def anotar(datos, paginas, modo, campo, tmp, timeout):
                 lecturas=list(_consenso(info)),
             )
             continue
-        if modo == CHINO:
+        if modo in VERTICALES:
             cajas = [
                 {"indice": i, "original": b["literal"], "poligono": b["polygon"]}
                 for i, b in enumerate(info["boxes"])
@@ -195,9 +199,11 @@ def anotar(datos, paginas, modo, campo, tmp, timeout):
         )
     if tareas:
         (tmp / "tareas.json").write_bytes(_encode(tareas))
-        if modo == CHINO:
+        if modo in VERTICALES:
             _ejecutar(tmp, "columnas", timeout)
             _ejecutar(tmp, "easy", timeout)
+        if modo == REVISION:
+            _ejecutar(tmp, CHINO, timeout)
         _ejecutar(tmp, modo, timeout)
         path = tmp / "propuestas.json"
         _check(path.stat().st_size <= MAX_JSON)

@@ -1,11 +1,12 @@
 # Segunda lectura experimental de OCR
 
-Los cuatro modos se piden a la herramienta MCP `ocr` mediante `experimental` o a la CLI mediante `--experimental`. Cada trabajo acepta un solo modo. En esta instalación local se ejecutan en CPU. El OCR habitual conserva su comportamiento cuando se omite la opción.
+Los cinco modos se piden a la herramienta MCP `ocr` mediante `experimental` o a la CLI mediante `--experimental`. Cada trabajo acepta un solo modo. En esta instalación local se ejecutan en CPU. El OCR habitual conserva su comportamiento cuando se omite la opción.
 
 | Modo | Uso | Evidencia |
 | --- | --- | --- |
 | `experimental_agn_cpu` | Registros con plantilla reconocida o un recorte de un campo | Compara RapidOCR, Tesseract y TrOCR por franja. Propone una edad de una a tres cifras. |
 | `experimental_chino_r6` | Columnas verticales en chino tradicional | PP-OCRv6, giro horario 270° por defecto, revisión de 式, barras y desplazamientos. Contrasta EasyOCR, Tesseract, NDL30 y Hanzi cuando hace falta. |
+| `experimental_chino_r8` | Diagnóstico de 式 en columnas verticales | Conserva la propuesta R6 en el diagnóstico. Exige geometría estable, contexto y corroboración visual antes de sugerir 弍. |
 | `experimental_manuscrito` | Renglones latinos | Contrasta la lectura regional con Kraken M7b. Solo propone texto con letras y tinta suficiente. No se entrenó con las correcciones del usuario. |
 | `experimental_consenso` | Documentos históricos con regiones | Compara el original de RapidOCR y Tesseract por región. Solo propone coincidencias tras normalizar Unicode y espacios. |
 
@@ -30,6 +31,12 @@ $fx = "$env:LOCALAPPDATA/FileX/mcp/ocr-experimental-1c22793/filex.ps1"
 ```
 
 En PDF puedes escoger un intervalo con `paginas`. La capa de texto nativo se conserva y se omite de la segunda lectura salvo que pidas `forzar_ocr`. Los controles de rutas y publicación conjunta se aplican también al JSON.
+
+## Diagnóstico vertical R8
+
+Selecciona experimental_chino_r8 en la CLI o MCP. En cada lectura, diagnostico conserva la propuesta R6, los límites y votos del núcleo, la estabilidad de la caja, la lectura central de NDL de columna cuando coincide la longitud y Hanzi sin margen cuando procede. Una lectura ausente no cuenta como apoyo. Un desfase, una alerta de corte o una proporción dudosa impiden proponer cambios. La revisión está limitada a numerales y ordinales. Para ver también propuestas de desplazamiento usa el modo R6.
+
+Esta variante es conservadora y requiere revisión humana. Las pruebas de desarrollo con otros detectores y recortes no miden su exactitud en páginas nuevas. El TXT queda intacto.
 
 ## Cómo interpretar el resultado
 

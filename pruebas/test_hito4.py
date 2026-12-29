@@ -381,7 +381,7 @@ class Catalogo(unittest.TestCase):
         props = next(h for h in herramientas if h["name"] == "ocr")["inputSchema"]["properties"]
         self.assertEqual(props.pop("experimental")["enum"], [
             "experimental_chino_r6", "experimental_agn_cpu",
-            "experimental_manuscrito", "experimental_consenso"])
+            "experimental_manuscrito", "experimental_consenso", "experimental_chino_r8"])
         self.assertIn("edad", props.pop("campo_agn")["enum"])
         base = ntok(json.dumps(herramientas, ensure_ascii=False))
         self.assertLessEqual(total - base, 110, "remide la ampliación del OCR experimental")
