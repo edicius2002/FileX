@@ -1,20 +1,17 @@
 """Private desktop adapter. Only the native host chooses roots and session."""
 import argparse
-from contextlib import closing, suppress
-import errno
+from contextlib import closing
 from hashlib import sha256
 import json
 import math
 import os
 from pathlib import Path
 import re
-import shutil
 import sqlite3
 import sys
-import tempfile
 
 from . import cerrojo, formatos, invocacion, ocr
-from .nucleo import DestinoOcupado, FileX, MOTIVO_OCUPADO, MOTIVO_NO_ES_FICHERO
+from .nucleo import FileX, MOTIVO_OCUPADO, MOTIVO_NO_ES_FICHERO
 from .confinamiento import Denegado
 from .idiomas_ocr import IDIOMAS
 from .servicio import ErrorLote, Servicio, Trabajos
@@ -141,28 +138,8 @@ def _validar_destinos(service, method, args):
 
 
 class FileXEscritorio(FileX):
-    def _publicar_archivo(self, origen, destino):
-        # On Windows rename refuses an occupied name. On POSIX link creates
-        # the final name atomically and the workspace cleans up the source.
-        publish = os.rename if os.name == "nt" else os.link
-        folder = self.confinamiento.resolver(os.path.dirname(destino), escritura=True)
-        destino = os.path.join(folder, os.path.basename(destino))
-        try:
-            publish(origen, destino)
-        except OSError as exc:
-            if exc.errno != errno.EXDEV and getattr(exc, "winerror", None) != 17:
-                raise DestinoOcupado(exc.errno, str(exc), destino) from exc
-            # Stage across volumes, then perform the same exclusive operation.
-            fd, temp = tempfile.mkstemp(dir=folder, suffix=".parcial", prefix=".filex-")
-            try:
-                with os.fdopen(fd, "wb") as dst, open(origen, "rb") as src:
-                    shutil.copyfileobj(src, dst)
-                publish(temp, destino)
-            except OSError as err:
-                raise DestinoOcupado(err.errno, str(err), destino) from err
-            finally:
-                with suppress(FileNotFoundError):
-                    os.remove(temp)
+    def _publicar_archivo(self, origen, destino, *, exclusivo=True):
+        return super()._publicar_archivo(origen, destino, exclusivo=True)
 
 
 def abrir(lectura, escritura, estado, sesion):

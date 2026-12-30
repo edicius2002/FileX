@@ -19,7 +19,9 @@ import contextlib
 import errno
 import os
 import shutil
+import stat
 import sys
+import tempfile
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -564,6 +566,46 @@ def mover_a_destino(origen: str, destino: str) -> str:
     return destino
 
 
+def _identidad_publicada(ruta):
+    st = os.stat(ruta, follow_symlinks=False)
+    if not stat.S_ISREG(st.st_mode) or not st.st_size:
+        raise OSError("salida no disponible")
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns
+
+
+def _publicar_exclusivo(origen, destino):
+    """No reemplazar al escritor que llegó primero, incluso entre volúmenes."""
+    publicar = os.rename if os.name == "nt" else os.link
+    marca = _identidad_publicada(origen)
+    try:
+        publicar(origen, destino)
+        return marca
+    except OSError as exc:
+        if exc.errno != errno.EXDEV and getattr(exc, "winerror", None) != 17:
+            if os.path.lexists(destino):
+                raise _negativa(exc, destino) from exc
+            raise
+    fd, temporal = tempfile.mkstemp(dir=os.path.dirname(destino), suffix=".parcial",
+                                    prefix=".filex-")
+    try:
+        with os.fdopen(fd, "wb") as dst, open(origen, "rb") as src:
+            shutil.copyfileobj(src, dst)
+        marca = _identidad_publicada(temporal)
+        try:
+            publicar(temporal, destino)
+        except OSError as exc:
+            if os.path.lexists(destino):
+                raise _negativa(exc, destino) from exc
+            raise
+        if os.name == "nt":
+            temporal = None  # rename ya retiró el nombre temporal
+        return marca
+    finally:
+        if temporal is not None:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(temporal)
+
+
 @dataclass
 class Salto:
     arista: Arista
@@ -581,6 +623,7 @@ class Salto:
     err: str = ""
     # Only the encoder decision from the adapter, never the raw FFmpeg log.
     video: dict = field(default_factory=dict)
+    publicacion: tuple | None = None
 
 
 @dataclass
@@ -797,11 +840,26 @@ class FileX:
         except Denegado:
             return False
 
-    def _publicar_archivo(self, origen: str, destino: str) -> None:
+    def _destino_exclusivo(self, destino):
+        folder = os.path.dirname(os.path.abspath(destino))
+        if self.confinamiento is not None:
+            folder = self.confinamiento.resolver(folder, escritura=True)
+        return os.path.join(folder, os.path.basename(destino))
+
+    def conserva_publicacion(self, destino, marca):
+        try:
+            return _identidad_publicada(self._destino_exclusivo(destino)) == marca
+        except (OSError, Denegado):
+            return False
+
+    def _publicar_archivo(self, origen: str, destino: str, *, exclusivo=False):
+        if exclusivo:
+            return _publicar_exclusivo(origen, self._destino_exclusivo(destino))
         mover_a_destino(origen, destino)
 
     def convertir(self, entrada: str, salida: str, pedido: dict | None = None,
-                  *, timeout: float = invocacion.TIMEOUT_POR_DEFECTO) -> Conversion:
+                  *, timeout: float = invocacion.TIMEOUT_POR_DEFECTO,
+                  exclusivo: bool = False) -> Conversion:
         pedido = dict(pedido or {})
         conv = Conversion(entrada=entrada, salida=salida)
 
@@ -814,6 +872,10 @@ class FileX:
             # R4: el MISMO mensaje que para «prohibido». Distinguirlos convierte
             # el conversor en un oráculo de existencia del disco ajeno.
             conv.motivo = "ruta no accesible"
+            return conv
+
+        if exclusivo and os.path.lexists(sal_abs):
+            conv.motivo = "destino_existente"
             return conv
 
         dec = self.planificar(entrada, salida, pedido)
@@ -906,7 +968,7 @@ class FileX:
                     peticion = dict(pedido, pagina=1, pagina_automatica=True)
                 s = self._un_salto(paso.arista, actual, sal_abs, peticion,
                                    ultimo=ultimo, timeout=timeout,
-                                   temporales=temporales)
+                                   temporales=temporales, exclusivo=exclusivo)
                 conv.saltos.append(s)
                 if s.veredicto == "fallo" or s.rc not in (0,):
                     conv.motivo = s.motivo or "el motor rechazó la conversión"
@@ -1030,7 +1092,7 @@ class FileX:
 
     def _un_salto(self, arista: Arista, entrada: str, destino_final: str,
                   pedido: dict, *, ultimo: bool, timeout: float,
-                  temporales: list) -> Salto:
+                  temporales: list, exclusivo: bool = False) -> Salto:
         """Un salto = un directorio desechable + un motor + un censo + el contrato."""
         motor = self.motores[arista.motor]
         s = Salto(arista=arista)
@@ -1151,7 +1213,8 @@ class FileX:
                 # N12: `mover_a_destino` en vez de `t.recoger`, que hace
                 # `shutil.move` y **pisa en silencio**. La detección y la acción
                 # son ahora la misma llamada del sistema.
-                self._publicar_archivo(t.destino(nombre), destino_final)
+                s.publicacion = self._publicar_archivo(t.destino(nombre), destino_final,
+                                                      exclusivo=exclusivo)
             except DestinoNoEsFichero:
                 # N20: el mismo `errno` que el de abajo y **otro** motivo. La
                 # comprobación temprana de `convertir` cubre el caso normal;
@@ -1163,6 +1226,13 @@ class FileX:
             except DestinoOcupado:
                 s.veredicto = "fallo"
                 s.motivo = MOTIVO_OCUPADO
+                s.ruta = dentro
+                return s
+            except OSError:
+                if not exclusivo:
+                    raise
+                s.veredicto = "fallo"
+                s.motivo = "no_se_pudo_publicar"
                 s.ruta = dentro
                 return s
             s.ruta = destino_final
