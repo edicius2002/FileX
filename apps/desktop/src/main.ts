@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { cadenas, formatosComunes, inspeccion, invalido, Rechazo, solicitar } from "./filex";
+import { cadenas, formatosComunes, inspeccion, inspeccionarLista, invalido, Rechazo, solicitar } from "./filex";
 import { estadoVisible, paginar, reintentar, validarTrabajo, type Fallo, type Trabajo } from "./trabajos";
 import { capacidadesOcr, construirOcr, iniciarOcr, resumenOcr, type CatalogoOcr } from "./ocr";
 import { opcionesOcr, setupOcr } from "./formularioOcr";
@@ -117,7 +117,10 @@ async function retain(paths: string[]) {
   return paths;
 }
 
-async function inspect(path: string, changed = false) {
+async function inspect(paths: string[], changed = false) {
+  if (paths.length > 1) return inspeccionarLista(paths, metadata);
+  const path = paths[0];
+  if (!path) return;
   try {
     const info = await solicitar("inspect", { ruta:path }, x => ({
       description: inspeccion(x), catalog: capacidadesOcr(x),
@@ -161,8 +164,7 @@ async function select(action: () => Promise<unknown>) {
       format.replaceChildren(new Option("Sin formatos comunes",""));
       if (!ocrMode) note("No hay un destino común disponible. Revisa las extensiones y los motores instalados.");
     }
-    // Keep a single outstanding inspection on the shared transport.
-    for (const path of inputs) await inspect(path, changed);
+    await inspect(inputs, changed);
   } catch (error) {
     note(describe(error));
     if (!format.value && inputs.length) format.replaceChildren(new Option("Sin conexión", ""));
@@ -269,7 +271,7 @@ function start(paths: string[]) {
     show(ocr ? "Preparando OCR…" : "Preparando conversión…", "working");
     try {
       if (retrying) {
-        for (const path of paths) await inspect(path);
+        await inspect(paths);
         drawFiles();
       }
       const initial = known ? await query(known) :

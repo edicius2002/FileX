@@ -1,6 +1,11 @@
-"""Selección y combinación de los grupos de un lote de imágenes."""
+"""Recuento de veredictos y combinación de los grupos de un lote de imágenes."""
 from collections import Counter
 from pathlib import Path
+
+
+def veredictos_vacios() -> dict[str, int]:
+    """Cada resumen incluye los cuatro contadores aunque alguno quede a cero."""
+    return {"ok": 0, "aviso": 0, "ok_parcial": 0, "fallo": 0}
 
 
 def admite_paralelo(entradas, formato):
@@ -15,7 +20,7 @@ def admite_paralelo(entradas, formato):
 def resumen_grupos(grupos, directorio, reintentos, *, cantidad=None):
     """Merge interleaved batches, retaining original one-based input order."""
     cantidad = cantidad or len(grupos)
-    cuentas = Counter(ok=0, aviso=0, ok_parcial=0, fallo=0)
+    cuentas = Counter(veredictos_vacios())
     fallos = []
     muestras = []
     n = extras = 0

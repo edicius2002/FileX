@@ -58,6 +58,55 @@ class Escritorio(unittest.TestCase):
         self.assertNotIn("CONTENIDO_PRIVADO", json.dumps(r))
         self.assertEqual(set(r), {"version", "id", "resultado"})
 
+    def test_inspeccion_agrupada_respeta_orden_permisos_y_avisos(self):
+        imagen = self.root / "foto con ñ.jpg"
+        imagen.write_bytes((Path(__file__).resolve().parents[1] / "corpus/imagen/alpha.png").read_bytes())
+        fuera = self.base / "privado.txt"
+        fuera.write_text("CONTENIDO_PRIVADO")
+        paths = [self.src, fuera, self.root / "ausente", imagen, self.src]
+        req = mensaje("inspect_batch", entradas=list(map(str, paths)))
+        res = procesar(req, self.service)
+        self.assertNotIn("CONTENIDO_PRIVADO", json.dumps(res))
+        self.assertNotIn(str(fuera), json.dumps(res))
+        elementos = res["resultado"]["elementos"]
+        self.assertEqual(len(elementos), len(paths))
+        self.assertEqual(elementos[1:3], [None, None])
+        self.assertEqual(elementos[0], elementos[4])
+        self.assertEqual(elementos[3], {"firma": "png", "ancho": 200, "alto": 200,
+                                       "tiene_alfa": True, "aviso": True})
+
+    def test_inspeccion_agrupada_acotada(self):
+        ruta = str(self.src)
+        for paths in ([], [ruta] * 33, [ruta, 1], ["relativa"], ruta):
+            req = mensaje("inspect_batch", entradas=paths)
+            self.assertEqual(procesar(req, self.service)["error"], "peticion_invalida")
+        valido = mensaje("inspect_batch", entradas=[ruta] * 32)
+        self.assertEqual(len(procesar(valido, self.service)["resultado"]["elementos"]), 32)
+
+    def test_sondeo_corto_solo_en_escritorio(self):
+        raw = {"job_id": "a" * 12, "estado": "working", "sondeo_ms": 1000}
+        with patch.object(self.service.trabajos, "ejecutar", return_value=raw):
+            respuesta = procesar(self.batch, self.service)["resultado"]
+        self.assertGreater(respuesta["sondeo_ms"], 0)
+        self.assertLessEqual(respuesta["sondeo_ms"], 180)
+        self.assertEqual(raw["sondeo_ms"], 1000)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows MAX_PATH")
+    def test_ruta_extendida_solo_para_imagemagick(self):
+        from types import SimpleNamespace
+        larga = "C:\\" + "directorio\\" * 26 + "foto.png"
+        for ruta, motor, esperada in [
+            (larga, "imagemagick", "\\\\?\\" + larga),
+            (larga, "ffmpeg", larga),
+            ("C:\\foto.png", "imagemagick", "C:\\foto.png"),
+            ("\\\\?\\" + larga, "imagemagick", "\\\\?\\" + larga),
+            ("\\\\equipo\\datos" + larga[2:], "imagemagick", "\\\\?\\UNC\\equipo\\datos" + larga[2:]),
+        ]:
+            with self.subTest(ruta=ruta, motor=motor), patch("filex.nucleo.FileX._un_salto") as paso:
+                arista = SimpleNamespace(motor=motor)
+                self.service.fx._un_salto(arista, ruta, "out", {}, ultimo=True)
+                paso.assert_called_once_with(arista, esperada, "out", {}, ultimo=True)
+
     def test_caida_no_repite_escritura(self):
         first = procesar(self.batch, self.service)["resultado"]
         self.service.trabajos.cerrar()
@@ -132,6 +181,7 @@ class Escritorio(unittest.TestCase):
         first = procesar(self.batch, self.service)
         self.service.trabajos.cerrar()
         for req in [self.batch, mensaje("inspect", ruta=str(self.src)),
+                    mensaje("inspect_batch", entradas=[str(self.src), str(self.root / "ausente")]),
                     mensaje("job", job_id=first["resultado"]["job_id"], accion="resultado"),
                     mensaje("list_targets", formato_origen="png"),
                     mensaje("convert", entrada=str(self.src), salida=str(self.root / "doc.pdf")),
@@ -139,6 +189,8 @@ class Escritorio(unittest.TestCase):
             validator.validate(req)
             validator.validate(procesar(req, self.service))
         for invalid in [mensaje("shell"), dict(first, error="ocupado"),
+                        mensaje("inspect_batch", entradas=[str(self.src)] * 33),
+                        dict(first, resultado={"elementos": [{"texto": "privado"}]}),
                         dict(first, resultado={"texto": "privado"})]:
             self.assertFalse(validator.is_valid(invalid))
 
@@ -159,3 +211,105 @@ class Escritorio(unittest.TestCase):
             self.assertEqual(result["resultado"]["caracteres"], 7)
             self.assertNotIn("PRIVADO", json.dumps(result))
             self.assertEqual(worker.call_count, 1)
+
+
+def _lote_activo():
+    """Run in a separate interpreter. Stop between the first and last outputs."""
+    import os
+    from threading import Event
+    from types import SimpleNamespace
+
+    from filex import invocacion
+
+    base, modo = Path(sys.argv[1]), sys.argv[2]
+    peticion = json.load(sys.stdin)
+    segunda = Event()
+    liberar = Event()
+    with patch("filex.motores.sondear_todos", return_value=[]):
+        servicio = abrir(base / "datos", base / "datos", base / "estado", "a" * 32)
+
+    def convertir(entrada, salida, *_args, **_kwargs):
+        if Path(entrada).stem == "segunda":
+            segunda.set()
+            # The subprocess timeout bounds both waits. Hold the explicit
+            # cancellation until its acknowledgement has been read.
+            if modo == "cerrar":
+                while not invocacion.hilo_cancelado():
+                    liberar.wait(0.01)
+            else:
+                liberar.wait()
+            return SimpleNamespace(ok=False, veredicto="fallo", motivo="cancelado")
+        Path(salida).write_bytes(b"primera")
+        return SimpleNamespace(ok=True, veredicto="ok", saltos=[], salida=salida)
+
+    with patch.object(servicio.fx, "convertir", side_effect=convertir):
+        inicio = procesar(peticion, servicio)["resultado"]
+        if not segunda.wait(10):
+            raise RuntimeError("el lote no llegó a la segunda entrada")
+        print(json.dumps(inicio), flush=True)
+        if modo == "caida":
+            os._exit(23)  # Skip all interpreter cleanup while the worker owns its lock.
+        if modo == "cancelar":
+            cancelar = mensaje("job", job_id=inicio["job_id"], accion="cancelar")
+            print(json.dumps(procesar(cancelar, servicio)), flush=True)
+            liberar.set()
+            # Closing the service also cancels. Wait first so that a broken
+            # cancellation cannot be hidden by the shutdown path.
+            servicio.trabajos.get(inicio["job_id"]).hilo.join()
+        servicio.trabajos.cerrar()
+
+
+class Recuperacion(unittest.TestCase):
+    def lote(self, modo):
+        base = Path(self.enterContext(TemporaryDirectory())).resolve()
+        datos = base / "datos"
+        datos.mkdir()
+        entradas = [datos / (nombre + ".png") for nombre in ("primera", "segunda", "ultima")]
+        for entrada in entradas:
+            entrada.write_bytes(b"fixture")
+        pedido = mensaje("batch", entradas=list(map(str, entradas)),
+                         directorio_salida=str(datos), formato_destino="webp")
+        child = subprocess.run([
+            sys.executable, "-X", "utf8", "-c",
+            "from pruebas.test_escritorio import _lote_activo; _lote_activo()",
+            base, modo,
+        ], input=json.dumps(pedido).encode(), capture_output=True, timeout=30)
+        self.assertEqual(child.returncode, 23 if modo == "caida" else 0, child.stderr[-500:])
+        inicio, *respuestas = map(json.loads, child.stdout.splitlines())
+        jid = inicio["job_id"]
+        self.assertEqual(inicio["estado"], "working")
+        if modo == "cancelar":
+            self.assertEqual(respuestas[0]["resultado"]["job_id"], jid)
+            self.assertEqual(respuestas[0]["resultado"]["estado"], "working")
+        salida = datos / "primera.webp"
+        marca = salida.stat().st_mtime_ns
+        with patch("filex.motores.sondear_todos", return_value=[]):
+            servicio = abrir(datos, datos, base / "estado", "a" * 32)
+        self.addCleanup(servicio.trabajos.cerrar)
+        with patch.object(servicio.fx, "convertir") as motor:
+            repetido = procesar(pedido, servicio)["resultado"]
+            self.assertEqual(repetido["job_id"], jid)
+            if modo == "caida":
+                self.assertTrue(repetido["incierto"])
+            consulta = mensaje("job", job_id=jid, accion="resultado")
+            resultado = procesar(consulta, servicio)["resultado"]
+            self.assertEqual(resultado["estado"], repetido["estado"])
+            self.assertEqual(procesar(consulta, servicio)["resultado"], resultado)
+            motor.assert_not_called()
+        self.assertEqual(list(datos.glob("*.webp")), [salida])
+        self.assertEqual(salida.read_bytes(), b"primera")
+        self.assertEqual(salida.stat().st_mtime_ns, marca)
+        return resultado
+
+    def test_caida_con_lote_activo(self):
+        resultado = self.lote("caida")
+        self.assertEqual(resultado["estado"], "failed")
+        self.assertTrue(resultado["incierto"])
+
+    def test_cancelacion_y_cierre_con_lote_activo(self):
+        for modo in ("cancelar", "cerrar"):
+            with self.subTest(modo=modo):
+                resultado = self.lote(modo)
+                self.assertEqual(resultado["estado"], "cancelled")
+                self.assertEqual(resultado["convertidos"], 1)
+                self.assertEqual(resultado["n"], 3)

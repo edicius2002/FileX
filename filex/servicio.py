@@ -13,10 +13,16 @@ hablan MCP importaban del módulo del protocolo — que es exactamente la forma 
 R10 existe para evitar, solo que en el otro sentido: no es validación que se cae
 a la superficie, es **núcleo que se quedó atrapado dentro de una**.
 
-Reparto, después de la mudanza (N6):
+Responsabilidades tras N6 y R7
 
 ``filex/nucleo.py``
     Convierte y verifica. No sabe qué es un trabajo.
+``filex/registro_trabajos.py``
+    Define los estados y conserva los trabajos en memoria y en disco.
+``filex/mando_trabajos.py``
+    Gestiona la vida del candado y el canal de cancelación entre procesos.
+``filex/resumenes_conversion.py``
+    Selecciona qué datos de las conversiones se devuelven a los clientes.
 ``filex/servicio.py`` (este fichero)
     Convierte el núcleo en operaciones con **asa**: `convert` devuelve un
     `job_id` al empezar, `job` lo consulta y lo cancela. Cero protocolo.
@@ -45,22 +51,30 @@ para los números y para lo que NO cubre.
 
 from __future__ import annotations
 
-import contextlib
-import json
-import math
 import os
-import re
 import tempfile
 import threading
 import time
-import uuid
-from collections import OrderedDict
-from dataclasses import dataclass, field
 
 from . import cerrojo, confinamiento as _conf
 from . import contrato, formatos, invocacion
-from .lotes import admite_paralelo, resumen_grupos
+from .lotes import admite_paralelo, resumen_grupos, veredictos_vacios
+
+# Conservar los puntos de importación de los adaptadores y bancos históricos.
+from .mando_trabajos import (
+    ESPERA_CANDADO, INTERVALO_MANDO, PREFIJO_TRABAJO, SUFIJO_MANDO,
+    borrar_mando as _borrar_mando, clave_de, en_curso, fichero_mando,
+    mando_activo as _mando_activo, pedir_mando, tomar_candado as _tomar_candado,
+)
 from .nucleo import MOTIVO_NO_ES_FICHERO, MOTIVO_OCUPADO, Conversion, FileX
+from .registro_trabajos import (
+    CANCELADO, COMPLETADO, FALLIDO, TRABAJANDO, Trabajo, Trabajos,
+)
+from .resumenes_conversion import (
+    motivo_lote as _motivo_lote,
+    resumen_conversion as _resumen_conversion,
+    resumen_paginas as _resumen_paginas,
+)
 
 # **`subprocess` no se importa aquí, y no es un descuido: es la comprobación.**
 # Todo motor externo se lanza por `filex.invocacion.ejecutar()`, que construye el
@@ -87,530 +101,11 @@ SONDEO_MS = 1000
 FALLOS_POR_PAGINA = 20
 MAX_REINTENTOS = 2
 
-#: Vocabulario de estado de SEP-1686. Se conserva aunque el mecanismo ya no
-#: exista en el protocolo: es el que los clientes y los modelos reconocen.
-TRABAJANDO, COMPLETADO, FALLIDO, CANCELADO = (
-    "working", "completed", "failed", "cancelled")
-
-#: Cada cuánto mira el vigilante si hay un mando de cancelación en el disco.
-#: Es la mitad baja de la latencia de una cancelación entre procesos: la otra
-#: mitad es lo que tarde el trabajo en cerrar su contrato.
-INTERVALO_MANDO = 0.2
-
 #: Cuánto espera `job(..., "cancelar")` a ver el efecto de un mando entregado a
 #: OTRO proceso, antes de responder «entregado, todavía no atendido». Tope, no
 #: bucle de reintento. La cancelación no es síncrona y no debe fingir que lo es:
 #: esto no es una promesa, es hasta cuándo se mira.
 ESPERA_MANDO = 3.0
-
-#: Cuánto se insiste en tomar el candado del trabajo antes de arrancar su hilo.
-#: Normalmente es instantáneo; la espera existe porque `cerrojo.esta_libre()`
-#: —que es como OTRO proceso pregunta si el dueño vive— toma y suelta el
-#: candado, y sin espera un sondeo ajeno que cayera en ese instante dejaría al
-#: trabajo corriendo sin candado, es decir, con pinta de huérfano.
-ESPERA_CANDADO = 0.5
-
-#: Sufijo del fichero de mando. Un fichero por trabajo y por orden.
-SUFIJO_MANDO = ".cancelar"
-
-#: Prefijo de la clave de candado de un trabajo. No es una ruta: `cerrojo`
-#: resume el nombre con `sha256`, así que el directorio de candados no filtra
-#: qué trabajos hay en curso.
-PREFIJO_TRABAJO = "filex-trabajo:"
-
-#: Un `job_id` entra por la superficie —lo escribe el modelo o el usuario— y
-#: aquí se usa para COMPONER NOMBRES DE FICHERO. `../` dentro de un `job_id`
-#: sacaría el mando (y la lectura del trabajo) del directorio. Lista blanca,
-#: denegar por defecto: es R1 aplicado a un identificador en vez de a una ruta.
-_RE_JID = re.compile(r"^[0-9a-f]{6,64}$")
-# ==========================================================================
-# 1. Los trabajos — el asa que se entrega AL EMPEZAR
-# ==========================================================================
-
-
-@dataclass
-class Trabajo:
-    id: str
-    tipo: str
-    estado: str = TRABAJANDO
-    creado: float = field(default_factory=time.time)
-    fin: float | None = None
-    resultado: dict | None = None
-    cancelar: threading.Event = field(default_factory=threading.Event)
-    hilo: threading.Thread | None = None
-
-    @property
-    def ms(self) -> float:
-        return ((self.fin or time.time()) - self.creado) * 1000
-
-
-class Trabajos:
-    """Registro de trabajos, **persistido en disco**.
-
-    `PLAN-ORQUESTADOR.md` §5.3: *el fallo de origen es que el trabajo sobrevivió
-    a quien lo esperaba*. Si el `job_id` solo vive en el proceso del servidor
-    MCP, una caída o una reconexión reproducen exactamente el fallo que se
-    quería arreglar. Un JSON por trabajo sirve además a la CLI, al watcher y a
-    la API: **los cuatro frentes ven el mismo trabajo**.
-
-    Conserva en memoria los activos, los que no se pueden recuperar y los
-    últimos 64 cierres persistidos. La CLI conserva el hilo del trabajo recién
-    iniciado y las consultas antiguas recuperan el resultado completo del JSON.
-    """
-
-    _RECIENTES = 64
-
-    def __init__(self, directorio: str | None = None) -> None:
-        self.dir = directorio or os.path.join(
-            os.environ.get("TEMP") or "/tmp", "filex-trabajos")
-        os.makedirs(self.dir, exist_ok=True)
-        self._t: dict[str, Trabajo] = {}
-        self._persistidos: OrderedDict[str, Trabajo] = OrderedDict()
-        self._lock = threading.Lock()
-
-    def _fichero(self, jid: str) -> str:
-        return os.path.join(self.dir, f"{jid}.json")
-
-    def nuevo(self, tipo: str) -> Trabajo:
-        t = Trabajo(id=uuid.uuid4().hex[:12], tipo=tipo)
-        self._registrar(t)
-        return t
-
-    def _registrar(self, t: Trabajo) -> None:
-        """Allow a transport to durably reserve the ID before worker startup."""
-        with self._lock:
-            self._t[t.id] = t
-        self.volcar(t)
-
-    def get(self, jid: str) -> Trabajo | None:
-        if not isinstance(jid, str):
-            return None
-        with self._lock:
-            t = self._t.get(jid)
-        if t is not None:
-            return t
-        d = self._leer(jid)
-        if d is None:
-            return None
-        return Trabajo(id=d["job_id"], tipo=d.get("tipo", "?"),
-                       estado=d.get("estado", FALLIDO),
-                       creado=d.get("creado", 0.0), fin=d.get("fin"),
-                       resultado=d.get("resultado"))
-
-    def _leer(self, jid: str) -> dict | None:
-        # Puede ser un registro anterior, de otra sesión o de otra superficie.
-        # **Y aquí el `job_id` deja de ser un identificador y pasa a ser parte
-        # de una ruta**, así que se filtra antes de tocar el disco: es el
-        # predicado léxico de R1 sobre un identificador. Sin esto, un `job_id`
-        # con `../` convierte `job` en un lector de JSON ajenos — la misma forma
-        # del oráculo de existencia que R4 evita, con otro nombre.
-        if not _RE_JID.fullmatch(jid):
-            return None
-        try:
-            with open(self._fichero(jid), encoding="utf-8") as fh:
-                d = json.load(fh)
-            if (not isinstance(d, dict) or d.get("job_id") != jid
-                    or d.get("estado", FALLIDO) not in (TRABAJANDO, COMPLETADO, FALLIDO, CANCELADO)
-                    or not isinstance(d.get("tipo", "?"), str)):
-                return None
-            for campo in ("creado", "fin"):
-                marca = d.get(campo, 0.0)
-                if campo == "fin" and marca is None:
-                    continue
-                if type(marca) not in (int, float) or not math.isfinite(marca):
-                    return None
-            resultado = d.get("resultado")
-            if resultado is not None and (not isinstance(resultado, dict)
-                                          or not isinstance(resultado.get("fallos", []), list)):
-                return None
-        except (OSError, ValueError, OverflowError, RecursionError):
-            return None
-        return d
-
-    @staticmethod
-    def _registro(t: Trabajo) -> dict:
-        return {"job_id": t.id, "tipo": t.tipo, "estado": t.estado,
-                "creado": t.creado, "fin": t.fin, "resultado": t.resultado}
-
-    def _retener_recientes(self, t: Trabajo) -> None:
-        vencidos = []
-        with self._lock:
-            if self._t.get(t.id) is not t:
-                return  # un huérfano leído de disco no es un trabajo local
-            self._persistidos[t.id] = t
-            for _ in range(len(self._persistidos)):
-                if len(self._persistidos) <= self._RECIENTES:
-                    break
-                jid, anterior = self._persistidos.popitem(last=False)
-                if anterior.hilo is not None and anterior.hilo.is_alive():
-                    self._persistidos[jid] = anterior
-                else:
-                    vencidos.append(anterior)
-        # Nunca retener el candado del registro durante E/S. Si el archivo
-        # cambió o desapareció, mantenemos la única copia fiable en memoria.
-        for anterior in vencidos:
-            if self._leer(anterior.id) == self._registro(anterior):
-                with self._lock:
-                    if self._t.get(anterior.id) is anterior:
-                        del self._t[anterior.id]
-
-    def volcar(self, t: Trabajo) -> None:
-        tmp = self._fichero(t.id) + ".tmp"
-        try:
-            with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump(self._registro(t), fh, ensure_ascii=False)
-            # En Windows un lector del JSON puede impedir el reemplazo mientras
-            # lo tiene abierto. Reintentar solo la publicación, hasta 150 ms.
-            for demora in (0.01, 0.02, 0.04, 0.08):
-                try:
-                    os.replace(tmp, self._fichero(t.id))
-                    break
-                except PermissionError:
-                    time.sleep(demora)
-            else:
-                os.replace(tmp, self._fichero(t.id))
-        except OSError:
-            return  # el disco no manda aquí
-        if t.estado in (COMPLETADO, FALLIDO, CANCELADO):
-            self._retener_recientes(t)
-
-    def terminar(self, t: Trabajo, estado: str, resultado: dict) -> None:
-        t.resultado, t.fin, t.estado = resultado, time.time(), estado
-        self.volcar(t)
-
-
-# ==========================================================================
-# 1 bis. N10 — la cancelación deja de ser DE PROCESO
-# ==========================================================================
-#
-# C34 cerró «cancelar de verdad» y declaró su propio alcance
-# (`bench/cancelacion-y-servicio.md` §4.1):
-#
-#     «Es de PROCESO. El registro vive en la memoria de un `filex`. Cancelar un
-#     trabajo leído del disco desde otro proceso no alcanza su `Popen`, y la
-#     respuesta lo dice en vez de fingirlo: `motor_detenido: false`.»
-#
-# Es la MISMA FORMA que el cerrojo de destinos (trampa 26), y aquella se cerró
-# en dos mitades que aquí vuelven a hacer falta las dos:
-#
-# **Mitad 1 — el MANDO.** Un fichero `<job_id>.cancelar` en el directorio de
-# trabajos, que ya es el sitio donde las cuatro superficies se ven entre sí
-# («los cuatro frentes ven el mismo trabajo»). Quien cancela lo escribe; el
-# proceso dueño lo atiende con **un vigilante por proceso, no uno por trabajo**
-# —un `scandir` cada `INTERVALO_MANDO`, no un hilo por conversión— y llama al
-# `cancelar_hilo` de C34, que es el que ya sabe matar el árbol y el contenedor.
-# El mando NO reimplementa la cancelación: la ALCANZA desde fuera del proceso.
-#
-# **Mitad 2 — la DETECCIÓN, que es la que faltaría si solo se hiciera lo obvio.**
-# La lección de N-b y de P es que *un mecanismo que solo alcanza a quien coopera
-# resuelve la mitad*: si el proceso dueño MURIÓ, no hay nadie que atienda el
-# mando, y sin detección un trabajo `working` en el disco se queda `working`
-# **para siempre** —MEDIDO, `bench/cancelacion-entre-procesos.md` §3—. Aquí la
-# detección es un candado por trabajo, y usa exactamente el hueco para el que P
-# construyó `filex/cerrojo.py`:
-#
-#     «Lo que necesita no es excluir, es saber si el dueño sigue vivo sin
-#     preguntarle a nadie por su PID —que es lo que la trampa 31 dice que en
-#     esta máquina no se puede hacer bien—: un trabajo retiene su candado
-#     mientras vive, y `esta_libre()` responde por él.»
-#
-# El candado de rango de bytes **lo suelta el sistema operativo** cuando el
-# proceso muere (MEDIDO por N-b: 551,9 µs tras un `taskkill /F`), así que
-# «candado libre + disco dice `working`» es un huérfano, y lo es sin consultar
-# un solo PID. `dueno()` da además el PID y el instante para el log, que es
-# información para el humano y nunca la base de la decisión.
-#
-# **El trabajo no empieza a existir para el resto del mundo hasta que tiene su
-# candado, y esa espera es la que hace que la detección no mienta.** Sin ella
-# hay una ventana —trabajo ya escrito en el disco como `working`, candado
-# todavía sin tomar— en la que otro proceso lo declararía huérfano siendo un
-# trabajo recién nacido y perfectamente vivo. Es la misma familia que la ventana
-# entre `Popen()` y el registro que C34 cerró dentro del cerrojo: **una
-# detección con una ventana no es una detección, es un falso positivo con
-# horario.** Ver `Servicio._arrancar` para por qué el candado se toma dentro del
-# hilo y no fuera (afinidad de hilo del mutex, MEDIDO).
-
-#: `FILEX_MANDO=0` apaga las dos mitades y devuelve el comportamiento exacto de
-#: C34: cancelar desde otro proceso responde `motor_detenido: false`. Existe por
-#: el mismo motivo que el `FILEX_CERROJO_MUTEX` de P —poder medir el antes y el
-#: después DENTRO DE LA MISMA TANDA, que es la única comparación honesta en esta
-#: máquina— y para que una prueba pueda fallar por el fallo que dice cubrir.
-#: El defecto es el seguro.
-def _mando_activo() -> bool:
-    return (os.environ.get("FILEX_MANDO") or "1").strip() != "0"
-
-
-def clave_de(jid: str) -> str:
-    """La clave de candado de un trabajo. **El único sitio que la acuña.**"""
-    return PREFIJO_TRABAJO + jid
-
-
-def fichero_mando(directorio: str, jid: str) -> str:
-    """El fichero de mando de un trabajo, o `""` si el `job_id` no es válido."""
-    if not _RE_JID.match(jid or ""):
-        return ""
-    return os.path.join(directorio, jid + SUFIJO_MANDO)
-
-
-def pedir_mando(directorio: str, jid: str) -> bool:
-    """Deja la orden de cancelar en el disco. Devuelve si se pudo escribir.
-
-    Es la única escritura de este canal, y es **de un solo sentido**: quien
-    cancela no espera respuesta por aquí. La respuesta es el estado del trabajo,
-    que ya se publica en el disco y que las cuatro superficies ya leen.
-    """
-    f = fichero_mando(directorio, jid)
-    if not f:
-        return False
-    try:
-        with open(f, "w", encoding="utf-8") as fh:
-            fh.write(f"{os.getpid()}\t{int(time.time())}\n")
-        return True
-    except OSError:
-        return False
-
-
-def _borrar_mando(directorio: str, jid: str) -> None:
-    f = fichero_mando(directorio, jid)
-    if not f:
-        return
-    try:
-        os.remove(f)
-    except OSError:
-        pass
-
-
-#: `(directorio de trabajos, job_id) -> (ident de hilo, Trabajo)`. Lo que este
-#: proceso puede atender. Un mando de un trabajo que no está aquí no es nuestro.
-_EN_CURSO: dict[tuple[str, str], tuple[int, Trabajo]] = {}
-_CERROJO_MANDO = threading.Lock()
-_VIGILANTE: threading.Thread | None = None
-
-
-def _arrancar_vigilante() -> None:
-    """Arranca el vigilante si no lo hay. **Se llama con `_CERROJO_MANDO` tomado.**"""
-    global _VIGILANTE
-    if _VIGILANTE is None:
-        _VIGILANTE = threading.Thread(target=_vigilar, daemon=True,
-                                      name="filex-mandos")
-        _VIGILANTE.start()
-
-
-def _vigilar() -> None:
-    """Un `scandir` cada `INTERVALO_MANDO` mientras haya trabajos en curso.
-
-    **Uno por proceso, no uno por trabajo**, y sin hilo cuando no hay nada que
-    vigilar: el hilo nace con el primer trabajo y muere con el último. La
-    decisión de morir se toma bajo el mismo cerrojo con el que se decide nacer,
-    así que no hay ventana en la que un trabajo se registre contra un vigilante
-    que ya estaba saliendo.
-    """
-    global _VIGILANTE
-    while True:
-        time.sleep(INTERVALO_MANDO)
-        with _CERROJO_MANDO:
-            items = list(_EN_CURSO.items())
-            if not items:
-                _VIGILANTE = None
-                return
-        pedidos: set[tuple[str, str]] = set()
-        for d in {clave[0] for clave, _ in items}:
-            try:
-                with os.scandir(d) as it:
-                    for e in it:
-                        if e.name.endswith(SUFIJO_MANDO):
-                            pedidos.add((d, e.name[:-len(SUFIJO_MANDO)]))
-            except OSError:
-                continue
-        for clave, (ident, t) in items:
-            if clave not in pedidos:
-                continue
-            # Las DOS cosas, igual que en `job(..., "cancelar")` dentro del
-            # proceso: el `Event` cubre la ventana entre saltos, donde no hay
-            # ningún `Popen` que matar, y `cancelar_hilo` mata el motor que esté
-            # en vuelo ahora. Y el `Event` primero: si el hilo sale de
-            # `communicate` entre las dos líneas, tiene que encontrarlo puesto o
-            # el trabajo terminaría en `failed` en vez de en `cancelled`.
-            t.cancelar.set()
-            invocacion.cancelar_hilo(ident)
-
-
-def _tomar_candado(t: Trabajo):
-    """El candado que dice «este trabajo sigue vivo». `None` si no hay vía.
-
-    No se hace `raise` si no se puede tomar: un trabajo tiene que poder correr
-    aunque el directorio de candados no se deje escribir. Lo que NO se hace es
-    callarlo — `convert` devuelve el aviso —, porque degradar en silencio es la
-    trampa 13 y aquí la degradación es invisible desde fuera: un trabajo sin
-    candado tiene la misma pinta que un huérfano.
-    """
-    if not _mando_activo():
-        return None
-    c = cerrojo.Candado(clave_de(t.id), metadatos=f"{t.tipo}\t{t.id}")
-    return c if c.tomar(espera=ESPERA_CANDADO) else None
-
-
-@contextlib.contextmanager
-def en_curso(trabajos: Trabajos, t: Trabajo, candado):
-    """Todo el andamiaje de un trabajo en vuelo, atado a su `with`.
-
-    Tres cosas que antes estaban sueltas por el código y había que acordarse de
-    hacer en cada clase de trabajo:
-
-    1. `invocacion.hilo_de()` — el rastro del hilo, borrado pase lo que pase
-       (N11: era un `finally` copiado en dos sitios).
-    2. El registro del mando — lo que hace al trabajo alcanzable desde OTRO
-       proceso (N10).
-    3. El candado — lo que hace que otro proceso pueda saber que seguimos vivos,
-       y su liberación, que es lo que le dice que ya no.
-    """
-    ident = threading.get_ident()
-    clave = (trabajos.dir, t.id)
-    with _CERROJO_MANDO:
-        _EN_CURSO[clave] = (ident, t)
-        _arrancar_vigilante()
-    try:
-        with invocacion.hilo_de():
-            yield
-    finally:
-        with _CERROJO_MANDO:
-            _EN_CURSO.pop(clave, None)
-        if candado is not None:
-            candado.soltar()
-        # El mando se borra AL FINAL y siempre: si se quedara, el siguiente
-        # trabajo con ese `job_id` nacería cancelado. No puede pasar con
-        # `uuid4`, pero un fichero de mando que sobrevive a su trabajo es
-        # basura con capacidad de hacer daño, y son 20 µs quitarla.
-        _borrar_mando(trabajos.dir, t.id)
-
-
-# ==========================================================================
-# 2. Las respuestas — ruta y metadatos, dentro del presupuesto
-# ==========================================================================
-
-
-def _hallazgos_cortos(saltos, tope: int = 3) -> list[str]:
-    """Los hallazgos del contrato, recortados. Nunca `stderr`.
-
-    `RESULTADOS-MCP.md` §6: los tres servidores de referencia reenvían el
-    `stderr` crudo de ffmpeg —**884-1.228 tokens, casi todo banner de
-    compilación**— y el error nombra el comando que lo instala, que dirige la
-    siguiente acción del agente. `invocacion.Resultado` ya separa `err` (log) de
-    `motivo` (opaco); aquí solo cruza el segundo.
-    """
-    out = []
-    for s in saltos:
-        for h in (s.hallazgos or []):
-            # Los `informativo` no cruzan: «el fichero declarado lleva el 100 %
-            # de los bytes escritos» son 25 tokens para decir que todo fue bien.
-            # El criterio operativo es tokens de respuesta, y esto no los paga.
-            if h.get("severidad") == "informativo":
-                continue
-            if len(out) >= tope:
-                return out
-            out.append(f"{h.get('severidad', '?')}/{h.get('regla', '?')}: "
-                       f"{str(h.get('mensaje', ''))[:110]}")
-    return out
-
-
-def _resumen_conversion(conv) -> dict:
-    """`{ruta_salida, formato, bytes, ms, motor_usado, camino}` — el asa.
-
-    MEDIDO: el asa cuesta **32-72 tokens con independencia del tamaño del
-    fichero** (un MP4 de 15,5 MB devuelve 32, igual que un PNG de 316 B). Y no
-    hay umbral por debajo del cual devolver el binario compense: el punto de
-    rentabilidad está en **1-2 KB**, por debajo del tamaño de un icono.
-    """
-    d = {
-        "ok": conv.ok,
-        "veredicto": conv.veredicto,
-        "camino": conv.camino.formatos if conv.camino else [],
-        "motores": [s.arista.motor for s in conv.saltos],
-        # `ms_motor`, no `ms`: el trabajo ya devuelve su tiempo de pared y dos
-        # claves con el mismo nombre se pisan. Aquí van los motores; allí, el
-        # reloj del trabajo. Que no coincidan es información, no ruido.
-        "ms_motor": round(sum(s.ms for s in conv.saltos), 1),
-    }
-    if conv.ok:
-        d["ruta_salida"] = os.path.abspath(conv.salida)
-        try:
-            d["bytes"] = os.path.getsize(conv.salida)
-        except OSError:
-            d["bytes"] = None
-    else:
-        d["motivo"] = conv.motivo
-    if conv.aviso:
-        d["aviso"] = conv.aviso
-    pendientes = []
-    for indice, salto in enumerate(conv.saltos, start=1):
-        if salto.video:
-            d["video"] = salto.video
-        controles = sorted(k for k, cubierto in salto.cobertura.items() if not cubierto)
-        if controles:
-            pendientes.append({"paso": indice, "controles": controles})
-    if pendientes:
-        d["sin_verificar"] = pendientes
-    hall = _hallazgos_cortos(conv.saltos)
-    if hall:
-        d["hallazgos"] = hall
-    sobra = {n: b for s in conv.saltos for n, b in (s.sobrantes or {}).items()}
-    if sobra:
-        # El quinto punto en lenguaje de modelo: el motor escribió cosas que
-        # nadie pidió. `ffmpeg -i x out.mpd` deja 528 KB de segmentos DASH.
-        d["ficheros_no_declarados"] = sorted(sobra)[:5]
-    return d
-
-
-# ==========================================================================
-# 3. El despachador — sin `async`, sin protocolo, para poder probarlo entero
-# ==========================================================================
-
-
-def _motivo_lote(conv: Conversion) -> str:
-    # Free-form reasons may include paths, command arguments or engine output.
-    if conv.motivo in (_conf.MENSAJE_OPACO, MOTIVO_OCUPADO, MOTIVO_NO_ES_FICHERO,
-                       "origen y destino son el mismo formato",
-                       "otra conversión está escribiendo ya esa ruta de salida",
-                       "cancelado", "tiempo_agotado", "motor_no_disponible", "no_se_pudo_publicar"):
-        return conv.motivo
-    if conv.saltos:
-        ultimo = conv.saltos[-1]
-        if ultimo.rc is None:
-            return "no_se_pudo_iniciar_el_motor"
-        if ultimo.rc != 0:
-            return "el_motor_rechazo_la_conversion"
-        return "verificacion_fallida"
-    if conv.camino is None:
-        return "sin_ruta_de_conversion"
-    return "conversion_fallida"
-
-
-def _resumen_paginas(conv: Conversion, formato: str) -> dict:
-    # Only the final directory is public. Individual staging paths are disposable.
-    veredictos = {"ok": 0, "aviso": 0, "ok_parcial": 0, "fallo": 0}
-    d = {"ok": conv.ok, "veredicto": conv.veredicto, "veredictos": veredictos}
-    n = 0
-    for salto in conv.saltos:
-        estado = salto.veredicto if salto.rc == 0 and salto.veredicto in veredictos else "fallo"
-        if salto.arista.destino == "pdf":
-            d["pdf_intermedio"] = estado
-            continue
-        n += 1
-        veredictos[estado] += 1
-        if estado == "fallo":
-            d["pagina_fallida"] = n
-    d["paginas"] = n if conv.ok else 0
-    if conv.ok:
-        d["directorio_salida"] = os.path.abspath(conv.salida)
-        d["patron"] = f"pagina-%0{max(3, len(str(n)))}d.{formato}"
-    elif conv.motivo in ("la carpeta de salida ya existe", "exportación cancelada",
-                         "no se pudo verificar el número de diapositivas",
-                         "no se pudo verificar el número de páginas del PDF",
-                         "no se pudo leer la entrada o publicar las páginas"):
-        d["motivo"] = conv.motivo
-    else:
-        d["motivo"] = _motivo_lote(conv)
-    return d
 
 
 class ErrorLote(ValueError):
@@ -1015,7 +510,7 @@ class Servicio:
             return t.cancelar.is_set() or (_cancelar is not None and _cancelar.is_set())
 
         def corre():
-            veredictos = {"ok": 0, "aviso": 0, "ok_parcial": 0, "fallo": 0}
+            veredictos = veredictos_vacios()
             publicadas = {} if _publicaciones is None else _publicaciones
             nombres = set()
             fallos = []

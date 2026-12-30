@@ -17,14 +17,18 @@ from .idiomas_ocr import IDIOMAS
 from .servicio import ErrorLote, Servicio, Trabajos
 
 MAX_LINE = 65536
+MAX_INSPECT = 32
+DESKTOP_POLL_MS = 150
 WRITES = {"batch", "convert", "ocr"}
 REQUIRED = {
+    "inspect_batch": {"entradas"},
     "inspect": {"ruta"}, "list_targets": {"formato_origen"},
     "convert": {"entrada", "salida"}, "ocr": {"entrada", "salida"},
     "batch": {"entradas", "directorio_salida", "formato_destino"},
     "job": {"job_id"},
 }
 OPTIONAL = {
+    "inspect_batch": set(),
     "inspect": set(), "list_targets": {"formato_destino"},
     "convert": {"formato_destino", "parametros", "timeout_s", "todas_las_paginas"},
     "ocr": set(ocr.OPCIONES + ocr.OPCIONES_REVISION),
@@ -138,6 +142,18 @@ def _validar_destinos(service, method, args):
 
 
 class FileXEscritorio(FileX):
+    def _un_salto(self, arista, entrada, destino_final, pedido, **opciones):
+        # Only after FileX has opened and validated the input. The Windows
+        # ImageMagick build otherwise rejects paths beyond MAX_PATH.
+        if (os.name == "nt" and arista.motor == "imagemagick"
+                and len(entrada.encode("utf-16-le")) >= 260 * 2
+                and not entrada.startswith(("\\\\?\\", "\\\\.\\"))):
+            if entrada.startswith("\\\\"):
+                entrada = "\\\\?\\UNC\\" + entrada[2:]
+            else:
+                entrada = "\\\\?\\" + entrada
+        return super()._un_salto(arista, entrada, destino_final, pedido, **opciones)
+
     def _publicar_archivo(self, origen, destino, *, exclusivo=True):
         return super()._publicar_archivo(origen, destino, exclusivo=True)
 
@@ -166,6 +182,8 @@ def _valido(m, args):
     for k, v in args.items():
         if k == "entradas":
             if not isinstance(v, list) or not v or not all(_path(p) for p in v):
+                return False
+            if m == "inspect_batch" and len(v) > MAX_INSPECT:
                 return False
         elif k in {"entrada", "salida", "directorio_salida", "ruta", "salida_json"}:
             if not _path(v):
@@ -267,6 +285,21 @@ def _metadata(data):
     return result
 
 
+def _inspeccion_breve(servicio, ruta):
+    """One list row. Keep confinement and the same warnings as single inspection."""
+    try:
+        data = servicio.inspect(ruta)
+        if "error" in data:
+            return None
+        metadata = _metadata(data)
+        return {k: metadata[k] for k in ("firma", "ancho", "alto", "tiene_alfa", "aviso")
+                if k in metadata}
+    except Exception as exc:
+        # A failed parser must not hide the rest of the selection.
+        print(type(exc).__name__, file=sys.stderr)
+        return None
+
+
 def procesar(mensaje: dict, servicio: Servicio) -> dict:
     msg = mensaje if type(mensaje) is dict else {}
     ident = msg.get("id")
@@ -279,6 +312,9 @@ def procesar(mensaje: dict, servicio: Servicio) -> dict:
             return dict(header, error="peticion_invalida")
         if not isinstance(servicio.trabajos, Registro) or servicio.fx.confinamiento is None:
             return dict(header, error="sin_sesion")
+        if msg["metodo"] == "inspect_batch":
+            items = [_inspeccion_breve(servicio, path) for path in msg["args"]["entradas"]]
+            return dict(header, resultado={"elementos": items})
         result = servicio.trabajos.ejecutar(servicio, msg)
         if "error" in result:
             code = result["error"]
@@ -286,6 +322,8 @@ def procesar(mensaje: dict, servicio: Servicio) -> dict:
                 code = "operacion_rechazada"
             return dict(header, error=code)
         metadata = _metadata(result)
+        if metadata.get("estado") == "working" and "sondeo_ms" in metadata:
+            metadata["sondeo_ms"] = min(metadata["sondeo_ms"], DESKTOP_POLL_MS)
         if msg["metodo"] == "inspect" and metadata.get("firma") in {"pdf", "png", "jpeg"}:
             # Supported settings only. Loading workers or weights belongs to an explicit job.
             metadata.update(motores_ocr=list(ocr.ENTORNOS), idiomas_ocr=list(IDIOMAS),

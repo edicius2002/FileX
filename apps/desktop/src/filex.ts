@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
-export type Metodo = "inspect" | "list_targets" | "convert" | "batch" | "ocr" | "job";
+export type Metodo = "inspect" | "inspect_batch" | "list_targets" | "convert" | "batch" | "ocr" | "job";
 export const invalido = () => new Error("FileX devolvió una respuesta inesperada.");
 export function objeto(x: unknown): x is Record<string,unknown> {
   return x !== null && typeof x === "object" && !Array.isArray(x);
@@ -56,4 +56,38 @@ export async function formatosComunes(origenes: string[]): Promise<string[]> {
   const sets = await Promise.all([...new Set(origenes)].map(o =>
     solicitar("list_targets", {formato_origen: o}, destinos)));
   return (sets[0] ?? []).filter(d => sets.every(list => list.includes(d))).sort();
+}
+
+// Leave room for the JSONL envelope, UUID and delimiter within 65,536 bytes.
+function* grupos(paths: string[]) {
+  const encoder = new TextEncoder();
+  let chunk: string[] = [];
+  let size = 0;
+  for (const path of paths) {
+    const bytes = encoder.encode(JSON.stringify(path)).length + 1;
+    if (chunk.length && (chunk.length === 32 || size + bytes > 65000)) {
+      yield chunk;
+      chunk = [];
+      size = 0;
+    }
+    chunk.push(path);
+    size += bytes;
+  }
+  if (chunk.length) yield chunk;
+}
+
+export async function inspeccionarLista(paths: string[], metadata: Map<string, string>) {
+  const error = "No se pudo inspeccionar";
+  for (const entradas of grupos(paths)) {
+    try {
+      const rows = await solicitar("inspect_batch", { entradas }, x => {
+        if (!objeto(x) || !Array.isArray(x.elementos) || x.elementos.length !== entradas.length)
+          throw invalido();
+        return x.elementos.map(row => row === null ? error : inspeccion(row));
+      });
+      entradas.forEach((path, i) => metadata.set(path, rows[i]!));
+    } catch {
+      for (const path of entradas) metadata.set(path, error);
+    }
+  }
 }

@@ -1,45 +1,38 @@
-# Handoff de migración · 29 de diciembre de 2026
+# Handoff de migración · 30 de diciembre de 2026
 
-Rama local `nucleo/migracion-base`. Último cierre de [R3](ronda-3.md) en `3eecb9f`, código en `c1752d6`. Árbol limpio al preparar esta entrega. Sin publicación remota ni campañas activas. **R4 está pendiente y PyO3 aún no está integrado.** No reiniciar A2.
+Rama local `nucleo/migracion-base`. R4 a R7 en el árbol de trabajo sobre `aa84db9`. El prototipo PyO3 sigue aislado y Python continúa en producción. **R7 separó las responsabilidades del servicio. Sigue R8, distribución.** No reiniciar A2.
 
-## Arranque de R4 · decidir si conviene migrar la lectura de transparencia
+## R7 · Organización del servicio
 
-La primera entrega es una comparación por formato. En [R2](ronda-2.md), el análisis de alfa consumió el 91,65–92,46 % del tiempo de **verificación** de un PNG de 200 × 200 convertido en WebP. La verificación completa ocupó el 18,9–25,0 % del lote en [A2](../../bench/migracion/decision.md). Son experimentos distintos. Medir ambas proporciones en la misma ejecución antes de estimar el ahorro total.
+- [Informe y reproducción](ronda-7.md) · [Auditoría previa](auditoria-r7.md) · [Comparación L1](../../bench/migracion/ronda7.json). `filex.servicio` conserva la coordinación y las importaciones públicas. `registro_trabajos` conserva el estado y el JSON, `mando_trabajos` gestiona la cancelación entre procesos y `resumenes_conversion` filtra las respuestas. Los contadores de páginas, lotes y grupos comparten una inicialización. Los módulos extraídos no introducen ciclos.
+- El wheel se instaló sin red en un entorno limpio antes y después de la separación. Se mantuvieron las seis comprobaciones y la huella del WebP en L1. Usar el entorno de motores con MCP 2.4 para la integración. El Python global de este equipo tiene MCP 1.30, incompatible con el servidor.
+- R8 sigue [E1](../superpowers/plans/2026-12-28-migracion-rust-python-typescript.md#e1-probar-cada-modalidad-de-instalación). Ensayar instalación, actualización y reversión aisladas. Comprobar que los trabajos anteriores siguen legibles, los archivos finales intactos y las capacidades anunciadas corresponden al equipo. Mantener separados escritorio, intérprete y motores opcionales. No publicar artefactos.
+- Quedan pendientes el gesto de arrastre desde el Explorador y la causa del incidente HTTP de A2. Mantener fuera de producción los experimentos de R4 y R6.
 
-1. **Medir Python persistente.** Partir de [verificacion.py](../../bench/migracion/verificacion.py) y [rapido.py](../../bench/migracion/rapido.py). En [verificador.py](../../filex/verificador.py), separar el tiempo de `_alfa_min_png` y `_alfa_min_webp` desde `_medir_alfa_i2`. Incluir imágenes opacas, con transparencia, truncadas y de varios tamaños. Guardar tiempos de lectura, decodificación y conversión completa.
-2. **Evaluar el coste del cruce.** Si hay margen de ahorro, probar PyO3 de forma aislada. Medir llamada, bytes copiados, lectura y pico de memoria. Usar la misma fuente abierta, presupuestos, motores y número de trabajadores. Mantener los seis controles, los avisos y la distinción entre archivo truncado y presupuesto agotado. Evitar cambios en las funciones cubiertas por [huella.py](../../filex/huella.py) durante el experimento.
-3. **Decidir por carga.** El [plan](../superpowers/plans/2026-12-28-migracion-rust-python-typescript.md) propone exigir paridad y una reducción repetible de al menos 20 % en la mediana de extremo a extremo o en memoria máxima, con una regresión del p95 de hasta 5 %. Si la evidencia no alcanza, conservar Python y documentar el resultado. Mantener certificaciones separadas por implementación.
+## R6 · OCR y GPU
 
-Si se retoma en paralelo, repartir entre perfilado Python, casos de paridad, evaluación del cruce PyO3 y coordinación. Ejecutar las mediciones sensibles en serie. Para la primera pasada usar CPU, un trabajador, hasta 10 minutos por prueba y 20 por comparación.
+- [Informe y reproducción](ronda-6.md) · [Datos por observación](../../bench/migracion/ronda6.jsonl). En cinco pares de lotes de cuatro documentos, el trabajador RapidOCR CPU compartido redujo la mediana de 46,67 a 36,40 s. Solo dos pares superaron el 20 % de ahorro. La reutilización entre documentos queda en el banco de pruebas. Mantener en producción la vida del trabajador por documento y el bloqueo de CUDA.
+- Diez páginas escaneadas dieron el mismo TXT en CPU y CUDA. Se midieron 63,72 y 15,30 s en una ejecución por dispositivo. El mayor coste fue ONNX Runtime. Mantener la inferencia y las operaciones auxiliares actuales. Las cinco comprobaciones entre escritorio y CLI coincidieron. Se probaron la denegación por memoria insuficiente, el paso automático a CPU y la recuperación con memoria disponible.
 
-### Comprobación rápida desde la raíz
+## R5 · Escritorio
 
-En este equipo, usar el entorno de mediciones con CPython 3.13.13, ImageMagick en PATH y `corpus/imagen/alpha.png` materializado por Git LFS. Estos comandos crean una carpeta nueva y no cambian la referencia.
+- [Informe y reproducción](ronda-5.md) · [Windows y OLE](r5-nativo.md) · [Datos por observación](../../bench/migracion/ronda5.csv). Con Python activo, la mediana visible de selección bajó un 28–79 % en lotes de 10, 50 y 100 archivos. En la confirmación de 50, el ahorro en frío fue del 11,9 %.
+- El escritorio agrupa hasta 32 inspecciones, conserva la sesión sin cambios de permisos y expande los alias NTFS de la selección nativa. El intervalo de consulta de 150 ms solo afecta al escritorio. En conversiones individuales el p95 desde el cierre hasta la notificación en Chromium bajó de 994 a 144 ms. En Tauri se midieron 119 ms hasta la actualización del DOM.
+- Los diálogos y la entrega OLE pasaron con una ruta de 308 caracteres. Falta el gesto completo de ratón desde el Explorador. Se comprobó la recuperación dentro de la sesión, la cancelación de un lote activo y la conservación de resultados. No se distribuyó un instalador.
 
-```powershell
-$py = (Resolve-Path .venv-migracion\Scripts\python.exe).Path
-$env:Path = "D:\Work\FileX\.venv-motores\ImageMagick;$env:Path"
-Get-Command magick -ErrorAction Stop
-$run = Join-Path (Get-Location) ".filex-cache/r4-$([guid]::NewGuid())"
-New-Item -ItemType Directory -Path $run
-$env:FILEX_CACHE_DIR = Join-Path $run 'cache'
-$env:FILEX_CERROJO_DIR = Join-Path $run 'locks'
-$env:PYTHONHASHSEED = '1'
-$env:MAGICK_OCL_DEVICE = 'OFF'
-$env:CUDA_VISIBLE_DEVICES = ''
-& $py -B -X utf8 -m unittest pruebas.test_migracion_verificacion pruebas.test_contrato_medido -v
-if ($LASTEXITCODE -ne 0) { throw "Fallaron las pruebas de verificación" }
-& $py -B -X utf8 -m bench.migracion.rapido L0 --segundos 120 --salida "$run/l0.json"
-```
+## R4 · Transparencia y PyO3
 
-Para la comparación estricta de A1 cambiar a CPython 3.11.18, semilla 0 y `filex-c13:latest`. Seguir el [manifiesto](../../bench/migracion/MANIFIESTO.md). La versión del intérprete afecta a los sondeos.
+- [Informe y reproducción](ronda-4.md) · [Resultados por carga](../../bench/migracion/ronda4.csv) · [Extensión aislada](../../bench/migracion/r4_native/README.md). Dos sesiones por plataforma. Las pruebas conservaron los seis controles y la cobertura parcial al exceder el presupuesto I2.
+- En Windows el análisis de alfa representó el 14,3–15,5 % del lote de referencia con un trabajador. Ninguna carga repitió el 20 % de ahorro. En Linux, diez imágenes con dos trabajadores redujeron la mediana un 22,5 % y un 23,7 % en la confirmación de 30 lotes por configuración. El p95 mejoró en ambas sesiones.
+- La mejora se limita al plano WebP probado. Antes de proponer una activación, contrastar imágenes diversas, incluidas las que delegan en Python, en el servicio real. Mantener cachés y certificaciones independientes. No se han tocado la huella, el paquete de producción ni los perfiles distribuidos.
+- Archivos locales en `.filex-cache/r4/` y extensión Windows en `.filex-cache/r4-native/`. Pasaron 62 pruebas de migración y 108 de regresión dirigida en Windows, y 18 pruebas R4 en Linux. Para la comparación estricta de A1 usar CPython 3.11.18, semilla 0 y `filex-c13:latest` según el [manifiesto](../../bench/migracion/MANIFIESTO.md).
 
 ## Decisión
 
 Mantener Python persistente para planificar, convertir, verificar y ejecutar OCR. Continuar con Rust para el host Tauri y TypeScript para la interfaz. Conservar `filex-probe` como experimento. No se activó ningún reemplazo de producción.
 
 - **A1** conserva el contrato de referencia. La [auditoría R1](auditoria-r1.md) reprodujo los descartes de DOCX y PPTX al cambiar la etiqueta de la misma imagen Docker. Falta procedencia por captura para confirmar la causa histórica. Mantener la comparación estricta.
-- **A2** terminó las dos sesiones de Windows y Linux con lotes de 1, 100 y 1.000. Las 12 series válidas incluyen 1.440 mediciones, 144 calentamientos y 528.480 conversiones medidas. El híbrido redujo la mediana entre 7,4 y 9,8 % en Linux y la aumentó entre 1,0 y 28,3 % en Windows. Ninguna serie alcanzó el 20 % de ahorro de tiempo. En Linux, el pico de memoria incluye archivos de bloqueo en tmpfs que el prototipo omite. Un control con 8.000 conversiones confirmó el efecto de usar destinos nuevos. Falta medir lectura, copias y cruce PyO3 por formato antes de plantear B. D sigue aplazada.
+- **A2** terminó las dos sesiones de Windows y Linux con lotes de 1, 100 y 1.000. Las 12 series válidas incluyen 1.440 mediciones, 144 calentamientos y 528.480 conversiones medidas. El híbrido redujo la mediana entre 7,4 y 9,8 % en Linux y la aumentó entre 1,0 y 28,3 % en Windows. Ninguna serie alcanzó el 20 % de ahorro de tiempo. En Linux, el pico de memoria incluye archivos de bloqueo en tmpfs que el prototipo omite. Un control con 8.000 conversiones confirmó el efecto de usar destinos nuevos. R4 midió el cruce para la transparencia de PNG → WebP. Otros formatos requieren su propia evaluación antes de plantear B. D sigue aplazada.
 - **C1–C3** integraron el proceso Python, conversión, lotes y OCR. Commits `b45d121`, `c32f08b` y `48bc30f`. Chromium usó selección simulada con un proceso Python real. Tesseract en CPU y RapidOCR en CUDA coincidieron con la CLI en las pruebas documentadas. R1 comprobó los diálogos nativos, el rechazo de sobrescritura y la confirmación de OCR en Tauri. Queda el gesto de arrastre desde el sistema operativo.
 
 ## R1 e inicio de R2 · 29 de diciembre
@@ -62,10 +55,10 @@ Mantener Python persistente para planificar, convertir, verificar y ejecutar OCR
 - Se verificaron 300 conversiones HTTP adicionales en doce trabajos de 25 imágenes. Con cuatro trabajadores la mediana de trabajo fue 1,49 s frente a 3,09 s con uno. Hubo paridad en los 10 archivos de MCP y las 12 observaciones A1. El incidente histórico HTTP sigue abierto. Archivos locales en `.filex-cache/r3/`.
 - El cambio de `nucleo.py` invalida perfiles locales anteriores. Revalidar los necesarios sin sustituir los cinco sondeos distribuidos. Pasaron 371 pruebas en Windows y 39 en un contenedor Linux, incluidas las de publicación con enlaces duros. Se omitió una prueba de rasterización por falta de una ruta real. El cruce de volúmenes fue simulado.
 
-## Pendientes independientes de R4
+## Pendientes
 
 - **HTTP.** Continúa sin explicación la pérdida histórica de `00940.webp`. R3 protege la publicación y comprueba identidad, tamaño y fecha al cerrar. No cubre modificaciones posteriores. Conservar las trazas si reaparece.
-- **R5.** Probar el arrastre desde el Explorador a Tauri y medir la espera entre el fin del trabajo y su notificación. Seguir la [guía de escritorio](escritorio.md).
+- **R5.** Completar la [prueba de arrastre con el ratón](r5-nativo.md) en una sesión interactiva de Windows.
 
 ## Evidencia y comprobaciones
 

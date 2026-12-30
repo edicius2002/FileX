@@ -543,9 +543,13 @@ def _fuente(nombre: str) -> str:
 
 class ElServicioNoEsDeMcp(unittest.TestCase):
 
-    def test_las_tres_clases_viven_en_servicio(self):
-        for cls in (S.Trabajo, S.Trabajos, S.Servicio):
-            self.assertEqual(cls.__module__, "filex.servicio", cls.__name__)
+    def test_servicio_expone_las_clases_del_registro_sin_duplicarlas(self):
+        from filex import registro_trabajos
+
+        self.assertEqual(S.Servicio.__module__, "filex.servicio")
+        for cls in (S.Trabajo, S.Trabajos):
+            self.assertEqual(cls.__module__, "filex.registro_trabajos")
+            self.assertIs(cls, getattr(registro_trabajos, cls.__name__))
 
     def test_mcp_ya_no_define_ni_trabajos_ni_servicio(self):
         arbol = ast.parse(_fuente("mcp.py"))
@@ -594,16 +598,16 @@ class ElServicioNoEsDeMcp(unittest.TestCase):
         Si `filex/servicio.py` importara `mcp`, la mudanza no habría separado
         nada: habría cambiado el nombre del fichero.
         """
-        arbol = ast.parse(_fuente("servicio.py"))
-        nombres = set()
-        for n in ast.walk(arbol):
-            if isinstance(n, ast.Import):
-                nombres |= {a.name.split(".")[0] for a in n.names}
-            elif isinstance(n, ast.ImportFrom) and n.module:
-                nombres.add(n.module.split(".")[-1])
-        self.assertNotIn("mcp", nombres)
-        # Y sigue sin haber un segundo punto de invocación (R de `invocacion`).
-        self.assertNotIn("subprocess", nombres)
+        for archivo in ("servicio.py", "registro_trabajos.py", "mando_trabajos.py", "resumenes_conversion.py"):
+            arbol = ast.parse(_fuente(archivo))
+            nombres = set()
+            for n in ast.walk(arbol):
+                if isinstance(n, (ast.Import, ast.ImportFrom)):
+                    nombres.update(a.name.split(".")[0] for a in n.names)
+                if isinstance(n, ast.ImportFrom) and n.module:
+                    nombres.add(n.module.split(".")[-1])
+            self.assertNotIn("mcp", nombres, archivo)
+            self.assertNotIn("subprocess", nombres, archivo)
 
 
 if __name__ == "__main__":

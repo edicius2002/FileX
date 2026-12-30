@@ -29,6 +29,7 @@ pub enum ErrorPuente {
 #[serde(rename_all = "snake_case")]
 enum Metodo {
     Inspect,
+    InspectBatch,
     ListTargets,
     Convert,
     Batch,
@@ -65,11 +66,15 @@ impl Peticion {
         match self.metodo {
             Metodo::Inspect => self.args.get("ruta").is_some_and(selected),
             Metodo::Convert | Metodo::Ocr => self.args.get("entrada").is_some_and(selected),
-            Metodo::Batch => self
+            Metodo::InspectBatch | Metodo::Batch => self
                 .args
                 .get("entradas")
                 .and_then(Value::as_array)
-                .is_some_and(|items| !items.is_empty() && items.iter().all(selected)),
+                .is_some_and(|items| {
+                    !items.is_empty()
+                        && (!matches!(self.metodo, Metodo::InspectBatch) || items.len() <= 32)
+                        && items.iter().all(selected)
+                }),
             Metodo::Job | Metodo::ListTargets => true,
         }
     }
@@ -256,12 +261,27 @@ mod tests {
         let selected = [PathBuf::from("a.png"), PathBuf::from("b.png")];
         assert!(request("one", "inspect", json!({"ruta":"b.png"})).autorizada(&selected));
         assert!(!request("one", "convert", json!({"entrada":"c.png"})).autorizada(&selected));
+        assert!(!request("one", "ocr", json!({"entrada":"c.png"})).autorizada(&selected));
         assert!(
             !request("one", "batch", json!({"entradas":["a.png","c.png"]})).autorizada(&selected)
         );
         assert!(
             request("one", "batch", json!({"entradas":["b.png","a.png"]})).autorizada(&selected)
         );
+    }
+
+    #[test]
+    fn inspect_batch_checks_every_path_and_limits_only_inspections() {
+        let selected: Vec<_> = (0..33).map(|i| PathBuf::from(format!("{i}.png"))).collect();
+        let allowed = |entries: Value| {
+            request("read", "inspect_batch", json!({"entradas": entries})).autorizada(&selected)
+        };
+        assert!(allowed(json!(&selected[..32])));
+        assert!(!allowed(json!([])));
+        assert!(!allowed(json!(["0.png", "other.png"])));
+        assert!(!allowed(json!(["0.png", null])));
+        assert!(!allowed(json!(selected)));
+        assert!(request("write", "batch", json!({"entradas": selected})).autorizada(&selected));
     }
 
     #[test]

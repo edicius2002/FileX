@@ -174,11 +174,11 @@ class Resultado:
 #
 # * **Un hilo, una invocación.** Si algún día un salto lanzara dos motores en
 #   paralelo desde el mismo hilo, aquí solo estaría el último.
-# * **Es de PROCESO**, igual que el cerrojo de destinos de `nucleo.py`: cancelar
-#   desde otro proceso `filex` no alcanza este registro. PENDIENTE.
+# * El registro es local. El vigilante de `mando_trabajos.py` recoge las
+#   solicitudes de otros procesos y llama a `cancelar_hilo` en el dueño.
 # * **Los `ident` de hilo se RECICLAN.** Por eso `olvidar_hilo()` no es opcional:
 #   quien lanza el hilo tiene que llamarla al terminar, o un `ident` reutilizado
-#   heredaría una cancelación ajena. `servicio.py` lo hace en un `finally`.
+#   heredaría una cancelación ajena. `hilo_de` lo hace en un `finally`.
 _EN_VUELO: dict[int, tuple[subprocess.Popen, list[str]]] = {}
 _CANCELADOS: set[int] = set()
 _CERROJO_VUELO = threading.Lock()
@@ -278,8 +278,8 @@ def hilo_de():
     disciplina que hay que recordar en cada punto de invocación no es una
     defensa»*. La respuesta que el proyecto ya dio una vez fue quitar el punto
     de invocación —hay uno— y la respuesta aquí es la misma: quitar el punto
-    donde se olvida. `filex/servicio.py` no construye hilos de trabajo salvo en
-    `Servicio._arrancar`, y `_arrancar` entra aquí; lo comprueba una prueba
+    donde se olvida. `Servicio._arrancar` crea los hilos de trabajo y entra aquí
+    mediante `mando_trabajos.en_curso`. Lo comprueba una prueba
     sobre el AST (`pruebas/test_cancelacion_procesos.py::ElAndamiajeEsUnMecanismo`).
 
     **NO se limpia al ENTRAR, y es deliberado.** Sería la simetría bonita y

@@ -1,0 +1,14 @@
+[package]
+name = "filex-r4"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "filex_r4"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = "0.29.3"
+
+[workspace]

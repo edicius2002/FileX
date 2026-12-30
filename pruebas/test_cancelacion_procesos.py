@@ -428,6 +428,11 @@ def _fuente(nombre: str) -> str:
         return fh.read()
 
 
+def _modulos_servicio():
+    for nombre in ("servicio.py", "registro_trabajos.py", "mando_trabajos.py", "resumenes_conversion.py"):
+        yield nombre, ast.parse(_fuente(nombre))
+
+
 def _funcion_de(nodo, arbol):
     """La función (de cualquier nivel) que contiene a `nodo`, o `None`."""
     for f in ast.walk(arbol):
@@ -493,29 +498,19 @@ class ElAndamiajeEsUnMecanismo(unittest.TestCase):
                         "hilo_de se tragó una cancelación anterior a su entrada")
 
     def test_los_hilos_de_trabajo_solo_se_construyen_en_una_puerta(self):
-        """`threading.Thread(` en `servicio.py`, y dónde puede estar.
-
-        Dos sitios y ni uno más: `Servicio._arrancar` (los trabajos) y
-        `_arrancar_vigilante` (el hilo del canal de mando, que no es un
-        trabajo). Cualquier tercero es una clase de trabajo que se ha saltado el
-        andamiaje.
-        """
-        arbol = ast.parse(_fuente("servicio.py"))
-        sitios = set()
-        for n in ast.walk(arbol):
-            if not isinstance(n, ast.Call):
-                continue
-            f = n.func
-            nombre = (f.attr if isinstance(f, ast.Attribute) else
-                      getattr(f, "id", ""))
-            if nombre != "Thread":
-                continue
-            cont = _funcion_de(n, arbol)
-            sitios.add(cont.name if cont is not None else "<módulo>")
-        self.assertEqual(sitios, {"_arrancar", "_arrancar_vigilante"},
-                         "un hilo construido fuera de la única puerta: si es "
-                         "una clase de trabajo, tiene que pasar por "
-                         "Servicio._arrancar")
+        """Separar el vigilante conserva una sola puerta de entrada por tipo de hilo."""
+        sitios = []
+        for modulo, arbol in _modulos_servicio():
+            for n in ast.walk(arbol):
+                if not isinstance(n, ast.Call):
+                    continue
+                f = n.func
+                nombre = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+                if nombre == "Thread":
+                    cont = _funcion_de(n, arbol)
+                    sitios.append((modulo, cont.name if cont is not None else "<módulo>"))
+        self.assertCountEqual(sitios, [("servicio.py", "_arrancar"),
+                                       ("mando_trabajos.py", "_arrancar_vigilante")])
 
     def test_una_clase_de_trabajo_nueva_no_puede_saltarse_arrancar(self):
         """Quien cree un trabajo tiene que lanzarlo por `_arrancar`.
@@ -524,8 +519,13 @@ class ElAndamiajeEsUnMecanismo(unittest.TestCase):
         clase de trabajo sin él»*. Crear el trabajo es `self.trabajos.nuevo(`;
         lanzarlo es `self._arrancar(`. Lo uno sin lo otro es el olvido.
         """
-        arbol = ast.parse(_fuente("servicio.py"))
         malas = []
+        for modulo, arbol in _modulos_servicio():
+            self._comprobar_arranque(modulo, arbol, malas)
+        self.assertEqual(malas, [], "Cada creación de trabajo debe pasar por Servicio._arrancar")
+
+    @staticmethod
+    def _comprobar_arranque(modulo, arbol, malas):
         for f in ast.walk(arbol):
             if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -533,11 +533,7 @@ class ElAndamiajeEsUnMecanismo(unittest.TestCase):
                         if isinstance(n, ast.Call)
                         and isinstance(n.func, ast.Attribute)}
             if "nuevo" in llamadas and "_arrancar" not in llamadas:
-                malas.append(f.name)
-        self.assertEqual(malas, [],
-                         "estas funciones crean un trabajo y no lo lanzan por "
-                         "Servicio._arrancar: su hilo no tendría ni candado, ni "
-                         "canal de mando, ni limpieza de `ident`")
+                malas.append((modulo, f.name))
 
     def test_ya_no_queda_la_disciplina_suelta(self):
         """`olvidar_hilo` no se LLAMA a mano en `servicio.py`.
@@ -551,11 +547,15 @@ class ElAndamiajeEsUnMecanismo(unittest.TestCase):
         no se llamaba**. Un buscador de texto no distingue una llamada de una
         mención — que es la trampa 25 en versión de arnés.
         """
-        arbol = ast.parse(_fuente("servicio.py"))
-        llamadas = {n.func.attr for n in ast.walk(arbol)
-                    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
-        self.assertNotIn("olvidar_hilo", llamadas)
-        self.assertIn("hilo_de", llamadas)
+        usos = []
+        for modulo, arbol in _modulos_servicio():
+            for n in ast.walk(arbol):
+                if not isinstance(n, ast.Call) or not isinstance(n.func, ast.Attribute):
+                    continue
+                self.assertNotEqual(n.func.attr, "olvidar_hilo", modulo)
+                if n.func.attr == "hilo_de":
+                    usos.append((modulo, _funcion_de(n, arbol).name))
+        self.assertEqual(usos, [("mando_trabajos.py", "en_curso")])
 
 
 if __name__ == "__main__":
