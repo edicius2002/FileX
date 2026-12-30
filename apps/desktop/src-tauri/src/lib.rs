@@ -242,7 +242,7 @@ mod tests {
         s.conservar(&[first.clone(), second.clone()]);
         s.elegir_salida(root.clone());
         assert!(s.agregar(vec![second.clone(), root.clone()]).is_err());
-        assert_eq!(s.archivos, [first.clone()]);
+        assert_eq!(s.archivos.as_slice(), std::slice::from_ref(&first));
         assert!(s.sesion.is_some());
 
         s.agregar(vec![second]).unwrap();

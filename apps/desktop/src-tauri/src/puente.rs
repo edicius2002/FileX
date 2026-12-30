@@ -338,7 +338,10 @@ mod tests {
 
     #[test]
     fn concurrent_queries_reconnect_and_close() {
-        let tmp = std::env::temp_dir().join(Uuid::new_v4().to_string());
+        let base = std::env::temp_dir();
+        #[cfg(windows)]
+        let base = crate::nombre_largo(base);
+        let tmp = base.join(Uuid::new_v4().to_string());
         let root = tmp.join("datos");
         std::fs::create_dir_all(&root).unwrap();
         let src = root.join("ejemplo.unknown");

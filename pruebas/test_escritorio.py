@@ -8,6 +8,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
+from bench.migracion.casos_alfa import png
 from filex.escritorio import abrir, procesar
 
 
@@ -19,7 +20,8 @@ class Escritorio(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.base = Path(tmp.name)
+        # El host nativo expande el alias 8.3 de TEMP antes de enviar rutas.
+        self.base = Path(tmp.name).resolve(strict=True)
         self.root = self.base / "datos"
         self.root.mkdir()
         self.src = self.root / "café.txt"
@@ -60,7 +62,7 @@ class Escritorio(unittest.TestCase):
 
     def test_inspeccion_agrupada_respeta_orden_permisos_y_avisos(self):
         imagen = self.root / "foto con ñ.jpg"
-        imagen.write_bytes((Path(__file__).resolve().parents[1] / "corpus/imagen/alpha.png").read_bytes())
+        imagen.write_bytes(png(200, 200, "parcial"))
         fuera = self.base / "privado.txt"
         fuera.write_text("CONTENIDO_PRIVADO")
         paths = [self.src, fuera, self.root / "ausente", imagen, self.src]
