@@ -58,6 +58,7 @@ class Experimental(unittest.TestCase):
 
     def test_mcp_cuda_llega_al_trabajo(self):
         servicio = Mock()
+        servicio.detalle_ocr = False
         servicio._arrancar.side_effect = lambda trabajo, corre: corre()
         with patch.object(ocr, "reconocer_trabajo", return_value={"ok": True}) as reconocer:
             for modo in exp.EXPERIMENTALES:
@@ -65,6 +66,25 @@ class Experimental(unittest.TestCase):
                 self.assertEqual(reconocer.call_args.args[3], dict(
                     experimental=modo, dispositivo="cuda", salida_json="out.json"
                 ))
+                self.assertEqual(reconocer.call_args.args[4], 600.0)
+                self.assertEqual(reconocer.call_args.kwargs, {"detalle": False})
+
+    def test_escritorio_conserva_detalle_y_plazo_del_ocr_habitual(self):
+        from filex import escritorio
+        from filex.servicio import TIMEOUT_MCP
+
+        servicio = Mock(detalle_ocr=True)
+        servicio._arrancar.side_effect = lambda trabajo, corre: corre()
+        with patch.object(ocr, "reconocer_trabajo", return_value={"ok": True}) as reconocer:
+            Servicio.ocr(servicio, "a.png", "out.txt")
+            reconocer.assert_called_once_with(
+                servicio.fx, "a.png", "out.txt", {}, TIMEOUT_MCP, detalle=True
+            )
+        # La interfaz de escritorio no reserva el JSON de segunda lectura.
+        for opcion in ({"experimental": exp.AGN}, {"campo_agn": "edad"}):
+            self.assertFalse(escritorio._valido(
+                "ocr", dict(entrada="a.png", salida="out.txt", **opcion)
+            ))
 
     def test_reserva_cubre_ambas_lecturas_y_se_libera_ante_error(self):
         page = SimpleNamespace(imagen="ejemplo.png")

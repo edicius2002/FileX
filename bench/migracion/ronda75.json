@@ -1,0 +1,94 @@
+{
+  "merge": "0d6be93",
+  "muestras_sinteticas": [
+    {
+      "canal": "CLI",
+      "entrada": "edad",
+      "entrada_sha256": "1c01cc24e6307f7f34076f67e5232cb9c388026ce03195533dbb5ef7c510164d",
+      "txt_sha256": "76a50887d8f1c2e9301755428990ad81479ee21c25b43215cf524541e0503269",
+      "pedido": "cpu",
+      "contraste_tesseract": "ok",
+      "experimental": "experimental_agn_cpu",
+      "dispositivo": "cpu",
+      "aplicada": false,
+      "revisadas": 1,
+      "propuestas": 1
+    },
+    {
+      "canal": "MCP",
+      "entrada": "latino",
+      "entrada_sha256": "e5e782519c11436e84970bd20a55f6bc577100d060ade45d6df0849b16b719f4",
+      "txt_sha256": "453891728d5fff351334e7b3e2f5b840f030d9b9f4a5230aee5830057b62da58",
+      "pedido": "auto",
+      "contraste_tesseract": "ok",
+      "experimental": "experimental_consenso",
+      "dispositivo": "cpu",
+      "aplicada": false,
+      "revisadas": 2,
+      "propuestas": 2
+    },
+    {
+      "canal": "MCP",
+      "entrada": "vertical",
+      "entrada_sha256": "57649ecbcca70ccb1afb7bf3ef4512eb17bef2d4c48ae3a92c19e455891c80ea",
+      "txt_sha256": "d9364c3c3b561894a920ef4cd7d4bf538c7548945c094a4cd7aa455da424db9b",
+      "pedido": "cuda",
+      "contraste_tesseract": null,
+      "experimental": "experimental_chino_r6",
+      "dispositivo": "cuda",
+      "aplicada": false,
+      "revisadas": 2,
+      "propuestas": 0,
+      "inferencias_cuda": {
+        "columnas": 2,
+        "easy": 1,
+        "experimental_chino_r6": 0
+      }
+    },
+    {
+      "canal": "MCP",
+      "entrada": "vertical",
+      "entrada_sha256": "57649ecbcca70ccb1afb7bf3ef4512eb17bef2d4c48ae3a92c19e455891c80ea",
+      "txt_sha256": "d9364c3c3b561894a920ef4cd7d4bf538c7548945c094a4cd7aa455da424db9b",
+      "pedido": "cuda",
+      "contraste_tesseract": null,
+      "experimental": "experimental_chino_r8",
+      "dispositivo": "cuda",
+      "aplicada": false,
+      "revisadas": 2,
+      "propuestas": 0,
+      "inferencias_cuda": {
+        "columnas": 2,
+        "easy": 1,
+        "experimental_chino_r6": 0,
+        "experimental_chino_r8": 4
+      }
+    },
+    {
+      "canal": "MCP",
+      "entrada": "latino",
+      "entrada_sha256": "e5e782519c11436e84970bd20a55f6bc577100d060ade45d6df0849b16b719f4",
+      "txt_sha256": "453891728d5fff351334e7b3e2f5b840f030d9b9f4a5230aee5830057b62da58",
+      "pedido": "cpu",
+      "contraste_tesseract": "ok",
+      "experimental": "experimental_manuscrito",
+      "dispositivo": "cpu",
+      "aplicada": false,
+      "revisadas": 2,
+      "propuestas": 0
+    },
+    {
+      "canal": "MCP",
+      "entrada": "edad",
+      "entrada_sha256": "1c01cc24e6307f7f34076f67e5232cb9c388026ce03195533dbb5ef7c510164d",
+      "txt_sha256": "76a50887d8f1c2e9301755428990ad81479ee21c25b43215cf524541e0503269",
+      "pedido": "cpu",
+      "contraste_tesseract": "ok",
+      "experimental": "experimental_agn_cpu",
+      "dispositivo": "cpu",
+      "aplicada": false,
+      "revisadas": 1,
+      "propuestas": 1
+    }
+  ]
+}

@@ -1,6 +1,14 @@
 # Handoff de migración · 30 de diciembre de 2026
 
-Rama local `nucleo/migracion-base`. R4 a R7 en el árbol de trabajo sobre `aa84db9`. El prototipo PyO3 sigue aislado y Python continúa en producción. **R7 separó las responsabilidades del servicio. Sigue R8, distribución.** No reiniciar A2.
+Rama local `nucleo/migracion-base`. R4 a R7 quedaron guardadas en `11738a7`. La fusión `0d6be93` incorpora `main` hasta `1bac256` (#50). El prototipo PyO3 sigue aislado y Python continúa en producción. **R7.5 integró los cinco modos experimentales de OCR. Sigue R8, distribución.** No reiniciar A2.
+
+## R7.5 · Consolidación local
+
+- [Informe](ronda-75.md) · [Inventario de ramas](ramas-r75.md) · [Observaciones sintéticas](../../bench/migracion/ronda75.json). Se contrastaron 35 ramas locales y 24 remotas. No hay commits pendientes de la punta de `main` comprobada. Conservar aparte el piloto español, la línea de cobertura histórica y la actualización de CI de Dependabot.
+- La CLI y MCP admiten `experimental` y `campo_agn`. Los cinco modos completaron lecturas por MCP. En experimental, `auto` usa CPU y `cuda` se solicita expresamente. El escritorio mantiene sus opciones anteriores. No se sustituyó el servidor conectado ni se publicó la rama.
+- En esta máquina, la configuración de prueba `.filex-cache/r75/mcp-local.json` usa una copia verificada del paquete fusionado y una raíz limitada a las muestras. Depende de recursos locales fuera de Git. En R8 comprobar la selección de entornos, la falta de modelos y la versión del SDK antes de distribuir. Revalidar cualquier copia de prueba después de modificar el código.
+
+- CUDA quedó verificada en chino R6 y R8. Repetir consenso, manuscrito y AGN en CUDA cuando haya al menos 6.000 MiB libres. Los tres pasaron en CPU y los intentos en GPU terminaron sin salidas parciales.
 
 ## R7 · Organización del servicio
 
