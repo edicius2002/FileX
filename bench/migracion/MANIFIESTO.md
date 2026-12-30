@@ -38,6 +38,8 @@ New-Item -ItemType Directory -Path $run
 $env:FILEX_CACHE_DIR = Join-Path $run 'cache'
 $env:MAGICK_OCL_DEVICE = 'OFF'
 $env:PYTHONUTF8 = '1'
+$env:PYTHONHASHSEED = '0'
+$env:FILEX_IMAGEN_DOC = 'filex-c13:latest'
 git status --short --branch
 git rev-parse HEAD
 git lfs fsck --pointers HEAD
@@ -59,3 +61,9 @@ python -m bench.migracion.validar --captura "$run/capture/casos.json"
 ```
 
 Review each exit code. Only host latency, ephemeral job identifiers and known output prefixes are normalized. A change to a warning, observed value, step sequence, publication status or coverage remains visible. Keep full reports, caches, raw logs, binary outputs and personal paths out of Git.
+
+## Capture provenance added in R2
+
+The [reference runner](referencia.py) now writes `<case>/<interface>/procedencia.json` inside each new capture. These local files accompany the unchanged `casos.json` format. [The recorder](procedencia.py) observes the discovery used to create the graph in the actual process, including the CLI, watcher and MCP subprocesses. Each available engine records its build, binary hash or Docker image ID, adapter and common code fingerprints, ordered edges, costs, states and any local or imported profile verdicts. It excludes executable paths, profile notes and file contents. Discovery or recording failures invalidate the observation. Hashing binaries adds work, so use the [separate timing tools](rapido.md) for performance comparisons.
+
+Set the hash seed before starting Python so that HTTP and subprocesses use the same seed. The tagged spelling above reproduced all 12 Windows observations in [R2](../../docs/migracion/ronda-2.md). Check the recorded image and `sondeo.build_distinto` even when the configured name matches, since discovery can fall back to another image. Older captures lack these records.

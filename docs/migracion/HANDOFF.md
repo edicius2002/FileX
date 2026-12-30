@@ -1,6 +1,6 @@
 # Handoff de migración · 29 de diciembre de 2026
 
-Rama local `nucleo/migracion-base`. A2 y las comprobaciones de R1 terminaron. No hay que reiniciar la campaña larga. No se publicó la rama.
+Rama local `nucleo/migracion-base`. A2, R1 y [R2](ronda-2.md) terminaron. No hay que reiniciar la campaña larga. No se publicó la rama.
 
 ## Decisión
 
@@ -17,11 +17,17 @@ Mantener Python persistente para planificar, convertir, verificar y ejecutar OCR
 - El cambio en `grafo.py` modifica la huella que usan los certificados locales. No se borraron cachés ni se reutilizaron certificados antiguos. Revalidar los perfiles necesarios con la versión nueva. Para aislar una regresión de este cambio se puede comparar con `bdbd8e8`, que ya incluye los medidores.
 - En Windows con Python 3.11.18 pasaron 34 pruebas de migración y 92 de regresión dirigidas, incluidas las seis inicialmente omitidas en el entorno mínimo. Se validaron 12 observaciones guardadas de A1. La ejecución local usó CPU. Los archivos locales de R1 están bajo `.filex-cache/r1/` y `.filex-cache/r1-http/`.
 
+## R2 · Núcleo Python
+
+- `1b87d99` difiere importaciones para la ayuda, la versión y las órdenes que prescinden de OCR. `865f9ee` conserva 64 cierres recuperables en memoria, además de activos, hilos vivos y resultados sin copia fiable. Se recuperaron 320 de 320 resultados en el ensayo sintético. Consultar las mediciones y límites en el [informe R2](ronda-2.md).
+- `16f5b7d` midió la reutilización de descriptores en un experimento aislado. Se conservan el verificador y sus sondeos. El análisis de transparencia absorbió cerca del 92 % del tiempo de verificación en la imagen de prueba.
+- `c81b8cb` guarda el inventario real de cada caso en `procedencia.json`. Con CPython 3.11.18, semilla 0 y `filex-c13:latest` coincidieron las 12 observaciones de A1. El otro alias reprodujo los descartes distintos en DOCX y PPTX. Mantener la comparación estricta y revisar la etiqueta junto al ID completo. Los archivos locales están en `.filex-cache/r2/`.
+
 ## Primero al retomar
 
-1. **R2.** Medir por separado las tres aperturas de lectura observadas por archivo en el verificador para PNG y WebP. Evaluar una lectura compartida dentro de una sola operación, con pruebas de mutación y truncamiento, sin perder controles. Revisar la huella del contrato antes de cambiar la verificación.
-2. Guardar el identificador y la etiqueta del motor, el orden del inventario y la procedencia de los perfiles junto a cada captura. Evaluar los empates con semillas distintas. No ordenar el inventario de producción sin revisar cambios de ruta.
-3. Probar el arrastre desde el Explorador a Tauri y medir la espera entre el fin del trabajo y su notificación. Seguir la [guía de escritorio](escritorio.md). Las optimizaciones de paralelismo y PyO3 tienen entregas propias.
+1. **R3.** Comparar 1, 2 y 4 trabajadores en la CLI con lotes de 10 y 50. Registrar latencia, memoria, índices, errores, cancelación y salidas verificadas. Probar entradas de igual nombre en carpetas distintas y destinos ocupados antes de extender el paralelismo al servicio. Mantener en serie las mediciones.
+2. **R4.** Perfilar transparencia y copias por formato antes de decidir una prueba con PyO3. Estudiar los empates por semilla sin reordenar producción. Mantener las certificaciones separadas por implementación.
+3. **R5.** Probar el arrastre desde el Explorador a Tauri y medir la espera entre el fin del trabajo y su notificación. Seguir la [guía de escritorio](escritorio.md).
 
 ## Evidencia y comprobaciones
 
