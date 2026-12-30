@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "base": "8da791182e01e1f9345c91885616a33e35b7deae",
+  "casos": [
+    {"id":"png16","entrada":"synthetic:png16","destino":"tif","interfaces":["cli"],"publicado":true},
+    {"id":"alpha","entrada":"corpus/imagen/alpha.png","destino":"webp","interfaces":["cli","http","mcp","watcher"],"publicado":true},
+    {"id":"tracks","entrada":"corpus/video/patologico_2pistas.mkv","destino":"mp4","interfaces":["cli"],"publicado":true},
+    {"id":"mono","entrada":"synthetic:mono","destino":"flac","interfaces":["cli"],"publicado":true},
+    {"id":"pages","entrada":".venv-compara/inputs/D1.docx","destino":"pdf","interfaces":["cli"],"publicado":true},
+    {"id":"slides","entrada":".venv-compara/inputs/G1.pptx","destino":"pdf","interfaces":["cli"],"publicado":true},
+    {"id":"mixed","entrada":".venv-compara/inputs/O3.pdf","destino":"png","interfaces":["cli"],"publicado":true},
+    {"id":"truncated","entrada":"synthetic:truncated","destino":"webp","interfaces":["cli"],"publicado":false},
+    {"id":"busy","entrada":"corpus/imagen/alpha.png","destino":"webp","interfaces":["cli"],"publicado":false}
+  ]
+}

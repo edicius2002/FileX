@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FileX normalized reference observations v1",
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": { "pattern": "^[a-z0-9]+/(cli|http|mcp|watcher)$" },
+  "additionalProperties": {
+    "type": "object",
+    "required": ["publicado", "resultado"],
+    "additionalProperties": false,
+    "oneOf": [{"required": ["rc"]}, {"required": ["inicio"]}],
+    "properties": {
+      "publicado": {"type": "boolean"},
+      "rc": {"type": "integer"},
+      "inicio": {
+        "type": "object",
+        "required": ["job_id", "estado", "sondeo_ms"],
+        "properties": {
+          "job_id": {"const": "<job>"},
+          "estado": {"const": "working"},
+          "sondeo_ms": {"type": "integer", "minimum": 1}
+        }
+      },
+      "resultado": {
+        "type": "object",
+        "required": ["veredicto"],
+        "properties": {
+          "ok": {"type": "boolean"},
+          "job_id": {"const": "<job>"},
+          "veredicto": {"enum": ["ok", "ok_parcial", "aviso", "fallo"]},
+          "camino": {"type": "array", "items": {"type": "string"}},
+          "cobertura": {"$ref": "#/$defs/coverage"},
+          "saltos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["motor", "rc", "cobertura", "hallazgos", "veredicto"],
+              "properties": {
+                "motor": {"type": "string"},
+                "cobertura": {"$ref": "#/$defs/coverage"},
+                "hallazgos": {"type": "array", "items": {"type": "object"}}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {"coverage": {"type": "object", "additionalProperties": {"type": "boolean"}}}
+}

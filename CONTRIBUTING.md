@@ -5,6 +5,8 @@ the [user guide](GUIA-DE-USO.md), [priorities](PENDIENTE.md), and
 [work inventory](ESTADO-Y-REPARTO.md). Read [the engineering notes](CLAUDE.md)
 before changing engine invocation, verification, or process management.
 
+For the optional Rust and TypeScript workspace, see the [migration setup](docs/migracion/README.md). Python development and the CLI still work independently.
+
 ## 1. Continuous integration
 
 | Workflow | Coverage |
@@ -12,6 +14,7 @@ before changing engine invocation, verification, or process management.
 | [Integrity](.github/workflows/integridad.yml) | Nine checks on documentation, references, and evidence. |
 | [Linux](.github/workflows/suite.yml) | Test discovery on Python 3.11, 3.12, and 3.13. A weekly job compares the runner measurements with [the Linux inventory](ci/linux-apto.json). |
 | [Windows](.github/workflows/windows-tests.yml) | Test discovery on NTFS with Python 3.11. Manual measurements retain per-module logs for comparison with [the Windows inventory](ci/windows-hosted-apto.json). |
+| [Migration checks](.github/workflows/migracion.yml) | Offline contracts, schema validation, standalone Python packaging and Linux/Windows desktop and probe builds. |
 | [Windows GPU](.github/workflows/windows-gpu.yml) | Explicitly requested GPU tests on a self-hosted runner. |
 
 Windows downloads only `trivial.png`, `tipico.png`, and `tipico.jpg` from Git LFS

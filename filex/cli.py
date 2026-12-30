@@ -13,8 +13,17 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, formatos, perfiles
-from .nucleo import FileX
+from . import __version__
+from .lotes import resumen_grupos as _resumen_grupos
+
+
+def __getattr__(nombre):
+    if nombre == "FileX":
+        # Preserve cli.FileX as the actual class for existing callers.
+        from .nucleo import FileX
+        globals()[nombre] = FileX
+        return FileX
+    raise AttributeError(nombre)
 
 
 def _fmt_ms(ms: float) -> str:
@@ -53,6 +62,8 @@ def _inventario(fx: FileX, args) -> int:
 
 
 def _certificar(fx: FileX, args) -> int:
+    from . import perfiles
+
     try:
         if args.raiz:
             raise ValueError("certificar trabaja en temporales propios y no admite --raiz")
@@ -104,6 +115,8 @@ def _certificar(fx: FileX, args) -> int:
 
 
 def _destinos(fx: FileX, args) -> int:
+    from . import formatos
+
     ext = formatos.normaliza(args.formato)
     if not formatos.conocido(ext):
         print(f"formato desconocido: '{ext}'", file=sys.stderr)
@@ -338,37 +351,15 @@ def _exportar_paginas(fx: FileX, args) -> int:
     return 0 if conv.ok else 1
 
 
-def _resumen_grupos(grupos, directorio, reintentos):
-    """Merge interleaved batches, retaining original one-based input order."""
-    cuentas = Counter()
-    fallos = []
-    muestras = []
-    n = extras = 0
-    for desplazamiento, grupo in enumerate(grupos):
-        n += grupo["n"]
-        cuentas.update(grupo["veredictos"])
-        extras += grupo.get("reintentos_realizados", 0)
-        malos = {f["indice"] for f in grupo["fallos"]}
-        for f in grupo["fallos"]:
-            indice = (f["indice"] - 1) * len(grupos) + desplazamiento + 1
-            fallos.append({**f, "indice": indice})
-        buenos = (i for i in range(1, grupo["n"] + 1) if i not in malos)
-        for i, ruta in zip(buenos, grupo["primeras_rutas"]):
-            muestras.append(((i - 1) * len(grupos) + desplazamiento, ruta))
-    return {"n": n, "convertidos": sum(g["convertidos"] for g in grupos), "fallidos": len(fallos),
-            "veredictos": dict(cuentas), "fallos": sorted(fallos, key=lambda f: f["indice"]),
-            **({"reintentos_realizados": extras} if reintentos else {}),
-            "directorio_salida": directorio,
-            "primeras_rutas": [ruta for _, ruta in sorted(muestras)[:5]]}
-
-
 def _lote(fx: FileX, args) -> int:
     """Use one engine registry and the same batch worker as HTTP and MCP."""
     import os
     from tempfile import TemporaryDirectory
 
+    from . import formatos
     from .confinamiento import MENSAJE_OPACO, Denegado
-    from .servicio import COMPLETADO, FALLIDO, Servicio, Trabajos
+    from .lotes import admite_paralelo
+    from .servicio import COMPLETADO, ErrorLote, Servicio, Trabajos
 
     def error(texto, codigo=2):
         if args.json:
@@ -380,12 +371,8 @@ def _lote(fx: FileX, args) -> int:
     if not formatos.conocido(args.formato):
         return error("formato de destino desconocido")
     formato = formatos.normaliza(args.formato)
-    if args.trabajadores > 1:
-        imagenes = {"png", "jpg", "webp", "bmp"}
-        if formato not in imagenes or any(
-                formatos.normaliza(Path(e).suffix) not in imagenes - {formato}
-                for e in args.entradas):
-            return error("el lote paralelo requiere imágenes PNG, JPG, WebP o BMP en formatos distintos")
+    if args.trabajadores > 1 and not admite_paralelo(args.entradas, formato):
+        return error("el lote paralelo requiere imágenes PNG, JPG, WebP o BMP en formatos distintos")
     try:
         directorio = args.directorio
         if fx.confinamiento is not None:
@@ -394,50 +381,21 @@ def _lote(fx: FileX, args) -> int:
             return error("se necesita una carpeta de salida existente", 1)
         with TemporaryDirectory() as tmp:
             servicio = Servicio(fx, Trabajos(tmp))
-            # Detect collisions before the worker can replace an earlier output.
-            nombres = set()
-            for indice, entrada in enumerate(args.entradas, 1):
-                salida = servicio._salida_de(entrada, directorio, formato)
-                fx.validar_nombre_salida(salida)
-                nombre = os.path.basename(salida)
-                clave = os.path.normcase(nombre)
-                if clave in nombres:
-                    return error(f"destino repetido en la entrada {indice}")
-                if os.path.lexists(salida):
-                    return error(f"ya existe el destino de la entrada {indice}", 1)
-                nombres.add(clave)
-            # Use the service's cancellable jobs, one per worker. Do not create
-            # an independent thread pool outside the invocation registry.
-            trabajos = []
-            cantidad = min(args.trabajadores, len(args.entradas))
             try:
-                for i in range(cantidad):
-                    inicio = servicio.batch(args.entradas[i::cantidad], directorio,
-                                            formato, reintentos=args.reintentos)
-                    if "error" in inicio:
-                        return error(inicio["error"])
-                    trabajos.append(servicio.trabajos.get(inicio["job_id"]))
-                for trabajo in trabajos:
-                    while trabajo.hilo.is_alive():
-                        trabajo.hilo.join(0.2)
+                servicio.validar_destinos(args.entradas, directorio, formato)
+            except ErrorLote as exc:
+                if exc.codigo == "destino_repetido":
+                    return error(f"destino repetido en la entrada {exc.indice}")
+                return error(f"ya existe el destino de la entrada {exc.indice}", 1)
+            try:
+                resultado, estado, ms = servicio.grupos(
+                    args.entradas, directorio, formato, args.trabajadores, args.reintentos)
+            except ErrorLote as exc:
+                if exc.codigo == "sin_resultado":
+                    return error("el lote terminó sin resultado", 1)
+                return error(exc.codigo)
             except KeyboardInterrupt:
                 return error("lote cancelado", 130)
-            finally:
-                activos = [t for t in trabajos if t.hilo.is_alive()]
-                for t in activos:
-                    servicio.job(t.id, "cancelar")
-                for t in activos:
-                    t.hilo.join()
-            if any(not t.resultado or "veredictos" not in t.resultado for t in trabajos):
-                return error("el lote terminó sin resultado", 1)
-            # The local result includes every failure, without RPC pagination.
-            if cantidad == 1:
-                resultado, estado, ms = trabajo.resultado, trabajo.estado, trabajo.ms
-            else:
-                resultado = _resumen_grupos([t.resultado for t in trabajos], directorio,
-                                            args.reintentos)
-                estado = COMPLETADO if all(t.estado == COMPLETADO for t in trabajos) else FALLIDO
-                ms = (max(t.fin for t in trabajos) - min(t.creado for t in trabajos)) * 1000
     except Denegado:
         return error(MENSAJE_OPACO, 1)
     except OSError:
@@ -462,7 +420,8 @@ def _seleccion(comando: argparse.ArgumentParser) -> None:
                            help="elegir la página al rasterizar un PDF con Ghostscript, desde 1")
 
 
-def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) -> argparse.ArgumentParser:
+def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False,
+                     opciones_ocr: bool = True) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="filex",
         description="Conversor universal con verificación obligatoria de la salida.",
@@ -510,6 +469,40 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     if solo_lote:
         return p
 
+    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
+    if opciones_ocr:
+        _opciones_ocr(o)
+
+    m = sub.add_parser("motores", help="qué motores hay y qué aristas aportan")
+    m.add_argument("--json", action="store_true")
+    m.set_defaults(func=_inventario)
+
+    cert = sub.add_parser("certificar", help="probar conversiones directas y guardar los resultados")
+    cert.add_argument("--motor", help="limitar a un motor de la lista de filex motores")
+    cert.add_argument("--timeout", type=float, default=60.0, help="segundos por invocación")
+    cert.add_argument("--json", action="store_true")
+    cert.add_argument("--exportar", type=Path, metavar="INFORME", help="guardar informe JSON")
+    cert.add_argument("--completar", action="store_true",
+                      help="con --importar, medir localmente lo que falte o sea incompatible")
+    modo = cert.add_mutually_exclusive_group()
+    modo.add_argument("--repetir", action="store_true", help="volver a medir incluso los éxitos")
+    modo.add_argument("--importar", type=Path, metavar="INFORME",
+                      help="reutilizar un informe compatible de confianza sin convertir")
+    cert.set_defaults(func=_certificar)
+
+    d = sub.add_parser("destinos", help="a qué formatos se llega desde uno dado")
+    d.add_argument("formato")
+    d.set_defaults(func=_destinos)
+
+    pl = sub.add_parser("plan", help="qué camino se elegiría, y qué se descarta")
+    pl.add_argument("entrada")
+    pl.add_argument("salida")
+    _seleccion(pl)
+    pl.set_defaults(func=_plan)
+    return p
+
+
+def _opciones_ocr(o: argparse.ArgumentParser) -> None:
     from .idiomas_ocr import IDIOMAS
     from .ocr import (
         CHINO_HISTORICO,
@@ -521,7 +514,6 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
         GIROS_CHINO,
         PERFILES,
     )
-    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
@@ -575,34 +567,6 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")
     o.set_defaults(func=_ocr)
 
-    m = sub.add_parser("motores", help="qué motores hay y qué aristas aportan")
-    m.add_argument("--json", action="store_true")
-    m.set_defaults(func=_inventario)
-
-    cert = sub.add_parser("certificar", help="probar conversiones directas y guardar los resultados")
-    cert.add_argument("--motor", help="limitar a un motor de la lista de filex motores")
-    cert.add_argument("--timeout", type=float, default=60.0, help="segundos por invocación")
-    cert.add_argument("--json", action="store_true")
-    cert.add_argument("--exportar", type=Path, metavar="INFORME", help="guardar informe JSON")
-    cert.add_argument("--completar", action="store_true",
-                      help="con --importar, medir localmente lo que falte o sea incompatible")
-    modo = cert.add_mutually_exclusive_group()
-    modo.add_argument("--repetir", action="store_true", help="volver a medir incluso los éxitos")
-    modo.add_argument("--importar", type=Path, metavar="INFORME",
-                      help="reutilizar un informe compatible de confianza sin convertir")
-    cert.set_defaults(func=_certificar)
-
-    d = sub.add_parser("destinos", help="a qué formatos se llega desde uno dado")
-    d.add_argument("formato")
-    d.set_defaults(func=_destinos)
-
-    pl = sub.add_parser("plan", help="qué camino se elegiría, y qué se descarta")
-    pl.add_argument("entrada")
-    pl.add_argument("salida")
-    _seleccion(pl)
-    pl.set_defaults(func=_plan)
-    return p
-
 
 def _consola_utf8() -> None:
     """La consola de Windows es cp1252 y revienta con una flecha.
@@ -651,7 +615,6 @@ def main(argv=None) -> int:
     """
     _consola_utf8()
     argv = list(argv if argv is not None else sys.argv[1:])
-
     # `filex a.png b.webp` sin subcomando: la forma corta del hito 1.
     # TIENE que detectarse ANTES de `parse_args`: los subparsers de argparse
     # validan el primer positional contra {convertir,motores,destinos,plan}
@@ -678,6 +641,9 @@ def main(argv=None) -> int:
     orden = argv[inicio] if inicio < len(argv) else None
     if prefijo_valido and orden == "lote":
         p = construir_parser(solo_lote=True)
+    elif prefijo_valido and orden in (None, "-h", "--help", "--version", "motores",
+                                      "certificar", "destinos", "plan"):
+        p = construir_parser(opciones_ocr=False)
     else:
         p = construir_parser(solo_conversion=prefijo_valido and orden in ("convertir", "exportar-paginas"))
     args = p.parse_args(argv)
@@ -687,17 +653,19 @@ def main(argv=None) -> int:
 
     entrada = args.entrada if args.orden == "convertir" else None
     if args.orden == "lote":
+        from . import formatos
         if args.entradas == ["-"]:
             args.entradas = [line.rstrip("\r\n") for line in sys.stdin]
         if not args.entradas or any(e in ("", "-") or "\0" in e for e in args.entradas):
             p.error("indica rutas no vacías o '-' como única entrada para leer stdin")
         if len({formatos.normaliza(Path(e).suffix) for e in args.entradas}) == 1:
             entrada = args.entradas[0]
+    factory = sys.modules[__name__].FileX
     try:
         if entrada is not None:
-            fx = FileX(raices_lectura=args.raiz, entrada_unica=entrada)
+            fx = factory(raices_lectura=args.raiz, entrada_unica=entrada)
         else:
-            fx = FileX(raices_lectura=args.raiz)
+            fx = factory(raices_lectura=args.raiz)
     except ValueError as e:
         print(f"no se puede arrancar: {e}", file=sys.stderr)
         return 2

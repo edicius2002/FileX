@@ -1,0 +1,124 @@
+{
+  "antes": {
+    "nivel": "L1",
+    "lote": 10,
+    "repeticiones": 3,
+    "python": "3.13.13",
+    "plataforma": "Windows",
+    "motor": "imagemagick 7.1.2-31",
+    "controles": [
+      "1_firma",
+      "2_flujos",
+      "3_propiedades",
+      "4_pedido",
+      "5_escritura",
+      "4_alfa"
+    ],
+    "entrada_sha256": "1e0ea1fb03488afd1dd3e5335fdc27ebfafdceca4f74a242110967269235dc81",
+    "salida_sha256": "e6678b82dd9cf4053eac7630b5ce7b421fbcab00c774af14e1c6e145ef5ffe6f",
+    "aperturas_verificador": {
+      "png": 3,
+      "webp": 3
+    },
+    "inicio_filex_ms": 1253.4294000361115,
+    "mediana_ms": {
+      "arranque_cli": 391.74069999717176,
+      "cli_una": 1455.5334999458864,
+      "lote": 1803.2325999811292,
+      "plan": 80.79029999999999,
+      "ejecucion": 1259.0270999999998,
+      "verificacion": 309.6209
+    },
+    "muestras_ms": [
+      {
+        "arranque_cli": 449.9451000010595,
+        "cli_una": 2079.698800109327,
+        "lote": 2415.7393999630585,
+        "plan": 98.3825,
+        "ejecucion": 1649.8976,
+        "verificacion": 443.9294
+      },
+      {
+        "arranque_cli": 391.74069999717176,
+        "cli_una": 1378.3276000758633,
+        "lote": 1575.097699998878,
+        "plan": 57.7733,
+        "ejecucion": 1137.5049000000001,
+        "verificacion": 256.0206
+      },
+      {
+        "arranque_cli": 231.14559997338802,
+        "cli_una": 1455.5334999458864,
+        "lote": 1803.2325999811292,
+        "plan": 80.79029999999999,
+        "ejecucion": 1259.0270999999998,
+        "verificacion": 309.6209
+      }
+    ]
+  },
+  "despues": {
+    "nivel": "L1",
+    "lote": 10,
+    "repeticiones": 3,
+    "python": "3.13.13",
+    "plataforma": "Windows",
+    "motor": "imagemagick 7.1.2-31",
+    "controles": [
+      "1_firma",
+      "2_flujos",
+      "3_propiedades",
+      "4_pedido",
+      "5_escritura",
+      "4_alfa"
+    ],
+    "entrada_sha256": "1e0ea1fb03488afd1dd3e5335fdc27ebfafdceca4f74a242110967269235dc81",
+    "salida_sha256": "e6678b82dd9cf4053eac7630b5ce7b421fbcab00c774af14e1c6e145ef5ffe6f",
+    "aperturas_verificador": {
+      "png": 3,
+      "webp": 3
+    },
+    "inicio_filex_ms": 491.5259999688715,
+    "mediana_ms": {
+      "arranque_cli": 235.19289994146675,
+      "cli_una": 1123.4313999302685,
+      "lote": 1556.7052999977022,
+      "plan": 58.84759999999999,
+      "ejecucion": 1102.7761,
+      "verificacion": 255.1668
+    },
+    "muestras_ms": [
+      {
+        "arranque_cli": 264.97669995296746,
+        "cli_una": 1123.4313999302685,
+        "lote": 1624.3206999497488,
+        "plan": 58.84759999999999,
+        "ejecucion": 1173.0877999999998,
+        "verificacion": 255.1668
+      },
+      {
+        "arranque_cli": 210.85790009237826,
+        "cli_una": 1138.794699916616,
+        "lote": 1556.7052999977022,
+        "plan": 61.018699999999995,
+        "ejecucion": 1102.7761,
+        "verificacion": 266.1782
+      },
+      {
+        "arranque_cli": 235.19289994146675,
+        "cli_una": 1051.6104999696836,
+        "lote": 1496.0636000614613,
+        "plan": 58.72880000000001,
+        "ejecucion": 1068.9075,
+        "verificacion": 254.36989999999997
+      }
+    ],
+    "cambio_pct": {
+      "arranque_cli": -39.96,
+      "cli_una": -22.82,
+      "lote": -13.67,
+      "plan": -27.16,
+      "ejecucion": -12.41,
+      "verificacion": -17.59
+    }
+  }
+}

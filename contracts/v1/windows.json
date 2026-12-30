@@ -1,0 +1,1059 @@
+{
+  "png16/cli": {
+    "rc": 0,
+    "resultado": {
+      "entrada": "<run>/png16/cli/in/deep.png",
+      "salida": "<run>/png16/cli/out/deep.tif",
+      "ok": true,
+      "veredicto": "aviso",
+      "motivo": "",
+      "aviso": "",
+      "camino": [
+        "png",
+        "tif"
+      ],
+      "saltos": [
+        {
+          "arista": "png→tif [imagemagick]",
+          "motor": "imagemagick",
+          "rc": 0,
+          "ms": 0,
+          "veredicto": "aviso",
+          "cobertura": {
+            "1_firma": true,
+            "2_flujos": true,
+            "3_propiedades": true,
+            "4_pedido": true,
+            "4_alfa": false,
+            "5_escritura": true
+          },
+          "hallazgos": [
+            {
+              "punto": 3,
+              "regla": "G4",
+              "severidad": "aviso",
+              "mensaje": "dimensiones implausibles",
+              "esperado": ">=2",
+              "obtenido": [
+                16,
+                1
+              ]
+            },
+            {
+              "punto": 5,
+              "regla": "N9",
+              "severidad": "informativo",
+              "mensaje": "el fichero declarado lleva el 100.0 % de los bytes escritos (334 de 334 B)",
+              "esperado": "100 %",
+              "obtenido": 100.0
+            }
+          ],
+          "sobrantes": {}
+        }
+      ],
+      "descartados": [
+        {
+          "camino": [
+            "png",
+            "ico",
+            "tif"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "tif"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "ico",
+            "tif"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "ico",
+            "bmp",
+            "tif"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "pdf",
+            "tif"
+          ],
+          "motivo": "renderizar el PDF intermedio puede perder alfa y profundidad"
+        },
+        {
+          "camino": [
+            "png",
+            "ico",
+            "pdf",
+            "tif"
+          ],
+          "motivo": "renderizar el PDF intermedio puede perder alfa y profundidad"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "pdf",
+            "tif"
+          ],
+          "motivo": "renderizar el PDF intermedio puede perder alfa y profundidad"
+        }
+      ]
+    },
+    "publicado": true
+  },
+  "alpha/cli": {
+    "rc": 0,
+    "resultado": {
+      "entrada": "<run>/alpha/cli/in/alpha.png",
+      "salida": "<run>/alpha/cli/out/alpha.webp",
+      "ok": true,
+      "veredicto": "ok",
+      "motivo": "",
+      "aviso": "",
+      "camino": [
+        "png",
+        "webp"
+      ],
+      "saltos": [
+        {
+          "arista": "png→webp [imagemagick]",
+          "motor": "imagemagick",
+          "rc": 0,
+          "ms": 0,
+          "veredicto": "ok",
+          "cobertura": {
+            "1_firma": true,
+            "2_flujos": true,
+            "3_propiedades": true,
+            "4_pedido": true,
+            "4_alfa": true,
+            "5_escritura": true
+          },
+          "hallazgos": [
+            {
+              "punto": 5,
+              "regla": "N9",
+              "severidad": "informativo",
+              "mensaje": "el fichero declarado lleva el 100.0 % de los bytes escritos (2496 de 2496 B)",
+              "esperado": "100 %",
+              "obtenido": 100.0
+            }
+          ],
+          "sobrantes": {}
+        }
+      ],
+      "descartados": [
+        {
+          "camino": [
+            "png",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "tif",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "ico",
+            "tif",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "ico",
+            "bmp",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "tif",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "pdf",
+            "tif",
+            "webp"
+          ],
+          "motivo": "renderizar el PDF intermedio puede perder alfa y profundidad"
+        }
+      ]
+    },
+    "publicado": true
+  },
+  "alpha/http": {
+    "inicio": {
+      "job_id": "<job>",
+      "estado": "working",
+      "sondeo_ms": 1000,
+      "camino": [
+        "png",
+        "webp"
+      ],
+      "motores": [
+        "imagemagick"
+      ]
+    },
+    "resultado": {
+      "job_id": "<job>",
+      "estado": "completed",
+      "ms": 0,
+      "ok": true,
+      "veredicto": "ok",
+      "camino": [
+        "png",
+        "webp"
+      ],
+      "motores": [
+        "imagemagick"
+      ],
+      "ms_motor": 0,
+      "ruta_salida": "<run>/alpha/http/out/alpha.webp",
+      "bytes": 2496
+    },
+    "publicado": true
+  },
+  "alpha/mcp": {
+    "inicio": {
+      "job_id": "<job>",
+      "estado": "working",
+      "sondeo_ms": 1000,
+      "camino": [
+        "png",
+        "webp"
+      ],
+      "motores": [
+        "imagemagick"
+      ]
+    },
+    "resultado": {
+      "job_id": "<job>",
+      "estado": "completed",
+      "ms": 0,
+      "ok": true,
+      "veredicto": "ok",
+      "camino": [
+        "png",
+        "webp"
+      ],
+      "motores": [
+        "imagemagick"
+      ],
+      "ms_motor": 0,
+      "ruta_salida": "<run>/alpha/mcp/out/alpha.webp",
+      "bytes": 2496
+    },
+    "publicado": true
+  },
+  "alpha/watcher": {
+    "rc": 0,
+    "resultado": {
+      "entrada": "<run>/alpha/watcher/in/alpha.png",
+      "salida": "<run>/alpha/watcher/out/alpha.webp",
+      "estado": "convertido",
+      "veredicto": "ok",
+      "motivo": "",
+      "ms": 0,
+      "job_id": "<job>",
+      "cobertura": {
+        "1_firma": true,
+        "2_flujos": true,
+        "3_propiedades": true,
+        "4_pedido": true,
+        "4_alfa": true,
+        "5_escritura": true
+      },
+      "sobrantes": {}
+    },
+    "publicado": true
+  },
+  "tracks/cli": {
+    "rc": 0,
+    "resultado": {
+      "entrada": "<run>/tracks/cli/in/patologico_2pistas.mkv",
+      "salida": "<run>/tracks/cli/out/patologico_2pistas.mp4",
+      "ok": true,
+      "veredicto": "ok",
+      "motivo": "",
+      "aviso": "",
+      "camino": [
+        "mkv",
+        "mp4"
+      ],
+      "saltos": [
+        {
+          "arista": "mkv→mp4 [ffmpeg]",
+          "motor": "ffmpeg",
+          "rc": 0,
+          "ms": 0,
+          "veredicto": "ok",
+          "cobertura": {
+            "1_firma": true,
+            "2_flujos": true,
+            "3_propiedades": true,
+            "4_pedido": true,
+            "4_alfa": true,
+            "5_escritura": true
+          },
+          "hallazgos": [
+            {
+              "punto": 5,
+              "regla": "N9",
+              "severidad": "informativo",
+              "mensaje": "el fichero declarado lleva el 100.0 % de los bytes escritos (3966077 de 3966077 B)",
+              "esperado": "100 %",
+              "obtenido": 100.0
+            }
+          ],
+          "sobrantes": {}
+        }
+      ],
+      "descartados": [
+        {
+          "camino": [
+            "mkv",
+            "mov",
+            "mp4"
+          ],
+          "motivo": "pierde información al recodificar en mov"
+        },
+        {
+          "camino": [
+            "mkv",
+            "avi",
+            "mp4"
+          ],
+          "motivo": "pierde información al recodificar en avi"
+        },
+        {
+          "camino": [
+            "mkv",
+            "webm",
+            "mp4"
+          ],
+          "motivo": "pierde información al recodificar en webm"
+        },
+        {
+          "camino": [
+            "mkv",
+            "mov",
+            "avi",
+            "mp4"
+          ],
+          "motivo": "pierde información al recodificar en mov, avi"
+        },
+        {
+          "camino": [
+            "mkv",
+            "avi",
+            "mov",
+            "mp4"
+          ],
+          "motivo": "pierde información al recodificar en avi, mov"
+        },
+        {
+          "camino": [
+            "mkv",
+            "webm",
+            "mov",
+            "mp4"
+          ],
+          "motivo": "pierde información al recodificar en webm, mov"
+        },
+        {
+          "camino": [
+            "mkv",
+            "mov",
+            "webm",
+            "mp4"
+          ],
+          "motivo": "pierde información al recodificar en mov, webm"
+        }
+      ]
+    },
+    "publicado": true
+  },
+  "mono/cli": {
+    "rc": 0,
+    "resultado": {
+      "entrada": "<run>/mono/cli/in/mono.wav",
+      "salida": "<run>/mono/cli/out/mono.flac",
+      "ok": true,
+      "veredicto": "ok",
+      "motivo": "",
+      "aviso": "",
+      "camino": [
+        "wav",
+        "flac"
+      ],
+      "saltos": [
+        {
+          "arista": "wav→flac [ffmpeg]",
+          "motor": "ffmpeg",
+          "rc": 0,
+          "ms": 0,
+          "veredicto": "ok",
+          "cobertura": {
+            "1_firma": true,
+            "2_flujos": true,
+            "3_propiedades": true,
+            "4_pedido": true,
+            "4_alfa": true,
+            "5_escritura": true
+          },
+          "hallazgos": [
+            {
+              "punto": 5,
+              "regla": "N9",
+              "severidad": "informativo",
+              "mensaje": "el fichero declarado lleva el 100.0 % de los bytes escritos (8442 de 8442 B)",
+              "esperado": "100 %",
+              "obtenido": 100.0
+            }
+          ],
+          "sobrantes": {}
+        }
+      ],
+      "descartados": [
+        {
+          "camino": [
+            "wav",
+            "mp3",
+            "flac"
+          ],
+          "motivo": "pierde información al recodificar en mp3"
+        },
+        {
+          "camino": [
+            "wav",
+            "opus",
+            "flac"
+          ],
+          "motivo": "pierde información al recodificar en opus"
+        },
+        {
+          "camino": [
+            "wav",
+            "m4a",
+            "flac"
+          ],
+          "motivo": "pierde información al recodificar en m4a"
+        },
+        {
+          "camino": [
+            "wav",
+            "ogg",
+            "flac"
+          ],
+          "motivo": "pierde información al recodificar en ogg"
+        },
+        {
+          "camino": [
+            "wav",
+            "opus",
+            "mp3",
+            "flac"
+          ],
+          "motivo": "pierde información al recodificar en opus, mp3"
+        },
+        {
+          "camino": [
+            "wav",
+            "m4a",
+            "opus",
+            "flac"
+          ],
+          "motivo": "pierde información al recodificar en m4a, opus"
+        },
+        {
+          "camino": [
+            "wav",
+            "opus",
+            "ogg",
+            "flac"
+          ],
+          "motivo": "pierde información al recodificar en opus, ogg"
+        }
+      ]
+    },
+    "publicado": true
+  },
+  "pages/cli": {
+    "rc": 0,
+    "resultado": {
+      "entrada": "<run>/pages/cli/in/D1.docx",
+      "salida": "<run>/pages/cli/out/D1.pdf",
+      "ok": true,
+      "veredicto": "ok",
+      "motivo": "",
+      "aviso": "",
+      "camino": [
+        "docx",
+        "pdf"
+      ],
+      "saltos": [
+        {
+          "arista": "docx→pdf [doc_libreoffice]",
+          "motor": "doc_libreoffice",
+          "rc": 0,
+          "ms": 0,
+          "veredicto": "ok",
+          "cobertura": {
+            "1_firma": true,
+            "2_flujos": true,
+            "3_propiedades": true,
+            "4_pedido": true,
+            "4_alfa": true,
+            "5_escritura": true
+          },
+          "hallazgos": [
+            {
+              "punto": 5,
+              "regla": "N9",
+              "severidad": "informativo",
+              "mensaje": "el fichero declarado lleva el 100.0 % de los bytes escritos (28143 de 28143 B)",
+              "esperado": "100 %",
+              "obtenido": 100.0
+            }
+          ],
+          "sobrantes": {}
+        }
+      ],
+      "descartados": [
+        {
+          "camino": [
+            "docx",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "docx",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "docx",
+            "html",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "docx",
+            "rtf",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "docx",
+            "html",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "docx",
+            "odt",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "docx",
+            "md",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "docx",
+            "png",
+            "pdf"
+          ],
+          "motivo": "rasteriza en 'docx→png [doc_libreoffice]' y 'pdf' admite texto: el resultado tendría la geometría correcta y ni una letra seleccionable"
+        }
+      ]
+    },
+    "publicado": true
+  },
+  "slides/cli": {
+    "rc": 0,
+    "resultado": {
+      "entrada": "<run>/slides/cli/in/G1.pptx",
+      "salida": "<run>/slides/cli/out/G1.pdf",
+      "ok": true,
+      "veredicto": "ok",
+      "motivo": "",
+      "aviso": "",
+      "camino": [
+        "pptx",
+        "pdf"
+      ],
+      "saltos": [
+        {
+          "arista": "pptx→pdf [doc_libreoffice]",
+          "motor": "doc_libreoffice",
+          "rc": 0,
+          "ms": 0,
+          "veredicto": "ok",
+          "cobertura": {
+            "1_firma": true,
+            "2_flujos": true,
+            "3_propiedades": true,
+            "4_pedido": true,
+            "4_alfa": true,
+            "5_escritura": true
+          },
+          "hallazgos": [
+            {
+              "punto": 5,
+              "regla": "N9",
+              "severidad": "informativo",
+              "mensaje": "el fichero declarado lleva el 100.0 % de los bytes escritos (11916 de 11916 B)",
+              "esperado": "100 %",
+              "obtenido": 100.0
+            }
+          ],
+          "sobrantes": {}
+        }
+      ],
+      "descartados": [
+        {
+          "camino": [
+            "pptx",
+            "md",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pptx",
+            "md",
+            "txt",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pptx",
+            "md",
+            "html",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pptx",
+            "md",
+            "odt",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pptx",
+            "md",
+            "docx",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pptx",
+            "md",
+            "docx",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pptx",
+            "md",
+            "docx",
+            "pdf"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pptx",
+            "png",
+            "pdf"
+          ],
+          "motivo": "rasteriza en 'pptx→png [doc_libreoffice]' y 'pdf' admite texto: el resultado tendría la geometría correcta y ni una letra seleccionable"
+        }
+      ]
+    },
+    "publicado": true
+  },
+  "mixed/cli": {
+    "rc": 0,
+    "resultado": {
+      "entrada": "<run>/mixed/cli/in/O3.pdf",
+      "salida": "<run>/mixed/cli/out/O3.png",
+      "ok": true,
+      "veredicto": "aviso",
+      "motivo": "",
+      "aviso": "",
+      "camino": [
+        "pdf",
+        "png"
+      ],
+      "saltos": [
+        {
+          "arista": "pdf→png [ghostscript]",
+          "motor": "ghostscript",
+          "rc": 0,
+          "ms": 0,
+          "veredicto": "aviso",
+          "cobertura": {
+            "1_firma": true,
+            "2_flujos": true,
+            "3_propiedades": true,
+            "4_pedido": true,
+            "4_alfa": true,
+            "5_escritura": true
+          },
+          "hallazgos": [
+            {
+              "punto": 4,
+              "regla": "P1",
+              "severidad": "aviso",
+              "mensaje": "La imagen solo incluye la primera página del PDF. Use el parámetro pagina para elegir otra. Para obtener todas las páginas, use exportar-paginas sobre el PDF con Ghostscript.",
+              "esperado": 2,
+              "obtenido": 1
+            },
+            {
+              "punto": 5,
+              "regla": "N9",
+              "severidad": "informativo",
+              "mensaje": "el fichero declarado lleva el 100.0 % de los bytes escritos (13431 de 13431 B)",
+              "esperado": "100 %",
+              "obtenido": 100.0
+            }
+          ],
+          "sobrantes": {}
+        }
+      ],
+      "descartados": [
+        {
+          "camino": [
+            "pdf",
+            "tif",
+            "png"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pdf",
+            "pdf",
+            "png"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pdf",
+            "pdf",
+            "tif",
+            "png"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pdf",
+            "tif",
+            "ico",
+            "png"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pdf",
+            "tif",
+            "bmp",
+            "png"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pdf",
+            "pdf",
+            "tif",
+            "ico",
+            "png"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "pdf",
+            "pdf",
+            "tif",
+            "bmp",
+            "png"
+          ],
+          "motivo": "válido, pero más caro"
+        }
+      ]
+    },
+    "publicado": true
+  },
+  "truncated/cli": {
+    "rc": 1,
+    "resultado": {
+      "entrada": "<run>/truncated/cli/in/broken.png",
+      "salida": "<run>/truncated/cli/out/broken.webp",
+      "ok": false,
+      "veredicto": "fallo",
+      "motivo": "el_motor_rechazo_la_conversion",
+      "aviso": "",
+      "camino": [
+        "png",
+        "webp"
+      ],
+      "saltos": [
+        {
+          "arista": "png→webp [imagemagick]",
+          "motor": "imagemagick",
+          "rc": 1,
+          "ms": 0,
+          "veredicto": "",
+          "cobertura": {},
+          "hallazgos": [],
+          "sobrantes": {}
+        }
+      ],
+      "descartados": [
+        {
+          "camino": [
+            "png",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "tif",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "ico",
+            "tif",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "ico",
+            "bmp",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "tif",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "pdf",
+            "tif",
+            "webp"
+          ],
+          "motivo": "renderizar el PDF intermedio puede perder alfa y profundidad"
+        }
+      ]
+    },
+    "publicado": false
+  },
+  "busy/cli": {
+    "rc": 1,
+    "resultado": {
+      "entrada": "<run>/busy/cli/in/alpha.png",
+      "salida": "<run>/busy/cli/out/alpha.webp",
+      "ok": false,
+      "veredicto": "fallo",
+      "motivo": "otra conversión está escribiendo ya esa ruta de salida",
+      "aviso": "",
+      "camino": [
+        "png",
+        "webp"
+      ],
+      "saltos": [],
+      "descartados": [
+        {
+          "camino": [
+            "png",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "tif",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "ico",
+            "tif",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "ico",
+            "bmp",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "bmp",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "tif",
+            "ico",
+            "webp"
+          ],
+          "motivo": "válido, pero más caro"
+        },
+        {
+          "camino": [
+            "png",
+            "pdf",
+            "tif",
+            "webp"
+          ],
+          "motivo": "renderizar el PDF intermedio puede perder alfa y profundidad"
+        }
+      ]
+    },
+    "publicado": false
+  }
+}

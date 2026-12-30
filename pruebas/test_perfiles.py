@@ -84,6 +84,18 @@ class Perfiles(unittest.TestCase):
         self.assertFalse(self.motor.certificados)
         self.assertEqual(self.procesar()["motores"]["ffmpeg"]["evaluadas"], 2)
 
+    def test_un_perfil_del_grafo_anterior_no_se_aplica_ni_se_sobrescribe(self):
+        actual = perfiles._comunes()
+        with patch.object(perfiles, "_comunes", return_value={**actual, "grafo": "anterior"}):
+            self.procesar()
+        perfiles.aplicar(self.motor)
+        self.assertFalse(self.motor.certificados)
+        self.assertEqual([a.estado for a in self.motor.aristas], [SIN_SONDEAR] * 2)
+        self.assertEqual(self.procesar()["motores"]["ffmpeg"]["evaluadas"], 2)
+        perfiles.aplicar(self.motor)
+        self.assertEqual([a.estado for a in self.motor.aristas], [REAL] * 2)
+        self.assertEqual(len(list(self.base.glob("ffmpeg-*.json"))), 2)
+
     def test_completar_solo_mide_los_motores_incompatibles(self):
         otro = copy.deepcopy(self.motor)
         otro.nombre = "otro"
