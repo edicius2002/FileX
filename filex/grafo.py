@@ -243,10 +243,9 @@ class Grafo:
 
     # ------------------------------------------------------------ búsqueda
 
-    def _coste_paso(self, a: Arista, destino_final: str) -> float:
+    def _coste_paso(self, a: Arista, conservar_texto: bool) -> float:
         c = a.coste
-        fd = formatos.formato(destino_final)
-        if a.rasteriza and fd is not None and fd.texto:
+        if a.rasteriza and conservar_texto:
             # Rasterizar es barato en tiempo y carísimo en información. Un grafo
             # que solo mide saltos elige justo el camino que destruye el texto.
             c += PENALIZACION_RASTERIZAR
@@ -312,21 +311,25 @@ class Grafo:
                 continue
             if camino.saltos >= max_saltos:
                 continue
+            visitados = camino.formatos
+            ultimo = camino.saltos + 1 >= max_saltos
             for a in self.desde(actual):
                 if sin_gif and a.destino == "gif":
                     continue
                 if gasto >= self.TOPE_EXPANSIONES:
                     break
-                paso = self._coste_paso(a, d)
+                paso = self._coste_paso(a, conservar_texto)
                 if paso == float("inf"):
                     continue                        # arista sondeada y muerta
-                if a.destino in camino.formatos:
+                if a.destino in visitados:
                     continue                        # sin ciclos
                 gasto += 1
+                # Conservar el presupuesto y el orden de exploración. Una rama
+                # que agota los saltos fuera del destino se descartaría al salir
+                # de la pila, sin aportar una alternativa.
+                if ultimo and a.destino != d:
+                    continue
                 nuevo = Camino(pasos=camino.pasos + [Paso(a)], coste=coste + paso)
-                # El coste que se compara lleva la penalización de CAMINO; el
-                # que se propaga, no, para que no se cuente dos veces.
-                nuevo.coste = coste + paso
                 pila.append((a.destino, nuevo, nuevo.coste))
 
         salida = [item[-1] for item in sorted(mejores, reverse=True)]
