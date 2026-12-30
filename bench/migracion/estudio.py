@@ -132,6 +132,19 @@ def command(system, image, mode, n, rounds):
             'cd /tmp/src; exec python3 "$@"', "python3", *args, "--probe", "/tmp/filex-probe"]
 
 
+def respuesta(line, mode, n, iteration):
+    context = f"mode={mode}, batch={n}, iteration={iteration}"
+    if not line:
+        raise RuntimeError(f"Worker stopped before returning a result ({context}). Check worker stderr.")
+    try:
+        row = json.loads(line)
+    except json.JSONDecodeError as error:
+        raise RuntimeError(f"Malformed worker response ({context})") from error
+    if not isinstance(row, dict) or (row.get("iteration"), row.get("mode"), row.get("n")) != (iteration, mode, n):
+        raise RuntimeError(f"Worker out of sync ({context})")
+    return row
+
+
 def run(system, image, n, rounds, stream):
     processes = {}
 
@@ -150,9 +163,7 @@ def run(system, image, n, rounds, stream):
             proc = processes[mode]
             proc.stdin.write("go\n")
             proc.stdin.flush()
-            row = json.loads(proc.stdout.readline())
-            if (row["iteration"], row["mode"]) != (i, mode):
-                raise ValueError("Worker out of sync")
+            row = respuesta(proc.stdout.readline(), mode, n, i)
             row["finished_utc"] = datetime.now(timezone.utc).isoformat()
             print(json.dumps(row), file=stream, flush=True)
             if i+1 < rounds:
@@ -184,6 +195,16 @@ def exclusivo(path):
 def identidad(row):
     return {key: row[key] for key in ("build", "python", "accounting", "input_sha256",
                                       "output_sha256", "properties", "controls")}
+
+
+def evaluar(rows, n, system, config, references):
+    metrics = resumen(rows, n, config["rounds"])
+    ref = identidad(rows[0])
+    if (ref != references.setdefault(system, ref)
+            or ref["input_sha256"] != config["hashes"]["corpus/imagen/alpha.png"]
+            or ref["accounting"] != {"windows": "job", "linux": "cgroup_v2"}[system]):
+        raise ValueError("Inconsistent study reference")
+    return dict(metrics=metrics, bytes=rows[0]["bytes"], **ref)
 
 
 def estudio(opts):
@@ -220,16 +241,11 @@ def estudio(opts):
                         run(system, opts.imagen, n, opts.repeticiones, stream)
                 source = path if path.exists() else partial
                 rows = [json.loads(line) for line in source.read_text("utf8").splitlines()]
-                result = resumen(rows, n, opts.repeticiones)
-                ref = identidad(rows[0])
-                if (ref != references.setdefault(system, ref)
-                        or ref["input_sha256"] != config["hashes"]["corpus/imagen/alpha.png"]
-                        or ref["accounting"] != {"windows":"job", "linux":"cgroup_v2"}[system]):
-                    raise ValueError("Inconsistent study reference")
+                result = evaluar(rows, n, system, config, references)
                 if source == partial:
                     partial.rename(path)
-                print(path.name, json.dumps(result), flush=True)
-                report[path.stem] = dict(metrics=result, bytes=rows[0]["bytes"], **ref)
+                print(path.name, json.dumps(result["metrics"]), flush=True)
+                report[path.stem] = result
                 tmp = folder / "summary.tmp"
                 tmp.write_text(json.dumps(report, indent=2), encoding="utf8")
                 tmp.replace(folder / "summary.json")

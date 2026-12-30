@@ -1,5 +1,7 @@
 # FileX migration workspace
 
+Read the [migration handoff](HANDOFF.md) for the current decision, open issues and steps to resume.
+
 This branch starts at `8da7911` (FileX 0.3.0rc4). The [implementation plan in Spanish](../superpowers/plans/2026-12-28-migracion-rust-python-typescript.md) records the proposed rollout, evidence and rollback criteria. The [A1 measurement record](../../bench/migracion/MANIFIESTO.md) includes a reproducible six-engine audit and the recorded interface responses.
 
 ## What works now
@@ -67,7 +69,7 @@ The two native icons come from `apps/desktop/src/filex.svg`. Generate them with 
 ## Boundaries for the next changes
 
 1. **A1** captured public behavior and engine evidence before changes to production code. Keep raw measurements and host paths under `.filex-cache/`. Publish only sanitized cases, the manifest and normalized comparisons.
-2. **A2** has a [PNG to WebP pilot](../../bench/migracion/decision.md) with a benchmark-only Rust executable in `crates/filex-probe`. Keep Python in production while batch measurements and per-module profiling remain open.
+2. **A2** completed the [two-session PNG to WebP study](../../bench/migracion/estudio.md). The [decision](../../bench/migracion/decision.md) keeps persistent Python. The Rust probe is benchmark-only. A native reader still needs measurements per format.
 3. **B** may add a separate PyO3 distribution built with maturin. The root package retains setuptools. Keep Python authoritative during comparisons and reject stale evidence for the native backend.
 4. **C1** connects the desktop to one persistent Python service. Rust owns native capabilities, Python owns each conversion and publication, and TypeScript presents validated metadata. C2 checks all final names before dispatch and publishes desktop conversions exclusively. [C3](escritorio.md#c3-acceptance) uses the existing local OCR workers and compares their output with the CLI.
 5. [Migration checks](../../.github/workflows/migracion.yml) validate the recorded contracts, standalone Python packaging and desktop builds on Linux and Windows. Existing Python and GPU workflows remain separate. Live engine audits, performance runs and release testing are outside this workflow.

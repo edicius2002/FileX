@@ -1,4 +1,5 @@
 """Guards for the two-session migration study."""
+import csv
 import tempfile
 from pathlib import Path
 import unittest
@@ -8,6 +9,12 @@ from bench.migracion.latencia import CONTROLES, MODOS
 
 
 class Estudio(unittest.TestCase):
+    def test_trabajador_interrumpido_identifica_lote_y_turno(self):
+        from bench.migracion.estudio import respuesta
+        for line in ("", "salida inesperada"):
+            with self.assertRaisesRegex(RuntimeError, "http.*1000.*15"):
+                respuesta(line, "http", 1000, 15)
+
     def setUp(self):
         self.rows = [
             dict(mode=m, iteration=i, n=100, warmup=i < 0, ms=9999 if i < 0 else i+1,
@@ -55,6 +62,24 @@ class Estudio(unittest.TestCase):
 
 
 class Informe(unittest.TestCase):
+    def test_resultados_publicados_cubren_las_doce_series(self):
+        path = Path(__file__).resolve().parents[1] / "bench/migracion/estudio.csv"
+        with path.open(encoding="utf8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        expected = {(s, i, n, m) for s in ("windows", "linux") for i in ("1", "2")
+                    for n in ("1", "100", "1000") for m in MODOS}
+        self.assertCountEqual(((r["platform"], r["session"], r["images"], r["mode"])
+                               for r in rows), expected)
+        for row in rows:
+            self.assertEqual(int(row["count"]), 30)
+            self.assertEqual(int(row["bytes"]), 2496 * int(row["images"]))
+            self.assertGreaterEqual(float(row["p95"]), float(row["p50"]))
+            self.assertGreater(int(row["peak_bytes"]), 0)
+            self.assertEqual(row["accounting"], "job" if row["platform"] == "windows" else "cgroup_v2")
+            if row["mode"] == "python":
+                total = sum(float(row[k]) for k in ("plan_pct", "run_pct", "verify_pct"))
+                self.assertTrue(0 < total <= 100)
+
     def test_omite_fila_parcial(self):
         import json
         from bench.migracion.informe_estudio import leer
@@ -65,8 +90,13 @@ class Informe(unittest.TestCase):
             self.assertEqual(leer(Path(tmp)), ({}, {"windows-1-100": 1}, 132))
 
     def test_no_emite_decision_con_datos_parciales(self):
-        from bench.migracion.informe_estudio import comparar
+        from bench.migracion.informe_estudio import comparar, exportar
         self.assertEqual(comparar({}), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "partial.csv"
+            with self.assertRaises(ValueError):
+                exportar({}, path)
+            self.assertFalse(path.exists())
 
     def test_exige_misma_mejora_en_cada_sesion(self):
         from bench.migracion.informe_estudio import comparar

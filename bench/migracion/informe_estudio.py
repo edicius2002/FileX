@@ -1,11 +1,12 @@
 """Read-only progress and checks for the full A2 protocol."""
 import argparse
 from contextlib import redirect_stdout
+import csv
 import json
 import time
 from pathlib import Path
 
-from .estudio import exclusivo, identidad, resumen
+from .estudio import evaluar, exclusivo
 
 SIZES = (1, 100, 1000)
 SYSTEMS = ("windows", "linux")
@@ -48,21 +49,34 @@ def leer(folder):
                         progress[key] = 0
                     continue
                 rows = [json.loads(line) for line in path.read_text("utf8").splitlines()]
-                result = resumen(rows, n, rounds)
-                ref = identidad(rows[0])
-                if (ref != refs.setdefault(system, ref)
-                        or ref["input_sha256"] != config["hashes"]["corpus/imagen/alpha.png"]
-                        or ref["accounting"] != {"windows":"job", "linux":"cgroup_v2"}[system]):
-                    raise ValueError("Inconsistent study reference")
-                series[key] = dict(metrics=result, bytes=rows[0]["bytes"], **ref)
+                series[key] = evaluar(rows, n, system, config, refs)
                 progress[key] = len(rows)
     return series, progress, 4 * (rounds + 3)
+
+
+def exportar(series, path):
+    if not comparar(series):
+        raise ValueError("Full study required for publication")
+    fields = ["platform", "session", "images", "mode", "build", "python", "accounting", "count",
+              "p50", "p95", "cpu_ms", "peak_bytes", "bytes", "plan_pct", "run_pct", "verify_pct"]
+    with path.open("x", encoding="utf8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        for name, data in series.items():
+            system, session, n = name.split("-")
+            for mode, metrics in data["metrics"].items():
+                writer.writerow(dict(platform=system, session=session, images=n, mode=mode,
+                                     **{k: data[k] for k in ("build", "python", "accounting", "bytes")},
+                                     **metrics))
 
 
 def imprimir(folder):
     series, progress, size = leer(folder)
     print(f"# A2 · {len(series)}/{len(progress)} series completas")
     print(f"\n{sum(progress.values())}/{size * len(progress)} registros, incluidos calentamientos.")
+    for archived in sorted(folder.glob("*.interrupted")):
+        count = archived.read_bytes().count(b"\n")
+        print(f"\n{archived.name.split('.')[0]} · {count} registros excluidos de un intento interrumpido.")
     for key, count in progress.items():
         if key not in series and count:
             print(f"\n{key} · {count}/{size} registros sin cerrar.")
@@ -108,8 +122,12 @@ def activo(folder):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--seguir", action="store_true", help="Update informe.md while a study holds its lock")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--seguir", action="store_true", help="Update informe.md while a study holds its lock")
+    options.add_argument("--csv", type=Path, help="Publish aggregate metrics for a complete study")
     args = parser.parse_args()
+    if args.csv:
+        return exportar(leer(args.folder)[0], args.csv)
     if not args.seguir:
         return imprimir(args.folder)
     tmp = args.folder / "informe.tmp"

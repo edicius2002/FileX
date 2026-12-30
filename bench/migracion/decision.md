@@ -1,6 +1,20 @@
-# A2 pilot · 28 December 2026
+# PNG → WebP migration decision · 29 December 2026
 
-The [follow-up study](estudio.md) records OS process-tree accounting and profiles persistent Python. Its measurements are separate from the pilot below.
+**Keep persistent Python for conversion and verification.** Keep the Rust desktop host and TypeScript UI. Defer porting the planner or engine launcher for speed. The hybrid probe failed to improve median time by 20% in any of the 12 series. The apparent Linux memory advantage includes the cost of safety checks missing from the probe.
+
+The [full study](estudio.md) and [48 aggregate rows](estudio.csv) cover two sessions per platform. The table shows the hybrid change relative to persistent Python, in session order. Negative numbers indicate less time.
+
+| Images | Windows p50 | Windows p95 | Linux p50 | Linux p95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | +28.33% / +10.48% | +22.74% / +10.29% | −9.82% / −8.43% | −1.83% / −7.63% |
+| 100 | +5.79% / +1.96% | +1.54% / +8.51% | −8.29% / −9.37% | −8.88% / −9.73% |
+| 1,000 | +3.77% / +1.04% | +4.74% / +3.08% | −8.52% / −7.43% | −8.80% / −8.31% |
+
+- For individual files, reuse the interpreter. HTTP includes the polling interval. A quicker completion notification is worth testing separately in the desktop.
+- For batches, keep the current engine. Execution including ImageMagick accounted for 60.1–66.5% of persistent Python batch time. Porting the launcher would still pay the external engine cost. Planning consumed 6.4–11.6% for batches.
+- Verification consumed 18.9–25.0% of batch time. Measure the reader, copies and PyO3 boundary separately for each proposed format before funding B. This study did not measure a native reader. No B or D component is enabled.
+
+## Earlier pilot · 28 December 2026
 
 **Keep the Python implementation.** For the desktop bridge (C1), reuse a Python process and measure how quickly the client learns that a job has finished. Defer B and D until specific modules have been profiled and demonstrate a benefit with equivalent safeguards. This pilot covers one small PNG only.
 
@@ -27,7 +41,7 @@ Elapsed seconds for one measured batch per mode after three warm-ups. No percent
 | Linux 100 | 1.96 | 1.76 | 2.01 | 2.66 |
 | Linux 1,000 | 15.88 | 16.59 | 18.07 | 30.18 |
 
-**A2 remains open.** Windows 1,000 has no measurement. Repeat both batch sizes 30 times in each of two quiet sessions per platform. Measure process-tree peak memory with OS accounting and profile each candidate module before making an implementation decision.
+This pilot lacked a Windows 1,000-image run and OS peak accounting. The [follow-up](estudio.md) covers both. Its host conditions and accounting differ from these historical measurements.
 
 ## Controls and limits
 
