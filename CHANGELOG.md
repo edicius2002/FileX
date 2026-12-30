@@ -3,6 +3,11 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 The package version is defined in [pyproject.toml](pyproject.toml).
 
+## Unreleased
+
+- Run the desktop backend from the Python installation selected by the host. The Windows launcher also supports a separate local FileX directory and a startup check.
+- Check MCP upgrades and rollbacks with private job records and verify A1 responses against engine inventories.
+
 ## 0.3.0rc4 (local release candidate)
 
 - Run CLI image batches with up to four workers and preserve input indices on failures. Sequential processing remains the default.

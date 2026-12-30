@@ -86,6 +86,13 @@ def main():
                                 "import filex; print(filex.__file__)")).parent
         if not paquete.is_relative_to(base / "aislado"):
             raise RuntimeError("se ha importado FileX desde fuera del entorno nuevo")
+        # El escritorio distribuido arranca con -I en el directorio del usuario.
+        # El experimento de R4 debe permanecer optativo aun si está roto.
+        (base / "filex.py").write_text("raise RuntimeError('shadowed package')\n", "utf-8")
+        with (paquete.parent / "filex_r4.py").open("x", encoding="utf-8") as stub:
+            stub.write("raise ImportError('incompatible extension')\n")
+        ejecutar(python, "-I", "-X", "utf8", "-m", "filex.escritorio", "--help")
+        ejecutar(python, "-I", "-c", "import filex.escritorio, filex.mcp, filex.cli")
         originales = sorted((fuente / "filex" / "sondeo").glob("*.json"))
         if not originales:
             raise RuntimeError("faltan los sondeos de referencia")

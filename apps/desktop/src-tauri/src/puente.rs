@@ -114,6 +114,25 @@ struct Proceso {
     canal: Option<Sender<Intercambio>>,
 }
 
+// Only the launcher can select a loose installation. Packaged builds otherwise
+// use the selected interpreter's installed wheel, even in a document folder.
+fn configurar_paquete(command: &mut Command, home: Option<PathBuf>) -> Result<(), ErrorPuente> {
+    command.env_remove("PYTHONPATH").env_remove("PYTHONHOME");
+    if let Some(root) = home {
+        if !root.is_absolute()
+            || !root.join("filex/__init__.py").is_file()
+            || !root.join("filex/escritorio.py").is_file()
+        {
+            return Err(ErrorPuente::PythonNoDisponible);
+        }
+        let path = std::env::join_paths([root]).map_err(|_| ErrorPuente::PythonNoDisponible)?;
+        command.env("PYTHONPATH", path).args(["-s", "-P"]);
+    } else {
+        command.arg("-I");
+    }
+    Ok(())
+}
+
 impl Proceso {
     fn iniciar(session: &Sesion) -> Result<Self, ErrorPuente> {
         // Both interpreter and working directory are trusted host inputs.
@@ -125,9 +144,11 @@ impl Proceso {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000); // CREATE_NO_WINDOW
         }
-        command
-            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."))
-            .args(["-X", "utf8", "-m", "filex.escritorio"]);
+        let home = std::env::var_os("FILEX_HOME").map(PathBuf::from);
+        #[cfg(any(test, all(debug_assertions, not(feature = "custom-protocol"))))]
+        let home = home.or_else(|| Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")));
+        configurar_paquete(&mut command, home)?;
+        command.args(["-X", "utf8", "-m", "filex.escritorio"]);
         for root in &session.lectura {
             command.arg("--lectura").arg(root);
         }
@@ -139,7 +160,6 @@ impl Proceso {
             .arg(&session.estado)
             .arg("--sesion")
             .arg(&session.id)
-            .env_remove("PYTHONPATH")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -301,6 +321,19 @@ mod tests {
         ] {
             assert!(req.leer(invalid.as_bytes()).is_err());
         }
+    }
+
+    #[test]
+    fn desktop_selects_installed_python_or_explicit_package() {
+        let mut cmd = Command::new("python");
+        configurar_paquete(&mut cmd, None).unwrap();
+        assert_eq!(cmd.get_args().next().unwrap(), "-I");
+        assert!(configurar_paquete(&mut cmd, Some(".".into())).is_err());
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(configurar_paquete(&mut cmd, Some(root.into())).is_err());
+        let mut cmd = Command::new("python");
+        configurar_paquete(&mut cmd, Some(root.join("../../.."))).unwrap();
+        assert!(cmd.get_args().any(|arg| arg == "-P"));
     }
 
     #[test]

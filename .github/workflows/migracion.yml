@@ -63,3 +63,5 @@ jobs:
       - run: cargo test --locked --workspace --all-features
       - run: cargo build --locked --workspace --all-features
       - run: cargo build --locked --release -p filex-probe
+      - name: Check the isolated desktop backend and CLI on each host
+        run: python -X utf8 ci/paquete.py

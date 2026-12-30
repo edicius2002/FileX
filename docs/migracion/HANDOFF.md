@@ -1,6 +1,12 @@
 # Handoff de migración · 30 de diciembre de 2026
 
-Rama local `nucleo/migracion-base`. R4 a R7 quedaron guardadas en `11738a7`. La fusión `0d6be93` incorpora `main` hasta `1bac256` (#50). El prototipo PyO3 sigue aislado y Python continúa en producción. **R7.5 integró los cinco modos experimentales de OCR. Sigue R8, distribución.** No reiniciar A2.
+Rama local `nucleo/migracion-base`. R4 a R7 quedaron guardadas en `11738a7`. La fusión `0d6be93` incorpora `main` hasta `1bac256` (#50). **R8 está activa para nuevos procesos MCP de los perfiles generales de Orca y Codex.** Python continúa en producción. Mantener aislado PyO3 y no reiniciar A2.
+
+## R8 · Instalación local de Windows
+
+- [Operación y reversión](operacion.md). El paquete MCP corresponde a `20e96d6`. Se conservó `e29ef5a`. La comprobación con un proceso nuevo confirmó el catálogo y la inspección. Los clientes abiertos requieren reconexión. Los perfiles de proyecto con lanzador propio se conservaron.
+- El escritorio de desarrollo selecciona el paquete mediante el lanzador local. Se probó el adaptador instalado y el arranque del intérprete. Faltan el gesto físico de arrastre y la prueba interactiva de la ventana distribuida. No se publicó un instalador ni se cambió la versión del wheel.
+- Para mejorar OCR, fijar un conjunto de documentos anotados con autorización, medir errores y abstenciones por modo y separar los tiempos de carga e inferencia. Repetir las tres comprobaciones CUDA pendientes de R7.5. Mantener las propuestas sin aplicar automáticamente y conservar el incidente HTTP de A2 abierto.
 
 ## R7.5 · Consolidación local
 

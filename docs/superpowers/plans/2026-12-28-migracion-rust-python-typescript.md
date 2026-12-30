@@ -261,8 +261,8 @@ Estas rondas ordenan las entregas de A–E. Las medidas de una carga se aplican 
 | R6 · OCR y GPU | [Mediciones en Windows](../../migracion/ronda-6.md) completadas. La reutilización CPU entre documentos redujo la mediana un 22,0 %, con dos de cinco pares por encima del 20 %. Conservar la configuración actual. Mantener el experimento fuera de producción. |
 | R7 · Organización | [Separación del servicio](../../migracion/ronda-7.md) realizada en Windows. Persistencia, cancelación y resúmenes en módulos independientes con importaciones compatibles. Se comprobó el wheel aislado y la paridad de salida en L1. |
 | R7.5 · Consolidación | [Integración de main hasta #50](../../migracion/ronda-75.md) en la rama de migración. Cinco modos experimentales probados en MCP, sin activación por defecto. Se preservaron los lotes, los metadatos del escritorio y la CLI. |
-| R8 · Distribución | Seguir E1 con instalación aislada, actualización y reversión verificadas. No publicar desde esta ronda. |
+| R8 · Distribución | [Instalación local de Windows](../../migracion/operacion.md) con actualización y reversión ensayadas. Perfiles generales de MCP actualizados. Pendientes las pruebas interactivas y la distribución multiplataforma. |
 
 Para el ciclo cotidiano usar L0 como comprobación rápida y L1 como comparación dirigida. Reservar L2 para integración y L3 para decisiones de activación. Mantener las mediciones sensibles en serie. En R1 no se repitió la campaña A2.
 
-**Siguiente entrega recomendada** — Iniciar R8 por E1, con instalación aislada y un ensayo de actualización y reversión sin publicar. Completar el gesto de arrastre en Windows interactivo y mantener abierto el incidente HTTP hasta obtener evidencia causal.
+**Siguiente entrega recomendada** — Medir la calidad del OCR sobre documentos anotados. Completar el gesto de arrastre en Windows interactivo y mantener abierto el incidente HTTP hasta obtener evidencia causal.

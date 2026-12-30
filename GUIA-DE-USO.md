@@ -1,5 +1,8 @@
 # FileX user guide
 
+For local desktop setup, Python selection and MCP rollback, see the
+[Windows operations guide](docs/migracion/operacion.md).
+
 For optional visual comparisons of two local PDF files, see the
 [visual audit command, exit codes and limits](bench/comparativa-2026/visual.md).
 
