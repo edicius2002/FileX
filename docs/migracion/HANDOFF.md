@@ -1,6 +1,6 @@
 # Handoff de migración · 29 de diciembre de 2026
 
-Rama local `nucleo/migracion-base`. A2, R1 y [R2](ronda-2.md) terminaron. No hay que reiniciar la campaña larga. No se publicó la rama.
+Rama local `nucleo/migracion-base`. A2, R1, [R2](ronda-2.md) y [R3](ronda-3.md) terminaron. No hay que reiniciar la campaña larga. No se publicó la rama.
 
 ## Decisión
 
@@ -23,11 +23,17 @@ Mantener Python persistente para planificar, convertir, verificar y ejecutar OCR
 - `16f5b7d` midió la reutilización de descriptores en un experimento aislado. Se conservan el verificador y sus sondeos. El análisis de transparencia absorbió cerca del 92 % del tiempo de verificación en la imagen de prueba.
 - `c81b8cb` guarda el inventario real de cada caso en `procedencia.json`. Con CPython 3.11.18, semilla 0 y `filex-c13:latest` coincidieron las 12 observaciones de A1. El otro alias reprodujo los descartes distintos en DOCX y PPTX. Mantener la comparación estricta y revisar la etiqueta junto al ID completo. Los archivos locales están en `.filex-cache/r2/`.
 
+## R3 · Lotes y publicación
+
+- `4c7771e` midió la CLI con uno, dos y cuatro trabajadores. En R3, para 50 imágenes PNG pequeñas, las medianas de pared fueron 8,16, 5,24 y 4,08 s. Pasar de uno a cuatro llevó el pico RSS muestreado de 49,0 a 99,6 MiB. El [informe](ronda-3.md) distingue el efecto del paralelismo del cambio de versión.
+- `0ceed07` y `c1752d6` comparten la publicación exclusiva en los lotes y detectan pérdidas al cierre. HTTP y MCP habilitan el reparto con `--trabajadores-lote 2` o `4` al arrancar. La CLI conserva `--trabajadores`. El valor inicial sigue siendo uno. Hay un identificador público por lote y se propaga la cancelación a los grupos.
+- Se verificaron 300 conversiones HTTP adicionales en doce trabajos de 25 imágenes. Con cuatro trabajadores la mediana de trabajo fue 1,49 s frente a 3,09 s con uno. Hubo paridad en los 10 archivos de MCP y las 12 observaciones A1. El incidente histórico HTTP sigue abierto. Archivos locales en `.filex-cache/r3/`.
+- El cambio de `nucleo.py` invalida perfiles locales anteriores. Revalidar los necesarios sin sustituir los cinco sondeos distribuidos. Pasaron 371 pruebas en Windows y 39 en un contenedor Linux, incluidas las de publicación con enlaces duros. Se omitió una prueba de rasterización por falta de una ruta real. El cruce de volúmenes fue simulado.
+
 ## Primero al retomar
 
-1. **R3.** Comparar 1, 2 y 4 trabajadores en la CLI con lotes de 10 y 50. Registrar latencia, memoria, índices, errores, cancelación y salidas verificadas. Probar entradas de igual nombre en carpetas distintas y destinos ocupados antes de extender el paralelismo al servicio. Mantener en serie las mediciones.
-2. **R4.** Perfilar transparencia y copias por formato antes de decidir una prueba con PyO3. Estudiar los empates por semilla sin reordenar producción. Mantener las certificaciones separadas por implementación.
-3. **R5.** Probar el arrastre desde el Explorador a Tauri y medir la espera entre el fin del trabajo y su notificación. Seguir la [guía de escritorio](escritorio.md).
+1. **R4.** Perfilar transparencia y copias por formato antes de decidir una prueba con PyO3. Comparar PNG opaco y con alfa de diversos tamaños y verificar también entradas truncadas. Mantener contratos y certificaciones separados por implementación. No activar un backend nuevo sin medir el recorrido completo.
+2. **R5.** Probar el arrastre desde el Explorador a Tauri y medir la espera entre el fin del trabajo y su notificación. Seguir la [guía de escritorio](escritorio.md).
 
 ## Evidencia y comprobaciones
 

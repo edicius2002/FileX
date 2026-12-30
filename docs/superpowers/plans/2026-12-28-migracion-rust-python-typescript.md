@@ -255,7 +255,7 @@ Estas rondas ordenan las entregas de A–E. Las medidas de una carga se aplican 
 | --- | --- |
 | R1 · Auditoría y estabilidad | [Auditoría](../../migracion/auditoria-r1.md) y [diagnóstico HTTP](../../../bench/migracion/diagnostico_lote.md) entregados. El fallo no se reprodujo. Se identificó un mecanismo para las diferencias de DOCX/PPTX. Queda el arrastre desde el Explorador. |
 | R2 · Núcleo Python | [Arranque, memoria y verificación](../../migracion/ronda-2.md) completados. Importaciones diferidas, retención acotada de cierres recuperables y procedencia por captura. Las 12 observaciones coinciden con A1. Se conserva el verificador tras medir las reaperturas. |
-| R3 · Lotes | Medir 1, 2 y 4 trabajadores dentro del límite de la CLI actual. Antes de extenderlos al servicio, preservar índices, publicación, cancelación, memoria y exclusión de destinos. |
+| R3 · Lotes | [R3 completada](../../migracion/ronda-3.md). Reparto compartido entre CLI y servidores, publicación exclusiva en los lotes y comprobación al cierre. El paralelismo se habilita en el servidor con `--trabajadores-lote`. El valor inicial sigue siendo uno. |
 | R4 · PyO3 | Medir lectura, copias y cruce por formato antes de activar B. Conservar Python por defecto y separar las certificaciones por implementación. |
 | R5 · Escritorio | Medir inspección de 1, 10 y 50 archivos y demora de notificación. Validar arrastre, selección, recuperación y permisos antes de cambiar transporte o sondeo. |
 | R6 · OCR y GPU | Medir modelos residentes, VRAM, rasterización y selección de dispositivo. Separar exactitud de OCR y tiempos de ejecución. |
@@ -264,4 +264,4 @@ Estas rondas ordenan las entregas de A–E. Las medidas de una carga se aplican 
 
 Para el ciclo cotidiano usar L0 como comprobación rápida y L1 como comparación dirigida. Reservar L2 para integración y L3 para decisiones de activación. Mantener las mediciones sensibles en serie. En R1 no se repitió la campaña A2.
 
-**Siguiente entrega recomendada** — Medir los lotes de R3 con 1, 2 y 4 trabajadores y controles de publicación, memoria y cancelación. Mantener abierto el incidente HTTP hasta obtener evidencia causal. El arrastre físico sigue pendiente para R5.
+**Siguiente entrega recomendada** — En R4, separar el coste de la transparencia, lectura, copias y cruce de PyO3 por formato antes de plantear la activación de Rust. Mantener abierto el incidente HTTP hasta obtener evidencia causal. El arrastre físico sigue pendiente para R5.

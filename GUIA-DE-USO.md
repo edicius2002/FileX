@@ -228,7 +228,7 @@ mkdir converted
 python -m filex --raiz . lote webp converted first.png second.png --json
 ```
 
-For long lists, use `-` as the only input and supply one path per line on standard input. Each file keeps its base name. FileX rejects duplicate or existing output names before processing. Give each simultaneous batch its own directory because this check does not reserve names against other writers. Mixed input formats trigger full engine discovery.
+For long lists, use `-` as the only input and supply one path per line on standard input. Each file keeps its base name. The CLI rejects duplicate or existing output names before processing. Batch publication also refuses to replace a file created by another writer during conversion. Mixed input formats trigger full engine discovery.
 
 To process images concurrently, add `--trabajadores 2`, `3` or `4`. Each
 input and the target must be PNG, JPG, BMP or WebP and each input format
@@ -403,6 +403,23 @@ After correcting the inputs, submit a new batch containing only
 `[entradas[f["indice"] - 1] for f in fallos]` using the failures collected across
 all pages. Keep the original input order until you have mapped the indices.
 Unattempted items in a cancelled job require separate handling.
+
+For parallel image batches, the server operator can set `--trabajadores-lote`
+to 1–4 when starting `python -m filex.api` or `python -m filex.mcp`. Keep
+your existing `--raiz` arguments. The default is 1. This option belongs
+to the server command line. The request and its single job ID stay the same.
+Each server runs one parallel batch at a time. Other parallel batches wait
+and can be cancelled. Single-file requests and sequential batches can still
+run concurrently. Unsupported formats and duplicate destination names
+use the sequential path. The desktop bridge continues to use one worker.
+
+HTTP and MCP retain per-item errors. An existing file gives
+`destino_existente`, and a name already published by this batch gives
+`destino_repetido`. A missing or replaced output at the final check gives
+`salida_no_disponible`. FileX compares file identity, size and modification
+time at that point. Changes after the check are outside this guarantee.
+On POSIX, the destination filesystem must support hard links for exclusive
+publication. Single-file conversions keep their previous overwrite policy.
 
 For transient failures, set `reintentos` to 1 or 2 in MCP `batch` or HTTP
 `POST /lote`. The default is 0. Only a timeout or an occupied destination

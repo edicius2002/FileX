@@ -15,9 +15,10 @@ Ejecutar desde la raíz con Python 3.11+, `corpus/imagen/alpha.png` materializad
 ```powershell
 python -B -X utf8 -m unittest pruebas.test_migracion_diagnostico_lote -v
 python -B -X utf8 -m bench.migracion.diagnostico_lote --lote 20 --salida .filex-cache/r1-http
+python -B -X utf8 -m bench.migracion.diagnostico_lote --lote 50 --trabajadores 4 --salida .filex-cache/r3-http
 ```
 
-La prueba rápida acepta 10–50 archivos y conserva `00940.webp` en el segundo grupo. Para reproducir el tamaño original una sola vez se admite `--lote 1000` con otra carpeta. Se validan ambos cuerpos JSON antes del envío. Si alguno supera 64 KiB, usar rutas temporales locales más cortas. Se mantiene el límite del servidor y se exigen dos grupos consecutivos, sin paralelismo entre ellos.
+La prueba rápida acepta 10–50 archivos y conserva `00940.webp` en el segundo grupo. Para reproducir el tamaño original una sola vez se admite `--lote 1000` con otra carpeta. Se validan ambos cuerpos JSON antes del envío. Si alguno supera 64 KiB, usar rutas temporales locales más cortas. Se mantiene el límite del servidor y se exigen dos grupos consecutivos. Desde R3, `--trabajadores` selecciona de uno a cuatro trabajadores dentro de cada grupo. El valor predeterminado es uno. Cada cierre registra la duración del trabajo en `trabajo_ms`.
 
 El comando usa un directorio privado y un servidor en `127.0.0.1` con puerto efímero. Crea un control WebP verificado y registra en `traza.jsonl` los nombres previstos, el grupo, la hora UTC y tres puntos de observación.
 
