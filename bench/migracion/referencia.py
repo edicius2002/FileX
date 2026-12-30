@@ -14,6 +14,7 @@ import wave
 
 from filex import api, nucleo
 from filex.servicio import Trabajos
+from .procedencia import registrar
 
 ROOT = Path(__file__).resolve().parents[2]
 V1 = ROOT / "contracts" / "v1"
@@ -87,7 +88,7 @@ def http(request, args, *, lote=False):
     raise TimeoutError("HTTP job")
 
 
-async def mcp(root, args):
+async def mcp(root, args, metadata):
     from mcp.client.session import ClientSession
     from mcp.client.stdio import StdioServerParameters, stdio_client
     import anyio
@@ -95,7 +96,9 @@ async def mcp(root, args):
     env = {k: os.environ[k] for k in ("PATH", "FILEX_CACHE_DIR", "PYTHONUTF8",
                                       "FILEX_IMAGEN_DOC", "MAGICK_OCL_DEVICE", "PYTHONHASHSEED") if k in os.environ}
     server = StdioServerParameters(command=sys.executable, env=env,
-                                   args=["-X", "utf8", "-m", "filex.mcp", "--raiz", str(root)])
+                                   args=["-X", "utf8", "-m", "bench.migracion.procedencia",
+                                         str(metadata), "filex.mcp", "--raiz", str(root)],
+                                   cwd=str(ROOT))
     async with stdio_client(server) as channels, ClientSession(*channels) as client:
         await client.initialize()
 
@@ -138,6 +141,7 @@ def preparar(origen, folder):
 
 def capturar(case, interface, root):
     folder = root / case["id"] / interface
+    metadata = folder / "procedencia.json"
     inputs, outputs = folder / "in", folder / "out"
     inputs.mkdir(parents=True)
     outputs.mkdir()
@@ -154,20 +158,25 @@ def capturar(case, interface, root):
                    ["filex.watcher", "--raiz", str(folder), "--vigilar", str(inputs),
                     "--salida", str(outputs), "--destino", case["destino"],
                     "--ciclos", "4", "--intervalo", "0.1", "--estables", "2"])
-            proc = subprocess.run([sys.executable, "-X", "utf8", "-m", *cmd, "--json"],
+            proc = subprocess.run([sys.executable, "-X", "utf8", "-m",
+                                   "bench.migracion.procedencia", str(metadata), *cmd, "--json"],
                                   cwd=ROOT, capture_output=True, timeout=300)
             data = {"rc": proc.returncode, "resultado": json.loads(proc.stdout)}
         elif interface == "http":
-            with servidor(nucleo.FileX([str(folder)], [str(outputs)]), folder / "jobs") as request:
+            with registrar(metadata):
+                fx = nucleo.FileX([str(folder)], [str(outputs)])
+            with servidor(fx, folder / "jobs") as request:
                 data = http(request, args)
         elif interface == "mcp":
             import anyio
-            data = anyio.run(mcp, folder, args)
+            data = anyio.run(mcp, folder, args, metadata)
         else:
             raise ValueError(interface)
     finally:
         if busy:
             nucleo._soltar_destino(str(dst))
+    if not metadata.is_file():
+        raise ValueError("Missing engine provenance")
     if "inicio" in data and data["inicio"]["job_id"] != data["resultado"]["job_id"]:
         raise ValueError("Job identity changed during polling")
     data["publicado"] = dst.exists()
