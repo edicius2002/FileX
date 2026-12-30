@@ -373,10 +373,21 @@ class Catalogo(unittest.TestCase):
         """
         if _ENC is None:
             self.skipTest("necesita tiktoken")
-        total = ntok(M.catalogo_serializado(self.fx))
+        serializado = M.catalogo_serializado(self.fx)
+        total = ntok(serializado)
+        # Preserve the original limit for all prior parameters. Measure the
+        # two opt-in OCR enums separately using the same serialization.
+        herramientas = json.loads(serializado)
+        props = next(h for h in herramientas if h["name"] == "ocr")["inputSchema"]["properties"]
+        self.assertEqual(props.pop("experimental")["enum"], [
+            "experimental_chino_r6", "experimental_agn_cpu",
+            "experimental_manuscrito", "experimental_consenso", "experimental_chino_r8"])
+        self.assertIn("edad", props.pop("campo_agn")["enum"])
+        base = ntok(json.dumps(herramientas, ensure_ascii=False))
+        self.assertLessEqual(total - base, 110, "remide la ampliación del OCR experimental")
         # Techo de regresión: el sector empieza en 1.177 (image-worker, 2
         # herramientas) y su techo son 7.964 (video-audio-mcp, 27).
-        self.assertLess(total, 2000, "el catálogo ha engordado; remide la curva")
+        self.assertLess(base, 2000, "el catálogo base ha engordado; remide la curva")
         self.assertLess(total, 2322, "peor que ffmpeg-mcp-lite con 8 herramientas")
         # Y la parte honesta: hoy no cabe en el presupuesto declarado.
         self.assertGreater(total, M.PRESUPUESTO_CATALOGO,

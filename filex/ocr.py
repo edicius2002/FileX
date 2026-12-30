@@ -18,6 +18,7 @@ from .idiomas_ocr import resolver
 from .ocr_documental import Documento, PERFILES as PERFILES_CHINOS
 from .ocr_historico import DocumentoHistorico, PERFILES as PERFILES_HISTORICOS
 from .ocr_publicacion import publish
+from .ocr_experimental import EXPERIMENTALES, CAMPOS_AGN, configurar, anotar
 
 
 ENTORNOS = {"rapidocr": ".venv-ocr", "easyocr": ".venv-ocr-easy",
@@ -277,7 +278,7 @@ def _historico(paginas, variante, dispositivo, timeout):
 
 
 def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False, idioma="auto", ppp=200,
-              chino_historico=None, documento=None):
+              chino_historico=None, documento=None, *, reservas_cuda=None):
     def ejecutar(equipo):
         if documento is not None:
             documento.restart()
@@ -300,6 +301,10 @@ def _procesar(paginas, motor, dispositivo, timeout, perfil_ppp, por_filas=False,
             chino_pp = (isinstance(documento, Documento) or chino_historico in sidecar.CHINOS_PP
                         or (not chino_historico and documento is None and motor == "rapidocr"
                             and idioma.startswith("zh-")))
+            if reservas_cuda is not None and dispositivo == "cuda":
+                # La segunda lectura comparte la reserva hasta terminar el documento.
+                aviso = reservas_cuda.enter_context(_tarjeta(chino_pp=chino_pp))
+                return (*ejecutar("cuda"), aviso)
             with _tarjeta(chino_pp=chino_pp) as aviso:
                 return (*ejecutar("cuda"), aviso)
         except sidecar.TiempoAgotado:
@@ -466,12 +471,17 @@ def validar(entrada, salida, *, motor="rapidocr", dispositivo="auto", timeout=12
             ppp=200, paginas=None, forzar_ocr=False, perfil_local=False,
             por_filas=False, completar_texto=False, idioma="auto", chino_historico=None,
             perfil_documental=None, salida_json=None, verificar_cobertura=None, recuperar_omisiones=None,
-            revision_chino=False, contrastar_chino=False, chino_v2=None, giro_chino=None):
+            revision_chino=False, contrastar_chino=False, chino_v2=None, giro_chino=None,
+            experimental=None, campo_agn=None):
     """Validación previa de CLI, MCP y vigilancia, sin acceso al disco."""
     if (not isinstance(motor, str) or not isinstance(dispositivo, str)
             or type(ppp) is not int or (paginas is not None and not isinstance(paginas, str))
             or any(type(v) is not bool for v in (forzar_ocr, perfil_local, por_filas, completar_texto))):
         raise ValueError("tipo de opción OCR no válido")
+    if experimental is not None or campo_agn is not None:
+        perfil_documental, chino_v2, giro_chino, salida_json, dispositivo = configurar(
+            experimental, campo_agn, salida, perfil_documental, chino_v2, giro_chino,
+            salida_json, dispositivo, verificar_cobertura, recuperar_omisiones)
     ext = formatos.normaliza(Path(entrada).suffix)
     formato = Path(salida).suffix.lower()
     if ext not in _FIRMAS or formato not in (".txt", ".pdf"):
@@ -563,7 +573,7 @@ def reconocer_trabajo(fx, entrada, salida, opciones, timeout, *, detalle=False):
     for key in ("ruta_revision", "alertas_revision", "contraste_chino", "dispositivo_contraste",
                 "proveedor_contraste", "perfil_documental", "ruta_json", "regiones", "regiones_para_revision",
                 "regiones_reintentadas", "paginas_sin_contraste", "paginas_con_alertas",
-                "chino_v2", "giro_chino", "ruta_libro"):
+                "experimental", "propuestas", "revisadas", "chino_v2", "giro_chino", "ruta_libro"):
         if key in info:
             resumen[key] = info[key]
     if "chino_historico" in info:
@@ -591,7 +601,8 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
               forzar_ocr=False, perfil_local=False, por_filas=False, completar_texto=False,
               idioma="auto", chino_historico=None, perfil_documental=None, salida_json=None,
               verificar_cobertura=None, recuperar_omisiones=None,
-              revision_chino=False, contrastar_chino=False, chino_v2=None, giro_chino=None) -> dict:
+              revision_chino=False, contrastar_chino=False, chino_v2=None, giro_chino=None,
+              experimental=None, campo_agn=None) -> dict:
     """Devuelve metadatos sin transcripción. El plazo se aplica por invocación."""
     ext, formato, limites = validar(
         entrada, salida, motor=motor, dispositivo=dispositivo, timeout=timeout,
@@ -600,7 +611,14 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
         ppp=ppp, paginas=paginas, forzar_ocr=forzar_ocr, perfil_local=perfil_local,
         por_filas=por_filas, completar_texto=completar_texto, idioma=idioma,
         chino_historico=chino_historico, perfil_documental=perfil_documental, salida_json=salida_json,
-        verificar_cobertura=verificar_cobertura, recuperar_omisiones=recuperar_omisiones)
+        verificar_cobertura=verificar_cobertura, recuperar_omisiones=recuperar_omisiones,
+        experimental=experimental, campo_agn=campo_agn)
+    if experimental:
+        perfil_documental, chino_v2, giro_chino, salida_json, dispositivo = configurar(
+            experimental, campo_agn, salida, perfil_documental, chino_v2, giro_chino,
+            salida_json, dispositivo, verificar_cobertura, recuperar_omisiones)
+        if perfil_documental in PERFILES_HISTORICOS:
+            recuperar_omisiones = False
     _comprobar_cancelacion()
     if chino_v2:
         perfil_documental = "chino_auto"
@@ -665,14 +683,19 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
             else:
                 texto, filas, perfil, aviso = _procesar(
                     numeradas, motor, dispositivo, timeout, ppp if perfil_local else None,
-                    por_filas, idioma, ppp, chino_historico, documento)
+                    por_filas, idioma, ppp, chino_historico, documento,
+                    reservas_cuda=reservas if experimental else None)
             comprobar()
             if documento is None:
                 _publicar(Path(destino), texto)
             else:
                 outputs = [(Path(destino), texto.encode())]
                 if salida_json:
-                    outputs.append((Path(rutas[1][1]), documento.encode(numeradas, texto)))
+                    datos = documento.encode(numeradas, texto)
+                    if experimental:
+                        datos, revision = anotar(datos, numeradas, experimental, campo_agn,
+                                                 Path(tmp), timeout, dispositivo)
+                    outputs.append((Path(rutas[1][1]), datos))
                 if revision_chino:
                     otra = None
                     contraste = {}
@@ -690,7 +713,7 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
                             contraste["aviso_contraste"] = aviso_extra
                     html, cantidad = visor_chino.crear(outputs[1][1], numeradas, otra)
                     outputs.append((Path(rutas[2][1]), html))
-                    revision = dict(ruta_revision=salida_html, alertas_revision=cantidad, **contraste)
+                    revision.update(ruta_revision=salida_html, alertas_revision=cantidad, **contraste)
                 if libro:
                     outputs.append((Path(rutas[-1][1]), documento.libro().encode()))
                 publish(fx, outputs, comprobar)
@@ -703,7 +726,8 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
     resumen = {}
     if isinstance(documento, DocumentoHistorico):
         resumen = documento.resumen()
-        avisos["Perfil regional experimental. Coteja filas, cifras y firmas. Sin lector manuscrito especializado."] = None
+        if not experimental:
+            avisos["Perfil regional experimental. Coteja filas, cifras y firmas. Sin lector manuscrito especializado."] = None
         if resumen["paginas_sin_contraste"]:
             avisos["No se pudo contrastar con Tesseract en todas las páginas."] = None
     elif perfil_documental:
@@ -722,6 +746,10 @@ def reconocer(fx: nucleo.FileX, entrada: str, salida: str, *, motor="rapidocr",
         avisos["Orden experimental por filas en las imágenes. Revisa las celdas y los importes."] = None
     if any(f["origen"] == "nativo" for f in filas):
         avisos["Se conservó el texto nativo. Si la capa está incompleta, usa --forzar-ocr."] = None
+    if experimental:
+        avisos["Segunda lectura experimental en JSON. Conservar el TXT base y revisar propuestas."] = None
+        if revision["propuestas"] == 0:
+            avisos["Sin propuestas experimentales para estas páginas."] = None
     aviso = " ".join(filter(None, [aviso, *avisos]))
     return dict(ok=True, veredicto="aviso" if aviso else "ok", aviso=aviso,
                 motor=inicio["motor"], motor_pedido=motor, dispositivo_pedido=dispositivo,
