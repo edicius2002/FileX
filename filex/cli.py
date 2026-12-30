@@ -13,8 +13,16 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from . import __version__, formatos, perfiles
-from .nucleo import FileX
+from . import __version__
+
+
+def __getattr__(nombre):
+    if nombre == "FileX":
+        # Preserve cli.FileX as the actual class for existing callers.
+        from .nucleo import FileX
+        globals()[nombre] = FileX
+        return FileX
+    raise AttributeError(nombre)
 
 
 def _fmt_ms(ms: float) -> str:
@@ -53,6 +61,8 @@ def _inventario(fx: FileX, args) -> int:
 
 
 def _certificar(fx: FileX, args) -> int:
+    from . import perfiles
+
     try:
         if args.raiz:
             raise ValueError("certificar trabaja en temporales propios y no admite --raiz")
@@ -104,6 +114,8 @@ def _certificar(fx: FileX, args) -> int:
 
 
 def _destinos(fx: FileX, args) -> int:
+    from . import formatos
+
     ext = formatos.normaliza(args.formato)
     if not formatos.conocido(ext):
         print(f"formato desconocido: '{ext}'", file=sys.stderr)
@@ -366,6 +378,7 @@ def _lote(fx: FileX, args) -> int:
     import os
     from tempfile import TemporaryDirectory
 
+    from . import formatos
     from .confinamiento import MENSAJE_OPACO, Denegado
     from .servicio import COMPLETADO, FALLIDO, ErrorLote, Servicio, Trabajos
 
@@ -455,7 +468,8 @@ def _seleccion(comando: argparse.ArgumentParser) -> None:
                            help="elegir la página al rasterizar un PDF con Ghostscript, desde 1")
 
 
-def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) -> argparse.ArgumentParser:
+def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False,
+                     opciones_ocr: bool = True) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="filex",
         description="Conversor universal con verificación obligatoria de la salida.",
@@ -503,6 +517,40 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     if solo_lote:
         return p
 
+    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
+    if opciones_ocr:
+        _opciones_ocr(o)
+
+    m = sub.add_parser("motores", help="qué motores hay y qué aristas aportan")
+    m.add_argument("--json", action="store_true")
+    m.set_defaults(func=_inventario)
+
+    cert = sub.add_parser("certificar", help="probar conversiones directas y guardar los resultados")
+    cert.add_argument("--motor", help="limitar a un motor de la lista de filex motores")
+    cert.add_argument("--timeout", type=float, default=60.0, help="segundos por invocación")
+    cert.add_argument("--json", action="store_true")
+    cert.add_argument("--exportar", type=Path, metavar="INFORME", help="guardar informe JSON")
+    cert.add_argument("--completar", action="store_true",
+                      help="con --importar, medir localmente lo que falte o sea incompatible")
+    modo = cert.add_mutually_exclusive_group()
+    modo.add_argument("--repetir", action="store_true", help="volver a medir incluso los éxitos")
+    modo.add_argument("--importar", type=Path, metavar="INFORME",
+                      help="reutilizar un informe compatible de confianza sin convertir")
+    cert.set_defaults(func=_certificar)
+
+    d = sub.add_parser("destinos", help="a qué formatos se llega desde uno dado")
+    d.add_argument("formato")
+    d.set_defaults(func=_destinos)
+
+    pl = sub.add_parser("plan", help="qué camino se elegiría, y qué se descarta")
+    pl.add_argument("entrada")
+    pl.add_argument("salida")
+    _seleccion(pl)
+    pl.set_defaults(func=_plan)
+    return p
+
+
+def _opciones_ocr(o: argparse.ArgumentParser) -> None:
     from .idiomas_ocr import IDIOMAS
     from .ocr import (
         CHINO_HISTORICO,
@@ -512,7 +560,6 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
         GIROS_CHINO,
         PERFILES,
     )
-    o = sub.add_parser("ocr", help="extraer texto de PNG, JPEG o PDF mixto o escaneado")
     o.add_argument("entrada")
     o.add_argument("salida", help="TXT UTF-8 o PDF buscable nuevo con --motor tesseract (CPU)")
     o.add_argument("--motor", choices=tuple(ENTORNOS), default="rapidocr")
@@ -562,34 +609,6 @@ def construir_parser(*, solo_conversion: bool = False, solo_lote: bool = False) 
     o.add_argument("--json", action="store_true", help="metadatos sin la transcripción")
     o.set_defaults(func=_ocr)
 
-    m = sub.add_parser("motores", help="qué motores hay y qué aristas aportan")
-    m.add_argument("--json", action="store_true")
-    m.set_defaults(func=_inventario)
-
-    cert = sub.add_parser("certificar", help="probar conversiones directas y guardar los resultados")
-    cert.add_argument("--motor", help="limitar a un motor de la lista de filex motores")
-    cert.add_argument("--timeout", type=float, default=60.0, help="segundos por invocación")
-    cert.add_argument("--json", action="store_true")
-    cert.add_argument("--exportar", type=Path, metavar="INFORME", help="guardar informe JSON")
-    cert.add_argument("--completar", action="store_true",
-                      help="con --importar, medir localmente lo que falte o sea incompatible")
-    modo = cert.add_mutually_exclusive_group()
-    modo.add_argument("--repetir", action="store_true", help="volver a medir incluso los éxitos")
-    modo.add_argument("--importar", type=Path, metavar="INFORME",
-                      help="reutilizar un informe compatible de confianza sin convertir")
-    cert.set_defaults(func=_certificar)
-
-    d = sub.add_parser("destinos", help="a qué formatos se llega desde uno dado")
-    d.add_argument("formato")
-    d.set_defaults(func=_destinos)
-
-    pl = sub.add_parser("plan", help="qué camino se elegiría, y qué se descarta")
-    pl.add_argument("entrada")
-    pl.add_argument("salida")
-    _seleccion(pl)
-    pl.set_defaults(func=_plan)
-    return p
-
 
 def _consola_utf8() -> None:
     """La consola de Windows es cp1252 y revienta con una flecha.
@@ -638,7 +657,6 @@ def main(argv=None) -> int:
     """
     _consola_utf8()
     argv = list(argv if argv is not None else sys.argv[1:])
-
     # `filex a.png b.webp` sin subcomando: la forma corta del hito 1.
     # TIENE que detectarse ANTES de `parse_args`: los subparsers de argparse
     # validan el primer positional contra {convertir,motores,destinos,plan}
@@ -665,6 +683,9 @@ def main(argv=None) -> int:
     orden = argv[inicio] if inicio < len(argv) else None
     if prefijo_valido and orden == "lote":
         p = construir_parser(solo_lote=True)
+    elif prefijo_valido and orden in (None, "-h", "--help", "--version", "motores",
+                                      "certificar", "destinos", "plan"):
+        p = construir_parser(opciones_ocr=False)
     else:
         p = construir_parser(solo_conversion=prefijo_valido and orden in ("convertir", "exportar-paginas"))
     args = p.parse_args(argv)
@@ -674,17 +695,19 @@ def main(argv=None) -> int:
 
     entrada = args.entrada if args.orden == "convertir" else None
     if args.orden == "lote":
+        from . import formatos
         if args.entradas == ["-"]:
             args.entradas = [line.rstrip("\r\n") for line in sys.stdin]
         if not args.entradas or any(e in ("", "-") or "\0" in e for e in args.entradas):
             p.error("indica rutas no vacías o '-' como única entrada para leer stdin")
         if len({formatos.normaliza(Path(e).suffix) for e in args.entradas}) == 1:
             entrada = args.entradas[0]
+    factory = sys.modules[__name__].FileX
     try:
         if entrada is not None:
-            fx = FileX(raices_lectura=args.raiz, entrada_unica=entrada)
+            fx = factory(raices_lectura=args.raiz, entrada_unica=entrada)
         else:
-            fx = FileX(raices_lectura=args.raiz)
+            fx = factory(raices_lectura=args.raiz)
     except ValueError as e:
         print(f"no se puede arrancar: {e}", file=sys.stderr)
         return 2
