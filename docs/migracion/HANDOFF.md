@@ -1,6 +1,38 @@
 # Handoff de migración · 29 de diciembre de 2026
 
-Rama local `nucleo/migracion-base`. A2, R1, [R2](ronda-2.md) y [R3](ronda-3.md) terminaron. No hay que reiniciar la campaña larga. No se publicó la rama.
+Rama local `nucleo/migracion-base`. Último cierre de [R3](ronda-3.md) en `3eecb9f`, código en `c1752d6`. Árbol limpio al preparar esta entrega. Sin publicación remota ni campañas activas. **R4 está pendiente y PyO3 aún no está integrado.** No reiniciar A2.
+
+## Arranque de R4 · decidir si conviene migrar la lectura de transparencia
+
+La primera entrega es una comparación por formato. En [R2](ronda-2.md), el análisis de alfa consumió el 91,65–92,46 % del tiempo de **verificación** de un PNG de 200 × 200 convertido en WebP. La verificación completa ocupó el 18,9–25,0 % del lote en [A2](../../bench/migracion/decision.md). Son experimentos distintos. Medir ambas proporciones en la misma ejecución antes de estimar el ahorro total.
+
+1. **Medir Python persistente.** Partir de [verificacion.py](../../bench/migracion/verificacion.py) y [rapido.py](../../bench/migracion/rapido.py). En [verificador.py](../../filex/verificador.py), separar el tiempo de `_alfa_min_png` y `_alfa_min_webp` desde `_medir_alfa_i2`. Incluir imágenes opacas, con transparencia, truncadas y de varios tamaños. Guardar tiempos de lectura, decodificación y conversión completa.
+2. **Evaluar el coste del cruce.** Si hay margen de ahorro, probar PyO3 de forma aislada. Medir llamada, bytes copiados, lectura y pico de memoria. Usar la misma fuente abierta, presupuestos, motores y número de trabajadores. Mantener los seis controles, los avisos y la distinción entre archivo truncado y presupuesto agotado. Evitar cambios en las funciones cubiertas por [huella.py](../../filex/huella.py) durante el experimento.
+3. **Decidir por carga.** El [plan](../superpowers/plans/2026-12-28-migracion-rust-python-typescript.md) propone exigir paridad y una reducción repetible de al menos 20 % en la mediana de extremo a extremo o en memoria máxima, con una regresión del p95 de hasta 5 %. Si la evidencia no alcanza, conservar Python y documentar el resultado. Mantener certificaciones separadas por implementación.
+
+Si se retoma en paralelo, repartir entre perfilado Python, casos de paridad, evaluación del cruce PyO3 y coordinación. Ejecutar las mediciones sensibles en serie. Para la primera pasada usar CPU, un trabajador, hasta 10 minutos por prueba y 20 por comparación.
+
+### Comprobación rápida desde la raíz
+
+En este equipo, usar el entorno de mediciones con CPython 3.13.13, ImageMagick en PATH y `corpus/imagen/alpha.png` materializado por Git LFS. Estos comandos crean una carpeta nueva y no cambian la referencia.
+
+```powershell
+$py = (Resolve-Path .venv-migracion\Scripts\python.exe).Path
+$env:Path = "D:\Work\FileX\.venv-motores\ImageMagick;$env:Path"
+Get-Command magick -ErrorAction Stop
+$run = Join-Path (Get-Location) ".filex-cache/r4-$([guid]::NewGuid())"
+New-Item -ItemType Directory -Path $run
+$env:FILEX_CACHE_DIR = Join-Path $run 'cache'
+$env:FILEX_CERROJO_DIR = Join-Path $run 'locks'
+$env:PYTHONHASHSEED = '1'
+$env:MAGICK_OCL_DEVICE = 'OFF'
+$env:CUDA_VISIBLE_DEVICES = ''
+& $py -B -X utf8 -m unittest pruebas.test_migracion_verificacion pruebas.test_contrato_medido -v
+if ($LASTEXITCODE -ne 0) { throw "Fallaron las pruebas de verificación" }
+& $py -B -X utf8 -m bench.migracion.rapido L0 --segundos 120 --salida "$run/l0.json"
+```
+
+Para la comparación estricta de A1 cambiar a CPython 3.11.18, semilla 0 y `filex-c13:latest`. Seguir el [manifiesto](../../bench/migracion/MANIFIESTO.md). La versión del intérprete afecta a los sondeos.
 
 ## Decisión
 
@@ -30,15 +62,16 @@ Mantener Python persistente para planificar, convertir, verificar y ejecutar OCR
 - Se verificaron 300 conversiones HTTP adicionales en doce trabajos de 25 imágenes. Con cuatro trabajadores la mediana de trabajo fue 1,49 s frente a 3,09 s con uno. Hubo paridad en los 10 archivos de MCP y las 12 observaciones A1. El incidente histórico HTTP sigue abierto. Archivos locales en `.filex-cache/r3/`.
 - El cambio de `nucleo.py` invalida perfiles locales anteriores. Revalidar los necesarios sin sustituir los cinco sondeos distribuidos. Pasaron 371 pruebas en Windows y 39 en un contenedor Linux, incluidas las de publicación con enlaces duros. Se omitió una prueba de rasterización por falta de una ruta real. El cruce de volúmenes fue simulado.
 
-## Primero al retomar
+## Pendientes independientes de R4
 
-1. **R4.** Perfilar transparencia y copias por formato antes de decidir una prueba con PyO3. Comparar PNG opaco y con alfa de diversos tamaños y verificar también entradas truncadas. Mantener contratos y certificaciones separados por implementación. No activar un backend nuevo sin medir el recorrido completo.
-2. **R5.** Probar el arrastre desde el Explorador a Tauri y medir la espera entre el fin del trabajo y su notificación. Seguir la [guía de escritorio](escritorio.md).
+- **HTTP.** Continúa sin explicación la pérdida histórica de `00940.webp`. R3 protege la publicación y comprueba identidad, tamaño y fecha al cerrar. No cubre modificaciones posteriores. Conservar las trazas si reaparece.
+- **R5.** Probar el arrastre desde el Explorador a Tauri y medir la espera entre el fin del trabajo y su notificación. Seguir la [guía de escritorio](escritorio.md).
 
 ## Evidencia y comprobaciones
 
 - [Plan](../superpowers/plans/2026-12-28-migracion-rust-python-typescript.md) · [Decisión](../../bench/migracion/decision.md) · [Protocolo y límites](../../bench/migracion/estudio.md) · [48 filas agregadas](../../bench/migracion/estudio.csv).
-- Código productivo medido en `48bc30f`. Medidor en `9a40e2a`. Se usó una copia fija. El código de diagnóstico, la exportación CSV y el control de memoria se añadieron después.
+- **R3 local.** En `.filex-cache/r3/`, `base.json` y `cand.json` contienen las series de la CLI, `serie-*/traza.jsonl` las HTTP, `referencia/` la captura A1 y `suite311-final.log` la regresión dirigida. La copia `cand/` es la versión medida, anterior a los últimos ajustes de cancelación y persistencia. Retomar desde Git.
+- **A2.** Código productivo medido en `48bc30f`. Medidor en `9a40e2a`. Se usó una copia fija. El código de diagnóstico, la exportación CSV y el control de memoria se añadieron después.
 - Solo en este equipo, `.filex-cache/a2-48bc30f/` guarda `err.log` del intento fallido, `resume.log`, `resume.err.log`, `mem-fresh.jsonl`, `mem-reuse.jsonl` y `results/` con `config.json`, `summary.json`, `informe.md`, las 12 series y el intento `*.interrupted`. Las rutas locales y los datos brutos quedan fuera de Git.
 
 Desde la raíz, usar Python 3.11+ con `jsonschema` para la validación de contratos. El último comando solo necesita los resultados locales y no vuelve a convertir archivos.
