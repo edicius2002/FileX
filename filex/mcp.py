@@ -781,12 +781,13 @@ def _texto(d: dict):
     return t.TextContent(type="text", text=json.dumps(d, ensure_ascii=False))
 
 
-def construir(fx: FileX, raices: list[str] | None, trabajos: Trabajos | None = None):
+def construir(fx: FileX, raices: list[str] | None, trabajos: Trabajos | None = None,
+              *, trabajadores_lote: int = 1):
     """Devuelve `(server, servicio, raices)`, ya cableados."""
     import mcp.types as t
     from mcp.server.lowlevel import Server
 
-    servicio = Servicio(fx, trabajos)
+    servicio = Servicio(fx, trabajos, trabajadores_lote=trabajadores_lote)
     gestor = Raices(fx, raices)
     gestor.sin_acceso = False
     herramientas = catalogo(fx)
@@ -832,11 +833,11 @@ def construir(fx: FileX, raices: list[str] | None, trabajos: Trabajos | None = N
     return srv, servicio, gestor
 
 
-async def _correr(raices: list[str] | None) -> None:
+async def _correr(raices: list[str] | None, trabajadores_lote: int = 1) -> None:
     from mcp.server.stdio import stdio_server
 
     fx = FileX()
-    srv, _, _ = construir(fx, raices)
+    srv, _, _ = construir(fx, raices, trabajadores_lote=trabajadores_lote)
     async with stdio_server() as (lectura, escritura):
         await srv.run(lectura, escritura, srv.create_initialization_options())
 
@@ -851,6 +852,8 @@ def main(argv=None) -> int:
                         "ninguna y sin roots del cliente, no se opera (R6).")
     p.add_argument("--catalogo", action="store_true",
                    help="imprime el catálogo serializado y sale, para medirlo")
+    p.add_argument("--trabajadores-lote", type=int, choices=range(1, 5), default=1,
+                   help="máximo de trabajadores para lotes de imágenes (por defecto 1)")
     args = p.parse_args(argv)
 
     if args.catalogo:
@@ -859,7 +862,7 @@ def main(argv=None) -> int:
 
     import anyio
 
-    anyio.run(_correr, args.raiz)
+    anyio.run(_correr, args.raiz, args.trabajadores_lote)
     return 0
 
 

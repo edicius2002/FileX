@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import __version__
+from .lotes import resumen_grupos as _resumen_grupos
 
 
 def __getattr__(nombre):
@@ -349,30 +350,6 @@ def _exportar_paginas(fx: FileX, args) -> int:
     return 0 if conv.ok else 1
 
 
-def _resumen_grupos(grupos, directorio, reintentos):
-    """Merge interleaved batches, retaining original one-based input order."""
-    cuentas = Counter()
-    fallos = []
-    muestras = []
-    n = extras = 0
-    for desplazamiento, grupo in enumerate(grupos):
-        n += grupo["n"]
-        cuentas.update(grupo["veredictos"])
-        extras += grupo.get("reintentos_realizados", 0)
-        malos = {f["indice"] for f in grupo["fallos"]}
-        for f in grupo["fallos"]:
-            indice = (f["indice"] - 1) * len(grupos) + desplazamiento + 1
-            fallos.append({**f, "indice": indice})
-        buenos = (i for i in range(1, grupo["n"] + 1) if i not in malos)
-        for i, ruta in zip(buenos, grupo["primeras_rutas"]):
-            muestras.append(((i - 1) * len(grupos) + desplazamiento, ruta))
-    return {"n": n, "convertidos": sum(g["convertidos"] for g in grupos), "fallidos": len(fallos),
-            "veredictos": dict(cuentas), "fallos": sorted(fallos, key=lambda f: f["indice"]),
-            **({"reintentos_realizados": extras} if reintentos else {}),
-            "directorio_salida": directorio,
-            "primeras_rutas": [ruta for _, ruta in sorted(muestras)[:5]]}
-
-
 def _lote(fx: FileX, args) -> int:
     """Use one engine registry and the same batch worker as HTTP and MCP."""
     import os
@@ -380,7 +357,8 @@ def _lote(fx: FileX, args) -> int:
 
     from . import formatos
     from .confinamiento import MENSAJE_OPACO, Denegado
-    from .servicio import COMPLETADO, FALLIDO, ErrorLote, Servicio, Trabajos
+    from .lotes import admite_paralelo
+    from .servicio import COMPLETADO, ErrorLote, Servicio, Trabajos
 
     def error(texto, codigo=2):
         if args.json:
@@ -392,12 +370,8 @@ def _lote(fx: FileX, args) -> int:
     if not formatos.conocido(args.formato):
         return error("formato de destino desconocido")
     formato = formatos.normaliza(args.formato)
-    if args.trabajadores > 1:
-        imagenes = {"png", "jpg", "webp", "bmp"}
-        if formato not in imagenes or any(
-                formatos.normaliza(Path(e).suffix) not in imagenes - {formato}
-                for e in args.entradas):
-            return error("el lote paralelo requiere imágenes PNG, JPG, WebP o BMP en formatos distintos")
+    if args.trabajadores > 1 and not admite_paralelo(args.entradas, formato):
+        return error("el lote paralelo requiere imágenes PNG, JPG, WebP o BMP en formatos distintos")
     try:
         directorio = args.directorio
         if fx.confinamiento is not None:
@@ -412,38 +386,15 @@ def _lote(fx: FileX, args) -> int:
                 if exc.codigo == "destino_repetido":
                     return error(f"destino repetido en la entrada {exc.indice}")
                 return error(f"ya existe el destino de la entrada {exc.indice}", 1)
-            # Use the service's cancellable jobs, one per worker. Do not create
-            # an independent thread pool outside the invocation registry.
-            trabajos = []
-            cantidad = min(args.trabajadores, len(args.entradas))
             try:
-                for i in range(cantidad):
-                    inicio = servicio.batch(args.entradas[i::cantidad], directorio,
-                                            formato, reintentos=args.reintentos)
-                    if "error" in inicio:
-                        return error(inicio["error"])
-                    trabajos.append(servicio.trabajos.get(inicio["job_id"]))
-                for trabajo in trabajos:
-                    while trabajo.hilo.is_alive():
-                        trabajo.hilo.join(0.2)
+                resultado, estado, ms = servicio.grupos(
+                    args.entradas, directorio, formato, args.trabajadores, args.reintentos)
+            except ErrorLote as exc:
+                if exc.codigo == "sin_resultado":
+                    return error("el lote terminó sin resultado", 1)
+                return error(exc.codigo)
             except KeyboardInterrupt:
                 return error("lote cancelado", 130)
-            finally:
-                activos = [t for t in trabajos if t.hilo.is_alive()]
-                for t in activos:
-                    servicio.job(t.id, "cancelar")
-                for t in activos:
-                    t.hilo.join()
-            if any(not t.resultado or "veredictos" not in t.resultado for t in trabajos):
-                return error("el lote terminó sin resultado", 1)
-            # The local result includes every failure, without RPC pagination.
-            if cantidad == 1:
-                resultado, estado, ms = trabajo.resultado, trabajo.estado, trabajo.ms
-            else:
-                resultado = _resumen_grupos([t.resultado for t in trabajos], directorio,
-                                            args.reintentos)
-                estado = COMPLETADO if all(t.estado == COMPLETADO for t in trabajos) else FALLIDO
-                ms = (max(t.fin for t in trabajos) - min(t.creado for t in trabajos)) * 1000
     except Denegado:
         return error(MENSAJE_OPACO, 1)
     except OSError:

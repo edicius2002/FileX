@@ -50,6 +50,7 @@ import json
 import math
 import os
 import re
+import tempfile
 import threading
 import time
 import uuid
@@ -58,6 +59,7 @@ from dataclasses import dataclass, field
 
 from . import cerrojo, confinamiento as _conf
 from . import contrato, formatos, invocacion
+from .lotes import admite_paralelo, resumen_grupos
 from .nucleo import MOTIVO_NO_ES_FICHERO, MOTIVO_OCUPADO, Conversion, FileX
 
 # **`subprocess` no se importa aquí, y no es un descuido: es la comprobación.**
@@ -257,7 +259,16 @@ class Trabajos:
         try:
             with open(tmp, "w", encoding="utf-8") as fh:
                 json.dump(self._registro(t), fh, ensure_ascii=False)
-            os.replace(tmp, self._fichero(t.id))
+            # En Windows un lector del JSON puede impedir el reemplazo mientras
+            # lo tiene abierto. Reintentar solo la publicación, hasta 150 ms.
+            for demora in (0.01, 0.02, 0.04, 0.08):
+                try:
+                    os.replace(tmp, self._fichero(t.id))
+                    break
+                except PermissionError:
+                    time.sleep(demora)
+            else:
+                os.replace(tmp, self._fichero(t.id))
         except OSError:
             return  # el disco no manda aquí
         if t.estado in (COMPLETADO, FALLIDO, CANCELADO):
@@ -560,7 +571,7 @@ def _motivo_lote(conv: Conversion) -> str:
     if conv.motivo in (_conf.MENSAJE_OPACO, MOTIVO_OCUPADO, MOTIVO_NO_ES_FICHERO,
                        "origen y destino son el mismo formato",
                        "otra conversión está escribiendo ya esa ruta de salida",
-                       "cancelado", "tiempo_agotado", "motor_no_disponible"):
+                       "cancelado", "tiempo_agotado", "motor_no_disponible", "no_se_pudo_publicar"):
         return conv.motivo
     if conv.saltos:
         ultimo = conv.saltos[-1]
@@ -618,7 +629,12 @@ class Servicio:
     disco pasa por `FileX`.
     """
 
-    def __init__(self, fx: FileX, trabajos: Trabajos | None = None, *, detalle_ocr=False) -> None:
+    def __init__(self, fx: FileX, trabajos: Trabajos | None = None, *, detalle_ocr=False,
+                 trabajadores_lote=1) -> None:
+        if type(trabajadores_lote) is not int or not 1 <= trabajadores_lote <= 4:
+            raise ValueError("se requieren entre 1 y 4 trabajadores")
+        self.trabajadores_lote = trabajadores_lote
+        self._turno_paralelo = threading.Lock()
         self.fx = fx
         self.trabajos = trabajos or Trabajos()
         self.detalle_ocr = detalle_ocr
@@ -901,29 +917,121 @@ class Servicio:
             r["aviso_cerrojo"] = aviso
         return r
 
+    def grupos(self, entradas, directorio, formato, cantidad, reintentos,
+               parametros=None, cancelar=None):
+        """CLI o registro privado del coordinador. Un trabajo secuencial por grupo."""
+        if not entradas or type(cantidad) is not int or not 1 <= cantidad <= 4:
+            raise ErrorLote("lote o cantidad de trabajadores no válida", 0)
+        cantidad = min(cantidad, len(entradas))
+        trabajos = []
+        marcas = []
+        try:
+            for i in range(cantidad):
+                if cancelar is not None and cancelar.is_set():
+                    break
+                marcas.append({})
+                inicio = self.batch(entradas[i::cantidad], directorio, formato, parametros,
+                                    reintentos, _publicaciones=marcas[i], _cancelar=cancelar)
+                if "error" in inicio:
+                    raise ErrorLote(inicio["error"], 0)
+                trabajos.append(self.trabajos.get(inicio["job_id"]))
+            for trabajo in trabajos:
+                while trabajo.hilo.is_alive():
+                    if cancelar is not None and cancelar.is_set():
+                        break
+                    trabajo.hilo.join(0.05 if cancelar is not None else 0.2)
+        finally:
+            activos = [t for t in trabajos if t.hilo.is_alive()]
+            for t in activos:
+                self.job(t.id, "cancelar")
+            for t in activos:
+                t.hilo.join()
+        if any(not t.resultado or "veredictos" not in t.resultado for t in trabajos):
+            raise ErrorLote("sin_resultado", 0)
+        if cantidad == 1 and trabajos:
+            t = trabajos[0]
+            return t.resultado, t.estado, t.ms
+        # Una salida de un grupo temprano pudo desaparecer mientras acababan los demás.
+        grupos = []
+        for t, publicadas in zip(trabajos, marcas):
+            r = t.resultado
+            copia = dict(r, fallos=list(r["fallos"]), veredictos=dict(r["veredictos"]))
+            self._comprobar_publicaciones(copia, publicadas)
+            grupos.append(copia)
+        resultado = resumen_grupos(grupos, directorio, reintentos, cantidad=cantidad)
+        resultado["n"] = len(entradas)
+        estado = FALLIDO if resultado["fallidos"] else COMPLETADO
+        if cancelar is not None and cancelar.is_set():
+            estado = CANCELADO
+        elif any(t.estado != COMPLETADO for t in trabajos):
+            estado = FALLIDO
+        ms = (max(t.fin for t in trabajos) - min(t.creado for t in trabajos)) * 1000 if trabajos else 0
+        return resultado, estado, ms
+
+    def _lote_paralelo(self, entradas, directorio, formato, parametros, reintentos):
+        """Un único identificador público. Los hijos no ocupan reservas de escritorio."""
+        t = self.trabajos.nuevo("batch")
+
+        def coordinar():
+            try:
+                while not self._turno_paralelo.acquire(timeout=0.05):
+                    if t.cancelar.is_set():
+                        vacio = resumen_grupos([], directorio, reintentos)
+                        vacio["n"] = len(entradas)
+                        self.trabajos.terminar(t, CANCELADO, vacio)
+                        return
+                try:
+                    with tempfile.TemporaryDirectory() as tmp:
+                        privado = Servicio(self.fx, Trabajos(tmp))
+                        resultado, estado, _ = privado.grupos(
+                            entradas, directorio, formato, self.trabajadores_lote,
+                            reintentos, parametros, t.cancelar)
+                finally:
+                    self._turno_paralelo.release()
+            except Exception:
+                estado, resultado = FALLIDO, {"ok": False, "motivo": "error_interno"}
+            self.trabajos.terminar(t, CANCELADO if t.cancelar.is_set() else estado, resultado)
+
+        aviso = self._arrancar(t, coordinar)
+        return {"job_id": t.id, "estado": TRABAJANDO, "n": len(entradas),
+                "sondeo_ms": SONDEO_MS, **({"aviso_cerrojo": aviso} if aviso else {})}
+
     def batch(self, entradas: list[str], directorio_salida: str,
-              formato_destino: str, parametros: dict | None = None, reintentos: int = 0) -> dict:
+              formato_destino: str, parametros: dict | None = None, reintentos: int = 0,
+              *, _publicaciones=None, _cancelar=None) -> dict:
         if type(reintentos) is not int or not 0 <= reintentos <= MAX_REINTENTOS:
             return {"error": f"reintentos debe ser un entero de 0 a {MAX_REINTENTOS}"}
         d = formatos.normaliza(formato_destino)
+        if (_publicaciones is None and self.trabajadores_lote > 1 and len(entradas) > 1
+                and admite_paralelo(entradas, d)):
+            destinos = {os.path.normcase(self._salida_de(e, directorio_salida, d)) for e in entradas}
+            # El orden de los nombres repetidos decide quién conserva la salida.
+            if len(destinos) == len(entradas):
+                return self._lote_paralelo(entradas, directorio_salida, d, parametros, reintentos)
         t = self.trabajos.nuevo("batch")
+
+        def cancelado():
+            # Parar un hijo durante la limpieza de un error no cancela al padre.
+            return t.cancelar.is_set() or (_cancelar is not None and _cancelar.is_set())
 
         def corre():
             veredictos = {"ok": 0, "aviso": 0, "ok_parcial": 0, "fallo": 0}
-            rutas = []
+            publicadas = {} if _publicaciones is None else _publicaciones
+            nombres = set()
             fallos = []
             extras = 0
             for indice, e in enumerate(entradas, 1):
-                if t.cancelar.is_set():
+                if cancelado():
                     break
                 try:
                     salida = self._salida_de(e, directorio_salida, d)
                     for intento in range(reintentos + 1):
                         if intento:
-                            if t.cancelar.wait(0.25 * intento):
+                            if t.cancelar.wait(0.25 * intento) or cancelado():
                                 break
                             extras += 1
-                        conv = self.fx.convertir(e, salida, parametros or {}, timeout=TIMEOUT_MCP)
+                        conv = self.fx.convertir(e, salida, parametros or {}, timeout=TIMEOUT_MCP,
+                                                 exclusivo=True)
                         if conv.ok or conv.motivo not in ("tiempo_agotado", MOTIVO_OCUPADO):
                             break
                 except _conf.Denegado:
@@ -932,23 +1040,28 @@ class Servicio:
                     motivo = "error_interno"
                 else:
                     veredicto = conv.veredicto
+                    clave = os.path.normcase(salida)
                     if veredicto != "fallo":
                         veredictos[veredicto] += 1
-                        if len(rutas) < 5:
-                            rutas.append(conv.salida)
+                        marca = getattr(conv.saltos[-1], "publicacion", None) if conv.saltos else None
+                        publicadas[indice] = (conv.salida, veredicto, marca)
+                        nombres.add(clave)
                         continue
-                    motivo = _motivo_lote(conv)
+                    if conv.motivo == "destino_existente":
+                        motivo = "destino_repetido" if clave in nombres else "destino_existente"
+                    else:
+                        motivo = _motivo_lote(conv)
                 fallos.append({"indice": indice, "motivo": motivo})
             fallidos = len(fallos)
             veredictos["fallo"] = fallidos
             hechos = sum(veredictos.values()) - fallidos
-            self.trabajos.terminar(
-                t, CANCELADO if t.cancelar.is_set() else
-                (COMPLETADO if fallidos == 0 else FALLIDO),
-                {"n": len(entradas), "convertidos": hechos, "fallidos": fallidos,
-                 "veredictos": veredictos, "fallos": fallos,
-                 **({"reintentos_realizados": extras} if reintentos else {}),
-                 "directorio_salida": directorio_salida, "primeras_rutas": rutas})
+            resumen = {"n": len(entradas), "convertidos": hechos, "fallidos": fallidos,
+                       "veredictos": veredictos, "fallos": fallos,
+                       **({"reintentos_realizados": extras} if reintentos else {}),
+                       "directorio_salida": directorio_salida}
+            self._comprobar_publicaciones(resumen, publicadas)
+            self.trabajos.terminar(t, CANCELADO if cancelado() else
+                                   (FALLIDO if resumen["fallidos"] else COMPLETADO), resumen)
 
         r = {"job_id": t.id, "estado": TRABAJANDO, "n": len(entradas),
              "sondeo_ms": SONDEO_MS}
@@ -956,6 +1069,26 @@ class Servicio:
         if aviso:
             r["aviso_cerrojo"] = aviso
         return r
+
+    def _comprobar_publicaciones(self, resumen, publicadas):
+        """Reconcile final names before reporting success, without reopening their contents."""
+        rutas = []
+        perdidas = []
+        for indice, (ruta, veredicto, marca) in publicadas.items():
+            if marca is not None and not self.fx.conserva_publicacion(ruta, marca):
+                perdidas.append(indice)
+                resumen["veredictos"][veredicto] -= 1
+                resumen["veredictos"]["fallo"] += 1
+                resumen["convertidos"] -= 1
+                resumen["fallidos"] += 1
+                resumen["fallos"].append({"indice": indice, "motivo": "salida_no_disponible"})
+            elif len(rutas) < 5:
+                rutas.append(ruta)
+        for indice in perdidas:
+            del publicadas[indice]
+        if perdidas:
+            resumen["fallos"].sort(key=lambda f: f["indice"])
+        resumen["primeras_rutas"] = rutas
 
     # ------------------------------------------------- N10, entre procesos
 
@@ -1020,7 +1153,14 @@ class Servicio:
         # igual a quien pregunta por el estado, y es donde más se pregunta.
         ajeno = (_mando_activo() and t.hilo is None and t.estado == TRABAJANDO)
         if ajeno and self._es_huerfano(t):
-            return self._recoger_huerfano(t)
+            # El dueño pudo publicar el cierre y soltar el candado DESPUÉS
+            # de nuestra primera lectura. No sobrescribir ese resultado.
+            t = self.trabajos.get(job_id)
+            if t is None:
+                return {"error": "job_id desconocido"}
+            if t.estado == TRABAJANDO and t.hilo is None:
+                return self._recoger_huerfano(t)
+            ajeno = False
         if accion == "cancelar" and ajeno:
             return self._cancelar_ajeno(t)
         if accion == "cancelar":

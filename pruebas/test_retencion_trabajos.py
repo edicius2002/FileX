@@ -1,12 +1,14 @@
 """Retención y recuperación de resultados sin invocar motores."""
 import gc
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 import weakref
 
 from filex.nucleo import Conversion
@@ -57,6 +59,37 @@ class Retencion(unittest.TestCase):
         self.llenar()
         res = self.service.job(t.id, "resultado")
         self.assertEqual((res["estado"], res["motivo"]), (FALLIDO, "control"))
+
+    def test_un_lector_breve_no_impide_guardar_el_cierre(self):
+        t = self.jobs.nuevo("batch")
+        publicar = os.replace
+        intentos = []
+
+        def ocupado(tmp, destino):
+            intentos.append(destino)
+            if len(intentos) == 1:
+                raise PermissionError("registro en lectura")
+            publicar(tmp, destino)
+
+        with patch("filex.servicio.os.replace", ocupado):
+            self.jobs.terminar(t, CANCELADO, {"convertidos": 0})
+        self.assertEqual(Trabajos(str(self.root)).get(t.id).estado, CANCELADO)
+        self.assertEqual(len(intentos), 2)
+
+    def test_relee_si_el_dueno_cierra_entre_la_consulta_y_el_candado(self):
+        t = self.jobs.nuevo("batch")
+        lector = Servicio(None, Trabajos(str(self.root)))
+
+        def cerrar(_):
+            self.jobs.terminar(t, COMPLETADO, {"convertidos": 1})
+            return True
+
+        with patch("filex.servicio._mando_activo", return_value=True), \
+                patch.object(lector, "_es_huerfano", cerrar):
+            r = lector.job(t.id, "resultado")
+        self.assertEqual(r["estado"], COMPLETADO)
+        self.assertEqual(r["convertidos"], 1)
+        self.assertEqual(lector.trabajos.get(t.id).estado, COMPLETADO)
 
     def test_no_descarta_la_version_local_si_el_disco_tiene_una_anterior(self):
         t = self.jobs.nuevo("watch")

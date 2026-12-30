@@ -378,14 +378,14 @@ class Servidor(ThreadingHTTPServer):
 
 def construir(fx: FileX, *, trabajos: Trabajos | None = None,
               host: str = "127.0.0.1", puerto: int = PUERTO_POR_DEFECTO,
-              verboso: bool = False) -> Servidor:
+              verboso: bool = False, trabajadores_lote: int = 1) -> Servidor:
     """Devuelve el servidor ya cableado, sin arrancarlo.
 
     Separado de `main` por el mismo motivo que `Servicio` está separado del
     protocolo MCP: para poder probar la superficie entera sin un `main`.
     """
-    return Servidor((host, puerto), Manejador, Servicio(fx, trabajos),
-                    verboso=verboso)
+    servicio = Servicio(fx, trabajos, trabajadores_lote=trabajadores_lote)
+    return Servidor((host, puerto), Manejador, servicio, verboso=verboso)
 
 
 def main(argv=None) -> int:
@@ -403,6 +403,8 @@ def main(argv=None) -> int:
                         "NO tiene autenticación: la lista blanca protege el "
                         "disco, no decide quién pregunta.")
     p.add_argument("--verboso", action="store_true")
+    p.add_argument("--trabajadores-lote", type=int, choices=range(1, 5), default=1,
+                   help="máximo de trabajadores para lotes de imágenes (por defecto 1)")
     args = p.parse_args(argv)
 
     if not es_loopback(args.host) and not args.permitir_red:
@@ -426,7 +428,8 @@ def main(argv=None) -> int:
               "puerto puede convertir dentro de las raíces permitidas",
               file=sys.stderr)
 
-    srv = construir(fx, host=args.host, puerto=args.puerto, verboso=args.verboso)
+    srv = construir(fx, host=args.host, puerto=args.puerto, verboso=args.verboso,
+                    trabajadores_lote=args.trabajadores_lote)
     print(f"filex-api en http://{args.host}:{args.puerto}  "
           f"({len(fx.grafo.aristas)} aristas)", file=sys.stderr)
     hilo = threading.Thread(target=srv.serve_forever, daemon=True)

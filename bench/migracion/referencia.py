@@ -51,8 +51,9 @@ def comparar(antes, ahora):
 
 
 @contextmanager
-def servidor(fx, carpeta):
-    srv = api.construir(fx, trabajos=Trabajos(str(carpeta)), host="127.0.0.1", puerto=0)
+def servidor(fx, carpeta, *, trabajadores_lote=1):
+    srv = api.construir(fx, trabajos=Trabajos(str(carpeta)), host="127.0.0.1", puerto=0,
+                        trabajadores_lote=trabajadores_lote)
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
 

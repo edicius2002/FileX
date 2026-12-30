@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import stat
 from tempfile import TemporaryDirectory
+import threading
 
 from filex import api
 from filex.nucleo import FileX
@@ -27,6 +28,7 @@ class Seguimiento:
         self.publicaciones = Counter()
         self.grupo = 0
         self.ok = True
+        self.lock = threading.Lock()
 
     def evento(self, etapa, **data):
         fila = dict(utc=datetime.now(timezone.utc).isoformat(), etapa=etapa, grupo=self.grupo, **data)
@@ -44,10 +46,11 @@ class Seguimiento:
             return "inaccesibles"
 
     def publicada(self, path):
-        self.publicaciones[path.name] += 1
         resultado = self.observar(path)
-        self.ok &= resultado == "iguales"
-        self.evento("publicacion", nombre=path.name, resultado=resultado)
+        with self.lock:
+            self.publicaciones[path.name] += 1
+            self.ok &= resultado == "iguales"
+            self.evento("publicacion", nombre=path.name, resultado=resultado)
 
     def comprobar(self, etapa, **datos):
         nombres = {p.name for p in self.out.iterdir()}
@@ -83,7 +86,8 @@ class Seguimiento:
             data = reply["resultado"]
             jid = reply["inicio"]["job_id"]
             self.comprobar("cierre", job_id=jid, estado=data["estado"], convertidos=data.get("convertidos"),
-                           fallidos=data.get("fallidos"), veredictos=data.get("veredictos"))
+                           fallidos=data.get("fallidos"), veredictos=data.get("veredictos"),
+                           trabajo_ms=data.get("ms"))
             if data["estado"] != "completed" or data["job_id"] != jid:
                 raise ValueError("Unexpected HTTP job result")
             revisar_lote(data, len(paths))
@@ -97,13 +101,14 @@ class Seguimiento:
 class FileXObservado(FileX):
     seguimiento = None
 
-    def _publicar_archivo(self, origen, destino):
-        super()._publicar_archivo(origen, destino)
+    def _publicar_archivo(self, origen, destino, *, exclusivo=False):
+        marca = super()._publicar_archivo(origen, destino, exclusivo=exclusivo)
         if self.seguimiento is not None:
             self.seguimiento.publicada(Path(destino))
+        return marca
 
 
-def reproducir(base, lote, stream):
+def reproducir(base, lote, stream, trabajadores=1):
     os.environ.update(FILEX_CACHE_DIR=str(base / "cache"), MAGICK_OCL_DEVICE="OFF")
     source = ROOT / "corpus/imagen/alpha.png"
     validar_archivo(source, "png")
@@ -122,9 +127,10 @@ def reproducir(base, lote, stream):
     python_one(fx, inputs[0], golden)
     validar_archivo(golden, "webp")
     trace = Seguimiento(out, golden.read_bytes(), stream)
-    trace.evento("control", lote=lote, motor=engine.build, sha256=sha256(trace.control).hexdigest())
+    trace.evento("control", lote=lote, trabajadores=trabajadores, motor=engine.build,
+                 sha256=sha256(trace.control).hexdigest())
     fx.seguimiento = trace
-    with servidor(fx, base / "jobs") as request:
+    with servidor(fx, base / "jobs", trabajadores_lote=trabajadores) as request:
         trace.enviar(request, inputs)
         trace.validar()
 
@@ -132,6 +138,7 @@ def reproducir(base, lote, stream):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lote", type=int, default=20)
+    parser.add_argument("--trabajadores", type=int, choices=range(1, 5), default=1)
     parser.add_argument("--salida", type=Path, required=True)
     args = parser.parse_args()
     if not 10 <= args.lote <= 50 and args.lote != 1000:
@@ -141,7 +148,7 @@ def main():
         base = Path(tmp).resolve()
         with (args.salida / "traza.jsonl").open("x", encoding="utf8") as stream:
             try:
-                reproducir(base, args.lote, stream)
+                reproducir(base, args.lote, stream, args.trabajadores)
             except Exception:
                 shutil.copytree(base, args.salida / "fallo", symlinks=True)
                 raise
