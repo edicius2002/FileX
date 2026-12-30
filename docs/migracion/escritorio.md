@@ -58,7 +58,7 @@ All 12 normalized observations of CLI, HTTP, MCP and watcher matched an isolated
 
 With ImageMagick on PATH and the original Git LFS alpha PNG available, run `python -m bench.migracion.lotes_escritorio`. It uses temporary files, tests one bad input at positions 1, 5 and 10 of ten, then checks 41 failures across three pages. It corrects and retries only failed inputs and compares bytes and modification times for earlier successes.
 
-The Windows run passed these cases. An automated Chromium check used simulated native file selection and a real Python worker to exercise partial failure, correction, retry and rejection of existing output. The native dialog and OS drag gesture still need a manual desktop check. All 12 interface observations matched the local pre-C2 capture. The historical A1 difference described above remains open.
+The Windows run passed these cases. An automated Chromium check used simulated native file selection and a real Python worker to exercise partial failure, correction, retry and rejection of existing output. The later R1 check covers native dialogs. All 12 interface observations matched the local pre-C2 capture. The historical A1 difference described above remains open.
 
 ## C3 acceptance
 
@@ -83,6 +83,12 @@ Windows results for the same input and options on both interfaces follow. Each r
 | RapidOCR | Auto | CPU | TXT | 2 | 0 | 609 |
 | RapidOCR (`zh-Hans+en`) | CUDA | RTX 5060 Laptop GPU | TXT | 1–2 | 1 | 816 |
 
-These results check interface parity. Recognition accuracy was outside this test. Chromium with simulated native selection and a real Python worker verified TXT, the confirmation before rasterization, searchable PDF and switching back to conversion. A manual check of native selection and drag and drop remains open.
+These results check interface parity. Recognition accuracy was outside this test. Chromium with simulated native selection and a real Python worker verified TXT, the confirmation before rasterization, searchable PDF and switching back to conversion. The later R1 check also covers the native selection dialogs.
+
+## R1 · Native checks on Windows
+
+On 29 December 2026 the development executable ran on a separate Windows desktop with its own temporary WebView2 profile. Automation selected the PNG and destination through the native dialogs. The Rust bridge and Python worker produced a 2,496-byte WebP. A second request for that name was rejected and preserved the original bytes and modification time. For the O3 mixed PDF, forcing OCR required confirmation. The first attempt produced no PDF. After confirmation Tesseract on CPU wrote a PDF. The earlier C3 test covers its search layer.
+
+The OS drag gesture remains untested. To check it manually, drag a fixture from Explorer onto the running app, verify its name and signature, then drop it again and check that the list contains one entry. Add a second file from another directory and confirm that the app offers only shared formats.
 
 To withdraw the desktop, close the app and use the Python interfaces. The CLI and MCP require neither Tauri nor Node. No data migration is needed.

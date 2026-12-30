@@ -1,6 +1,6 @@
 # FileX migration workspace
 
-Read the [migration handoff](HANDOFF.md) for the current decision, open issues and steps to resume.
+Read the [migration handoff](HANDOFF.md) for the current decision, open issues and steps to resume. The [R1 audit](auditoria-r1.md) prioritizes the next changes. Use the [quick checks](../../bench/migracion/rapido.md) for routine performance work.
 
 This branch starts at `8da7911` (FileX 0.3.0rc4). The [implementation plan in Spanish](../superpowers/plans/2026-12-28-migracion-rust-python-typescript.md) records the proposed rollout, evidence and rollback criteria. The [A1 measurement record](../../bench/migracion/MANIFIESTO.md) includes a reproducible six-engine audit and the recorded interface responses.
 

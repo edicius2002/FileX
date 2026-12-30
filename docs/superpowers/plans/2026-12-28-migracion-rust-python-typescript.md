@@ -247,4 +247,21 @@ El escritorio puede pedir los destinos de PNG con este mensaje.
 - [ ] Explicar cualquier diferencia de ruta, cobertura, bytes, contenido o consumo de memoria. Impedir que un aviso desaparezca sin una prueba que justifique el cambio.
 - [ ] Ensayar la reversión antes de activar una nueva implementación por defecto. Actualizar esta lista y la guía al cerrar cada entrega.
 
-**Siguiente entrega recomendada** — Investigar la salida ausente del lote HTTP de Windows y comprobar el selector y el arrastre en la ventana nativa. Continuar la preparación del escritorio con Python persistente. Posponer B y D hasta disponer de una mejora medida con las mismas garantías.
+## Rondas de optimización y migración
+
+Estas rondas ordenan las entregas de A–E. Las medidas de una carga se aplican a esa carga. Conservar las protecciones y la verificación en cada cambio.
+
+| Ronda | Resultado o criterio de cierre |
+| --- | --- |
+| R1 · Auditoría y estabilidad | [Auditoría](../../migracion/auditoria-r1.md) y [diagnóstico HTTP](../../../bench/migracion/diagnostico_lote.md) entregados. El fallo no se reprodujo. Se identificó un mecanismo para las diferencias de DOCX/PPTX. Queda el arrastre desde el Explorador. |
+| R2 · Núcleo Python | [Medición rápida y primera optimización](../../../bench/migracion/rapido.md) entregadas. Investigar aperturas del verificador, importaciones y retención de trabajos. Confirmar mejoras con paridad de avisos, rutas y cobertura. |
+| R3 · Lotes | Medir 1, 2 y 4 trabajadores dentro del límite de la CLI actual. Antes de extenderlos al servicio, preservar índices, publicación, cancelación, memoria y exclusión de destinos. |
+| R4 · PyO3 | Medir lectura, copias y cruce por formato antes de activar B. Conservar Python por defecto y separar las certificaciones por implementación. |
+| R5 · Escritorio | Medir inspección de 1, 10 y 50 archivos y demora de notificación. Validar arrastre, selección, recuperación y permisos antes de cambiar transporte o sondeo. |
+| R6 · OCR y GPU | Medir modelos residentes, VRAM, rasterización y selección de dispositivo. Separar exactitud de OCR y tiempos de ejecución. |
+| R7 · Organización | Separar responsabilidades en entregas pequeñas con pruebas de importaciones públicas, paquete, CLI y contratos. Conservar evidencias históricas. |
+| R8 · Distribución | Seguir E1 con instalación aislada, actualización y reversión verificadas. No publicar desde esta ronda. |
+
+Para el ciclo cotidiano usar L0 como comprobación rápida y L1 como comparación dirigida. Reservar L2 para integración y L3 para decisiones de activación. Mantener las mediciones sensibles en serie. En R1 no se repitió la campaña A2.
+
+**Siguiente entrega recomendada** — Completar R2 con el perfil de lectura y verificación, asegurar la procedencia del inventario y completar la prueba manual del arrastre. Mantener abierto el incidente HTTP hasta obtener evidencia causal.
